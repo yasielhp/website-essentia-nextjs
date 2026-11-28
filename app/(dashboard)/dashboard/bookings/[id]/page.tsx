@@ -11,6 +11,8 @@ import { getAccessToken } from "@/lib/client-session";
 import { deleteBooking } from "@/actions/booking-draft";
 import { fetchBookingEvents } from "@/actions/booking-events";
 import { fetchBookingRefund } from "@/actions/booking-refunds";
+import { fetchBookingCoupon } from "@/actions/booking-coupon-view";
+import type { BookingCouponView } from "@/lib/coupons/booking-coupon-line";
 import type { BookingRefundView } from "@/lib/bookings/refund-rules";
 import { fetchContactBonuses } from "@/actions/bonuses";
 import type { ContactBonus } from "@/types/bonus";
@@ -119,6 +121,13 @@ export default function BookingDetailPage() {
   const [events, setEvents] = useState<BookingEventRow[]>([]);
   const [bonuses, setBonuses] = useState<ContactBonus[]>([]);
   const [refund, setRefund] = useState<BookingRefundView | null>(null);
+  // Kept with the booking it was read for, so moving from one booking to the
+  // next never shows the previous one's coupon while the new read is on its way.
+  const [couponRead, setCouponRead] = useState<{
+    bookingId: string;
+    view: BookingCouponView | null;
+  } | null>(null);
+  const coupon = couponRead?.bookingId === id ? couponRead.view : null;
   // Bumped when something on this screen changes the booking (a payment taken
   // at the counter), so the strip and the history are read again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -247,6 +256,24 @@ export default function BookingDetailPage() {
     };
   }, [id, reloadKey, role]);
 
+  // The coupon this booking took, for whoever may see the booking (a partner
+  // her own). It answers null for no coupon, no access and any failure,
+  // including the table not existing yet, so the page is then the one it was.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchBookingCoupon(getAccessToken(), id).then(
+      (view) => {
+        if (!cancelled) setCouponRead({ bookingId: id, view });
+      },
+      () => {
+        if (!cancelled) setCouponRead({ bookingId: id, view: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
   async function handleDelete() {
     setDeleting(true);
     await deleteBooking(getAccessToken(), id);
@@ -335,6 +362,7 @@ export default function BookingDetailPage() {
         bonuses={bonuses}
         staffPerson={staffPerson}
         refund={refund}
+        coupon={coupon}
         locale={locale}
         onPaymentRecorded={() => setReloadKey((k) => k + 1)}
       />

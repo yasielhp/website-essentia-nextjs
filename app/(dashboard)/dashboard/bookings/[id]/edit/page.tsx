@@ -1,6 +1,7 @@
 "use client";
 
 import { partnerMayEdit } from "@/lib/bookings/partner-window";
+import { paymentSeedPrice } from "@/lib/bookings/edit-price";
 import { useState, useEffect, useReducer } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -128,6 +129,7 @@ export default function EditBookingPage() {
     origStatus,
     origPaymentMode,
     origPartlyPaid,
+    origPricing,
   } = useBookingEditData({
     id,
     serviceId,
@@ -413,9 +415,13 @@ export default function EditBookingPage() {
           {/* ── 7. Payment ── */}
           <PaymentFields
             value={payment}
-            priceEur={
-              selectedTier ? resolvePrice(selectedTier, location) : null
-            }
+            priceEur={paymentSeedPrice({
+              original: origPricing,
+              now: { tierId, location },
+              listPrice: selectedTier
+                ? resolvePrice(selectedTier, location)
+                : null,
+            })}
             onChange={(value) => dispatchForm({ type: "SET_PAYMENT", value })}
             disabled={submitting}
             keepPartial={origPartlyPaid}

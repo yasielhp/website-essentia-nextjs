@@ -397,6 +397,12 @@ describe("the doors that write instead of the browser", () => {
       ["app/actions/staff-whatsapp.ts", 1],
       ["app/actions/calendar-propagate.ts", 2],
       ["app/actions/booking-events.ts", 1],
+      // A READ of one booking's coupon (`fetchBookingCoupon`): it writes
+      // nothing, but it hands out the price a client was given and the code
+      // she used, so a partner must not read it on somebody else's booking.
+      // `app/actions/booking-coupon-view.test.ts` runs it and pins the order
+      // (the check before the read).
+      ["app/actions/booking-coupon-view.ts", 1],
     ] as const) {
       const found = (read(path).match(/bookingAccess\(/g) ?? []).length;
       expect({ path, calls: found }).toEqual({ path, calls });

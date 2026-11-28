@@ -4,6 +4,11 @@ import type { SupportedLocale } from "@/utils/format";
 import type { ContactBonus } from "@/types/bonus";
 import type { BookingEventRow } from "@/lib/booking-events/types";
 import type { BookingRefundView } from "@/lib/bookings/refund-rules";
+import {
+  couponRowOf,
+  type BookingCouponView,
+} from "@/lib/coupons/booking-coupon-line";
+import { CouponLine } from "./coupon-line";
 import { RefundCard } from "./refund-card";
 import type {
   BookingDetail,
@@ -41,6 +46,7 @@ export function BookingDetailBody({
   bonuses,
   staffPerson,
   refund,
+  coupon,
   locale,
   onPaymentRecorded,
 }: {
@@ -55,11 +61,14 @@ export function BookingDetailBody({
   staffPerson: StaffPerson | null;
   /** The online payment and its refund; null for a partner or no access. */
   refund: BookingRefundView | null;
+  /** The coupon this booking took, when the read found one; null says nothing. */
+  coupon: BookingCouponView | null;
   locale: SupportedLocale;
   /** Called after money is taken at the counter, so the screen reloads. */
   onPaymentRecorded: () => void;
 }) {
   const notes = displayNotes(booking.notes);
+  const couponRow = couponRowOf(coupon, booking);
 
   return (
     <>
@@ -69,6 +78,10 @@ export function BookingDetailBody({
         bonuses={bonuses}
         onPaymentRecorded={onPaymentRecorded}
       />
+
+      {/* Right under the strip that carries the payment, and full width: its
+      cell is a fifth of the screen and the line is a sentence. */}
+      {couponRow && <CouponLine row={couponRow} locale={locale} />}
 
       <div className="space-y-6">
         {/* First when money went through Redsys: a refund owed is the thing

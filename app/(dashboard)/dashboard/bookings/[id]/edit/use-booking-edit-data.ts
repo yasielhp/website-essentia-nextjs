@@ -9,6 +9,7 @@ import type { DashboardLocation } from "../../_shared/location-options";
 import type { AsyncAction, FormAction, Tier } from "./form-state";
 import { paymentValueOf } from "../../_shared/payment-fields";
 import type { BookingSnapshot } from "./save-booking";
+import type { StoredPricing } from "@/lib/bookings/edit-price";
 
 /**
  * Everything this screen has to fetch before it can be edited.
@@ -102,6 +103,10 @@ export function useBookingEditData({
   // Partly paid when it was loaded: a deposit from before 2026-11-24, which
   // keeps "partly paid" among the payment choices of this screen.
   const [origPartlyPaid, setOrigPartlyPaid] = useState(false);
+  // The session type, the place and the price the booking was stored with: the
+  // payment fields prefill "Paid" from that price, not from the list price of
+  // the session type, unless the person changes the type or the place.
+  const [origPricing, setOrigPricing] = useState<StoredPricing | null>(null);
   const [tierStaff, setTierStaff] = useState<TierStaff[]>([]);
 
   // The same list the public booking flow offers.
@@ -169,6 +174,11 @@ export function useBookingEditData({
       setOrigStatus(b.status ?? "pending");
       setOrigPaymentMode(b.payment_mode ?? null);
       setOrigPartlyPaid(paymentValueOf(b).status === "deposit_paid");
+      setOrigPricing({
+        tierId: b.tier_id ?? "",
+        location: b.location ?? "",
+        priceEur: b.price_eur,
+      });
 
       // Bookings taken before the staff column carry the old free-text
       // prefix; strip it so it does not show up twice.
@@ -267,5 +277,6 @@ export function useBookingEditData({
     origStatus,
     origPaymentMode,
     origPartlyPaid,
+    origPricing,
   };
 }
