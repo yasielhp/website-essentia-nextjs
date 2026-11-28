@@ -4,6 +4,7 @@ import {
   COUPON_CALL_DEADLINE_MS,
   type AdminFailure,
 } from "@/lib/coupons/admin-call";
+import type { ReadHandle } from "@/lib/coupons/read";
 import { PROMO_SETTING_KEY } from "./constants";
 import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
 
@@ -35,6 +36,10 @@ import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
  *    the default and a first save only lands while there is still no row) from
  *    one that is saved but cannot be read (`unreadable`: the screen opens on
  *    the default too, says so, and a save is held to the row's `updatedAt`).
+ *
+ * `readPromoModalOver(call)` is the body of the third, apart from its door: the
+ * assistants' tool `get_welcome_window` calls it too, through the MCP role table
+ * (`defineTool`), with a plain handle (`app/lib/mcp/read-handle.ts`).
  *
  * Nothing here writes.
  */
@@ -134,6 +139,47 @@ function version(value: unknown): string | null {
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 }
 
+/**
+ * What the page edits, read through a handle (the database client and `rows`):
+ * the body of `readPromoModalForAdmin`, apart from its door so the assistants'
+ * tool (`get_welcome_window`) can read it the same way through its own, whose
+ * role it has already checked. Same rule: a failed read is a failure and never
+ * an empty setting, and a row that is not a window is `unreadable`, not the
+ * default pretending to be it. It throws when a step fails, as a step of a call
+ * does; the caller answers.
+ */
+export async function readPromoModalOver(
+  call: Pick<ReadHandle, "db" | "rows">,
+): Promise<PromoAdminReply> {
+  const row = (await call.rows(
+    "read the promotional window",
+    call.db
+      .from("app_settings")
+      .select("value, updated_at")
+      .eq("key", PROMO_SETTING_KEY)
+      .maybeSingle(),
+  )) as { value: unknown; updated_at: unknown } | null;
+  if (!row) {
+    return {
+      ok: true,
+      setting: defaultPromoModal(),
+      updatedAt: null,
+      unreadable: false,
+    };
+  }
+  const setting = parsePromoModal(row.value);
+  const updatedAt = version(row.updated_at);
+  // A row whose version cannot be read cannot be guarded: the save
+  // would be refused as stale for ever. Saying so is the honest answer.
+  if (updatedAt === null) return { ok: false, error: "failed" };
+  return {
+    ok: true,
+    setting: setting ?? defaultPromoModal(),
+    updatedAt,
+    unreadable: setting === null,
+  };
+}
+
 export async function readPromoModalForAdmin(
   accessToken: string | null,
   { deadlineMs = COUPON_CALL_DEADLINE_MS }: { deadlineMs?: number } = {},
@@ -142,35 +188,7 @@ export async function readPromoModalForAdmin(
     accessToken,
     deadlineMs,
     "read the promotional window",
-    async (call): Promise<PromoAdminReply> => {
-      const row = (await call.rows(
-        "read the promotional window",
-        call.db
-          .from("app_settings")
-          .select("value, updated_at")
-          .eq("key", PROMO_SETTING_KEY)
-          .maybeSingle(),
-      )) as { value: unknown; updated_at: unknown } | null;
-      if (!row) {
-        return {
-          ok: true,
-          setting: defaultPromoModal(),
-          updatedAt: null,
-          unreadable: false,
-        };
-      }
-      const setting = parsePromoModal(row.value);
-      const updatedAt = version(row.updated_at);
-      // A row whose version cannot be read cannot be guarded: the save
-      // would be refused as stale for ever. Saying so is the honest answer.
-      if (updatedAt === null) return { ok: false, error: "failed" };
-      return {
-        ok: true,
-        setting: setting ?? defaultPromoModal(),
-        updatedAt,
-        unreadable: setting === null,
-      };
-    },
+    (call): Promise<PromoAdminReply> => readPromoModalOver(call),
   );
   if (run.done) return run.value;
   return {

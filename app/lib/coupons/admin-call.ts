@@ -14,6 +14,11 @@ import { readAllPages } from "@/lib/campaigns/paged-read";
  *
  * SERVER ONLY (the admin client, the service key).
  *
+ * It is the door of the DASHBOARD's calls. The MCP tools for coupons and the
+ * welcome window (`app/api/[transport]/tools/coupons.ts`, read only) reach the
+ * same reads through a handle of their own (`app/lib/mcp/read-handle.ts`) after
+ * the role check of `defineTool` (administrators only, from the OAuth token).
+ *
  *  - WHO: an administrator, asked of the server (`requireRole`, which checks
  *    the token against the auth service and the role against `profiles`),
  *    BEFORE anything else is read or validated: even the list is behind it,

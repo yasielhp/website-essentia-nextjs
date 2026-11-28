@@ -13,7 +13,7 @@ import {
 } from "./eligibility";
 import { couponIdSchema } from "./input";
 import { isLiveBookingStatus } from "./live-use";
-import { eurosToCents } from "./rules";
+import { eurosToCents, normalizeCouponCode } from "./rules";
 import type { CouponRow } from "./types";
 
 /**
@@ -21,6 +21,10 @@ import type { CouponRow } from "./types";
  * of one. SERVER ONLY, and for administrators only, through the same door as
  * the writes (`asAdmin`, with its deadline and its failure keys): even the
  * list is behind it, because a coupon's uses carry customers' addresses.
+ * The body of each read is a function of its own that takes a `ReadHandle`:
+ * the assistants' tools (`app/api/[transport]/tools/coupons.ts`) call those
+ * too, through THEIR door (the MCP role table, checked by `defineTool`), so the
+ * screens and the assistants count a use the same way.
  *
  * Money is in CENTS here too (`discountValue` of a fixed coupon, the amounts
  * of a use): the screen formats it. Field names are camelCase and the same as
@@ -48,6 +52,19 @@ import type { CouponRow } from "./types";
  * the read built differently. It is NOT a transient failure like `failed`.
  */
 export type CouponReadError = AdminReadFailure | "invalid" | "not_found";
+
+/**
+ * What a read of coupons needs of the database: the client and the two ways
+ * to read it (`rows`, one query; `paged`, a whole table a page at a time). The
+ * administrators' door hands every call one (an `AdminCall` has more, and fits),
+ * so the screens read through the door as before; the MCP server's tools hand
+ * a plain one (`app/lib/mcp/read-handle.ts`), because THEIR door has already
+ * asked who is calling (the OAuth token's role, `defineTool`). The functions
+ * below that take a handle never check a role themselves: whoever calls one
+ * must have. `coupons-mcp.test.ts` pins WHO NAMES them (this module, the
+ * window's read module and the assistants' tools), not that each one asks.
+ */
+export type ReadHandle = Pick<AdminCall, "db" | "rows" | "paged">;
 
 /** One coupon as the dashboard shows it. */
 export type CouponView = {
@@ -173,7 +190,7 @@ type RedemptionRef = {
  * The order is the id's, a total one, so no page repeats or skips a row.
  */
 async function liveUsesByCoupon(
-  call: AdminCall,
+  call: ReadHandle,
   only: string | null,
 ): Promise<Map<string, number>> {
   const { db } = call;
@@ -204,7 +221,7 @@ async function liveUsesByCoupon(
 
 /** Of these segments' ids, the ones that still exist (lower case). */
 async function existingSegments(
-  call: AdminCall,
+  call: ReadHandle,
   ids: string[],
 ): Promise<Set<string>> {
   const found = new Set<string>();
@@ -231,7 +248,7 @@ async function existingSegments(
  * zero.
  */
 async function viewsOf(
-  call: AdminCall,
+  call: ReadHandle,
   rows: StoredCoupon[],
   only: string | null,
 ): Promise<CouponView[]> {
@@ -276,6 +293,27 @@ async function viewsOf(
 
 type Options = { deadlineMs?: number };
 
+/**
+ * Every coupon, newest first, with its live uses. The body of the list read,
+ * apart from the door so the MCP server's tool can run it through its own
+ * (see `ReadHandle`); a read that fails throws, as every step of a call does.
+ */
+export async function readCouponList(call: ReadHandle): Promise<CouponView[]> {
+  const { db } = call;
+  const rows = await call.paged<StoredCoupon>(
+    "read the coupons",
+    "the coupons",
+    (from, to) =>
+      db
+        .from("coupons")
+        .select(COUPON_COLUMNS)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
+  return viewsOf(call, rows, null);
+}
+
 /** Every coupon, newest first, with its live uses. */
 export async function listCouponsCore(
   accessToken: string | null,
@@ -285,25 +323,56 @@ export async function listCouponsCore(
     accessToken,
     deadlineMs,
     "list the coupons",
-    async (call) => {
-      const { db } = call;
-      const rows = await call.paged<StoredCoupon>(
-        "read the coupons",
-        "the coupons",
-        (from, to) =>
-          db
-            .from("coupons")
-            .select(COUPON_COLUMNS)
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to),
-      );
-      return viewsOf(call, rows, null);
-    },
+    readCouponList,
   );
   return run.done
     ? { ok: true, coupons: run.value }
     : { ok: false, error: run.error };
+}
+
+/** One coupon by its id, with the same counts as the list. */
+export async function readCouponById(
+  call: ReadHandle,
+  couponId: unknown,
+): Promise<CouponReply> {
+  const id = couponIdSchema.safeParse(couponId);
+  if (!id.success) return { ok: false, error: "invalid" };
+  const row = (await call.rows(
+    "read the coupon",
+    call.db
+      .from("coupons")
+      .select(COUPON_COLUMNS)
+      .eq("id", id.data)
+      .maybeSingle(),
+  )) as StoredCoupon | null;
+  if (!row) return { ok: false, error: "not_found" };
+  const [coupon] = await viewsOf(call, [row], row.id);
+  return { ok: true, coupon: coupon! };
+}
+
+/**
+ * One coupon by its CODE, as the visitor types it or the window names it: any
+ * case, spaces around it, normalised the way every lookup is
+ * (`normalizeCouponCode`). Text that cannot be a code is `invalid`, and never
+ * reaches the database.
+ */
+export async function readCouponByCode(
+  call: ReadHandle,
+  code: unknown,
+): Promise<CouponReply> {
+  const normal = normalizeCouponCode(code);
+  if (normal === null) return { ok: false, error: "invalid" };
+  const row = (await call.rows(
+    "read the coupon",
+    call.db
+      .from("coupons")
+      .select(COUPON_COLUMNS)
+      .eq("code", normal)
+      .maybeSingle(),
+  )) as StoredCoupon | null;
+  if (!row) return { ok: false, error: "not_found" };
+  const [coupon] = await viewsOf(call, [row], row.id);
+  return { ok: true, coupon: coupon! };
 }
 
 /** One coupon, with the same counts as the list. */
@@ -316,23 +385,29 @@ export async function getCouponCore(
     accessToken,
     deadlineMs,
     "read the coupon",
-    async (call): Promise<CouponReply> => {
-      const id = couponIdSchema.safeParse(couponId);
-      if (!id.success) return { ok: false, error: "invalid" };
-      const row = (await call.rows(
-        "read the coupon",
-        call.db
-          .from("coupons")
-          .select(COUPON_COLUMNS)
-          .eq("id", id.data)
-          .maybeSingle(),
-      )) as StoredCoupon | null;
-      if (!row) return { ok: false, error: "not_found" };
-      const [coupon] = await viewsOf(call, [row], row.id);
-      return { ok: true, coupon: coupon! };
-    },
+    (call): Promise<CouponReply> => readCouponById(call, couponId),
   );
   return run.done ? run.value : { ok: false, error: run.error };
+}
+
+/**
+ * Who made a coupon: the id of the account (`created_by`, which is NULL once
+ * that account is gone). Not part of `CouponView`, which the form edits and
+ * sends back as it came; read on its own by whoever wants it.
+ */
+export async function readCouponCreator(
+  call: ReadHandle,
+  couponId: string,
+): Promise<string | null> {
+  const row = (await call.rows(
+    "read who made the coupon",
+    call.db
+      .from("coupons")
+      .select("created_by")
+      .eq("id", couponId)
+      .maybeSingle(),
+  )) as { created_by: string | null } | null;
+  return row?.created_by ?? null;
 }
 
 type StoredUse = {
@@ -364,8 +439,8 @@ type TotalsRow = {
  * (the display list is cut at 500 and must not be what the totals add up). A
  * use of a cancelled booking adds nothing, whatever it held: it is not a use.
  */
-async function totalsOf(
-  call: AdminCall,
+export async function readCouponTotals(
+  call: ReadHandle,
   couponId: string,
 ): Promise<CouponUsesTotals> {
   const { db } = call;
@@ -399,12 +474,74 @@ async function totalsOf(
   return totals;
 }
 
+/** The columns of a use the dashboard and the assistants' tool read. */
+const USE_COLUMNS =
+  "id, booking_id, email, code, list_cents, discount_cents, final_cents, created_at, bookings(status)";
+
+const useViewOf = (row: StoredUse): CouponUse => ({
+  id: row.id,
+  bookingId: row.booking_id,
+  email: row.email,
+  code: row.code,
+  listCents: row.list_cents,
+  discountCents: row.discount_cents,
+  finalCents: row.final_cents,
+  createdAt: instant(row.created_at) ?? "",
+  bookingStatus: statusOf(row.bookings),
+  live: isLiveUse(row.bookings),
+});
+
+/** No coupon is not an empty list: the screen (and the tool) say which. */
+async function couponExists(call: ReadHandle, id: string): Promise<boolean> {
+  const exists = await call.rows(
+    "read the coupon",
+    call.db.from("coupons").select("id").eq("id", id).maybeSingle(),
+  );
+  return Boolean(exists);
+}
+
+/**
+ * The uses of one coupon, newest first, 500 at most, with the totals. The
+ * body of the uses read, apart from the door (see `ReadHandle`).
+ */
+export async function readCouponUses(
+  call: ReadHandle,
+  couponId: unknown,
+): Promise<CouponUsesReply> {
+  const id = couponIdSchema.safeParse(couponId);
+  if (!id.success) return { ok: false, error: "invalid" };
+  const { db } = call;
+
+  if (!(await couponExists(call, id.data))) {
+    return { ok: false, error: "not_found" };
+  }
+
+  const rows = (await call.rows(
+    "read the uses",
+    db
+      .from("coupon_redemptions")
+      .select(USE_COLUMNS)
+      .eq("coupon_id", id.data)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(COUPON_USES_LIMIT + 1),
+  )) as StoredUse[] | null;
+
+  const found = rows ?? [];
+  return {
+    ok: true,
+    truncated: found.length > COUPON_USES_LIMIT,
+    uses: found.slice(0, COUPON_USES_LIMIT).map(useViewOf),
+    totals: await readCouponTotals(call, id.data),
+  };
+}
+
 /**
  * The uses of one coupon, newest first, 500 at most. It asks for one more than
  * it returns, so `truncated` says there were more and the list is never cut
  * without the screen being told. A cancelled booking's use is in the list
  * (marked `live: false`): it is the history, and it no longer counts. The
- * totals are a separate read over every live use (see `totalsOf`).
+ * totals are a separate read over every live use (see `readCouponTotals`).
  */
 export async function listCouponUsesCore(
   accessToken: string | null,
@@ -415,50 +552,140 @@ export async function listCouponUsesCore(
     accessToken,
     deadlineMs,
     "list the uses of the coupon",
-    async (call): Promise<CouponUsesReply> => {
-      const id = couponIdSchema.safeParse(couponId);
-      if (!id.success) return { ok: false, error: "invalid" };
-      const { db } = call;
-
-      // No coupon is not an empty list: the screen says which.
-      const exists = await call.rows(
-        "read the coupon",
-        db.from("coupons").select("id").eq("id", id.data).maybeSingle(),
-      );
-      if (!exists) return { ok: false, error: "not_found" };
-
-      const rows = (await call.rows(
-        "read the uses",
-        db
-          .from("coupon_redemptions")
-          .select(
-            "id, booking_id, email, code, list_cents, discount_cents, final_cents, created_at, bookings(status)",
-          )
-          .eq("coupon_id", id.data)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(COUPON_USES_LIMIT + 1),
-      )) as StoredUse[] | null;
-
-      const found = rows ?? [];
-      return {
-        ok: true,
-        truncated: found.length > COUPON_USES_LIMIT,
-        uses: found.slice(0, COUPON_USES_LIMIT).map((row) => ({
-          id: row.id,
-          bookingId: row.booking_id,
-          email: row.email,
-          code: row.code,
-          listCents: row.list_cents,
-          discountCents: row.discount_cents,
-          finalCents: row.final_cents,
-          createdAt: instant(row.created_at) ?? "",
-          bookingStatus: statusOf(row.bookings),
-          live: isLiveUse(row.bookings),
-        })),
-        totals: await totalsOf(call, id.data),
-      };
-    },
+    (call): Promise<CouponUsesReply> => readCouponUses(call, couponId),
   );
   return run.done ? run.value : { ok: false, error: run.error };
+}
+
+/**
+ * One PAGE of a coupon's uses, in the same order as the list (newest first,
+ * the id breaking a tie), for a caller that pages by offset and so must reach
+ * past the 500 the dashboard's list shows. `hasMore` says the page was full
+ * and there is more after it (one row beyond the page is asked for and
+ * dropped). The coupon being there is checked first, as for the list.
+ */
+export type CouponUsesPage =
+  | { ok: true; uses: CouponUse[]; hasMore: boolean }
+  | { ok: false; error: CouponReadError };
+
+export async function readCouponUsesPage(
+  call: ReadHandle,
+  couponId: unknown,
+  { offset, limit }: { offset: number; limit: number },
+): Promise<CouponUsesPage> {
+  const id = couponIdSchema.safeParse(couponId);
+  if (!id.success) return { ok: false, error: "invalid" };
+  if (!(await couponExists(call, id.data))) {
+    return { ok: false, error: "not_found" };
+  }
+  const rows = (await call.rows(
+    "read the uses",
+    call.db
+      .from("coupon_redemptions")
+      .select(USE_COLUMNS)
+      .eq("coupon_id", id.data)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + limit),
+  )) as StoredUse[] | null;
+  const found = rows ?? [];
+  return {
+    ok: true,
+    hasMore: found.length > limit,
+    uses: found.slice(0, limit).map(useViewOf),
+  };
+}
+
+// ── What the assistants' tools add: names for ids ───────────────────────
+
+/**
+ * The names behind the ids a coupon holds, for a caller that prints them
+ * (the assistants' tools; the dashboard has its own, `fetchCouponScope`, in
+ * the browser). Read through the service key, ALL rows asked for: a coupon may
+ * name a service or session type that is off sale, which the form's own list
+ * leaves out. An id nobody holds is simply absent: the caller keeps the id
+ * and says the name is unknown.
+ */
+export type ScopeNames = {
+  /** Service id (as stored) to its title. */
+  services: Map<string, string>;
+  /** Session type id (lower case) to its label and the title of its service. */
+  tiers: Map<string, { label: string; service: string | null }>;
+};
+
+export async function readScopeNames(
+  call: ReadHandle,
+  serviceIds: string[],
+  tierIds: string[],
+): Promise<ScopeNames> {
+  const names: ScopeNames = { services: new Map(), tiers: new Map() };
+  const tiers: {
+    id: string;
+    label: string | null;
+    service_id: string | null;
+  }[] = [];
+  // A hundred at a time: the ids travel in the address of the request.
+  for (let i = 0; i < tierIds.length; i += 100) {
+    const rows = await call.rows(
+      "read the session types",
+      call.db
+        .from("service_tiers")
+        .select("id, label, service_id")
+        .in("id", tierIds.slice(i, i + 100)),
+    );
+    if (Array.isArray(rows)) tiers.push(...(rows as typeof tiers));
+  }
+  const wanted = new Set(serviceIds);
+  for (const tier of tiers) if (tier.service_id) wanted.add(tier.service_id);
+  const titles = new Map<string, string>();
+  const asked = [...wanted];
+  for (let i = 0; i < asked.length; i += 100) {
+    const rows = await call.rows(
+      "read the services",
+      call.db
+        .from("service_settings")
+        .select("id, title")
+        .in("id", asked.slice(i, i + 100)),
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const { id, title } = row as { id: string; title: string | null };
+      const text = title?.trim();
+      if (text) titles.set(id, text);
+    }
+  }
+  for (const id of serviceIds) {
+    const title = titles.get(id);
+    if (title) names.services.set(id, title);
+  }
+  for (const tier of tiers) {
+    const label = tier.label?.trim();
+    if (!label) continue;
+    names.tiers.set(tier.id.toLowerCase(), {
+      label,
+      service: tier.service_id ? (titles.get(tier.service_id) ?? null) : null,
+    });
+  }
+  return names;
+}
+
+/** The names of some saved segments of Campaigns, by id (lower case). */
+export async function readSegmentNames(
+  call: ReadHandle,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const rows = await call.rows(
+      "read the segments",
+      call.db
+        .from("campaign_segments")
+        .select("id, name")
+        .in("id", ids.slice(i, i + 100)),
+    );
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const { id, name } = row as { id: string; name: string | null };
+      if (name) names.set(String(id).toLowerCase(), name);
+    }
+  }
+  return names;
 }

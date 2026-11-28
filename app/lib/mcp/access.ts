@@ -50,6 +50,13 @@ export const TOOL_ACCESS = {
   list_race_registrations: ADMIN,
   list_education_sessions: ADMIN,
   list_education_enrollees: ADMIN,
+
+  // Coupons and the welcome window: the discount rules are the administrator's
+  // and the uses of a coupon carry customers' e-mail addresses. Readers only.
+  list_coupons: ADMIN,
+  get_coupon: ADMIN,
+  list_coupon_uses: ADMIN,
+  get_welcome_window: ADMIN,
 } as const satisfies Record<string, readonly McpRole[]>;
 
 export type ToolName = keyof typeof TOOL_ACCESS;
