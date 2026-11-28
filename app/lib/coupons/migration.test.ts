@@ -71,24 +71,13 @@ describe("the coupons migration: the file and the filter", () => {
     expect(/^\s*(BEGIN|COMMIT);\s*$/m.test(sent)).toBe(false);
   });
 
-  test("the FIRST statement sent is the lock timeout, so a queued lock gives up instead of holding the booking traffic", () => {
-    // The ALTER TABLE on bookings and the foreign keys to it queue behind any
-    // long transaction and, queued, block every later read and write of
-    // bookings. SET LOCAL lasts the one string's transaction.
-    expect(sent.trimStart().startsWith("SET LOCAL lock_timeout = '5s';")).toBe(
-      true,
-    );
-    expect(sent.match(/\block_timeout\b/g)).toHaveLength(1);
-    // It comes before anything that takes a lock.
-    expect(sent.indexOf("lock_timeout")).toBeLessThan(
-      sent.indexOf("CREATE TABLE"),
-    );
-    expect(sent.indexOf("lock_timeout")).toBeLessThan(
-      sent.indexOf("ALTER TABLE bookings"),
-    );
-    expect(sent.indexOf("lock_timeout")).toBeLessThan(
-      sent.indexOf("CREATE INDEX"),
-    );
+  test("nothing in the sent text changes session configuration: the live CLI refuses it", () => {
+    // `SET LOCAL lock_timeout` was tried and the CLI answers "Changing SQL
+    // session configuration is not allowed", so the whole string would fail.
+    // The `SET search_path` of the function is a function attribute, fine.
+    expect(sent).not.toMatch(/^\s*SET\s+(LOCAL\s+)?lock_timeout/im);
+    expect(sent).not.toMatch(/set_config/i);
+    expect(sent.trimStart().startsWith("CREATE TABLE")).toBe(true);
   });
 
   test("the function body keeps its own BEGIN (the filter only takes `BEGIN;`)", () => {

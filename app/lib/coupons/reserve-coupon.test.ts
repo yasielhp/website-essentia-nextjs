@@ -197,11 +197,6 @@ beforeEach(async () => {
 });
 
 describe("applying the file", () => {
-  test("the lock timeout is the transaction's, it does not stay on the session", async () => {
-    const [row] = await q<{ lock_timeout: string }>("SHOW lock_timeout");
-    expect(row.lock_timeout).toBe("0");
-  });
-
   test("both tables, the column and the function exist, with the types of the live schema", async () => {
     const columns = await q<{ t: string; c: string; ty: string; n: string }>(
       `SELECT table_name AS t, column_name AS c, data_type AS ty, is_nullable AS n

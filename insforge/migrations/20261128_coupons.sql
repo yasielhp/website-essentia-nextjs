@@ -223,16 +223,19 @@
 -- A string that opens with a comment is read by the CLI as an option and
 -- nothing is applied, which looks like success: always verify afterwards.
 --
--- `SET LOCAL lock_timeout = '5s'` is the first statement that is sent. The
--- ALTER TABLE on bookings and the foreign keys to it need locks that queue
+-- The ALTER TABLE on bookings and the foreign keys to it need locks that queue
 -- behind any long transaction and, while they queue, every later read and
--- write of bookings queues behind them: the site's booking traffic would wait
--- on this migration. With the timeout it gives up instead, and since one
--- string is one transaction nothing is applied: run it again in a quieter
--- moment. SET LOCAL lasts for the transaction of that string (the file's own
--- BEGIN and COMMIT are stripped by the filter); if the CLI ever ran the
--- statements one by one Postgres would only warn and the timeout would not
--- hold, and nothing else here would change.
+-- write of bookings queues behind them. The live CLI refuses any statement
+-- that changes session configuration (a SET LOCAL lock_timeout is not sent),
+-- so the safeguard is to apply at a quiet moment and check first that nothing
+-- is open:
+--
+--   SELECT pid, state, now() - xact_start AS age, left(query, 60)
+--   FROM pg_stat_activity
+--   WHERE xact_start IS NOT NULL AND pid <> pg_backend_pid();
+--
+-- The table is small (209 bookings) and the statements are instant once they
+-- hold their locks.
 --
 -- Verify afterwards:
 --
@@ -299,8 +302,6 @@
 -- rollback is the last block of this file.
 
 BEGIN;
-
-SET LOCAL lock_timeout = '5s';
 
 CREATE TABLE IF NOT EXISTS coupons (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
