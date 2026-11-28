@@ -16,7 +16,8 @@
     "education": "Education",
     "blog": "Blog",
     "settings": "Settings",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "coupons": "Coupons"
   },
   "breadcrumbs": {
     "sections": {
@@ -31,11 +32,13 @@
       "account": "Edit account",
       "settings": "Settings",
       "campaigns": "Campaigns",
+      "coupons": "Coupons",
       "messages": "Messages"
     },
     "leaves": {
       "new": "New",
       "newWhatsAppTemplate": "New WhatsApp template",
+      "newCoupon": "New coupon",
       "partner": "Partner Booking",
       "edit": "Edit",
       "registrations": "Registrations",
@@ -2688,6 +2691,268 @@
         "label": "Language"
       },
       "heading": "Automatic messages"
+    }
+  },
+  "coupons": {
+    "title": "Coupons",
+    "tooLarge": "There are too many coupons to load at once. Trying again will not fix it: tell whoever maintains the website.",
+    "new": "New coupon",
+    "table": {
+      "state": "State",
+      "code": "Code",
+      "name": "Name",
+      "discount": "Discount",
+      "appliesTo": "Applies to",
+      "who": "Who can use it",
+      "uses": "Uses",
+      "validity": "Validity"
+    },
+    "list": {
+      "percent": "{value} %",
+      "scopeEverything": "Everything",
+      "scopeServices": "{count, plural, one {# service} other {# services}}",
+      "scopeTiers": "{count, plural, one {# treatment} other {# treatments}}",
+      "usesOf": "{used} of {limit}",
+      "usesUnlimited": "{used}",
+      "usesExhausted": "Used up",
+      "validBetween": "{from} – {to}",
+      "validFrom": "From {from}",
+      "validUntil": "Until {to}",
+      "validNone": "No dates",
+      "openRow": "Open coupon {code}"
+    },
+    "eligibility": {
+      "everyone": "Everyone",
+      "new": "New clients only",
+      "newsletter": "Newsletter subscribers",
+      "new_newsletter": "New clients subscribed to the newsletter",
+      "custom": "Custom conditions",
+      "segment": "A saved segment",
+      "unreadable": "Cannot be read"
+    },
+    "chips": {
+      "segmentMissing": "Segment deleted",
+      "unreadable": "Conditions unreadable"
+    },
+    "empty": {
+      "title": "No coupons yet",
+      "body": "Create the first one to offer your clients a discount.",
+      "action": "New coupon"
+    },
+    "switch": {
+      "label": "Switch coupon {code} on or off",
+      "turnedOn": "Coupon {code} switched on",
+      "turnedOff": "Coupon {code} switched off",
+      "offTitle": "Switch off coupon {code}?",
+      "offBody": "It will stop working for new bookings. A booking already waiting for its payment keeps it only until checkout: it is checked again there and, if it is still off, it does not apply.",
+      "offNote": "Nothing is deleted: you can switch it back on whenever you want.",
+      "offYes": "Switch off",
+      "offWorking": "Switching off…",
+      "offNo": "Keep it on"
+    },
+    "errors": {
+      "forbidden": "You are not allowed to do this, or your session has expired. Sign in again and retry.",
+      "invalid": "Some of the data is not valid. Check the form.",
+      "not_found": "This coupon no longer exists.",
+      "takenAfterTimeout": "This code already exists: most likely the previous attempt did save. Check the coupon list before trying again.",
+      "stale": "This coupon changed since you opened the page: somebody edited it, or switched it on or off. Nothing was saved. Reload to see the current version.",
+      "failed": "It could not be completed. Please try again.",
+      "timeout": "The server did not answer in time. The coupon may or may not have been saved: reload to check before saving again.",
+      "generic": "Something went wrong. Please try again."
+    },
+    "validation": {
+      "codeInvalid": "The code is 3 to 32 characters: letters, numbers, hyphen and underscore, no spaces.",
+      "nameRequired": "Give it a name for the team.",
+      "nameTooLong": "The name takes 80 characters at most.",
+      "nameInvalid": "The name cannot hold control characters.",
+      "percentRange": "Enter a whole percentage from 1 to 99.",
+      "fixedInvalid": "Enter an amount in euros, for example 7.00.",
+      "fixedTooBig": "That amount is too large.",
+      "scopeEmpty": "Tick at least one service or treatment, or choose “Everything”.",
+      "whoUnreadable": "Choose who can use it: the saved conditions cannot be read.",
+      "conditionsEmpty": "Tick at least one condition, or choose “Everyone”.",
+      "segmentRequired": "Choose a segment.",
+      "maxRedemptionsInvalid": "Enter a whole number from 1 up, or leave it empty for no limit.",
+      "maxPerClientInvalid": "Enter a whole number from 1 to 1,000.",
+      "dateInvalid": "That date is not valid.",
+      "dateRange": "The date must be between the years 2000 and 2099.",
+      "endBeforeStart": "The end date must be after the start date.",
+      "invalidField": "Check this value.",
+      "codeTaken": "Another coupon already has this code.",
+      "codeLocked": "This coupon has been used: its code cannot be changed.",
+      "unknownService": "A service you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
+      "unknownConditionService": "One of the conditions names a service that no longer exists. Choose other conditions.",
+      "unknownTier": "A treatment you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
+      "unknownSegment": "That segment no longer exists. Choose another.",
+      "neverApplies": "With this discount the coupon would not apply to any treatment it covers: on every one it would leave less than €1 to pay (or none has a price)."
+    },
+    "form": {
+      "newTitle": "New coupon",
+      "editTitle": "Coupon {code}",
+      "statusOn": "Active",
+      "statusOff": "Switched off",
+      "reload": "Reload the page",
+      "openList": "See the coupons",
+      "saving": "Saving…",
+      "save": "Save",
+      "discardConfirm": "Discard the changes to this coupon?",
+      "discardKeep": "Keep editing",
+      "discardYes": "Discard"
+    },
+    "sections": {
+      "identity": "Code and name",
+      "discount": "Discount",
+      "scope": "Applies to",
+      "limits": "Limits",
+      "who": "Who can use it"
+    },
+    "code": {
+      "label": "Code",
+      "help": "What the client types to use it. Letters, numbers, hyphen and underscore; saved in capitals.",
+      "locked": "This coupon has been used, so its code cannot change (bookings keep it). To stop offering it, switch it off."
+    },
+    "name": {
+      "label": "Internal name",
+      "help": "Only the team sees it, for example “Reopening campaign”."
+    },
+    "discount": {
+      "description": "A percentage of the price or a fixed amount in euros.",
+      "typeLegend": "Type of discount",
+      "type": {
+        "percent": "Percentage",
+        "fixed": "Fixed amount"
+      },
+      "percentLabel": "Percentage off",
+      "fixedLabel": "Amount off (€)",
+      "percentHelp": "From 1 to 99. A coupon never makes a session free.",
+      "fixedHelp": "In euros, for example 7.00. It is taken off the session price.",
+      "minimum": "A coupon never applies to a treatment where it would leave less than €1 to pay: the bank does not charge less.",
+      "neverAll": "With this discount none of the treatments it covers would be left with €1 or more to pay: the coupon would apply to nothing and cannot be saved.",
+      "neverSome": "On {blocked} of the {covered} treatments it covers, this discount would leave less than €1 to pay and would not apply."
+    },
+    "scope": {
+      "description": "With nothing ticked, the coupon is valid for everything. A whole service covers all its treatments; a treatment can be ticked on its own.",
+      "legend": "What the coupon applies to",
+      "choice": {
+        "all": "Everything",
+        "some": "Only some services or treatments"
+      },
+      "choiceHelp": {
+        "all": "Any treatment booked on the website.",
+        "some": "Tick whole services or single treatments."
+      },
+      "loading": "Loading the services",
+      "loadFailed": "The services and treatments could not be loaded.",
+      "retry": "Try again",
+      "wholeService": "Whole service",
+      "included": "Included",
+      "minutes": "{count} min",
+      "tierOff": "Switched off",
+      "unknownTitle": "No longer offered",
+      "unknownHelp": "The coupon names these, but they are no longer among the services and treatments that can be chosen (or they could not be loaded). Remove them to save.",
+      "unknownService": "Service {id}",
+      "unknownTier": "Treatment {id}",
+      "removeUnknown": "Remove {id}"
+    },
+    "limits": {
+      "maxRedemptions": "Total uses",
+      "maxRedemptionsHelp": "How many bookings can use it across all clients. Empty means no limit.",
+      "noLimit": "No limit",
+      "maxPerClient": "Uses per client",
+      "maxPerClientHelp": "Counted by the booking's email. One by default.",
+      "startsOn": "From",
+      "endsOn": "Until",
+      "datesHelp": "Days are in Canary Islands time. It starts at the first moment of the first day and ends at the last moment of the last day. Empty means no date.",
+      "active": "Active",
+      "activeHint": "While active it works for new bookings. It is never deleted: to stop offering it, switch it off. A booking already waiting for its payment keeps it only until checkout."
+    },
+    "whoPicker": {
+      "description": "Checked against the booking's email.",
+      "legend": "Who can use the coupon",
+      "unreadable": "The saved conditions of this coupon cannot be read, so nobody can use it right now. Choose who can use it to fix it.",
+      "choice": {
+        "everyone": "Everyone",
+        "conditions": "Clients who meet conditions",
+        "segment": "A saved segment from Campaigns",
+        "custom": "Custom conditions"
+      },
+      "choiceHelp": {
+        "everyone": "Anyone with the code.",
+        "conditions": "Pick one or both.",
+        "segment": "The people of a segment you already have in Campaigns.",
+        "custom": "Made outside this form: kept exactly as they are."
+      },
+      "newClients": "New clients only",
+      "newClientsHelp": "New means no confirmed or completed booking under that email (the one being paid does not count).",
+      "newsletter": "Subscribed to the newsletter",
+      "newsletterHelp": "They accepted to receive news and have not unsubscribed.",
+      "segmentsFailed": "The segments could not be loaded.",
+      "retry": "Try again",
+      "segmentsLoading": "Loading the segments",
+      "noSegments": "There are no segments in Campaigns yet.",
+      "segmentLabel": "Segment",
+      "segmentPlaceholder": "Choose a segment",
+      "segmentGone": "This segment no longer exists: nobody can use the coupon. Choose another.",
+      "segmentHelp": "In a coupon, “never booked” counts only confirmed or completed bookings, not pending ones; in Campaigns pending ones count too. That is why the list of segments here does not show how many people each reaches."
+    },
+    "summary": {
+      "heading": "Summary",
+      "empty": "Enter the discount to see the summary.",
+      "notStacked": "The coupon does not add to the online payment discount: the lower of the two prices is charged.",
+      "percent": "{value} % off",
+      "fixed": "{amount} off",
+      "scopeAll": "everything",
+      "scopeNone": "(nothing chosen yet)",
+      "scopeNamed": "{names}",
+      "scopeServices": "{count, plural, one {# service} other {# services}}",
+      "scopeTiers": "{count, plural, one {# treatment} other {# treatments}}",
+      "scopeCounted": "{what}",
+      "oncePerClient": "once per client",
+      "timesPerClient": "{count} times per client",
+      "totalUses": "up to {count} uses in total",
+      "whoNewNewsletter": "new clients subscribed to the newsletter only",
+      "whoNew": "new clients only",
+      "whoNewsletter": "newsletter subscribers only",
+      "whoSegmentNamed": "the “{name}” segment only",
+      "whoSegment": "a segment only",
+      "whoCustom": "with custom conditions",
+      "whoUnreadable": "with conditions that cannot be read",
+      "between": "from {from} to {to}",
+      "since": "from {from}",
+      "until": "until {to}"
+    },
+    "toasts": {
+      "created": "Coupon created",
+      "saved": "Coupon saved"
+    },
+    "detail": {
+      "loading": "Loading the coupon",
+      "notFound": "Coupon not found",
+      "tooLarge": "There is too much data on this coupon to load at once. Trying again will not fix it: tell whoever maintains the website."
+    },
+    "uses": {
+      "title": "Uses",
+      "description": "Every booking that used the coupon. A use counts while its booking is not cancelled.",
+      "loadFailed": "The uses could not be loaded.",
+      "tooLarge": "There are too many uses to load at once. Trying again will not fix it: tell whoever maintains the website.",
+      "incomeHelp": "Collected is what those bookings hold paid today, less what was returned. The totals count every live use.",
+      "totals": {
+        "live": "Live uses",
+        "discount": "Discount given",
+        "income": "Collected on those bookings"
+      },
+      "truncated": "Showing the {count} most recent uses, and there are more. The totals above do count every live use.",
+      "empty": "Nobody has used this coupon yet.",
+      "columns": {
+        "date": "Date",
+        "client": "Email",
+        "discount": "Discount",
+        "final": "Final price",
+        "status": "Booking",
+        "booking": "Open the booking"
+      },
+      "notCounted": "Cancelled: does not count",
+      "openBooking": "Open the booking"
     }
   },
   "bonuses": {

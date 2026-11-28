@@ -1,0 +1,130 @@
+import { eurosToCents } from "./rules";
+
+/**
+ * What the form offers a coupon to apply to: the services and, inside each,
+ * its session types (the "treatments" the team talks about). Plain values and
+ * pure functions, so the reading (`app/services/coupon-scope.client.ts`) and
+ * the screen can be tested apart.
+ *
+ * Prices are in CENTS, like everything the coupon rules touch. A session type
+ * costs what the website charges, else the centre's price (the booking form's
+ * own rule, `priceOf` in `bookings/public-booking.ts`, and what `save.ts`
+ * checks a fixed amount against), and a type with neither has no price.
+ */
+
+export type ScopeTier = {
+  id: string;
+  label: string;
+  /** Length of the session, when the row says it. */
+  minutes: number | null;
+  /** Switched off in Settings: not on sale, but a coupon may still name it. */
+  active: boolean;
+  /** What the website charges, in cents; null when it has no price. */
+  listCents: number | null;
+};
+
+export type ScopeService = {
+  id: string;
+  title: string;
+  tiers: ScopeTier[];
+};
+
+/** A service as `service_settings` holds it (only what the form reads). */
+export type ServiceRow = {
+  id: string;
+  title: string | null;
+  active: boolean | null;
+};
+
+/** A session type as `service_tiers` holds it (only what the form reads). */
+export type TierRow = {
+  id: string;
+  service_id: string | null;
+  label: string | null;
+  duration_minutes: number | null;
+  price_eur: unknown;
+  price_center_eur: unknown;
+  active: boolean | null;
+  sort_order: number | null;
+};
+
+/** `numeric` columns may arrive as text; anything that is not a price is null. */
+export function listCentsOf(
+  priceEur: unknown,
+  priceCenterEur: unknown,
+): number | null {
+  const raw = priceEur ?? priceCenterEur;
+  const euros =
+    typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  if (typeof euros !== "number") return null;
+  const cents = eurosToCents(euros);
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+/**
+ * The services that are on sale and have at least one session type, each with
+ * its session types in the order Settings keeps them. A service with no
+ * session type has nothing a coupon could take anything off, so it is not
+ * offered; one that is already on a coupon is still shown by the form (as one
+ * that is no longer offered), never silently dropped.
+ */
+export function buildScopeOptions(
+  services: ServiceRow[],
+  tiers: TierRow[],
+): ScopeService[] {
+  const byService = new Map<string, TierRow[]>();
+  for (const tier of tiers) {
+    if (!tier.service_id) continue;
+    const list = byService.get(tier.service_id) ?? [];
+    list.push(tier);
+    byService.set(tier.service_id, list);
+  }
+
+  const out: ScopeService[] = [];
+  for (const service of services) {
+    if (service.active !== true) continue;
+    const rows = byService.get(service.id);
+    if (!rows || rows.length === 0) continue;
+    const ordered = [...rows].sort(
+      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+    );
+    out.push({
+      id: service.id,
+      title: service.title?.trim() || service.id,
+      tiers: ordered.map((row) => ({
+        id: row.id.toLowerCase(),
+        label: row.label?.trim() || row.id,
+        minutes:
+          typeof row.duration_minutes === "number"
+            ? row.duration_minutes
+            : null,
+        active: row.active === true,
+        listCents: listCentsOf(row.price_eur, row.price_center_eur),
+      })),
+    });
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** Every session type of every service, by id. */
+export function tiersById(services: ScopeService[]): Map<string, ScopeTier> {
+  const map = new Map<string, ScopeTier>();
+  for (const service of services) {
+    for (const tier of service.tiers) map.set(tier.id, tier);
+  }
+  return map;
+}
+
+/** The ids on a coupon that the offered services and session types do not hold. */
+export function unknownScope(
+  services: ScopeService[],
+  serviceIds: string[],
+  tierIds: string[],
+): { serviceIds: string[]; tierIds: string[] } {
+  const knownServices = new Set(services.map((s) => s.id));
+  const knownTiers = tiersById(services);
+  return {
+    serviceIds: serviceIds.filter((id) => !knownServices.has(id)),
+    tierIds: tierIds.filter((id) => !knownTiers.has(id)),
+  };
+}

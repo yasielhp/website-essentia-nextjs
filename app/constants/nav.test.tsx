@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import en from "../../messages/en/dashboard.json";
 import es from "../../messages/es/dashboard.json";
+import { COUPONS_PATH } from "@/lib/coupons/routes";
 import { navIcons, navLinks } from "./nav";
 
 describe("the sidebar", () => {
@@ -32,6 +33,41 @@ describe("the sidebar", () => {
         href !== "/dashboard";
       expect(underSettings).toBe(false);
       expect(href.startsWith("/dashboard/settings")).toBe(false);
+    }
+  });
+});
+
+describe("Coupons is in the sidebar for administrators", () => {
+  test("an entry with its own icon, pointing at the list, named in both languages", () => {
+    const entry = navLinks.find((l) => l.key === "coupons");
+    expect(entry?.href).toBe(COUPONS_PATH);
+    expect(entry?.href).toBe("/dashboard/coupons");
+    expect(navIcons.coupons).toBeTruthy();
+    expect(es.nav.coupons).toBe("Cupones");
+    expect(en.nav.coupons).toBe("Coupons");
+  });
+
+  test("it sits beside Campaigns, which it belongs with", () => {
+    const keys = navLinks.map((l) => l.key);
+    expect(keys.indexOf("coupons")).toBe(keys.indexOf("campaigns") + 1);
+  });
+
+  test("it is not under Settings, and on its pages no other entry of the sidebar is marked", () => {
+    expect(COUPONS_PATH.startsWith("/dashboard/settings")).toBe(false);
+    // The shell's own rule (`isNavActive`): the overview only on its own page,
+    // every other entry on its page and under it.
+    const active = (href: string, pathname: string) =>
+      href === "/dashboard"
+        ? pathname === href
+        : pathname === href || pathname.startsWith(href + "/");
+    for (const page of [
+      COUPONS_PATH,
+      `${COUPONS_PATH}/new`,
+      `${COUPONS_PATH}/abc`,
+    ]) {
+      expect(
+        navLinks.filter((l) => active(l.href, page)).map((l) => l.key),
+      ).toEqual(["coupons"]);
     }
   });
 });

@@ -16,7 +16,8 @@
     "education": "Formación",
     "blog": "Blog",
     "settings": "Ajustes",
-    "campaigns": "Campañas"
+    "campaigns": "Campañas",
+    "coupons": "Cupones"
   },
   "breadcrumbs": {
     "sections": {
@@ -31,11 +32,13 @@
       "account": "Editar cuenta",
       "settings": "Ajustes",
       "campaigns": "Campañas",
+      "coupons": "Cupones",
       "messages": "Mensajes"
     },
     "leaves": {
       "new": "Nuevo",
       "newWhatsAppTemplate": "Nueva plantilla de WhatsApp",
+      "newCoupon": "Nuevo cupón",
       "partner": "Reserva de partner",
       "edit": "Editar",
       "registrations": "Inscripciones",
@@ -2688,6 +2691,268 @@
         "label": "Idioma"
       },
       "heading": "Mensajes automáticos"
+    }
+  },
+  "coupons": {
+    "title": "Cupones",
+    "tooLarge": "Hay demasiados cupones para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web.",
+    "new": "Nuevo cupón",
+    "table": {
+      "state": "Estado",
+      "code": "Código",
+      "name": "Nombre",
+      "discount": "Descuento",
+      "appliesTo": "Se aplica a",
+      "who": "Quién puede usarlo",
+      "uses": "Usos",
+      "validity": "Vigencia"
+    },
+    "list": {
+      "percent": "{value} %",
+      "scopeEverything": "Todo",
+      "scopeServices": "{count, plural, one {# servicio} other {# servicios}}",
+      "scopeTiers": "{count, plural, one {# tratamiento} other {# tratamientos}}",
+      "usesOf": "{used} de {limit}",
+      "usesUnlimited": "{used}",
+      "usesExhausted": "Agotado",
+      "validBetween": "{from} – {to}",
+      "validFrom": "Desde {from}",
+      "validUntil": "Hasta {to}",
+      "validNone": "Sin fechas",
+      "openRow": "Abrir el cupón {code}"
+    },
+    "eligibility": {
+      "everyone": "Todo el mundo",
+      "new": "Solo clientas nuevas",
+      "newsletter": "Suscritas a la newsletter",
+      "new_newsletter": "Nuevas y suscritas a la newsletter",
+      "custom": "Condiciones personalizadas",
+      "segment": "Un segmento guardado",
+      "unreadable": "No se puede leer"
+    },
+    "chips": {
+      "segmentMissing": "Segmento eliminado",
+      "unreadable": "Condiciones ilegibles"
+    },
+    "empty": {
+      "title": "Todavía no hay cupones",
+      "body": "Crea el primero para ofrecer un descuento a tus clientas.",
+      "action": "Nuevo cupón"
+    },
+    "switch": {
+      "label": "Activar o desactivar el cupón {code}",
+      "turnedOn": "Cupón {code} activado",
+      "turnedOff": "Cupón {code} desactivado",
+      "offTitle": "¿Desactivar el cupón {code}?",
+      "offBody": "Dejará de funcionar en las reservas nuevas. Una reserva que ya espera el pago lo conserva solo hasta el cobro: allí se comprueba de nuevo y, si sigue desactivado, no se aplica.",
+      "offNote": "No se borra nada: puedes volver a activarlo cuando quieras.",
+      "offYes": "Desactivar",
+      "offWorking": "Desactivando…",
+      "offNo": "Mantenerlo activo"
+    },
+    "errors": {
+      "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
+      "invalid": "Algún dato no es válido. Revisa el formulario.",
+      "not_found": "Este cupón ya no existe.",
+      "takenAfterTimeout": "Este código ya existe: lo más probable es que el intento anterior sí se guardara. Mira la lista de cupones antes de volver a intentarlo.",
+      "stale": "Este cupón ha cambiado desde que abriste la página: alguien lo ha editado, activado o desactivado. No se guardó nada. Recarga para ver la versión actual.",
+      "failed": "No se pudo completar. Inténtalo de nuevo.",
+      "timeout": "El servidor no contestó a tiempo. Puede que el cupón se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
+      "generic": "Algo ha fallado. Inténtalo de nuevo."
+    },
+    "validation": {
+      "codeInvalid": "El código lleva de 3 a 32 caracteres: letras, números, guion y guion bajo, sin espacios.",
+      "nameRequired": "Ponle un nombre para el equipo.",
+      "nameTooLong": "El nombre admite 80 caracteres como máximo.",
+      "nameInvalid": "El nombre no puede llevar caracteres de control.",
+      "percentRange": "Indica un porcentaje entero de 1 a 99.",
+      "fixedInvalid": "Indica un importe en euros, por ejemplo 7,00.",
+      "fixedTooBig": "Ese importe es demasiado grande.",
+      "scopeEmpty": "Marca al menos un servicio o un tratamiento, o elige «Todo».",
+      "whoUnreadable": "Elige quién puede usarlo: las condiciones guardadas no se pueden leer.",
+      "conditionsEmpty": "Marca al menos una condición, o elige «Todo el mundo».",
+      "segmentRequired": "Elige un segmento.",
+      "maxRedemptionsInvalid": "Indica un número entero de 1 en adelante, o déjalo vacío para no limitar.",
+      "maxPerClientInvalid": "Indica un número entero de 1 a 1.000.",
+      "dateInvalid": "Esa fecha no es válida.",
+      "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
+      "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
+      "invalidField": "Revisa este dato.",
+      "codeTaken": "Ya hay un cupón con este código.",
+      "codeLocked": "Este cupón ya se ha usado: su código no se puede cambiar.",
+      "unknownService": "Algún servicio elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",
+      "unknownConditionService": "Alguna de las condiciones nombra un servicio que ya no existe. Elige otras condiciones.",
+      "unknownTier": "Algún tratamiento elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",
+      "unknownSegment": "Ese segmento ya no existe. Elige otro.",
+      "neverApplies": "Con este descuento el cupón no se aplicaría a ningún tratamiento de los que cubre: en todos dejaría menos de 1 € por pagar (o ninguno tiene precio)."
+    },
+    "form": {
+      "newTitle": "Nuevo cupón",
+      "editTitle": "Cupón {code}",
+      "statusOn": "Activo",
+      "statusOff": "Desactivado",
+      "reload": "Recargar la página",
+      "openList": "Ver los cupones",
+      "saving": "Guardando…",
+      "save": "Guardar",
+      "discardConfirm": "¿Descartar los cambios de este cupón?",
+      "discardKeep": "Seguir editando",
+      "discardYes": "Descartar"
+    },
+    "sections": {
+      "identity": "Código y nombre",
+      "discount": "Descuento",
+      "scope": "Se aplica a",
+      "limits": "Límites",
+      "who": "Quién puede usarlo"
+    },
+    "code": {
+      "label": "Código",
+      "help": "Lo que escribe la clienta para usarlo. Letras, números, guion y guion bajo; se guarda en mayúsculas.",
+      "locked": "Este cupón ya se ha usado, así que su código no se puede cambiar (las reservas lo guardan). Para dejar de ofrecerlo, desactívalo."
+    },
+    "name": {
+      "label": "Nombre interno",
+      "help": "Solo lo ve el equipo, por ejemplo «Campaña de reapertura»."
+    },
+    "discount": {
+      "description": "Un porcentaje del precio o un importe fijo en euros.",
+      "typeLegend": "Tipo de descuento",
+      "type": {
+        "percent": "Porcentaje",
+        "fixed": "Importe fijo"
+      },
+      "percentLabel": "Porcentaje de descuento",
+      "fixedLabel": "Importe del descuento (€)",
+      "percentHelp": "De 1 a 99. Un cupón no deja una sesión gratis.",
+      "fixedHelp": "En euros, por ejemplo 7,00. Se descuenta del precio de la sesión.",
+      "minimum": "Un cupón nunca se aplica a un tratamiento en el que dejaría menos de 1 € por pagar: el banco no cobra menos.",
+      "neverAll": "Con este descuento, ningún tratamiento de los que cubre llega a 1 € por pagar: el cupón no se aplicaría a nada y no se podrá guardar.",
+      "neverSome": "En {blocked} de los {covered} tratamientos que cubre, este descuento dejaría menos de 1 € por pagar y no se aplicaría."
+    },
+    "scope": {
+      "description": "Sin nada marcado, el cupón vale para todo. Un servicio entero cubre todos sus tratamientos; un tratamiento se puede marcar solo.",
+      "legend": "A qué se aplica el cupón",
+      "choice": {
+        "all": "Todo",
+        "some": "Solo algunos servicios o tratamientos"
+      },
+      "choiceHelp": {
+        "all": "Cualquier tratamiento que se reserve en la web.",
+        "some": "Marca los servicios enteros o los tratamientos concretos."
+      },
+      "loading": "Cargando los servicios",
+      "loadFailed": "No se pudieron cargar los servicios y tratamientos.",
+      "retry": "Reintentar",
+      "wholeService": "Todo el servicio",
+      "included": "Incluido",
+      "minutes": "{count} min",
+      "tierOff": "Desactivado",
+      "unknownTitle": "Ya no se ofrecen",
+      "unknownHelp": "El cupón nombra esto, pero ya no está entre los servicios y tratamientos que se pueden elegir (o no se pudo cargar). Quítalo para guardar.",
+      "unknownService": "Servicio {id}",
+      "unknownTier": "Tratamiento {id}",
+      "removeUnknown": "Quitar {id}"
+    },
+    "limits": {
+      "maxRedemptions": "Usos en total",
+      "maxRedemptionsHelp": "Cuántas reservas pueden usarlo entre todas las clientas. Vacío, sin límite.",
+      "noLimit": "Sin límite",
+      "maxPerClient": "Usos por clienta",
+      "maxPerClientHelp": "Se cuentan por el correo de la reserva. Por defecto, una vez.",
+      "startsOn": "Desde",
+      "endsOn": "Hasta",
+      "datesHelp": "Los días son de hora de Canarias. Empieza a primera hora del primer día y acaba a última hora del último. Vacío, sin fecha.",
+      "active": "Activo",
+      "activeHint": "Si está activo, funciona en las reservas nuevas. No se borra: para dejar de ofrecerlo, desactívalo. Una reserva que ya espera el pago lo conserva solo hasta el cobro."
+    },
+    "whoPicker": {
+      "description": "Se comprueba por el correo de la reserva.",
+      "legend": "Quién puede usar el cupón",
+      "unreadable": "Las condiciones guardadas de este cupón no se pueden leer, así que ahora no lo puede usar nadie. Elige quién puede usarlo para arreglarlo.",
+      "choice": {
+        "everyone": "Todo el mundo",
+        "conditions": "Clientas que cumplan condiciones",
+        "segment": "Un segmento guardado de Campañas",
+        "custom": "Condiciones personalizadas"
+      },
+      "choiceHelp": {
+        "everyone": "Cualquier persona con el código.",
+        "conditions": "Elige una o las dos.",
+        "segment": "Las personas de un segmento que ya tienes en Campañas.",
+        "custom": "Hechas fuera de este formulario: se mantienen tal cual."
+      },
+      "newClients": "Solo clientas nuevas",
+      "newClientsHelp": "Nuevas son las que no tienen ninguna reserva confirmada ni completada con ese correo (la que se está pagando no cuenta).",
+      "newsletter": "Suscritas a la newsletter",
+      "newsletterHelp": "Que hayan aceptado recibir las novedades y no se hayan dado de baja.",
+      "segmentsFailed": "No se pudieron cargar los segmentos.",
+      "retry": "Reintentar",
+      "segmentsLoading": "Cargando los segmentos",
+      "noSegments": "Todavía no hay segmentos en Campañas.",
+      "segmentLabel": "Segmento",
+      "segmentPlaceholder": "Elige un segmento",
+      "segmentGone": "Este segmento ya no existe: el cupón no lo puede usar nadie. Elige otro.",
+      "segmentHelp": "En un cupón, «nunca ha reservado» se cuenta solo con reservas confirmadas o completadas, no con las pendientes; en Campañas también cuentan las pendientes. La lista de segmentos de aquí no muestra cuántas personas alcanza por eso."
+    },
+    "summary": {
+      "heading": "Resumen",
+      "empty": "Indica el descuento para ver el resumen.",
+      "notStacked": "El cupón no se suma al descuento por pago online: se cobra el precio más bajo de los dos.",
+      "percent": "{value} % de descuento",
+      "fixed": "{amount} de descuento",
+      "scopeAll": "en todo",
+      "scopeNone": "(sin elegir dónde)",
+      "scopeNamed": "en {names}",
+      "scopeServices": "{count, plural, one {# servicio} other {# servicios}}",
+      "scopeTiers": "{count, plural, one {# tratamiento} other {# tratamientos}}",
+      "scopeCounted": "en {what}",
+      "oncePerClient": "una vez por clienta",
+      "timesPerClient": "{count} veces por clienta",
+      "totalUses": "hasta {count} usos en total",
+      "whoNewNewsletter": "solo para clientas nuevas suscritas a la newsletter",
+      "whoNew": "solo para clientas nuevas",
+      "whoNewsletter": "solo para suscritas a la newsletter",
+      "whoSegmentNamed": "solo para el segmento «{name}»",
+      "whoSegment": "solo para un segmento",
+      "whoCustom": "con condiciones personalizadas",
+      "whoUnreadable": "con condiciones que no se pueden leer",
+      "between": "del {from} al {to}",
+      "since": "desde el {from}",
+      "until": "hasta el {to}"
+    },
+    "toasts": {
+      "created": "Cupón creado",
+      "saved": "Cupón guardado"
+    },
+    "detail": {
+      "loading": "Cargando el cupón",
+      "notFound": "Cupón no encontrado",
+      "tooLarge": "Hay demasiados datos de este cupón para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web."
+    },
+    "uses": {
+      "title": "Usos",
+      "description": "Cada reserva que ha usado el cupón. Cuenta mientras su reserva no esté cancelada.",
+      "loadFailed": "No se pudieron cargar los usos.",
+      "tooLarge": "Hay demasiados usos para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web.",
+      "incomeHelp": "Cobrado es lo que esas reservas tienen pagado hoy, menos lo que se ha devuelto. Los totales cuentan todos los usos vigentes.",
+      "totals": {
+        "live": "Usos vigentes",
+        "discount": "Descuento dado",
+        "income": "Cobrado de esas reservas"
+      },
+      "truncated": "Se muestran los {count} usos más recientes y hay más. Los totales de arriba sí cuentan todos los usos vigentes.",
+      "empty": "Todavía nadie ha usado este cupón.",
+      "columns": {
+        "date": "Fecha",
+        "client": "Correo",
+        "discount": "Descuento",
+        "final": "Precio final",
+        "status": "Reserva",
+        "booking": "Abrir la reserva"
+      },
+      "notCounted": "Cancelada: no cuenta",
+      "openBooking": "Abrir la reserva"
     }
   },
   "bonuses": {

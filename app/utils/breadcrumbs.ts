@@ -3,6 +3,7 @@ import {
   parseMessageRoute,
   whatsappTemplatesHref,
 } from "@/lib/messages/message-route";
+import { COUPONS_PATH } from "@/lib/coupons/routes";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -30,6 +31,7 @@ export type Breadcrumb = {
 const SECTION_KEYS: Record<string, string> = {
   blog: "sections.blog",
   campaigns: "sections.campaigns",
+  coupons: "sections.coupons",
   bookings: "sections.bookings",
   contacts: "sections.users",
   subscriptions: "sections.subscriptions",
@@ -110,6 +112,15 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     return [
       { key: "sections.settings", href: whatsappTemplatesHref() },
       { key: "leaves.newWhatsAppTemplate" },
+    ];
+  }
+
+  // A new coupon: Coupons (back to the list) › New coupon. The generic leaf
+  // would read just "New", which on this screen does not say what is new.
+  if (section === "coupons" && rest.length === 1 && rest[0] === "new") {
+    return [
+      { key: "sections.coupons", href: COUPONS_PATH },
+      { key: "leaves.newCoupon" },
     ];
   }
 

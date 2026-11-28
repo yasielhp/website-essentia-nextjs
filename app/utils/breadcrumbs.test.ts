@@ -102,3 +102,41 @@ describe("the page of a new WhatsApp template", () => {
     ]);
   });
 });
+
+describe("the coupon screens", () => {
+  const ID = "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34";
+
+  test("the list is one crumb, the section", () => {
+    expect(getBreadcrumbs("/dashboard/coupons")).toEqual([
+      { key: "sections.coupons" },
+    ]);
+  });
+
+  test("a new coupon reads Coupons (back to the list) › New coupon, not the generic 'New'", () => {
+    expect(getBreadcrumbs("/dashboard/coupons/new")).toEqual([
+      { key: "sections.coupons", href: "/dashboard/coupons" },
+      { key: "leaves.newCoupon" },
+    ]);
+  });
+
+  test("a coupon's page has the list as its parent and, while it is read, the generic leaf: the shell swaps in its code (a dynamic label)", () => {
+    expect(getBreadcrumbs(`/dashboard/coupons/${ID}`)).toEqual([
+      { key: "sections.coupons", href: "/dashboard/coupons" },
+      { key: "leaves.edit" },
+    ]);
+  });
+
+  test("a trailing slash changes nothing", () => {
+    expect(getBreadcrumbs("/dashboard/coupons/new/")).toEqual(
+      getBreadcrumbs("/dashboard/coupons/new"),
+    );
+  });
+
+  test("a segment called 'new' somewhere deeper is not the new-coupon page", () => {
+    expect(
+      getBreadcrumbs("/dashboard/coupons/new/extra").some(
+        (c) => c.key === "leaves.newCoupon",
+      ),
+    ).toBe(false);
+  });
+});
