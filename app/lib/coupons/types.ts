@@ -3,7 +3,7 @@
  * say no. Types only: nothing here runs, so the dashboard, the server actions
  * and the tests can all import it.
  */
-import type { BestCharge } from "./rules";
+import type { BestCharge, ChargeSource } from "./rules";
 
 /**
  * One row of `coupons`, with the columns the migration defines (snake_case,
@@ -94,3 +94,28 @@ export type CouponVerdict =
       reason: CouponRejection;
       publicReason: PublicCouponReason;
     };
+
+/**
+ * What the browser may be told about a verdict (`toPublicVerdict`): explicit
+ * fields only, so a field added to the row or to the verdict later (the
+ * internal name, the eligibility, the limits, the team's own reason) cannot
+ * leak by being spread into a response. Money is in cents. A refusal carries
+ * the PUBLIC reason alone.
+ */
+export type PublicCouponVerdict =
+  | {
+      ok: true;
+      code: string;
+      discountType: CouponRow["discount_type"];
+      discountValue: number;
+      /** The booking's list price: what it costs before any discount. */
+      listCents: number;
+      /** What the bank is asked for. */
+      chargeCents: number;
+      couponDiscountCents: number;
+      onlineDiscountCents: number;
+      source: ChargeSource;
+      /** The coupon applied to this price but the online discount was lower. */
+      couponBeaten: boolean;
+    }
+  | { ok: false; reason: PublicCouponReason };
