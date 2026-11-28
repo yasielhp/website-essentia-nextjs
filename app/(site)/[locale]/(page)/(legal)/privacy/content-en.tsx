@@ -111,6 +111,17 @@ export function PrivacyEN() {
           at any time).
         </li>
         <li>To send newsletters and promotional offers (with your consent).</li>
+        {/* DRAFT, pending legal review: the purpose of the coupon checks
+            (docs/plans/2026-11-28-coupons-apply.md). Its legal basis is the
+            booking's own (section 3, contract performance); the owner's
+            lawyer must confirm it before this page is published. */}
+        <li>
+          To check, when you apply a discount coupon, that you meet its
+          conditions (for example, being a new client or a newsletter
+          subscriber), using your booking email address, your booking history
+          and your newsletter preference, and to record the coupon used on your
+          booking.
+        </li>
         <li>To improve our website experience and services.</li>
         <li>To comply with legal and regulatory obligations.</li>
       </ul>

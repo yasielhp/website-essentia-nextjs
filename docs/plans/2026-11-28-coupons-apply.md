@@ -1,0 +1,316 @@
+# Cupones: qué hay hecho y cómo ponerlos en marcha (2026-11-28)
+
+Para la dueña y para Xela. Está escrita con lo que hay en el código de la rama `feat/coupons` y con lo que se leyó en la base de datos viva el 2026-11-28 (solo lecturas: no se ha escrito nada en ella). Diseño: `docs/plans/2026-11-28-coupons-design.md`. Detalle técnico: apartado «Coupons» de `CLAUDE.md`.
+
+**Lo esencial.**
+
+1. El código está hecho y probado con tests. La migración de la base de datos (`insforge/migrations/20261128_coupons.sql`) **no está aplicada**: las tablas no existen todavía.
+2. Hay que aplicarla **antes** de publicar el código. Aplicarla antes no cambia nada de lo que hay publicado hoy.
+3. Nadie ha abierto ninguna pantalla en un navegador (apartado 3). Todo lo visual está sin ver.
+4. Necesitan tu visto bueno, uno a uno: aplicar la migración, cualquier prueba que escriba filas en la base real y cada `push`.
+
+## 1. Qué está hecho
+
+- **Panel (solo administradores).** Menú **Cupones**. Se crea un cupón con código, nombre interno, descuento (un porcentaje del 1 al 99 o un importe fijo en euros), a qué se aplica (todo, servicios enteros o tratamientos concretos), cuántos usos en total, cuántos por clienta (por correo), fechas de inicio y fin, y quién puede usarlo (todo el mundo, solo clientas nuevas, solo suscritas a la newsletter, o un segmento guardado de Campañas). Se enciende y se apaga con un interruptor. **No se pueden borrar**: un cupón usado es historia; se apaga.
+- **Paso de pago de la reserva.** La clienta ve tres líneas: Precio, Cupón y Total. Puede escribir un código, quitarlo o cambiarlo. Un enlace `…/reserva?cupon=CODIGO` lo deja puesto.
+- **Cobro.** El servidor decide el precio, nunca el navegador. Redsys cobra el precio con el cupón. Si en ese instante el cupón ya no vale (se agotó, se apagó), **no se cobra nada** y la clienta lo ve en el paso.
+- **Ficha de una reserva (panel).** Una línea con el cupón, el precio de lista, el descuento y el total.
+- **Ventana promocional** (`/dashboard/coupons/popup`). Una ventana al entrar en la web, con texto en español e inglés y, si quieres, un cupón enlazado.
+- **Textos legales.** Términos, apartado 3.5 «Cupones de descuento», y una línea en la Política de privacidad (ver la decisión 7 del apartado 6).
+
+**Reglas, en llano.**
+
+- Un cupón por reserva. No se suma al descuento por pago online: se cobra **el precio más bajo** de los dos (hoy el descuento online es 0 %, comprobado en la base el 2026-11-28, así que ahora no cambia nada).
+- Un cupón nunca deja menos de 1 € por pagar: si lo dejara, no se aplica a ese tratamiento.
+- No hay cupones del 100 %.
+- «Clienta nueva» = ninguna reserva **confirmada o completada** con ese correo. Un borrador abandonado o una reserva cancelada la dejan «nueva». Límite conocido: quien escriba otro correo cuenta como nueva (la reserva pública no comprueba que el correo sea de quien lo escribe).
+- Un uso cuenta mientras la reserva no esté cancelada. Se libera si la reserva se cancela, también si cancela el sistema por no pagar (a los 30 minutos desde el último intento de pago, y el proceso pasa cada 15, así que hasta unos 45).
+- Las fechas son inclusivas: un cupón que acaba el día 31 vale todo el 31 (hora de Canarias).
+- Si se cancela con reembolso (24 horas o más antes), se devuelve lo pagado, es decir, el precio con descuento, y el uso queda libre.
+
+## 2. Qué verá la dueña
+
+| Dónde                                                | Qué hay                                                                                                                                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Menú del panel → **Cupones** (`/dashboard/coupons`)  | La lista: interruptor, código, descuento, a qué se aplica, quién, usos («3 de 50»), vigencia. Botón **Nuevo cupón**.                                                 |
+| `/dashboard/coupons/new` y `/dashboard/coupons/<id>` | El formulario; en la página de un cupón, debajo, sus usos (quién, la reserva, fecha, descuento) y los totales.                                                       |
+| `/dashboard/coupons/popup`                           | La ventana promocional: interruptor, cupón enlazado, textos ES/EN, segundos de espera, fechas, y una vista previa al lado.                                           |
+| Paso de pago en `/reserva` (y `/booking`)            | Precio, Cupón, Total; «¿Tienes un cupón?», Aplicar, Quitar; avisos («Este cupón no es válido», «Tu cupón no suma…»).                                                 |
+| Cualquier página pública                             | La ventana, cuando esté encendida, tras la espera configurada. Su botón lleva a reservar con el código puesto.                                                       |
+| Ficha de una reserva con cupón                       | La línea del cupón junto al pago. En la edición de esa reserva, al elegir «Estado del pago: Pagada», el «Importe cobrado (€)» ya viene con el precio de esa reserva. |
+
+El menú **Cupones** solo lo ven las administradoras. El personal y las socias (partners) siguen viendo solo Resumen y Reservas.
+
+## 3. Qué no ha visto ninguna persona
+
+**Nadie ha abierto el navegador.** Todo se ha comprobado con tests, el compilador y el linter, nada con los ojos. Sin ver, como mínimo:
+
+- las cuatro pantallas del panel (lista, nuevo/editar, detalle con usos, ventana promocional con su vista previa);
+- el paso de pago con y sin cupón, en móvil y en escritorio, en español e inglés;
+- la ventana en la web pública (su aspecto, la espera, que no salga en la reserva ni con el aviso de cookies sin responder, el foco y el cierre con Escape);
+- la línea del cupón en la ficha de una reserva y la edición de esa reserva;
+- los textos nuevos de Términos 3.5 y de Privacidad en la página (los tests leen el texto, no la página);
+- ningún pago de verdad con cupón, ni siquiera en el entorno de pruebas de Redsys.
+
+## 4. Plan de puesta en marcha
+
+Todo desde la carpeta del repositorio. Las consultas de lectura son seguras y se pueden repetir. Las cifras esperadas son las de hoy.
+
+### Quién hace qué
+
+| Paso                                                                    | Quién                                           |
+| ----------------------------------------------------------------------- | ----------------------------------------------- |
+| Dar el visto bueno a aplicar, a cada prueba que escribe y a cada `push` | **La dueña**                                    |
+| Ejecutar los comandos de este apartado                                  | **Xela** (o quien tenga acceso a la terminal)   |
+| Cambiar los ficheros del apartado 4.E, probarlos y subirlos             | Quien programa (Claude Code o el desarrollador) |
+| Revisar las pantallas del apartado 7                                    | **La dueña**                                    |
+
+### A. Antes de empezar: nadie debe estar escribiendo
+
+La migración toca la tabla de reservas (209 filas hoy; es instantánea una vez tiene sus bloqueos). Si hubiera una transacción larga abierta, la migración esperaría y todo lo demás detrás de ella. Elige un momento tranquilo y comprueba:
+
+```bash
+npx -y @insforge/cli@latest db query "SELECT pid, state, now() - xact_start AS age, left(query, 60) FROM pg_stat_activity WHERE xact_start IS NOT NULL AND pid <> pg_backend_pid();"
+```
+
+Esperado: `No rows returned.` (es lo que contestó hoy). Si sale alguna fila, espera a que acabe y repite.
+
+También comprueba que no está ya aplicada:
+
+```bash
+npx -y @insforge/cli@latest db query "SELECT c.relname, c.relrowsecurity FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN ('coupons', 'coupon_redemptions');"
+```
+
+Esperado antes de aplicar: `No rows returned.`
+
+### B. Aplicar la migración (necesita el visto bueno de la dueña)
+
+```bash
+git status                      # limpio, en la rama feat/coupons (o en la que vaya a salir)
+npx -y @insforge/cli@latest db query "$(grep -v '^--' insforge/migrations/20261128_coupons.sql | grep -v -E '^(BEGIN|COMMIT);$')"
+```
+
+- El comando quita los comentarios y el `BEGIN`/`COMMIT` (la herramienta no los admite) y manda el resto como **un solo texto**, que se ejecuta como una sola transacción: o entra todo o no entra nada.
+- Un texto que empezara por un comentario no aplicaría nada y **parecería** que todo ha ido bien. Por eso el filtro, y por eso el paso C es obligatorio.
+- Se puede repetir sin romper nada (crea lo que falta y reemplaza las funciones).
+- Si la herramienta da un error, no hay nada a medias: repite el paso A para comprobarlo.
+
+### C. Comprobar que ha entrado todo (solo lecturas)
+
+Cada consulta, con lo que debe salir:
+
+```bash
+# 1. RLS activada en las dos tablas
+npx -y @insforge/cli@latest db query "SELECT c.relname, c.relrowsecurity FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN ('coupons', 'coupon_redemptions') ORDER BY 1;"
+# Esperado: dos filas, relrowsecurity = true en las dos
+
+# 2. Sin políticas
+npx -y @insforge/cli@latest db query "SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('coupons', 'coupon_redemptions');"
+# Esperado: No rows returned.
+
+# 3. Permisos de las tablas
+npx -y @insforge/cli@latest db query "SELECT t.tbl, r.rolname, has_table_privilege(r.rolname, t.tbl, 'SELECT') AS can_select, has_table_privilege(r.rolname, t.tbl, 'INSERT') AS can_insert, has_table_privilege(r.rolname, t.tbl, 'UPDATE') AS can_update, has_table_privilege(r.rolname, t.tbl, 'DELETE') AS can_delete FROM (VALUES ('public.coupons'), ('public.coupon_redemptions')) AS t(tbl) CROSS JOIN (VALUES ('anon'), ('authenticated'), ('project_admin')) AS r(rolname) ORDER BY 1, 2;"
+# Esperado: seis filas. anon y authenticated: can_select true (la RLS sin políticas no deja ver filas),
+# can_insert, can_update y can_delete FALSE. project_admin: las cuatro true.
+
+# 4. Quién puede ejecutar las funciones
+npx -y @insforge/cli@latest db query "SELECT p.proname, r.rolname, has_function_privilege(r.rolname, p.oid, 'EXECUTE') AS can_execute FROM pg_proc p CROSS JOIN (VALUES ('anon'), ('authenticated'), ('project_admin')) AS r(rolname) WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('reserve_coupon', 'release_coupon_use') ORDER BY 1, 2;"
+# Esperado: seis filas; para cada función: anon false, authenticated false, project_admin true
+
+# 5. Cómo están declaradas
+npx -y @insforge/cli@latest db query "SELECT proname, prosecdef, provolatile, proacl FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('reserve_coupon', 'release_coupon_use') ORDER BY 1;"
+# Esperado: prosecdef f, provolatile v, proacl {project_admin=X/project_admin} en las dos
+
+# 6. La columna nueva de reservas
+npx -y @insforge/cli@latest db query "SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'coupon_id';"
+# Esperado: coupon_id | uuid | YES
+
+# 7. Que un cupón enlazado a una reserva no se pueda borrar (RESTRICT)
+npx -y @insforge/cli@latest db query "SELECT conname, confdeltype FROM pg_constraint WHERE conrelid = 'public.bookings'::regclass AND conname = 'bookings_coupon_id_fkey';"
+# Esperado: una fila, confdeltype = r
+
+# 8. Los índices
+npx -y @insforge/cli@latest db query "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename IN ('coupons', 'coupon_redemptions', 'bookings') AND indexname LIKE '%coupon%' ORDER BY 1;"
+# Esperado: seis: bookings_coupon_id_idx, coupon_redemptions_booking_id_key, coupon_redemptions_coupon_email_idx,
+# coupon_redemptions_pkey, coupons_code_key, coupons_pkey
+```
+
+**Las funciones son las del fichero.** El código de las dos funciones no se puede leer en el repositorio de la base, solo en la base. Se compara por huella (la misma operación en los dos lados; se probó hoy con un texto de ejemplo y las dos huellas coinciden):
+
+```bash
+# En la base:
+npx -y @insforge/cli@latest db query "SELECT proname, md5(btrim(regexp_replace(prosrc, '\s+', ' ', 'g'))) AS huella FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('reserve_coupon', 'release_coupon_use') ORDER BY 1;"
+
+# En el fichero (hay que ejecutarlo con bun):
+bun -e 'import { createHash } from "node:crypto"; import { readFileSync } from "node:fs"; const sql = readFileSync("insforge/migrations/20261128_coupons.sql", "utf8"); for (const m of sql.matchAll(/CREATE OR REPLACE FUNCTION (\w+)\([\s\S]*?AS \$\$([\s\S]*?)\$\$;/g)) console.log(m[1], createHash("md5").update(m[2].replace(/\s+/g, " ").trim()).digest("hex"));'
+```
+
+Esperado: las mismas dos huellas en los dos lados. Con el fichero de hoy son `release_coupon_use` → `9f8e47cb6aeae95363e46b0fa68a4ef7` y `reserve_coupon` → `56521c66ec9b6d1c6c0467c2e1a06840` (si el fichero se toca antes de aplicar, cambian: vale la comparación, no la cifra). Si no coinciden, **no sigas**: es lo que `app/actions/session-types.test.ts` pide comprobar antes de que algo llame a las funciones.
+
+### D. Si el servidor no las ve (caché del esquema)
+
+Prueba por el mismo camino que usa la web (el SDK con la clave de servicio, que lee `.env.local`), no por el comando SQL: el SQL directo no pasa por la caché del servidor y daría bien aunque la web fallara. No imprime ninguna clave.
+
+```bash
+bun -e '
+import { createClient } from "@insforge/sdk";
+const db = createClient({ baseUrl: process.env.NEXT_PUBLIC_INSFORGE_URL, anonKey: process.env.INSFORGE_SERVICE_KEY, isServerMode: true }).database;
+const a = await db.from("coupons").select("id").limit(1);
+console.log("lectura de coupons ->", JSON.stringify({ data: a.data, error: a.error ? { code: a.error.code, message: a.error.message } : null }));
+const b = await db.rpc("reserve_coupon", { p_coupon_id: "00000000-0000-0000-0000-000000000001", p_booking_id: "00000000-0000-0000-0000-000000000002", p_email: "humo@example.invalid", p_list_cents: 1000, p_discount_cents: 100, p_final_cents: 900 });
+console.log("reserve_coupon ->", JSON.stringify({ data: b.data, error: b.error ? { code: b.error.code, message: b.error.message } : null }));
+'
+```
+
+- Las dos líneas **se ejecutaron hoy, antes de aplicar**, y no escriben nada (la tabla y la función no existen). Así se ve «no aplicada»: la lectura contestó `{"data":null,"error":{"code":"42P01","message":"relation \"public.coupons\" does not exist"}}` y la llamada contestó `{"data":null,"error":{"code":"PGRST202","message":"Could not find the function public.reserve_coupon(...) in the schema cache"}}`.
+- Después de aplicar deben contestar `{"data":[],"error":null}` y `{"data":"not_found","error":null}`. La segunda no escribe nada: la función busca un cupón que no existe y responde antes de tocar ninguna reserva.
+- Si tras salir bien los puntos 1 a 8 de C la llamada sigue contestando `PGRST202` («in the schema cache»), el servidor aún no ha visto la función nueva: recarga su caché y repite.
+
+```bash
+npx -y @insforge/cli@latest db query "NOTIFY pgrst, 'reload schema'"
+```
+
+No se ha podido comprobar que Insforge acepte este comando por esta herramienta. Si no lo acepta, hay que recargar el esquema desde el panel de Insforge o esperar a que se refresque solo. Hasta que el `rpc` conteste `not_found`, **no se publica el código**: sin la función visible, ningún cobro con cupón podría abrirse.
+
+### E. Cambios en el repositorio tras aplicar (quien programa; un solo commit)
+
+Para que el repositorio diga la verdad y los tests sigan en verde:
+
+1. `insforge/migrations/20261128_coupons.sql`, **línea 1**. Hoy:
+   `-- NOT APPLIED to the live database. Apply by hand after review (see CLAUDE.md), then change this line to say when it was.`
+   Ponerla así (con la fecha real): `-- APPLIED to the live database on 2026-MM-DD, and verified (see "Verify afterwards" below). (Was: NOT APPLIED.)`
+2. `app/lib/coupons/migration.test.ts`, el test «it says it is not applied» (líneas 58 a 65 aprox., con su comentario encima). Cambiar su nombre a «it says when it was applied» y sus dos comprobaciones por: `expect(raw.split("\n")[0]).toStartWith("-- APPLIED to the live database on 20")` y la igualdad con la línea exacta nueva. Es la única comprobación de la primera línea que hay en los tests de cupones.
+3. `app/actions/session-types.test.ts`, lista `READ_FUNCTIONS`: las dos notas «NOT READ IN `pg_proc` YET» (las de `release_coupon_use` y `reserve_coupon`) pasan a decir «Read in `pg_proc` on 2026-MM-DD: the md5 of the whitespace-normalised `prosrc` equals the migration file's», con la fecha y las dos huellas del punto C.
+4. `CLAUDE.md`: en «Coupons», «State, 2026-11-28» pasa a «Applied to the live database on 2026-MM-DD»; en «Database», el punto «Written and NOT applied (2026-11-28): `20261128_coupons`» pasa a la lista «Applied to the live database and verified».
+5. Opcional: `grep -rn "not applied" app` encuentra comentarios que hablan de la migración como pendiente (por ejemplo en `app/api/promo-modal/route.ts`); se reescriben en el mismo commit. Ninguno es un test.
+
+Después: `bunx prettier --write` de esos ficheros, `bun run lint`, `bun test` y `bun run build` (el diseño pide también el build en un worktree limpio).
+
+### F. Publicar (necesita el visto bueno de la dueña)
+
+Con la migración aplicada y verificada y el commit del paso E hecho: fusionar la rama y desplegar por el camino habitual. Si se publicara el código **antes** de aplicar la migración, los pagos seguirían funcionando como siempre (está pensado así y con test), pero el paso de pago mostraría «¿Tienes un cupón?» y todos los códigos contestarían «No hemos podido comprobarlo ahora», y las pantallas de **Cupones** darían error.
+
+Después de publicar, sin escribir nada: abre `/dashboard/coupons` (debe mostrar la lista vacía) y sigue el apartado 7.
+
+### G. Pruebas que escriben filas en la base real (cada una necesita el visto bueno de la dueña)
+
+Solo hay **una base de datos**: no existe una copia de pruebas. Cualquier fila de prueba está en la base buena y hay que borrarla.
+
+**G1. Dos reservas a la vez por el último uso de un cupón** (lo que ningún test local puede enseñar). Sin tocar la web: se crean filas de prueba con un marcador obvio (`zz-test`), se prueba y se borran.
+
+Antes, anota los números de partida:
+
+```bash
+npx -y @insforge/cli@latest db query "SELECT (SELECT count(*) FROM bookings) AS reservas, (SELECT count(*) FROM coupons) AS cupones, (SELECT count(*) FROM coupon_redemptions) AS usos;"
+```
+
+Hoy: 209 reservas; cupones y usos, 0 y 0 (las tablas aún no existen; tras aplicar, 0 y 0).
+
+Crear un cupón de **un solo uso** y dos reservas de prueba en estado `pending` con **correos distintos** (si no, el límite por clienta daría `client_limit` y no probaría el último uso). Sin profesional asignado, así que no pueden chocar con las horas de nadie:
+
+```bash
+npx -y @insforge/cli@latest db query "INSERT INTO coupons (code, name, discount_type, discount_value, max_redemptions, max_per_client, active, ends_at) VALUES ('ZZTEST-CARRERA', 'PRUEBA de concurrencia (borrar)', 'percent', 10, 1, 1, true, now() + interval '2 hours'); INSERT INTO bookings (id, service_id, service_title, duration, first_name, last_name, email, status, payment_status, payment_mode, price_eur, created_by_role) VALUES ('00000000-0000-4000-8000-0000000000a1', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Uno', 'zz-test-1@example.invalid', 'pending', 'pending', 'full', 50, 'admin'), ('00000000-0000-4000-8000-0000000000a2', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Dos', 'zz-test-2@example.invalid', 'pending', 'pending', 'full', 50, 'admin');"
+```
+
+Esta consulta **no se ha ejecutado** (escribe). Se comprobó solo que las columnas existen, que no hay disparadores en `bookings` y que no hay más obligatorias de las que lleva. Las dos reservas llevan `created_by_role = 'admin'` a propósito: el proceso que cancela las impagadas solo toca las de clienta o anónimas, así que no las cancela ni escribe su historial.
+
+La carrera, **con dos terminales a la vez**. Es una idea **sin probar**: el comando A coge el uso y **mantiene el bloqueo 8 segundos** (una sola consulta es una sola transacción, y el bloqueo dura hasta que acaba); el B arranca justo después y debe quedarse esperando.
+
+Terminal A:
+
+```bash
+time npx -y @insforge/cli@latest db query "SELECT reserve_coupon((SELECT id FROM coupons WHERE code = 'ZZTEST-CARRERA'), '00000000-0000-4000-8000-0000000000a1'::uuid, 'zz-test-1@example.invalid', 5000, 500, 4500) AS respuesta, pg_sleep(8) AS espera;"
+```
+
+Terminal B (lanzarlo **en cuanto** A haya empezado, en menos de 3 segundos):
+
+```bash
+time npx -y @insforge/cli@latest db query "SELECT reserve_coupon((SELECT id FROM coupons WHERE code = 'ZZTEST-CARRERA'), '00000000-0000-4000-8000-0000000000a2'::uuid, 'zz-test-2@example.invalid', 5000, 500, 4500) AS respuesta;"
+```
+
+Esperado: A contesta `ok` (tarda unos 8 s); B tarda unos 5–8 s (esperó al bloqueo) y contesta `exhausted`. Si B contesta casi al instante, el bloqueo no se probó (A no había empezado): repite con B más pronto. Si B contesta `ok`, **el límite de usos falla: no se publica**.
+
+Comprobar y probar la liberación:
+
+```bash
+npx -y @insforge/cli@latest db query "SELECT r.booking_id, r.final_cents FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
+# Esperado: una sola fila, la de ...0a1
+
+npx -y @insforge/cli@latest db query "SELECT release_coupon_use('00000000-0000-4000-8000-0000000000a1'::uuid); SELECT count(*) AS usos FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
+# Esperado: 0 (la reserva de prueba no lleva cupón elegido, así que su uso se libera)
+```
+
+**Limpieza, siempre** (primero las reservas, que se llevan sus usos; después el cupón, porque las dos claves hacia el cupón son RESTRICT):
+
+```bash
+npx -y @insforge/cli@latest db query "DELETE FROM bookings WHERE id IN ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2'); DELETE FROM coupons WHERE code = 'ZZTEST-CARRERA';"
+npx -y @insforge/cli@latest db query "SELECT (SELECT count(*) FROM bookings) AS reservas, (SELECT count(*) FROM coupons) AS cupones, (SELECT count(*) FROM coupon_redemptions) AS usos, (SELECT count(*) FROM bookings WHERE service_id = 'zz-test') AS restos;"
+# Esperado: los números de partida y restos = 0
+```
+
+Estas reservas no pasan por la aplicación, así que no escriben historial (`booking_events`), correos ni calendarios.
+
+**G2. Un pago de punta a punta con cupón, en el entorno de pruebas de Redsys.** El código tiene un modo de pruebas (`REDSYS_ENVIRONMENT=test`; en `env.example` está el comercio público de pruebas). **No se ha podido comprobar** con qué valor corre Vercel en producción ni en una vista previa: míralo antes. **Con el valor `live` esta prueba cobra dinero de verdad: no la hagas.** Con `test`:
+
+1. La dueña crea un cupón de prueba (por ejemplo 10 %, un solo uso por clienta) desde el panel.
+2. Con un correo tuyo, reserva un tratamiento en la web, escribe el cupón en el paso de pago y paga con la tarjeta de pruebas de Redsys (los datos están en su documentación pública; no se han comprobado aquí).
+3. Comprueba: la web te lleva a la confirmación; el importe en el banco de pruebas es el rebajado; en el panel, la ficha de la reserva tiene la línea del cupón y la reserva sale pagada; la lista de cupones cuenta 1 uso; el historial de la reserva dice «cupón CODIGO −X €».
+4. Cancela esa reserva (por el enlace del correo o desde el panel, con más de 24 horas de antelación): debe aparecer «Reembolso pendiente» por el importe **rebajado**, y el uso del cupón queda libre (la lista vuelve a 0 usos).
+5. Limpieza: apaga el cupón; la reserva de prueba la marca el personal como cancelada y reembolsada («Marcar como reembolsado»); en Redsys de pruebas no hay dinero que devolver. Los correos de la prueba (cliente y copia oculta a administración) salen de verdad.
+
+## 5. Orden y marcha atrás
+
+**Orden:** A (comprobar) → B (aplicar) → C (verificar) → D (si hace falta) → E (commit con los cambios) → F (publicar) → G (pruebas con filas, con el visto bueno) → anunciar.
+
+**Marcha atrás.**
+
+- **Quitar el código publicado** (volver al despliegue anterior): es seguro con la migración aplicada. El código viejo no conoce las tablas nuevas y la columna `bookings.coupon_id` admite nulos. Los cupones y sus usos se quedan en la base.
+- **Deshacer la migración**: solo **después** de retirar el código nuevo (con el código puesto, el cobro y el formulario darían error). Antes, exporta los usos si importan: `SELECT * FROM coupon_redemptions;`. El bloque de marcha atrás está al final de `20261128_coupons.sql` (se borran, por este orden, la función `release_coupon_use`, la función `reserve_coupon`, el índice, la columna `bookings.coupon_id`, la tabla `coupon_redemptions` y la tabla `coupons`). Quitar la columna olvida qué cupón tenía cada reserva; los precios ya cobrados (`price_eur`) se quedan como están.
+- **Si la aplicación falla**: es una sola transacción; no queda nada a medias. Repite A para comprobarlo.
+- Los pagos ya hechos con cupón no se tocan: el precio cobrado está en la reserva.
+
+## 6. Decisiones para la dueña
+
+Salen de la revisión del código. Ninguna impide publicar; cada una dice qué pasa si no se decide.
+
+1. **Quien abandona en el banco y vuelve a reservar enseguida.** Un cupón de «un uso por clienta» queda **retenido** por su primera reserva (aún sin pagar) hasta que esa reserva caduca: 30 minutos desde el último intento de pago, y el proceso pasa cada 15, así que hasta unos 45. Si en ese tiempo empieza una reserva **nueva** con el mismo correo, el cupón le sale «no válido». El formulario no retoma la reserva desde el enlace de «cancelar» del banco (`?payment=cancel&bookingId=`). Opciones: (a) retomar la reserva pendiente desde ese enlace; (b) al empezar una reserva nueva con el mismo correo, cancelar la anterior sin pagar; (c) aceptarlo: se arregla solo en menos de una hora. Si no se decide, queda (c). El código ya lo deja escrito como decisión de producto.
+2. **Tablas abiertas a la clave pública.** Se comprobaron el 2026-11-28 con consultas de lectura en la base viva (`pg_class.relrowsecurity` y `has_table_privilege`):
+   - `app_settings` **no está abierta**: tiene la seguridad por filas activada y ninguna política, así que la clave pública no lee ni escribe nada (aquí se guardarán la ventana promocional y el descuento online). Le faltan solo los permisos de escritura retirados (`INSERT/UPDATE/DELETE` a `anon` y `authenticated`), que es una segunda cerradura.
+   - Cinco tablas antiguas **sí están abiertas**: sin seguridad por filas y con lectura **y escritura** para la clave pública, que va en el navegador de cada visitante: `account_locks` (0 filas; guarda el `unlock_token` que desbloquea cuentas), `auth_events` (81 filas con correos, IP y navegador de los intentos de entrada), `booking_calendar_mirrors` (61 filas), `membership_plans` (3 filas) y `memberships` (0 filas).
+   - Las tres primeras solo las usa el servidor (según el análisis del 2026-11-17 en `docs/plans/2026-11-17-whatsapp-findings.md`, apartado v, que sigue siendo cierto): se pueden cerrar sin romper nada. `memberships` y `membership_plans` **sí las usa el navegador** (las páginas Suscripciones y Transacciones del panel, y la ventana de planes de Ajustes); cerrarlas exige antes pasar esas páginas al servidor.
+   - Propongo **una migración aparte, no escrita ni aplicada**: en las tres de solo servidor, `ENABLE ROW LEVEL SECURITY` y `REVOKE INSERT, UPDATE, DELETE … FROM anon, authenticated`; en `app_settings`, solo el `REVOKE`; las otras dos, después de mover sus páginas. Verificar cada una con las mismas consultas del apartado C antes y después. Es independiente de los cupones.
+3. **La edición de una reserva cuyo tratamiento se ha apagado.** La pantalla de edición solo carga los tratamientos **activos** (`use-booking-edit-data.ts`). Si el tratamiento de la reserva se apagó después en Ajustes, la pantalla no lo encuentra y no lo deja seleccionado. Se ha leído en el código; no se ha abierto la pantalla ni se ha seguido qué pasa al guardar (la revisión dijo que borra tratamiento y precio: sin verificar). No lo causan los cupones, pero se encontró al tocar esa pantalla. Decisión: arreglarlo (cargar siempre el tratamiento propio de la reserva) o dejarlo.
+4. **Reservas de personal que no caducan.** La caducidad de impagadas solo cancela las reservas hechas por una clienta o anónimas, y el formulario público solo escribe esas dos (aunque quien reserve sea una administradora con sesión, queda como «clienta»); las del mostrador nacen confirmadas y no pasan por el pago. **No he encontrado ningún camino** por el que un cupón quede en una reserva que no caduque. Lo dejo anotado por si aparece uno; no hace falta decidir nada.
+5. **Si se edita una reserva con cupón a otro tratamiento.** La edición del panel no toca el cupón ni su uso (lo fija un test): la reserva sigue con el cupón y el uso sigue contando, aunque el cupón no valiera para el tratamiento nuevo; la línea del cupón muestra la foto del momento del pago. Decisión: dejarlo (decide el personal en el mostrador) o avisar/quitar el cupón al cambiar de tratamiento.
+6. **La regla de las 24 horas y los cupones.** Hoy: con cancelación de 24 horas o más se devuelve lo pagado (con descuento) y el uso del cupón queda libre; **cancelada dentro de las 24 horas (sin reembolso) también queda libre el uso**, así que la clienta podría volver a usar el cupón. En un bono de sesiones, en cambio, la sesión se **pierde**. Una sesión a la que no se asiste mantiene el uso salvo que el personal cancele la reserva. Decisión: ¿una cancelación tardía debe conservar el uso del cupón, como el bono? Si no se decide, queda como está, y los Términos 3.5 solo hablan del caso con reembolso.
+7. **Textos legales: revisión de una abogada.** El apartado 3.5 de los Términos y la línea de la Política de privacidad (en «Cómo utilizamos sus datos») están escritos con la regla tal como la hace el código. La línea de privacidad lleva una marca «DRAFT, pending legal review», como la de WhatsApp, y no añade base jurídica nueva: se apoya en la de «ejecución de un contrato» del apartado 3. Que la confirme quien revise la política.
+8. **Otras tres cosas que conviene saber** (no son decisiones nuevas, pero cambian lo que se explica a la clienta):
+   - La ventana promocional **difiere del diseño**: su botón guarda el código y lleva directamente a reservar, con `?cupon=CODIGO` en la dirección; no deja un aviso breve con un enlace, como decía el diseño.
+   - La ventana no comprueba **a quién** va dirigido el cupón: lo anuncia aunque sea «solo clientas nuevas»; se comprueba en el paso de pago. El texto de la ventana debe decir la condición.
+   - Hoy el cupón y el descuento online no se suman: se cobra el más bajo. Si algún día el descuento online sube, un cupón de igual o menor valor deja de tener efecto y la clienta ve «Tu cupón no suma».
+9. **Pago de más.** El cobro con cupón escribe en la reserva el precio final. Si llega el pago de un pedido abierto **antes** de aplicar el cupón (un precio más alto que el de la reserva ahora, por ejemplo desde otra pestaña), el webhook ya lo detecta (comprobado en pruebas, no con un pago real): la reserva sigue pagada y confirmada, **solo se anota como pendiente de devolver lo que sobra** («Reembolso pendiente: 7,00 € (pagó de más)»), la oficina recibe un correo con el número de pedido, y un administrador lo marca como devuelto desde la ficha de la reserva tras devolverlo en el portal de Redsys. Decisiones tuyas: si se avisa también a la clienta del exceso (hoy solo a la oficina) y si alguna vez debe absorberse un exceso pequeño en lugar de devolverlo (hoy nunca).
+
+## 7. Qué mirar primero en el navegador
+
+Cuando la migración esté aplicada y el código publicado (o en local con `bun run dev` apuntando a la base buena: ojo, es la misma base). En este orden:
+
+1. **`/dashboard/coupons`** (como administradora). Lista vacía, botón **Nuevo cupón**. Entra también como personal o partner: no debe salir **Cupones** en el menú, y escribir la dirección debe devolverte al panel.
+2. **`/dashboard/coupons/new`.** Crea un cupón de prueba con un código fácil de reconocer (por ejemplo `PRUEBA10`), 10 %, **usos por clienta: 5** y usos totales: 5 (no 1: ver el punto 4), que acabe hoy, y **encendido**. Prueba antes un fallo a propósito (código con espacios, un porcentaje de 100): el mensaje debe decir qué campo. Guarda y mira la lista.
+3. **`/dashboard/coupons/<id>`.** Cambia el nombre y guarda; apaga y enciende el interruptor de la lista (déjalo **encendido**).
+4. **`/reserva`** (y `/booking` en inglés). Haz una reserva hasta el último paso: «¿Tienes un cupón?», Aplicar, las tres líneas Precio/Cupón/Total, Quitar, y un código que no existe. Hasta ver las tres líneas no se reserva ningún uso. **Al pulsar Pagar se abre el pedido en el banco y se reserva un uso del cupón hasta que la reserva caduque** (hasta unos 45 minutos); por eso el cupón de prueba tiene usos de sobra. No hace falta pagar: vuelve con «Cancelar» del banco y la reserva se cancela sola. Prueba también `/es/reserva?cupon=PRUEBA10`.
+5. **Otra vez `/dashboard/coupons/<id>`**, ya con un uso: debe aparecer en la lista de usos (quién, reserva, descuento) y la **lista de cupones** debe contar «1 de 5». El **código ya no se puede editar** (hay un uso). Cuando esa reserva caduque, el uso deja de contar.
+6. **`/dashboard/coupons/popup`.** Rellena la ventana en español e inglés, enlaza el cupón de prueba, mira la vista previa y los avisos (cupón apagado, fechas). Guarda.
+7. **La web pública** (`/` y `/es`). Con la ventana encendida, espera el tiempo configurado: debe salir **una vez**, no salir en `/reserva`, ni mientras el aviso de cookies esté sin responder, y cerrarse con Escape. Prueba el botón: debe llevar a reservar con el código ya puesto.
+8. **`/terms` y `/es/terms`, apartado 3.5**; **`/privacy` y `/es/privacy`, «Cómo utilizamos sus datos»** (la línea nueva).
+9. **Una reserva con cupón** (la del punto 4 o la de la prueba G2): su ficha en `/dashboard/bookings/<id>` con la línea del cupón, y su pantalla de edición (`/edit`): en «Pago», al elegir «Estado del pago: Pagada», el «Importe cobrado (€)» debe traer el precio de la reserva, no el de lista.
+
+Al terminar, **apaga el cupón de prueba** (no se puede borrar) y apaga la ventana si no va a salir.
+
+## 8. Lo que no se ha podido comprobar
+
+- Ninguna pantalla, ni ningún texto en página (apartado 3).
+- Los comandos de los apartados B, C (salvo la lectura de las dos huellas y de las consultas contra una base sin las tablas), D (lo que contestan tras aplicar y la recarga de caché), G1 y G2: se han escrito con lo que dicen la migración y el código, no se han ejecutado. Sí se ejecutaron: la consulta de transacciones abiertas, las lecturas de `pg_class`, `pg_policies`, permisos, columnas y claves de este documento, la lectura de `coupons` y la llamada a `reserve_coupon` con el SDK (que contestaron que no existen, antes de aplicar) y la comparación de huellas con un texto de ejemplo.
+- Que Insforge necesite `NOTIFY pgrst, 'reload schema'` y que la herramienta lo acepte.
+- La carrera real por el último uso (G1) y los pasos de Redsys (G2), incluida la tarjeta de pruebas y con qué valor corre Vercel.
+- El resultado de guardar la edición de una reserva con el tratamiento apagado (decisión 3).
+- Los textos legales: los tests comprueban lo que dicen, no que sean jurídicamente suficientes.

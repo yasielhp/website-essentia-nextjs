@@ -119,6 +119,23 @@ export function TermsES() {
         haya consumido ninguna sesión; fuera de ese supuesto, los bonos no son
         reembolsables salvo cuando así lo exija la legislación aplicable.
       </p>
+      <h3>3.5 Cupones de descuento</h3>
+      <p>
+        Essentia podrá ofrecer cupones de descuento para las reservas pagadas a
+        través del sitio web. Solo puede utilizarse un cupón por reserva, y un
+        cupón no es acumulable con otro cupón ni con un bono de sesiones. Si
+        además se aplica el descuento por pago en línea, se aplicará el más bajo
+        de los dos precios; los descuentos no se suman. El cupón no tiene valor
+        en efectivo ni puede canjearse por dinero. Puede limitarse a
+        determinados tratamientos, a un periodo de fechas, a un número de usos o
+        a determinadas personas (por ejemplo, clientes nuevos o suscriptores de
+        nuestro boletín). El cupón se aplica únicamente si aparece en el paso de
+        pago antes de pagar, y el precio que se muestra en ese paso es el que se
+        le cobra. Si una reserva pagada con cupón se cancela y procede el
+        reembolso conforme al apartado 3.2, se le devolverá el importe
+        efectivamente abonado, es decir, el precio con descuento, y el uso del
+        cupón quedará liberado.
+      </p>
 
       <h2>4. Salud y seguridad</h2>
       <p>

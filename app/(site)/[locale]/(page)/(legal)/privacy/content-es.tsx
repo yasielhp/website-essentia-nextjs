@@ -122,6 +122,17 @@ export function PrivacyES() {
         <li>
           Para enviar boletines y ofertas promocionales (con su consentimiento).
         </li>
+        {/* DRAFT, pending legal review: the purpose of the coupon checks
+            (docs/plans/2026-11-28-coupons-apply.md). Its legal basis is the
+            booking's own (section 3, contract performance); the owner's
+            lawyer must confirm it before this page is published. */}
+        <li>
+          Para comprobar, cuando aplica un cupón de descuento, que cumple sus
+          condiciones (por ejemplo, ser cliente nuevo o suscriptor del boletín),
+          a partir del correo de su reserva, de su historial de reservas y de su
+          preferencia sobre el boletín, y para registrar el cupón utilizado en
+          su reserva.
+        </li>
         <li>Para mejorar la experiencia en nuestro sitio web y servicios.</li>
         <li>Para cumplir con las obligaciones legales y reglamentarias.</li>
       </ul>
