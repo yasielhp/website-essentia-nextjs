@@ -159,7 +159,7 @@ npx -y @insforge/cli@latest db query "SELECT proname, md5(btrim(regexp_replace(p
 bun -e 'import { createHash } from "node:crypto"; import { readFileSync } from "node:fs"; const sql = readFileSync("insforge/migrations/20261128_coupons.sql", "utf8"); for (const m of sql.matchAll(/CREATE OR REPLACE FUNCTION (\w+)\([\s\S]*?AS \$\$([\s\S]*?)\$\$;/g)) console.log(m[1], createHash("md5").update(m[2].replace(/\s+/g, " ").trim()).digest("hex"));'
 ```
 
-Esperado: las mismas dos huellas en los dos lados. Con el fichero de hoy son `release_coupon_use` → `9f8e47cb6aeae95363e46b0fa68a4ef7` y `reserve_coupon` → `56521c66ec9b6d1c6c0467c2e1a06840` (si el fichero se toca antes de aplicar, cambian: vale la comparación, no la cifra). Si no coinciden, **no sigas**: es lo que `app/actions/session-types.test.ts` pide comprobar antes de que algo llame a las funciones.
+Esperado: las mismas dos huellas en los dos lados. Con el fichero de hoy son `release_coupon_use` → `9f8e47cb6aeae95363e46b0fa68a4ef7` y `reserve_coupon` → `783073258d08ff81eec4091025dd965d` (si el fichero se toca antes de aplicar, cambian: vale la comparación, no la cifra; `reserve_coupon` cambió el 2026-11-28 al añadirle la respuesta `changed`, que se da cuando la reserva ya no lleva el cupón que se reserva). Si no coinciden, **no sigas**: es lo que `app/actions/session-types.test.ts` pide comprobar antes de que algo llame a las funciones.
 
 ### D. Si el servidor no las ve (caché del esquema)
 
@@ -222,10 +222,10 @@ npx -y @insforge/cli@latest db query "SELECT (SELECT count(*) FROM bookings) AS 
 
 Hoy: 209 reservas; cupones y usos, 0 y 0 (las tablas aún no existen; tras aplicar, 0 y 0).
 
-Crear un cupón de **un solo uso** y dos reservas de prueba en estado `pending` con **correos distintos** (si no, el límite por clienta daría `client_limit` y no probaría el último uso). Sin profesional asignado, así que no pueden chocar con las horas de nadie:
+Crear un cupón de **un solo uso** y dos reservas de prueba en estado `pending` con **correos distintos** (si no, el límite por clienta daría `client_limit` y no probaría el último uso). Las dos **llevan el cupón puesto** (`coupon_id`), como las deja el paso de pago: `reserve_coupon` contesta `changed` a una reserva que no lleva el cupón que se le pide reservar, así que sin esto no probaría nada. Sin profesional asignado, así que no pueden chocar con las horas de nadie:
 
 ```bash
-npx -y @insforge/cli@latest db query "INSERT INTO coupons (code, name, discount_type, discount_value, max_redemptions, max_per_client, active, ends_at) VALUES ('ZZTEST-CARRERA', 'PRUEBA de concurrencia (borrar)', 'percent', 10, 1, 1, true, now() + interval '2 hours'); INSERT INTO bookings (id, service_id, service_title, duration, first_name, last_name, email, status, payment_status, payment_mode, price_eur, created_by_role) VALUES ('00000000-0000-4000-8000-0000000000a1', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Uno', 'zz-test-1@example.invalid', 'pending', 'pending', 'full', 50, 'admin'), ('00000000-0000-4000-8000-0000000000a2', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Dos', 'zz-test-2@example.invalid', 'pending', 'pending', 'full', 50, 'admin');"
+npx -y @insforge/cli@latest db query "INSERT INTO coupons (code, name, discount_type, discount_value, max_redemptions, max_per_client, active, ends_at) VALUES ('ZZTEST-CARRERA', 'PRUEBA de concurrencia (borrar)', 'percent', 10, 1, 1, true, now() + interval '2 hours'); INSERT INTO bookings (id, service_id, service_title, duration, first_name, last_name, email, status, payment_status, payment_mode, price_eur, created_by_role, coupon_id) VALUES ('00000000-0000-4000-8000-0000000000a1', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Uno', 'zz-test-1@example.invalid', 'pending', 'pending', 'full', 50, 'admin', (SELECT id FROM coupons WHERE code = 'ZZTEST-CARRERA')), ('00000000-0000-4000-8000-0000000000a2', 'zz-test', 'PRUEBA', '60', 'Prueba', 'Dos', 'zz-test-2@example.invalid', 'pending', 'pending', 'full', 50, 'admin', (SELECT id FROM coupons WHERE code = 'ZZTEST-CARRERA'));"
 ```
 
 Esta consulta **no se ha ejecutado** (escribe). Se comprobó solo que las columnas existen, que no hay disparadores en `bookings` y que no hay más obligatorias de las que lleva. Las dos reservas llevan `created_by_role = 'admin'` a propósito: el proceso que cancela las impagadas solo toca las de clienta o anónimas, así que no las cancela ni escribe su historial.
@@ -246,7 +246,7 @@ time npx -y @insforge/cli@latest db query "SELECT reserve_coupon((SELECT id FROM
 
 Esperado: A contesta `ok` (tarda unos 8 s); B tarda unos 5–8 s (esperó al bloqueo) y contesta `exhausted`. Si B contesta casi al instante, el bloqueo no se probó (A no había empezado): repite con B más pronto. Si B contesta `ok`, **el límite de usos falla: no se publica**.
 
-Comprobar y probar la liberación:
+Comprobar y probar la liberación (que **no** borra el uso de una reserva que lleva cupón, y sí el de una que ya no lo lleva):
 
 ```bash
 npx -y @insforge/cli@latest db query "SELECT r.booking_id, r.final_cents FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
@@ -256,8 +256,23 @@ npx -y @insforge/cli@latest db query "SELECT release_coupon_use('00000000-0000-4
 # Esperado: «No rows returned» o una fila vacía (la función no devuelve nada)
 
 npx -y @insforge/cli@latest db query "SELECT count(*) AS usos FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
-# Esperado: 0 (la reserva de prueba no lleva cupón elegido, así que su uso se libera).
-# Dos invocaciones distintas a propósito: la herramienta no imprime nada cuando una sola cadena lleva varias sentencias.
+# Esperado: 1 (la reserva de prueba LLEVA el cupón, así que su uso está vivo y la liberación lo respeta).
+
+npx -y @insforge/cli@latest db query "UPDATE bookings SET coupon_id = NULL WHERE id = '00000000-0000-4000-8000-0000000000a1';"
+# Es lo que hace «Quitar» en el paso de pago: solo cambia la columna, el uso sigue ahí.
+
+npx -y @insforge/cli@latest db query "SELECT release_coupon_use('00000000-0000-4000-8000-0000000000a1'::uuid);"
+
+npx -y @insforge/cli@latest db query "SELECT count(*) AS usos FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
+# Esperado: 0 (ya no lleva cupón, así que su uso se libera).
+# Invocaciones distintas a propósito: la herramienta no imprime nada cuando una sola cadena lleva varias sentencias.
+```
+
+Y la respuesta `changed`: una reserva que ya no lleva el cupón que se le pide reservar no escribe nada (es lo que impide que una pestaña vieja pise el uso que otra acaba de tomar):
+
+```bash
+npx -y @insforge/cli@latest db query "SELECT reserve_coupon((SELECT id FROM coupons WHERE code = 'ZZTEST-CARRERA'), '00000000-0000-4000-8000-0000000000a1'::uuid, 'zz-test-1@example.invalid', 5000, 500, 4500) AS respuesta;"
+# Esperado: changed (la reserva ...0a1 ya no lleva cupón desde el paso anterior) y ninguna fila nueva en coupon_redemptions
 ```
 
 **Limpieza, siempre** (primero las reservas, que se llevan sus usos; después el cupón, porque las dos claves hacia el cupón son RESTRICT):

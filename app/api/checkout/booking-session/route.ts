@@ -15,7 +15,7 @@ import {
   invalidExpectation,
   lostWrite,
   parseExpectedCharge,
-  releaseStaleUse,
+  scheduleStaleUseRelease,
   resolveCheckoutCoupon,
 } from "@/lib/coupons/checkout-coupon";
 
@@ -326,8 +326,9 @@ export async function POST(req: NextRequest) {
   }
   // The booking is priced without a coupon now: a use left by an earlier
   // order's coupon stops counting. After the write, never before: while the
-  // price was still the discounted one, the use had to keep counting.
-  await releaseStaleUse(db, bookingId, guard);
+  // price was still the discounted one, the use had to keep counting. And off
+  // her path: it is handed to `after()` and nothing below waits for it.
+  scheduleStaleUseRelease(db, bookingId, guard);
 
   // Every order opened, in the history: `stripe_session_id` keeps only the
   // last, and a payment that arrives on an earlier one (a second tab) must

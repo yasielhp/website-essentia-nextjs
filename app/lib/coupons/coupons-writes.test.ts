@@ -30,8 +30,10 @@ import { dirname, join, normalize, relative } from "node:path";
  *        coupon and reserves between the checkout's write and the delete, and
  *        remove a LIVE use. The function takes the booking's lock, and only
  *        deletes if the booking still carries no coupon when it gets it. Its
- *        one caller in this module is `releaseStaleUse`, and the only importer
- *        of that is the checkout route (`RELEASE_IMPORTERS`).
+ *        one caller in this module is `releaseStaleUse`, which only
+ *        `scheduleStaleUseRelease` starts, and the only importer of either is
+ *        the checkout route (`RELEASE_IMPORTERS`), which schedules it (never
+ *        awaits it) once its conditional write matched.
  *    `setBookingCoupon` (apply, swap, remove on a booking waiting for its
  *    payment) writes `bookings.coupon_id` and NEVER this table, nor calls
  *    either function, because a use freed while an order may be open at the
@@ -149,9 +151,10 @@ const RESERVE_CALLERS: string[] = [CHECKOUT];
 /** The modules that call `release_coupon_use`: the same one, and only it. */
 const RELEASE_CALLERS: string[] = [CHECKOUT];
 /**
- * The modules that name `releaseStaleUse`, the one function that calls it: the
- * module that defines it and the checkout route, which calls it AFTER its
- * conditional write. `setBookingCoupon` is not on the list and must never be.
+ * The modules that name `releaseStaleUse` or `scheduleStaleUseRelease`, the two
+ * functions that reach the release: the module that defines them and the
+ * checkout route, which schedules it AFTER its conditional write.
+ * `setBookingCoupon` is not on the list and must never be.
  */
 const RELEASE_IMPORTERS: string[] = [
   "app/api/checkout/booking-session/route.ts",
@@ -589,16 +592,22 @@ describe("the functions of the database", () => {
       callsRpc("release_coupon_use").test(read(path)),
     );
     expect(callers).toEqual(RELEASE_CALLERS);
-    // A static pin of everything that names `releaseStaleUse`: the module and
+    // A static pin of everything that names either function: the module and
     // the route, never the coupon of the payment step or an action.
     expect(
-      all.filter((path) => /\breleaseStaleUse\b/.test(read(path))),
+      all.filter((path) =>
+        /\b(releaseStaleUse|scheduleStaleUseRelease)\b/.test(read(path)),
+      ),
     ).toEqual(RELEASE_IMPORTERS);
-    // The route calls it after its write and only from there: once.
+    // The route SCHEDULES it, after its write and only from there: once, and
+    // never awaited (the wait is what it exists to take off the buyer's path)
+    // and never the one that waits.
     const route = read("app/api/checkout/booking-session/route.ts");
-    expect(route.match(/\breleaseStaleUse\(/g)).toHaveLength(1);
+    expect(route.match(/\bscheduleStaleUseRelease\(/g)).toHaveLength(1);
+    expect(route).not.toMatch(/await\s+scheduleStaleUseRelease/);
+    expect(route).not.toMatch(/\breleaseStaleUse\b/);
     expect(route.indexOf("guardCoupon(")).toBeLessThan(
-      route.indexOf("releaseStaleUse("),
+      route.indexOf("scheduleStaleUseRelease("),
     );
   });
 

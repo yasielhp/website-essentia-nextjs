@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { ALREADY_PAID, holdsMoney } from "@/lib/payments/checkout-order";
 import {
@@ -31,10 +32,11 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *  - the DETACH: a coupon that stopped working is taken off the booking
  *    (`coupon_id` back to null), as a compare-and-set.
  *
- * THE INVARIANT. A discounted payment must never land with no use counted. An
- * order opened at the bank earlier was priced with the coupon, and the
- * notification judges it only against `price_eur`, so while `price_eur` still
- * holds the discounted figure the use must keep counting. Therefore a row is
+ * THE INVARIANT. A booking is never settled in full at a discounted price with
+ * no use counted. An order opened at the bank earlier was priced with the
+ * coupon, and the notification judges a payment only against `price_eur`, so
+ * while `price_eur` still holds the discounted figure that order, paid, settles
+ * the booking in full, and the use must keep counting. Therefore a row is
  * freed ONLY after the route's conditional write has rewritten the price to
  * one WITHOUT the discount (`releaseStaleUse`, the booking carries no coupon);
  * a checkout that refuses (a coupon that no longer works) detaches the coupon
@@ -43,15 +45,29 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * unpaid one) or the next order replaces or frees it: it can only make a
  * coupon look used for a moment, never give one away.
  *
+ * Once the price is the coupon-free one, an order that is STILL open at the
+ * discounted figure (opened at 117, the coupon removed, a new order opened at
+ * 130) can no longer settle the booking: if she pays it anyway the booking is
+ * `deposit_paid` with 13 € owed and no use counted, and no discount has been
+ * given away, because the rest is still owed. That is why the use may stop
+ * counting from then on, and no sooner.
+ *
  * The release is ATOMIC in the database, never a delete sent by this code:
  * `release_coupon_use` locks the booking only while it carries no coupon and
  * deletes the row only if it got the lock. A plain delete here would race
  * another tab of the same client that applies a coupon, presses Pay and
- * reserves between the route's write and the delete (the SDK retries a
- * request that met a 5xx, so the gap is not a round trip): the late delete
- * would remove a LIVE use with the discount about to be charged. Held to
- * `reserve_coupon`'s own lock, the two are serialised and the booking's coupon
- * is read again once the lock is got.
+ * reserves between the route's write and the delete (the gap is at least a
+ * round trip, it grows with every slow query, and the release runs AFTER the
+ * answer, see `scheduleStaleUseRelease`, so it is not bounded by the request
+ * at all): the late delete would remove a LIVE use with the discount about to
+ * be charged. Held to `reserve_coupon`'s own lock, the two are serialised and
+ * the booking's coupon is read again once the lock is got.
+ *
+ * The release is also OFF the buyer's path. It is one more database call on
+ * every ordinary checkout that has nothing to say to her, so it is handed to
+ * `after()` (the platform's `waitUntil`) once the write matched, and neither
+ * the history entry nor the answer waits for it: a slow or hanging call costs
+ * her nothing, and can only leave a use counted a little longer.
  *
  * WHAT STAYS COUNTED, ON PURPOSE. A use is live while its booking is not
  * cancelled, and what cancels an unpaid web booking is the 30 minute cron
@@ -73,7 +89,8 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *     `try_again` and no payment (never charge a price she was not shown).
  *  2. No coupon: the ordinary price (`guard: no_coupon`). The route conditions
  *     its write on the booking still carrying none and, after it matched,
- *     frees a stale use (`releaseStaleUse`, one atomic call to the database).
+ *     frees a stale use (`scheduleStaleUseRelease`: one atomic call to the
+ *     database, started after the write and left to `after()`).
  *  3. A coupon: the shared judge (`decideBookingCoupon`, read only) on the
  *     booking's OWN session type, service, list price and address. The CLAIM
  *     was verified at the top of the route (`holdsClaim`), so the booking id is
@@ -110,12 +127,16 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * beaten by the online discount) tells the route the total it shows
  * (`expectedChargeCents`, whole cents). The route compares it with the charge it
  * is about to open an order for, and when they differ answers `changed` BEFORE
- * anything else happens: no use is reserved, nothing is written (not even the
- * coupon taken off), no order is opened. It is the structural guard of "never
- * charge an amount she did not see": whatever made the screen and the booking
- * drift apart (the judge failing for a moment, a coupon changed in another tab,
- * the online discount edited) ends in a screen that asks again, not in a
- * payment. Absent means no check, which is what every request without a coupon
+ * an order is opened and before a use is reserved: no use is taken, no order
+ * is opened, and nothing about the booking is written (a coupon that is still
+ * good stays on it). A coupon the judge REFUSES is a different answer, and
+ * comes first: it is taken off the booking and the answer is
+ * `coupon_unavailable` with its public reason, which ends in a screen that
+ * asks again at the price the booking now has, as `changed` does. It is the
+ * structural guard of "never charge an amount she did not see": whatever made
+ * the screen and the booking drift apart (the judge failing for a moment, a
+ * coupon changed in another tab, the online discount edited) ends in a screen
+ * that asks again, not in a payment. Absent means no check, which is what every request without a coupon
  * has always been; a value that is not a positive whole number is refused
  * (`parseExpectedCharge`, 400), because a malformed expectation must not
  * silently turn the guard off.
@@ -129,11 +150,14 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *    longer works, it has been taken off, nothing is charged; she sees the
  *    normal price and presses Pay again if she wants to;
  *  - 409 `changed`: the booking moved while the order was being opened (an
- *    apply, a swap or a removal in another tab), or the price the order would
+ *    apply, a swap or a removal in another tab, which `reserve_coupon` itself
+ *    answers `changed` when the booking no longer carries the coupon it was
+ *    asked about), or the price the order would
  *    be opened for is not the one the form says it showed (`expectedChargeCents`,
  *    below): reload the step;
  *  - 409 `not_open`: the booking is not waiting for a payment (the database
- *    refused to reserve);
+ *    refused to reserve it, and no money is held: a payment that landed in
+ *    that instant is `already_paid`, below);
  *  - 409 `already_paid`: money is held; the form shows the booking as paid;
  *  - 503 `try_again`: something could not be read or written; nothing was
  *    charged and nothing else changed.
@@ -433,6 +457,15 @@ export async function lostWrite(
   db: Db,
   bookingId: string,
 ): Promise<CheckoutStop> {
+  return (await moneyIsHeld(db, bookingId)) ? alreadyPaid() : changed();
+}
+
+/**
+ * Whether the booking holds money NOW (a re-read, the same test as the
+ * route's own). A read that fails says no: the caller then answers the
+ * not-money word and the step reloads and finds out.
+ */
+async function moneyIsHeld(db: Db, bookingId: string): Promise<boolean> {
   try {
     const { data } = await db
       .from("bookings")
@@ -443,11 +476,10 @@ export async function lostWrite(
       payment_status: string | null;
       amount_paid_eur: number | string | null;
     } | null;
-    if (row && holdsMoney(row)) return alreadyPaid();
+    return row !== null && holdsMoney(row);
   } catch {
-    // The read could not say: the step reloads and finds out.
+    return false;
   }
-  return changed();
 }
 
 /** Refuses the coupon: taken off the booking, never charged, never spent. */
@@ -463,7 +495,11 @@ async function dead(
   return unavailable(reason);
 }
 
-/** What `reserve_coupon` says when it will not give the use, in public words. */
+/**
+ * What `reserve_coupon` says when it will not give the use, in public words.
+ * `changed` is NOT one of them: it is not about the coupon but about the
+ * booking, and `reserve()` answers it before it gets here.
+ */
 function reasonOfReserve(answer: string): PublicCouponReason {
   switch (answer) {
     case "not_found":
@@ -523,9 +559,11 @@ async function reserve(
     console.error("[checkoutCoupon] the use could not be reserved");
     // The function raises `check_violation` for a booking that is not open
     // (or whose address is not the one given): there is no payment to open.
-    return (error as { code?: unknown }).code === "23514"
-      ? notOpen()
-      : tryAgain();
+    if ((error as { code?: unknown }).code !== "23514") return tryAgain();
+    // A payment that landed between the route's checks and the function is
+    // the commonest way a booking stops being open, and the form must hear it
+    // as PAID (it shows the booking as paid), not as a booking that failed.
+    return (await moneyIsHeld(db, bookingId)) ? alreadyPaid() : notOpen();
   }
   // A text-returning function comes back as a bare string, as
   // `check_email_role` does for `isMemberAddress`. Anything else is not an
@@ -535,6 +573,13 @@ async function reserve(
     return tryAgain();
   }
   if (data === "ok") return "ok";
+  // The booking carries another coupon now, or none (a swap or a removal in
+  // another tab): the answer is "the booking changed", and NOTHING is taken
+  // off it. A detach here would be wrong twice over: the coupon it would name
+  // is not the one the booking carries (the compare-and-set would match
+  // nothing), and the one the booking does carry is the other tab's choice.
+  // The function wrote nothing, so there is no use of ours to leave behind.
+  if (data === "changed") return changed();
   return dead(db, bookingId, coupon.couponId, reasonOfReserve(data));
 }
 
@@ -707,7 +752,10 @@ export function guardCoupon<Q extends Conditionable<Q>>(
  * sent from here could not know). A failure is logged and changes nothing: the
  * payment is open and the price written is the ordinary one, so a leftover row
  * can only make a coupon look used for as long as the booking lives, never
- * give a discount.
+ * give a discount. It never rejects and never throws, so it can be handed to
+ * the platform as it is (`scheduleStaleUseRelease`), and it does the call as
+ * soon as it is called: whoever must keep it off the buyer's path schedules
+ * it, this does not wait for anybody.
  */
 export async function releaseStaleUse(
   db: Db,
@@ -721,6 +769,75 @@ export async function releaseStaleUse(
     });
     if (error) {
       console.error("[checkoutCoupon] a stale use could not be released");
+    }
+  } catch {
+    console.error("[checkoutCoupon] a stale use could not be released");
+  }
+}
+
+/**
+ * How long the function is held open for a release that outlived the answer.
+ * A release is one quick call; one that has not come back by now is not worth
+ * a function held open, and the row it would have freed only counts a little
+ * longer (see the invariant in the header).
+ */
+export const RELEASE_GRACE_MS = 10_000;
+
+/** What a test may stand in for. The route passes nothing. */
+export type ReleaseDeps = {
+  /** Holds the function open for the release, past the answer. */
+  keepAlive?: (work: Promise<unknown>) => void;
+  graceMs?: number;
+};
+
+/**
+ * The default keeper: the platform's `waitUntil` (`after()` of `next/server`),
+ * and nothing outside a request. Where `after()` is not available (a script,
+ * a test) the release is already running, started by the caller, and goes on
+ * for as long as the process does: it is not skipped and nobody waits for it.
+ * The same shape as the one of `setBookingCoupon`.
+ */
+function keepFunctionAlive(work: Promise<unknown>): void {
+  try {
+    after(work);
+  } catch {
+    // Not in a request.
+  }
+}
+
+/**
+ * Starts the release of `releaseStaleUse` and hands it to the platform to be
+ * finished after the answer, so the buyer's path does not wait for it: the
+ * history entry and the response go out without it. Call it ONLY once the
+ * route's conditional write matched (never before, never when it did not: the
+ * ordering invariant in the header), and do not await it. It starts the call at
+ * once, so the order is still write, then release; what it moves off the path
+ * is the WAIT. A slow call, or one that never comes back, costs her
+ * nothing: the function is held open for at most `RELEASE_GRACE_MS` for it, and
+ * a use that is not freed in time only counts a little longer. Never throws.
+ */
+export function scheduleStaleUseRelease(
+  db: Db,
+  bookingId: string,
+  guard: CouponGuard,
+  deps: ReleaseDeps = {},
+): void {
+  if (guard.kind !== "no_coupon") return;
+  try {
+    // `releaseStaleUse` never rejects, and starts the call before it returns.
+    const work = releaseStaleUse(db, bookingId, guard);
+    let stopTimer = () => {};
+    const grace = new Promise<void>((resolve) => {
+      const handle = setTimeout(resolve, deps.graceMs ?? RELEASE_GRACE_MS);
+      // A timer must never be what keeps a process alive.
+      (handle as { unref?: () => void }).unref?.();
+      stopTimer = () => clearTimeout(handle);
+    });
+    const kept = Promise.race([work, grace]).finally(stopTimer);
+    try {
+      (deps.keepAlive ?? keepFunctionAlive)(kept);
+    } catch {
+      stopTimer();
     }
   } catch {
     console.error("[checkoutCoupon] a stale use could not be released");

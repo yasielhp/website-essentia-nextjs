@@ -336,12 +336,31 @@ describe("the coupons migration: reserve_coupon", () => {
     );
     expect(body).toContain("USING ERRCODE = 'check_violation'");
     // A raise, never a new answer for a caller to forget.
-    expect(body.match(/RETURN '/g)).toHaveLength(7);
+    expect(body.match(/RETURN '/g)).toHaveLength(8);
+  });
+
+  test("the booking must carry THIS coupon: another one, or none, is the answer `changed` (never a raise), after the booking guard and before anything about the coupon", () => {
+    expect(body).toContain(
+      "IF v_booking.coupon_id IS DISTINCT FROM p_coupon_id THEN RETURN 'changed'; END IF;",
+    );
+    // After the guard that raises, before the coupon's own state and any write.
+    const raise = body.indexOf("USING ERRCODE = 'check_violation'");
+    const changed = body.indexOf("RETURN 'changed'");
+    expect(raise).toBeGreaterThan(0);
+    expect(changed).toBeGreaterThan(raise);
+    expect(changed).toBeLessThan(body.indexOf("IF NOT v_coupon.active"));
+    expect(changed).toBeLessThan(
+      body.indexOf("INSERT INTO coupon_redemptions"),
+    );
+    expect(changed).toBeLessThan(body.indexOf("count(*)"));
+    // It reads the booking the lock returned, not a second read of the table.
+    expect(body.match(/FROM bookings WHERE/g)).toHaveLength(1);
   });
 
   test("it answers each refusal, in the order the rules read them, and `ok` at the end", () => {
     const answers = [
       "'not_found'",
+      "'changed'",
       "'inactive'",
       "'not_started'",
       "'expired'",
@@ -415,7 +434,8 @@ describe("the coupons migration: reserve_coupon", () => {
     const touched = new Set(
       [...body.matchAll(/\b(?:FROM|JOIN|INTO)\s+([a-z_]+)/g)]
         .map((match) => match[1])
-        .filter((name) => !name.startsWith("v_")),
+        // `IS DISTINCT FROM p_coupon_id` is a comparison, not a table.
+        .filter((name) => !name.startsWith("v_") && !name.startsWith("p_")),
     );
     expect([...touched].sort()).toEqual([
       "bookings",

@@ -12,6 +12,9 @@
  *     `pending` or `failed` (a null counts as not open), or its address is not
  *     the one given (`lower(btrim(...))` on both sides): the function RAISES
  *     (`check_violation`, `23514`) and writes nothing;
+ *   - the booking does not carry this coupon (`bookings.coupon_id` is not
+ *     `p_coupon_id`, a NULL included): `changed`, an ANSWER and not a raise,
+ *     and nothing is written (another tab swapped or removed the coupon);
  *   - the coupon is off, not started (`now() < starts_at`) or over
  *     (`now() > ends_at`): `inactive`, `not_started`, `expired`;
  *   - the live uses (their booking is not `cancelled`), leaving out this
@@ -94,6 +97,11 @@ export function reserveCouponStub(
       tidy(booking.email) === tidy(args.p_email);
     if (!booking || !open) {
       return raised(`booking ${args.p_booking_id} is not open for a coupon`);
+    }
+
+    // IS DISTINCT FROM: a NULL on either side is "not the same".
+    if ((booking.coupon_id ?? null) !== (args.p_coupon_id ?? null)) {
+      return said("changed");
     }
 
     if (coupon.active !== true) return said("inactive");

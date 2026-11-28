@@ -133,7 +133,12 @@ async function newCoupon(
   return rows[0].id;
 }
 
-async function reserve(
+/**
+ * What the checkout asks of the database, WITHOUT the booking carrying the
+ * coupon first: a call that read the coupon before another tab moved it. The
+ * function answers `changed` unless the booking's `coupon_id` is this coupon.
+ */
+async function reserveStale(
   coupon: string,
   booking: string,
   email = "ana@x.com",
@@ -146,6 +151,28 @@ async function reserve(
     [coupon, booking, email, list, discount, final],
   );
   return rows[0].r;
+}
+
+/**
+ * What the application does: the booking carries the coupon (`setBookingCoupon`
+ * wrote it) and then the checkout reserves it. A coupon that does not exist is
+ * not carried (the foreign key would refuse it), and the call goes on to answer
+ * `not_found`.
+ */
+async function reserve(
+  coupon: string,
+  booking: string,
+  email = "ana@x.com",
+  list: number | null = 10_000,
+  discount: number | null = 1_000,
+  final: number | null = 9_000,
+): Promise<string> {
+  await q(
+    `UPDATE bookings SET coupon_id = c.id FROM coupons c
+     WHERE c.id = $1 AND bookings.id = $2`,
+    [coupon, booking],
+  );
+  return reserveStale(coupon, booking, email, list, discount, final);
 }
 
 async function release(booking: string): Promise<void> {
@@ -594,6 +621,83 @@ describe("reserve_coupon: the booking guard raises, and nothing moves", () => {
   });
 });
 
+describe("reserve_coupon: the booking must carry the coupon being reserved", () => {
+  test("a stale reservation after the other tab swapped to B and reserved B answers `changed` and leaves B's use untouched", async () => {
+    const a = await newCoupon({ code: "COUPONA" });
+    const b = await newCoupon({ code: "COUPONB", maxPerClient: 1 });
+    const booking = await newBooking({ email: "ana@x.com" });
+    // The checkout of tab 1 read coupon A... and tab 2 swapped to B and took
+    // its use before tab 1's call reached the database.
+    expect(await reserve(b, booking, "ana@x.com", 10_000, 2_000, 8_000)).toBe(
+      "ok",
+    );
+    const before = await redemptions();
+    expect(before).toHaveLength(1);
+    expect(await reserveStale(a, booking)).toBe("changed");
+    // B's row is exactly what it was: not replaced by A's.
+    expect(await redemptions()).toEqual(before);
+    expect(before[0]).toMatchObject({
+      coupon_id: b,
+      code: "COUPONB",
+      discount_cents: 2_000,
+      final_cents: 8_000,
+    });
+  });
+
+  test("so B's per-client limit holds: a second booking of the same client on B is `client_limit`, which a replaced row would have let through", async () => {
+    const a = await newCoupon({ code: "COUPONA" });
+    const b = await newCoupon({ code: "COUPONB", maxPerClient: 1 });
+    const first = await newBooking({ email: "ana@x.com" });
+    const second = await newBooking({ email: "ana@x.com" });
+    expect(await reserve(b, first)).toBe("ok");
+    expect(await reserveStale(a, first)).toBe("changed");
+    // B's use is still hers, on the first booking.
+    expect(await reserve(b, second)).toBe("client_limit");
+    expect((await redemptions()).map((row) => row.booking_id)).toEqual([first]);
+  });
+
+  test("a stale reservation after the coupon was REMOVED answers `changed` and leaves no use that no booking carries", async () => {
+    const coupon = await newCoupon();
+    const booking = await newBooking();
+    await carry(booking, coupon);
+    // Tab 2 took it off before tab 1's call arrived.
+    await carry(booking, null);
+    expect(await reserveStale(coupon, booking)).toBe("changed");
+    expect(await redemptions()).toEqual([]);
+  });
+
+  test("a booking that never chose any coupon is the same: `changed`, nothing written", async () => {
+    const coupon = await newCoupon();
+    const booking = await newBooking();
+    expect(await reserveStale(coupon, booking)).toBe("changed");
+    expect(await redemptions()).toEqual([]);
+  });
+
+  test("when the booking carries the coupon the answer is what it always was", async () => {
+    const coupon = await newCoupon({ maxRedemptions: 1 });
+    const booking = await newBooking();
+    await carry(booking, coupon);
+    expect(await reserveStale(coupon, booking)).toBe("ok");
+    expect(await redemptions()).toHaveLength(1);
+  });
+
+  test("it is an answer and never a raise, and it is read AFTER the booking guard and BEFORE the coupon's own state", async () => {
+    const a = await newCoupon({ code: "COUPONA", active: false });
+    const b = await newCoupon({ code: "COUPONB" });
+    // A coupon that is off, on a booking that carries another one: the
+    // booking has moved, so `changed` and not `inactive`.
+    const open = await newBooking();
+    await carry(open, b);
+    expect(await reserveStale(a, open)).toBe("changed");
+    // A booking that is not open still RAISES, whatever it carries.
+    const paid = await newBooking({ paymentStatus: "paid" });
+    await carry(paid, b);
+    expect(await sqlstate(() => reserveStale(a, paid))).toBe("23514");
+    // And an unknown coupon is `not_found` before anything about the booking.
+    expect(await reserveStale(NIL, open)).toBe("not_found");
+  });
+});
+
 describe("reserve_coupon: bad amounts raise 23514 and write nothing", () => {
   test.each([
     ["under 1 EUR left to pay", 5_000, 4_950, 50],
@@ -966,7 +1070,9 @@ describe("release_coupon_use: a booking that carries no coupon stops holding a u
     const booking = await newBooking();
     await reserve(coupon, booking);
     expect(await redemptions()).toHaveLength(1);
-    // The booking carries no coupon: the row goes.
+    // She took the coupon off (`setBookingCoupon` writes `coupon_id` and
+    // never the use): the booking carries no coupon, and the row goes.
+    await carry(booking, null);
     await release(booking);
     expect(await redemptions()).toEqual([]);
     // And the coupon is free again for somebody else's one-use turn.
@@ -1015,6 +1121,7 @@ describe("release_coupon_use: a booking that carries no coupon stops holding a u
     await reserve(coupon, hers);
     await release(bare);
     expect(await redemptions()).toHaveLength(2);
+    await carry(mine, null);
     await release(mine);
     expect((await redemptions()).map((row) => row.booking_id)).toEqual([hers]);
   });
@@ -1023,6 +1130,7 @@ describe("release_coupon_use: a booking that carries no coupon stops holding a u
     const coupon = await newCoupon();
     const booking = await newBooking();
     await reserve(coupon, booking);
+    await carry(booking, null);
     await release(booking);
     expect(await sqlstate(() => release(booking))).toBe("none");
     expect(await redemptions()).toEqual([]);
@@ -1035,6 +1143,7 @@ describe("release_coupon_use: a booking that carries no coupon stops holding a u
     await q("UPDATE bookings SET status = 'confirmed' WHERE id = $1", [
       booking,
     ]);
+    await carry(booking, null);
     await release(booking);
     expect(await redemptions()).toEqual([]);
   });

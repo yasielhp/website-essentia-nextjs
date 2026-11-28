@@ -598,6 +598,13 @@ type CouponWorld = {
   reserve?: (args: ReserveCouponArgs) => ReserveCouponAnswer;
   /** Runs when the release is called, before it decides: what another tab did meanwhile. */
   beforeRelease?: () => void;
+  /** Runs when the reservation is called, before it decides (a payment that lands, a swap). */
+  beforeReserve?: () => void;
+  /**
+   * The release does not come back until this settles (a slow database; or
+   * never, for a hanging one). It has been ASKED by then, and decides after.
+   */
+  releaseGate?: Promise<unknown>;
 };
 
 /** The database WITH the column, the coupons and the function, for this test. */
@@ -624,11 +631,13 @@ function world(options: CouponWorld = {}) {
       sequence.push(`rpc:${name}`);
       if (name === "release_coupon_use") {
         released.push(args as { p_booking_id: string });
+        await options.releaseGate;
         options.beforeRelease?.();
         return release(args as { p_booking_id: string });
       }
       expect(name).toBe("reserve_coupon");
       reserved.push(args as unknown as ReserveCouponArgs);
+      options.beforeReserve?.();
       return reserve(args as unknown as ReserveCouponArgs);
     },
   } as unknown as FakeDbClient;
@@ -836,6 +845,10 @@ describe("a booking with a coupon (the database has the column)", () => {
     expect(code).toBe("already_paid");
     expect(w.tables.coupon_redemptions).toEqual([use()]);
     expect(w.tables.booking_events).toEqual([]);
+    // The release was not even asked for: a write that did not match schedules
+    // nothing, however briefly.
+    expect(w.released).toEqual([]);
+    expect(w.sequence).not.toContain("rpc:release_coupon_use");
   });
 });
 
@@ -1080,11 +1093,17 @@ describe("the route is thin, and the coupon is the booking's", () => {
     expect(code).toContain("coupon.chargeCents");
     expect(code).toContain("guardCoupon(");
     expect(code.indexOf("guardCoupon(")).toBeLessThan(
-      code.indexOf("releaseStaleUse("),
+      code.indexOf("scheduleStaleUseRelease("),
     );
-    expect(code.indexOf("releaseStaleUse(")).toBeLessThan(
+    expect(code.indexOf("scheduleStaleUseRelease(")).toBeLessThan(
       code.indexOf("recordBookingEvent("),
     );
+  });
+
+  test("the release is scheduled, never awaited, and the route never calls the one that waits", () => {
+    expect(code).not.toMatch(/await\s+scheduleStaleUseRelease/);
+    expect(code).not.toMatch(/\breleaseStaleUse\b/);
+    expect(code.match(/scheduleStaleUseRelease\(/g)).toHaveLength(1);
   });
 });
 
@@ -1637,5 +1656,327 @@ describe("the online price the preview shows is the one the route charges", () =
         expect(online).toBe(route);
       }
     }
+  });
+});
+
+/** A promise settled from outside, for a database that answers when the test says. */
+function deferred() {
+  let open: () => void = () => {};
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { promise, open };
+}
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const TOO_LONG = "waited";
+
+describe("the release of a stale use is off the buyer's path", () => {
+  // The use of an earlier order, on a booking that carries no coupon now.
+  const stale = (earlier: Row) => ({
+    bookings: [couponBooking({ coupon_id: null, price_eur: 117 })],
+    coupon_redemptions: [earlier],
+  });
+
+  test("a release that never comes back costs her nothing: the answer, the price and the history are all there", async () => {
+    const w = world({
+      tables: stale(use()),
+      releaseGate: new Promise(() => {}),
+    });
+    const outcome = await Promise.race([
+      checkout({}),
+      sleep(1000).then(() => TOO_LONG),
+    ]);
+    expect(outcome).not.toBe(TOO_LONG);
+    const { status, sent, orderId } = outcome as Awaited<
+      ReturnType<typeof checkout>
+    >;
+    expect({ status, amount: sent?.DS_MERCHANT_AMOUNT }).toEqual({
+      status: 200,
+      amount: "13000",
+    });
+    // Written, and recorded, with the release still out.
+    expect(row(w)).toMatchObject({
+      price_eur: 130,
+      stripe_session_id: orderId,
+    });
+    expect(w.tables.booking_events).toHaveLength(1);
+    // It WAS asked, after the write; it has not freed anything yet.
+    expect(w.sequence).toEqual(["update:bookings", "rpc:release_coupon_use"]);
+    expect(w.tables.coupon_redemptions).toEqual([use()]);
+  });
+
+  test("a slow release is finished afterwards, and what it frees is the same row it always freed", async () => {
+    const gate = deferred();
+    const w = world({ tables: stale(use()), releaseGate: gate.promise });
+    const outcome = await Promise.race([
+      checkout({}),
+      sleep(1000).then(() => TOO_LONG),
+    ]);
+    expect(outcome).not.toBe(TOO_LONG);
+    expect((outcome as { status: number }).status).toBe(200);
+    // The answer is out, and the use is still counted...
+    expect(w.tables.coupon_redemptions).toEqual([use()]);
+    // ...until the database comes back.
+    gate.open();
+    await sleep(20);
+    expect(w.tables.coupon_redemptions).toEqual([]);
+  });
+
+  test("a release that fails is logged and nobody hears of it", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w = world({ tables: stale(use()) });
+    const failing = withCouponsDb as unknown as {
+      rpc: (name: string, args: unknown) => Promise<unknown>;
+    };
+    const original = failing.rpc;
+    failing.rpc = async (name, args) =>
+      name === "release_coupon_use"
+        ? { data: null, error: { code: "57014", message: "timeout" } }
+        : original(name, args);
+    const { status } = await checkout({});
+    await sleep(10);
+    quiet.mockRestore();
+    expect(status).toBe(200);
+    expect(w.tables.coupon_redemptions).toEqual([use()]);
+  });
+
+  test("it is asked after the write and never before: the order is the invariant", async () => {
+    const w = world({ tables: stale(use()) });
+    await checkout({});
+    expect(w.sequence.indexOf("update:bookings")).toBeGreaterThan(-1);
+    expect(w.sequence.indexOf("rpc:release_coupon_use")).toBeGreaterThan(
+      w.sequence.indexOf("update:bookings"),
+    );
+  });
+});
+
+describe("a payment that lands before the use can be reserved", () => {
+  const landsPaid = (w: ReturnType<typeof world>) => () => {
+    Object.assign(w.tables.bookings![0]!, {
+      payment_status: "paid",
+      amount_paid_eur: 117,
+    });
+  };
+
+  test("the function refuses the booking, money is held: `already_paid`, and the form shows it as paid", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w: ReturnType<typeof world> = world({
+      beforeReserve: () => landsPaid(w)(),
+    });
+    const { status, code, sent } = await checkout({});
+    quiet.mockRestore();
+    expect({ status, code, sent }).toEqual({
+      status: 409,
+      code: "already_paid",
+      sent: null,
+    });
+    // Nothing of this call was written.
+    expect(w.tables.booking_events).toEqual([]);
+    expect(row(w)).toMatchObject({ stripe_session_id: ORDER_BEFORE });
+    expect(w.tables.coupon_redemptions).toEqual([]);
+  });
+
+  test("the function refuses it and no money is held (a booking that stopped being open): still `not_open`", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w: ReturnType<typeof world> = world({
+      beforeReserve: () => {
+        w.tables.bookings![0]!.status = "cancelled";
+      },
+    });
+    const { status, code } = await checkout({});
+    quiet.mockRestore();
+    expect({ status, code }).toEqual({ status: 409, code: "not_open" });
+  });
+});
+
+describe("the booking no longer carries the coupon being reserved", () => {
+  test("another tab swapped it between the read and the reservation: `changed`, nothing detached, the other tab's use untouched", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w: ReturnType<typeof world> = world({
+      tables: {
+        coupons: [
+          couponA(),
+          couponA({ id: COUPON_B, code: "SPRING5", discount_value: 20 }),
+        ],
+        // The other tab's own use of B, already reserved.
+        coupon_redemptions: [
+          use({
+            coupon_id: COUPON_B,
+            code: "SPRING5",
+            discount_cents: 2600,
+            final_cents: 10400,
+          }),
+        ],
+      },
+      beforeReserve: () => {
+        w.tables.bookings![0]!.coupon_id = COUPON_B;
+      },
+    });
+    const { status, code, sent } = await checkout({});
+    quiet.mockRestore();
+    expect({ status, code, sent }).toEqual({
+      status: 409,
+      code: "changed",
+      sent: null,
+    });
+    // The booking carries what the other tab chose (nothing was detached) and
+    // its row of B is as it was, not replaced by A's.
+    expect(row(w)).toMatchObject({
+      coupon_id: COUPON_B,
+      stripe_session_id: ORDER_BEFORE,
+      price_eur: 117,
+    });
+    expect(w.tables.coupon_redemptions).toEqual([
+      expect.objectContaining({ coupon_id: COUPON_B, discount_cents: 2600 }),
+    ]);
+    expect(writesOf(w)).toEqual([]);
+    expect(w.tables.booking_events).toEqual([]);
+  });
+
+  test("another tab took the coupon off: `changed`, and no use is left that no booking carries", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w: ReturnType<typeof world> = world({
+      beforeReserve: () => {
+        w.tables.bookings![0]!.coupon_id = null;
+      },
+    });
+    const { status, code } = await checkout({});
+    quiet.mockRestore();
+    expect({ status, code }).toEqual({ status: 409, code: "changed" });
+    expect(row(w).coupon_id).toBeNull();
+    expect(w.tables.coupon_redemptions).toEqual([]);
+    expect(writesOf(w)).toEqual([]);
+  });
+});
+
+describe("a price whose cents are not exact in floating point", () => {
+  // 4.35 * 100 is 434.99999999999994: a floor instead of a round is one cent
+  // short, and a form that was shown the right figure would be told the price
+  // changed (or a bank asked for the wrong one).
+  const PRICES = [
+    [4.35, 435],
+    [19.99, 1999],
+    [70.1, 7010],
+    [8.2, 820],
+  ] as const;
+
+  const FIXED = (cents: number) => ({
+    discount_type: "fixed",
+    discount_value: cents,
+  });
+
+  describe.each(PRICES)("%d €", (price, cents) => {
+    test("an ordinary checkout, before the migration, accepts the key it was shown", async () => {
+      TIERS["t-frac"] = {
+        service_id: "manual-therapies",
+        price_eur: price,
+        price_center_eur: 99,
+      };
+      booking = { ...booking, tier_id: "t-frac" };
+      try {
+        const ok = await checkout({ expectedChargeCents: cents });
+        expect(ok.status).toBe(200);
+        expect(ok.sent?.DS_MERCHANT_AMOUNT).toBe(String(cents));
+        expect(bookingUpdates[0]?.price_eur).toBe(price);
+        // One cent either way is not the price she was shown.
+        bookingUpdates = [];
+        for (const wrong of [cents - 1, cents + 1]) {
+          const refused = await checkout({ expectedChargeCents: wrong });
+          expect({ status: refused.status, code: refused.code }).toEqual({
+            status: 409,
+            code: "changed",
+          });
+        }
+        expect(bookingUpdates).toEqual([]);
+      } finally {
+        delete TIERS["t-frac"];
+      }
+    });
+
+    test("an ordinary checkout, with the column, accepts the key it was shown, and refuses one cent off", async () => {
+      const w = world({
+        tables: {
+          bookings: [couponBooking({ coupon_id: null })],
+          service_tiers: [
+            {
+              id: "t-1",
+              service_id: "manual-therapies",
+              price_eur: price,
+              price_center_eur: 99,
+            },
+          ],
+        },
+      });
+      const ok = await checkout({ expectedChargeCents: cents });
+      expect(ok.status).toBe(200);
+      expect(ok.sent?.DS_MERCHANT_AMOUNT).toBe(String(cents));
+      expect(row(w).price_eur).toBe(price);
+      const refused = await checkout({ expectedChargeCents: cents - 1 });
+      expect({ status: refused.status, code: refused.code }).toEqual({
+        status: 409,
+        code: "changed",
+      });
+    });
+
+    test("a coupon checkout accepts the matching key, and refuses one cent off before it reserves anything", async () => {
+      const w = world({
+        tables: {
+          coupons: [couponA(FIXED(100))],
+          service_tiers: [
+            {
+              id: "t-1",
+              service_id: "manual-therapies",
+              price_eur: price,
+              price_center_eur: 99,
+            },
+          ],
+        },
+      });
+      const charge = cents - 100;
+      const refused = await checkout({ expectedChargeCents: charge + 1 });
+      expect({ status: refused.status, code: refused.code }).toEqual({
+        status: 409,
+        code: "changed",
+      });
+      expect(w.reserved).toEqual([]);
+      const ok = await checkout({ expectedChargeCents: charge });
+      expect(ok.status).toBe(200);
+      expect(ok.sent?.DS_MERCHANT_AMOUNT).toBe(String(charge));
+      expect(row(w).price_eur).toBe(charge / 100);
+      expect(w.reserved).toHaveLength(1);
+    });
+  });
+
+  test("a coupon the online discount beats, on 19.99: the online price (17.99) is what she was shown, and it is accepted", async () => {
+    const w = world({
+      tables: {
+        coupons: [couponA({ discount_type: "percent", discount_value: 5 })],
+        app_settings: [
+          {
+            key: "payments",
+            value: { depositPercent: 50, fullPaymentDiscountPercent: 10 },
+          },
+        ],
+        service_tiers: [
+          {
+            id: "t-1",
+            service_id: "manual-therapies",
+            price_eur: 19.99,
+            price_center_eur: 99,
+          },
+        ],
+      },
+    });
+    const refused = await checkout({ expectedChargeCents: 1798 });
+    expect({ status: refused.status, code: refused.code }).toEqual({
+      status: 409,
+      code: "changed",
+    });
+    expect(row(w).coupon_id).toBe(COUPON_A);
+    const ok = await checkout({ expectedChargeCents: 1799 });
+    expect(ok.status).toBe(200);
+    expect(ok.sent?.DS_MERCHANT_AMOUNT).toBe("1799");
+    expect(row(w)).toMatchObject({ price_eur: 17.99, coupon_id: null });
+    expect(w.reserved).toEqual([]);
   });
 });

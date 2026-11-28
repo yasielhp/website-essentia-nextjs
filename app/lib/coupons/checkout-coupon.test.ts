@@ -12,8 +12,10 @@ import {
   guardCoupon,
   isMissingCouponColumn,
   lostWrite,
+  RELEASE_GRACE_MS,
   releaseStaleUse,
   resolveCheckoutCoupon,
+  scheduleStaleUseRelease,
   type CheckoutCoupon,
   type CouponGuard,
 } from "./checkout-coupon";
@@ -738,16 +740,18 @@ describe("the function or the numbers cannot be trusted: no payment, nothing els
     untouched(t);
   });
 
-  test("the stand-in itself raises it for a booking that is not pending, or whose address differs", async () => {
-    for (const row of [
-      booking({ status: "confirmed" }),
-      booking({ payment_status: null }),
-      booking({ payment_status: "paid" }),
-    ]) {
+  test("the stand-in itself raises it for a booking that is not pending, or is not payable: `not_open`, unless the booking holds money", async () => {
+    for (const [row, code] of [
+      [booking({ status: "confirmed" }), "not_open"],
+      [booking({ payment_status: null }), "not_open"],
+      // Money held says so: the form shows the booking as paid.
+      [booking({ payment_status: "paid" }), "already_paid"],
+    ] as const) {
       const t = setup({ ...baseTables(), bookings: [row] });
-      expect(
-        await resolveCheckoutCoupon(input(t.db), { now: NOW }),
-      ).toMatchObject({ status: 409, body: { code: "not_open" } });
+      expect({
+        row: row.payment_status,
+        answer: await resolveCheckoutCoupon(input(t.db), { now: NOW }),
+      }).toMatchObject({ answer: { status: 409, body: { code } } });
     }
   });
 
@@ -841,6 +845,107 @@ describe("the function or the numbers cannot be trusted: no payment, nothing els
     const plan = await resolveCheckoutCoupon(input(t.db), { now: NOW });
     expect(plan).toMatchObject({ kind: "stop", status: 503 });
     untouched(t);
+  });
+});
+
+describe("the booking moved, or was paid, while the use was being reserved", () => {
+  test("`reserve_coupon` says `changed` (the booking carries another coupon now): 409 `changed`, NOTHING is detached, the other tab's use is untouched", async () => {
+    const t = setup(
+      {
+        ...baseTables(),
+        coupons: [couponA(), couponA({ id: COUPON_B, code: "SPRING5" })],
+        coupon_redemptions: [
+          usage(BOOKING, { coupon_id: COUPON_B, code: "SPRING5" }),
+        ],
+      },
+      {
+        // Another tab swaps to B after the coupon was read and before the
+        // function looks.
+        answer: (table) => {
+          if (
+            table === "coupons" &&
+            t.tables.bookings![0]!.coupon_id === COUPON_A
+          ) {
+            t.tables.bookings![0]!.coupon_id = COUPON_B;
+          }
+          return undefined;
+        },
+      },
+    );
+    const plan = await resolveCheckoutCoupon(input(t.db), { now: NOW });
+    expect(plan).toEqual({
+      kind: "stop",
+      status: 409,
+      body: { error: "Booking changed", code: CHANGED },
+    });
+    // The function was asked, said so, and wrote nothing.
+    expect(t.calls).toHaveLength(1);
+    expect(t.tables.coupon_redemptions).toEqual([
+      usage(BOOKING, { coupon_id: COUPON_B, code: "SPRING5" }),
+    ]);
+    // Nothing was taken off: the booking carries what the other tab chose.
+    expect(updatesOf(t.log)).toEqual([]);
+    expect(t.tables.bookings![0]!.coupon_id).toBe(COUPON_B);
+  });
+
+  test("the same when the other tab took the coupon off: `changed`, nothing detached, no use of ours left behind", async () => {
+    const t = setup(baseTables(), {
+      answer: (table) => {
+        if (table === "coupons") t.tables.bookings![0]!.coupon_id = null;
+        return undefined;
+      },
+    });
+    const plan = await resolveCheckoutCoupon(input(t.db), { now: NOW });
+    expect(plan).toMatchObject({ status: 409, body: { code: CHANGED } });
+    expect(t.tables.coupon_redemptions).toEqual([]);
+    expect(updatesOf(t.log)).toEqual([]);
+  });
+
+  test("a payment landed before the function looked: the function raises, money is held, and the answer is `already_paid`, not `not_open`", async () => {
+    const t = setup(baseTables(), {
+      answer: (table) => {
+        if (table === "coupons") {
+          Object.assign(t.tables.bookings![0]!, {
+            payment_status: "paid",
+            amount_paid_eur: 63,
+          });
+        }
+        return undefined;
+      },
+    });
+    const plan = await resolveCheckoutCoupon(input(t.db), { now: NOW });
+    expect(plan).toEqual({
+      kind: "stop",
+      status: 409,
+      body: { error: "Booking is already paid", code: "already_paid" },
+    });
+    expect(t.calls).toHaveLength(1);
+    expect(t.tables.coupon_redemptions).toEqual([]);
+  });
+
+  test("the booking stopped being open with no money held: still `not_open`; and a re-read that fails says the same, the step reloads", async () => {
+    const cancelled = setup({
+      ...baseTables(),
+      bookings: [booking({ status: "cancelled" })],
+    });
+    expect(
+      await resolveCheckoutCoupon(input(cancelled.db), { now: NOW }),
+    ).toMatchObject({ status: 409, body: { code: "not_open" } });
+
+    const unreadable = setup(
+      { ...baseTables(), bookings: [booking({ status: "cancelled" })] },
+      {
+        answer: (table, kind, chain) =>
+          table === "bookings" &&
+          kind === "select" &&
+          asked(chain).includes("amount_paid_eur")
+            ? { data: null, error: { code: "57014", message: "timeout" } }
+            : undefined,
+      },
+    );
+    expect(
+      await resolveCheckoutCoupon(input(unreadable.db), { now: NOW }),
+    ).toMatchObject({ status: 409, body: { code: "not_open" } });
   });
 });
 
@@ -992,6 +1097,133 @@ describe("a use the booking no longer needs", () => {
       ).resolves.toBeUndefined();
       expect(t.tables.coupon_redemptions).toEqual([usage(BOOKING)]);
     }
+  });
+});
+
+describe("the release is scheduled, not awaited", () => {
+  const stale = () => ({
+    ...baseTables(),
+    bookings: [booking({ coupon_id: null })],
+    coupon_redemptions: [usage(BOOKING), usage(OTHER_BOOKING)],
+  });
+  const sleep = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  test("it only asks for a booking that carries no coupon at the route's write: any other guard schedules nothing", () => {
+    for (const guard of [
+      { kind: "coupon", couponId: COUPON_A },
+      { kind: "none" },
+    ] as CouponGuard[]) {
+      const t = setup(stale());
+      const kept: Promise<unknown>[] = [];
+      scheduleStaleUseRelease(t.db, BOOKING, guard, {
+        keepAlive: (work) => void kept.push(work),
+      });
+      expect({ guard, kept: kept.length, calls: t.calls }).toEqual({
+        guard,
+        kept: 0,
+        calls: [],
+      });
+    }
+  });
+
+  test("it returns at once with the release started, and hands the platform the work to keep alive", async () => {
+    const t = setup(stale());
+    const kept: Promise<unknown>[] = [];
+    const returned = scheduleStaleUseRelease(
+      t.db,
+      BOOKING,
+      { kind: "no_coupon" },
+      { keepAlive: (work) => void kept.push(work) },
+    );
+    // Nothing to wait for: it is not a promise.
+    expect(returned).toBeUndefined();
+    // The call was begun before it returned, and it is the function.
+    expect(t.calls).toEqual([
+      { name: "release_coupon_use", args: { p_booking_id: BOOKING } },
+    ]);
+    expect(kept).toHaveLength(1);
+    await kept[0];
+    expect(t.tables.coupon_redemptions).toEqual([usage(OTHER_BOOKING)]);
+  });
+
+  test("a release that never comes back does not hold anybody: the caller got control back, and what is kept alive lets go at the grace", async () => {
+    const t = setup(stale(), { release: () => new Promise(() => {}) as never });
+    const kept: Promise<unknown>[] = [];
+    const started = Date.now();
+    scheduleStaleUseRelease(
+      t.db,
+      BOOKING,
+      { kind: "no_coupon" },
+      { keepAlive: (work) => void kept.push(work), graceMs: 30 },
+    );
+    expect(Date.now() - started).toBeLessThan(25);
+    expect(kept).toHaveLength(1);
+    // The platform's hold ends at the grace, hung call or not.
+    await kept[0];
+    expect(Date.now() - started).toBeGreaterThanOrEqual(25);
+    expect(t.tables.coupon_redemptions).toEqual([
+      usage(BOOKING),
+      usage(OTHER_BOOKING),
+    ]);
+  });
+
+  test("a quick release lets go at once, not at the grace", async () => {
+    const t = setup(stale());
+    const kept: Promise<unknown>[] = [];
+    const started = Date.now();
+    scheduleStaleUseRelease(
+      t.db,
+      BOOKING,
+      { kind: "no_coupon" },
+      { keepAlive: (work) => void kept.push(work), graceMs: 5_000 },
+    );
+    await kept[0];
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  test("a failure, a throw, or a keeper that throws is logged and never reaches the caller", async () => {
+    for (const options of [
+      { release: () => ({ data: null, error: { message: "boom" } }) },
+      { releaseThrows: true },
+    ] as Setup[]) {
+      const t = setup(stale(), options);
+      const kept: Promise<unknown>[] = [];
+      expect(() =>
+        scheduleStaleUseRelease(
+          t.db,
+          BOOKING,
+          { kind: "no_coupon" },
+          { keepAlive: (work) => void kept.push(work) },
+        ),
+      ).not.toThrow();
+      await kept[0];
+    }
+    const t = setup(stale());
+    expect(() =>
+      scheduleStaleUseRelease(
+        t.db,
+        BOOKING,
+        { kind: "no_coupon" },
+        {
+          keepAlive: () => {
+            throw new Error("no request here");
+          },
+        },
+      ),
+    ).not.toThrow();
+  });
+
+  test("with no platform to hand it to (a script, a test), the release runs anyway, un-deferred", async () => {
+    const t = setup(stale());
+    scheduleStaleUseRelease(t.db, BOOKING, { kind: "no_coupon" });
+    expect(t.calls).toHaveLength(1);
+    await sleep(10);
+    expect(t.tables.coupon_redemptions).toEqual([usage(OTHER_BOOKING)]);
+  });
+
+  test("the grace is ten seconds", () => {
+    expect(RELEASE_GRACE_MS).toBe(10_000);
   });
 });
 

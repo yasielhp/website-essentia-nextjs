@@ -81,8 +81,8 @@
 --                        the second one is answered `exhausted`; that lock is
 --                        the whole point of putting the count in the database
 --                        and not in the application. Answers: `ok`,
---                        `not_found`, `inactive`, `not_started`, `expired`,
---                        `exhausted`, `client_limit`.
+--                        `not_found`, `changed`, `inactive`, `not_started`,
+--                        `expired`, `exhausted`, `client_limit`.
 --                        The TypeScript rules (app/lib/coupons/rules.ts) judge
 --                        the dates, the scope and the eligibility FIRST; the
 --                        function repeats active and the dates only as a
@@ -116,6 +116,22 @@
 --     because no client reaches that state through the form (the checkout
 --     opens only on a pending booking the browser holds the claim of): it is
 --     the caller's bug or a race, and the caller treats it as "no coupon".
+--
+--     THE BOOKING CARRIES THIS COUPON. The booking's `coupon_id`, read under
+--     the lock above, must be the coupon being reserved; otherwise the answer
+--     is `changed` and nothing is written. The coupon of a booking is chosen
+--     by `setBookingCoupon` (apply, swap, remove) and the checkout reserves
+--     what it READ, so another tab can move the booking in between. Without
+--     this check a stale reservation of coupon A, arriving after the booking
+--     was swapped to B and B's use reserved, would REPLACE B's row with A's
+--     (`ON CONFLICT (booking_id)` below), and B's per-client limit would be
+--     dodged; arriving after A was removed, it would leave a use no booking
+--     carries. It is an ANSWER and not a raise, because it is an ordinary
+--     race between two tabs of one client and not a caller's bug: the caller
+--     answers "the booking changed, reload", detaches nothing (the booking
+--     now carries something else, or nothing) and opens no payment. It is
+--     judged before the coupon's own state: a booking that no longer carries
+--     the coupon has no business asking whether it is on.
 --
 --     THE E-MAIL IS THE BOOKING'S. `lower(btrim(bookings.email))` of
 --     p_booking_id must equal `lower(btrim(p_email))`, or it raises: without
@@ -195,9 +211,9 @@
 --                        would be a race: between the checkout's
 --                        write and its delete, another tab of the same client
 --                        can apply a coupon, press Pay and reserve a use for
---                        the very same booking (the SDK retries a request
---                        that met a 5xx, which makes the gap longer than a
---                        round trip), and the late delete would remove a LIVE
+--                        the very same booking (the checkout runs the release
+--                        after its answer, so the gap is not even bounded by
+--                        the request), and the late delete would remove a LIVE
 --                        use, with the discount about to be charged. So the
 --                        decision and the delete are ONE transaction here:
 --                        the booking's row is locked FOR NO KEY UPDATE, only
@@ -460,6 +476,10 @@ BEGIN
      OR lower(btrim(v_booking.email)) IS DISTINCT FROM v_email THEN
     RAISE EXCEPTION 'booking % is not open for a coupon', p_booking_id
       USING ERRCODE = 'check_violation';
+  END IF;
+
+  IF v_booking.coupon_id IS DISTINCT FROM p_coupon_id THEN
+    RETURN 'changed';
   END IF;
 
   IF NOT v_coupon.active THEN
