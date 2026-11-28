@@ -47,6 +47,8 @@ export type CouponTables = {
   coupon_redemptions?: Row[];
   /** Read by the public preview (`preview.ts`) for the price of a treatment. */
   service_tiers?: Row[];
+  /** The `payments` row of settings, read by the preview for the online discount. */
+  app_settings?: Row[];
 };
 
 /** `like` pattern to RegExp: `%` any run, `_` any one character, `\` escapes. */
