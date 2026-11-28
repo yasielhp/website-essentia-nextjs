@@ -2728,7 +2728,7 @@
         "discardYes": "Discard"
       },
       "when": {
-        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back."
+        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back. Changes can take up to a minute to show on the website."
       },
       "enabled": {
         "label": "Window on",

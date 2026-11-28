@@ -108,7 +108,7 @@ Las escrituras son Server Actions solo para administradores (`app/actions/coupon
 
 ## 8. Ventana promocional en la web
 
-- **Lectura**: `GET /api/promo-modal`, con caché de 5 minutos y etiqueta `promo-modal` que se invalida al guardar. Es una ruta y no una Server Action porque las acciones de una página se ejecutan en fila y no deben frenar la disponibilidad del calendario. Solo responde contenido si la ventana está encendida, en fechas, y su cupón sigue siendo válido y con usos: nunca se anuncia un cupón agotado.
+- **Lectura**: `GET /api/promo-modal`, con una caché de 60 segundos y etiqueta `promo-modal` que se invalida al guardar (la CDN de Vercel no depende de la etiqueta: un cambio puede tardar hasta un minuto en verse). Es una ruta y no una Server Action porque las acciones de una página se ejecutan en fila y no deben frenar la disponibilidad del calendario. Solo responde contenido si la ventana está encendida, en fechas, y su cupón sigue siendo válido y con usos: nunca se anuncia un cupón agotado.
 - **Componente**: se carga aparte, cuando el navegador está libre y pasada la espera configurada, así que las páginas siguen siendo estáticas y no afecta al LCP ni al CLS.
 - **Cuándo no sale**:
   - En `/booking` y su confirmación, en la cuenta y en el panel.

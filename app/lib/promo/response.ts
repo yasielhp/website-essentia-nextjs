@@ -62,10 +62,10 @@ export const promoOff = (): PromoReply => ({ show: false });
 export const PROMO_MAX_DELAY_MS = 60_000;
 
 /**
- * A sanity cap on every text, well above what the setting allows (400 is the
- * longest, the body): not a copy of the setting's own limits, which this
- * module cannot import without the schema library, but a bound on what a
- * damaged response may put on a page. A test keeps it at or above them.
+ * A sanity cap on every text, in code points, well above what the setting
+ * allows (400 is the longest, the body): not a copy of the setting's own
+ * limits, which this module cannot import without the schema library, but a
+ * bound on what a damaged response may put on a page. A test keeps it at or above them.
  */
 export const PROMO_TEXT_SANITY_CAP = 500;
 
@@ -99,12 +99,19 @@ export function isMeaningfulDiscount(
   return type === "fixed";
 }
 
+/**
+ * A text's length in CODE POINTS, as the setting's schema counts it: a body of
+ * 400 emoji is 400 for the schema and 800 UTF-16 units, and a damaged-response
+ * bound that counted units would refuse a window the administrator could save.
+ */
+const codePoints = (text: string): number => Array.from(text).length;
+
 function parseText(value: unknown): PromoReplyText | null {
   if (!isRecord(value)) return null;
   if (!hasExactly(value, ["eyebrow", "title", "body", "button"])) return null;
   const { eyebrow, title, body, button } = value;
   for (const word of [eyebrow, title, body, button]) {
-    if (typeof word !== "string" || word.length > PROMO_TEXT_SANITY_CAP) {
+    if (typeof word !== "string" || codePoints(word) > PROMO_TEXT_SANITY_CAP) {
       return null;
     }
   }

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { PromoReplyText } from "@/lib/promo/response";
+import { createBackdropGuard } from "./backdrop-guard";
+import { lockScroll } from "./scroll-lock";
 
 /**
  * The window itself, as a modal dialog. Everything it shows arrives as props
@@ -61,7 +63,7 @@ export function PromoDialog({
   const titleId = `${id}-title`;
   const bodyId = `${id}-body`;
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const pressedOnBackdrop = useRef(false);
+  const [backdrop] = useState(createBackdropGuard);
 
   // The listeners are put once and read the latest callbacks.
   const onCloseRef = useRef(onClose);
@@ -78,11 +80,16 @@ export function PromoDialog({
         : null;
     dialog.showModal();
     dialog.focus();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // The page behind stops scrolling, and does not jump sideways by the
+    // scrollbar's width when it loses its scrollbar (`scroll-lock.ts`).
+    const unlock = lockScroll({
+      body: document.body,
+      window,
+      root: document.documentElement,
+    });
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlock();
       if (dialog.open) dialog.close();
       if (returnTo?.isConnected) returnTo.focus();
     };
@@ -105,13 +112,12 @@ export function PromoDialog({
         onCloseRef.current();
       }}
       onPointerDown={(event) => {
-        pressedOnBackdrop.current = event.target === event.currentTarget;
+        backdrop.press(event.target === event.currentTarget);
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && pressedOnBackdrop.current) {
+        if (backdrop.click(event.target === event.currentTarget)) {
           onCloseRef.current();
         }
-        pressedOnBackdrop.current = false;
       }}
       // `m-0` and the auto margins live here: Tailwind's reset gives every
       // element `margin: 0`, which cancels the browser's own centring of a
@@ -150,7 +156,7 @@ export function PromoDialog({
           </p>
         )}
         {code !== null && (
-          <p className="border-petroleum-300 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm">
+          <p className="border-petroleum-400 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm">
             <span className="sr-only">{codeLabel}: </span>
             <span translate="no" className="font-mono tracking-wide break-all">
               {code}

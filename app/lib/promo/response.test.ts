@@ -152,6 +152,38 @@ describe("the reply the browser accepts", () => {
     ).toMatchObject({ show: true });
   });
 
+  test("lengths are counted in code points, as the setting's schema counts them: text of emoji at its caps is read", () => {
+    const emoji = (count: number) => "😀".repeat(count);
+    // The most the setting allows of each word, in emoji (2 UTF-16 units
+    // each): a body of 400 is 800 units, over the cap if units were counted.
+    const atTheCaps = {
+      eyebrow: emoji(PROMO_LIMITS.eyebrow),
+      title: emoji(PROMO_LIMITS.title),
+      body: emoji(PROMO_LIMITS.body),
+      button: emoji(PROMO_LIMITS.button),
+    };
+    expect(emoji(PROMO_LIMITS.body).length).toBeGreaterThan(
+      PROMO_TEXT_SANITY_CAP,
+    );
+    expect(parsePromoReply({ ...GOOD, text: atTheCaps })).toEqual({
+      ...GOOD,
+      text: atTheCaps,
+    });
+    // And the cap itself is still a cap, in code points.
+    expect(
+      parsePromoReply({
+        ...GOOD,
+        text: { ...GOOD.text, body: emoji(PROMO_TEXT_SANITY_CAP) },
+      }),
+    ).toMatchObject({ show: true });
+    expect(
+      parsePromoReply({
+        ...GOOD,
+        text: { ...GOOD.text, body: emoji(PROMO_TEXT_SANITY_CAP + 1) },
+      }),
+    ).toEqual(off);
+  });
+
   test("the sanity cap is not below what the setting itself allows", () => {
     expect(PROMO_TEXT_SANITY_CAP).toBeGreaterThanOrEqual(
       Math.max(

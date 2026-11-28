@@ -150,8 +150,10 @@ describe("the window's source", () => {
   });
 
   test("locks the page's scroll while it is open and puts it back, and returns the focus", () => {
-    expect(code).toContain('document.body.style.overflow = "hidden"');
-    expect(code).toContain("document.body.style.overflow = previousOverflow");
+    expect(code).toContain("lockScroll({");
+    expect(code).toContain("body: document.body");
+    expect(code).toContain("root: document.documentElement");
+    expect(code).toContain("unlock();");
     expect(code).toContain("document.activeElement");
     expect(code).toContain("returnTo.focus()");
     expect(code).toContain("dialog.close()");
@@ -159,13 +161,46 @@ describe("the window's source", () => {
 
   test("closes on the backdrop only when the press began there too", () => {
     expect(code).toContain("onPointerDown=");
-    expect(code).toContain("pressedOnBackdrop.current");
-    expect(code).toContain("event.target === event.currentTarget");
+    expect(code).toContain(
+      "backdrop.press(event.target === event.currentTarget)",
+    );
+    expect(code).toContain(
+      "backdrop.click(event.target === event.currentTarget)",
+    );
   });
 
   test("never builds markup from the setting", () => {
     expect(code).not.toMatch(
       /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/,
     );
+  });
+});
+
+describe("the colours are the site's own", () => {
+  const css = readFileSync(
+    join(import.meta.dir, "..", "..", "globals.css"),
+    "utf8",
+  );
+  const defined = new Set(
+    [...css.matchAll(/--color-((?:petroleum|sand)-\d+):/g)].map((m) => m[1]!),
+  );
+
+  test("every petroleum and sand token the window uses is defined in globals.css (an undefined one draws nothing)", () => {
+    const used = new Set<string>();
+    for (const file of ["promo-dialog.tsx", "promo-modal.tsx", "loader.tsx"]) {
+      const source = readFileSync(join(import.meta.dir, file), "utf8");
+      for (const m of source.matchAll(
+        /(?:bg|text|border|ring|fill|stroke|outline|divide)-((?:petroleum|sand)-\d+)\b/g,
+      )) {
+        used.add(m[1]!);
+      }
+    }
+    expect(used.size).toBeGreaterThan(3);
+    expect([...used].filter((token) => !defined.has(token))).toEqual([]);
+  });
+
+  test("the chip's dashed border is a defined one", () => {
+    expect(render()).toContain("border-petroleum-400");
+    expect(render()).not.toContain("border-petroleum-300");
   });
 });

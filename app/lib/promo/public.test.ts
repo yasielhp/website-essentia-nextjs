@@ -6,6 +6,7 @@ import {
   PROMO_CACHE_CONTROL,
   PROMO_CACHE_CONTROL_FAILED,
   PROMO_REVALIDATE_SECONDS,
+  withoutCookies,
   type PromoCouponFacts,
   type PromoSnapshot,
 } from "./public";
@@ -148,6 +149,44 @@ describe("when the window shows", () => {
     expect(decidePublicPromo(s, "es", new Date(NOW.getTime() + 1))).toEqual(
       off,
     );
+  });
+});
+
+describe("a window that has not started yet", () => {
+  test("shows at its start, from the SAME snapshot it was kept in ten minutes before", () => {
+    const START = new Date(NOW.getTime() + 10 * 60_000);
+    // Taken now, kept: the coupon was read ahead of the window's start.
+    const kept = snapshot({
+      setting: { startsAt: START.toISOString() },
+      coupon: { kind: "found", facts: facts() },
+    });
+    expect(decidePublicPromo(kept, "es", NOW)).toEqual(off);
+    expect(
+      decidePublicPromo(kept, "es", new Date(START.getTime() - 1)),
+    ).toEqual(off);
+    expect(decidePublicPromo(kept, "es", START)).toMatchObject({
+      show: true,
+      code: "BIENVENIDA10",
+    });
+    expect(
+      decidePublicPromo(kept, "es", new Date(START.getTime() + 60_000)),
+    ).toMatchObject({ show: true });
+  });
+});
+
+describe("what leaves the route's response", () => {
+  test("a Set-Cookie is taken off, whatever put it there, and nothing else is", () => {
+    const response = new Response("{}", {
+      headers: [
+        ["Cache-Control", PROMO_CACHE_CONTROL],
+        ["Set-Cookie", "session=abc; Path=/"],
+        ["Set-Cookie", "other=1"],
+      ],
+    });
+    expect(response.headers.has("set-cookie")).toBe(true);
+    const clean = withoutCookies(response);
+    expect(clean.headers.has("set-cookie")).toBe(false);
+    expect(clean.headers.get("cache-control")).toBe(PROMO_CACHE_CONTROL);
   });
 });
 
@@ -379,7 +418,7 @@ describe("the route's answer", () => {
     async () =>
       s;
 
-  test("a window, from a successful read, is cached for a minute in the browser and five at the CDN", async () => {
+  test("a window, from a successful read, is kept by nobody in the browser and a minute at the CDN", async () => {
     const answer = await answerPromoRequest({
       locale: "es",
       load: load(),
@@ -387,10 +426,12 @@ describe("the route's answer", () => {
     });
     expect(answer.body).toMatchObject({ show: true });
     expect(answer.cacheControl).toBe(
-      "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
+      "public, max-age=0, s-maxage=60, stale-while-revalidate=0",
     );
     expect(answer.cacheControl).toBe(PROMO_CACHE_CONTROL);
-    expect(PROMO_REVALIDATE_SECONDS).toBe(300);
+    // The data cache and the CDN keep it for the same minute: a change is
+    // seen within about two, not ten.
+    expect(PROMO_REVALIDATE_SECONDS).toBe(60);
     expect(answer.cacheControl).toContain(
       `s-maxage=${PROMO_REVALIDATE_SECONDS}`,
     );
@@ -420,7 +461,7 @@ describe("the route's answer", () => {
     expect(none.body).toMatchObject({ show: true, text: { button: "Book" } });
   });
 
-  test("a read that FAILS is { show: false } with no-store, never an error and never kept", async () => {
+  test("a read that FAILS is { show: false } with a quarter minute of CDN cache, never an error and never kept in the data cache", async () => {
     for (const failure of [
       async (): Promise<PromoSnapshot> => {
         throw new Error("coupons does not exist");
@@ -439,7 +480,7 @@ describe("the route's answer", () => {
         cacheControl: PROMO_CACHE_CONTROL_FAILED,
       });
     }
-    expect(PROMO_CACHE_CONTROL_FAILED).toBe("no-store");
+    expect(PROMO_CACHE_CONTROL_FAILED).toBe("public, max-age=0, s-maxage=15");
   });
 
   test("a read that never answers is a failure after the deadline", async () => {
@@ -448,7 +489,10 @@ describe("the route's answer", () => {
       load: () => new Promise<PromoSnapshot>(() => {}),
       deadlineMs: 20,
     });
-    expect(answer).toEqual({ body: off, cacheControl: "no-store" });
+    expect(answer).toEqual({
+      body: off,
+      cacheControl: PROMO_CACHE_CONTROL_FAILED,
+    });
   });
 
   test("something that is not a snapshot is a failure, not a thrown error", async () => {
@@ -457,6 +501,9 @@ describe("the route's answer", () => {
       load: async () => null as unknown as PromoSnapshot,
       now: () => NOW,
     });
-    expect(answer).toEqual({ body: off, cacheControl: "no-store" });
+    expect(answer).toEqual({
+      body: off,
+      cacheControl: PROMO_CACHE_CONTROL_FAILED,
+    });
   });
 });

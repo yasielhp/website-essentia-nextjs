@@ -20,11 +20,17 @@ import { formatPrice, type SupportedLocale } from "@/utils/format";
  *     the component is mounted (inside the page layout, which those screens
  *     replace), not here: a path cannot tell.
  *  2. While the cookie notice is unanswered, or its settings are open: never
- *     two layers at once. (`consentAnswered`.)
- *  3. When she already closed or used THIS version of it. (`promoVerdict`, from
- *     what `readStoredPromo` finds.) A version is a hash of what the window
- *     says (`app/lib/promo/version.ts`): a new text, code or discount is a new
- *     window and shows again; a toggle, a delay or a date does not.
+ *     two layers at once (`consentAnswered`); and for a moment after she
+ *     answers it (`CONSENT_GRACE_MS`), so the window does not land on top of
+ *     the click that closed the notice.
+ *  3. When she already closed or used a version of it that says the same
+ *     (`promoVerdict`, from what `readStoredPromo` finds, and what this visit
+ *     remembers when the storage is blocked, `dismissals.ts`). A version is a
+ *     hash of what the window says in ONE language
+ *     (`app/lib/promo/version.ts`): a new text, code or discount is a new
+ *     window and shows again; a toggle, a delay or a date does not. The record
+ *     keeps the last few versions, whatever their language, so closing the
+ *     Spanish window does not bring the English one back when she switches.
  *  4. Before the setting's delay has passed since the page LOADED (not since
  *     the component mounted, which is later).
  *  5. While the tab is hidden: it waits until the tab is seen.
@@ -156,17 +162,82 @@ export function consentAnswered(state: {
   return state.hasConsented === true && state.activeUI === "none";
 }
 
+// ─── The cookie notice, a moment after ───────────────────────
+
+/**
+ * How long after she answers the cookie notice the window may still not open:
+ * it must not land on the click that closed the notice.
+ */
+export const CONSENT_GRACE_MS = 1_500;
+
+/** What the consent manager says, as plain data. */
+export type ConsentGate = {
+  answered: boolean;
+  /** When she answered, as epoch milliseconds, when the consent manager says. */
+  answeredAtMs: number | null;
+};
+
+/**
+ * The consent manager's state as a gate. `consentTime` is `consentInfo.time`
+ * of c15t: the instant the choice was recorded (a `Date.now()`; a value in
+ * seconds is read as seconds). Anything else is no time at all, which means no
+ * grace: a choice made on a visit long ago has nothing to wait for.
+ */
+export function consentGateOf(state: {
+  hasConsented: boolean;
+  activeUI: string;
+  consentTime: unknown;
+}): ConsentGate {
+  const time = state.consentTime;
+  const answeredAtMs =
+    typeof time === "number" && Number.isFinite(time) && time > 0
+      ? time < 1e11
+        ? time * 1000
+        : time
+      : null;
+  return { answered: consentAnswered(state), answeredAtMs };
+}
+
+/**
+ * How long ago she answered, or null when it is not known or is long past the
+ * point of mattering. A clock that is a little behind never gives a negative
+ * wait; one that is far ahead is no information.
+ */
+export function msSinceConsent(
+  gate: ConsentGate,
+  nowEpochMs: number,
+): number | null {
+  if (!gate.answered || gate.answeredAtMs === null) return null;
+  const delta = nowEpochMs - gate.answeredAtMs;
+  if (!Number.isFinite(delta) || delta < -60_000) return null;
+  return Math.max(0, delta);
+}
+
 // ─── What is stored ──────────────────────────────────────────
 
 /** The `:v1` is the contract: bump it when the stored shape changes. */
 export const PROMO_STATE_KEY = "essentia_promo:v1";
 
 export type PromoDismissal = "closed" | "applied";
-export type StoredPromo = { version: string; state: PromoDismissal };
+/**
+ * What the browser remembers: the versions she closed and the versions she
+ * used (the button), a few of each. Language-independent on purpose: each
+ * language's window has its own version (its own hash), so a visitor who
+ * closes the Spanish one and switches to English has closed the English one's
+ * neighbour, not it, and the list is what holds both.
+ */
+export type StoredPromo = { closed: string[]; applied: string[] };
 export type PromoStorage = Pick<Storage, "getItem" | "setItem">;
 
+/**
+ * The most versions kept of each kind. Two are enough for a window written in
+ * both languages; four leave room for one edit of each without forgetting the
+ * first.
+ */
+export const PROMO_REMEMBERED_MAX = 4;
+
 /** The browser's storage, or null when there is none or it cannot be touched. */
-function browserStorage(): PromoStorage | null {
+export function browserStorage(): PromoStorage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
@@ -174,39 +245,77 @@ function browserStorage(): PromoStorage | null {
   }
 }
 
+/** Some versions out of what was stored: strings only, no repeats, the newest few. */
+function versionList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const clean = value.filter(
+    (item): item is string =>
+      typeof item === "string" && item !== "" && item.length <= 64,
+  );
+  return [...new Set(clean)].slice(-PROMO_REMEMBERED_MAX);
+}
+
 /**
- * What this browser remembers of the window: the version she closed or used,
- * and which. Anything that is not exactly that reads as nothing remembered
- * (what is there is the browser's, so it is checked, not trusted). Every
- * access is inside a `try`: a private window or blocked site data throws on
- * the lookup of `localStorage` itself. Reading never writes.
+ * What this browser remembers of the window. Never null: nothing remembered is
+ * two empty lists. What is there is the browser's, so it is checked, not
+ * trusted, and anything that is not one of the two shapes reads as nothing
+ * remembered. The shape of the first release, `{ version, state }`, is read as
+ * a list of one and rewritten in the new shape by the next write. Every access
+ * is inside a `try`: a private window or blocked site data throws on the
+ * lookup of `localStorage` itself. Reading never writes.
  */
 export function readStoredPromo(
   storage: PromoStorage | null = browserStorage(),
-): StoredPromo | null {
+): StoredPromo {
+  const nothing: StoredPromo = { closed: [], applied: [] };
   try {
     const raw = storage?.getItem(PROMO_STATE_KEY);
-    if (typeof raw !== "string") return null;
+    if (typeof raw !== "string") return nothing;
     const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return null;
-    const { version, state } = value as Record<string, unknown>;
-    if (typeof version !== "string" || version === "") return null;
-    if (state !== "closed" && state !== "applied") return null;
-    return { version, state };
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return nothing;
+    }
+    const record = value as Record<string, unknown>;
+    if ("version" in record || "state" in record) {
+      const { version, state } = record;
+      if (state === "closed")
+        return { closed: versionList([version]), applied: [] };
+      if (state === "applied")
+        return { closed: [], applied: versionList([version]) };
+      return nothing;
+    }
+    return {
+      closed: versionList(record.closed),
+      applied: versionList(record.applied),
+    };
   } catch {
-    return null;
+    return nothing;
   }
 }
 
-/** Remembers that she closed or used this version. False when it was not kept. */
+/** Every version remembered, closed or used. */
+export function dismissedVersions(stored: StoredPromo): string[] {
+  return [...new Set([...stored.closed, ...stored.applied])];
+}
+
+/**
+ * Remembers that she closed or used this version, keeping the last
+ * `PROMO_REMEMBERED_MAX` of each kind. False when it was not kept.
+ */
 export function writeStoredPromo(
   version: string,
   state: PromoDismissal,
   storage: PromoStorage | null = browserStorage(),
 ): boolean {
   try {
-    if (!storage || version === "") return false;
-    storage.setItem(PROMO_STATE_KEY, JSON.stringify({ version, state }));
+    if (!storage || version === "" || version.length > 64) return false;
+    const kept = readStoredPromo(storage);
+    const next: StoredPromo = {
+      closed: kept.closed.filter((v) => v !== version),
+      applied: kept.applied.filter((v) => v !== version),
+    };
+    next[state] = [...next[state], version].slice(-PROMO_REMEMBERED_MAX);
+    storage.setItem(PROMO_STATE_KEY, JSON.stringify(next));
     return true;
   } catch {
     return false;
@@ -272,7 +381,10 @@ export type PromoGate = {
   /** The route's reply; null while it has not arrived. */
   reply: PromoReply | null;
   consentAnswered: boolean;
-  stored: StoredPromo | null;
+  /** How long ago she answered the cookie notice; null when it does not matter. */
+  msSinceConsent: number | null;
+  /** The versions she closed or used (`dismissedVersions`, and what this visit remembers). */
+  dismissed: readonly string[];
   /** Milliseconds since the page loaded. */
   sinceLoadMs: number;
   tabVisible: boolean;
@@ -287,7 +399,7 @@ export type PromoVerdict =
   /** Not yet: `retryInMs` says when to look again; without it, an event will say. */
   | {
       kind: "wait";
-      why: "reply" | "consent" | "hidden" | "delay" | "typing";
+      why: "reply" | "consent" | "grace" | "hidden" | "delay" | "typing";
       retryInMs?: number;
     }
   | { kind: "show"; version: string };
@@ -307,10 +419,17 @@ export function promoVerdict(gate: PromoGate): PromoVerdict {
   const reply = gate.reply ?? undefined;
   if (reply === undefined) return { kind: "wait", why: "reply" };
   if (reply.show !== true) return { kind: "never", why: "off" };
-  if (gate.stored !== null && gate.stored.version === reply.version) {
+  if (gate.dismissed.includes(reply.version)) {
     return { kind: "never", why: "dismissed" };
   }
   if (!gate.consentAnswered) return { kind: "wait", why: "consent" };
+  if (gate.msSinceConsent !== null && gate.msSinceConsent < CONSENT_GRACE_MS) {
+    return {
+      kind: "wait",
+      why: "grace",
+      retryInMs: Math.ceil(CONSENT_GRACE_MS - gate.msSinceConsent),
+    };
+  }
   if (!gate.tabVisible) return { kind: "wait", why: "hidden" };
   const left = remainingDelayMs(reply.delayMs, gate.sinceLoadMs);
   if (left > 0) return { kind: "wait", why: "delay", retryInMs: left };
@@ -318,6 +437,28 @@ export function promoVerdict(gate: PromoGate): PromoVerdict {
     return { kind: "wait", why: "typing", retryInMs: TYPING_RECHECK_MS };
   }
   return { kind: "show", version: reply.version };
+}
+
+/**
+ * Whether the window's own code is worth loading now: the reply says show, she
+ * has not closed this version, the path may show it and the cookie notice is
+ * answered. What is left (the delay, the grace, a hidden tab, her typing) only
+ * decides WHEN, and the loaded window waits for it itself. Asked of the same
+ * verdict with the clock's questions set aside, so the two cannot disagree.
+ */
+export function promoArmed(
+  gate: Pick<PromoGate, "pathname" | "reply" | "consentAnswered" | "dismissed">,
+): boolean {
+  return (
+    promoVerdict({
+      ...gate,
+      msSinceConsent: null,
+      sinceLoadMs: Number.MAX_SAFE_INTEGER,
+      tabVisible: true,
+      typing: false,
+      shownThisPageView: false,
+    }).kind === "show"
+  );
 }
 
 // ─── What it says ────────────────────────────────────────────

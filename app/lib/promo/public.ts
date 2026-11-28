@@ -38,22 +38,38 @@ import { promoShowsIn } from "./window";
  * condition (design 2026-11-28, section 8).
  */
 
-/** How long a snapshot is kept; the `Cache-Control` of the answer repeats it. */
-export const PROMO_REVALIDATE_SECONDS = 300;
+/**
+ * How long a snapshot is kept in the data cache; the `Cache-Control` of the
+ * answer repeats it. A minute, not five, because of what the CDN does with the
+ * answer (below): a coupon that runs out, or a window switched off, must stop
+ * being announced within about two minutes (the snapshot's minute and the
+ * CDN's), not ten.
+ */
+export const PROMO_REVALIDATE_SECONDS = 60;
 
 /**
  * For an answer that came from a successful read, whether it says "show" or
- * "off": the browser keeps it for a minute, a CDN for five, and may serve one
- * stale for another minute while it asks again.
+ * "off": the browser keeps NOTHING (`max-age=0`, so every page view asks) and
+ * the CDN keeps it for a minute, with no stale serving.
+ *
+ * Why so short: the CDN's copy is tied to nothing. Saving the window drops the
+ * `promo-modal` tag, which empties the DATA cache (`unstable_cache`) and not
+ * what the CDN already holds of this response, so the CDN's own lifetime is the
+ * time a change takes to reach a visitor: up to a minute. The page of the
+ * window says so to the administrator.
  */
 export const PROMO_CACHE_CONTROL =
-  "public, max-age=60, s-maxage=300, stale-while-revalidate=60";
+  "public, max-age=0, s-maxage=60, stale-while-revalidate=0";
 
 /**
- * For an answer that came from a FAILURE: kept by nobody. "Off" here only
- * means "it could not be read", and nothing may hold that for a minute.
+ * For an answer that came from a FAILURE: the CDN may keep "off" for fifteen
+ * seconds, so a database that is down is asked about once per quarter minute
+ * per language instead of once per page view, and the browser keeps nothing.
+ * It never reaches the data cache (the snapshot function throws, and a throw
+ * is not stored), so the first read after the database is back shows the
+ * window to the next visitor the CDN lets through.
  */
-export const PROMO_CACHE_CONTROL_FAILED = "no-store";
+export const PROMO_CACHE_CONTROL_FAILED = "public, max-age=0, s-maxage=15";
 
 /** How long the route waits for the database before it answers "off". */
 export const PROMO_LOAD_DEADLINE_MS = 4_000;
@@ -187,8 +203,9 @@ async function within<T>(
  * The route's whole job, with the cache injected (`load` is the kept read: it
  * THROWS when the database cannot be read, so that whatever keeps it keeps
  * nothing, see `route.ts`). Never throws, never answers an error: a read that
- * fails, hangs or returns what is not a snapshot is `{ show: false }` with
- * `no-store`, so nothing downstream holds "off" because of a blink.
+ * fails, hangs or returns what is not a snapshot is `{ show: false }` with a
+ * quarter minute of CDN cache (`PROMO_CACHE_CONTROL_FAILED`), so a blink is
+ * never held for longer than that and never enters the data cache.
  */
 export async function answerPromoRequest(input: {
   locale: string | null | undefined;
@@ -214,3 +231,25 @@ export async function answerPromoRequest(input: {
 }
 
 const newDate = () => new Date();
+
+/**
+ * The response with no `Set-Cookie`, whatever put one there. The answer is
+ * public and cacheable and the route sets no cookie: a `Set-Cookie` on a
+ * response a CDN may keep is a session handed to the next visitor. The proxy
+ * does not run on this route (`proxy.ts`), so this is the second lock, not the
+ * first.
+ */
+export function withoutCookies(response: Response): Response {
+  // Rebuilt rather than edited: nothing in this folder may call `.delete(`
+  // (the guard that holds the call tree to reads scans for it, and cannot tell
+  // a header from a row).
+  const kept = new Headers();
+  response.headers.forEach((value, name) => {
+    if (name.toLowerCase() !== "set-cookie") kept.append(name, value);
+  });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: kept,
+  });
+}

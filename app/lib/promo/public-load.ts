@@ -8,7 +8,6 @@ import type {
 } from "./public";
 import { readPromoModalStrict } from "./read";
 import { PROMO_LOCALES, isPromoTextComplete, type PromoModal } from "./schema";
-import { promoDatesState } from "./window";
 
 /**
  * Reads what the public route of the promotional window keeps
@@ -18,20 +17,21 @@ import { promoDatesState } from "./window";
  * window's own folder, writes.
  *
  * IT THROWS WHEN IT CANNOT READ, and that is the point: the route keeps what
- * this function returns for five minutes and keeps nothing when it throws, so
- * a blink of the database is never "off" for five minutes. Every failure is one
+ * this function returns for a minute and keeps nothing when it throws, so a
+ * blink of the database is never "off" for a minute in the data cache. Every failure is one
  * of: the setting could not be read (`readPromoModalStrict`), the coupon could
  * not be read, its uses could not be read. A coupon table that does not exist
  * yet (the migration is applied by hand, after the deploy) is the second of
  * those, and costs the visitor nothing: the route answers "no window" without
  * keeping it.
  *
- * WHEN THE TABLES OF COUPONS ARE TOUCHED AT ALL: only for a window that could
- * show right now and names a coupon. A window that is switched off, is outside
- * its dates or has neither language written, and one that names no coupon,
- * never reads them, so they cost nothing and a missing table cannot hurt it. A
- * window that has not started yet is left unread too; it is read when the
- * snapshot is next taken, which is within five minutes of its start.
+ * WHEN THE TABLES OF COUPONS ARE TOUCHED AT ALL: only for a window that is
+ * switched on, has some language written and names a coupon, WHATEVER ITS
+ * DATES. The dates are the clock's question and are asked of the snapshot on
+ * every request (`decidePublicPromo`); a window that starts in ten minutes must
+ * show at its start from the snapshot it was kept in, so its coupon is read
+ * ahead of time. A window that is switched off, has neither language written
+ * or names no coupon never reads them, so a missing table cannot hurt it.
  *
  * THE COUPON IS READ BY ITS CODE, with the columns the public answer needs and
  * its id (used to count and not kept). The USES are counted as the dashboard,
@@ -56,11 +56,14 @@ type UseRow = {
   bookings: { status: string | null } | { status: string | null }[] | null;
 };
 
-/** Whether this window could show now, in some language: the only case that reads a coupon. */
-function couldShowNow(setting: PromoModal, now: Date): boolean {
+/**
+ * Whether this window is one that may show some day soon: switched on, with
+ * some language written. Its dates are NOT asked here: the snapshot is kept
+ * for a minute and a window that begins in that minute has to be ready.
+ */
+function isLive(setting: PromoModal): boolean {
   return (
     setting.enabled === true &&
-    promoDatesState(setting, now) === "open" &&
     PROMO_LOCALES.some((locale) => isPromoTextComplete(setting.content[locale]))
   );
 }
@@ -118,14 +121,13 @@ async function readCouponReading(
 }
 
 export async function loadPromoSnapshot(
-  deps: { db?: Db; now?: Date } = {},
+  deps: { db?: Db } = {},
 ): Promise<PromoSnapshot> {
-  const now = deps.now ?? new Date();
   const read = await readPromoModalStrict(deps.db);
   if (!read.ok)
     throw new Error("[promo] the promotional window could not be read");
   const { setting } = read;
-  if (setting.couponCode === null || !couldShowNow(setting, now)) {
+  if (setting.couponCode === null || !isLive(setting)) {
     return { setting, coupon: { kind: "unread" } };
   }
   const db = deps.db ?? getAdminClient().database;

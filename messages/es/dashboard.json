@@ -2728,7 +2728,7 @@
         "discardYes": "Descartar"
       },
       "when": {
-        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva."
+        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva. Los cambios pueden tardar hasta un minuto en verse en la web."
       },
       "enabled": {
         "label": "Ventana encendida",

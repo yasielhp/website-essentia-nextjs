@@ -126,6 +126,15 @@ describe("what the copy promises, which the public side has to keep", () => {
     }
   });
 
+  test("a change takes up to a minute to be seen on the website, and the page says so (the CDN keeps the answer for that long)", () => {
+    expect(flat.es["coupons.popup.when.description"]).toContain(
+      "Los cambios pueden tardar hasta un minuto en verse en la web.",
+    );
+    expect(flat.en["coupons.popup.when.description"]).toContain(
+      "Changes can take up to a minute to show on the website.",
+    );
+  });
+
   test("a coupon that has not started yet is not announced, and the help says so beside the others", () => {
     expect(flat.es["coupons.popup.coupon.help"]).toContain(
       "que aún no ha empezado",

@@ -4,13 +4,19 @@ import { join } from "node:path";
 import { routing } from "../../../i18n/routing";
 import type { PromoReply } from "@/lib/promo/response";
 import {
+  CONSENT_GRACE_MS,
   consentAnswered,
+  consentGateOf,
+  dismissedVersions,
   discountLine,
   EXCLUDED_ROUTES,
   isPromoPath,
   isTextEntry,
+  msSinceConsent,
   normalisePath,
+  PROMO_REMEMBERED_MAX,
   PROMO_STATE_KEY,
+  promoArmed,
   promoLocale,
   promoVerdict,
   readStoredPromo,
@@ -46,7 +52,8 @@ const gate = (over: Partial<PromoGate> = {}): PromoGate => ({
   pathname: "/",
   reply: REPLY,
   consentAnswered: true,
-  stored: null,
+  msSinceConsent: null,
+  dismissed: [],
   sinceLoadMs: 6000,
   tabVisible: true,
   typing: false,
@@ -261,23 +268,73 @@ describe("what is remembered", () => {
     expect(PROMO_STATE_KEY).toBe("essentia_promo:v1");
     expect(writeStoredPromo("abc", "closed", storage)).toBe(true);
     expect(JSON.parse(storage.value()!)).toEqual({
-      version: "abc",
-      state: "closed",
+      closed: ["abc"],
+      applied: [],
     });
+    expect(readStoredPromo(storage)).toEqual({ closed: ["abc"], applied: [] });
+    writeStoredPromo("def", "applied", storage);
     expect(readStoredPromo(storage)).toEqual({
-      version: "abc",
-      state: "closed",
+      closed: ["abc"],
+      applied: ["def"],
     });
+    expect(dismissedVersions(readStoredPromo(storage)).sort()).toEqual([
+      "abc",
+      "def",
+    ]);
+  });
+
+  test("it is language-independent: the Spanish window's version and the English one's are both remembered, so a language switch does not bring the other back", () => {
+    const storage = memory();
+    writeStoredPromo("spanish0000000a", "closed", storage);
+    writeStoredPromo("english0000000b", "closed", storage);
+    const remembered = dismissedVersions(readStoredPromo(storage));
+    expect(remembered).toContain("spanish0000000a");
+    expect(remembered).toContain("english0000000b");
+  });
+
+  test("keeps the last four of each kind, the newest, and a version closed again moves to the end", () => {
+    expect(PROMO_REMEMBERED_MAX).toBe(4);
+    const storage = memory();
+    for (const v of ["v1", "v2", "v3", "v4", "v5", "v6"]) {
+      writeStoredPromo(v, "closed", storage);
+    }
+    expect(readStoredPromo(storage).closed).toEqual(["v3", "v4", "v5", "v6"]);
+    writeStoredPromo("v3", "closed", storage);
+    expect(readStoredPromo(storage).closed).toEqual(["v4", "v5", "v6", "v3"]);
+    // The two kinds are counted apart.
+    writeStoredPromo("a1", "applied", storage);
+    expect(readStoredPromo(storage)).toEqual({
+      closed: ["v4", "v5", "v6", "v3"],
+      applied: ["a1"],
+    });
+  });
+
+  test("a version is in one list only: using what she once closed moves it", () => {
+    const storage = memory();
+    writeStoredPromo("abc", "closed", storage);
     writeStoredPromo("abc", "applied", storage);
-    expect(readStoredPromo(storage)).toEqual({
-      version: "abc",
-      state: "applied",
+    expect(readStoredPromo(storage)).toEqual({ closed: [], applied: ["abc"] });
+  });
+
+  test("the first release's shape, { version, state }, is still read, and the next write rewrites it", () => {
+    expect(
+      readStoredPromo(memory('{"version":"old","state":"closed"}')),
+    ).toEqual({ closed: ["old"], applied: [] });
+    expect(
+      readStoredPromo(memory('{"version":"old","state":"applied"}')),
+    ).toEqual({ closed: [], applied: ["old"] });
+    const storage = memory('{"version":"old","state":"closed"}');
+    writeStoredPromo("new", "closed", storage);
+    expect(JSON.parse(storage.value()!)).toEqual({
+      closed: ["old", "new"],
+      applied: [],
     });
   });
 
   test("nothing, or anything that is not exactly that, reads as nothing remembered", () => {
-    expect(readStoredPromo(memory())).toBeNull();
-    expect(readStoredPromo(null)).toBeNull();
+    const nothing = { closed: [], applied: [] };
+    expect(readStoredPromo(memory())).toEqual(nothing);
+    expect(readStoredPromo(null)).toEqual(nothing);
     for (const bad of [
       "",
       "not json",
@@ -289,13 +346,31 @@ describe("what is remembered", () => {
       '{"version":"abc","state":"open"}',
       '{"version":"","state":"closed"}',
       '{"version":7,"state":"closed"}',
+      '{"closed":"abc"}',
+      '{"closed":[1,null,""],"applied":{}}',
     ]) {
-      expect(readStoredPromo(memory(bad))).toBeNull();
+      expect({ bad, read: readStoredPromo(memory(bad)) }).toEqual({
+        bad,
+        read: nothing,
+      });
     }
   });
 
+  test("a list is cleaned: strings only, no repeats, no more than the four newest", () => {
+    expect(
+      readStoredPromo(
+        memory(
+          JSON.stringify({
+            closed: ["a", "a", 3, "b", "c", "d", "e", "f"],
+            applied: ["x"],
+          }),
+        ),
+      ),
+    ).toEqual({ closed: ["c", "d", "e", "f"], applied: ["x"] });
+  });
+
   test("a storage that throws (a private window) never breaks anything: nothing read, nothing kept", () => {
-    expect(readStoredPromo(throwing)).toBeNull();
+    expect(readStoredPromo(throwing)).toEqual({ closed: [], applied: [] });
     expect(writeStoredPromo("abc", "closed", throwing)).toBe(false);
     expect(writeStoredPromo("abc", "closed", null)).toBe(false);
     expect(writeStoredPromo("", "closed", memory())).toBe(false);
@@ -303,7 +378,7 @@ describe("what is remembered", () => {
 
   test("the browser's own storage being absent or throwing on lookup is the same", () => {
     // Under bun there is no `localStorage`: the defaults must still answer.
-    expect(readStoredPromo()).toBeNull();
+    expect(readStoredPromo()).toEqual({ closed: [], applied: [] });
     expect(writeStoredPromo("abc", "closed")).toBe(false);
   });
 });
@@ -362,17 +437,17 @@ describe("the verdict", () => {
   });
 
   test("NEVER for a version she already closed or used; a NEW version shows again", () => {
-    for (const state of ["closed", "applied"] as const) {
-      expect(
-        promoVerdict(
-          gate({ stored: { version: REPLY.show ? REPLY.version : "", state } }),
-        ),
-      ).toEqual({ kind: "never", why: "dismissed" });
-    }
+    const version = REPLY.show ? REPLY.version : "";
+    expect(promoVerdict(gate({ dismissed: [version] }))).toEqual({
+      kind: "never",
+      why: "dismissed",
+    });
+    // Among others she closed.
     expect(
-      promoVerdict(
-        gate({ stored: { version: "0000000000000000", state: "closed" } }),
-      ),
+      promoVerdict(gate({ dismissed: ["0000000000000000", version] })),
+    ).toEqual({ kind: "never", why: "dismissed" });
+    expect(
+      promoVerdict(gate({ dismissed: ["0000000000000000"] })),
     ).toMatchObject({ kind: "show" });
   });
 
@@ -391,6 +466,41 @@ describe("the verdict", () => {
     expect(promoVerdict(gate({ consentAnswered: true }))).toMatchObject({
       kind: "show",
     });
+  });
+
+  test("WAITS a moment after she answers the cookie notice, and says how long", () => {
+    expect(CONSENT_GRACE_MS).toBe(1500);
+    expect(promoVerdict(gate({ msSinceConsent: 0 }))).toEqual({
+      kind: "wait",
+      why: "grace",
+      retryInMs: 1500,
+    });
+    expect(promoVerdict(gate({ msSinceConsent: 400 }))).toEqual({
+      kind: "wait",
+      why: "grace",
+      retryInMs: 1100,
+    });
+    expect(promoVerdict(gate({ msSinceConsent: 1499.5 }))).toMatchObject({
+      kind: "wait",
+      why: "grace",
+      retryInMs: 1,
+    });
+    expect(promoVerdict(gate({ msSinceConsent: 1500 }))).toMatchObject({
+      kind: "show",
+    });
+    // An answer long ago, or not known, waits for nothing.
+    expect(promoVerdict(gate({ msSinceConsent: null }))).toMatchObject({
+      kind: "show",
+    });
+    expect(promoVerdict(gate({ msSinceConsent: 86_400_000 }))).toMatchObject({
+      kind: "show",
+    });
+  });
+
+  test("the notice unanswered is still 'consent', not 'grace'", () => {
+    expect(
+      promoVerdict(gate({ consentAnswered: false, msSinceConsent: 0 })),
+    ).toEqual({ kind: "wait", why: "consent" });
   });
 
   test("WAITS while the tab is hidden", () => {
@@ -482,5 +592,83 @@ describe("what the discount line says", () => {
     for (const other of ["en", "fr", "", null, undefined]) {
       expect(promoLocale(other)).toBe("en");
     }
+  });
+});
+
+describe("when she answered the cookie notice", () => {
+  const NOW = 1_800_000_000_000;
+
+  test("the gate is the consent manager's state and the time of her choice, in epoch ms", () => {
+    expect(
+      consentGateOf({ hasConsented: true, activeUI: "none", consentTime: NOW }),
+    ).toEqual({ answered: true, answeredAtMs: NOW });
+    // A time in seconds is read as seconds.
+    expect(
+      consentGateOf({
+        hasConsented: true,
+        activeUI: "none",
+        consentTime: NOW / 1000,
+      }),
+    ).toEqual({ answered: true, answeredAtMs: NOW });
+    for (const consentTime of [undefined, null, "now", NaN, 0, -5]) {
+      expect(
+        consentGateOf({ hasConsented: true, activeUI: "none", consentTime })
+          .answeredAtMs,
+      ).toBeNull();
+    }
+    expect(
+      consentGateOf({
+        hasConsented: false,
+        activeUI: "banner",
+        consentTime: undefined,
+      }),
+    ).toEqual({ answered: false, answeredAtMs: null });
+  });
+
+  test("how long ago: from her choice to now; nothing when it is not known, not answered, or the clock is far off", () => {
+    const answered = { answered: true, answeredAtMs: NOW };
+    expect(msSinceConsent(answered, NOW + 700)).toBe(700);
+    // A clock a hair behind never gives a negative wait.
+    expect(msSinceConsent(answered, NOW - 5)).toBe(0);
+    // One far behind is no information.
+    expect(msSinceConsent(answered, NOW - 3_600_000)).toBeNull();
+    expect(
+      msSinceConsent({ answered: true, answeredAtMs: null }, NOW),
+    ).toBeNull();
+    expect(
+      msSinceConsent({ answered: false, answeredAtMs: NOW }, NOW + 10),
+    ).toBeNull();
+    expect(msSinceConsent(answered, NaN)).toBeNull();
+  });
+});
+
+describe("whether the window's code is worth loading", () => {
+  const armed = (over: Partial<Parameters<typeof promoArmed>[0]> = {}) =>
+    promoArmed({
+      pathname: "/",
+      reply: REPLY,
+      consentAnswered: true,
+      dismissed: [],
+      ...over,
+    });
+
+  test("when the reply says show, the page may, the notice is answered and she has not closed it", () => {
+    expect(armed()).toBe(true);
+  });
+
+  test("not on a page that never shows it, not for 'off', not for a closed version, not while the notice waits", () => {
+    expect(armed({ pathname: "/booking" })).toBe(false);
+    expect(armed({ pathname: "/es/reserva" })).toBe(false);
+    expect(armed({ reply: { show: false } })).toBe(false);
+    expect(armed({ reply: null })).toBe(false);
+    expect(armed({ dismissed: [REPLY.show ? REPLY.version : ""] })).toBe(false);
+    expect(armed({ consentAnswered: false })).toBe(false);
+  });
+
+  test("it does not wait for the clock's questions: those are for the loaded window", () => {
+    // The delay, the grace, the tab and her typing only decide WHEN.
+    expect(armed({ reply: { ...REPLY, delayMs: 60_000 } as PromoReply })).toBe(
+      true,
+    );
   });
 });

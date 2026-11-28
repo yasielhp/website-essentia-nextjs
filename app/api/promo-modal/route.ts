@@ -4,6 +4,7 @@ import {
   answerPromoRequest,
   PROMO_CACHE_CONTROL_FAILED,
   PROMO_REVALIDATE_SECONDS,
+  withoutCookies,
 } from "@/lib/promo/public";
 import { loadPromoSnapshot } from "@/lib/promo/public-load";
 import { promoOff } from "@/lib/promo/response";
@@ -23,14 +24,20 @@ import { promoOff } from "@/lib/promo/response";
  * what makes it show or not, is `app/lib/promo/public.ts`.
  *
  * WHAT IS KEPT, AND WHAT IS NOT. The setting and the coupon's facts are kept
- * five minutes under the tag `promo-modal`, which saving the window and every
- * change of a coupon drop (`dropPromoModalCache`). The snapshot function THROWS
- * when it cannot read, and a function that throws is not stored by
- * `unstable_cache`: so a blink of the database is never "off" for five
- * minutes, it is one answer of `{ show: false }` with `no-store`, and the next
- * visitor asks again. Today the coupon tables are not applied to the live
+ * a minute in the data cache under the tag `promo-modal`, which saving the
+ * window and every change of a coupon drop (`dropPromoModalCache`). The
+ * snapshot function THROWS when it cannot read, and a function that throws is
+ * not stored by `unstable_cache`: so a blink of the database is one answer of
+ * `{ show: false }` that the CDN may keep for fifteen seconds, never a "off"
+ * held in the data cache. Today the coupon tables are not applied to the live
  * database: a window that names a coupon answers "off" this way until they
  * are, and one that names none works as it will.
+ *
+ * THE CDN KEEPS THE ANSWER FOR A MINUTE (`s-maxage=60`) and nothing ties its
+ * copy to the tag: that minute, and the snapshot's, are how long a change takes
+ * to be seen. NO COOKIES: the proxy does not run on this route (its matcher
+ * leaves it out, so no session is refreshed on a public cacheable response),
+ * and `withoutCookies` makes sure none leaves it anyway.
  */
 const cachedSnapshot = unstable_cache(
   () => loadPromoSnapshot(),
@@ -45,13 +52,17 @@ export async function GET(request: Request) {
       locale,
       load: cachedSnapshot,
     });
-    return Response.json(body, { headers: { "Cache-Control": cacheControl } });
+    return withoutCookies(
+      Response.json(body, { headers: { "Cache-Control": cacheControl } }),
+    );
   } catch (error) {
     // `answerPromoRequest` does not throw; this is for what is not its own
     // (a request whose address cannot be read): never an error page.
     console.error("[promo] the route failed:", error);
-    return Response.json(promoOff(), {
-      headers: { "Cache-Control": PROMO_CACHE_CONTROL_FAILED },
-    });
+    return withoutCookies(
+      Response.json(promoOff(), {
+        headers: { "Cache-Control": PROMO_CACHE_CONTROL_FAILED },
+      }),
+    );
   }
 }

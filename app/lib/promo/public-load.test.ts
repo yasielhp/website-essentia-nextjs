@@ -19,7 +19,6 @@ import { defaultPromoModal } from "./schema";
  * and nothing in this call tree can write.
  */
 
-const NOW = new Date("2026-12-10T12:00:00.000Z");
 const COUPON_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 let errors: ReturnType<typeof spyOn>;
@@ -107,7 +106,7 @@ const asked = (log: { table: string }[], table: string) =>
 describe("what is read", () => {
   test("a window that names a coupon: the setting and the coupon's facts, nothing of its internals", async () => {
     const { db, log } = fakeCouponDb(tables());
-    const snapshot = await loadPromoSnapshot({ db, now: NOW });
+    const snapshot = await loadPromoSnapshot({ db });
     expect(snapshot.setting).toEqual(windowValue());
     expect(snapshot.coupon).toEqual({
       kind: "found",
@@ -146,7 +145,7 @@ describe("what is read", () => {
           table === "coupons" || table === "coupon_redemptions",
       },
     );
-    const snapshot = await loadPromoSnapshot({ db, now: NOW });
+    const snapshot = await loadPromoSnapshot({ db });
     expect(snapshot.coupon).toEqual({ kind: "unread" });
     expect(asked(log, "coupons")).toBe(0);
     expect(asked(log, "coupon_redemptions")).toBe(0);
@@ -154,17 +153,6 @@ describe("what is read", () => {
 
   test.each([
     ["switched off", { enabled: false }],
-    [
-      "ended",
-      {
-        endsAt: "2026-12-09T23:59:59.999Z",
-        startsAt: "2026-12-01T00:00:00.000Z",
-      },
-    ],
-    [
-      "not started yet (read when the snapshot is next taken)",
-      { startsAt: "2026-12-20T00:00:00.000Z" },
-    ],
     [
       "written in no language",
       { content: { es: text({ title: "" }), en: text({ button: "" }) } },
@@ -176,9 +164,33 @@ describe("what is read", () => {
         tables({ app_settings: [settingRow(windowValue(over))] }),
         { throws: (table) => table.startsWith("coupon") },
       );
-      const snapshot = await loadPromoSnapshot({ db, now: NOW });
+      const snapshot = await loadPromoSnapshot({ db });
       expect(snapshot.coupon).toEqual({ kind: "unread" });
       expect(log.filter((q) => q.table.startsWith("coupon"))).toEqual([]);
+    },
+  );
+
+  test.each([
+    [
+      "not started yet (it must be ready at its start)",
+      { startsAt: "2026-12-20T00:00:00.000Z" },
+    ],
+    [
+      "over (the clock's question, asked per request, not the snapshot's)",
+      {
+        endsAt: "2026-12-09T23:59:59.999Z",
+        startsAt: "2026-12-01T00:00:00.000Z",
+      },
+    ],
+  ])(
+    "a window that is %s still has its coupon read, whatever its dates",
+    async (_why, over) => {
+      const { db, log } = fakeCouponDb(
+        tables({ app_settings: [settingRow(windowValue(over))] }),
+      );
+      const snapshot = await loadPromoSnapshot({ db });
+      expect(snapshot.coupon.kind).toBe("found");
+      expect(asked(log, "coupons")).toBe(1);
     },
   );
 
@@ -192,21 +204,19 @@ describe("what is read", () => {
         ],
       }),
     );
-    expect((await loadPromoSnapshot({ db, now: NOW })).coupon.kind).toBe(
-      "found",
-    );
+    expect((await loadPromoSnapshot({ db })).coupon.kind).toBe("found");
   });
 
   test("a coupon that does not exist is `missing`, an answer that may be kept", async () => {
     const { db } = fakeCouponDb(tables({ coupons: [] }));
-    expect((await loadPromoSnapshot({ db, now: NOW })).coupon).toEqual({
+    expect((await loadPromoSnapshot({ db })).coupon).toEqual({
       kind: "missing",
     });
   });
 
   test("no row at all is the default window, off, and no failure", async () => {
     const { db } = fakeCouponDb(tables({ app_settings: [] }));
-    const snapshot = await loadPromoSnapshot({ db, now: NOW });
+    const snapshot = await loadPromoSnapshot({ db });
     expect(snapshot.setting).toEqual(defaultPromoModal());
     expect(snapshot.coupon).toEqual({ kind: "unread" });
   });
@@ -215,7 +225,7 @@ describe("what is read", () => {
     const { db } = fakeCouponDb(
       tables({ app_settings: [settingRow({ enabled: "yes", extra: 1 })] }),
     );
-    const snapshot = await loadPromoSnapshot({ db, now: NOW });
+    const snapshot = await loadPromoSnapshot({ db });
     expect(snapshot.setting).toEqual(defaultPromoModal());
   });
 });
@@ -242,7 +252,7 @@ describe("the uses", () => {
         ],
       ),
     );
-    const snapshot = await loadPromoSnapshot({ db, now: NOW });
+    const snapshot = await loadPromoSnapshot({ db });
     expect(snapshot.coupon).toMatchObject({
       kind: "found",
       facts: { max_redemptions: 10, liveUses: 4 },
@@ -257,7 +267,7 @@ describe("the uses", () => {
         use(3, { bookings: [] }),
       ]),
     );
-    expect((await loadPromoSnapshot({ db, now: NOW })).coupon).toMatchObject({
+    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
       facts: { liveUses: 2 },
     });
   });
@@ -271,7 +281,7 @@ describe("the uses", () => {
         uses.map((u) => ({ id: u.booking_id, status: "confirmed" })),
       ),
     );
-    expect((await loadPromoSnapshot({ db, now: NOW })).coupon).toMatchObject({
+    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
       facts: { liveUses: 1500 },
     });
   });
@@ -287,7 +297,7 @@ describe("the uses", () => {
         ],
       ),
     );
-    expect((await loadPromoSnapshot({ db, now: NOW })).coupon).toMatchObject({
+    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
       facts: { liveUses: 1 },
     });
   });
@@ -300,7 +310,7 @@ describe("every failure throws, so nothing keeps it", () => {
       { throws: (table: string) => table === "app_settings" },
     ]) {
       const { db } = fakeCouponDb(tables(), options);
-      await expect(loadPromoSnapshot({ db, now: NOW })).rejects.toThrow();
+      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
     }
   });
 
@@ -310,7 +320,7 @@ describe("every failure throws, so nothing keeps it", () => {
       { throws: (table: string) => table === "coupons" },
     ]) {
       const { db } = fakeCouponDb(tables(), options);
-      await expect(loadPromoSnapshot({ db, now: NOW })).rejects.toThrow();
+      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
     }
   });
 
@@ -323,12 +333,12 @@ describe("every failure throws, so nothing keeps it", () => {
       { throws: (table: string) => table === "coupon_redemptions" },
     ]) {
       const { db } = fakeCouponDb(limitedTables, options);
-      await expect(loadPromoSnapshot({ db, now: NOW })).rejects.toThrow();
+      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
     }
     const { db } = fakeCouponDb(tables(), {
       fail: (table) => table === "coupon_redemptions",
     });
-    await expect(loadPromoSnapshot({ db, now: NOW })).resolves.toBeDefined();
+    await expect(loadPromoSnapshot({ db })).resolves.toBeDefined();
   });
 });
 
