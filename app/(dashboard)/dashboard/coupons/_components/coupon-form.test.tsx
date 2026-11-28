@@ -128,20 +128,16 @@ function render(
   );
 }
 
-/** Whether the radio of this group with this value is the chosen one. */
-const chosen = (html: string, name: string, value: string) =>
-  (
-    html.match(
-      new RegExp(`<input[^>]*name="${name}"[^>]*value="${value}"[^>]*>`),
-    )?.[0] ?? ""
-  ).includes('checked=""');
-
-/** The name of the radio of a group that is chosen, if any. */
-const chosenOf = (html: string, name: string) =>
-  [...html.matchAll(new RegExp(`<input[^>]*name="${name}"[^>]*>`, "g"))]
-    .map((m) => m[0])
-    .filter((tag) => tag.includes('checked=""'))
-    .map((tag) => tag.match(/value="([^"]+)"/)?.[1]);
+/** What a single-choice select shows as chosen: its label, or null while it shows its placeholder. */
+const chosenLabel = (html: string, id: string) => {
+  const trigger =
+    html.match(new RegExp(`<button id="${id}"[^>]*>(.*?)</button>`))?.[1] ?? "";
+  return (
+    trigger.match(
+      /<span class="block text-sm font-medium text-petroleum-700">(.*?)<\/span>/,
+    )?.[1] ?? null
+  );
+};
 
 /** The text a select's trigger shows (what is chosen, or its placeholder). */
 const triggerOf = (html: string, id: string) =>
@@ -182,8 +178,9 @@ describe("a new coupon", () => {
   });
 
   test("defaults: everything, everyone, once per client, active", () => {
-    expect(chosen(html, "coupon-scope", "all")).toBe(true);
-    expect(chosen(html, "coupon-who", "everyone")).toBe(true);
+    expect(chosenLabel(html, "coupon-scope")).toBe("Todo");
+    expect(chosenLabel(html, "coupon-who")).toBe("Todo el mundo");
+    expect(chosenLabel(html, "coupon-discount-type")).toBe("Porcentaje");
     expect(tagOf(html, "coupon-max-per-client")).toContain('value="1"');
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
@@ -487,10 +484,92 @@ describe("the fields the coupon cannot do without are marked", () => {
   });
 });
 
+describe("every single choice of the form is a select: no radio, no box", () => {
+  test("the whole form, new and existing, draws no radio and no checkbox", () => {
+    for (const html of [
+      render(),
+      render({ coupon: view({ serviceIds: ["manual-therapies"] }) }),
+      render({
+        coupon: view({ eligibility: null, eligibilityKey: "unreadable" }),
+      }),
+      render({ locale: "en" }),
+    ]) {
+      expect(html).not.toContain('type="radio"');
+      expect(html).not.toContain('type="checkbox"');
+      expect(html).not.toContain("<legend");
+    }
+  });
+
+  test("the discount's type is a select with a visible label bound to it, showing the chosen type", () => {
+    const html = render();
+    expect(html).toMatch(
+      /<label for="coupon-discount-type"[^>]*>Tipo de descuento<\/label>/,
+    );
+    const tag = tagOf(html, "coupon-discount-type");
+    expect(tag).toContain('role="combobox"');
+    expect(tag).not.toContain("aria-label");
+    expect(chosenLabel(html, "coupon-discount-type")).toBe("Porcentaje");
+    expect(
+      chosenLabel(
+        render({
+          coupon: view({ discountType: "fixed", discountValue: 700 }),
+        }),
+        "coupon-discount-type",
+      ),
+    ).toBe("Importe fijo");
+    expect(render({ locale: "en" })).toMatch(
+      /<label for="coupon-discount-type"[^>]*>Type of discount<\/label>/,
+    );
+  });
+
+  test("changing the type does what it did with the radios (sets it and clears the figure typed for the other), and the arrows only move through the list", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("<OptionSelect<DiscountType>");
+    expect(source).toContain(
+      'change({ discountType: type, discountValue: "" }, [',
+    );
+    expect(source).toContain("commitOnArrows={false}");
+    expect(source).not.toContain('type="radio"');
+  });
+
+  test("the field below the type keeps its label, help and placeholder for the type chosen", () => {
+    const percent = render();
+    expect(percent).toContain("Porcentaje de descuento");
+    expect(tagOf(percent, "coupon-discount")).toContain('placeholder="10"');
+    const fixed = render({
+      coupon: view({ discountType: "fixed", discountValue: 700 }),
+    });
+    expect(fixed).toContain("Importe del descuento (€)");
+    expect(tagOf(fixed, "coupon-discount")).toContain('value="7,00"');
+  });
+});
+
+describe("the dates have no explanatory line under them", () => {
+  test("the From and Until fields stay, the line about Canary time is gone", () => {
+    const html = render();
+    expect(tagOf(html, "coupon-starts-on")).toContain('type="date"');
+    expect(tagOf(html, "coupon-ends-on")).toContain('type="date"');
+    expect(html).not.toContain("Los días son de hora de Canarias");
+    expect(render({ locale: "en" })).not.toContain("Canary Islands time");
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    expect(source).not.toContain("datesHelp");
+    expect("datesHelp" in es.coupons.limits).toBe(false);
+    expect("datesHelp" in en.coupons.limits).toBe(false);
+  });
+});
+
 describe("what applies to", () => {
   test("'only some' is two selects with visible labels, bound to them, and no box left to tick", () => {
     const html = render({ coupon: view({ serviceIds: ["manual-therapies"] }) });
-    expect(chosen(html, "coupon-scope", "some")).toBe(true);
+    expect(chosenLabel(html, "coupon-scope")).toBe(
+      "Solo algunos servicios o tratamientos",
+    );
     for (const [id, name] of [
       ["coupon-scope-services", "Servicios completos"],
       ["coupon-scope-tiers", "Tratamientos concretos"],
@@ -617,7 +696,9 @@ describe("who can use it", () => {
         eligibilityKey: "new_newsletter",
       }),
     });
-    expect(chosen(html, "coupon-who", "conditions")).toBe(true);
+    expect(chosenLabel(html, "coupon-who")).toBe(
+      "Clientas que cumplan condiciones",
+    );
     expect(html).toMatch(
       /<label for="coupon-who-conditions"[^>]*>Condiciones<\/label>/,
     );
@@ -660,7 +741,7 @@ describe("who can use it", () => {
         eligibilityKey: "custom",
       }),
     });
-    expect(chosen(html, "coupon-who", "custom")).toBe(true);
+    expect(chosenLabel(html, "coupon-who")).toBe("Condiciones personalizadas");
     expect(html).toContain("Condiciones personalizadas");
   });
 
@@ -671,7 +752,8 @@ describe("who can use it", () => {
     expect(html).toContain(
       "no se pueden leer, así que ahora no lo puede usar nadie",
     );
-    expect(chosenOf(html, "coupon-who")).toEqual([]);
+    expect(chosenLabel(html, "coupon-who")).toBeNull();
+    expect(triggerOf(html, "coupon-who")).toBe("Elige quién puede usarlo");
     // ...and the summary says it too instead of sounding like "everyone".
     expect(html).toContain("con condiciones que no se pueden leer");
   });
@@ -690,7 +772,9 @@ describe("who can use it", () => {
         segments: [{ id: "0a1b2c3d-1111-4222-8333-444455556666", name: "VIP" }],
       },
     });
-    expect(chosen(html, "coupon-who", "segment")).toBe(true);
+    expect(chosenLabel(html, "coupon-who")).toBe(
+      "Un segmento guardado de Campañas",
+    );
     expect(html).toContain("VIP");
     expect(html).toContain(
       "solo cuenta reservas confirmadas o completadas, no las pendientes de pago",

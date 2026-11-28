@@ -76,6 +76,10 @@ type Props<T extends string> = {
   ariaLabel?: string;
   /** Shown on the trigger when nothing is selected yet. */
   placeholder?: string;
+  /** The id of a line (an error, a help) that describes the field, read after its name. */
+  ariaDescribedBy?: string;
+  /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
+  invalid?: boolean;
   /**
    * Adds a filter box once the list passes this length. A dropdown of dozens of
    * people is unusable without one.
@@ -100,6 +104,8 @@ export function OptionSelect<T extends string>({
   disabled = false,
   ariaLabel,
   placeholder,
+  ariaDescribedBy,
+  invalid = false,
   searchableFrom = 8,
   commitOnArrows = true,
   defaultOpen = false,
@@ -212,6 +218,8 @@ export function OptionSelect<T extends string>({
         aria-controls={listboxId}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
         onKeyDown={(e) => {

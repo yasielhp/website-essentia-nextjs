@@ -4,6 +4,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import { ToggleRow } from "@/components/dashboard/toggle-row";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { createCoupon, updateCoupon } from "@/actions/coupons";
@@ -23,6 +24,7 @@ import {
   typedCode,
   type BadDates,
   type CouponFormState,
+  type DiscountType,
 } from "@/lib/coupons/form-state";
 import {
   canSave,
@@ -428,32 +430,33 @@ export function CouponForm({
               title={t("sections.discount")}
               description={t("discount.description")}
             >
-              <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-                <legend className="sr-only">{t("discount.typeLegend")}</legend>
-                {(["percent", "fixed"] as const).map((type) => (
-                  <label
-                    key={type}
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <input
-                      type="radio"
-                      name="coupon-discount-type"
-                      value={type}
-                      checked={state.discountType === type}
-                      disabled={submitting}
-                      onChange={() =>
-                        change({ discountType: type, discountValue: "" }, [
-                          "discountValue",
-                        ])
-                      }
-                      className="accent-petroleum-700 size-4"
-                    />
-                    <span className="text-petroleum-700 text-sm font-medium">
-                      {t(`discount.type.${type}`)}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="coupon-discount-type"
+                  className="text-petroleum-500 text-xs font-medium"
+                >
+                  {t("discount.typeLabel")}
+                </label>
+                <OptionSelect<DiscountType>
+                  id="coupon-discount-type"
+                  value={state.discountType}
+                  options={(["percent", "fixed"] as const).map((type) => ({
+                    value: type,
+                    label: t(`discount.type.${type}`),
+                  }))}
+                  // Switching the type clears the figure typed for the other
+                  // one (10 is a percent, not 10 euros): arrows only move
+                  // through the list, and a choice is made by activating an
+                  // option.
+                  onChange={(type) =>
+                    change({ discountType: type, discountValue: "" }, [
+                      "discountValue",
+                    ])
+                  }
+                  disabled={submitting}
+                  commitOnArrows={false}
+                />
+              </div>
               <Field
                 id="coupon-discount"
                 required
@@ -633,9 +636,6 @@ export function CouponForm({
                   />
                 </Field>
               </div>
-              <p className="text-petroleum-400 text-xs">
-                {t("limits.datesHelp")}
-              </p>
               {coupon ? (
                 // An edit never writes the switch, so an existing coupon's
                 // is the real one, which saves at once.

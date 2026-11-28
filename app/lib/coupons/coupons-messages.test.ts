@@ -282,10 +282,36 @@ describe("the picker copy is all read, and nothing is left from the boxes", () =
     });
   }
 
-  test("the words of the old tree of boxes are gone, in both languages", () => {
+  test("the words of the old tree of boxes and of the radio groups are gone, in both languages", () => {
     for (const locale of ["es", "en"] as const) {
       expect(flat[locale]["coupons.scope.wholeService"]).toBeUndefined();
+      // the legends that were only read by a screen reader are now the visible labels
+      for (const key of [
+        "coupons.discount.typeLegend",
+        "coupons.scope.legend",
+        "coupons.whoPicker.legend",
+        "coupons.limits.datesHelp",
+      ]) {
+        expect(flat[locale][key]).toBeUndefined();
+      }
     }
+  });
+
+  test("the labels of the three single-choice selects and the placeholder of 'who' exist, in Spanish first-class", () => {
+    expect(flat.es["coupons.discount.typeLabel"]).toBe("Tipo de descuento");
+    expect(flat.es["coupons.scope.label"]).toBe("A qué se aplica el cupón");
+    expect(flat.es["coupons.whoPicker.label"]).toBe(
+      "Quién puede usar el cupón",
+    );
+    expect(flat.es["coupons.whoPicker.placeholder"]).toBe(
+      "Elige quién puede usarlo",
+    );
+    expect(flat.en["coupons.discount.typeLabel"]).toBe("Type of discount");
+    expect(flat.en["coupons.scope.label"]).toBe("What the coupon applies to");
+    expect(flat.en["coupons.whoPicker.label"]).toBe("Who can use the coupon");
+    expect(flat.en["coupons.whoPicker.placeholder"]).toBe(
+      "Choose who can use it",
+    );
   });
 
   test("the words of the two selects exist in both languages, in Spanish first-class", () => {

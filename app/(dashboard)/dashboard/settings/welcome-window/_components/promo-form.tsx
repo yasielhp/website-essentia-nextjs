@@ -461,7 +461,6 @@ export function PromoForm({
                   />
                 </PromoField>
               </div>
-              <p className="text-petroleum-400 text-xs">{t("dates.help")}</p>
             </Section>
 
             <Section

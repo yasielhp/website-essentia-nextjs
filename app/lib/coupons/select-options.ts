@@ -157,3 +157,23 @@ export function conditionChanges(
       : {}),
   };
 }
+
+// ── Who: the choices ────────────────────────────────────────────────────
+
+/** What the "who can use it" select offers (never "unreadable": that is a state, not a choice). */
+export type WhoOption = "everyone" | "conditions" | "segment" | "custom";
+
+/**
+ * The choices, in order. Everyone, conditions and a segment are always there;
+ * "custom conditions" only while the coupon holds conditions the form cannot
+ * build (`hasCustom`), or is in that state: it stays a choice after another one
+ * is picked, so there is always a way back to what was stored.
+ */
+export function whoChoices(hasCustom: boolean, who: string): WhoOption[] {
+  return [
+    "everyone",
+    "conditions",
+    "segment",
+    ...(hasCustom || who === "custom" ? (["custom"] as const) : []),
+  ];
+}

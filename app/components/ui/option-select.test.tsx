@@ -131,3 +131,21 @@ describe("nextEnabledIndex: the arrows skip what cannot be picked", () => {
     expect(nextEnabledIndex(list, -1, -1)).toBe(2);
   });
 });
+
+describe("a field that was refused", () => {
+  test("announces itself as invalid and points at the line that says why", () => {
+    const html = render(plain, {
+      id: "f",
+      invalid: true,
+      ariaDescribedBy: "f-error",
+    });
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-describedby="f-error"');
+  });
+
+  test("one that was not refused carries neither", () => {
+    const html = render(plain, { id: "f" });
+    expect(html).not.toContain("aria-invalid");
+    expect(html).not.toContain("aria-describedby");
+  });
+});

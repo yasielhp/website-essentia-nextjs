@@ -1632,8 +1632,7 @@
       },
       "dates": {
         "startsOn": "Desde",
-        "endsOn": "Hasta",
-        "help": "Los días son de hora de Canarias: empieza a primera hora del primer día y acaba a última hora del último. Vacío, sin fecha."
+        "endsOn": "Hasta"
       },
       "coupon": {
         "description": "El cupón que anuncia, elegido entre los que ya existen.",
@@ -2979,7 +2978,7 @@
     },
     "discount": {
       "description": "Un porcentaje del precio o un importe fijo en euros.",
-      "typeLegend": "Tipo de descuento",
+      "typeLabel": "Tipo de descuento",
       "type": {
         "percent": "Porcentaje",
         "fixed": "Importe fijo"
@@ -2994,7 +2993,7 @@
     },
     "scope": {
       "description": "Sin nada elegido, el cupón vale para todo. Un servicio completo cubre todos sus tratamientos; un tratamiento se puede elegir solo.",
-      "legend": "A qué se aplica el cupón",
+      "label": "A qué se aplica el cupón",
       "choice": {
         "all": "Todo",
         "some": "Solo algunos servicios o tratamientos"
@@ -3034,13 +3033,13 @@
       "maxPerClientHelp": "Se cuentan por el correo de la reserva. Por defecto, una vez.",
       "startsOn": "Desde",
       "endsOn": "Hasta",
-      "datesHelp": "Los días son de hora de Canarias. Empieza a primera hora del primer día y acaba a última hora del último. Vacío, sin fecha.",
       "active": "Activo",
       "activeHint": "Si está activo, funciona en las reservas nuevas. No se borra: para dejar de ofrecerlo, desactívalo. Una reserva que ya espera el pago lo conserva solo hasta el cobro."
     },
     "whoPicker": {
       "description": "Se comprueba por el correo de la reserva.",
-      "legend": "Quién puede usar el cupón",
+      "label": "Quién puede usar el cupón",
+      "placeholder": "Elige quién puede usarlo",
       "unreadable": "Las condiciones guardadas de este cupón no se pueden leer, así que ahora no lo puede usar nadie. Elige quién puede usarlo para arreglarlo.",
       "choice": {
         "everyone": "Todo el mundo",

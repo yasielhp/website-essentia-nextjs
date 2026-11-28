@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { MultiOptionSelect } from "@/components/ui/multi-option-select";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { ScopeChoice } from "@/lib/coupons/form-state";
 import type { ValidationKey } from "@/lib/coupons/form-state";
 import { unknownScope } from "@/lib/coupons/scope-options";
@@ -16,10 +17,10 @@ import {
 import { ErrorLine } from "./field";
 import type { ScopeLoad } from "./use-coupon-data";
 
-const RADIO = "accent-petroleum-700 size-4";
-
 /**
- * "Applies to": everything, or only some services and treatments.
+ * "Applies to": everything, or only some services and treatments. The choice
+ * is a select (one of two, each with its explanation), labelled in view and
+ * bound to it, and `onScope(choice)` is its change, as it was with the radios.
  *
  * "Only some" is two selects, not a tree of boxes: whole SERVICES (one option
  * each, which takes all its session types, now and later) and single
@@ -90,33 +91,31 @@ export function ScopePicker({
   };
 
   return (
-    <fieldset
-      className="flex flex-col gap-3"
-      aria-describedby={error ? "coupon-scope-error" : undefined}
-    >
-      <legend className="sr-only">{t("legend")}</legend>
-
-      {(["all", "some"] as const).map((choice) => (
-        <label key={choice} className="flex cursor-pointer items-start gap-2.5">
-          <input
-            type="radio"
-            name="coupon-scope"
-            value={choice}
-            checked={scope === choice}
-            disabled={disabled}
-            onChange={() => onScope(choice)}
-            className={`${RADIO} mt-0.5`}
-          />
-          <span className="flex flex-col">
-            <span className="text-petroleum-700 text-sm font-medium">
-              {t(`choice.${choice}`)}
-            </span>
-            <span className="text-petroleum-400 text-xs">
-              {t(`choiceHelp.${choice}`)}
-            </span>
-          </span>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="coupon-scope"
+          className="text-petroleum-500 text-xs font-medium"
+        >
+          {t("label")}
         </label>
-      ))}
+        <OptionSelect<ScopeChoice>
+          id="coupon-scope"
+          value={scope}
+          options={(["all", "some"] as const).map((choice) => ({
+            value: choice,
+            label: t(`choice.${choice}`),
+            desc: t(`choiceHelp.${choice}`),
+          }))}
+          onChange={onScope}
+          disabled={disabled}
+          // The choice shows or hides what is below it: arrows move through the
+          // list, and a choice is made by activating an option.
+          commitOnArrows={false}
+          ariaDescribedBy={error ? "coupon-scope-error" : undefined}
+          invalid={Boolean(error)}
+        />
+      </div>
 
       {scope === "some" && load.status === "loading" && (
         <div
@@ -138,7 +137,7 @@ export function ScopePicker({
       )}
 
       {scope === "some" && load.status === "ready" && (
-        <div className="flex flex-col gap-4 pl-6.5">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="coupon-scope-services"
@@ -225,7 +224,7 @@ export function ScopePicker({
       )}
 
       {error && <ErrorLine id="coupon-scope-error" code={error} />}
-    </fieldset>
+    </div>
   );
 }
 

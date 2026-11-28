@@ -8,16 +8,19 @@ import type { ValidationKey, WhoChoice } from "@/lib/coupons/form-state";
 import {
   conditionChanges,
   conditionValue,
+  whoChoices,
   type ConditionKey,
+  type WhoOption,
 } from "@/lib/coupons/select-options";
 import { ErrorLine } from "./field";
 import type { SegmentsLoad } from "./use-coupon-data";
 
-const RADIO = "accent-petroleum-700 size-4";
-
 /**
  * "Who can use it": everyone, clients who meet conditions (new clients,
  * subscribed to the newsletter, or both), or a saved segment of Campaigns.
+ * The choice is a select with a visible label, each option with its
+ * explanation, and `onWho(choice)` is its change; what the choice needs (the
+ * conditions, the segment) is drawn under it, as a select too.
  *
  * Two more states exist only when a stored coupon is in them, and are not
  * offered otherwise: CUSTOM conditions the form cannot build (a language,
@@ -53,19 +56,14 @@ export function WhoPicker({
   segments: SegmentsLoad;
   error?: ValidationKey;
   disabled: boolean;
-  onWho: (choice: Exclude<WhoChoice, "unreadable">) => void;
+  onWho: (choice: WhoOption) => void;
   onNewClients: (value: boolean) => void;
   onNewsletterOnly: (value: boolean) => void;
   onSegment: (id: string) => void;
   onRetrySegments: () => void;
 }) {
   const t = useTranslations("dashboard.coupons.whoPicker");
-  const choices: Exclude<WhoChoice, "unreadable">[] = [
-    "everyone",
-    "conditions",
-    "segment",
-    ...(hasCustom || who === "custom" ? (["custom"] as const) : []),
-  ];
+  const choices = whoChoices(hasCustom, who);
 
   const segmentList = segments.status === "ready" ? segments.segments : [];
   const segmentGone =
@@ -75,12 +73,7 @@ export function WhoPicker({
     !segmentList.some((s) => s.id === segmentId);
 
   return (
-    <fieldset
-      className="flex flex-col gap-3"
-      aria-describedby={error ? "coupon-who-error" : undefined}
-    >
-      <legend className="sr-only">{t("legend")}</legend>
-
+    <div className="flex flex-col gap-4">
       {who === "unreadable" && (
         <p
           role="alert"
@@ -90,120 +83,128 @@ export function WhoPicker({
         </p>
       )}
 
-      {choices.map((choice) => (
-        <div key={choice} className="flex flex-col gap-3">
-          <label className="flex cursor-pointer items-start gap-2.5">
-            <input
-              type="radio"
-              name="coupon-who"
-              value={choice}
-              checked={who === choice}
-              disabled={disabled}
-              onChange={() => onWho(choice)}
-              className={`${RADIO} mt-0.5`}
-            />
-            <span className="flex flex-col">
-              <span className="text-petroleum-700 text-sm font-medium">
-                {t(`choice.${choice}`)}
-              </span>
-              <span className="text-petroleum-400 text-xs">
-                {t(`choiceHelp.${choice}`)}
-              </span>
-            </span>
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="coupon-who"
+          className="text-petroleum-500 text-xs font-medium"
+        >
+          {t("label")}
+        </label>
+        <OptionSelect<string>
+          id="coupon-who"
+          // An unreadable value matches no option, so the select shows its
+          // placeholder: nothing is chosen until she chooses.
+          value={who === "unreadable" ? "" : who}
+          options={choices.map((choice) => ({
+            value: choice,
+            label: t(`choice.${choice}`),
+            desc: t(`choiceHelp.${choice}`),
+          }))}
+          onChange={(choice) => onWho(choice as WhoOption)}
+          placeholder={t("placeholder")}
+          disabled={disabled}
+          // The choice shows or hides what is below it: arrows move through the
+          // list, and a choice is made by activating an option.
+          commitOnArrows={false}
+          ariaDescribedBy={error ? "coupon-who-error" : undefined}
+          invalid={Boolean(error)}
+        />
+      </div>
+
+      {who === "conditions" && (
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="coupon-who-conditions"
+            className="text-petroleum-500 text-xs font-medium"
+          >
+            {t("conditionsLabel")}
           </label>
-
-          {choice === "conditions" && who === "conditions" && (
-            <div className="flex flex-col gap-1.5 pl-6.5">
-              <label
-                htmlFor="coupon-who-conditions"
-                className="text-petroleum-500 text-xs font-medium"
-              >
-                {t("conditionsLabel")}
-              </label>
-              <MultiOptionSelect<ConditionKey>
-                id="coupon-who-conditions"
-                value={conditionValue(newClients, newsletterOnly)}
-                options={[
-                  {
-                    value: "new",
-                    label: t("newClients"),
-                    desc: t("newClientsHelp"),
-                  },
-                  {
-                    value: "newsletter",
-                    label: t("newsletter"),
-                    desc: t("newsletterHelp"),
-                  },
-                ]}
-                placeholder={t("conditionsPlaceholder")}
-                disabled={disabled}
-                onChange={(next) => {
-                  // Only what changed is told to the form.
-                  const changes = conditionChanges(
-                    newClients,
-                    newsletterOnly,
-                    next,
-                  );
-                  if (changes.newClients !== undefined) {
-                    onNewClients(changes.newClients);
-                  }
-                  if (changes.newsletterOnly !== undefined) {
-                    onNewsletterOnly(changes.newsletterOnly);
-                  }
-                }}
-              />
-            </div>
-          )}
-
-          {choice === "segment" && who === "segment" && (
-            <div className="ml-6 flex flex-col gap-2">
-              {segments.status === "failed" && (
-                <div className="flex flex-wrap items-center gap-3 rounded-xl bg-yellow-50 px-4 py-3">
-                  <p role="alert" className="text-sm text-yellow-800">
-                    {t("segmentsFailed")}
-                  </p>
-                  <Button variant="outline" size="sm" onClick={onRetrySegments}>
-                    {t("retry")}
-                  </Button>
-                </div>
-              )}
-              {(segments.status === "loading" ||
-                segments.status === "idle") && (
-                <div
-                  role="status"
-                  aria-label={t("segmentsLoading")}
-                  className="bg-sand-100 h-10 animate-pulse rounded-xl"
-                />
-              )}
-              {segments.status === "ready" && segmentList.length === 0 && (
-                <p className="text-petroleum-500 text-sm">{t("noSegments")}</p>
-              )}
-              {segments.status === "ready" && segmentList.length > 0 && (
-                <OptionSelect<string>
-                  id="coupon-segment"
-                  value={segmentId}
-                  options={segmentList.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
-                  onChange={onSegment}
-                  disabled={disabled}
-                  ariaLabel={t("segmentLabel")}
-                  placeholder={t("segmentPlaceholder")}
-                />
-              )}
-              {segmentGone && (
-                <p role="alert" className="text-sm text-red-700">
-                  {t("segmentGone")}
-                </p>
-              )}
-              <p className="text-petroleum-400 text-xs">{t("segmentHelp")}</p>
-            </div>
-          )}
+          <MultiOptionSelect<ConditionKey>
+            id="coupon-who-conditions"
+            value={conditionValue(newClients, newsletterOnly)}
+            options={[
+              {
+                value: "new",
+                label: t("newClients"),
+                desc: t("newClientsHelp"),
+              },
+              {
+                value: "newsletter",
+                label: t("newsletter"),
+                desc: t("newsletterHelp"),
+              },
+            ]}
+            placeholder={t("conditionsPlaceholder")}
+            disabled={disabled}
+            onChange={(next) => {
+              // Only what changed is told to the form.
+              const changes = conditionChanges(
+                newClients,
+                newsletterOnly,
+                next,
+              );
+              if (changes.newClients !== undefined) {
+                onNewClients(changes.newClients);
+              }
+              if (changes.newsletterOnly !== undefined) {
+                onNewsletterOnly(changes.newsletterOnly);
+              }
+            }}
+          />
         </div>
-      ))}
+      )}
+
+      {who === "segment" && (
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="coupon-segment"
+            className="text-petroleum-500 text-xs font-medium"
+          >
+            {t("segmentLabel")}
+          </label>
+          {segments.status === "failed" && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-yellow-50 px-4 py-3">
+              <p role="alert" className="text-sm text-yellow-800">
+                {t("segmentsFailed")}
+              </p>
+              <Button variant="outline" size="sm" onClick={onRetrySegments}>
+                {t("retry")}
+              </Button>
+            </div>
+          )}
+          {(segments.status === "loading" || segments.status === "idle") && (
+            <div
+              role="status"
+              aria-label={t("segmentsLoading")}
+              className="bg-sand-100 h-10 animate-pulse rounded-xl"
+            />
+          )}
+          {segments.status === "ready" && segmentList.length === 0 && (
+            <p className="text-petroleum-500 text-sm">{t("noSegments")}</p>
+          )}
+          {segments.status === "ready" && segmentList.length > 0 && (
+            <OptionSelect<string>
+              id="coupon-segment"
+              value={segmentId}
+              options={segmentList.map((s) => ({
+                value: s.id,
+                label: s.name,
+              }))}
+              onChange={onSegment}
+              disabled={disabled}
+              placeholder={t("segmentPlaceholder")}
+            />
+          )}
+          {segmentGone && (
+            <p role="alert" className="text-sm text-red-700">
+              {t("segmentGone")}
+            </p>
+          )}
+          <p className="text-petroleum-400 text-xs">{t("segmentHelp")}</p>
+        </div>
+      )}
 
       {error && <ErrorLine id="coupon-who-error" code={error} />}
-    </fieldset>
+    </div>
   );
 }

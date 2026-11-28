@@ -7,7 +7,11 @@ import es from "../../../../../messages/es/dashboard.json";
 import en from "../../../../../messages/en/dashboard.json";
 import { MultiOptionSelect } from "@/components/ui/multi-option-select";
 import { buildScopeOptions } from "@/lib/coupons/scope-options";
-import { serviceOptions, tierOptions } from "@/lib/coupons/select-options";
+import {
+  serviceOptions,
+  tierOptions,
+  whoChoices,
+} from "@/lib/coupons/select-options";
 import { ScopePicker } from "./scope-picker";
 import type { ScopeLoad } from "./use-coupon-data";
 import { WhoPicker } from "./who-picker";
@@ -46,35 +50,137 @@ const picker = (
     locale,
   );
 
-/** The values of the radios of the group, in order. */
-const radios = (html: string) =>
-  [...html.matchAll(/<input type="radio"[^>]*value="([^"]+)"/g)].map(
-    (m) => m[1]!,
+/** What a single-choice select shows as chosen: its label, or null while it shows its placeholder. */
+const chosenLabel = (html: string, id: string) => {
+  const trigger =
+    html.match(new RegExp(`<button id="${id}"[^>]*>(.*?)</button>`))?.[1] ?? "";
+  return (
+    trigger.match(
+      /<span class="block text-sm font-medium text-petroleum-700">(.*?)<\/span>/,
+    )?.[1] ?? null
   );
+};
+
+/** The text on a select's trigger, whether chosen or a placeholder. */
+const triggerText = (html: string, id: string) =>
+  (html.match(new RegExp(`<button id="${id}"[^>]*>(.*?)</button>`))?.[1] ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+describe("who can use a coupon is a select, with a visible label bound to it", () => {
+  test("labelled in view with the legend's words, bound by for/id, with no aria-label that would override it", () => {
+    const html = picker();
+    expect(html).toMatch(
+      /<label for="coupon-who"[^>]*>Quién puede usar el cupón<\/label>/,
+    );
+    const tag = tagOf(html, "coupon-who");
+    expect(tag).toContain('role="combobox"');
+    expect(tag).not.toContain("aria-label");
+    expect(picker({}, "en")).toMatch(
+      /<label for="coupon-who"[^>]*>Who can use the coupon<\/label>/,
+    );
+  });
+
+  test("it shows what is chosen, with its label", () => {
+    expect(chosenLabel(picker({ who: "everyone" }), "coupon-who")).toBe(
+      "Todo el mundo",
+    );
+    expect(chosenLabel(picker({ who: "conditions" }), "coupon-who")).toBe(
+      "Clientas que cumplan condiciones",
+    );
+    expect(chosenLabel(picker({ who: "segment" }), "coupon-who")).toBe(
+      "Un segmento guardado de Campañas",
+    );
+    expect(
+      chosenLabel(picker({ who: "custom", hasCustom: true }), "coupon-who"),
+    ).toBe("Condiciones personalizadas");
+  });
+
+  test("an unreadable value chooses nothing: the select shows its placeholder, and the red alert stays", () => {
+    const html = picker({ who: "unreadable" });
+    expect(chosenLabel(html, "coupon-who")).toBeNull();
+    expect(triggerText(html, "coupon-who")).toBe("Elige quién puede usarlo");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(
+      "no se pueden leer, así que ahora no lo puede usar nadie",
+    );
+    // and a readable one has no such alert
+    expect(picker({ who: "everyone" })).not.toContain("no lo puede usar nadie");
+  });
+
+  test("every choice carries its own explanation as the description, and the choice is made by activating an option (the arrows only move)", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "who-picker.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("label: t(`choice.${choice}`)");
+    expect(source).toContain("desc: t(`choiceHelp.${choice}`)");
+    expect(source).toContain("commitOnArrows={false}");
+    expect(source).toContain(
+      "onChange={(choice) => onWho(choice as WhoOption)}",
+    );
+  });
+
+  test("a refusal is announced on the select: invalid, described by the error line", () => {
+    const html = picker({ error: "conditionsEmpty" });
+    const tag = tagOf(html, "coupon-who");
+    expect(tag).toContain('aria-invalid="true"');
+    expect(tag).toContain('aria-describedby="coupon-who-error"');
+    expect(html).toContain('id="coupon-who-error"');
+    const clean = tagOf(picker(), "coupon-who");
+    expect(clean).not.toContain("aria-invalid");
+    expect(clean).not.toContain("aria-describedby");
+  });
+
+  test("the conditions or the segment are drawn under the choice, and nothing else is", () => {
+    const html = (who: "everyone" | "conditions" | "segment") =>
+      picker({
+        who,
+        segments: { status: "ready", segments: [{ id: "s1", name: "VIP" }] },
+      });
+    expect(html("everyone")).not.toContain("coupon-who-conditions");
+    expect(html("everyone")).not.toContain("coupon-segment");
+    expect(html("conditions")).toContain("coupon-who-conditions");
+    expect(html("conditions")).not.toContain("coupon-segment");
+    expect(html("segment")).toContain("coupon-segment");
+    expect(html("segment")).not.toContain("coupon-who-conditions");
+  });
+
+  test("the segment select has a visible label too", () => {
+    const html = picker({
+      who: "segment",
+      segments: { status: "ready", segments: [{ id: "s1", name: "VIP" }] },
+    });
+    expect(html).toMatch(/<label for="coupon-segment"[^>]*>Segmento<\/label>/);
+    expect(tagOf(html, "coupon-segment")).not.toContain("aria-label");
+  });
+});
 
 describe("the choices of who can use a coupon", () => {
   test("everyone, conditions and a segment are always offered", () => {
-    expect(radios(picker())).toEqual(["everyone", "conditions", "segment"]);
+    expect(whoChoices(false, "everyone")).toEqual([
+      "everyone",
+      "conditions",
+      "segment",
+    ]);
   });
 
   test("custom conditions stay a choice for as long as the coupon holds them, even when another one is picked, so there is a way back", () => {
     for (const who of ["everyone", "conditions", "segment"] as const) {
-      expect(radios(picker({ who, hasCustom: true }))).toEqual([
+      expect(whoChoices(true, who)).toEqual([
         "everyone",
         "conditions",
         "segment",
         "custom",
       ]);
     }
-    expect(radios(picker({ who: "custom", hasCustom: true }))).toContain(
-      "custom",
-    );
+    expect(whoChoices(true, "custom")).toContain("custom");
   });
 
   test("a coupon that holds none does not offer it", () => {
-    expect(radios(picker({ who: "everyone", hasCustom: false }))).not.toContain(
-      "custom",
-    );
+    expect(whoChoices(false, "everyone")).not.toContain("custom");
+    expect(whoChoices(false, "unreadable")).not.toContain("custom");
   });
 
   test("the segment's help says, in plain words, what 'never booked' counts", () => {
@@ -187,11 +293,42 @@ describe("the scope: two selects instead of a tree of boxes", () => {
     );
   });
 
-  test("the two radios stay radios, and they are the only inputs of the picker", () => {
+  test("'applies to' is a select with a visible label, the two choices each with its explanation, and the arrows do not choose", () => {
+    const html = scopePicker({ scope: "all" });
+    expect(html).toMatch(
+      /<label for="coupon-scope"[^>]*>A qué se aplica el cupón<\/label>/,
+    );
+    const tag = tagOf(html, "coupon-scope");
+    expect(tag).toContain('role="combobox"');
+    expect(tag).not.toContain("aria-label");
+    expect(chosenLabel(html, "coupon-scope")).toBe("Todo");
+    expect(chosenLabel(scopePicker({ scope: "some" }), "coupon-scope")).toBe(
+      "Solo algunos servicios o tratamientos",
+    );
+    const source = readFileSync(
+      join(import.meta.dir, "scope-picker.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("label: t(`choice.${choice}`)");
+    expect(source).toContain("desc: t(`choiceHelp.${choice}`)");
+    expect(source).toContain("onChange={onScope}");
+    expect(source).toContain("commitOnArrows={false}");
+    expect(scopePicker({ scope: "all" }, "en")).toMatch(
+      /<label for="coupon-scope"[^>]*>What the coupon applies to<\/label>/,
+    );
+  });
+
+  test("no radio and no box: every input of the picker is a select's", () => {
     const html = scopePicker();
-    expect(radios(html)).toEqual(["all", "some"]);
+    expect(html).not.toContain('type="radio"');
     expect(html).not.toContain('type="checkbox"');
-    expect(html.match(/<input /g)).toHaveLength(2);
+    expect(html).not.toContain("<input");
+  });
+
+  test("a refusal is announced on the first select, described by the error line", () => {
+    const tag = tagOf(scopePicker({ error: "scopeEmpty" }), "coupon-scope");
+    expect(tag).toContain('aria-invalid="true"');
+    expect(tag).toContain('aria-describedby="coupon-scope-error"');
   });
 
   test("'everything' draws no select at all", () => {
@@ -200,16 +337,18 @@ describe("the scope: two selects instead of a tree of boxes", () => {
     expect(html).not.toContain("coupon-scope-tiers");
   });
 
-  test("while the services load, a skeleton; when the read failed, a box with Retry; neither draws a select", () => {
+  test("while the services load, a skeleton; when the read failed, a box with Retry; neither draws the two selects of services and treatments", () => {
     const loading = scopePicker({ load: { status: "loading" } });
     expect(loading).toContain('aria-label="Cargando los servicios"');
-    expect(loading).not.toContain("combobox");
+    expect(loading).not.toContain("coupon-scope-services");
+    expect(loading).not.toContain("coupon-scope-tiers");
     const failed = scopePicker({ load: { status: "failed" } });
     expect(failed).toContain(
       "No se pudieron cargar los servicios y tratamientos.",
     );
     expect(failed).toContain(">Reintentar<");
-    expect(failed).not.toContain("combobox");
+    expect(failed).not.toContain("coupon-scope-services");
+    expect(failed).not.toContain("coupon-scope-tiers");
   });
 
   test("what the coupon names and the read does not offer is listed with remove buttons, apart from the selects", () => {
@@ -223,11 +362,10 @@ describe("the scope: two selects instead of a tree of boxes", () => {
     expect(html).toContain('aria-label="Quitar Tratamiento retirado"');
   });
 
-  test("the error line is under the selects and the group says it is described by it", () => {
+  test("the error line is under the selects", () => {
     const html = scopePicker({ error: "scopeEmpty" });
     expect(html).toContain('id="coupon-scope-error"');
     expect(html).toContain("Elige al menos un servicio o un tratamiento");
-    expect(html).toContain('aria-describedby="coupon-scope-error"');
   });
 
   test("the chosen ones show on the triggers", () => {
@@ -347,10 +485,10 @@ describe("the conditions: one select", () => {
     );
   });
 
-  test("it shows what is chosen, and draws no box", () => {
+  test("it shows what is chosen, and draws no box and no radio", () => {
     expect(html).toContain("Solo clientas nuevas");
     expect(html).not.toContain('type="checkbox"');
-    expect(radios(html)).toEqual(["everyone", "conditions", "segment"]);
+    expect(html).not.toContain('type="radio"');
   });
 
   test("it is drawn only under 'conditions'", () => {
@@ -377,32 +515,47 @@ describe("the conditions: one select", () => {
   });
 });
 
-describe("no box is left anywhere in the coupon screens; the radios stay", () => {
+describe("no radio and no box is left anywhere in the coupon screens", () => {
   const files = readdirSync(import.meta.dir).filter(
     (f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
   );
 
-  test("no source of the screens draws a checkbox", () => {
+  test("no source of the screens draws a checkbox or a radio", () => {
     expect(files.length).toBeGreaterThan(8);
     for (const file of files) {
       const source = readFileSync(join(import.meta.dir, file), "utf8");
-      expect({ file, checkbox: /type=["']checkbox["']/.test(source) }).toEqual({
+      expect({
         file,
-        checkbox: false,
+        checkbox: /type=["']checkbox["']/.test(source),
+        radio: /type=["']radio["']/.test(source),
+      }).toEqual({ file, checkbox: false, radio: false });
+    }
+  });
+
+  test('no radio group is left either: no `role="radio"`, no `name="coupon-…"` group, no `<legend>`', () => {
+    for (const file of files) {
+      const source = readFileSync(join(import.meta.dir, file), "utf8");
+      expect({ file, radiogroup: /role=["']radio/.test(source) }).toEqual({
+        file,
+        radiogroup: false,
+      });
+      expect({ file, legend: source.includes("<legend") }).toEqual({
+        file,
+        legend: false,
       });
     }
   });
 
-  test("and the radios are still there (they are single choices)", () => {
-    const radio = files.filter((f) =>
-      /type=["']radio["']/.test(readFileSync(join(import.meta.dir, f), "utf8")),
-    );
-    expect(radio).toEqual(
-      expect.arrayContaining([
-        "coupon-form.tsx",
-        "scope-picker.tsx",
-        "who-picker.tsx",
-      ]),
-    );
+  test("the single choices are OptionSelects: the discount type, applies to, who", () => {
+    for (const [file, id] of [
+      ["coupon-form.tsx", "coupon-discount-type"],
+      ["scope-picker.tsx", "coupon-scope"],
+      ["who-picker.tsx", "coupon-who"],
+    ] as const) {
+      const source = readFileSync(join(import.meta.dir, file), "utf8");
+      expect(source).toContain("<OptionSelect");
+      expect(source).toContain(`id="${id}"`);
+      expect(source).toContain(`htmlFor="${id}"`);
+    }
   });
 });

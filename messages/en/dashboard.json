@@ -1632,8 +1632,7 @@
       },
       "dates": {
         "startsOn": "From",
-        "endsOn": "Until",
-        "help": "Days are in Canary Islands time: it starts at the first moment of the first day and ends at the last moment of the last. Empty means no date."
+        "endsOn": "Until"
       },
       "coupon": {
         "description": "The coupon it announces, chosen from the ones that exist.",
@@ -2979,7 +2978,7 @@
     },
     "discount": {
       "description": "A percentage of the price or a fixed amount in euros.",
-      "typeLegend": "Type of discount",
+      "typeLabel": "Type of discount",
       "type": {
         "percent": "Percentage",
         "fixed": "Fixed amount"
@@ -2994,7 +2993,7 @@
     },
     "scope": {
       "description": "With nothing chosen, the coupon is valid for everything. A whole service covers all its treatments; a treatment can be chosen on its own.",
-      "legend": "What the coupon applies to",
+      "label": "What the coupon applies to",
       "choice": {
         "all": "Everything",
         "some": "Only some services or treatments"
@@ -3034,13 +3033,13 @@
       "maxPerClientHelp": "Counted by the booking's email. One by default.",
       "startsOn": "From",
       "endsOn": "Until",
-      "datesHelp": "Days are in Canary Islands time. It starts at the first moment of the first day and ends at the last moment of the last day. Empty means no date.",
       "active": "Active",
       "activeHint": "While active it works for new bookings. It is never deleted: to stop offering it, switch it off. A booking already waiting for its payment keeps it only until checkout."
     },
     "whoPicker": {
       "description": "Checked against the booking's email.",
-      "legend": "Who can use the coupon",
+      "label": "Who can use the coupon",
+      "placeholder": "Choose who can use it",
       "unreadable": "The saved conditions of this coupon cannot be read, so nobody can use it right now. Choose who can use it to fix it.",
       "choice": {
         "everyone": "Everyone",
