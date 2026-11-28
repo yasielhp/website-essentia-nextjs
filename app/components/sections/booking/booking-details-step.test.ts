@@ -559,3 +559,316 @@ describe("confirmBooking: the last gate before the payment", () => {
     }
   });
 });
+
+describe("confirmBooking: the coupon", () => {
+  const confirm = (
+    coupon?: { code: string; beaten: boolean } | null,
+    promotedHere = false,
+  ) =>
+    confirmBooking({
+      locale: "es",
+      draft: { ...draft(DETAILS), service: SERVICE },
+      contactId: "contact-1",
+      bookingId: "booking-1",
+      promotedHere,
+      paymentDescription: "Terapias manuales",
+      ...(coupon === undefined ? {} : { coupon }),
+    });
+  const sentKeys = () =>
+    Object.keys(calls[0]!.args[1] as Record<string, unknown>).sort();
+  const ORDINARY = [
+    "contactId",
+    "date",
+    "draftId",
+    "email",
+    "firstName",
+    "lastName",
+    "notes",
+    "phone",
+    "serviceId",
+    "staffId",
+    "tierId",
+    "time",
+  ].sort();
+  /** The checkout, answering as the route does. */
+  const checkoutAnswers = (status: number, body: unknown) => {
+    globalThis.fetch = ((...args: unknown[]) => {
+      calls.push({ name: "fetch", args });
+      return Promise.resolve(new Response(JSON.stringify(body), { status }));
+    }) as unknown as typeof fetch;
+  };
+
+  describe("what is sent", () => {
+    test("an ordinary booking sends exactly the keys it always has: no coupon key, not even an empty one", async () => {
+      for (const coupon of [undefined, null]) {
+        calls = [];
+        await confirm(coupon);
+        expect(sentKeys()).toEqual(ORDINARY);
+      }
+    });
+
+    test("with a coupon on screen the code goes along, and nothing else is added", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: true,
+      };
+      await confirm({ code: "BIENVENIDA10", beaten: false });
+      expect(sentKeys()).toEqual([...ORDINARY, "couponCode"].sort());
+      expect((calls[0]!.args[1] as Record<string, unknown>).couponCode).toBe(
+        "BIENVENIDA10",
+      );
+    });
+
+    test("a coupon the online discount beat is sent all the same: the server judges it again", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: false,
+      };
+      await confirm({ code: "BIENVENIDA10", beaten: true });
+      expect((calls[0]!.args[1] as Record<string, unknown>).couponCode).toBe(
+        "BIENVENIDA10",
+      );
+    });
+
+    test("when she holds the booking already waiting for its payment, the server is not asked to confirm it and the coupon is not sent again", async () => {
+      await confirm({ code: "BIENVENIDA10", beaten: false }, true);
+      expect(names()).toEqual(["fetch"]);
+    });
+  });
+
+  describe("the form is told the booking's id as soon as the server makes it", () => {
+    const told: string[] = [];
+    const confirmTold = (promotedHere = false) =>
+      confirmBooking({
+        locale: "es",
+        draft: { ...draft(DETAILS), service: SERVICE },
+        contactId: "contact-1",
+        bookingId: "booking-1",
+        promotedHere,
+        paymentDescription: "Terapias manuales",
+        onBookingMade: (id) => {
+          told.push(id);
+          calls.push({ name: "told", args: [id] });
+        },
+      });
+
+    test("a draft made a booking, and one written afresh under an id the form has never seen: told before the checkout is asked", async () => {
+      told.length = 0;
+      promotion = { kind: "created", bookingId: "booking-new" };
+      await confirmTold();
+      expect(told).toEqual(["booking-new"]);
+      expect(names()).toEqual(["confirmPublicBooking", "told", "fetch"]);
+    });
+
+    test("nothing is told when nothing was made: a refused coupon, a taken hour, a booking confirmed elsewhere, or one the form already holds", async () => {
+      told.length = 0;
+      for (const answer of [
+        { kind: "coupon_refused", reason: "invalid" },
+        { kind: "slot_taken" },
+        { kind: "not_draft" },
+        { kind: "failed" },
+      ]) {
+        promotion = answer;
+        await confirmTold();
+      }
+      promotion = { kind: "promoted", bookingId: "booking-1" };
+      await confirmTold(true);
+      expect(told).toEqual([]);
+    });
+  });
+
+  describe("a coupon the server refuses at the last step", () => {
+    for (const reason of [
+      "invalid",
+      "not_for_treatment",
+      "not_for_booking",
+      "could_not_check",
+    ] as const) {
+      test(`${reason}: nothing is charged, no payment is opened, nobody is told`, async () => {
+        promotion = { kind: "coupon_refused", reason };
+        const result = await confirm({ code: "BIENVENIDA10", beaten: false });
+        await settle();
+        expect(result).toEqual({ kind: "couponRefused", reason });
+        // Asked, and stopped there.
+        expect(names()).toEqual(["confirmPublicBooking"]);
+      });
+    }
+
+    test("she may confirm again WITHOUT the code on the same draft, and it goes on to the bank", async () => {
+      promotion = { kind: "coupon_refused", reason: "invalid" };
+      await confirm({ code: "BIENVENIDA10", beaten: false });
+      calls = [];
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: false,
+      };
+      const result = await confirm(null);
+      expect(result.kind).toBe("unpaid");
+      expect(sentKeys()).toEqual(ORDINARY);
+      expect((calls[0]!.args[1] as Record<string, unknown>).draftId).toBe(
+        "booking-1",
+      );
+    });
+  });
+
+  describe("what the booking carries must be what she saw", () => {
+    test("the coupon was on screen as the price but the booking has none: the bank is NOT asked, she is shown the new price", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: false,
+      };
+      const result = await confirm({ code: "BIENVENIDA10", beaten: false });
+      expect(result).toEqual({ kind: "priceChanged", bookingId: "booking-1" });
+      expect(names()).toEqual(["confirmPublicBooking"]);
+    });
+
+    test("the screen said the coupon did not add but the booking carries it (the discount shrank): still not asked, since the number differs", async () => {
+      promotion = {
+        kind: "created",
+        bookingId: "booking-2",
+        couponApplied: true,
+      };
+      const result = await confirm({ code: "BIENVENIDA10", beaten: true });
+      expect(result).toEqual({ kind: "priceChanged", bookingId: "booking-2" });
+      expect(names()).toEqual(["confirmPublicBooking"]);
+    });
+
+    test("when they agree it goes on to the bank, on the booking's own id", async () => {
+      promotion = {
+        kind: "created",
+        bookingId: "booking-2",
+        couponApplied: true,
+      };
+      const result = await confirm({ code: "BIENVENIDA10", beaten: false });
+      expect(result.kind).toBe("unpaid");
+      expect(names()).toEqual(["confirmPublicBooking", "fetch"]);
+      const body = JSON.parse(
+        (calls.at(-1)?.args[1] as { body: string }).body,
+      ) as { bookingId: string };
+      expect(body.bookingId).toBe("booking-2");
+    });
+
+    test("no coupon sent and none attached is an ordinary booking: nothing to compare", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: false,
+      };
+      expect((await confirm(null)).kind).toBe("unpaid");
+    });
+  });
+
+  describe("the checkout's answers", () => {
+    // The booking was confirmed with the coupon she saw, as these answers come
+    // after it.
+    beforeEach(() => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: true,
+      };
+    });
+
+    test("`coupon_unavailable` says why in the public words, with the booking that now waits for its payment", async () => {
+      for (const reason of [
+        "invalid",
+        "not_for_treatment",
+        "not_for_booking",
+        "could_not_check",
+      ] as const) {
+        checkoutAnswers(409, {
+          error: "That coupon is gone",
+          code: "coupon_unavailable",
+          reason,
+        });
+        expect(await confirm({ code: "BIENVENIDA10", beaten: false })).toEqual({
+          kind: "couponUnavailable",
+          reason,
+          bookingId: "booking-1",
+        });
+      }
+    });
+
+    test("the team's own words in a body never reach the screen: they read as 'could not check'", async () => {
+      checkoutAnswers(409, {
+        code: "coupon_unavailable",
+        reason: "exhausted",
+      });
+      expect(await confirm({ code: "BIENVENIDA10", beaten: false })).toEqual({
+        kind: "couponUnavailable",
+        reason: "could_not_check",
+        bookingId: "booking-1",
+      });
+      checkoutAnswers(409, { code: "coupon_unavailable" });
+      expect(
+        await confirm({ code: "BIENVENIDA10", beaten: false }),
+      ).toMatchObject({ reason: "could_not_check" });
+    });
+
+    test("`changed`: the booking changed under the request, so she is shown the price again", async () => {
+      checkoutAnswers(409, { error: "Booking changed", code: "changed" });
+      expect(await confirm(null, true)).toEqual({
+        kind: "priceChanged",
+        bookingId: "booking-1",
+      });
+    });
+
+    test("`not_open`: the form stops believing the booking waits for its payment", async () => {
+      checkoutAnswers(409, { error: "Not open", code: "not_open" });
+      expect(await confirm(null, true)).toEqual({ kind: "notOpen" });
+    });
+
+    test("`already_paid` is still the page that says so", async () => {
+      checkoutAnswers(409, { code: "already_paid" });
+      expect(await confirm(null, true)).toEqual({ kind: "alreadyPaid" });
+    });
+
+    test("503 `try_again`: nothing was charged and she may press again, on the same booking", async () => {
+      checkoutAnswers(503, { error: "try_again" });
+      expect(await confirm(null, true)).toEqual({
+        kind: "paymentTryAgain",
+        bookingId: "booking-1",
+      });
+    });
+
+    test("any other refusal is still 'unpaid', as before", async () => {
+      checkoutAnswers(503, { error: "something else" });
+      expect((await confirm(null, true)).kind).toBe("unpaid");
+      checkoutAnswers(409, { error: "Booking is no longer open" });
+      expect((await confirm(null, true)).kind).toBe("unpaid");
+      checkoutAnswers(409, { code: "never_heard_of_it" });
+      expect((await confirm(null, true)).kind).toBe("unpaid");
+      checkoutAnswers(500, {});
+      expect((await confirm(null, true)).kind).toBe("unpaid");
+    });
+
+    test("a refusal whose body is not JSON is 'unpaid', not a crash", async () => {
+      globalThis.fetch = (() =>
+        Promise.resolve(
+          new Response("<html>bad gateway</html>", { status: 409 }),
+        )) as unknown as typeof fetch;
+      expect((await confirm(null, true)).kind).toBe("unpaid");
+    });
+
+    test("none of these sends 'received' to the client: nothing was paid", async () => {
+      checkoutAnswers(409, { code: "coupon_unavailable", reason: "invalid" });
+      await confirm({ code: "BIENVENIDA10", beaten: false }, true);
+      checkoutAnswers(409, { code: "changed" });
+      await confirm(null, true);
+      checkoutAnswers(503, { error: "try_again" });
+      await confirm(null, true);
+      await settle();
+      expect(names()).not.toContain("notifyBooking");
+    });
+  });
+
+  test("an answer this build does not know fails closed: nothing is charged and she may try again", async () => {
+    promotion = { kind: "something_new" };
+    expect(await confirm(null)).toEqual({ kind: "failed" });
+    expect(names()).toEqual(["confirmPublicBooking"]);
+  });
+});

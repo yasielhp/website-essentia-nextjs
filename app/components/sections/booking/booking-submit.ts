@@ -15,6 +15,8 @@ import {
   sendBookingConsents,
 } from "./booking-consent";
 import { bookingDetailsSchema, parseErrors } from "@/lib/schemas";
+import { publicReasonOf } from "@/lib/coupons/step-outcome";
+import type { PublicCouponReason } from "@/lib/coupons/types";
 import { localDateStr } from "@/utils/format";
 import type { DetailsState } from "@/types";
 import type { BookableService } from "@/data/services-data";
@@ -235,7 +237,49 @@ export type ConfirmResult =
    */
   | { kind: "busy" }
   /** Payment could not be started; the booking stands and is chased later. */
-  | { kind: "unpaid" };
+  | { kind: "unpaid" }
+  /**
+   * The coupon she sent does not work for this booking (the server's PUBLIC
+   * reason). Nothing was written: her draft is still a draft, no payment was
+   * opened and nothing was charged. She stays on the step, is told why, and
+   * the price is the normal one until she decides.
+   *
+   * It is NOT like the three below, which come after the booking was made.
+   */
+  | { kind: "couponRefused"; reason: PublicCouponReason }
+  /**
+   * The booking exists and waits for its payment, and the coupon died between
+   * the last look and the bank (the checkout's `coupon_unavailable`): the
+   * server has taken it off the booking, nothing was charged, and the form
+   * shows the notice and the normal price. She presses the button again to pay
+   * that price, which opens a new order.
+   */
+  | {
+      kind: "couponUnavailable";
+      reason: PublicCouponReason;
+      bookingId: string;
+    }
+  /**
+   * The booking waits for its payment but what it would cost is not what she
+   * was shown (the coupon the server attached is not the one on the screen, or
+   * the checkout says the booking changed under it): nothing was charged, the
+   * form asks again for the price, and she decides.
+   */
+  | { kind: "priceChanged"; bookingId: string }
+  /** The checkout was busy for a moment (a 503 `try_again`): nothing was charged; she may press again. */
+  | { kind: "paymentTryAgain"; bookingId: string }
+  /**
+   * The checkout says the booking is not waiting for a payment (`not_open`).
+   * What the form believed about it is out of date: it stops treating it as
+   * hers to pay, so the next press asks the server what it is (and it says).
+   */
+  | { kind: "notOpen" };
+
+/** An answer this build does not know fails closed: nothing was charged, she may try again. */
+function unknownConfirmAnswer(answer: never): ConfirmResult {
+  void answer;
+  return { kind: "failed" };
+}
 
 /**
  * Turns the draft into a booking, tells everyone, and decides where the visitor
@@ -251,6 +295,8 @@ export async function confirmBooking({
   bookingId,
   promotedHere = false,
   paymentDescription,
+  coupon = null,
+  onBookingMade,
 }: {
   locale: string;
   draft: Draft;
@@ -264,6 +310,22 @@ export async function confirmBooking({
   promotedHere?: boolean;
   /** The service name as the card statement should read it. */
   paymentDescription: string;
+  /**
+   * The coupon the payment step shows, only when its answer is on screen:
+   * `beaten` is the online discount being the lower price (the coupon is sent
+   * all the same: the server judges it again and says whether it applied).
+   * Null when she holds none, it failed or she removed it: the confirmation
+   * then carries no coupon key at all.
+   */
+  coupon?: { code: string; beaten: boolean } | null;
+  /**
+   * Told the id of the booking the server just made of her draft (or wrote
+   * afresh, when the draft was gone), BEFORE anything is opened on it. The
+   * form keeps it: a booking written afresh has an id the form has never
+   * seen, and every later step (changing the coupon, paying again) is about
+   * THAT booking.
+   */
+  onBookingMade?: (bookingId: string) => void;
 }): Promise<ConfirmResult> {
   const { service, tierId, details } = draft;
   if (!service || !tierId) return { kind: "unpaid" };
@@ -297,12 +359,30 @@ export async function confirmBooking({
       notes: details.notes?.trim() || null,
       date: dateStr ?? "",
       time: timeStr ?? "",
+      // Only the CODE, and only when one is on screen: an ordinary booking
+      // sends exactly the keys it always has. The price and the discount are
+      // the server's.
+      ...(coupon ? { couponCode: coupon.code } : {}),
     });
     switch (answer.kind) {
       case "promoted":
       case "created":
         resolvedBookingId = answer.bookingId;
+        onBookingMade?.(answer.bookingId);
+        // The booking exists now. If what it carries is not what the screen
+        // showed (the online discount beat her coupon in the meantime, or the
+        // other way round), the bank must not be asked for a number she has
+        // not seen: she is shown the new price and presses again. The booking
+        // waits for its payment all the same.
+        if (coupon && answer.couponApplied !== !coupon.beaten) {
+          return { kind: "priceChanged", bookingId: answer.bookingId };
+        }
         break;
+      // The coupon does not work. Nothing was written: her draft is a draft
+      // and no payment may open. (The booking is NOT made, unlike the
+      // checkout's `coupon_unavailable` below.)
+      case "coupon_refused":
+        return { kind: "couponRefused", reason: answer.reason };
       // It is a booking already, and this call is not the one that made it
       // so: confirmed in another tab, or on an earlier visit. Opening a
       // payment on it from here could charge for a day, an hour or a
@@ -321,8 +401,14 @@ export async function confirmBooking({
       case "rate_limited":
       case "too_many_pending":
         return { kind: "busy" };
+      default:
+        return unknownConfirmAnswer(answer);
     }
   }
+
+  // Past here the booking exists and waits for its payment: every answer of
+  // the checkout below leaves it so, and the form keeps its id.
+  if (!resolvedBookingId) return { kind: "unpaid" };
 
   const res = await fetch("/api/checkout/booking-session", {
     method: "POST",
@@ -331,7 +417,7 @@ export async function confirmBooking({
     // server; the claim cookie of this browser goes with the request.
     credentials: "same-origin",
     body: JSON.stringify({
-      bookingId: resolvedBookingId ?? "",
+      bookingId: resolvedBookingId,
       email: details.email,
       name: `${details.firstName} ${details.lastName}`.trim(),
       description: paymentDescription,
@@ -341,13 +427,35 @@ export async function confirmBooking({
     }),
   });
 
-  // Paid already: the checkout opened nothing, and the visitor is told it is
-  // paid rather than sent to the "unpaid" page.
-  if (res.status === 409) {
+  // What the checkout refuses with a reason the form can act on. Nothing was
+  // charged in any of them. The codes are the route's own words, written out:
+  // this file must not import the route.
+  if (res.status === 409 || res.status === 503) {
     const body = (await res.json().catch(() => null)) as {
-      code?: string;
+      code?: unknown;
+      error?: unknown;
+      reason?: unknown;
     } | null;
-    if (body?.code === "already_paid") return { kind: "alreadyPaid" };
+    if (res.status === 409) {
+      // Paid already: the checkout opened nothing, and the visitor is told it
+      // is paid rather than sent to the "unpaid" page.
+      if (body?.code === "already_paid") return { kind: "alreadyPaid" };
+      // The coupon died between the last look and the bank.
+      if (body?.code === "coupon_unavailable") {
+        return {
+          kind: "couponUnavailable",
+          reason: publicReasonOf(body.reason),
+          bookingId: resolvedBookingId,
+        };
+      }
+      // The booking changed under the request: ask for the price again.
+      if (body?.code === "changed") {
+        return { kind: "priceChanged", bookingId: resolvedBookingId };
+      }
+      if (body?.code === "not_open") return { kind: "notOpen" };
+    } else if (body?.error === "try_again") {
+      return { kind: "paymentTryAgain", bookingId: resolvedBookingId };
+    }
   }
 
   // The booking is already saved. If the payment session cannot be opened the

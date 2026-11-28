@@ -1,0 +1,169 @@
+import type { DetailsState } from "@/types";
+import type { PublicCouponReason } from "@/lib/coupons/types";
+import type { ConfirmResult } from "./booking-submit";
+import type { RedsysFormData } from "./steps/payment-overlay";
+
+/**
+ * What the form DOES with each answer of the last step (`confirmBooking`): what
+ * is wiped from the browser, what it believes about the booking, where the
+ * visitor goes, what is said on the page and what the coupon of the step is
+ * told. A pure function, so the order that matters is held by a test and not
+ * by a comment: a decision made here cannot be undone by a line added later in
+ * the handler.
+ *
+ * THE LINE THAT MATTERS: `clearVisit` and `settled`.
+ *
+ *  - `clearVisit` wipes the saved visit (her details, her draft) from the
+ *    browser. It is for the moment a booking EXISTS (or turned out to exist):
+ *    nothing is half-finished any more. An answer that made no booking leaves
+ *    the visit alone: a refused coupon used to be able to wipe it and tell her
+ *    the booking had been requested.
+ *  - `settled` is what the form believes about its booking: `promoted` (it is a
+ *    booking waiting for its payment, so the next press goes straight to the
+ *    checkout and never asks the server to confirm a draft that is not one
+ *    any more), `alreadyConfirmed`, `reset` (it believed wrong: the next press
+ *    asks the server), or `unchanged`.
+ *
+ * `couponRefused` is the one that leaves BOTH alone: the booking is still a
+ * draft. `couponUnavailable`, `priceChanged` and `paymentTryAgain` come AFTER
+ * the booking was made: the form must say `promoted`, or its next press would
+ * confirm the booking again, be answered "not a draft" and tell her it "was
+ * already confirmed".
+ *
+ * Browser side: types only come from other modules.
+ */
+
+export type ConfirmNext =
+  /** She stays on the step. */
+  | { to: "stay" }
+  | { to: "details"; errors: Partial<Record<keyof DetailsState, string>> }
+  | { to: "datetime" }
+  | { to: "redsys"; formData: RedsysFormData }
+  | { to: "alreadyPaid" }
+  | { to: "unpaid" };
+
+/** A sentence over the step, besides the coupon's own notice. */
+export type ConfirmProblem =
+  "failed" | "busy" | "priceChanged" | "paymentTryAgain";
+
+export type ConfirmEffects = {
+  clearVisit: boolean;
+  settled: "promoted" | "alreadyConfirmed" | "reset" | "unchanged";
+  /** The booking the server made or the checkout refers to, when the form must keep its id. */
+  bookingId: string | null;
+  next: ConfirmNext;
+  /** The hour was taken: the calendar's own message, not the step's. */
+  slotTaken: boolean;
+  problem: ConfirmProblem | null;
+  coupon:
+    | { kind: "none" }
+    | {
+        kind: "refused";
+        reason: PublicCouponReason;
+        nothingCharged: boolean;
+      }
+    /** Ask again for the code she holds: the price may have changed. */
+    | { kind: "recheck" };
+};
+
+const NOTHING: ConfirmEffects = {
+  clearVisit: false,
+  settled: "unchanged",
+  bookingId: null,
+  next: { to: "stay" },
+  slotTaken: false,
+  problem: null,
+  coupon: { kind: "none" },
+};
+
+/** A booking was made (or already was) and the payment goes on. */
+const MADE: ConfirmEffects = {
+  ...NOTHING,
+  clearVisit: true,
+  settled: "promoted",
+};
+
+export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
+  switch (result.kind) {
+    // Nothing was written: her details are not in order, the terms box most of
+    // all. Back to the details step, with each error under its field.
+    case "incomplete":
+      return { ...NOTHING, next: { to: "details", errors: result.errors } };
+
+    // Nothing was confirmed and nothing charged: she stays on the step, told
+    // why, and may press again.
+    case "failed":
+    case "busy":
+      return { ...NOTHING, problem: result.kind };
+
+    // The hour went to another booking while she was confirming: her draft is
+    // still hers. Back to the calendar, to pick another.
+    case "slotTaken":
+      return { ...NOTHING, slotTaken: true, next: { to: "datetime" } };
+
+    // The coupon does not work: nothing written, the draft is still a draft.
+    // She stays, the coupon is cleared and the notice says why. The visit is
+    // NOT wiped and the form does NOT believe it has a booking.
+    case "couponRefused":
+      return {
+        ...NOTHING,
+        coupon: {
+          kind: "refused",
+          reason: result.reason,
+          nothingCharged: false,
+        },
+      };
+
+    // Confirmed somewhere else, so no payment is opened from here: what was
+    // saved is gone and she is told, in a line that stays on the page.
+    case "alreadyConfirmed":
+      return { ...NOTHING, clearVisit: true, settled: "alreadyConfirmed" };
+
+    case "redsys":
+      return { ...MADE, next: { to: "redsys", formData: result.formData } };
+
+    // Paid already (another tab, the back button after paying).
+    case "alreadyPaid":
+      return { ...MADE, next: { to: "alreadyPaid" } };
+
+    // The payment could not be opened; the booking stands and is chased.
+    case "unpaid":
+      return { ...MADE, next: { to: "unpaid" } };
+
+    // The booking was made and the coupon died on the way to the bank. The
+    // server has taken it off the booking: she is told, nothing was charged,
+    // and the price is the normal one until she presses again.
+    case "couponUnavailable":
+      return {
+        ...MADE,
+        bookingId: result.bookingId,
+        coupon: {
+          kind: "refused",
+          reason: result.reason,
+          nothingCharged: true,
+        },
+      };
+
+    // The booking waits for its payment but its price is not the one she saw.
+    case "priceChanged":
+      return {
+        ...MADE,
+        bookingId: result.bookingId,
+        problem: "priceChanged",
+        coupon: { kind: "recheck" },
+      };
+
+    case "paymentTryAgain":
+      return {
+        ...MADE,
+        bookingId: result.bookingId,
+        problem: "paymentTryAgain",
+      };
+
+    // What the form believed about the booking is out of date. It does not
+    // wipe her visit (it never decided one was finished) and it stops
+    // believing the booking is hers to pay: the next press asks the server.
+    case "notOpen":
+      return { ...NOTHING, settled: "reset", problem: "failed" };
+  }
+}

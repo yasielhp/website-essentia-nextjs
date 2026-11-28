@@ -1,0 +1,250 @@
+import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import en from "../../../../../messages/en/booking.json";
+import es from "../../../../../messages/es/booking.json";
+import { COUPON_NOTICE_KEYS } from "@/lib/coupons/step-outcome";
+import type { CouponView } from "@/lib/coupons/step-state";
+import { CouponField, CouponLine } from "./coupon-line";
+
+const render = (node: React.ReactNode, locale: "es" | "en" = "es") =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Atlantic/Canary"
+      messages={{ booking: locale === "es" ? es : en }}
+    >
+      {node}
+    </NextIntlClientProvider>,
+  );
+
+const VIEW: CouponView = {
+  line: "prompt",
+  code: null,
+  busy: false,
+  codeToSend: null,
+  beaten: false,
+  preview: null,
+  notice: null,
+  nothingCharged: false,
+  rejected: null,
+};
+
+const noop = () => {};
+const line = (
+  view: Partial<CouponView>,
+  amountText: string | null = null,
+  locale: "es" | "en" = "es",
+) =>
+  render(
+    <CouponLine
+      view={{ ...VIEW, ...view }}
+      amountText={amountText}
+      onApply={noop}
+      onRemove={noop}
+      onDismiss={noop}
+    />,
+    locale,
+  );
+
+describe("no coupon: the prompt", () => {
+  test("«¿Tienes un cupón?» is a button, and no field is open until she presses it", () => {
+    const html = line({});
+    expect(html).toMatch(
+      /<button[^>]*type="button"[^>]*>¿Tienes un cupón\?<\/button>/,
+    );
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("<form");
+  });
+
+  test("the result line is in the page from the start, polite, so what is said later is announced", () => {
+    expect(line({})).toContain('aria-live="polite"');
+  });
+
+  test("in English", () => {
+    expect(line({}, null, "en")).toContain("Have a coupon?");
+  });
+});
+
+describe("a coupon in force: «Cupón BIENVENIDA10 · −7,00 € · Quitar»", () => {
+  const html = line(
+    { line: "applied", code: "BIENVENIDA10", codeToSend: "BIENVENIDA10" },
+    "7,00 €",
+  );
+
+  test("it names the coupon and the amount, with its minus sign", () => {
+    expect(html).toContain("Cupón BIENVENIDA10");
+    expect(html).toContain("−7,00 €");
+  });
+
+  test("Quitar is a button named after the coupon it removes", () => {
+    expect(html).toMatch(
+      /<button[^>]*type="button"[^>]*aria-label="Quitar cupón BIENVENIDA10"[^>]*>Quitar<\/button>/,
+    );
+  });
+
+  test("the result is announced, once, without being repeated on screen", () => {
+    expect(html).toMatch(
+      /<p aria-live="polite" class="sr-only">Cupón BIENVENIDA10 aplicado: descuento de 7,00 €\.<\/p>/,
+    );
+  });
+
+  test("no prompt and no field are drawn over it", () => {
+    expect(html).not.toContain("¿Tienes un cupón?");
+    expect(html).not.toContain("<input");
+  });
+
+  test("in English", () => {
+    const en = line(
+      { line: "applied", code: "BIENVENIDA10", codeToSend: "BIENVENIDA10" },
+      "€7.00",
+      "en",
+    );
+    expect(en).toContain("Coupon BIENVENIDA10");
+    expect(en).toContain("−€7.00");
+    expect(en).toContain('aria-label="Remove coupon BIENVENIDA10"');
+  });
+});
+
+describe("a coupon the online discount beats", () => {
+  const html = line(
+    {
+      line: "beaten",
+      code: "BIENVENIDA10",
+      codeToSend: "BIENVENIDA10",
+      beaten: true,
+    },
+    null,
+  );
+
+  test("it says the coupon does not add, in a line that is read out and shown, and keeps a Quitar", () => {
+    expect(html).toMatch(
+      /<p aria-live="polite" class="[^"]*text-sm[^"]*">Tu cupón no suma: ya tienes un descuento igual o mayor\.<\/p>/,
+    );
+    expect(html).not.toContain('class="sr-only"');
+    expect(html).toContain('aria-label="Quitar cupón BIENVENIDA10"');
+  });
+
+  test("it takes no amount off: there is none to show", () => {
+    expect(html).not.toContain("−");
+  });
+});
+
+describe("a question in flight, from a code she did not type here", () => {
+  test("a spinner and the words, and no field to type in", () => {
+    const html = line({ line: "checking", code: "BIENVENIDA10", busy: true });
+    expect(html).toContain("animate-spin");
+    expect(html).toContain("Cupón BIENVENIDA10");
+    expect(html).toContain("Comprobando el cupón…");
+    expect(html).not.toContain("<input");
+    // Nothing to press while it is checked.
+    expect(html).not.toContain("Quitar");
+  });
+});
+
+describe("a refusal brings the field back with the code that failed", () => {
+  const view = (over: Partial<CouponView> = {}): CouponView => ({
+    ...VIEW,
+    line: "error",
+    code: "NOPE12",
+    rejected: "NOPE12",
+    notice: "invalid",
+    ...over,
+  });
+  const html = line(view());
+
+  test("the input is labelled, holds the code, and is built not to zoom a phone or to be mis-typed", () => {
+    expect(html).toMatch(/<label for="([^"]+)"[^>]*>Código del cupón<\/label>/);
+    const id = /<label for="([^"]+)"/.exec(html)![1];
+    const input = /<input[^>]*>/.exec(html)![0];
+    expect(input).toContain(`id="${id}"`);
+    expect(input).toContain('value="NOPE12"');
+    expect(input).toContain('type="text"');
+    expect(input).toContain('maxLength="32"');
+    expect(input).toContain('autoCapitalize="characters"');
+    expect(input).toContain('autoComplete="off"');
+    expect(input).toContain('spellCheck="false"');
+    // 16 px on a phone (iOS zooms the page for anything smaller) and 14 from md up.
+    expect(input).toMatch(/class="[^"]*\btext-base\b[^"]*\bmd:text-sm\b[^"]*"/);
+    expect(input).not.toMatch(/class="[^"]*(^|\s)text-sm(\s|")/);
+  });
+
+  test("the error is an alert, tied to the field", () => {
+    const input = /<input[^>]*>/.exec(html)![0];
+    const alert = /<p id="([^"]+)" role="alert"[^>]*>([^<]*)<\/p>/.exec(html)!;
+    expect(alert[2]).toBe("Este cupón no es válido.");
+    expect(input).toContain('aria-invalid="true"');
+    expect(input).toContain(`aria-describedby="${alert[1]}"`);
+  });
+
+  test("Enter applies: the field is a form, and its button is the submit", () => {
+    expect(html).toMatch(/<form[^>]*noValidate/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>/);
+    expect(html).toContain("Aplicar");
+  });
+
+  test("she can close it", () => {
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Cancelar<\/button>/);
+  });
+
+  test("every reason has its own words, in both languages", () => {
+    for (const locale of ["es", "en"] as const) {
+      const texts = new Set<string>();
+      for (const notice of COUPON_NOTICE_KEYS) {
+        const out = line(view({ notice }), null, locale);
+        const text = /role="alert"[^>]*>([^<]*)</.exec(out)?.[1];
+        expect(text?.trim() ?? "").not.toBe("");
+        texts.add(text!);
+      }
+      expect(texts.size).toBe(COUPON_NOTICE_KEYS.length);
+    }
+  });
+
+  test("the words of the brief", () => {
+    const said = (notice: CouponView["notice"]) =>
+      /role="alert"[^>]*>([^<]*)</.exec(line(view({ notice })))![1];
+    expect(said("invalid")).toBe("Este cupón no es válido.");
+    expect(said("notForTreatment")).toBe("No se aplica a este tratamiento.");
+    expect(said("notForBooking")).toBe("No está disponible para esta reserva.");
+    expect(said("couldNotCheck")).toBe(
+      "No hemos podido comprobarlo ahora. Puedes pagar el precio normal o volver a intentarlo.",
+    );
+    expect(said("rateLimited")).toBe(
+      "Demasiados intentos. Espera unos minutos.",
+    );
+  });
+
+  test("a payment that was not made says so after the reason", () => {
+    const out = line(view({ nothingCharged: true, notice: "invalid" }));
+    expect(out).toContain("Este cupón no es válido. No se ha cobrado nada.");
+  });
+
+  test("a refusal that arrives on its own does not take the focus", () => {
+    expect(html).not.toContain("autofocus");
+  });
+});
+
+describe("the field while a check runs", () => {
+  const checking = render(
+    <CouponField
+      view={{ ...VIEW, line: "checking", code: "BIENVENIDA10", busy: true }}
+      autoFocus={false}
+      onApply={noop}
+      onClose={noop}
+    />,
+  );
+
+  test("it is read-only and busy, NOT disabled (a disabled field drops the focus it has), with a spinner", () => {
+    const input = /<input[^>]*>/.exec(checking)![0];
+    expect(input).toContain("readOnly");
+    expect(input).toContain('aria-busy="true"');
+    expect(input).not.toMatch(/\sdisabled/);
+    expect(checking).toContain("animate-spin");
+  });
+
+  test("Apply and Cancelar are off, so nothing is asked twice", () => {
+    const buttons = [...checking.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toContain("disabled");
+  });
+});

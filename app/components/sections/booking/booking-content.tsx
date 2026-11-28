@@ -49,6 +49,9 @@ import {
   saveDatetimeStep,
   saveDetailsStep,
 } from "./booking-submit";
+import { effectsOfConfirm, type ConfirmProblem } from "./confirm-effects";
+import { useCouponStep } from "./use-coupon-step";
+import { codeFromSearch } from "@/lib/coupons/applied-code";
 
 type BookingLocalState = {
   contactId: string | null;
@@ -78,8 +81,8 @@ type BookingLocalState = {
    * cleared, until she picks another.
    */
   slotTaken: boolean;
-  /** The last step could not be confirmed, and why, said on the page. */
-  confirmProblem: "failed" | "busy" | null;
+  /** The last step did not go on to the bank, and why, said on the page. */
+  confirmProblem: ConfirmProblem | null;
 };
 
 const INITIAL_LOCAL_STATE: BookingLocalState = {
@@ -251,6 +254,24 @@ function BookingContentInner() {
   const isLastStep = step === activeSteps.length - 1;
   const nextStepLabel = activeSteps[step + 1]?.label;
 
+  // The coupon of the payment step. Its state lives here, not in the step: the
+  // button to the bank (below) and the confirmation both depend on it, and the
+  // step is gone from the page when she goes back. `bookingPending`: this
+  // visit's booking already waits for its payment, so changing the coupon
+  // changes the booking (`setBookingCoupon`); before that it is only the form's.
+  const coupon = useCouponStep({
+    active: currentStepId === "confirm",
+    serviceId: selectedService?.id ?? "",
+    tierId: selectedTierId ?? "",
+    email: details.email,
+    bookingId,
+    bookingPending: settled === "promoted" && !!bookingId,
+    urlCode: codeFromSearch(searchParams),
+    // The booking is no longer hers to change: stop believing it waits for its
+    // payment, so the next press asks the server what it is.
+    onBookingNotOpen: () => updateLocal({ settled: null }),
+  });
+
   const canProceed: Record<string, boolean> = {
     service: !!selectedService,
     // Which person is optional — the centre can allocate one — but somebody
@@ -361,6 +382,10 @@ function BookingContentInner() {
   const handleConfirm = async () => {
     if (!selectedService || !selectedTierId) return;
     if (confirming.current) return;
+    // A question about the coupon is in flight: the code she would send is not
+    // the one on screen yet. The button is off for this; a press that got in
+    // anyway is not taken.
+    if (coupon.view.busy) return;
     confirming.current = true;
     dispatch({ type: "CONFIRM_START" });
     updateLocal({ slotTaken: false, confirmProblem: null });
@@ -376,70 +401,86 @@ function BookingContentInner() {
         paymentDescription: tServiceStep(
           `services.${selectedService.id}.title`,
         ),
+        // Only a coupon whose answer is on screen: none when she removed it or
+        // it failed.
+        coupon: coupon.view.codeToSend
+          ? { code: coupon.view.codeToSend, beaten: coupon.view.beaten }
+          : null,
+        // A booking written afresh has an id the form has never seen.
+        onBookingMade: (madeId) => updateLocal({ bookingId: madeId }),
       });
     } finally {
       confirming.current = false;
       dispatch({ type: "CONFIRM_SUCCESS" });
     }
 
-    // Nothing was written: her details are not in order, the terms box most
-    // of all. Back to the details step, with each error under its field.
-    if (result.kind === "incomplete") {
-      showDetailErrors(result.errors);
-      dispatch({ type: "SET_STEP", step: DETAILS_STEP_INDEX });
-      return;
+    // What to do with the answer is decided in `effectsOfConfirm` (and held by
+    // its tests): what is wiped from the browser, what the form believes about
+    // the booking, where she goes. In particular an answer that made NO booking
+    // (a refused coupon, a failure) leaves her saved visit alone.
+    const fx = effectsOfConfirm(result);
+    if (fx.clearVisit) clearStorage();
+    updateLocal({
+      ...(fx.settled === "unchanged"
+        ? {}
+        : { settled: fx.settled === "reset" ? null : fx.settled }),
+      ...(fx.bookingId ? { bookingId: fx.bookingId } : {}),
+      ...(fx.slotTaken ? { slotTaken: true } : {}),
+      ...(fx.problem ? { confirmProblem: fx.problem } : {}),
+    });
+    if (fx.coupon.kind === "refused") {
+      coupon.refuse(fx.coupon.reason, {
+        nothingCharged: fx.coupon.nothingCharged,
+        bookingId: fx.bookingId,
+      });
+    } else if (fx.coupon.kind === "recheck") {
+      coupon.recheck({ bookingId: fx.bookingId });
     }
 
-    // The hour went to another booking while she was confirming: nothing was
-    // charged and her draft is still hers. Back to the calendar, with that hour
-    // cleared and the reason on the page, to pick another.
-    // Nothing was confirmed and nothing charged: she stays on this step, told
-    // why, and may press Confirm again.
-    if (result.kind === "failed" || result.kind === "busy") {
-      updateLocal({ confirmProblem: result.kind });
-      return;
+    const { next } = fx;
+    switch (next.to) {
+      // Nothing was written: her details are not in order, the terms box most
+      // of all. Back to the details step, with each error under its field.
+      case "details":
+        showDetailErrors(next.errors);
+        dispatch({ type: "SET_STEP", step: DETAILS_STEP_INDEX });
+        return;
+
+      // The hour went to another booking while she was confirming: nothing was
+      // charged and her draft is still hers. Back to the calendar, with that
+      // hour cleared and the reason on the page, to pick another.
+      case "datetime":
+        dispatch({ type: "SELECT_TIME", time: "" });
+        dispatch({ type: "SET_STEP", step: DATETIME_STEP_INDEX });
+        return;
+
+      // She stays on this step, told why, and may press again.
+      case "stay":
+        return;
+
+      case "redsys":
+        setRedsysForm(next.formData);
+        return;
+
+      // Paid already (another tab, the back button after paying): the page that
+      // says so, with the booking, and no new charge.
+      case "alreadyPaid":
+        push(
+          `/booking/confirmation?already=paid&service=${encodeURIComponent(selectedService.title)}` +
+            (selectedDate
+              ? `&date=${encodeURIComponent(localDateStr(selectedDate))}`
+              : "") +
+            (selectedTime ? `&time=${encodeURIComponent(selectedTime)}` : ""),
+        );
+        return;
+
+      // The payment could not be opened; the booking stands and is chased.
+      case "unpaid":
+        push(
+          `/booking/requested?service=${encodeURIComponent(selectedService.title)}&payment=unpaid`,
+        );
+        return;
     }
-
-    if (result.kind === "slotTaken") {
-      updateLocal({ slotTaken: true });
-      dispatch({ type: "SELECT_TIME", time: "" });
-      dispatch({ type: "SET_STEP", step: DATETIME_STEP_INDEX });
-      return;
-    }
-
-    clearStorage();
-
-    // Confirmed somewhere else, so no payment is opened from here: what was
-    // saved is gone and she is told, in a line that stays on the page.
-    if (result.kind === "alreadyConfirmed") {
-      updateLocal({ settled: "alreadyConfirmed" });
-      return;
-    }
-
-    updateLocal({ settled: "promoted" });
-
-    if (result.kind === "redsys") {
-      setRedsysForm(result.formData);
-      return;
-    }
-
-    // Paid already (another tab, the back button after paying): the page that
-    // says so, with the booking, and no new charge.
-    if (result.kind === "alreadyPaid") {
-      push(
-        `/booking/confirmation?already=paid&service=${encodeURIComponent(selectedService.title)}` +
-          (selectedDate
-            ? `&date=${encodeURIComponent(localDateStr(selectedDate))}`
-            : "") +
-          (selectedTime ? `&time=${encodeURIComponent(selectedTime)}` : ""),
-      );
-      return;
-    }
-
-    // The payment could not be opened; the booking stands and is chased.
-    push(
-      `/booking/requested?service=${encodeURIComponent(selectedService.title)}&payment=unpaid`,
-    );
   };
 
   return (
@@ -469,6 +510,7 @@ function BookingContentInner() {
         preselectedLabel={preselectedLabel}
         selectedTierLabel={selectedTierLabel}
         marketingOn={Boolean(user) && marketingOn}
+        coupon={coupon}
       />
 
       {slotTaken && currentStepId === "datetime" && !selectedTime && (
@@ -487,7 +529,11 @@ function BookingContentInner() {
         >
           {confirmProblem === "busy"
             ? tConfirmStep("tooManyAttempts")
-            : tConfirmStep("confirmFailed")}
+            : confirmProblem === "priceChanged"
+              ? tConfirmStep("priceChanged")
+              : confirmProblem === "paymentTryAgain"
+                ? tConfirmStep("paymentTryAgain")
+                : tConfirmStep("confirmFailed")}
         </p>
       )}
 
@@ -512,7 +558,12 @@ function BookingContentInner() {
           checking ||
           (currentStepId === "datetime" &&
             !!(selectedDate && selectedTime) &&
-            !datetimeVerified)
+            !datetimeVerified) ||
+          // The payment step is asking the server about a coupon: the button
+          // to the bank waits for the answer (the next server action queues
+          // behind the check for up to three seconds, and the code it would
+          // send is not the one on screen yet).
+          (currentStepId === "confirm" && coupon.view.busy)
         }
         canProceed={!!canProceed[currentStepId]}
         onBack={() => dispatch({ type: "SET_STEP", step: step - 1 })}

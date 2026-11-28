@@ -1,0 +1,207 @@
+import { describe, expect, test } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import en from "../../../../../messages/en/booking.json";
+import es from "../../../../../messages/es/booking.json";
+import type { PreviewCouponOk } from "@/lib/coupons/preview";
+import { priceBlock } from "@/lib/coupons/step-price";
+import type { CouponView } from "@/lib/coupons/step-state";
+import { PriceSummary } from "./price-summary";
+
+const VIEW: CouponView = {
+  line: "prompt",
+  code: null,
+  busy: false,
+  codeToSend: null,
+  beaten: false,
+  preview: null,
+  notice: null,
+  nothingCharged: false,
+  rejected: null,
+};
+
+const APPLIED: PreviewCouponOk = {
+  ok: true,
+  code: "BIENVENIDA10",
+  discountType: "percent",
+  discountValue: 10,
+  listCents: 7000,
+  chargeCents: 6300,
+  couponDiscountCents: 700,
+  onlineDiscountCents: 0,
+  source: "coupon",
+  couponBeaten: false,
+};
+const BEATEN: PreviewCouponOk = {
+  ...APPLIED,
+  onlineDiscountCents: 700,
+  source: "online",
+  couponBeaten: true,
+};
+
+function render(
+  view: Partial<CouponView>,
+  {
+    normal = { listEur: 70, chargeEur: 70 },
+    onlinePercent = 0,
+    locale = "es",
+  }: {
+    normal?: { listEur: number; chargeEur: number } | null;
+    onlinePercent?: number;
+    locale?: "es" | "en";
+  } = {},
+) {
+  const merged = { ...VIEW, ...view };
+  return renderToStaticMarkup(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Atlantic/Canary"
+      messages={{ booking: locale === "es" ? es : en }}
+    >
+      <PriceSummary
+        duration="50 min"
+        block={priceBlock({ normal, preview: merged.preview })}
+        onlinePercent={onlinePercent}
+        coupon={{
+          view: merged,
+          onApply: () => {},
+          onRemove: () => {},
+          onDismiss: () => {},
+        }}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+/** The text of the page as it is SEEN, in reading order, tags removed. */
+const text = (html: string) =>
+  html
+    .replace(/<(span|p)[^>]*class="sr-only"[^>]*>[^<]*<\/\1>/g, "")
+    .replace(/<[^>]+>/g, "|")
+    .replace(/\|+/g, "|");
+
+describe("always three lines: Price, Coupon, Total", () => {
+  test("with no coupon: the price, the prompt in the coupon's place, the total", () => {
+    const html = render({});
+    const t = text(html);
+    expect(t.indexOf("Precio")).toBeGreaterThan(-1);
+    expect(t.indexOf("¿Tienes un cupón?")).toBeGreaterThan(t.indexOf("Precio"));
+    expect(t.indexOf("Pagas ahora")).toBeGreaterThan(
+      t.indexOf("¿Tienes un cupón?"),
+    );
+    expect(html).toContain("70,00");
+    expect(html).not.toContain("Descuento");
+  });
+
+  test("with a coupon: its line carries the amount, and the Total is the server's number", () => {
+    const html = render({
+      line: "applied",
+      code: "BIENVENIDA10",
+      codeToSend: "BIENVENIDA10",
+      preview: APPLIED,
+    });
+    const t = text(html);
+    expect(t).toContain("Precio|70,00");
+    expect(t).toContain("Cupón BIENVENIDA10");
+    expect(t).toContain("−7,00");
+    expect(t.indexOf("Cupón BIENVENIDA10")).toBeLessThan(
+      t.indexOf("Pagas ahora"),
+    );
+    expect(t).toMatch(/Pagas ahora\|63,00/);
+    // No online line: the discounts do not add.
+    expect(html).not.toContain("Descuento");
+  });
+
+  test("the online discount, when it is in play, keeps its own line between Price and Coupon", () => {
+    const html = render(
+      {},
+      { normal: { listEur: 70, chargeEur: 66.5 }, onlinePercent: 5 },
+    );
+    const t = text(html);
+    expect(t).toContain("Descuento");
+    expect(t).toContain("−3,50");
+    expect(t).toContain("(−5%)");
+    expect(t.indexOf("Descuento")).toBeLessThan(t.indexOf("¿Tienes un cupón?"));
+    expect(t).toMatch(/Pagas ahora\|66,50/);
+  });
+
+  test("a coupon the online discount beats: the online line, the note, the server's total, and a way to remove it", () => {
+    const html = render(
+      {
+        line: "beaten",
+        code: "BIENVENIDA10",
+        codeToSend: "BIENVENIDA10",
+        beaten: true,
+        preview: BEATEN,
+      },
+      { onlinePercent: 10 },
+    );
+    const t = text(html);
+    expect(t).toContain("Descuento|−7,00");
+    expect(t).toContain("(−10%)");
+    expect(t).toContain(
+      "Tu cupón no suma: ya tienes un descuento igual o mayor.",
+    );
+    expect(html).toContain('aria-label="Quitar cupón BIENVENIDA10"');
+    expect(t).toMatch(/Pagas ahora\|63,00/);
+  });
+
+  test("while a coupon is checked, the total is the normal price: the old coupon's number is never shown against a new price", () => {
+    const html = render({
+      line: "checking",
+      code: "BIENVENIDA10",
+      busy: true,
+      preview: null,
+    });
+    expect(text(html)).toMatch(/Pagas ahora\|70,00/);
+  });
+
+  test("after a refusal the total is the normal price", () => {
+    const html = render({
+      line: "error",
+      code: "NOPE12",
+      rejected: "NOPE12",
+      notice: "invalid",
+    });
+    expect(text(html)).toMatch(/Pagas ahora\|70,00/);
+  });
+
+  test("when no price is known, nothing of the price is drawn", () => {
+    const html = render({}, { normal: null });
+    expect(html).not.toContain("Pagas ahora");
+    expect(html).not.toContain("¿Tienes un cupón?");
+    expect(html).toContain("50 min");
+  });
+});
+
+describe("the page says the amount to pay in one place, and it is the total", () => {
+  test("the only text of the step that states a price is the Price, the discounts and the Total", () => {
+    const html = render({
+      line: "applied",
+      code: "BIENVENIDA10",
+      codeToSend: "BIENVENIDA10",
+      preview: APPLIED,
+    });
+    const amounts = [...text(html).matchAll(/\d+,\d{2}/g)].map((m) => m[0]);
+    expect(amounts).toEqual(["70,00", "7,00", "63,00"]);
+  });
+});
+
+describe("in English", () => {
+  test("the same three lines, money written the English way", () => {
+    const html = render(
+      {
+        line: "applied",
+        code: "BIENVENIDA10",
+        codeToSend: "BIENVENIDA10",
+        preview: APPLIED,
+      },
+      { locale: "en" },
+    );
+    const t = text(html);
+    expect(t).toContain("Price|€70.00");
+    expect(t).toContain("Coupon BIENVENIDA10");
+    expect(t).toContain("−€7.00");
+    expect(t).toMatch(/You pay now\|€63\.00/);
+  });
+});

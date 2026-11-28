@@ -6,7 +6,7 @@ export type StepNavigationLabels = {
   back: string;
   /** The text of the "next" button, already composed ("Next: Your details"). */
   next: string;
-  /** Shown on "next" while the step is being checked. */
+  /** Shown on "next", and on the final action, while the step is being checked. */
   checking: string;
   /** The final action: "Confirm", "Pay". */
   confirm: string;
@@ -71,10 +71,18 @@ export function StepNavigation({
           variant="solid"
           size="md"
           onClick={onConfirm}
-          disabled={loading}
+          // `checking` holds the final action too: the booking form's payment
+          // step is asking the server about a coupon, and a press in that time
+          // would send a code nobody has checked. (The bonus checkout passes
+          // `checking={false}`.)
+          disabled={loading || checking}
           className="flex-1 sm:flex-none"
         >
-          {loading ? labels.confirming : labels.confirm}
+          {loading
+            ? labels.confirming
+            : checking
+              ? labels.checking
+              : labels.confirm}
         </Button>
       )}
     </div>

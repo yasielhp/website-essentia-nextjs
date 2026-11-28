@@ -160,7 +160,33 @@
     "slotTaken": "Ese hueco se acaba de ocupar, elige otra hora.",
     "confirmFailed": "No hemos podido confirmar la reserva y no se ha cobrado nada. Inténtalo de nuevo.",
     "tooManyAttempts": "Hay demasiados intentos o reservas pendientes de pago con estos datos. Espera unos minutos y vuelve a intentarlo, o escríbenos.",
-    "payNowLabel": "Pagas ahora"
+    "payNowLabel": "Pagas ahora",
+    "priceChanged": "El precio ha cambiado. Revisa el resumen y vuelve a confirmar: no se ha cobrado nada.",
+    "paymentTryAgain": "No hemos podido abrir el pago en este momento y no se ha cobrado nada. Inténtalo de nuevo en unos segundos."
+  },
+  "couponStep": {
+    "label": "Cupón",
+    "prompt": "¿Tienes un cupón?",
+    "fieldLabel": "Código del cupón",
+    "apply": "Aplicar",
+    "cancel": "Cancelar",
+    "remove": "Quitar",
+    "removeNamed": "Quitar cupón {code}",
+    "applied": "Cupón {code}",
+    "checking": "Comprobando el cupón…",
+    "announceApplied": "Cupón {code} aplicado: descuento de {amount}.",
+    "beaten": "Tu cupón no suma: ya tienes un descuento igual o mayor.",
+    "nothingCharged": "No se ha cobrado nada.",
+    "errors": {
+      "invalid": "Este cupón no es válido.",
+      "notForTreatment": "No se aplica a este tratamiento.",
+      "notForBooking": "No está disponible para esta reserva.",
+      "couldNotCheck": "No hemos podido comprobarlo ahora. Puedes pagar el precio normal o volver a intentarlo.",
+      "rateLimited": "Demasiados intentos. Espera unos minutos.",
+      "invalidRequest": "No hemos podido aplicar el cupón. Inténtalo de nuevo.",
+      "empty": "Escribe el código del cupón.",
+      "notOpen": "No se ha podido cambiar el cupón de esta reserva. Revisa el resumen y vuelve a intentarlo."
+    }
   },
   "paymentOverlay": {
     "redirecting": "Redirigiendo al pago seguro…",

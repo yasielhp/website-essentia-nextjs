@@ -11,6 +11,7 @@ import { ConfirmStep } from "./steps/confirm-step";
 import type { BookableService } from "@/data/services-data";
 import type { DetailsState } from "@/types";
 import type { BookingAction } from "./booking-state";
+import type { CouponStep } from "./use-coupon-step";
 
 /**
  * The pieces of the booking form that are not the booking form: the warning a
@@ -117,6 +118,8 @@ export type BookingStepRendererProps = {
   preselectedLabel?: string | null;
   /** The signed-in client already has news and offers on, by email and WhatsApp. */
   marketingOn: boolean;
+  /** The coupon of the payment step; its state lives in the form (`useCouponStep`). */
+  coupon: CouponStep;
 };
 
 export function BookingStepRenderer({
@@ -140,6 +143,7 @@ export function BookingStepRenderer({
   onClearDetailError,
   preselectedLabel,
   marketingOn,
+  coupon,
 }: BookingStepRendererProps) {
   return (
     <div key={currentStepId} className="animate-fade-in-up h-full">
@@ -214,6 +218,12 @@ export function BookingStepRenderer({
           time={selectedTime}
           details={details}
           staffName={staffName}
+          coupon={{
+            view: coupon.view,
+            onApply: coupon.apply,
+            onRemove: coupon.remove,
+            onDismiss: coupon.dismiss,
+          }}
         />
       )}
     </div>

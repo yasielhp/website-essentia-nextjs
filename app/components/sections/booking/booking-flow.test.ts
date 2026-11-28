@@ -351,3 +351,49 @@ describe("the public form, end to end, with the browser writing no booking", () 
     ).toEqual(["10:30", "11:20"]);
   });
 });
+
+describe("the coupon, end to end through the real server actions", () => {
+  test("a coupon the server cannot vouch for refuses the confirmation: no payment opens, the draft stays a draft, her visit is untouched", async () => {
+    const draft = draftOf(person("Ana", "ana@example.com"));
+    const saved = await submit.saveDetailsStep({
+      user: null,
+      locale: "es",
+      draft,
+      contactId: null,
+      bookingId: null,
+    });
+    if (saved.kind !== "saved") throw new Error("not saved");
+    await submit.saveDatetimeStep(saved.bookingId, draft.date, draft.time);
+    calls = [];
+    const result = await submit.confirmBooking({
+      locale: "es",
+      draft,
+      contactId: saved.contactId,
+      bookingId: saved.bookingId,
+      paymentDescription: "Terapias manuales",
+      coupon: { code: "NOSUCH10", beaten: false },
+    });
+    expect(result.kind).toBe("couponRefused");
+    // Nothing was charged, promoted or told to anybody.
+    expect(calls.map((c) => c.name)).not.toContain("checkout");
+    expect(calls.map((c) => c.name)).not.toContain("notifyBooking");
+    expect(calls.map((c) => c.name)).not.toContain(
+      "rpc:promote_contact_to_client",
+    );
+    expect(tables.bookings.find((r) => r.id === saved.bookingId)).toMatchObject(
+      { status: "draft" },
+    );
+    // The same draft goes through once she confirms again without the code.
+    const again = await submit.confirmBooking({
+      locale: "es",
+      draft,
+      contactId: saved.contactId,
+      bookingId: saved.bookingId,
+      paymentDescription: "Terapias manuales",
+    });
+    expect(again.kind).toBe("redsys");
+    expect(tables.bookings.find((r) => r.id === saved.bookingId)).toMatchObject(
+      { status: "pending" },
+    );
+  });
+});
