@@ -14,6 +14,8 @@ const VIEW: CouponView = {
   busy: false,
   codeToSend: null,
   beaten: false,
+  chargeCents: null,
+  frozen: false,
   preview: null,
   notice: null,
   nothingCharged: false,

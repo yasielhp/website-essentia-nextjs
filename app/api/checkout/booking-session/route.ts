@@ -12,7 +12,9 @@ import {
   couponHistory,
   forwardedIp,
   guardCoupon,
+  invalidExpectation,
   lostWrite,
+  parseExpectedCharge,
   releaseStaleUse,
   resolveCheckoutCoupon,
 } from "@/lib/coupons/checkout-coupon";
@@ -35,6 +37,13 @@ type CheckoutBody = {
    * for the amount: whatever it says, the whole price is charged.
    */
   paymentMode?: unknown;
+  /**
+   * What the payment step says it showed, in whole cents; sent only when a
+   * coupon is in play. Absent means no check. Never a price: it is compared
+   * with the one the server computes, and a difference opens nothing
+   * (`checkout-coupon.ts`, "THE PRICE SHE WAS SHOWN").
+   */
+  expectedChargeCents?: unknown;
 };
 
 /**
@@ -96,6 +105,15 @@ export async function POST(req: NextRequest) {
       { error: "bookingId is required" },
       { status: 400 },
     );
+  }
+
+  // What she says she was shown: absent, or a positive whole number of cents.
+  // Anything else is refused now, before anything is read: a malformed
+  // expectation must not read as "no expectation" and drop the guard.
+  const expectation = parseExpectedCharge(body.expectedChargeCents);
+  if (expectation.kind === "invalid") {
+    const refused = invalidExpectation();
+    return NextResponse.json(refused.body, { status: refused.status });
   }
 
   // Only the browser that wrote this booking may open its payment.
@@ -194,6 +212,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // The ordinary charge (the online price, no coupon), read ONCE: the figure
+  // the expectation is compared with and the one charged when no coupon is
+  // taken are the same read, so a setting edited between the two cannot make
+  // the guard compare one number and the order open for another. Asked lazily:
+  // an order that takes a coupon never reads the settings, as before.
+  let ordinaryRead: Promise<{
+    chargeEur: number;
+    finalPriceEur: number;
+  }> | null = null;
+  const ordinaryCharge = () =>
+    (ordinaryRead ??= readPaymentSettings().then((settings) =>
+      fullPaymentCharge(listPriceEur, settings),
+    ));
+
   // The booking's coupon, if it carries one. The claim was verified at the top
   // of this route (`holdsClaim`), so the booking is this browser's own and the
   // judge may leave its own use out of its counts. A coupon that no longer
@@ -208,6 +240,15 @@ export async function POST(req: NextRequest) {
     // Who is asking, for the brake on taking a coupon's use (never the
     // address of the booking): the head of `x-forwarded-for`.
     ip: forwardedIp(req.headers.get("x-forwarded-for")),
+    ...(expectation.kind === "cents"
+      ? {
+          expect: {
+            chargeCents: expectation.cents,
+            ordinaryChargeCents: async () =>
+              Math.round((await ordinaryCharge()).chargeEur * 100),
+          },
+        }
+      : {}),
   });
   if (plan.kind === "stop") {
     return NextResponse.json(plan.body, { status: plan.status });
@@ -220,7 +261,7 @@ export async function POST(req: NextRequest) {
         chargeEur: coupon.chargeCents / 100,
         finalPriceEur: coupon.chargeCents / 100,
       }
-    : fullPaymentCharge(listPriceEur, await readPaymentSettings());
+    : await ordinaryCharge();
 
   const appUrl = getAppUrl();
   // A NEW order every time (see `checkout-order.ts`).

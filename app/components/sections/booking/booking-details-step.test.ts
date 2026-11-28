@@ -562,7 +562,7 @@ describe("confirmBooking: the last gate before the payment", () => {
 
 describe("confirmBooking: the coupon", () => {
   const confirm = (
-    coupon?: { code: string; beaten: boolean } | null,
+    coupon?: { code: string; beaten: boolean; chargeCents?: number } | null,
     promotedHere = false,
   ) =>
     confirmBooking({
@@ -572,7 +572,11 @@ describe("confirmBooking: the coupon", () => {
       bookingId: "booking-1",
       promotedHere,
       paymentDescription: "Terapias manuales",
-      ...(coupon === undefined ? {} : { coupon }),
+      ...(coupon === undefined
+        ? {}
+        : {
+            coupon: coupon && { chargeCents: 6300, ...coupon },
+          }),
     });
   const sentKeys = () =>
     Object.keys(calls[0]!.args[1] as Record<string, unknown>).sort();
@@ -630,6 +634,69 @@ describe("confirmBooking: the coupon", () => {
       expect((calls[0]!.args[1] as Record<string, unknown>).couponCode).toBe(
         "BIENVENIDA10",
       );
+    });
+
+    /** The keys of the body the checkout was asked with. */
+    const checkoutKeys = () =>
+      Object.keys(
+        JSON.parse(
+          (calls.find((c) => c.name === "fetch")!.args[1] as { body: string })
+            .body,
+        ) as Record<string, unknown>,
+      ).sort();
+    const checkoutBody = () =>
+      JSON.parse(
+        (calls.find((c) => c.name === "fetch")!.args[1] as { body: string })
+          .body,
+      ) as Record<string, unknown>;
+    /** What an ordinary booking asks the checkout with: no price, no coupon, no expectation. */
+    const ORDINARY_CHECKOUT = [
+      "bookingId",
+      "description",
+      "email",
+      "name",
+      "phone",
+    ];
+
+    test("an ordinary request to the checkout sends exactly the keys it always has: no expectation, not even an empty one", async () => {
+      for (const coupon of [undefined, null]) {
+        for (const promotedHere of [false, true]) {
+          calls = [];
+          await confirm(coupon, promotedHere);
+          expect(checkoutKeys()).toEqual(ORDINARY_CHECKOUT);
+        }
+      }
+    });
+
+    test("with a coupon in play the checkout is told the total on screen, and nothing else is added", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: true,
+      };
+      await confirm({ code: "BIENVENIDA10", beaten: false, chargeCents: 6300 });
+      expect(checkoutKeys()).toEqual(
+        [...ORDINARY_CHECKOUT, "expectedChargeCents"].sort(),
+      );
+      expect(checkoutBody().expectedChargeCents).toBe(6300);
+    });
+
+    test("a coupon the online discount beat is in play too: the checkout is told the online total", async () => {
+      promotion = {
+        kind: "promoted",
+        bookingId: "booking-1",
+        couponApplied: false,
+      };
+      await confirm({ code: "BIENVENIDA10", beaten: true, chargeCents: 6650 });
+      expect(checkoutBody().expectedChargeCents).toBe(6650);
+    });
+
+    test("the booking that already waits for its payment says it too when a coupon is on screen", async () => {
+      await confirm(
+        { code: "BIENVENIDA10", beaten: false, chargeCents: 6300 },
+        true,
+      );
+      expect(checkoutBody().expectedChargeCents).toBe(6300);
     });
 
     test("when she holds the booking already waiting for its payment, the server is not asked to confirm it and the coupon is not sent again", async () => {
@@ -809,7 +876,7 @@ describe("confirmBooking: the coupon", () => {
       ).toMatchObject({ reason: "could_not_check" });
     });
 
-    test("`changed`: the booking changed under the request, so she is shown the price again", async () => {
+    test("`changed`: the booking changed under the request, or the price is not the one she was shown, so she is shown the price again", async () => {
       checkoutAnswers(409, { error: "Booking changed", code: "changed" });
       expect(await confirm(null, true)).toEqual({
         kind: "priceChanged",

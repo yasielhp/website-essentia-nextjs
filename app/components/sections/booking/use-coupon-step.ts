@@ -15,6 +15,7 @@ import {
   couponView,
   inputsKey,
   persistOf,
+  userEvent,
   type CouponInputs,
   type CouponView,
 } from "@/lib/coupons/step-state";
@@ -38,6 +39,13 @@ import type { PublicCouponReason } from "@/lib/coupons/types";
  *    server has confirmed the code, dropped when it was removed or cannot work.
  *  - A coupon link (`urlCode`) is written to the browser's copy at once, so
  *    the step asks about it like a code typed.
+ *
+ * KNOWN, AND A PRODUCT DECISION (not fixed here): a visitor who abandons at the
+ * bank and starts a NEW booking within ~30 minutes is refused a
+ * one-use-per-client coupon (`client_limit`, said to her as "not valid")
+ * because her pending booking holds the use. The form does not resume the
+ * booking from the bank's cancel URL (`?payment=cancel&bookingId=`) nor
+ * supersede the earlier one.
  */
 
 type Options = {
@@ -50,6 +58,16 @@ type Options = {
   bookingId: string | null;
   /** The booking already waits for its payment: changing the coupon changes the booking. */
   bookingPending: boolean;
+  /**
+   * The confirmation is in flight. The coupon cannot be changed while it is
+   * (the controls are off, and what is asked of the hook is ignored), and the
+   * step does not re-ask about what the confirmation itself is changing: the
+   * answer of the confirmation says what the booking carries, and the hook is
+   * told it (`refuse`, `recheck`). Otherwise a code typed in that time could be
+   * the one that a "price changed" answer then acts on, a code the booking
+   * never got.
+   */
+  frozen: boolean;
   /** The code of `?cupon=`, when the page was opened from a coupon link. */
   urlCode: string | null;
   /** A change to the booking was refused because it is no longer hers to change. */
@@ -77,6 +95,7 @@ export function useCouponStep({
   email,
   bookingId,
   bookingPending,
+  frozen,
   urlCode,
   onBookingNotOpen,
 }: Options): CouponStep {
@@ -86,7 +105,7 @@ export function useCouponStep({
   );
   const key = active ? inputsKey(inputs) : null;
   const [state, dispatch] = useReducer(couponReducer, INITIAL_COUPON_STATE);
-  const view = couponView(state, key);
+  const view = couponView(state, key, frozen);
 
   // A coupon link keeps its code for the step to find. The browser's copy is
   // the way it travels, but a browser that will not keep one (a private
@@ -100,15 +119,19 @@ export function useCouponStep({
     writeAppliedCode(urlCode);
   }, [urlCode]);
 
-  // The step came on screen, left it, or what it is about changed.
+  // The step came on screen, left it, or what it is about changed. Not while
+  // the confirmation is in flight (see `frozen`): it is picked up the moment
+  // that ends, and is no change at all if the confirmation's own answer
+  // already moved the step to these inputs.
   useEffect(() => {
+    if (frozen) return;
     let stored: string | null = null;
     if (key) {
       stored = readAppliedCode() ?? linked.current;
       linked.current = null;
     }
-    dispatch({ type: "SYNC", key, stored });
-  }, [key]);
+    dispatch({ type: "SYNC", key, stored, bookingPending });
+  }, [key, frozen, bookingPending]);
 
   const notOpen = useRef(onBookingNotOpen);
   useEffect(() => {
@@ -141,10 +164,17 @@ export function useCouponStep({
 
   // Plain functions: the React Compiler memoizes them, and a hand-written
   // `useCallback` here only fights its inference.
-  const apply = (text: string) =>
-    dispatch({ type: "APPLY", text, bookingPending });
-  const remove = () => dispatch({ type: "REMOVE", bookingPending });
-  const dismiss = () => dispatch({ type: "DISMISS" });
+  // What she does goes through `userEvent`: nothing is taken while the
+  // confirmation is in flight.
+  const send = (event: Parameters<typeof userEvent>[1]) => {
+    const taken = userEvent(frozen, event);
+    if (taken) dispatch(taken);
+  };
+  const apply = (text: string) => send({ type: "APPLY", text, bookingPending });
+  const remove = () => send({ type: "REMOVE", bookingPending });
+  const dismiss = () => send({ type: "DISMISS" });
+  // What the confirmation says is not a user action: it is let through
+  // whatever `frozen` says (it is what ends the freeze).
   const refuse: CouponStep["refuse"] = (
     reason,
     { nothingCharged, bookingId: madeId },
@@ -155,10 +185,13 @@ export function useCouponStep({
       nothingCharged,
       key: inputsKey({ ...inputs, bookingId: madeId ?? inputs.bookingId }),
     });
+  // Only ever after a booking was made, so it is a booking that waits for its
+  // payment: the code is put on it again before the figures are shown.
   const recheck: CouponStep["recheck"] = ({ bookingId: madeId }) =>
     dispatch({
       type: "RECHECK",
       key: inputsKey({ ...inputs, bookingId: madeId ?? inputs.bookingId }),
+      bookingPending: true,
     });
 
   return { view, apply, remove, dismiss, refuse, recheck };

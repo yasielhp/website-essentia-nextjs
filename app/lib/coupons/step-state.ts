@@ -133,7 +133,20 @@ export type CouponEvent =
    * new `inputsKey` (null: not on screen, or nothing can be asked). `stored` is
    * the code the browser keeps, used only when she holds none.
    */
-  | { type: "SYNC"; key: string | null; stored: string | null }
+  | {
+      type: "SYNC";
+      key: string | null;
+      stored: string | null;
+      /**
+       * The booking already waits for its payment. A preview cannot say whether
+       * the BOOKING carries the coupon, and the button to the bank skips the
+       * last step (which compares what the booking carries with what was
+       * shown), so a code held for a pending booking is put on it first
+       * (`setBookingCoupon`, a compare-and-set that says the same thing twice)
+       * and only then shown.
+       */
+      bookingPending: boolean;
+    }
   /** She pressed Apply (or Enter) on `text`. `bookingPending`: the booking already waits for its payment. */
   | { type: "APPLY"; text: string; bookingPending: boolean }
   /** She pressed Remove. */
@@ -154,7 +167,21 @@ export type CouponEvent =
       key: string | null;
     }
   /** The price may have changed under her: ask again for the code she holds. */
-  | { type: "RECHECK"; key: string | null };
+  | { type: "RECHECK"; key: string | null; bookingPending: boolean };
+
+/**
+ * What she does to the coupon (apply, remove, close the field), or null when
+ * it is not taken: while the confirmation is in flight the coupon is not hers
+ * to change. The confirmation's own answer (`REFUSED`, `RECHECK`) acts on the
+ * code the booking was confirmed with; a code typed in that time would be one
+ * the booking never got, and the answer would act on it.
+ */
+export function userEvent(
+  frozen: boolean,
+  event: Extract<CouponEvent, { type: "APPLY" | "REMOVE" | "DISMISS" }>,
+): CouponEvent | null {
+  return frozen ? null : event;
+}
 
 /** No code, nothing said. */
 const CLEARED = {
@@ -193,7 +220,9 @@ export function couponReducer(
         ...next,
         code,
         phase: "checking",
-        task: "preview",
+        // On a booking that waits for its payment the figures are only shown
+        // once the booking is known to carry the code.
+        task: event.bookingPending ? "apply_then_preview" : "preview",
         rejected: null,
         dropStored: false,
       };
@@ -313,7 +342,7 @@ export function couponReducer(
       return {
         ...state,
         phase: "checking",
-        task: "preview",
+        task: event.bookingPending ? "apply_then_preview" : "preview",
         preview: null,
         notice: null,
         nothingCharged: false,
@@ -332,10 +361,21 @@ export type CouponView = {
   code: string | null;
   /** The button to the bank is off. */
   busy: boolean;
+  /**
+   * The confirmation is in flight: the coupon cannot be changed (the field and
+   * its buttons are off), so nothing can hold a code the booking never got.
+   */
+  frozen: boolean;
   /** The code the last step is sent: only one whose answer is on screen. */
   codeToSend: string | null;
   /** The held code's answer is "the online discount is as good or better". */
   beaten: boolean;
+  /**
+   * What the page shows as the total, in cents, while a code's answer is on
+   * screen: the figure the checkout is told to expect. Null with no coupon in
+   * play (an ordinary request carries no expectation).
+   */
+  chargeCents: number | null;
   /** The figures to draw instead of the normal price; null: the normal price. */
   preview: PreviewCouponOk | null;
   notice: CouponNoticeKey | null;
@@ -353,14 +393,21 @@ export type CouponView = {
 export function couponView(
   state: CouponStepState,
   currentKey: string | null,
+  frozen = false,
 ): CouponView {
   const base = {
     notice: state.notice,
     nothingCharged: state.nothingCharged,
     rejected: state.rejected,
+    frozen,
   };
   const behind = state.contextKey !== currentKey;
-  if (behind || state.phase === "checking") {
+  // A question in flight, or a code held that has not been asked about for
+  // THESE inputs yet (the render before the effect that syncs them): the button
+  // waits. With NO code held there is nothing to wait for (what is shown is
+  // the normal price, and no code is sent), so the step does not flash a
+  // disabled button on every arrival.
+  if (state.phase === "checking" || (behind && state.code !== null)) {
     return {
       ...base,
       line: state.code ? "checking" : "prompt",
@@ -368,6 +415,21 @@ export function couponView(
       busy: true,
       codeToSend: null,
       beaten: false,
+      chargeCents: null,
+      preview: null,
+      notice: null,
+      nothingCharged: false,
+    };
+  }
+  if (behind) {
+    return {
+      ...base,
+      line: "prompt",
+      code: null,
+      busy: false,
+      codeToSend: null,
+      beaten: false,
+      chargeCents: null,
       preview: null,
       notice: null,
       nothingCharged: false,
@@ -381,6 +443,7 @@ export function couponView(
       busy: false,
       codeToSend: state.code,
       beaten: state.phase === "beaten",
+      chargeCents: state.preview?.chargeCents ?? null,
       preview: state.preview,
     };
   }
@@ -391,6 +454,7 @@ export function couponView(
     busy: false,
     codeToSend: null,
     beaten: false,
+    chargeCents: null,
     preview: null,
   };
 }

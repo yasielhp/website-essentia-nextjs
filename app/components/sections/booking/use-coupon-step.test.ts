@@ -21,10 +21,12 @@ describe("when the step asks", () => {
     expect(CONTENT).toMatch(/active: currentStepId === "confirm"/);
   });
 
-  test("it syncs on the key and nothing else, reading the browser's code only when the step is on screen", () => {
+  test("it syncs on the key (and the freeze and the booking's state, which change nothing by themselves), reading the browser's code only when the step is on screen", () => {
     expect(HOOK).toMatch(/if \(key\) \{\s*stored = readAppliedCode\(\)/);
-    expect(HOOK).toMatch(/dispatch\(\{ type: "SYNC", key, stored \}\)/);
-    expect(HOOK).toMatch(/\}, \[key\]\);/);
+    expect(HOOK).toMatch(
+      /dispatch\(\{ type: "SYNC", key, stored, bookingPending \}\)/,
+    );
+    expect(HOOK).toMatch(/\}, \[key, frozen, bookingPending\]\);/);
   });
 
   test("the question is started by `launchDue`, with the two real server actions, and there is no cancellation of its own", () => {
@@ -81,5 +83,80 @@ describe("the hook is safe for the browser's side", () => {
     expect(HOOK).toContain('from "@/actions/booking-coupon"');
     expect(HOOK).toContain('from "@/actions/coupon-preview"');
     expect(HOOK).not.toMatch(/\.from\(|\.rpc\(|insforge/);
+  });
+});
+
+describe("while the confirmation is in flight", () => {
+  test("what she does goes through `userEvent`, which drops it: apply, remove and close", () => {
+    expect(HOOK).toMatch(/const taken = userEvent\(frozen, event\);/);
+    for (const event of [
+      'type: "APPLY"',
+      'type: "REMOVE"',
+      'type: "DISMISS"',
+    ]) {
+      expect(HOOK).toContain(`send({ ${event}`);
+    }
+    // No user event is dispatched any other way.
+    expect(
+      HOOK.match(/dispatch\(\{ type: "(APPLY|REMOVE|DISMISS)"/g),
+    ).toBeNull();
+  });
+
+  test("the step is not re-asked about what the confirmation itself is changing: the sync waits", () => {
+    expect(HOOK).toMatch(/if \(frozen\) return;\s*let stored/);
+    expect(HOOK).toMatch(/\}, \[key, frozen, bookingPending\]\);/);
+  });
+
+  test("the confirmation's own answers are let through, and a re-check is always on a booking that waits", () => {
+    expect(HOOK).toMatch(
+      /type: "RECHECK",[\s\S]*?bookingPending: true,\s*\}\)/,
+    );
+    expect(HOOK).toMatch(/type: "SYNC", key, stored, bookingPending/);
+  });
+
+  test("the form freezes the coupon for as long as the confirmation works", () => {
+    expect(CONTENT).toMatch(/frozen: loading/);
+    expect(CONTENT).toMatch(
+      /bookingPending: settled === "promoted" && !!bookingId/,
+    );
+  });
+});
+
+describe("the coupon is spent once the booking is paid", () => {
+  const CONFIRMATION = readFileSync(
+    join(
+      import.meta.dir,
+      "..",
+      "..",
+      "..",
+      "(site)",
+      "[locale]",
+      "(page)",
+      "booking",
+      "confirmation",
+      "confirmation-content.tsx",
+    ),
+    "utf8",
+  );
+
+  test("the confirmation page forgets the code, on arrival, in an effect, whichever way it was reached", () => {
+    expect(CONFIRMATION).toContain(
+      'import { clearAppliedCode } from "@/lib/coupons/applied-code"',
+    );
+    expect(CONFIRMATION).toMatch(
+      /useEffect\(\(\) => \{\s*clearAppliedCode\(\);\s*\}, \[\]\);/,
+    );
+    // Before the `already` branch reads anything: both ways mean paid.
+    expect(CONFIRMATION.indexOf("clearAppliedCode();")).toBeGreaterThan(
+      CONFIRMATION.indexOf('searchParams.get("already")'),
+    );
+  });
+});
+
+describe("the one thing this does not do, said where it is read", () => {
+  test("a visitor who abandons at the bank and starts a new booking is refused a one-use coupon: documented here, not fixed", () => {
+    expect(HOOK).toMatch(/KNOWN, AND A PRODUCT DECISION/);
+    expect(HOOK).toMatch(/client_limit/);
+    expect(HOOK).toMatch(/~30 minutes/);
   });
 });

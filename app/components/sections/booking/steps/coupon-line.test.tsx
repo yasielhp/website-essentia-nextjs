@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "../../../../../messages/en/booking.json";
@@ -24,6 +26,8 @@ const VIEW: CouponView = {
   busy: false,
   codeToSend: null,
   beaten: false,
+  chargeCents: null,
+  frozen: false,
   preview: null,
   notice: null,
   nothingCharged: false,
@@ -246,5 +250,80 @@ describe("the field while a check runs", () => {
     const buttons = [...checking.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     expect(buttons).toHaveLength(2);
     for (const button of buttons) expect(button).toContain("disabled");
+  });
+});
+
+describe("while the confirmation is in flight the coupon cannot be changed", () => {
+  const frozen = (view: Partial<CouponView>) => line({ frozen: true, ...view });
+
+  test("the prompt is off", () => {
+    const html = frozen({});
+    expect(html).toMatch(
+      /<button[^>]*disabled[^>]*>¿Tienes un cupón\?<\/button>/,
+    );
+  });
+
+  test("Quitar is off", () => {
+    const html = frozen({
+      line: "applied",
+      code: "BIENVENIDA10",
+      codeToSend: "BIENVENIDA10",
+    });
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Quitar cupón BIENVENIDA10"[^>]*disabled|<button[^>]*disabled[^>]*aria-label="Quitar cupón BIENVENIDA10"/,
+    );
+  });
+
+  test("the field only reads, and Apply and Cancelar are off", () => {
+    const html = render(
+      <CouponField
+        view={{
+          ...VIEW,
+          line: "error",
+          code: "NOPE12",
+          rejected: "NOPE12",
+          notice: "invalid",
+          frozen: true,
+        }}
+        autoFocus={false}
+        onApply={noop}
+        onClose={noop}
+      />,
+    );
+    expect(/<input[^>]*>/.exec(html)![0]).toContain("readOnly");
+    const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) expect(button).toContain("disabled");
+  });
+
+  test("when it is not in flight, nothing is off", () => {
+    const html = line({});
+    expect(html).not.toContain("disabled");
+  });
+});
+
+describe("focus follows what she did", () => {
+  const SOURCE = readFileSync(join(import.meta.dir, "coupon-line.tsx"), "utf8");
+
+  test("after Apply succeeds the focus goes to Remove, and only then", () => {
+    // Set by her Apply, not by anything else.
+    expect(SOURCE).toMatch(
+      /onApply=\{\(text\) => \{\s*focusRemove\.current = true;/,
+    );
+    expect(SOURCE.match(/focusRemove\.current = true/g)).toHaveLength(1);
+    // Taken once the line is a coupon in force, onto the Remove button.
+    expect(SOURCE).toMatch(
+      /view\.line === "applied" \|\| view\.line === "beaten"\)\s*\{\s*focusRemove\.current = false;\s*removeRef\.current\?\.focus\(\);/,
+    );
+    expect(SOURCE).toMatch(/<button\s+ref=\{removeRef\}/);
+    // And dropped when it did not become a coupon: a later coupon that
+    // arrives on its own never takes the focus.
+    expect(SOURCE).toMatch(
+      /view\.line === "error" \|\| view\.line === "prompt"\)\s*\{[^}]*focusRemove\.current = false/,
+    );
+  });
+
+  test("after Quitar or Cancelar the focus returns to the prompt", () => {
+    expect(SOURCE.match(/focusPrompt\.current = true/g)).toHaveLength(2);
   });
 });

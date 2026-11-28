@@ -1318,3 +1318,324 @@ describe("prices with cents", () => {
     },
   );
 });
+
+/**
+ * The structural guard: the charge is never one she did not see. A form with a
+ * coupon in play says what it showed (`expectedChargeCents`), and the route
+ * opens the order only if the charge it computes is exactly that. A mismatch is
+ * `changed` BEFORE the use is reserved, before any write (not even the coupon
+ * taken off) and before an order exists; a malformed figure is refused, never
+ * read as "no expectation". Without the key, everything above is untouched.
+ */
+describe("the price she was shown (expectedChargeCents)", () => {
+  const EARLIER_USE = use();
+
+  /** Nothing was reserved, written, ordered or recorded. */
+  const nothingHappened = (w: ReturnType<typeof world>) => {
+    expect(w.reserved).toEqual([]);
+    expect(w.released).toEqual([]);
+    expect(w.sequence).toEqual([]);
+    expect(writesOf(w)).toEqual([]);
+    expect(w.tables.booking_events).toEqual([]);
+  };
+
+  describe("a booking with a coupon the judge accepts", () => {
+    test("the figure on screen is the judge's charge: it proceeds exactly as without the key", async () => {
+      const w = world();
+      const { status, sent, orderId } = await checkout({
+        expectedChargeCents: 11700,
+      });
+      expect(status).toBe(200);
+      expect(sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+      expect(row(w)).toMatchObject({
+        price_eur: 117,
+        stripe_session_id: orderId,
+        coupon_id: COUPON_A,
+      });
+      expect(w.reserved).toHaveLength(1);
+      expect(w.tables.booking_events).toHaveLength(1);
+    });
+
+    test("any other figure is `changed` before the use is reserved: nothing reserved, written, ordered or recorded", async () => {
+      // She saw the ordinary price, or a stale coupon price, or a wrong one.
+      for (const shown of [13000, 11800, 11699, 1]) {
+        const w = world();
+        const answer = await checkout({ expectedChargeCents: shown });
+        expect({
+          status: answer.status,
+          code: answer.code,
+          sent: answer.sent,
+        }).toEqual({ status: 409, code: "changed", sent: null });
+        nothingHappened(w);
+        // The order open at the bank, the price and the use are as they were.
+        expect(row(w)).toMatchObject({
+          stripe_session_id: ORDER_BEFORE,
+          price_eur: 117,
+          coupon_id: COUPON_A,
+        });
+        expect(w.tables.coupon_redemptions).toEqual([]);
+      }
+    });
+
+    test("it says the price changed, in the shape the form reads", async () => {
+      world();
+      const res = await POST(
+        new NextRequest(
+          "https://app.example.test/api/checkout/booking-session",
+          {
+            method: "POST",
+            headers: claimed(),
+            body: JSON.stringify({ bookingId: ID, expectedChargeCents: 1 }),
+          },
+        ),
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: "Price changed",
+        code: "changed",
+      });
+    });
+
+    test("a mismatch spends none of her attempts at taking a use", async () => {
+      // The brake is counted only when a use is about to be taken; a screen that
+      // asks again must not use it up. Thirty-one mismatches from one caller
+      // leave the next honest one through.
+      const headers = { ...claimed(), "x-forwarded-for": "203.0.113.77" };
+      for (let i = 0; i < 31; i++) {
+        world();
+        const { status } = await checkout({ expectedChargeCents: 1 }, headers);
+        expect(status).toBe(409);
+      }
+      world();
+      const ok = await checkout({ expectedChargeCents: 11700 }, headers);
+      expect(ok.status).toBe(200);
+    });
+  });
+
+  describe("a booking whose coupon the online discount beats", () => {
+    // The coupon's earlier use, as a fresh row for each world (the fake
+    // database changes the rows it is given).
+    const earlierUse = () => ({ ...EARLIER_USE });
+    const beaten = () =>
+      world({
+        tables: {
+          app_settings: [
+            {
+              key: "payments",
+              value: { depositPercent: 50, fullPaymentDiscountPercent: 30 },
+            },
+          ],
+          coupon_redemptions: [earlierUse()],
+        },
+      });
+
+    test("the online price is what she was shown: the coupon is taken off and the order opens", async () => {
+      const w = beaten();
+      const { status, sent } = await checkout({ expectedChargeCents: 9100 });
+      expect(status).toBe(200);
+      expect(sent?.DS_MERCHANT_AMOUNT).toBe("9100");
+      expect(row(w)).toMatchObject({ price_eur: 91, coupon_id: null });
+      expect(w.reserved).toEqual([]);
+    });
+
+    test("anything else (the coupon price she once saw) is `changed` BEFORE the coupon is taken off: the booking is untouched", async () => {
+      for (const shown of [11700, 13000]) {
+        const w = beaten();
+        const { status, code, sent } = await checkout({
+          expectedChargeCents: shown,
+        });
+        expect({ status, code, sent }).toEqual({
+          status: 409,
+          code: "changed",
+          sent: null,
+        });
+        // Not detached, not repriced, not released, no order, no history.
+        expect(row(w)).toMatchObject({
+          coupon_id: COUPON_A,
+          price_eur: 117,
+          stripe_session_id: ORDER_BEFORE,
+        });
+        expect(w.tables.coupon_redemptions).toEqual([EARLIER_USE]);
+        nothingHappened(w);
+      }
+    });
+  });
+
+  describe("a booking with no coupon (the ordinary, online-only price)", () => {
+    const bare = (extra: Partial<Tables> = {}) =>
+      world({
+        tables: {
+          bookings: [couponBooking({ coupon_id: null, price_eur: 130 })],
+          ...extra,
+        },
+      });
+
+    test("the ordinary price is what she was shown: it proceeds", async () => {
+      const w = bare();
+      const { status, sent } = await checkout({ expectedChargeCents: 13000 });
+      expect(status).toBe(200);
+      expect(sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+      expect(row(w)).toMatchObject({ price_eur: 130, coupon_id: null });
+    });
+
+    test("she was shown a coupon's price but the booking carries none (the judge failed for a moment and took it off): `changed`, nothing opened or written", async () => {
+      const w = bare();
+      const { status, code, sent } = await checkout({
+        expectedChargeCents: 11700,
+      });
+      expect({ status, code, sent }).toEqual({
+        status: 409,
+        code: "changed",
+        sent: null,
+      });
+      expect(row(w)).toMatchObject({
+        price_eur: 130,
+        stripe_session_id: ORDER_BEFORE,
+      });
+      nothingHappened(w);
+    });
+
+    test("the online discount of the settings is part of the ordinary price, and the settings are read once for the comparison AND the charge", async () => {
+      const w = bare({
+        app_settings: [
+          {
+            key: "payments",
+            value: { depositPercent: 50, fullPaymentDiscountPercent: 10 },
+          },
+        ],
+      });
+      const { status, sent } = await checkout({ expectedChargeCents: 11700 });
+      expect(status).toBe(200);
+      expect(sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+      expect(w.log.filter((q) => q.table === "app_settings")).toHaveLength(1);
+
+      const stale = bare({
+        app_settings: [
+          {
+            key: "payments",
+            value: { depositPercent: 50, fullPaymentDiscountPercent: 10 },
+          },
+        ],
+      });
+      // She was shown the price before the discount was switched on.
+      const changed = await checkout({ expectedChargeCents: 13000 });
+      expect(changed.status).toBe(409);
+      expect(changed.code).toBe("changed");
+      expect(writesOf(stale)).toEqual([]);
+    });
+  });
+
+  describe("on a database without the coupons' column (deployed before the migration)", () => {
+    test("the online-only price is compared too: a match proceeds, a mismatch opens nothing", async () => {
+      storedSettings = { depositPercent: 50, fullPaymentDiscountPercent: 10 };
+      const ok = await checkout({ expectedChargeCents: 11700 });
+      expect(ok.status).toBe(200);
+      expect(ok.sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+      bookingUpdates = [];
+      inserts = [];
+      const no = await checkout({ expectedChargeCents: 13000 });
+      expect({ status: no.status, code: no.code, sent: no.sent }).toEqual({
+        status: 409,
+        code: "changed",
+        sent: null,
+      });
+      expect(bookingUpdates).toEqual([]);
+      expect(inserts).toEqual([]);
+    });
+  });
+
+  describe("a malformed expectation is refused, never read as no expectation", () => {
+    test.each([
+      ["zero", 0],
+      ["negative", -11700],
+      ["a fraction", 11700.5],
+      ["text", "11700"],
+      ["null", null],
+      ["a boolean", true],
+      ["a list", [11700]],
+      ["an object", { cents: 11700 }],
+      ["a number too big to be exact", 2 ** 60],
+    ])(
+      "%s: 400 invalid_request, and nothing is read or written",
+      async (_, value) => {
+        const w = world();
+        const { status, code } = await checkout({ expectedChargeCents: value });
+        expect({ status, code }).toEqual({
+          status: 400,
+          code: "invalid_request",
+        });
+        // Not a query of any table: it is refused before the booking is read.
+        expect(w.log).toEqual([]);
+        nothingHappened(w);
+      },
+    );
+
+    test("on a database without the column too", async () => {
+      const { status, code } = await checkout({ expectedChargeCents: "x" });
+      expect({ status, code }).toEqual({
+        status: 400,
+        code: "invalid_request",
+      });
+      expect(bookingUpdates).toEqual([]);
+      expect(legacyChains).toEqual([]);
+    });
+  });
+
+  describe("without the key, the route is what it was", () => {
+    test("a coupon booking, a bare one and the legacy database all open with no comparison and no extra read of the settings", async () => {
+      const coupon = world();
+      expect((await checkout({})).sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+      // The settings were read by the judge only.
+      expect(coupon.log.filter((q) => q.table === "app_settings")).toHaveLength(
+        1,
+      );
+
+      const bare = world({
+        tables: {
+          bookings: [couponBooking({ coupon_id: null, price_eur: 130 })],
+        },
+      });
+      expect((await checkout({})).sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+      expect(bare.log.filter((q) => q.table === "app_settings")).toHaveLength(
+        1,
+      );
+
+      withCouponsDb = null;
+      expect((await checkout({})).sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    });
+
+    test("the key is never read as a price: a figure that matches changes nothing about what is charged", async () => {
+      // The route charges what IT computes; the expectation only gates.
+      const w = world();
+      const { sent } = await checkout({ expectedChargeCents: 11700 });
+      expect(sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+      expect(row(w)).toMatchObject({ price_eur: 117 });
+    });
+  });
+});
+
+describe("the online price the preview shows is the one the route charges", () => {
+  // The guard compares a figure the preview made (`bestCharge`) with one the
+  // route makes (`fullPaymentCharge`). If they ever rounded differently, a
+  // coupon beaten by the online discount could never be paid: `changed` every
+  // time. They are held together here.
+  test("for every price in a grid and every discount the settings allow, the two make the same cents", async () => {
+    const { bestCharge } = await import("@/lib/coupons/rules");
+    const { fullPaymentCharge } = await import("@/lib/payments/amounts");
+    for (const eur of [19.99, 25, 49.5, 70.1, 81, 99.99, 130, 165]) {
+      for (let percent = 0; percent <= 50; percent++) {
+        const listCents = Math.round(eur * 100);
+        const online = bestCharge({
+          listCents,
+          onlineDiscountPercent: percent,
+          coupon: null,
+        }).chargeCents;
+        const route = Math.round(
+          fullPaymentCharge(eur, { fullPaymentDiscountPercent: percent })
+            .chargeEur * 100,
+        );
+        expect(online).toBe(route);
+      }
+    }
+  });
+});

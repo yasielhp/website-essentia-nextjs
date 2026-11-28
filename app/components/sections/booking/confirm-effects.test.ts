@@ -210,8 +210,9 @@ describe("the form applies them in the right order", () => {
 
   test("the coupon sent is the one whose answer is on screen, never the typed text", () => {
     expect(BODY).toContain("coupon.view.codeToSend");
+    // With the total on screen: the checkout is told to expect exactly that.
     expect(BODY).toMatch(
-      /coupon\.view\.codeToSend\s*\?\s*\{ code: coupon\.view\.codeToSend, beaten: coupon\.view\.beaten \}\s*:\s*null/,
+      /coupon\.view\.codeToSend && coupon\.view\.chargeCents !== null\s*\?\s*\{\s*code: coupon\.view\.codeToSend,\s*beaten: coupon\.view\.beaten,\s*chargeCents: coupon\.view\.chargeCents,\s*\}\s*:\s*null/,
     );
   });
 

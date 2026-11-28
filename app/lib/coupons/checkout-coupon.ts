@@ -106,6 +106,20 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * a guarantee, like every other one here. No address (local development, an
  * unreadable header) means no limit, as everywhere else.
  *
+ * THE PRICE SHE WAS SHOWN. A form that has a coupon in play (applied, or
+ * beaten by the online discount) tells the route the total it shows
+ * (`expectedChargeCents`, whole cents). The route compares it with the charge it
+ * is about to open an order for, and when they differ answers `changed` BEFORE
+ * anything else happens: no use is reserved, nothing is written (not even the
+ * coupon taken off), no order is opened. It is the structural guard of "never
+ * charge an amount she did not see": whatever made the screen and the booking
+ * drift apart (the judge failing for a moment, a coupon changed in another tab,
+ * the online discount edited) ends in a screen that asks again, not in a
+ * payment. Absent means no check, which is what every request without a coupon
+ * has always been; a value that is not a positive whole number is refused
+ * (`parseExpectedCharge`, 400), because a malformed expectation must not
+ * silently turn the guard off.
+ *
  * Everything fails closed and nothing throws: whatever cannot be read or does
  * not add up is "no payment opened", which costs the client a retry, never the
  * centre a wrong price.
@@ -115,7 +129,9 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *    longer works, it has been taken off, nothing is charged; she sees the
  *    normal price and presses Pay again if she wants to;
  *  - 409 `changed`: the booking moved while the order was being opened (an
- *    apply, a swap or a removal in another tab): reload the step;
+ *    apply, a swap or a removal in another tab), or the price the order would
+ *    be opened for is not the one the form says it showed (`expectedChargeCents`,
+ *    below): reload the step;
  *  - 409 `not_open`: the booking is not waiting for a payment (the database
  *    refused to reserve);
  *  - 409 `already_paid`: money is held; the form shows the booking as paid;
@@ -180,6 +196,18 @@ export type CheckoutCouponInput = {
   ip?: string | null;
   /** The web price, else the centre's, as the table holds it: the route's own expression. */
   priceEur: unknown;
+  /**
+   * What the form says it showed, to compare with the charge the order would
+   * open for (see "THE PRICE SHE WAS SHOWN"). Absent: no check. The ordinary
+   * charge is a function because it is a read of the settings, asked only when
+   * a comparison needs it (a request with no expectation, or one whose coupon
+   * is taken, never reads it here), and it is the SAME figure the route then
+   * charges: the route hands over one memoized read.
+   */
+  expect?: {
+    chargeCents: number;
+    ordinaryChargeCents: () => Promise<number>;
+  };
 };
 
 /**
@@ -245,6 +273,40 @@ const alreadyPaid = (): CheckoutStop =>
 
 const changed = (): CheckoutStop =>
   stop(409, { error: "Booking changed", code: CHANGED });
+
+/** The price the order would open for is not the one the form showed. */
+const priceChanged = (): CheckoutStop =>
+  stop(409, { error: "Price changed", code: CHANGED });
+
+/** The answer's code for a request the route cannot read. */
+export const INVALID_REQUEST = "invalid_request";
+
+/**
+ * What the request says it was shown. Three answers, never a guess:
+ *  - absent (the key is not there): no check, as every request without a
+ *    coupon has always been;
+ *  - a positive whole number of cents: the check;
+ *  - anything else (a string, a fraction, zero, negative, `null`, a number
+ *    too big to be exact): invalid. The route refuses it (400) rather than
+ *    reading it as absent, so a broken form cannot lose the guard in silence.
+ */
+export type ExpectedCharge =
+  { kind: "absent" } | { kind: "cents"; cents: number } | { kind: "invalid" };
+
+export function parseExpectedCharge(value: unknown): ExpectedCharge {
+  if (value === undefined) return { kind: "absent" };
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return { kind: "cents", cents: value };
+  }
+  return { kind: "invalid" };
+}
+
+/** The 400 of a malformed expectation. */
+export const invalidExpectation = (): CheckoutStop =>
+  stop(400, {
+    error: "expectedChargeCents must be a positive whole number of cents",
+    code: INVALID_REQUEST,
+  });
 
 /**
  * Whether a database error says `bookings.coupon_id` is not there (the
@@ -476,6 +538,17 @@ async function reserve(
   return dead(db, bookingId, coupon.couponId, reasonOfReserve(data));
 }
 
+/**
+ * Whether the ORDINARY charge (the online price, no coupon) is what the form
+ * says it showed. True with no expectation. Asked before anything is written.
+ */
+async function ordinaryAsShown(input: CheckoutCouponInput): Promise<boolean> {
+  if (!input.expect) return true;
+  return (
+    (await input.expect.ordinaryChargeCents()) === input.expect.chargeCents
+  );
+}
+
 async function resolve(
   input: CheckoutCouponInput,
   deps: CheckoutCouponDeps,
@@ -486,11 +559,16 @@ async function resolve(
   // The migration is not applied: nothing about coupons exists, and the
   // checkout is exactly what it was before them.
   if (read.kind === "absent") {
+    if (!(await ordinaryAsShown(input))) return priceChanged();
     return { kind: "go", guard: { kind: "none" }, coupon: null };
   }
   if (read.kind === "failed") return tryAgain();
   if (read.kind === "gone") return changed();
   if (read.couponId === null) {
+    // No coupon on the booking. If the form showed a coupon's price, the
+    // booking lost it (the judge failing for a moment took it off, another
+    // tab): the ordinary price is not what she saw.
+    if (!(await ordinaryAsShown(input))) return priceChanged();
     return { kind: "go", guard: { kind: "no_coupon" }, coupon: null };
   }
 
@@ -528,6 +606,9 @@ async function resolve(
     // Valid, but the online discount is the lower price, which is what the
     // payment step showed. The booking carries no coupon from here on: the
     // ordinary price, and the route frees the use once it has rewritten it.
+    // If the form showed something else, nothing is touched: the coupon stays
+    // on the booking and she is shown the price again.
+    if (!(await ordinaryAsShown(input))) return priceChanged();
     const detached = await detach(db, bookingId, couponId);
     if (detached === "failed") return tryAgain();
     if (detached === "moved") return lostWrite(db, bookingId);
@@ -545,6 +626,13 @@ async function resolve(
   if (coupon.couponId !== couponId || !amountsAddUp(coupon)) {
     console.error("[checkoutCoupon] the coupon's amounts do not add up");
     return tryAgain();
+  }
+
+  // The charge the judge made is what she was shown, or nothing is reserved:
+  // not the use, not the price, not an order. Before the brake too, so a
+  // screen that asks again spends none of her attempts.
+  if (input.expect && coupon.chargeCents !== input.expect.chargeCents) {
+    return priceChanged();
   }
 
   // The brake of the one thing that takes a lock: per caller, only here (an

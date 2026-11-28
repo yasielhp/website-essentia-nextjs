@@ -314,10 +314,14 @@ export async function confirmBooking({
    * The coupon the payment step shows, only when its answer is on screen:
    * `beaten` is the online discount being the lower price (the coupon is sent
    * all the same: the server judges it again and says whether it applied).
+   * `chargeCents` is the total on the page, and the checkout is told to expect
+   * exactly that (`expectedChargeCents`): if the price is not that by the time
+   * the order is about to open, it answers `changed` and nothing is charged.
    * Null when she holds none, it failed or she removed it: the confirmation
-   * then carries no coupon key at all.
+   * then carries no coupon key at all, and neither does the checkout request
+   * (an ordinary booking sends exactly what it always has).
    */
-  coupon?: { code: string; beaten: boolean } | null;
+  coupon?: { code: string; beaten: boolean; chargeCents: number } | null;
   /**
    * Told the id of the booking the server just made of her draft (or wrote
    * afresh, when the draft was gone), BEFORE anything is opened on it. The
@@ -424,6 +428,9 @@ export async function confirmBooking({
       date: dateStr ?? undefined,
       time: timeStr ?? undefined,
       phone: details.phone || undefined,
+      // The figure she was shown, only when a coupon is in play: the server
+      // opens the order only if the charge it computes is exactly this.
+      ...(coupon ? { expectedChargeCents: coupon.chargeCents } : {}),
     }),
   });
 

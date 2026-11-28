@@ -282,6 +282,17 @@ describe("the public form, end to end, with the browser writing no booking", () 
     // booking's own, read by the checkout.
     expect(checkout.args[1]).toMatchObject({ bookingId: fakeId(1) });
     expect(checkout.args[1]).not.toHaveProperty("tierId");
+    // An ordinary booking asks the checkout with exactly the keys it always
+    // has: no coupon, and no expectation of a price.
+    expect(Object.keys(checkout.args[1] as object).sort()).toEqual([
+      "bookingId",
+      "date",
+      "description",
+      "email",
+      "name",
+      "phone",
+      "time",
+    ]);
     // And this browser holds the claim the checkout will ask for.
     expect(String(jar)).toContain(fakeId(1));
     expect(calls.filter((c) => c.name === "history")).toHaveLength(1);
@@ -371,7 +382,7 @@ describe("the coupon, end to end through the real server actions", () => {
       contactId: saved.contactId,
       bookingId: saved.bookingId,
       paymentDescription: "Terapias manuales",
-      coupon: { code: "NOSUCH10", beaten: false },
+      coupon: { code: "NOSUCH10", beaten: false, chargeCents: 6300 },
     });
     expect(result.kind).toBe("couponRefused");
     // Nothing was charged, promoted or told to anybody.

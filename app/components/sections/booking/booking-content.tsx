@@ -266,6 +266,8 @@ function BookingContentInner() {
     email: details.email,
     bookingId,
     bookingPending: settled === "promoted" && !!bookingId,
+    // The confirmation is in flight: the coupon is not to be changed now.
+    frozen: loading,
     urlCode: codeFromSearch(searchParams),
     // The booking is no longer hers to change: stop believing it waits for its
     // payment, so the next press asks the server what it is.
@@ -403,9 +405,14 @@ function BookingContentInner() {
         ),
         // Only a coupon whose answer is on screen: none when she removed it or
         // it failed.
-        coupon: coupon.view.codeToSend
-          ? { code: coupon.view.codeToSend, beaten: coupon.view.beaten }
-          : null,
+        coupon:
+          coupon.view.codeToSend && coupon.view.chargeCents !== null
+            ? {
+                code: coupon.view.codeToSend,
+                beaten: coupon.view.beaten,
+                chargeCents: coupon.view.chargeCents,
+              }
+            : null,
         // A booking written afresh has an id the form has never seen.
         onBookingMade: (madeId) => updateLocal({ bookingId: madeId }),
       });

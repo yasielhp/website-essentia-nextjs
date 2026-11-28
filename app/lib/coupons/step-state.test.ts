@@ -12,6 +12,7 @@ import {
   inputsKey,
   persistOf,
   typedCodeInput,
+  userEvent,
   type CouponEvent,
   type CouponInputs,
   type CouponStepState,
@@ -50,7 +51,7 @@ const refused = (
 /** The step on screen with a code applied, as a user finds it. */
 function appliedState(): CouponStepState {
   const asked = run([
-    { type: "SYNC", key: KEY, stored: null },
+    { type: "SYNC", key: KEY, stored: null, bookingPending: false },
     { type: "APPLY", text: "bienvenida10", bookingPending: false },
   ]);
   return run(
@@ -99,7 +100,9 @@ describe("what the answers are for", () => {
 
 describe("coming to the step", () => {
   test("with nothing held and nothing kept, nothing is asked", () => {
-    const s = run([{ type: "SYNC", key: KEY, stored: null }]);
+    const s = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+    ]);
     expect(s.phase).toBe("idle");
     expect(couponView(s, KEY)).toMatchObject({
       line: "prompt",
@@ -109,7 +112,9 @@ describe("coming to the step", () => {
   });
 
   test("a code kept in the browser (a link, the promotion window) is asked about like a typed one", () => {
-    const s = run([{ type: "SYNC", key: KEY, stored: "BIENVENIDA10" }]);
+    const s = run([
+      { type: "SYNC", key: KEY, stored: "BIENVENIDA10", bookingPending: false },
+    ]);
     expect(s).toMatchObject({
       code: "BIENVENIDA10",
       phase: "checking",
@@ -124,23 +129,40 @@ describe("coming to the step", () => {
 
   test("a code she already holds is not replaced by the kept one", () => {
     const left = run(
-      [{ type: "SYNC", key: null, stored: null }],
+      [{ type: "SYNC", key: null, stored: null, bookingPending: false }],
       appliedState(),
     );
-    const back = run([{ type: "SYNC", key: KEY, stored: "OTHER" }], left);
+    const back = run(
+      [{ type: "SYNC", key: KEY, stored: "OTHER", bookingPending: false }],
+      left,
+    );
     expect(back.code).toBe("BIENVENIDA10");
   });
 
   test("the same key again changes nothing: no second question", () => {
-    const s = run([{ type: "SYNC", key: KEY, stored: "BIENVENIDA10" }]);
-    expect(run([{ type: "SYNC", key: KEY, stored: "BIENVENIDA10" }], s)).toBe(
-      s,
-    );
+    const s = run([
+      { type: "SYNC", key: KEY, stored: "BIENVENIDA10", bookingPending: false },
+    ]);
+    expect(
+      run(
+        [
+          {
+            type: "SYNC",
+            key: KEY,
+            stored: "BIENVENIDA10",
+            bookingPending: false,
+          },
+        ],
+        s,
+      ),
+    ).toBe(s);
   });
 });
 
 describe("pressing Apply", () => {
-  const onStep = run([{ type: "SYNC", key: KEY, stored: null }]);
+  const onStep = run([
+    { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+  ]);
 
   test("a code goes to checking, in capitals, and asks the preview", () => {
     const s = run(
@@ -206,7 +228,7 @@ describe("pressing Apply", () => {
 
 describe("the answer", () => {
   const asked = run([
-    { type: "SYNC", key: KEY, stored: null },
+    { type: "SYNC", key: KEY, stored: null, bookingPending: false },
     { type: "APPLY", text: "bienvenida10", bookingPending: false },
   ]);
 
@@ -284,7 +306,7 @@ describe("the answer", () => {
     // answer for FIRST1 arrives last.
     const first = run(
       [{ type: "APPLY", text: "FIRST1", bookingPending: false }],
-      run([{ type: "SYNC", key: KEY, stored: null }]),
+      run([{ type: "SYNC", key: KEY, stored: null, bookingPending: false }]),
     );
     const second = run(
       [
@@ -307,7 +329,10 @@ describe("the answer", () => {
       ...INPUTS,
       tierId: "22222222-2222-4222-8222-222222222222",
     });
-    const changed = run([{ type: "SYNC", key: other, stored: null }], asked);
+    const changed = run(
+      [{ type: "SYNC", key: other, stored: null, bookingPending: false }],
+      asked,
+    );
     expect(changed.request).toBeGreaterThan(asked.request);
     expect(changed.phase).toBe("checking");
     const late = run(
@@ -335,7 +360,7 @@ describe("the answer", () => {
 describe("the button to the bank", () => {
   test("it is off while a check is in flight and on once the answer is drawn", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
     expect(couponView(asked, KEY).busy).toBe(true);
@@ -346,7 +371,7 @@ describe("the button to the bank", () => {
     expect(couponView(done, KEY).busy).toBe(false);
   });
 
-  test("it is off in the render BEFORE the step has caught up with what it is about, so a code nobody has asked about is never offered", () => {
+  test("it is off in the render BEFORE the step has caught up with what it is about, WHEN a code is held: a code nobody has asked about is never offered", () => {
     const s = appliedState();
     const newKey = inputsKey({ ...INPUTS, email: "bea@example.com" });
     // The inputs changed this render; the effect has not synced them yet.
@@ -355,12 +380,55 @@ describe("the button to the bank", () => {
       codeToSend: null,
       preview: null,
       beaten: false,
+      chargeCents: null,
     });
+  });
+
+  test("with NO code held there is nothing to wait for: no disabled button on arrival, nothing to send, and the price shown is the price charged", () => {
+    // The first render of the step: the state has not synced yet.
+    const view = couponView(INITIAL_COUPON_STATE, KEY);
+    expect(view.busy).toBe(false);
+    expect(view).toMatchObject({
+      line: "prompt",
+      codeToSend: null,
+      preview: null,
+      chargeCents: null,
+    });
+    // Nor after a refusal, when the inputs move on.
+    const refusedState = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+      { type: "APPLY", text: "NOPE12", bookingPending: false },
+    ]);
+    const failed = run(
+      [
+        {
+          type: "RESOLVED",
+          request: refusedState.request,
+          outcome: refused("invalid"),
+        },
+      ],
+      refusedState,
+    );
+    const newKey = inputsKey({ ...INPUTS, email: "bea@example.com" });
+    expect(couponView(failed, newKey)).toMatchObject({
+      busy: false,
+      line: "prompt",
+      codeToSend: null,
+      notice: null,
+    });
+  });
+
+  test("a question in flight still holds the button, held code or not", () => {
+    const asking = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+      { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
+    ]);
+    expect(couponView(asking, KEY).busy).toBe(true);
   });
 
   test("a failed question leaves it on, with no code to send: she may pay the normal price", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
     const failed = run(
@@ -389,7 +457,10 @@ describe("what she is asked about follows what she changes", () => {
       { bookingId: "33333333-3333-4333-8333-333333333333" },
     ]) {
       const key = inputsKey({ ...INPUTS, ...change });
-      const s = run([{ type: "SYNC", key, stored: null }], appliedState());
+      const s = run(
+        [{ type: "SYNC", key, stored: null, bookingPending: false }],
+        appliedState(),
+      );
       expect(s).toMatchObject({
         code: "BIENVENIDA10",
         phase: "checking",
@@ -406,10 +477,13 @@ describe("what she is asked about follows what she changes", () => {
 
   test("leaving the step discards the question in flight, and coming back asks again for the code she holds", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
-    const left = run([{ type: "SYNC", key: null, stored: null }], asked);
+    const left = run(
+      [{ type: "SYNC", key: null, stored: null, bookingPending: false }],
+      asked,
+    );
     expect(left).toMatchObject({ phase: "idle", code: "BIENVENIDA10" });
     // The answer to the question asked before she left is stale.
     expect(
@@ -418,12 +492,17 @@ describe("what she is asked about follows what she changes", () => {
         left,
       ),
     ).toBe(left);
-    const back = run([{ type: "SYNC", key: KEY, stored: null }], left);
+    const back = run(
+      [{ type: "SYNC", key: KEY, stored: null, bookingPending: false }],
+      left,
+    );
     expect(back).toMatchObject({ phase: "checking", code: "BIENVENIDA10" });
   });
 
   test("a code kept in the browser after a refusal that depends on the treatment is tried again when the treatment changes", () => {
-    const asked = run([{ type: "SYNC", key: KEY, stored: "BIENVENIDA10" }]);
+    const asked = run([
+      { type: "SYNC", key: KEY, stored: "BIENVENIDA10", bookingPending: false },
+    ]);
     const refusedState = run(
       [
         {
@@ -440,7 +519,14 @@ describe("what she is asked about follows what she changes", () => {
       tierId: "22222222-2222-4222-8222-222222222222",
     });
     const again = run(
-      [{ type: "SYNC", key: other, stored: "BIENVENIDA10" }],
+      [
+        {
+          type: "SYNC",
+          key: other,
+          stored: "BIENVENIDA10",
+          bookingPending: false,
+        },
+      ],
       refusedState,
     );
     expect(again).toMatchObject({ code: "BIENVENIDA10", phase: "checking" });
@@ -467,7 +553,7 @@ describe("removing the coupon", () => {
 
   test("a removal makes the answer to the question before it stale", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
     const done = run(
@@ -528,7 +614,7 @@ describe("removing the coupon", () => {
 
   test("closing the field after a refusal forgets the code that failed, and only then", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "NOPE12", bookingPending: false },
     ]);
     const failed = run(
@@ -605,7 +691,7 @@ describe("the last step or the checkout says the coupon does not work", () => {
           nothingCharged: true,
           key: newKey,
         },
-        { type: "SYNC", key: newKey, stored: null },
+        { type: "SYNC", key: newKey, stored: null, bookingPending: false },
       ],
       appliedState(),
     );
@@ -615,7 +701,10 @@ describe("the last step or the checkout says the coupon does not work", () => {
 
   test("a question in flight when it arrives is stale", () => {
     const held = appliedState();
-    const asking = run([{ type: "RECHECK", key: KEY }], held);
+    const asking = run(
+      [{ type: "RECHECK", key: KEY, bookingPending: false }],
+      held,
+    );
     const refusedState = run(
       [{ type: "REFUSED", reason: "invalid", nothingCharged: false, key: KEY }],
       asking,
@@ -629,7 +718,10 @@ describe("the last step or the checkout says the coupon does not work", () => {
   });
 
   test("the price may have changed under her: the code she holds is asked about again, and she waits", () => {
-    const s = run([{ type: "RECHECK", key: KEY }], appliedState());
+    const s = run(
+      [{ type: "RECHECK", key: KEY, bookingPending: false }],
+      appliedState(),
+    );
     expect(s).toMatchObject({
       phase: "checking",
       task: "preview",
@@ -637,15 +729,19 @@ describe("the last step or the checkout says the coupon does not work", () => {
     });
     expect(couponView(s, KEY)).toMatchObject({ busy: true, codeToSend: null });
     // With no code held there is nothing to ask.
-    const none = run([{ type: "SYNC", key: KEY, stored: null }]);
-    expect(run([{ type: "RECHECK", key: KEY }], none)).toBe(none);
+    const none = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+    ]);
+    expect(
+      run([{ type: "RECHECK", key: KEY, bookingPending: false }], none),
+    ).toBe(none);
   });
 });
 
 describe("what the browser keeps", () => {
   test("a code is written once the server has confirmed it, and only then", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
     expect(persistOf(asked)).toBeNull();
@@ -657,7 +753,7 @@ describe("what the browser keeps", () => {
 
   test("a code that cannot work is dropped, one that depends on the moment is left as it is", () => {
     const asked = run([
-      { type: "SYNC", key: KEY, stored: null },
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
       { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
     ]);
     const answer = (outcome: CouponOutcome) =>
@@ -690,5 +786,181 @@ describe("the module is safe for the browser's side", () => {
     ];
     const real = imports.filter((m) => !/^type\s/.test(m[1]!)).map((m) => m[2]);
     expect(real.sort()).toEqual(["./rules", "./step-outcome"]);
+  });
+});
+
+describe("a booking that already waits for its payment", () => {
+  test("a code held (typed, kept in the browser or applied before) is put ON THE BOOKING before any figure is shown, whenever the step comes on screen", () => {
+    const stored = run([
+      { type: "SYNC", key: KEY, stored: "BIENVENIDA10", bookingPending: true },
+    ]);
+    expect(stored).toMatchObject({
+      code: "BIENVENIDA10",
+      phase: "checking",
+      task: "apply_then_preview",
+      preview: null,
+    });
+    expect(couponView(stored, KEY)).toMatchObject({
+      busy: true,
+      preview: null,
+      codeToSend: null,
+      chargeCents: null,
+    });
+
+    // Back, then Next: the code she holds is applied to the booking again.
+    const left = run(
+      [{ type: "SYNC", key: null, stored: null, bookingPending: true }],
+      appliedState(),
+    );
+    const back = run(
+      [{ type: "SYNC", key: KEY, stored: null, bookingPending: true }],
+      left,
+    );
+    expect(back).toMatchObject({
+      code: "BIENVENIDA10",
+      task: "apply_then_preview",
+      preview: null,
+    });
+  });
+
+  test("an address or treatment that changes on such a booking asks the same way", () => {
+    const key = inputsKey({
+      ...INPUTS,
+      bookingId: "33333333-3333-4333-8333-333333333333",
+    });
+    const s = run(
+      [{ type: "SYNC", key, stored: null, bookingPending: true }],
+      appliedState(),
+    );
+    expect(s.task).toBe("apply_then_preview");
+  });
+
+  test("with no code there is nothing to put on it: nothing is asked", () => {
+    const s = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: true },
+    ]);
+    expect(s).toMatchObject({ phase: "idle", task: null, code: null });
+    expect(couponView(s, KEY).busy).toBe(false);
+  });
+
+  test("a price that changed under her (RECHECK) puts the code on the booking again before showing the figures", () => {
+    const s = run(
+      [{ type: "RECHECK", key: KEY, bookingPending: true }],
+      appliedState(),
+    );
+    expect(s).toMatchObject({
+      phase: "checking",
+      task: "apply_then_preview",
+      preview: null,
+    });
+    expect(couponView(s, KEY)).toMatchObject({ busy: true, preview: null });
+  });
+
+  test("a booking that does not wait yet only asks for the figures", () => {
+    expect(
+      run(
+        [{ type: "RECHECK", key: KEY, bookingPending: false }],
+        appliedState(),
+      ).task,
+    ).toBe("preview");
+  });
+});
+
+describe("while the confirmation is in flight", () => {
+  test("nothing she does to the coupon is taken: apply, remove and close are dropped, and the view says it is frozen", () => {
+    for (const event of [
+      { type: "APPLY", text: "OTHER12", bookingPending: false },
+      { type: "REMOVE", bookingPending: false },
+      { type: "DISMISS" },
+    ] as const) {
+      expect(userEvent(true, event)).toBeNull();
+      expect(userEvent(false, event)).toBe(event);
+    }
+    expect(couponView(appliedState(), KEY, true).frozen).toBe(true);
+    expect(couponView(appliedState(), KEY).frozen).toBe(false);
+  });
+
+  test("the code the confirmation acts on is the one it was confirmed with: a refusal drops THAT code and nothing is left to ask about", () => {
+    const s = run(
+      [{ type: "REFUSED", reason: "invalid", nothingCharged: true, key: KEY }],
+      appliedState(),
+    );
+    expect(s.code).toBeNull();
+    // A following SYNC with nothing kept launches nothing.
+    const key = inputsKey({
+      ...INPUTS,
+      tierId: "22222222-2222-4222-8222-222222222222",
+    });
+    const next = run(
+      [{ type: "SYNC", key, stored: null, bookingPending: true }],
+      s,
+    );
+    expect(next).toMatchObject({ phase: "idle", task: null, code: null });
+  });
+});
+
+describe("the total the checkout is told to expect", () => {
+  test("it is the figure on screen while a coupon's answer is, and nothing otherwise", () => {
+    expect(couponView(appliedState(), KEY).chargeCents).toBe(6300);
+    const beatenPreview = {
+      ...OK,
+      source: "online",
+      couponBeaten: true,
+      onlineDiscountCents: 700,
+    } as PreviewCouponOk;
+    const asked = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+      { type: "APPLY", text: "BIENVENIDA10", bookingPending: false },
+    ]);
+    const beaten = run(
+      [
+        {
+          type: "RESOLVED",
+          request: asked.request,
+          outcome: { kind: "beaten", preview: beatenPreview },
+        },
+      ],
+      asked,
+    );
+    expect(couponView(beaten, KEY).chargeCents).toBe(6300);
+    // A check in flight, a refusal, a removal, no code: no expectation.
+    expect(couponView(asked, KEY).chargeCents).toBeNull();
+    expect(
+      couponView(
+        run([{ type: "REMOVE", bookingPending: false }], appliedState()),
+        KEY,
+      ).chargeCents,
+    ).toBeNull();
+    expect(couponView(INITIAL_COUPON_STATE, KEY).chargeCents).toBeNull();
+  });
+});
+
+describe("what the browser keeps, in the cases that were not held", () => {
+  test("a code whose answer beat the coupon is still her code: kept", () => {
+    expect(
+      persistOf({ phase: "beaten", code: "BIENVENIDA10", dropStored: false }),
+    ).toEqual({ kind: "write", code: "BIENVENIDA10" });
+  });
+
+  test("closing the field after a refusal drops her copy", () => {
+    const asked = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+      { type: "APPLY", text: "NOPE12", bookingPending: false },
+    ]);
+    const failed = run(
+      [
+        {
+          type: "RESOLVED",
+          request: asked.request,
+          outcome: refused("couldNotCheck"),
+        },
+      ],
+      asked,
+    );
+    // A transient failure keeps her copy until she closes the field.
+    expect(persistOf(failed)).toBeNull();
+    expect(persistOf(run([{ type: "DISMISS" }], failed))).toEqual({
+      kind: "clear",
+    });
   });
 });

@@ -66,6 +66,9 @@ export function CouponField({
   // Written back after a refusal: the code she tried, to correct or to close.
   const [text, setText] = useState(view.rejected ?? "");
   const checking = view.line === "checking";
+  // Nothing can be changed while a check runs or the confirmation is in
+  // flight (`view.frozen`): the field only reads, the buttons are off.
+  const locked = checking || view.frozen;
   const error = view.line === "error" ? view.notice : null;
 
   return (
@@ -75,7 +78,7 @@ export function CouponField({
       onSubmit={(event) => {
         // Enter applies, as the button does.
         event.preventDefault();
-        if (!checking) onApply(text);
+        if (!locked) onApply(text);
       }}
     >
       <label htmlFor={id} className="text-petroleum-500 text-sm font-medium">
@@ -89,7 +92,7 @@ export function CouponField({
           onChange={(event) => setText(typedCodeInput(event.target.value))}
           // Read-only, not disabled, while a check runs: a disabled field
           // drops the focus it has, and the check would leave her nowhere.
-          readOnly={checking}
+          readOnly={locked}
           aria-busy={checking || undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
@@ -111,7 +114,7 @@ export function CouponField({
           type="submit"
           variant="outline"
           size="md"
-          disabled={checking}
+          disabled={locked}
           className="shrink-0 px-5"
         >
           {t("apply")}
@@ -127,7 +130,7 @@ export function CouponField({
         <button
           type="button"
           className={LINK_BUTTON}
-          disabled={checking}
+          disabled={locked}
           onClick={onClose}
         >
           {t("cancel")}
@@ -151,7 +154,13 @@ export function CouponLine({
   const [opened, setOpened] = useState(false);
   const [acted, setActed] = useState(false);
   const promptRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
   const focusPrompt = useRef(false);
+  // She applied a code and is waiting for its answer: when it is applied the
+  // focus goes to the Remove button that has taken the place of the field she
+  // was typing in. Only then: a coupon that arrives on its own (a link, the
+  // browser's copy) never takes the focus.
+  const focusRemove = useRef(false);
 
   const holding = view.line === "applied" || view.line === "beaten";
   const showField =
@@ -164,6 +173,15 @@ export function CouponLine({
     if (focusPrompt.current && view.line === "prompt" && !showField) {
       focusPrompt.current = false;
       promptRef.current?.focus();
+    }
+    if (focusRemove.current) {
+      if (view.line === "applied" || view.line === "beaten") {
+        focusRemove.current = false;
+        removeRef.current?.focus();
+      } else if (view.line === "error" || view.line === "prompt") {
+        // It did not become a coupon: nothing to hand the focus to.
+        focusRemove.current = false;
+      }
     }
   });
 
@@ -184,9 +202,11 @@ export function CouponLine({
             {t("applied", { code: view.code })}
             <span aria-hidden="true"> · </span>
             <button
+              ref={removeRef}
               type="button"
               className={LINK_BUTTON}
               aria-label={t("removeNamed", { code: view.code })}
+              disabled={view.frozen}
               onClick={() => {
                 focusPrompt.current = true;
                 setOpened(false);
@@ -208,6 +228,7 @@ export function CouponLine({
           view={view}
           autoFocus={acted}
           onApply={(text) => {
+            focusRemove.current = true;
             setActed(true);
             // The field stays on screen, read-only, while it is checked.
             setOpened(true);
@@ -233,6 +254,7 @@ export function CouponLine({
             ref={promptRef}
             type="button"
             className={LINK_BUTTON}
+            disabled={view.frozen}
             onClick={() => {
               setOpened(true);
               setActed(true);

@@ -277,11 +277,26 @@ function harness(initial: CouponInputs = INPUTS) {
     /** The render that follows a change of state, with no change: the effect runs again. */
     rerender: run,
     /** The treatment, the address or the booking changed, and the step is on screen. */
-    onStep(next: Partial<CouponInputs> = {}, stored: string | null = null) {
+    onStep(
+      next: Partial<CouponInputs> = {},
+      stored: string | null = null,
+      bookingPending = false,
+    ) {
       inputs = { ...inputs, ...next };
-      dispatch({ type: "SYNC", key: inputsKey(inputs), stored });
+      dispatch({
+        type: "SYNC",
+        key: inputsKey(inputs),
+        stored,
+        bookingPending,
+      });
     },
-    leave: () => dispatch({ type: "SYNC", key: null, stored: null }),
+    leave: () =>
+      dispatch({
+        type: "SYNC",
+        key: null,
+        stored: null,
+        bookingPending: false,
+      }),
     get state() {
       return state;
     },
@@ -442,5 +457,124 @@ describe("the step run against the real reducer, with a server that answers when
     await flush();
     expect(h.notOpenTold).toBe(1);
     expect(h.state.phase).toBe("idle");
+  });
+});
+
+describe("a booking that already waits for its payment, run against the real reducer", () => {
+  const PENDING = { ...INPUTS, bookingId: BOOKING };
+
+  test("coming back to the step with a code kept: the booking is told FIRST, and no figure is shown before it answered", async () => {
+    const h = harness(PENDING);
+    h.onStep({}, "BIENVENIDA10", true);
+    expect(h.asked.map((a) => a.name)).toEqual(["set"]);
+    expect(h.asked[0]!.input).toEqual({
+      bookingId: BOOKING,
+      code: "BIENVENIDA10",
+    });
+    // Before it answers: nothing to show, nothing to send, the button waits.
+    expect(h.view()).toMatchObject({
+      busy: true,
+      preview: null,
+      codeToSend: null,
+      chargeCents: null,
+    });
+    h.asked[0]!.answer.resolve({ ok: true, applied: true } as never);
+    await flush();
+    // Told: now, and only now, the figures are asked for.
+    expect(h.asked.map((a) => a.name)).toEqual(["set", "preview"]);
+    expect(h.view()).toMatchObject({ busy: true, preview: null });
+    h.asked[1]!.answer.resolve(OK as never);
+    await flush();
+    expect(h.view()).toMatchObject({
+      line: "applied",
+      busy: false,
+      codeToSend: "BIENVENIDA10",
+      chargeCents: 6300,
+    });
+  });
+
+  test("the booking that CANNOT take the coupon (the judge says no) never shows a figure: the normal price and the notice", async () => {
+    const h = harness(PENDING);
+    h.onStep({}, "BIENVENIDA10", true);
+    h.asked[0]!.answer.resolve({ ok: false, reason: "invalid" } as never);
+    await flush();
+    expect(h.asked.map((a) => a.name)).toEqual(["set"]);
+    expect(h.view()).toMatchObject({
+      line: "error",
+      busy: false,
+      preview: null,
+      codeToSend: null,
+      notice: "invalid",
+    });
+  });
+
+  test("back and forward on such a booking applies the code again, never a plain preview", async () => {
+    const h = harness(PENDING);
+    h.onStep({}, "BIENVENIDA10", true);
+    h.asked[0]!.answer.resolve({ ok: true, applied: true } as never);
+    await flush();
+    h.asked[1]!.answer.resolve(OK as never);
+    await flush();
+    h.leave();
+    h.onStep({}, null, true);
+    expect(h.asked.map((a) => a.name)).toEqual(["set", "preview", "set"]);
+    expect(h.view()).toMatchObject({ busy: true, preview: null });
+  });
+
+  test("`changed` from the checkout: the code is put on the booking again, and the figures are the new ones", async () => {
+    const h = harness(PENDING);
+    h.onStep({}, "BIENVENIDA10", true);
+    h.asked[0]!.answer.resolve({ ok: true, applied: true } as never);
+    await flush();
+    h.asked[1]!.answer.resolve(OK as never);
+    await flush();
+    // The checkout said the price moved.
+    h.dispatch({
+      type: "RECHECK",
+      key: inputsKey(PENDING),
+      bookingPending: true,
+    });
+    expect(h.asked.map((a) => a.name)).toEqual(["set", "preview", "set"]);
+    expect(h.view()).toMatchObject({
+      busy: true,
+      preview: null,
+      codeToSend: null,
+    });
+    h.asked[2]!.answer.resolve({ ok: true, applied: false } as never);
+    await flush();
+    const beaten = {
+      ...OK,
+      source: "online",
+      couponBeaten: true,
+      onlineDiscountCents: 700,
+    } as PreviewCouponOk;
+    h.asked[3]!.answer.resolve(beaten as never);
+    await flush();
+    expect(h.view()).toMatchObject({
+      line: "beaten",
+      busy: false,
+      chargeCents: 6300,
+    });
+  });
+
+  test("a coupon the checkout refused is dropped, and the next arrival at the step asks nothing", async () => {
+    const h = harness(PENDING);
+    h.onStep({}, "BIENVENIDA10", true);
+    h.asked[0]!.answer.resolve({ ok: true, applied: true } as never);
+    await flush();
+    h.asked[1]!.answer.resolve(OK as never);
+    await flush();
+    h.dispatch({
+      type: "REFUSED",
+      reason: "invalid",
+      nothingCharged: true,
+      key: inputsKey(PENDING),
+    });
+    expect(h.state.code).toBeNull();
+    const before = h.asked.length;
+    h.leave();
+    h.onStep({}, null, true);
+    expect(h.asked).toHaveLength(before);
+    expect(h.view().busy).toBe(false);
   });
 });
