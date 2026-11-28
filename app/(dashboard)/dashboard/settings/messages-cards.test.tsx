@@ -102,6 +102,7 @@ describe("the cards in the settings page", () => {
       "bonuses",
       "subscriptions",
       "payments",
+      "welcome-window",
       "messages",
       "whatsapp-templates",
     ].map((id) => sections.indexOf(`<SettingsCard id="${id}">`));

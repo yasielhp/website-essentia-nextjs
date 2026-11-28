@@ -32,6 +32,7 @@ const text = (over: Record<string, string> = {}) => ({
   title: "10 % en tu primera sesión",
   body: "Reserva online.",
   button: "Reservar",
+  url: "",
   ...over,
 });
 

@@ -2,8 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { MultiOptionSelect } from "@/components/ui/multi-option-select";
 import { OptionSelect } from "@/components/ui/option-select";
 import type { ValidationKey, WhoChoice } from "@/lib/coupons/form-state";
+import {
+  conditionChanges,
+  conditionValue,
+  type ConditionKey,
+} from "@/lib/coupons/select-options";
 import { ErrorLine } from "./field";
 import type { SegmentsLoad } from "./use-coupon-data";
 
@@ -107,41 +113,45 @@ export function WhoPicker({
           </label>
 
           {choice === "conditions" && who === "conditions" && (
-            <div className="border-sand-200 ml-6 flex flex-col gap-3 rounded-xl border p-4">
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={newClients}
-                  disabled={disabled}
-                  onChange={(e) => onNewClients(e.target.checked)}
-                  className={`${RADIO} mt-0.5`}
-                />
-                <span className="flex flex-col">
-                  <span className="text-petroleum-700 text-sm font-medium">
-                    {t("newClients")}
-                  </span>
-                  <span className="text-petroleum-400 text-xs">
-                    {t("newClientsHelp")}
-                  </span>
-                </span>
+            <div className="flex flex-col gap-1.5 pl-6.5">
+              <label
+                htmlFor="coupon-who-conditions"
+                className="text-petroleum-500 text-xs font-medium"
+              >
+                {t("conditionsLabel")}
               </label>
-              <label className="flex cursor-pointer items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={newsletterOnly}
-                  disabled={disabled}
-                  onChange={(e) => onNewsletterOnly(e.target.checked)}
-                  className={`${RADIO} mt-0.5`}
-                />
-                <span className="flex flex-col">
-                  <span className="text-petroleum-700 text-sm font-medium">
-                    {t("newsletter")}
-                  </span>
-                  <span className="text-petroleum-400 text-xs">
-                    {t("newsletterHelp")}
-                  </span>
-                </span>
-              </label>
+              <MultiOptionSelect<ConditionKey>
+                id="coupon-who-conditions"
+                value={conditionValue(newClients, newsletterOnly)}
+                options={[
+                  {
+                    value: "new",
+                    label: t("newClients"),
+                    desc: t("newClientsHelp"),
+                  },
+                  {
+                    value: "newsletter",
+                    label: t("newsletter"),
+                    desc: t("newsletterHelp"),
+                  },
+                ]}
+                placeholder={t("conditionsPlaceholder")}
+                disabled={disabled}
+                onChange={(next) => {
+                  // Only what changed is told to the form.
+                  const changes = conditionChanges(
+                    newClients,
+                    newsletterOnly,
+                    next,
+                  );
+                  if (changes.newClients !== undefined) {
+                    onNewClients(changes.newClients);
+                  }
+                  if (changes.newsletterOnly !== undefined) {
+                    onNewsletterOnly(changes.newsletterOnly);
+                  }
+                }}
+              />
             </div>
           )}
 

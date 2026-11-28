@@ -5,7 +5,8 @@ import es from "../../../messages/es/common.json";
 /**
  * The few words of the public window that are the site's and not the
  * administrator's: «Cerrar» / "Close" (the common one), what is said before the
- * code, and the two lines that tell the discount. In both languages, with the
+ * code, the two lines that tell the discount, and what a screen reader is told
+ * after the text of a link that opens another site in a new tab. In both languages, with the
  * same placeholders, and nothing blank.
  */
 
@@ -18,6 +19,7 @@ describe("the words of the public window", () => {
       "code",
       "discountFixed",
       "discountPercent",
+      "newTab",
     ]);
     for (const text of [
       ...Object.values(es.promoModal),
@@ -33,6 +35,11 @@ describe("the words of the public window", () => {
     expect(en.promoModal.discountPercent).toBe("{value}% off");
     expect(es.promoModal.discountFixed).toBe("{amount} de descuento");
     expect(en.promoModal.discountFixed).toBe("{amount} off");
+  });
+
+  test("a link to another site says it opens a new tab, in the visitor's language", () => {
+    expect(es.promoModal.newTab).toBe("se abre en una pestaña nueva");
+    expect(en.promoModal.newTab).toBe("opens in a new tab");
   });
 
   test("the close button's name is the site's own, in both languages", () => {

@@ -39,7 +39,7 @@
       "new": "New",
       "newWhatsAppTemplate": "New WhatsApp template",
       "newCoupon": "New coupon",
-      "promoModal": "Welcome window",
+      "welcomeWindow": "Welcome window",
       "partner": "Partner Booking",
       "edit": "Edit",
       "registrations": "Registrations",
@@ -1581,6 +1581,156 @@
       "saved": "Payment settings saved",
       "error": "The settings could not be saved."
     },
+    "welcomeWindow": {
+      "title": "Welcome window",
+      "card": {
+        "heading": "Welcome window",
+        "intro": "The window visitors see when they enter the website, with a coupon if you like. Changes can take about a minute to show.",
+        "configure": "Configure",
+        "loading": "Loading the status…",
+        "failed": "The status could not be loaded",
+        "retry": "Try again",
+        "on": "On",
+        "off": "Off",
+        "neverSaved": "Not set up yet.",
+        "unreadable": "What was saved cannot be read: right now the window does not show.",
+        "languages": "With a title and a button in: {languages}",
+        "languagesNone": "No language has a title and a button.",
+        "coupon": "Coupon: {code}",
+        "noCoupon": "No coupon",
+        "couponUnchecked": "The coupon {code} could not be checked."
+      },
+      "intro": "The window shown to people who enter the website. It announces a coupon, and its button leads to booking.",
+      "loading": "Loading the welcome window…",
+      "unreadable": "What was saved cannot be read, so the page starts from a blank window. Saving replaces what was there.",
+      "sections": {
+        "when": "When it shows",
+        "coupon": "Coupon",
+        "text": "Text"
+      },
+      "form": {
+        "statusOn": "On",
+        "statusOff": "Off",
+        "save": "Save",
+        "saving": "Saving…",
+        "reload": "Reload the page",
+        "discardTitle": "Discard your changes?",
+        "discardBody": "You have unsaved changes. If you leave now, they will be lost.",
+        "discardKeep": "Keep editing",
+        "discardYes": "Discard"
+      },
+      "when": {
+        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back. Changes can take up to a minute to show on the website."
+      },
+      "enabled": {
+        "label": "Window on",
+        "hint": "When it is on, it shows to people entering the website, within the dates below. It saves with the form."
+      },
+      "delay": {
+        "label": "Seconds to wait",
+        "help": "From the page opening until the window shows, from 0 to 60."
+      },
+      "dates": {
+        "startsOn": "From",
+        "endsOn": "Until",
+        "help": "Days are in Canary Islands time: it starts at the first moment of the first day and ends at the last moment of the last. Empty means no date."
+      },
+      "coupon": {
+        "description": "The coupon it announces, chosen from the ones that exist.",
+        "label": "Coupon it announces",
+        "help": "Only a coupon that works is announced: one that is switched off, not started yet, expired or used up is not.",
+        "none": "No coupon",
+        "noneHelp": "With no coupon, the window only announces and its button leads to booking.",
+        "conditionsHelp": "The button keeps the code and leads to booking; the discount is applied at payment. If the coupon has conditions (new clients, newsletter subscribers), say so in the text: they are checked at the payment step, once there is an email address.",
+        "loading": "Loading the coupons…",
+        "failed": "The coupons could not be loaded. The saved coupon is kept as it is.",
+        "retry": "Try again",
+        "state": {
+          "inactive": "switched off",
+          "not_started": "not started",
+          "expired": "expired",
+          "exhausted": "used up",
+          "unknown": "does not exist",
+          "unchecked": "not checked"
+        }
+      },
+      "text": {
+        "description": "In Spanish and English: each visitor sees it in the language of the website they read.",
+        "language": "Language of the text",
+        "languageHint": "A language with no title or no button is not shown: whoever reads the website in it will not see the window.",
+        "incomplete": "(incomplete)",
+        "eyebrow": {
+          "label": "Eyebrow",
+          "help": "The small line above the title. Optional."
+        },
+        "title": {
+          "label": "Title",
+          "help": "Needed for the window to show. Plain text: no tags and no line breaks."
+        },
+        "body": {
+          "label": "Text",
+          "help": "One paragraph, no tags. Optional."
+        },
+        "button": {
+          "label": "Button",
+          "help": "Needed for the window to show. What the button says, for example “Book”."
+        },
+        "url": {
+          "label": "Button address (optional)",
+          "help": "An address on this website (starts with /) or a full one (https://…). Empty: the button leads to booking. If a coupon is linked, it is also kept for the payment step."
+        }
+      },
+      "preview": {
+        "heading": "Preview",
+        "note": "This is how it will look on the website, in the language chosen above. It is a drawing: it cannot be pressed.",
+        "delay": "{seconds, plural, =0 {It shows as soon as the page opens.} one {It shows 1 second after the page opens.} other {It shows # seconds after the page opens.}}",
+        "emptyTitle": "No title",
+        "emptyButton": "Button",
+        "leadsTo": "Leads to: {address}",
+        "leadsToBooking": "Leads to: booking (the default)",
+        "leadsToInvalid": "The address is not valid: it cannot be saved",
+        "keepsCoupon": "Keeps the coupon {code} for the payment step"
+      },
+      "warnings": {
+        "heading": "Warnings",
+        "couponUnknown": "There is no coupon with the code {code} (it may have been changed). The window will not show until you choose another.",
+        "coupon": {
+          "inactive": "Coupon {code} is switched off: the window will not show until you switch it on.",
+          "not_started": "Coupon {code} has not started yet: the window will not show until it does.",
+          "expired": "Coupon {code} has expired: the window will not show.",
+          "exhausted": "Coupon {code} has no uses left: the window will not show."
+        },
+        "languageIncomplete": "The title or the button is missing in {languages}: whoever reads the website in that language will not see the window.",
+        "nothingToShow": "It is on, but no language has a title and a button: nothing would show.",
+        "noCoupon": "With no coupon, the window only announces and its button leads to booking.",
+        "notStarted": "It is on, but its start date has not come yet: it is not showing yet.",
+        "ended": "It is on, but its end date has passed: it no longer shows."
+      },
+      "errors": {
+        "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
+        "invalid": "Some data is not valid. Check the form.",
+        "stale": "The window has changed since you opened the page: someone saved it. Nothing was saved. Reload to see the current version.",
+        "failed": "It could not be completed. Try again.",
+        "timeout": "The server did not answer in time. The window may or may not have been saved: reload to check before saving again.",
+        "generic": "Something went wrong. Try again."
+      },
+      "toasts": {
+        "saved": "Window saved"
+      },
+      "validation": {
+        "codeInvalid": "That code is not valid. Choose a coupon from the list.",
+        "delayInvalid": "Enter a whole number of seconds, from 0 to 60.",
+        "dateInvalid": "That date is not valid.",
+        "dateIncomplete": "The date is half typed: finish it or clear it.",
+        "dateRange": "The date must be between the years 2000 and 2099.",
+        "endBeforeStart": "The end date must be after the start date.",
+        "tooLong": "This is too long: it takes {max} characters at most.",
+        "plainText": "Write plain text only: no HTML tags, no line breaks and no invisible characters.",
+        "urlInvalid": "That is not a valid address: use one on this website that starts with / (for example /booking) or a full one that starts with https://. No spaces and no quotes.",
+        "invalidField": "Check this value.",
+        "unknownCoupon": "That coupon no longer exists. Choose another."
+      }
+    },
     "calendar": {
       "connected": "Connected",
       "notConnected": "Not connected",
@@ -2706,130 +2856,6 @@
     "title": "Coupons",
     "tooLarge": "There are too many coupons to load at once. Trying again will not fix it: tell whoever maintains the website.",
     "new": "New coupon",
-    "popup": {
-      "link": "Welcome window",
-      "title": "Welcome window",
-      "intro": "The window shown to people who enter the website. It announces a coupon, and its button leads to booking.",
-      "loading": "Loading the welcome window…",
-      "unreadable": "What was saved cannot be read, so the page starts from a blank window. Saving replaces what was there.",
-      "sections": {
-        "when": "When it shows",
-        "coupon": "Coupon",
-        "text": "Text"
-      },
-      "form": {
-        "statusOn": "On",
-        "statusOff": "Off",
-        "save": "Save",
-        "saving": "Saving…",
-        "reload": "Reload the page",
-        "discardConfirm": "Discard the changes to the window?",
-        "discardKeep": "Keep editing",
-        "discardYes": "Discard"
-      },
-      "when": {
-        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back. Changes can take up to a minute to show on the website."
-      },
-      "enabled": {
-        "label": "Window on",
-        "hint": "When it is on, it shows to people entering the website, within the dates below. It saves with the form."
-      },
-      "delay": {
-        "label": "Seconds to wait",
-        "help": "From the page opening until the window shows, from 0 to 60."
-      },
-      "dates": {
-        "startsOn": "From",
-        "endsOn": "Until",
-        "help": "Days are in Canary Islands time: it starts at the first moment of the first day and ends at the last moment of the last. Empty means no date."
-      },
-      "coupon": {
-        "description": "The coupon it announces, chosen from the ones that exist.",
-        "label": "Coupon it announces",
-        "help": "Only a coupon that works is announced: one that is switched off, not started yet, expired or used up is not.",
-        "none": "No coupon",
-        "noneHelp": "With no coupon, the window only announces and its button leads to booking.",
-        "conditionsHelp": "The button keeps the code and leads to booking; the discount is applied at payment. If the coupon has conditions (new clients, newsletter subscribers), say so in the text: they are checked at the payment step, once there is an email address.",
-        "loading": "Loading the coupons…",
-        "failed": "The coupons could not be loaded. The saved coupon is kept as it is.",
-        "retry": "Try again",
-        "state": {
-          "inactive": "switched off",
-          "not_started": "not started",
-          "expired": "expired",
-          "exhausted": "used up",
-          "unknown": "does not exist",
-          "unchecked": "not checked"
-        }
-      },
-      "text": {
-        "description": "In Spanish and English: each visitor sees it in the language of the website they read.",
-        "language": "Language of the text",
-        "languageHint": "A language with no title or no button is not shown: whoever reads the website in it will not see the window.",
-        "incomplete": "(incomplete)",
-        "eyebrow": {
-          "label": "Eyebrow",
-          "help": "The small line above the title. Optional."
-        },
-        "title": {
-          "label": "Title",
-          "help": "Needed for the window to show. Plain text: no tags and no line breaks."
-        },
-        "body": {
-          "label": "Text",
-          "help": "One paragraph, no tags. Optional."
-        },
-        "button": {
-          "label": "Button",
-          "help": "Needed for the window to show. What the button says, for example “Book”."
-        }
-      },
-      "preview": {
-        "heading": "Preview",
-        "note": "This is how it will look on the website, in the language chosen above. It is a drawing: it cannot be pressed.",
-        "delay": "{seconds, plural, =0 {It shows as soon as the page opens.} one {It shows 1 second after the page opens.} other {It shows # seconds after the page opens.}}",
-        "emptyTitle": "No title",
-        "emptyButton": "Button"
-      },
-      "warnings": {
-        "heading": "Warnings",
-        "couponUnknown": "There is no coupon with the code {code} (it may have been changed). The window will not show until you choose another.",
-        "coupon": {
-          "inactive": "Coupon {code} is switched off: the window will not show until you switch it on.",
-          "not_started": "Coupon {code} has not started yet: the window will not show until it does.",
-          "expired": "Coupon {code} has expired: the window will not show.",
-          "exhausted": "Coupon {code} has no uses left: the window will not show."
-        },
-        "languageIncomplete": "The title or the button is missing in {languages}: whoever reads the website in that language will not see the window.",
-        "nothingToShow": "It is on, but no language has a title and a button: nothing would show.",
-        "noCoupon": "With no coupon, the window only announces and its button leads to booking.",
-        "notStarted": "It is on, but its start date has not come yet: it is not showing yet.",
-        "ended": "It is on, but its end date has passed: it no longer shows."
-      },
-      "errors": {
-        "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
-        "invalid": "Some data is not valid. Check the form.",
-        "stale": "The window has changed since you opened the page: someone saved it. Nothing was saved. Reload to see the current version.",
-        "failed": "It could not be completed. Try again.",
-        "timeout": "The server did not answer in time. The window may or may not have been saved: reload to check before saving again.",
-        "generic": "Something went wrong. Try again."
-      },
-      "toasts": {
-        "saved": "Window saved"
-      },
-      "validation": {
-        "codeInvalid": "That code is not valid. Choose a coupon from the list.",
-        "delayInvalid": "Enter a whole number of seconds, from 0 to 60.",
-        "dateInvalid": "That date is not valid.",
-        "dateIncomplete": "The date is half typed: finish it or clear it.",
-        "dateRange": "The date must be between the years 2000 and 2099.",
-        "endBeforeStart": "The end date must be after the start date.",
-        "tooLong": "This is too long: it takes {max} characters at most.",
-        "plainText": "Write plain text only: no HTML tags, no line breaks and no invisible characters.",
-        "invalidField": "Check this value.",
-        "unknownCoupon": "That coupon no longer exists. Choose another."
-      }
-    },
     "table": {
       "state": "State",
       "code": "Code",
@@ -2890,7 +2916,8 @@
       "stale": "This coupon changed since you opened the page: somebody edited it, or switched it on or off. Nothing was saved. Reload to see the current version.",
       "failed": "It could not be completed. Please try again.",
       "timeout": "The server did not answer in time. The coupon may or may not have been saved: reload to check before saving again.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "fieldsToFix": "Some data needs fixing: check the fields marked in red."
     },
     "validation": {
       "codeInvalid": "The code is 3 to 32 characters: letters, numbers, hyphen and underscore, no spaces.",
@@ -2900,9 +2927,9 @@
       "percentRange": "Enter a whole percentage from 1 to 99.",
       "fixedInvalid": "Enter an amount in euros, for example 7.00.",
       "fixedTooBig": "That amount is too large.",
-      "scopeEmpty": "Tick at least one service or treatment, or choose “Everything”.",
+      "scopeEmpty": "Choose at least one service or treatment, or the “Everything” option.",
       "whoUnreadable": "Choose who can use it: the saved conditions cannot be read.",
-      "conditionsEmpty": "Tick at least one condition, or choose “Everyone”.",
+      "conditionsEmpty": "Choose at least one condition, or the “Everyone” option.",
       "segmentRequired": "Choose a segment.",
       "maxRedemptionsInvalid": "Enter a whole number from 1 up, or leave it empty for no limit.",
       "maxPerClientInvalid": "Enter a whole number from 1 to 1,000.",
@@ -2913,7 +2940,7 @@
       "invalidField": "Check this value.",
       "codeTaken": "Another coupon already has this code.",
       "codeLocked": "This coupon has been used: its code cannot be changed.",
-      "codeInWindow": "This coupon is in the welcome window. Change or remove the coupon of the window before changing its code.",
+      "codeInWindow": "This coupon is in the welcome window (Settings › Welcome window). Change or remove the coupon of the window before changing its code.",
       "unknownService": "A service you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
       "unknownConditionService": "One of the conditions names a service that no longer exists. Choose other conditions.",
       "unknownTier": "A treatment you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
@@ -2929,7 +2956,8 @@
       "openList": "See the coupons",
       "saving": "Saving…",
       "save": "Save",
-      "discardConfirm": "Discard the changes to this coupon?",
+      "discardTitle": "Discard your changes?",
+      "discardBody": "You have unsaved changes. If you leave now, they will be lost.",
       "discardKeep": "Keep editing",
       "discardYes": "Discard"
     },
@@ -2965,7 +2993,7 @@
       "neverSome": "On {blocked} of the {covered} treatments it covers, this discount would leave less than €1 to pay and would not apply."
     },
     "scope": {
-      "description": "With nothing ticked, the coupon is valid for everything. A whole service covers all its treatments; a treatment can be ticked on its own.",
+      "description": "With nothing chosen, the coupon is valid for everything. A whole service covers all its treatments; a treatment can be chosen on its own.",
       "legend": "What the coupon applies to",
       "choice": {
         "all": "Everything",
@@ -2973,16 +3001,24 @@
       },
       "choiceHelp": {
         "all": "Any treatment booked on the website.",
-        "some": "Tick whole services or single treatments."
+        "some": "Choose whole services or single treatments."
       },
       "loading": "Loading the services",
       "loadFailed": "The services and treatments could not be loaded.",
-      "loadFailedHeld": "The list of services and treatments could not be loaded, so what the coupon already has ticked is not shown. It is kept as it is.",
+      "loadFailedHeld": "The list of services and treatments could not be loaded, so what the coupon already holds is not shown. It is kept as it is.",
       "retry": "Try again",
-      "wholeService": "Whole service",
+      "serviceDesc": "Includes all its treatments, now and in the future",
+      "servicesLabel": "Whole services",
+      "servicesPlaceholder": "Choose services…",
+      "tiersLabel": "Single treatments",
+      "tiersPlaceholder": "Choose treatments…",
+      "tiersHelp": "The treatments of a whole service are already included.",
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search…",
+      "noMatches": "No matches.",
       "included": "Included",
       "minutes": "{count} min",
-      "tierOff": "Switched off",
+      "tierOff": "Off",
       "unknownTitle": "No longer offered; you can remove them",
       "unknownHelp": "The coupon names these, but they are no longer among the services and treatments that can be chosen. Remove them to be able to save.",
       "unknownService": "Service {id}",
@@ -3022,6 +3058,8 @@
       "newClientsHelp": "New means no confirmed or completed booking under that email (the one being paid does not count).",
       "newsletter": "Subscribed to the newsletter",
       "newsletterHelp": "They accepted to receive news and have not unsubscribed.",
+      "conditionsLabel": "Conditions",
+      "conditionsPlaceholder": "Choose one or both conditions",
       "segmentsFailed": "The segments could not be loaded.",
       "retry": "Try again",
       "segmentsLoading": "Loading the segments",

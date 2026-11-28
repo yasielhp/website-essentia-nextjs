@@ -62,6 +62,7 @@
   "promoModal": {
     "code": "Code",
     "discountPercent": "{value}% off",
-    "discountFixed": "{amount} off"
+    "discountFixed": "{amount} off",
+    "newTab": "opens in a new tab"
   }
 }

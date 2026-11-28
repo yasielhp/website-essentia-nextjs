@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The pages of coupons (the list, a new one, one, and the promotional window)
- * are for administrators, decided on the SERVER
+ * The pages of coupons (the list, a new one, and one) are for administrators, decided on the SERVER
  * before anything is sent (as Settings does): a member of staff or a partner
  * who types the address is sent to the overview and never sees the screen. The
  * campaigns pages have no such gate (they rely on the sidebar and on the
@@ -13,13 +12,7 @@ import { join } from "node:path";
  */
 
 const DIR = import.meta.dir;
-const PAGES = [
-  "page.tsx",
-  "new/page.tsx",
-  "[id]/page.tsx",
-  // The promotional window (the modal visitors see): one setting, the same gate.
-  "popup/page.tsx",
-];
+const PAGES = ["page.tsx", "new/page.tsx", "[id]/page.tsx"];
 const read = (path: string) => readFileSync(join(DIR, path), "utf8");
 
 describe("the coupon pages are the administrator's alone, on the server", () => {
@@ -40,23 +33,6 @@ describe("the coupon pages are the administrator's alone, on the server", () => 
       );
     });
   }
-
-  test("the promotional window's page is a fixed segment beside the coupon's own, so it is never read as an id", () => {
-    // `popup` is its own folder: Next matches a fixed segment before `[id]`.
-    expect(readFileSync(join(DIR, "popup/page.tsx"), "utf8")).toContain(
-      "PromoEditor",
-    );
-    expect(read("[id]/page.tsx")).not.toContain("popup");
-  });
-
-  test("the list leads to it from a button beside 'New coupon'", () => {
-    const list = readFileSync(join(DIR, "_components/coupon-list.tsx"), "utf8");
-    expect(list).toContain("promoModalHref()");
-    expect(list).toContain('t("popup.link")');
-    expect(list.indexOf("promoModalHref()")).toBeLessThan(
-      list.indexOf("newCouponHref()", list.indexOf("promoModalHref()")),
-    );
-  });
 
   test("the page of one coupon reads its id from the route as a promise, as Next 16 hands it", () => {
     const source = read("[id]/page.tsx");

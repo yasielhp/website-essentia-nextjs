@@ -14,15 +14,6 @@ export function newCouponHref(): string {
 }
 
 /**
- * The promotional window's page (the modal shown to visitors), under Coupons.
- * A fixed segment, so it never reads as a coupon's id: a coupon's own page is
- * `/dashboard/coupons/<uuid>`.
- */
-export function promoModalHref(): string {
-  return `${COUPONS_PATH}/popup`;
-}
-
-/**
  * One coupon's page (its form and its uses). The id is encoded: it comes from
  * a database row today, but a link built from anything else must not be able
  * to leave the section.

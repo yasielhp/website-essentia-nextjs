@@ -7,6 +7,7 @@ const GOOD = {
   delayMs: 5000,
   code: null,
   discount: null,
+  href: null,
   text: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
 };
 

@@ -903,6 +903,10 @@ const PROMO_PURE = [
   "form-warnings",
   "editor-load",
   "bad-dates",
+  "url",
+  "target-caption",
+  "discard",
+  "warning-text",
 ].map((name) => `app/lib/promo/${name}.ts`);
 
 describe("the promotional window's setting", () => {
@@ -1048,7 +1052,9 @@ describe("the promotional window's setting", () => {
 
   test("the page, its form and its preview run in the browser and write nothing of their own", () => {
     const screens = all.filter((path) =>
-      path.startsWith("app/(dashboard)/dashboard/coupons/popup/_components/"),
+      path.startsWith(
+        "app/(dashboard)/dashboard/settings/welcome-window/_components/",
+      ),
     );
     expect(screens.length).toBeGreaterThanOrEqual(4);
     for (const path of screens) {

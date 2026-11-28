@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from "next-intl";
 import es from "../../../../../../messages/es/dashboard.json";
 import en from "../../../../../../messages/en/dashboard.json";
 import type { CouponsKnown } from "@/lib/promo/form-warnings";
+import { DISCARD_RETURN_TO, discardAsk } from "@/lib/promo/discard";
 import { defaultPromoModal, type PromoModal } from "@/lib/promo/schema";
 
 // The page asks before a link leaves it (`useUnsavedGuard`), which needs the
@@ -24,6 +25,7 @@ afterAll(() => {
   mock.module("next/navigation", () => realNavigation);
 });
 const { PromoForm } = await import("./promo-form");
+const { ConfirmDialog } = await import("../../messages/email/confirm-dialog");
 
 /**
  * The page of the promotional window, drawn on the server in its first state:
@@ -44,8 +46,9 @@ const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
       title: "10 % en tu primera sesión",
       body: "Reserva online.",
       button: "Reservar",
+      url: "",
     },
-    en: { eyebrow: "", title: "", body: "", button: "" },
+    en: { eyebrow: "", title: "", body: "", button: "", url: "" },
   },
   ...over,
 });
@@ -130,8 +133,9 @@ describe("what the page opens as", () => {
         { status: "failed" },
       ] as CouponsKnown[]) {
         const html = render({ locale, coupons, unreadable: true });
-        expect(html).not.toContain("coupons.popup");
+        expect(html).not.toContain("settings.welcomeWindow");
         expect(html).not.toContain("dashboard.coupons");
+        expect(html).not.toContain("dashboard.settings");
       }
     },
   );
@@ -272,8 +276,20 @@ describe("what the page warns of", () => {
     const html = render({
       setting: setting({
         content: {
-          es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-          en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+          es: {
+            eyebrow: "",
+            title: "Hola",
+            body: "",
+            button: "Reservar",
+            url: "",
+          },
+          en: {
+            eyebrow: "",
+            title: "Hello",
+            body: "",
+            button: "Book",
+            url: "",
+          },
         },
       }),
     });
@@ -339,8 +355,9 @@ describe("the picture of the window", () => {
           title: '<img src=x onerror="alert(1)">',
           body: "<script>alert(2)</script>",
           button: "<b>go</b>",
+          url: "",
         },
-        en: { eyebrow: "", title: "", body: "", button: "" },
+        en: { eyebrow: "", title: "", body: "", button: "", url: "" },
       },
     });
     const preview = previewOf(render({ setting: hostile }));
@@ -359,6 +376,17 @@ describe("the picture of the window", () => {
     );
   });
 });
+
+/**
+ * The CODE of a screen, comments left out and on one line: for what a test
+ * says about where things stand, a comment that names `<form>` or `type="submit"`
+ * must not be taken for them.
+ */
+const codeOf = (name: string) =>
+  readFileSync(join(import.meta.dir, name), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/\s+/g, " ");
 
 /** The source of a screen, on one line, so a test reads what it says and not how it was wrapped. */
 const sourceOf = (name: string) =>
@@ -537,6 +565,7 @@ describe("the picture does not clip a long text", () => {
           title: "W".repeat(80),
           body: "x".repeat(400),
           button: "B".repeat(40),
+          url: "",
         },
         en: setting().content.en,
       },
@@ -580,5 +609,427 @@ describe("the page opens from the shared decision, never from the raw answer", (
     const form = editor.indexOf("<PromoForm");
     expect(failed).toBeGreaterThan(-1);
     expect(form).toBeGreaterThan(failed);
+  });
+});
+
+describe("Cancel and Save are in the page's header, not at the bottom", () => {
+  const html = render();
+  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+  const form = html.match(/<form[\s\S]*<\/form>/)?.[0] ?? "";
+  const src = codeOf("promo-form.tsx");
+
+  test("the header holds both, on the right of the title: Cancel (keeping the id focus returns to) and Save", () => {
+    expect(header).toContain("Ventana de bienvenida");
+    expect(header).toContain('id="promo-cancel-button"');
+    expect(header).toContain("Cancelar");
+    expect(header).toContain("Guardar");
+    // Where MessagePageHeader draws its actions: after the title, in its own column.
+    expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("Cancelar"));
+    expect(header.indexOf("Cancelar")).toBeLessThan(header.indexOf("Guardar"));
+    expect(header).toContain("shrink-0");
+  });
+
+  test("Save is a submit button that NAMES the form, because the header is outside it", () => {
+    const save = header.match(/<button[^>]*type="submit"[^>]*>/)?.[0] ?? "";
+    expect(save).toContain('form="promo-form"');
+    expect(html).toMatch(/<form[^>]*id="promo-form"/);
+    // It is not disabled on a window nobody has touched or saved.
+    expect(save).not.toMatch(/\sdisabled(=|\s|>)/);
+  });
+
+  test("nothing of the buttons is left at the bottom: no submit, no Cancel, no Save inside the form, and no row after it", () => {
+    expect(form).not.toContain('type="submit"');
+    expect(form).not.toContain("promo-cancel-button");
+    expect(form).not.toContain("Cancelar");
+    expect(form).not.toContain("Guardar");
+    expect(html.indexOf("</form>")).toBe(html.length - "</form></div>".length);
+    // The whole page has exactly one submit button.
+    expect(html.match(/type="submit"/g)).toHaveLength(1);
+  });
+
+  test("the sections come after the header: the buttons are above everything they save", () => {
+    expect(html.indexOf("Guardar")).toBeLessThan(html.indexOf("Cuándo sale"));
+    expect(html.indexOf("Guardar")).toBeLessThan(html.indexOf("Vista previa"));
+  });
+
+  test("what Enter in a text field needs is there: the form has an id and exactly one submit button belongs to it (the form's default button, wherever it stands)", () => {
+    const id = html.match(/<form[^>]*id="([^"]+)"/)?.[1];
+    expect(id).toBe("promo-form");
+    const owned = [...html.matchAll(/<button[^>]*type="submit"[^>]*>/g)].filter(
+      (m) => m[0].includes(`form="${id}"`),
+    );
+    expect(owned).toHaveLength(1);
+    // The one thing that stops implicit submission is a default button that is
+    // disabled: it is only while a save runs or after the page went stale.
+    expect(src).toContain("disabled={!canSave(ui)}");
+  });
+
+  test("in the source: Save is in the header's actions slot with form=, once, and before the form", () => {
+    const header = src.indexOf("<MessagePageHeader");
+    const actions = src.indexOf("actions={", header);
+    const save = src.indexOf('type="submit"');
+    const form = src.indexOf("<form");
+    expect(header).toBeGreaterThan(-1);
+    expect(actions).toBeGreaterThan(header);
+    expect(save).toBeGreaterThan(actions);
+    expect(save).toBeLessThan(form);
+    expect(src.match(/type="submit"/g)).toHaveLength(1);
+    expect(src).toContain("form={PROMO_FORM_ID}");
+    expect(src).toContain("id={PROMO_FORM_ID}");
+    expect(src).toContain('const PROMO_FORM_ID = "promo-form"');
+    // No `type="submit"` after the form opens: nothing is left at the bottom.
+    expect(src.slice(form)).not.toContain('type="submit"');
+  });
+
+  test("Cancel and Save are side by side at ALL times: the header's buttons are not swapped for a question", () => {
+    const header = src.indexOf("<MessagePageHeader");
+    const form = src.indexOf("<form");
+    const start = src.indexOf("actions={", header);
+    // The header ends where the intro line under it begins.
+    const actions = src.slice(
+      start,
+      src.indexOf('<p className="text-petroleum-400 -mt-3', start),
+    );
+    expect(actions.length).toBeGreaterThan(100);
+    expect(start).toBeLessThan(form);
+    expect(actions).toContain('id="promo-cancel-button"');
+    expect(actions).toContain('type="submit"');
+    expect(actions).not.toMatch(/asking|asked|\? \(|<ConfirmDialog|DiscardBar/);
+  });
+
+  test("what was already there stays: the unsaved-changes guard, the stale and timeout banners, and the labels", () => {
+    expect(src).toContain(
+      "useUnsavedGuard(dirty && !submitting && !ui.leaving)",
+    );
+    expect(src).toContain(
+      'ui.banner === "stale" ? "errors.stale" : "errors.timeout"',
+    );
+    expect(src).toContain('submitting ? t("form.saving") : t("form.save")');
+    expect(src).toContain("disabled={submitting}");
+    expect(src).toContain("onClick={requestClose}");
+  });
+
+  test("the server's notice sits right under the header, above the sections and outside the form, where the buttons are; field errors stay under their inputs", () => {
+    const header = src.indexOf("<MessagePageHeader");
+    const notice = src.indexOf("{notice && (");
+    const form = src.indexOf("<form");
+    expect(notice).toBeGreaterThan(header);
+    expect(notice).toBeLessThan(form);
+    expect(src.match(/\{notice && \(/g)).toHaveLength(1);
+    expect(src).toContain("id={PROMO_NOTICE_ID}");
+    expect(src.slice(notice, notice + 200)).toContain('role="alert"');
+    // The field errors are drawn by the fields themselves.
+    expect(src).toContain("error={errors.delaySeconds}");
+    expect(src).toContain("error={errors.couponCode}");
+  });
+
+  test("a refusal with no field to flag still brings the notice into view, though it is outside the form", () => {
+    expect(src).toContain("document.getElementById(PROMO_NOTICE_ID)");
+    expect(
+      src.indexOf("document.getElementById(PROMO_NOTICE_ID)"),
+    ).toBeLessThan(src.indexOf("export function PromoForm"));
+  });
+
+  test("the header's own contract is kept: its actions are the slot that already exists", () => {
+    const parts = readFileSync(
+      join(import.meta.dir, "..", "..", "messages/email/page-parts.tsx"),
+      "utf8",
+    );
+    expect(parts).toContain("actions?: React.ReactNode");
+  });
+});
+
+describe("the address the button leads to", () => {
+  const withUrls = (es: string, en = "") =>
+    setting({
+      couponCode: null,
+      content: {
+        es: { ...setting().content.es, url: es },
+        en: { ...setting().content.en, url: en },
+      },
+    });
+
+  test("has a field under the button's text, labelled and explained, in both languages of the dashboard", () => {
+    const html = render({ setting: withUrls("") });
+    expect(html).toContain("Dirección del botón (opcional)");
+    expect(html).toContain(
+      "Una dirección de esta web (empieza por /) o una completa (https://…). Vacío: el botón lleva a reservar.",
+    );
+    expect(html).toContain(
+      "Si hay un cupón enlazado, también se guarda para el paso de pago.",
+    );
+    const english = render({ setting: withUrls(""), locale: "en" });
+    expect(english).toContain("Button address (optional)");
+    expect(english).toContain(
+      "If a coupon is linked, it is also kept for the payment step.",
+    );
+  });
+
+  test("comes right after the button's own field, and is one box of the language on screen", () => {
+    const html = render({ setting: withUrls("/es/reserva") });
+    const button = html.indexOf('id="promo-es-button"');
+    const url = html.indexOf('id="promo-es-url"');
+    expect(button).toBeGreaterThan(-1);
+    expect(url).toBeGreaterThan(button);
+    expect(html).toMatch(
+      /<input[^>]*id="promo-es-url"[^>]*value="\/es\/reserva"/,
+    );
+    expect(html).not.toContain('id="promo-en-url"');
+  });
+
+  test("is an address box: no capitals, no spell check, the address keyboard, and an example in the language of the text", () => {
+    const html = render({ setting: withUrls("") });
+    const box = html.match(/<input[^>]*id="promo-es-url"[^>]*>/)?.[0] ?? "";
+    expect(box).toContain('inputMode="url"');
+    expect(box).toContain('autoCapitalize="none"');
+    expect(box).toContain('spellCheck="false"');
+    expect(box).toContain('placeholder="/es/reserva"');
+    expect(box).toContain('name="content.es.url"');
+  });
+
+  test("shows its own counter like the other texts", () => {
+    const html = render({ setting: withUrls("/es/reserva") });
+    expect(html).toContain("11/500");
+  });
+
+  test("it is not a required field: no asterisk, no aria-required", () => {
+    const html = render({ setting: withUrls("") });
+    const label =
+      html.match(/<label[^>]*for="promo-es-url"[^>]*>[\s\S]*?<\/label>/)?.[0] ??
+      "";
+    expect(label).not.toContain("*");
+    expect(html).not.toContain("aria-required");
+  });
+
+  test("a value that is not an address is flagged on the page at once (it is over the cap), like the other texts", () => {
+    const html = render({ setting: withUrls(`/${"a".repeat(500)}`) });
+    expect(html).toMatch(
+      /<input[^>]*id="promo-es-url"[^>]*aria-invalid="true"/,
+    );
+    expect(html).toContain("501/500");
+  });
+});
+
+describe("the picture says where the button leads", () => {
+  const frame = (html: string) =>
+    html.slice(html.indexOf('<div aria-hidden="true"'));
+  const withUrl = (url: string, code: string | null = null) =>
+    setting({
+      couponCode: code,
+      content: {
+        es: { ...setting().content.es, url },
+        en: setting().content.en,
+      },
+    });
+
+  test("with no address: booking, by default", () => {
+    const preview = frame(render({ setting: withUrl("") }));
+    expect(preview).toContain("Lleva a: reservar (por defecto)");
+    expect(preview).not.toContain("Guarda el cupón");
+  });
+
+  test("with an address: that address, as text", () => {
+    expect(frame(render({ setting: withUrl("/es/reserva") }))).toContain(
+      "Lleva a: /es/reserva",
+    );
+    expect(
+      frame(render({ setting: withUrl("https://example.com/oferta?x=1") })),
+    ).toContain("Lleva a: https://example.com/oferta?x=1");
+  });
+
+  test("an address that is not one is told so, and never drawn as where the button goes", () => {
+    const preview = frame(render({ setting: withUrl("javascript:alert(1)") }));
+    expect(preview).toContain("La dirección no es válida");
+    expect(preview).not.toContain("Lleva a: javascript");
+    expect(preview).not.toContain("javascript:alert");
+  });
+
+  test("with a coupon linked it says the coupon is kept for the payment step, whatever the address", () => {
+    for (const url of ["", "/es/reserva", "https://example.com/x"]) {
+      const preview = frame(render({ setting: withUrl(url, "BIENVENIDA10") }));
+      expect(preview).toContain(
+        "Guarda el cupón BIENVENIDA10 para el paso de pago",
+      );
+    }
+  });
+
+  test("it is text only: the address is never a link, and the picture still has nothing to press", () => {
+    const preview = frame(
+      render({ setting: withUrl("/es/reserva", "BIENVENIDA10") }),
+    );
+    for (const live of [
+      "<a ",
+      "href=",
+      "<button",
+      "<input",
+      "role=",
+      "tabindex",
+    ]) {
+      expect(preview).not.toContain(live);
+    }
+    // And what is typed is escaped, as everywhere in it.
+    const hostile = frame(render({ setting: withUrl('/a"b<script>') }));
+    expect(hostile).not.toContain("<script>");
+  });
+
+  test("in English", () => {
+    const html = render({ setting: withUrl(""), locale: "en" });
+    expect(frame(html)).toContain("Leads to: booking (the default)");
+    const keeps = render({
+      setting: withUrl("/es/reserva", "BIENVENIDA10"),
+      locale: "en",
+    });
+    expect(frame(keeps)).toContain(
+      "Keeps the coupon BIENVENIDA10 for the payment step",
+    );
+  });
+});
+
+describe("'Discard your changes?' is a modal, one for both ways of asking it", () => {
+  const src = codeOf("promo-form.tsx");
+
+  test("the inline bar and the yellow unsaved bar are gone from this form", () => {
+    expect(src).not.toMatch(/DiscardBar|UnsavedBar|useDialogFocus/);
+    expect(src).not.toContain("discardConfirm");
+    expect(src).not.toContain("guard.pending &&");
+  });
+
+  test("it is the panel's ConfirmDialog (a native dialog: focus trap, Escape, the safe answer focused), wired the way the coupons' switch-off dialog wires it", () => {
+    expect(src).toContain(
+      'import { ConfirmDialog } from "../../messages/email/confirm-dialog"',
+    );
+    expect(src.match(/<ConfirmDialog/g)).toHaveLength(1);
+    expect(src).toContain('title={t("form.discardTitle")}');
+    expect(src).toContain('body={t("form.discardBody")}');
+    expect(src).toContain('yesLabel={t("form.discardYes")}');
+    expect(src).toContain('noLabel={t("form.discardKeep")}');
+    // Nothing is written by leaving: it never works.
+    expect(src).toContain("busy={false}");
+    expect(src).toContain("returnTo={DISCARD_RETURN_TO[asked]}");
+  });
+
+  test("it exists only while it is asked, and only one is ever drawn", () => {
+    expect(src).toContain('asked !== "none" && ( <ConfirmDialog');
+    expect(src).toContain(
+      "discardAsk({ pendingLink: guard.pending, cancelAsked: asking })",
+    );
+  });
+
+  test("keeping always means staying: it lets go of the intercepted link and of Cancel's question both", () => {
+    expect(src).toContain(
+      "onCancel={() => { guard.stay(); setAsking(false); }}",
+    );
+  });
+
+  test("leaving goes where it was going: the link the page held, or the Settings card", () => {
+    expect(src).toContain(
+      'onConfirm={asked === "link" ? guard.leave : closeToSettings}',
+    );
+    expect(src).toContain("welcomeWindowCardHref()");
+  });
+
+  test("Cancel with no changes leaves at once, with changes it asks, and while a save runs it does nothing", () => {
+    expect(src).toContain("closeDecision({ dirty, submitting })");
+    expect(src).toContain('if (decision === "close") closeToSettings();');
+    expect(src).toContain('else if (decision === "ask") setAsking(true);');
+  });
+
+  test("nothing of the question is in the page until it is asked", () => {
+    const html = render();
+    expect(html).not.toContain("<dialog");
+    expect(html).not.toContain("alertdialog");
+    expect(html).not.toContain("¿Descartar los cambios?");
+    expect(html).not.toContain("Tienes cambios sin guardar");
+  });
+});
+
+describe("what the modal says and offers", () => {
+  const ask = (locale: "es" | "en") => {
+    const form = (locale === "es" ? es : en).settings.welcomeWindow.form;
+    return renderToStaticMarkup(
+      <ConfirmDialog
+        title={form.discardTitle}
+        body={form.discardBody}
+        yesLabel={form.discardYes}
+        workingLabel={form.discardYes}
+        noLabel={form.discardKeep}
+        returnTo="promo-cancel-button"
+        busy={false}
+        onCancel={() => {}}
+        onConfirm={() => {}}
+      />,
+    );
+  };
+
+  test("in Spanish: the title, the body, «Seguir editando» (the safe answer, focused) and «Descartar»", () => {
+    const html = ask("es");
+    expect(html).toContain('role="alertdialog"');
+    expect(html).toContain(">¿Descartar los cambios?<");
+    expect(html).toContain(
+      "Tienes cambios sin guardar. Si sales ahora, se perderán.",
+    );
+    const keep = html.indexOf("Seguir editando");
+    const discard = html.indexOf("Descartar<");
+    expect(keep).toBeGreaterThan(-1);
+    expect(discard).toBeGreaterThan(keep);
+    // The focus starts on the safe answer, and only on it.
+    expect(html.match(/data-autofocus/g)).toHaveLength(1);
+    expect(html.indexOf("data-autofocus")).toBeLessThan(keep);
+    expect(html.indexOf("data-autofocus")).toBeGreaterThan(
+      html.indexOf("<button"),
+    );
+  });
+
+  test("in English", () => {
+    const html = ask("en");
+    expect(html).toContain(">Discard your changes?<");
+    expect(html).toContain(
+      "You have unsaved changes. If you leave now, they will be lost.",
+    );
+    expect(html).toContain("Keep editing");
+    expect(html).toContain("Discard");
+  });
+
+  test("the old words are gone from both languages: no key is left unused", () => {
+    for (const messages of [es, en]) {
+      const form = messages.settings.welcomeWindow.form as Record<
+        string,
+        string
+      >;
+      expect(Object.keys(form).sort()).toEqual([
+        "discardBody",
+        "discardKeep",
+        "discardTitle",
+        "discardYes",
+        "reload",
+        "save",
+        "saving",
+        "statusOff",
+        "statusOn",
+      ]);
+    }
+  });
+});
+
+describe("which question is asked, from the page's two ways of asking", () => {
+  test("none, Cancel's, or the link's", () => {
+    expect(discardAsk({ pendingLink: null, cancelAsked: false })).toBe("none");
+    expect(discardAsk({ pendingLink: null, cancelAsked: true })).toBe("cancel");
+    expect(discardAsk({ pendingLink: "/dashboard", cancelAsked: false })).toBe(
+      "link",
+    );
+  });
+
+  test("never both: when both are there the link's is the one, and Cancel's waits behind it", () => {
+    expect(discardAsk({ pendingLink: "/dashboard", cancelAsked: true })).toBe(
+      "link",
+    );
+  });
+
+  test("the focus goes back to what asked: Cancel, or the page's title for a link that is no longer on the page to return to", () => {
+    expect(DISCARD_RETURN_TO).toEqual({
+      cancel: "promo-cancel-button",
+      link: "message-title",
+    });
   });
 });

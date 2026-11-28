@@ -21,6 +21,7 @@ const GOOD = {
   delayMs: 5000,
   code: "BIENVENIDA10",
   discount: { type: "percent", value: 10 },
+  href: null,
   text: {
     eyebrow: "Bienvenida",
     title: "10 % en tu primera sesión",
@@ -203,6 +204,68 @@ describe("the reply the browser accepts", () => {
   });
 });
 
+describe("the address the button leads to", () => {
+  test("none is null, and is read as null", () => {
+    expect(parsePromoReply(GOOD)).toMatchObject({ show: true, href: null });
+  });
+
+  test.each([
+    "/es/reserva",
+    "/booking?cupon=BIENVENIDA10",
+    "/wellness?x=1#top",
+    "https://example.com",
+    "https://example.com/path?x=1#frag",
+  ])("%s is read as it came, never changed", (href) => {
+    expect(parsePromoReply({ ...GOOD, href })).toEqual({ ...GOOD, href });
+  });
+
+  test("the key is part of the shape: a reply without it is an older deploy's, and shows nothing", () => {
+    const { href: _href, ...older } = GOOD;
+    void _href;
+    expect(parsePromoReply(older)).toEqual(off);
+    expect(parsePromoReply({ ...GOOD, href: undefined })).toEqual(off);
+  });
+
+  test.each([
+    ["plain http", "http://example.com"],
+    ["a script", "javascript:alert(1)"],
+    ["data", "data:text/html,<script>alert(1)</script>"],
+    ["a mail link", "mailto:hola@example.com"],
+    ["another site's address without its scheme", "//example.com"],
+    ["a slash and a backslash", "/\\example.com"],
+    ["a bare host", "example.com"],
+    ["credentials", "https://user:pass@example.com"],
+    ["a space", "/a b"],
+    ["a tab", "/a\tb"],
+    ["a quote", '/a"b'],
+    ["an apostrophe", "/a'b"],
+    ["an angle bracket", "/a<b"],
+    ["the empty string (there is one way to say none: null)", ""],
+    ["a number", 5],
+    ["an object", { href: "/a" }],
+    ["a list", ["/a"]],
+    ["true", true],
+    ["a path past the cap", `/${"a".repeat(500)}`],
+  ])(
+    "an address that is %s is a damaged answer: no window, and no link",
+    (_why, href) => {
+      expect(parsePromoReply({ ...GOOD, href })).toEqual(off);
+    },
+  );
+
+  test("a hostile address never comes back as a window, whatever else in the reply is right", () => {
+    for (const href of [
+      "javascript:alert(1)",
+      "//evil.example",
+      "http://x.test",
+    ]) {
+      expect(
+        parsePromoReply({ ...GOOD, href, code: null, discount: null }),
+      ).toEqual(off);
+    }
+  });
+});
+
 describe("what is a discount worth telling", () => {
   test("a percent of 1 to 99, or a positive whole number of cents", () => {
     expect(isMeaningfulDiscount("percent", 1)).toBe(true);
@@ -225,6 +288,7 @@ describe("this module is safe for the browser", () => {
     const imports = [...source.matchAll(/^import .* from "(.*)";$/gm)].map(
       (m) => m[1],
     );
-    expect(imports).toEqual(["@/lib/coupons/rules"]);
+    // The rule of a code, and the rule of an address (which imports nothing).
+    expect(imports).toEqual(["@/lib/coupons/rules", "./url"]);
   });
 });

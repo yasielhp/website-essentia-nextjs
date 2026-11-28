@@ -9,6 +9,7 @@ import {
   parsePromoModal,
   promoModalSchema,
   PROMO_LIMITS,
+  PROMO_TEXT_KEYS,
   type PromoModalInput,
 } from "./schema";
 
@@ -253,6 +254,138 @@ describe("a language is complete only with something a visitor can see", () => {
   });
 });
 
+describe("the address the button leads to", () => {
+  const withUrl = (url: string, locale: "es" | "en" = "es") =>
+    input({
+      content: {
+        es: text(locale === "es" ? { url } : {}),
+        en: text(locale === "en" ? { url } : {}),
+      },
+    });
+  const read = (value: unknown) => {
+    const parsed = promoModalSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  };
+
+  test("none is the empty string, and is what a window with no address reads as", () => {
+    expect(read(withUrl(""))!.content.es.url).toBe("");
+    expect(defaultPromoModal().content.es.url).toBe("");
+  });
+
+  test.each([
+    "/es/reserva",
+    "/booking?cupon=BIENVENIDA10",
+    "/wellness#top",
+    "https://example.com/oferta?x=1#a",
+  ])("%s is kept exactly as typed", (url) => {
+    expect(read(withUrl(url))!.content.es.url).toBe(url);
+  });
+
+  test("it is trimmed, like every text, and nothing else is done to it", () => {
+    expect(read(withUrl("  /es/reserva  "))!.content.es.url).toBe(
+      "/es/reserva",
+    );
+    expect(read(withUrl("   "))!.content.es.url).toBe("");
+  });
+
+  test.each([
+    ["http://example.com", "plain http"],
+    ["javascript:alert(1)", "a script"],
+    ["data:text/html,x", "data"],
+    ["mailto:hola@example.com", "a mail link"],
+    ["//example.com", "another site's address without its scheme"],
+    ["/\\example.com", "a slash and a backslash"],
+    ["example.com", "a bare host"],
+    ["/a b", "a space inside"],
+    ["/a\tb", "a tab inside"],
+    ["/a\nb", "a line break inside"],
+    ['/a"b', "a quote"],
+    ["/a'b", "an apostrophe"],
+    ["/a<b", "an angle bracket"],
+    ["https://user:pass@example.com", "credentials"],
+    [`/a${cp(0x200b)}b`, "a zero-width space"],
+  ] as const)(
+    "%s (%s) is refused on its field with its own reason, and is NOT changed into something that would pass",
+    (url) => {
+      for (const locale of ["es", "en"] as const) {
+        const parsed = promoModalSchema.safeParse(withUrl(url, locale));
+        expect(parsed.success).toBe(false);
+        expect(!parsed.success && fieldOf(parsed.error)).toBe(
+          `content.${locale}.url`,
+        );
+        expect(
+          !parsed.success && parsed.error.issues.map((i) => i.message),
+        ).toEqual(["urlInvalid"]);
+      }
+    },
+  );
+
+  test("each language has its own address", () => {
+    const parsed = read(
+      input({
+        content: {
+          es: text({ url: "/es/reserva" }),
+          en: text({ url: "https://example.com/en" }),
+        },
+      }),
+    )!;
+    expect(parsed.content.es.url).toBe("/es/reserva");
+    expect(parsed.content.en.url).toBe("https://example.com/en");
+  });
+
+  test("the cap is 500 characters, counted as code points", () => {
+    const atCap = `/${"a".repeat(PROMO_LIMITS.url - 1)}`;
+    expect(read(withUrl(atCap))).not.toBeNull();
+    const over = promoModalSchema.safeParse(withUrl(`${atCap}a`));
+    expect(over.success).toBe(false);
+    expect(!over.success && fieldOf(over.error)).toBe("content.es.url");
+    expect(!over.success && over.error.issues.map((i) => i.message)).toContain(
+      "tooLong",
+    );
+  });
+
+  test("a window saved before the field existed, with no address anywhere, still reads: the address is none", () => {
+    const old = {
+      enabled: true,
+      couponCode: null,
+      delaySeconds: 5,
+      startsAt: null,
+      endsAt: null,
+      content: {
+        es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
+        en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+      },
+    };
+    const parsed = read(old)!;
+    expect(parsed.content.es.url).toBe("");
+    expect(parsed.content.en.url).toBe("");
+    expect(parsePromoModal(old)).toEqual(parsed);
+  });
+
+  test("it is still a strict shape: another key beside the address refuses the save", () => {
+    const base = input();
+    expect(
+      promoModalSchema.safeParse({
+        ...base,
+        content: {
+          ...base.content,
+          es: { ...base.content.es, href: "/a" },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  test("the address is a text key like the others: the form and the messages enumerate it", () => {
+    expect(PROMO_TEXT_KEYS).toEqual([
+      "eyebrow",
+      "title",
+      "body",
+      "button",
+      "url",
+    ]);
+  });
+});
+
 describe("the caps count characters, not UTF-16 units", () => {
   const holds = (key: "eyebrow" | "title" | "body" | "button", value: string) =>
     promoModalSchema.safeParse(
@@ -331,6 +464,7 @@ describe("the caps", () => {
       title: 80,
       body: 400,
       button: 40,
+      url: 500,
       delaySeconds: 60,
     });
   });
@@ -484,6 +618,7 @@ describe("the setting of a window nobody has saved", () => {
         title: "",
         body: "",
         button: "",
+        url: "",
       });
     }
   });

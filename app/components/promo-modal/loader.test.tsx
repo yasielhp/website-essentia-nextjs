@@ -287,8 +287,28 @@ describe("the window's container", () => {
     expect(source).toMatch(/reply\.code === null[\s\S]*remember\("closed"\)/);
   });
 
-  test("the button's address comes from the router's helper (see booking-href.test.ts)", () => {
-    expect(source).toContain("promoBookingHref(lang, reply.code)");
+  test("the button's address is decided by promoTarget: the booking page by default (the router's helper, see booking-href.test.ts) or the address typed for her language (see target.test.ts)", () => {
+    expect(source).toMatch(
+      /promoTarget\(\{\s*href: reply\.href,\s*code: reply\.code,\s*locale: lang,?\s*\}\)/,
+    );
+    expect(source).toContain("target={target}");
+    // A window whose address is not one is not drawn.
+    expect(source).toMatch(/if \(target === null\) return null;/);
+    expect(source).not.toContain("promoBookingHref");
+    expect(code("components/promo-modal/target.ts")).toContain(
+      "promoBookingHref(locale, code)",
+    );
+  });
+
+  test("the coupon is kept WHEREVER the button leads: what the button does does not look at the target", () => {
+    const apply = source.slice(
+      source.indexOf("onApply={() => {"),
+      source.indexOf("}}", source.indexOf("onApply={() => {")),
+    );
+    expect(apply).toContain("writeAppliedCode(reply.code)");
+    expect(apply).toContain('remember("applied")');
+    expect(apply).toContain('remember("closed")');
+    expect(apply).not.toMatch(/target|href/);
   });
 
   test("nothing in the folder builds markup from the setting", () => {

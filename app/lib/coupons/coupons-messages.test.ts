@@ -258,3 +258,82 @@ describe("every literal key of the screens resolves", () => {
     });
   }
 });
+
+describe("the picker copy is all read, and nothing is left from the boxes", () => {
+  const sources = readdirSync(SCREENS)
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+    .map((f) => readFileSync(join(SCREENS, f), "utf8"))
+    .join("\n");
+
+  /** Whether the screens ask for `rest` of a group: as a literal, or built from its prefix. */
+  const read = (rest: string) => {
+    if (sources.includes(`"${rest}"`)) return true;
+    const dot = rest.lastIndexOf(".");
+    return dot > 0 && sources.includes(`${rest.slice(0, dot)}.\${`);
+  };
+
+  for (const group of ["coupons.scope.", "coupons.whoPicker."]) {
+    test(`every key of ${group}* is read by a screen`, () => {
+      const unread = Object.keys(flat.es)
+        .filter((key) => key.startsWith(group))
+        .map((key) => key.slice(group.length))
+        .filter((rest) => !read(rest));
+      expect(unread).toEqual([]);
+    });
+  }
+
+  test("the words of the old tree of boxes are gone, in both languages", () => {
+    for (const locale of ["es", "en"] as const) {
+      expect(flat[locale]["coupons.scope.wholeService"]).toBeUndefined();
+    }
+  });
+
+  test("the words of the two selects exist in both languages, in Spanish first-class", () => {
+    const keys = [
+      "coupons.scope.servicesLabel",
+      "coupons.scope.servicesPlaceholder",
+      "coupons.scope.tiersLabel",
+      "coupons.scope.tiersPlaceholder",
+      "coupons.scope.serviceDesc",
+      "coupons.scope.tiersHelp",
+      "coupons.scope.searchLabel",
+      "coupons.scope.searchPlaceholder",
+      "coupons.scope.noMatches",
+      "coupons.whoPicker.conditionsLabel",
+      "coupons.whoPicker.conditionsPlaceholder",
+    ];
+    for (const key of keys) {
+      expect(flat.es[key]?.trim()).toBeTruthy();
+      expect(flat.en[key]?.trim()).toBeTruthy();
+    }
+    expect(flat.es["coupons.scope.servicesLabel"]).toBe("Servicios completos");
+    expect(flat.es["coupons.scope.tiersLabel"]).toBe("Tratamientos concretos");
+    expect(flat.es["coupons.scope.servicesPlaceholder"]).toBe(
+      "Elige servicios…",
+    );
+    expect(flat.es["coupons.scope.tiersPlaceholder"]).toBe(
+      "Elige tratamientos…",
+    );
+    expect(flat.es["coupons.scope.serviceDesc"]).toBe(
+      "Incluye todos sus tratamientos, ahora y en el futuro",
+    );
+    expect(flat.es["coupons.scope.tierOff"]).toBe("Apagado");
+    expect(flat.es["coupons.scope.included"]).toBe("Incluido");
+    expect(flat.es["coupons.whoPicker.conditionsLabel"]).toBe("Condiciones");
+    expect(flat.es["coupons.whoPicker.conditionsPlaceholder"]).toBe(
+      "Elige una o las dos condiciones",
+    );
+  });
+
+  test("no copy still talks about ticking boxes", () => {
+    for (const locale of ["es", "en"] as const) {
+      for (const [key, text] of Object.entries(flat[locale])) {
+        if (!key.startsWith("coupons.")) continue;
+        expect({
+          key,
+          ticks: /marca(r|s)? (al menos|los|un)|\btick/i.test(text),
+        }).toEqual({ key, ticks: false });
+      }
+    }
+  });
+});

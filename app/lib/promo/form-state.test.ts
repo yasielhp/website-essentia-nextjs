@@ -5,6 +5,7 @@ import {
   inputFromForm,
   isDirty,
   localeToShow,
+  PROMO_URL_EXAMPLES,
   PROMO_VALIDATION_KEYS,
   type PromoFormState,
 } from "./form-state";
@@ -14,6 +15,7 @@ import {
   PROMO_LIMITS,
   type PromoModal,
 } from "./schema";
+import { isPromoUrl } from "./url";
 
 /**
  * The page of the promotional window as plain values: what a stored setting
@@ -30,8 +32,20 @@ const written = (): PromoModal => ({
   startsAt: null,
   endsAt: null,
   content: {
-    es: { eyebrow: "Hola", title: "10 %", body: "Texto", button: "Reservar" },
-    en: { eyebrow: "Hi", title: "10 % off", body: "Text", button: "Book" },
+    es: {
+      eyebrow: "Hola",
+      title: "10 %",
+      body: "Texto",
+      button: "Reservar",
+      url: "",
+    },
+    en: {
+      eyebrow: "Hi",
+      title: "10 % off",
+      body: "Text",
+      button: "Book",
+      url: "",
+    },
   },
 });
 
@@ -299,6 +313,103 @@ describe("a text that is not text is refused on its field, and nothing is cleane
     const blank = formFromSetting(defaultPromoModal());
     const built = inputFromForm(blank);
     expect(built.ok).toBe(true);
+  });
+});
+
+describe("the address the button leads to", () => {
+  const withUrl = (locale: "es" | "en", url: string) => {
+    const state = form();
+    state.content = {
+      ...state.content,
+      [locale]: { ...state.content[locale], url },
+    };
+    return state;
+  };
+
+  test("none is sent as the empty string, and is what a window with no address opens as", () => {
+    expect(formFromSetting(written()).content.es.url).toBe("");
+    const built = inputFromForm(form());
+    expect(built.ok && built.input.content.es.url).toBe("");
+  });
+
+  test.each([
+    "/es/reserva",
+    "/wellness?x=1#top",
+    "https://example.com/oferta?x=1",
+  ])("%s is sent as typed, trimmed", (url) => {
+    const built = inputFromForm(withUrl("es", `  ${url}  `));
+    expect(built.ok && built.input.content.es.url).toBe(url);
+    expect(promoModalSchema.safeParse(built.ok && built.input).success).toBe(
+      true,
+    );
+  });
+
+  test.each([
+    "http://example.com",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "mailto:hola@example.com",
+    "//example.com",
+    "example.com",
+    "/a b",
+    "https://user:pass@example.com",
+  ])(
+    "%s is refused on its own field with its own reason, never changed",
+    (url) => {
+      for (const locale of ["es", "en"] as const) {
+        const built = inputFromForm(withUrl(locale, url));
+        expect(!built.ok && built.errors).toEqual({
+          [`content.${locale}.url`]: "urlInvalid",
+        });
+      }
+    },
+  );
+
+  test("an address with a tab or a line break in it is refused (it was pasted)", () => {
+    for (const url of ["/a\tb", "/a\nb", "https://example.com/\r\nx"]) {
+      const built = inputFromForm(withUrl("es", url));
+      expect(!built.ok && built.errors).toEqual({
+        "content.es.url": "urlInvalid",
+      });
+    }
+  });
+
+  test("past 500 characters is too long, counted as characters", () => {
+    const at = `/${"a".repeat(PROMO_LIMITS.url - 1)}`;
+    expect(inputFromForm(withUrl("es", at)).ok).toBe(true);
+    const over = inputFromForm(withUrl("es", `${at}a`));
+    expect(!over.ok && over.errors).toEqual({ "content.es.url": "tooLong" });
+  });
+
+  test("it counts in the dirty state like any text, trimmed, in each language", () => {
+    const initial = form();
+    expect(isDirty(form(), initial)).toBe(false);
+    expect(isDirty(withUrl("es", "/es/reserva"), initial)).toBe(true);
+    expect(isDirty(withUrl("en", "https://example.com"), initial)).toBe(true);
+    // Space around it is not a change; the text it came with is.
+    expect(isDirty(withUrl("es", "   "), initial)).toBe(false);
+    const saved = withUrl("es", "/es/reserva");
+    expect(isDirty(withUrl("es", "  /es/reserva "), saved)).toBe(false);
+    expect(isDirty(withUrl("es", "/es/reservas"), saved)).toBe(true);
+  });
+
+  test("an error under the language NOT on screen brings that language forward", () => {
+    const errors = blockedErrors(withUrl("en", "http://x.test"), {
+      startsOn: false,
+      endsOn: false,
+    });
+    expect(errors).toEqual({ "content.en.url": "urlInvalid" });
+    expect(localeToShow(errors!, "es")).toBe("en");
+  });
+
+  test("each language shows an example of its own: the booking page of that language", () => {
+    expect(PROMO_URL_EXAMPLES).toEqual({
+      es: "/es/reserva",
+      en: "/booking",
+    });
+    for (const example of Object.values(PROMO_URL_EXAMPLES)) {
+      expect(isPromoUrl(example)).toBe(true);
+    }
   });
 });
 

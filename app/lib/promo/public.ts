@@ -2,6 +2,7 @@ import { isCouponLive } from "@/lib/coupons/rules";
 import type { CouponRow } from "@/lib/coupons/types";
 import { isMeaningfulDiscount, promoOff, type PromoReply } from "./response";
 import type { PromoLocale, PromoModal } from "./schema";
+import { isPromoUrl } from "./url";
 import { promoVersionOf } from "./version";
 import { promoShowsIn } from "./window";
 
@@ -159,12 +160,19 @@ export function decidePublicPromo(
   }
 
   const text = setting.content[locale];
+  // The button's address, in her language: none is `null` (the booking page).
+  // A snapshot kept by an older build has no `url` at all, which is none; one
+  // that is not an address `isPromoUrl` accepts (the setting's schema never
+  // lets one in, so this is damage) means NO window, never a link to it.
+  const url = text.url ?? "";
+  if (!isPromoUrl(url)) return promoOff();
   return {
     show: true,
     version: promoVersionOf(setting, locale, discount),
     delayMs: setting.delaySeconds * 1000,
     code,
     discount,
+    href: url === "" ? null : url,
     text: {
       eyebrow: text.eyebrow,
       title: text.title,

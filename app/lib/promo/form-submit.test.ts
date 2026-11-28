@@ -22,8 +22,8 @@ const state = (over: Partial<PromoFormState> = {}): PromoFormState => ({
     enabled: true,
     couponCode: "BIENVENIDA10",
     content: {
-      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-      en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
+      en: { eyebrow: "", title: "Hello", body: "", button: "Book", url: "" },
     },
   }),
   ...over,
@@ -146,6 +146,17 @@ describe("what each answer becomes", () => {
         { kind: "refused", errors: {}, notice: "invalid" },
       );
     }
+  });
+
+  test("an address the server refuses sits under its own field, in its language", async () => {
+    expect(
+      await run({ ok: false, error: "invalid", field: "content.en.url" })
+        .outcome,
+    ).toEqual({
+      kind: "refused",
+      errors: { "content.en.url": "invalidField" },
+      notice: null,
+    });
   });
 
   test.each(["forbidden", "failed"] as const)(

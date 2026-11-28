@@ -10,6 +10,7 @@ import {
   AutomaticMessagesSettings,
   WhatsAppTemplatesSettings,
 } from "./messages-cards";
+import { WelcomeWindowSettings } from "./welcome-window-card";
 
 /**
  * One group of settings. Each carries its own heading ("All sessions", "All
@@ -28,9 +29,11 @@ function SettingsCard({ id, children }: { id: string; children: ReactNode }) {
 
 /**
  * Every setting in the dashboard, as cards one under another: sessions,
- * vouchers, subscriptions, payments, and then the automatic messages and the
- * WhatsApp templates (which load only when they come near the screen). They were tabs, which hid all but one
- * of them behind a click. Who may see this screen is settled on the server, in
+ * vouchers, subscriptions, payments, the welcome window (the modal visitors see
+ * on entering the site, configured on a page of its own), and then the
+ * automatic messages and the WhatsApp templates (which, like the window's
+ * status, load only when they come near the screen). They were tabs, which hid
+ * all but one of them behind a click. Who may see this screen is settled on the server, in
  * `page.tsx`.
  */
 export function SettingsSections() {
@@ -54,6 +57,9 @@ export function SettingsSections() {
         </SettingsCard>
         <SettingsCard id="payments">
           <PaymentsSettings />
+        </SettingsCard>
+        <SettingsCard id="welcome-window">
+          <WelcomeWindowSettings />
         </SettingsCard>
         <SettingsCard id="messages">
           <AutomaticMessagesSettings />

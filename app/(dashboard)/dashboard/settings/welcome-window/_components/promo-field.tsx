@@ -26,7 +26,7 @@ export function PromoErrorLine({
   /** The cap a text went over, for the messages that name it. */
   max?: number;
 }) {
-  const t = useTranslations("dashboard.coupons.popup.validation");
+  const t = useTranslations("dashboard.settings.welcomeWindow.validation");
   return (
     <p id={id} role="alert" className="text-xs text-red-600">
       {t(code, { max: max ?? 0 })}

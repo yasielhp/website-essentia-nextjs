@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import type { PromoReplyText } from "@/lib/promo/response";
 import { createBackdropGuard } from "./backdrop-guard";
 import { lockScroll } from "./scroll-lock";
+import { isDrawableTarget, type PromoTarget } from "./target";
 
 /**
  * The window itself, as a modal dialog. Everything it shows arrives as props
@@ -33,9 +34,16 @@ import { lockScroll } from "./scroll-lock";
  *    `prefers-reduced-motion` turns off (`motion-safe:`), and it is declared
  *    in CSS (`starting:`), so there is no state to flip after mounting.
  *
- * The button is a link to the booking page, not a `Button`: that one splits its
- * text into letters joined by no-break spaces, and a 40-character label then
- * cannot wrap on a phone.
+ * The button is a link, not a `Button`: that one splits its text into letters
+ * joined by no-break spaces, and a 40-character label then cannot wrap on a
+ * phone. Where it goes is `target` (`target.ts`): the booking page of her
+ * language by default, an address of this site the administrator typed (the
+ * same tab, through `next/link` with the path exactly as written: the
+ * locale-aware Link would prefix the language again), or a full `https://`
+ * address (a new tab, `rel="noopener noreferrer"`, and a word for a screen
+ * reader that it opens one). A target that is not an address the setting could
+ * hold is not made into a link at all: the window is not drawn, because a
+ * window with no working button is worse than none.
  */
 export function PromoDialog({
   text,
@@ -43,7 +51,8 @@ export function PromoDialog({
   discountLine,
   codeLabel,
   closeLabel,
-  bookingHref,
+  newTabLabel,
+  target,
   onClose,
   onApply,
 }: {
@@ -54,8 +63,10 @@ export function PromoDialog({
   /** «Código»: said to a screen reader before the code. */
   codeLabel: string;
   closeLabel: string;
-  /** Where the button goes (the booking page of this language, with the code). */
-  bookingHref: string;
+  /** «se abre en una pestaña nueva»: said to a screen reader after an outside link's text. */
+  newTabLabel: string;
+  /** Where the button goes (`promoTarget`). */
+  target: PromoTarget;
   onClose: () => void;
   onApply: () => void;
 }) {
@@ -97,6 +108,13 @@ export function PromoDialog({
 
   const eyebrow = text.eyebrow.trim();
   const body = text.body.trim();
+
+  // Never a link to an address nobody checked: the hooks above have run, and
+  // nothing is drawn (the effect finds no dialog to open).
+  if (!isDrawableTarget(target)) return null;
+
+  const buttonClass =
+    "bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-center text-base font-medium break-words text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none sm:w-auto sm:px-8";
 
   return (
     <dialog
@@ -169,13 +187,22 @@ export function PromoDialog({
             )}
           </p>
         )}
-        <Link
-          href={bookingHref}
-          onClick={onApply}
-          className="bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-center text-base font-medium break-words text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none sm:w-auto sm:px-8"
-        >
-          {text.button}
-        </Link>
+        {target.external ? (
+          <a
+            href={target.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onApply}
+            className={buttonClass}
+          >
+            {text.button}
+            <span className="sr-only"> ({newTabLabel})</span>
+          </a>
+        ) : (
+          <Link href={target.href} onClick={onApply} className={buttonClass}>
+            {text.button}
+          </Link>
+        )}
       </div>
     </dialog>
   );

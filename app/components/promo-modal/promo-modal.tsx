@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { writeAppliedCode } from "@/lib/coupons/applied-code";
 import type { PromoReply } from "@/lib/promo/response";
-import { promoBookingHref } from "./booking-href";
 import {
   discountLine,
   promoLocale,
@@ -15,6 +14,7 @@ import {
 import { pageDismissals } from "./dismissals";
 import { PromoDialog } from "./promo-dialog";
 import { browserScheduleEnv, startPromoScheduler } from "./schedule";
+import { promoTarget } from "./target";
 
 /**
  * The promotional window of the public site, drawn once there is one to show.
@@ -29,10 +29,14 @@ import { browserScheduleEnv, startPromoScheduler } from "./schedule";
  * WHAT CLOSING IS. The close button, Escape and the backdrop remember the
  * version as `closed`; the button of the window remembers it as `applied` when
  * it carries a coupon (and as `closed` when it does not), after keeping the
- * coupon's code for the payment step (`writeAppliedCode`), and goes to the
- * booking page of her language. The code travels in the address too
- * (`?cupon=`, which the booking page already reads), so a browser that will
- * not keep anything (a private window) does not lose it. A storage that fails
+ * coupon's code for the payment step (`writeAppliedCode`), WHEREVER the button
+ * leads: the booking page of her language by default (where the code also
+ * travels in the address, `?cupon=`, which the booking page already reads, so
+ * a browser that will not keep anything, a private window, does not lose it),
+ * or the address the administrator typed for her language (`target.ts`), an
+ * address of this site in the same tab or a full `https://` one in a new tab.
+ * With an address of her own the code is kept in storage only: the address is
+ * exactly what was typed. A storage that fails
  * costs only the memory of the choice across visits (this visit keeps its own,
  * `dismissals.ts`), never the page.
  */
@@ -70,6 +74,16 @@ export default function PromoModal({
 
   if (!open) return null;
 
+  // Where the button goes: the booking page by default, or the address the
+  // administrator typed for this language. A reply that got here with an
+  // address that is not one (`parsePromoReply` refuses them first) is not drawn.
+  const target = promoTarget({
+    href: reply.href,
+    code: reply.code,
+    locale: lang,
+  });
+  if (target === null) return null;
+
   const remember = (state: PromoDismissal) => {
     pageDismissals.add(reply.version, state);
     setOpen(false);
@@ -90,7 +104,8 @@ export default function PromoModal({
       discountLine={discountText}
       codeLabel={t("code")}
       closeLabel={tCommon("close")}
-      bookingHref={promoBookingHref(lang, reply.code)}
+      newTabLabel={t("newTab")}
+      target={target}
       onClose={() => remember("closed")}
       onApply={() => {
         if (reply.code === null) {

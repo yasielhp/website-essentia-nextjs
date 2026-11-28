@@ -4,6 +4,10 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconChevronDown, IconCheckmark } from "@/components/ui/icons";
 import type { SelectOption } from "@/components/ui/option-select";
 
+/** The small tag after an option's name, the same as `OptionSelect`'s. */
+const BADGE =
+  "bg-sand-100 text-petroleum-400 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap";
+
 type Props<T extends string> = {
   value: T[];
   options: SelectOption<T>[];
@@ -14,6 +18,16 @@ type Props<T extends string> = {
   /** Shown on the trigger when nothing is selected yet. */
   placeholder?: string;
   searchableFrom?: number;
+  /**
+   * The words of the filter box and of an empty result. They default to the
+   * English the component has always had; a screen in another language passes
+   * its own.
+   */
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  /** Starts with the list open. For a test of the list; nothing else needs it. */
+  defaultOpen?: boolean;
 };
 
 /**
@@ -23,6 +37,10 @@ type Props<T extends string> = {
  * — closing after every pick would make selecting four people four trips.
  * The trigger lists the chosen labels so the selection is readable without
  * opening it.
+ *
+ * An option may carry a `badge` (a small tag after its name) and may be
+ * `disabled`: it is then drawn greyed, cannot be toggled, and is announced as
+ * disabled, as in `OptionSelect`.
  */
 export function MultiOptionSelect<T extends string>({
   value,
@@ -33,8 +51,12 @@ export function MultiOptionSelect<T extends string>({
   ariaLabel,
   placeholder,
   searchableFrom = 8,
+  searchLabel = "Search",
+  searchPlaceholder = "Search…",
+  emptyText = "No matches.",
+  defaultOpen = false,
 }: Props<T>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const generatedId = useId();
@@ -82,6 +104,9 @@ export function MultiOptionSelect<T extends string>({
   }, [open]);
 
   function toggle(option: T) {
+    // A disabled option is not pickable (the button is disabled too; this is
+    // the same rule held where the value is made).
+    if (options.find((o) => o.value === option)?.disabled) return;
     onChange(
       selectedSet.has(option)
         ? value.filter((v) => v !== option)
@@ -137,15 +162,15 @@ export function MultiOptionSelect<T extends string>({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                aria-label="Search"
+                placeholder={searchPlaceholder}
+                aria-label={searchLabel}
                 className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 w-full rounded-xl border px-3 py-2 text-sm outline-none"
               />
             </li>
           )}
           {visible.length === 0 && (
             <li className="text-petroleum-300 px-4 py-3 text-sm">
-              No matches.
+              {emptyText}
             </li>
           )}
           {visible.map((option) => {
@@ -156,10 +181,12 @@ export function MultiOptionSelect<T extends string>({
                   type="button"
                   role="option"
                   aria-selected={isSelected}
+                  disabled={option.disabled}
+                  aria-disabled={option.disabled ? true : undefined}
                   onClick={() => toggle(option.value)}
                   className={`flex w-full items-start justify-between gap-3 px-4 py-3 text-left transition-colors ${
                     isSelected ? "bg-petroleum-50" : "hover:bg-sand-50"
-                  }`}
+                  }${option.disabled ? "cursor-not-allowed opacity-55 hover:bg-transparent" : ""}`}
                 >
                   <span className="min-w-0">
                     <span
@@ -167,7 +194,14 @@ export function MultiOptionSelect<T extends string>({
                         isSelected ? "text-petroleum-700" : "text-petroleum-500"
                       }`}
                     >
-                      {option.label}
+                      {option.badge ? (
+                        <span className="flex flex-wrap items-center gap-2">
+                          {option.label}
+                          <span className={BADGE}>{option.badge}</span>
+                        </span>
+                      ) : (
+                        option.label
+                      )}
                     </span>
                     {option.desc && (
                       <span className="text-petroleum-400 mt-0.5 block text-xs">

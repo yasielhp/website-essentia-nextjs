@@ -25,7 +25,7 @@ type Loaded = { kind: "loading" } | PromoLoad;
  * coupon still on offer and a way to read the list again.
  */
 export function PromoEditor() {
-  const t = useTranslations("dashboard.coupons.popup");
+  const t = useTranslations("dashboard.settings.welcomeWindow");
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [coupons, setCoupons] = useState<CouponsKnown>({ status: "loading" });

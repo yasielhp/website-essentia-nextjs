@@ -86,6 +86,8 @@ Garantía que se mantiene: nunca se cobra un importe distinto del que la clienta
 
 ## 7. Panel
 
+> **Nota del 2026-11-28 (decisión de la dueña):** la configuración de la ventana promocional vive en **Ajustes**, no en Cupones: una tarjeta «Ventana de bienvenida» en la página de Ajustes (su estado de un vistazo) y, a un paso de ella, la página `/dashboard/settings/welcome-window` (Ajustes › Ventana de bienvenida). La lista de cupones ya no lleva ese botón. Lo que sigue, que cita la dirección `/dashboard/coupons/popup`, se escribió antes y se deja como estaba.
+
 Entrada nueva en el menú, solo administradores: **Cupones** (`/dashboard/coupons`).
 
 - **Lista.** Estado (interruptor), código, descuento, a qué se aplica, quién, usos («12 de 50»), vigencia.

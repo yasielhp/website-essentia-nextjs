@@ -126,24 +126,6 @@ describe("the coupon screens", () => {
     ]);
   });
 
-  test("the promotional window reads Coupons (back to the list) › Welcome window, not the raw segment", () => {
-    expect(getBreadcrumbs("/dashboard/coupons/popup")).toEqual([
-      { key: "sections.coupons", href: "/dashboard/coupons" },
-      { key: "leaves.promoModal" },
-    ]);
-    expect(getBreadcrumbs("/dashboard/coupons/popup/")).toEqual(
-      getBreadcrumbs("/dashboard/coupons/popup"),
-    );
-  });
-
-  test("a segment called 'popup' somewhere deeper is not the window's page", () => {
-    expect(
-      getBreadcrumbs("/dashboard/coupons/popup/extra").some(
-        (c) => c.key === "leaves.promoModal",
-      ),
-    ).toBe(false);
-  });
-
   test("a trailing slash changes nothing", () => {
     expect(getBreadcrumbs("/dashboard/coupons/new/")).toEqual(
       getBreadcrumbs("/dashboard/coupons/new"),
@@ -154,6 +136,37 @@ describe("the coupon screens", () => {
     expect(
       getBreadcrumbs("/dashboard/coupons/new/extra").some(
         (c) => c.key === "leaves.newCoupon",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("the welcome window's page", () => {
+  test("reads Settings (back to the window's card) › Welcome window, not the raw segment", () => {
+    expect(getBreadcrumbs("/dashboard/settings/welcome-window")).toEqual([
+      {
+        key: "sections.settings",
+        href: "/dashboard/settings#settings-welcome-window",
+      },
+      { key: "leaves.welcomeWindow" },
+    ]);
+    expect(getBreadcrumbs("/dashboard/settings/welcome-window/")).toEqual(
+      getBreadcrumbs("/dashboard/settings/welcome-window"),
+    );
+  });
+
+  test("it is no longer a page of Coupons: the old address reads as a plain segment, never as the window", () => {
+    expect(
+      getBreadcrumbs(["/dashboard/coupons", "popup"].join("/")).some(
+        (c) => c.key === "leaves.welcomeWindow",
+      ),
+    ).toBe(false);
+  });
+
+  test("a segment of that name somewhere deeper is not the window's page", () => {
+    expect(
+      getBreadcrumbs("/dashboard/settings/welcome-window/extra").some(
+        (c) => c.key === "leaves.welcomeWindow",
       ),
     ).toBe(false);
   });

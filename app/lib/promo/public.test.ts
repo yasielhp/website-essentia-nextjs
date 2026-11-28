@@ -39,12 +39,14 @@ const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
       title: "10 % en tu primera sesión",
       body: "Reserva online y se descuenta al pagar.",
       button: "Reservar",
+      url: "",
     },
     en: {
       eyebrow: "Welcome",
       title: "10% off your first session",
       body: "Book online and it comes off when you pay.",
       button: "Book",
+      url: "",
     },
   },
   ...over,
@@ -82,6 +84,7 @@ describe("when the window shows", () => {
       delayMs: 7000,
       code: "BIENVENIDA10",
       discount: { type: "percent", value: 10 },
+      href: null,
       text: {
         eyebrow: "Bienvenida",
         title: "10 % en tu primera sesión",
@@ -91,6 +94,92 @@ describe("when the window shows", () => {
     });
     const english = decidePublicPromo(snapshot(), "en", NOW);
     expect(english).toMatchObject({ show: true, text: { button: "Book" } });
+  });
+
+  describe("where the button leads", () => {
+    const withUrls = (es: string, en = "") => {
+      const base = setting();
+      return setting({
+        content: {
+          es: { ...base.content.es, url: es },
+          en: { ...base.content.en, url: en },
+        },
+      });
+    };
+    const answer = (value: PromoModal, locale: "es" | "en" = "es") =>
+      decidePublicPromo(
+        { setting: value, coupon: { kind: "found", facts: facts() } },
+        locale,
+        NOW,
+      );
+
+    test("none is null: the booking page", () => {
+      expect(answer(withUrls(""))).toMatchObject({ show: true, href: null });
+    });
+
+    test.each([
+      "/es/reserva",
+      "/wellness?x=1#top",
+      "https://example.com/oferta?x=1",
+    ])("%s goes out exactly as saved", (url) => {
+      expect(answer(withUrls(url))).toMatchObject({ show: true, href: url });
+    });
+
+    test("each language has its own, and the other one's never leaves", () => {
+      const both = withUrls("/es/reserva", "https://example.com/en");
+      expect(answer(both, "es")).toMatchObject({ href: "/es/reserva" });
+      expect(answer(both, "en")).toMatchObject({
+        href: "https://example.com/en",
+      });
+      expect(JSON.stringify(answer(both, "es"))).not.toContain("example.com");
+      expect(JSON.stringify(answer(both, "en"))).not.toContain("/es/reserva");
+    });
+
+    test("an address that is not one is NO window, never a link to it (the setting's schema keeps them out; this is the second lock, for what was damaged on the way)", () => {
+      for (const url of [
+        "http://example.com",
+        "javascript:alert(1)",
+        "//evil.example",
+        "/\\evil.example",
+        "example.com",
+        "/a b",
+        'https://example.com/"x',
+        "https://user:pass@example.com",
+      ]) {
+        expect(answer(withUrls(url))).toEqual(off);
+      }
+    });
+
+    test("a snapshot kept by an older build, whose texts have no address at all, is a window with none", () => {
+      const base = setting();
+      const old = structuredClone(base) as unknown as {
+        content: { es: Record<string, unknown> };
+      };
+      delete old.content.es.url;
+      expect(answer(old as unknown as PromoModal)).toMatchObject({
+        show: true,
+        href: null,
+        version: promoVersionOf(base, "es", { type: "percent", value: 10 }),
+      });
+    });
+
+    test("the address is part of the version: changing it brings the window back to whoever closed it", () => {
+      const a = answer(withUrls("")) as { version: string };
+      const b = answer(withUrls("/es/reserva")) as { version: string };
+      const c = answer(withUrls("https://example.com/")) as { version: string };
+      expect(new Set([a.version, b.version, c.version]).size).toBe(3);
+    });
+
+    test("it asks nothing more of the setting: the reply carries the address and not the rest of the text object", () => {
+      const reply = answer(withUrls("/es/reserva"));
+      if (!reply.show) throw new Error("expected a window");
+      expect(Object.keys(reply.text).sort()).toEqual([
+        "body",
+        "button",
+        "eyebrow",
+        "title",
+      ]);
+    });
   });
 
   test("a window with no coupon shows its text alone: no code, no discount", () => {
@@ -344,6 +433,7 @@ describe("what leaves the server", () => {
       "code",
       "delayMs",
       "discount",
+      "href",
       "show",
       "text",
       "version",

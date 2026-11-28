@@ -17,6 +17,7 @@ import {
 import {
   defaultPromoModal,
   type PromoField,
+  type PromoModal,
   type PromoModalInput,
 } from "./schema";
 
@@ -132,6 +133,7 @@ const text = (over: Record<string, string> = {}) => ({
   title: "10 % en tu primera sesión",
   body: "Reserva online y se descuenta al pagar.",
   button: "Reservar",
+  url: "",
   ...over,
 });
 const form = (over: Partial<PromoModalInput> = {}): PromoModalInput => ({
@@ -727,10 +729,11 @@ describe("what the site reads", () => {
 
   test("a saved window reads back as saved", async () => {
     put(stored());
+    // What is read has every field: an address that was never typed is "".
     expect(await readPromoModal()).toEqual({
       ...stored(),
       couponCode: "BIENVENIDA10",
-    });
+    } as PromoModal);
   });
 
   test("a value that is not a window is the default, never a throw", async () => {

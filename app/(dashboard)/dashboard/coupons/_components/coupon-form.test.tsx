@@ -8,6 +8,7 @@ import en from "../../../../../messages/en/dashboard.json";
 import { newClientConditions } from "@/lib/coupons/eligibility";
 import type { CouponView } from "@/lib/coupons/read";
 import { buildScopeOptions } from "@/lib/coupons/scope-options";
+import { ConfirmDialog } from "../../settings/messages/email/confirm-dialog";
 import type { ScopeLoad, SegmentsLoad } from "./use-coupon-data";
 
 // The form is a page and asks before a link leaves it (`useUnsavedGuard`),
@@ -141,6 +142,12 @@ const chosenOf = (html: string, name: string) =>
     .map((m) => m[0])
     .filter((tag) => tag.includes('checked=""'))
     .map((tag) => tag.match(/value="([^"]+)"/)?.[1]);
+
+/** The text a select's trigger shows (what is chosen, or its placeholder). */
+const triggerOf = (html: string, id: string) =>
+  (html.match(new RegExp(`<button id="${id}"[^>]*>(.*?)</button>`))?.[1] ?? "")
+    .replace(/<[^>]+>/g, "")
+    .trim();
 
 /** The opening tag of the element with this id. */
 const tagOf = (html: string, id: string) =>
@@ -372,6 +379,89 @@ describe("the page is wired to the reducer that decides what a save does", () =>
   });
 });
 
+describe("Cancel and Save are in the header, not at the bottom", () => {
+  const html = render({ coupon: view() });
+  const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+  const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+  const source = readFileSync(join(import.meta.dir, "coupon-form.tsx"), "utf8");
+
+  test("the header holds both buttons, with Cancel's id (the question hands focus back to it)", () => {
+    expect(header).toContain('id="coupon-cancel-button"');
+    expect(header).toContain(">Cancelar<");
+    expect(header).toContain(">Guardar<");
+    expect(header).toContain('type="submit"');
+  });
+
+  test("Save is outside the <form> in the page, so it names the form it submits, and the form has that id", () => {
+    expect(tagOf(header, "coupon-form")).toBe("");
+    expect(header).toMatch(/<button type="submit"[^>]*form="coupon-form"/);
+    expect(html).toMatch(/<form id="coupon-form"/);
+    expect(source).toContain('const FORM_ID = "coupon-form"');
+    expect(source).toContain('<Button type="submit" form={FORM_ID}');
+    expect(source).toContain("id={FORM_ID}");
+  });
+
+  test("nothing is left at the bottom: no submit button, no Cancel, no row of buttons inside the form", () => {
+    expect(form).not.toContain('type="submit"');
+    expect(form).not.toContain("coupon-cancel-button");
+    expect(form).not.toContain(">Guardar<");
+    expect(form).not.toContain(">Cancelar<");
+    expect(source.match(/type="submit"/g)).toHaveLength(1);
+    expect(source.match(/<Button\b[^>]*type="submit"/g)).toHaveLength(1);
+  });
+
+  test("Cancel is always next to Save in the header's actions: nothing swaps them for a bar any more", () => {
+    const actions = source.slice(
+      source.indexOf("actions={"),
+      source.indexOf("/>", source.indexOf("actions={")),
+    );
+    expect(actions).toContain('id="coupon-cancel-button"');
+    expect(actions).toContain('<Button type="submit" form={FORM_ID}');
+    expect(actions).not.toContain("asking");
+    // not a conditional that swaps the buttons for something else
+    expect(actions).not.toMatch(/^actions=\{\s*\w+ \?/);
+    // both are in the markup of the page as it opens
+    expect(header).toContain(">Cancelar<");
+    expect(header).toContain(">Guardar<");
+  });
+
+  test("Save keeps its rules: off while a save or a switch runs, 'Guardando…' while it saves", () => {
+    expect(source).toContain("disabled={!canSave(ui)}");
+    expect(source).toContain('submitting ? t("form.saving") : t("form.save")');
+    expect(es.coupons.form.saving).toBe("Guardando…");
+  });
+
+  test("what Save answered is drawn right under the header, above the sections, and the field errors stay under their inputs", () => {
+    const at = (needle: string) => source.indexOf(needle);
+    // The element, not the word in the comment above the component.
+    const formAt = at("<form\n");
+    expect(formAt).toBeGreaterThan(0);
+    expect(at("{notice && (")).toBeGreaterThan(at("<MessagePageHeader"));
+    expect(at("{notice && (")).toBeLessThan(formAt);
+    expect(at("errors.fieldsToFix")).toBeLessThan(formAt);
+    expect(at("{ui.banner && (")).toBeLessThan(formAt);
+    // none of them is inside the form any more
+    expect(source.slice(formAt).includes("errors.${notice}")).toBe(false);
+    expect(source.slice(formAt).includes("fieldsToFix")).toBe(false);
+    // and the fields still carry their own
+    expect(source.slice(formAt)).toContain("error={errors.code}");
+  });
+
+  test("the line that says there is something to fix exists in both languages", () => {
+    expect(es.coupons.errors.fieldsToFix).toContain("corregir");
+    expect(en.coupons.errors.fieldsToFix).toContain("fixing");
+  });
+
+  test("Enter in a text box still saves (Save is the form's default submit button through form=), except in a select's filter box", () => {
+    // The default button of a form is its first submit button in tree order
+    // whose form owner it is, `form=` included: so Enter in a text field
+    // submits through it, and a disabled Save blocks it as before.
+    expect(source).toContain('e.key === "Enter" && isFilterBox(e.target)');
+    expect(source).toContain('target.type === "search"');
+    expect(source).toContain("onSubmit={handleSubmit}");
+  });
+});
+
 describe("the fields the coupon cannot do without are marked", () => {
   const html = render();
   const label = (id: string) =>
@@ -398,20 +488,34 @@ describe("the fields the coupon cannot do without are marked", () => {
 });
 
 describe("what applies to", () => {
-  test("a whole service is ticked and its session types are shown as included", () => {
+  test("'only some' is two selects with visible labels, bound to them, and no box left to tick", () => {
     const html = render({ coupon: view({ serviceIds: ["manual-therapies"] }) });
     expect(chosen(html, "coupon-scope", "some")).toBe(true);
-    expect(html).toContain(">Manual Therapies<");
-    expect(html).toContain("Todo el servicio");
-    expect(html).toContain("Incluido");
+    for (const [id, name] of [
+      ["coupon-scope-services", "Servicios completos"],
+      ["coupon-scope-tiers", "Tratamientos concretos"],
+    ] as const) {
+      expect(html).toContain(`<label for="${id}"`);
+      expect(html).toMatch(
+        new RegExp(`<label for="${id}"[^>]*>${name}</label>`),
+      );
+      expect(tagOf(html, id)).toContain('role="combobox"');
+    }
+    expect(html).not.toContain('type="checkbox"');
   });
 
-  test("a session type can be ticked alone, and one switched off is marked", () => {
+  test("a whole service is chosen in the first select, and its treatments are not chosen in the second: they are included, not picked", () => {
+    const html = render({ coupon: view({ serviceIds: ["manual-therapies"] }) });
+    expect(triggerOf(html, "coupon-scope-services")).toBe("Manual Therapies");
+    expect(triggerOf(html, "coupon-scope-tiers")).toBe("Elige tratamientos…");
+  });
+
+  test("a session type chosen alone is in the second select, and one switched off is still chosen", () => {
     const html = render({
       coupon: view({ tierIds: ["bbbbbbbb-1111-4222-8333-444455556666"] }),
     });
-    expect(html).toContain("Aurum");
-    expect(html).toContain("Desactivado");
+    expect(triggerOf(html, "coupon-scope-services")).toBe("Elige servicios…");
+    expect(triggerOf(html, "coupon-scope-tiers")).toBe("Aurum");
   });
 
   test("what the coupon names that is not offered is listed with a way to remove it, a session type by its name when the read knows it and never by a piece of its id", () => {
@@ -500,7 +604,7 @@ describe("the hint that a discount would apply to nothing", () => {
 });
 
 describe("who can use it", () => {
-  test("new clients and the newsletter are two boxes under 'conditions'", () => {
+  test("the conditions are ONE select with a visible label, showing what is chosen, and no boxes", () => {
     const html = render({
       coupon: view({
         eligibility: {
@@ -514,9 +618,33 @@ describe("who can use it", () => {
       }),
     });
     expect(chosen(html, "coupon-who", "conditions")).toBe(true);
-    expect(html).toContain("Solo clientas nuevas");
-    expect(html).toContain("Suscritas a la newsletter");
-    expect(html).toContain("ninguna reserva confirmada ni completada");
+    expect(html).toMatch(
+      /<label for="coupon-who-conditions"[^>]*>Condiciones<\/label>/,
+    );
+    expect(tagOf(html, "coupon-who-conditions")).toContain('role="combobox"');
+    expect(triggerOf(html, "coupon-who-conditions")).toBe(
+      "Solo clientas nuevas, Suscritas a la newsletter",
+    );
+    expect(html).not.toContain('type="checkbox"');
+  });
+
+  test("with one condition only that one shows", () => {
+    const only = (newClients: boolean, newsletterOnly: boolean) =>
+      render({
+        coupon: view({
+          eligibility: {
+            kind: "conditions",
+            conditions: newClientConditions({ newClients, newsletterOnly }),
+          },
+          eligibilityKey: newClients ? "new" : "newsletter",
+        }),
+      });
+    expect(triggerOf(only(true, false), "coupon-who-conditions")).toBe(
+      "Solo clientas nuevas",
+    );
+    expect(triggerOf(only(false, true), "coupon-who-conditions")).toBe(
+      "Suscritas a la newsletter",
+    );
   });
 
   test("conditions the form cannot build are shown as custom and kept", () => {
@@ -597,28 +725,99 @@ describe("who can use it", () => {
   });
 });
 
-describe("the page asks before it loses what was typed", () => {
+describe("the page asks before it loses what was typed: one modal, for Cancel and for a link", () => {
   const source = readFileSync(join(import.meta.dir, "coupon-form.tsx"), "utf8");
 
   test("a link that leaves is guarded while something is unsaved and nothing is being saved", () => {
     expect(source).toContain(
       "useUnsavedGuard(dirty && !submitting && !ui.leaving)",
     );
-    expect(source).toContain("<UnsavedBar");
   });
 
-  test("Cancel asks first when the form was touched, through the same decision the template form uses", () => {
+  test("the inline bar and the yellow bar are gone: no DiscardBar, no UnsavedBar, not even imported", () => {
+    expect(source).not.toContain("DiscardBar");
+    expect(source).not.toContain("UnsavedBar");
+    expect(source).not.toContain("useDialogFocus");
+  });
+
+  test("there is ONE ConfirmDialog, shown only while a question is open, and it starts on 'keep editing'", () => {
+    expect(source.match(/<ConfirmDialog/g)).toHaveLength(1);
+    expect(source).toContain("{question && (");
+    expect(source).toContain(
+      "const question = discardQuestion(asking, guard.pending);",
+    );
+    expect(source).toContain('title={t("form.discardTitle")}');
+    expect(source).toContain('body={t("form.discardBody")}');
+    expect(source).toContain('yesLabel={t("form.discardYes")}');
+    expect(source).toContain('noLabel={t("form.discardKeep")}');
+    // focus returns to Cancel, the button that is always there
+    expect(source).toContain('returnTo="coupon-cancel-button"');
+  });
+
+  test("Cancel with changes opens it, Cancel with none goes straight back, through the same decision the template form uses", () => {
     expect(source).toContain("closeDecision({ dirty, submitting })");
-    expect(source).toContain('decision === "ask"');
-    expect(source).toContain("<DiscardBar");
+    expect(source).toContain('decision === "close"');
+    expect(source).toContain('decision === "ask") setAsking(true)');
   });
 
-  test("the question exists in both languages", () => {
-    expect(es.coupons.form.discardConfirm).toBe(
-      "¿Descartar los cambios de este cupón?",
+  test("answering it: for a link, 'keep editing' is the guard's stay and 'discard' is its leave; for Cancel, 'discard' goes to the list", () => {
+    const dialog = source.slice(source.indexOf("<ConfirmDialog"));
+    expect(dialog).toContain('if (question === "link") guard.stay();');
+    expect(dialog).toContain('if (question === "link") guard.leave();');
+    expect(dialog).toContain("else closeToList();");
+    // both answers close Cancel's question too, so nothing stays open behind
+    expect(dialog.match(/setAsking\(false\)/g)).toHaveLength(2);
+  });
+
+  test("the form as it opens has no dialog and no question on screen", () => {
+    const html = render({ coupon: view() });
+    expect(html).not.toContain("<dialog");
+    expect(html).not.toContain('role="alertdialog"');
+    expect(html).not.toContain("Seguir editando");
+  });
+
+  test("the modal says what the owner asked, as the shared dialog draws it", () => {
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="es" messages={{ dashboard: es }}>
+        <ConfirmDialog
+          title={es.coupons.form.discardTitle}
+          body={es.coupons.form.discardBody}
+          yesLabel={es.coupons.form.discardYes}
+          workingLabel={es.coupons.form.discardYes}
+          noLabel={es.coupons.form.discardKeep}
+          returnTo="coupon-cancel-button"
+          busy={false}
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        />
+      </NextIntlClientProvider>,
     );
-    expect(en.coupons.form.discardConfirm).toBe(
-      "Discard the changes to this coupon?",
+    expect(html).toContain('role="alertdialog"');
+    expect(html).toContain("¿Descartar los cambios?");
+    expect(html).toContain(
+      "Tienes cambios sin guardar. Si sales ahora, se perderán.",
     );
+    // the safe answer is first and takes the focus; the other one is the danger button
+    expect(html.indexOf("Seguir editando")).toBeLessThan(
+      html.indexOf("Descartar<"),
+    );
+    expect(html).toMatch(/data-autofocus[^>]*>[\s\S]*Seguir editando/);
+  });
+
+  test("the words exist in both languages, and the old question is gone", () => {
+    expect(es.coupons.form.discardTitle).toBe("¿Descartar los cambios?");
+    expect(es.coupons.form.discardBody).toBe(
+      "Tienes cambios sin guardar. Si sales ahora, se perderán.",
+    );
+    expect(es.coupons.form.discardKeep).toBe("Seguir editando");
+    expect(es.coupons.form.discardYes).toBe("Descartar");
+    expect(en.coupons.form.discardTitle).toBe("Discard your changes?");
+    expect(en.coupons.form.discardBody).toBe(
+      "You have unsaved changes. If you leave now, they will be lost.",
+    );
+    expect(en.coupons.form.discardKeep).toBe("Keep editing");
+    expect(en.coupons.form.discardYes).toBe("Discard");
+    expect("discardConfirm" in es.coupons.form).toBe(false);
+    expect("discardConfirm" in en.coupons.form).toBe(false);
   });
 });

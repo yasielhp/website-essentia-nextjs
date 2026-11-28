@@ -22,8 +22,8 @@ const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   enabled: true,
   couponCode: "BIENVENIDA10",
   content: {
-    es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-    en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+    es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
+    en: { eyebrow: "", title: "Hello", body: "", button: "Book", url: "" },
   },
   ...over,
 });
@@ -115,8 +115,8 @@ describe("the coupon it names", () => {
 describe("the texts", () => {
   const withEnglish = (button: string): Partial<PromoModal> => ({
     content: {
-      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-      en: { eyebrow: "", title: "Hello", body: "", button: button },
+      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
+      en: { eyebrow: "", title: "Hello", body: "", button: button, url: "" },
     },
   });
 
@@ -129,8 +129,14 @@ describe("the texts", () => {
   test("a title that only LOOKS written (zero-width spaces, a braille blank) is not a title: the language is flagged as the site would treat it", () => {
     const invisible = (title: string): Partial<PromoModal> => ({
       content: {
-        es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-        en: { eyebrow: "", title, body: "", button: "Book" },
+        es: {
+          eyebrow: "",
+          title: "Hola",
+          body: "",
+          button: "Reservar",
+          url: "",
+        },
+        en: { eyebrow: "", title, body: "", button: "Book", url: "" },
       },
     });
     for (const title of [
@@ -249,7 +255,13 @@ describe("the dot on a language", () => {
         form({
           enabled: false,
           content: {
-            es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
+            es: {
+              eyebrow: "",
+              title: "Hola",
+              body: "",
+              button: "Reservar",
+              url: "",
+            },
             en: blank.en,
           },
         }),

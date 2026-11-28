@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { endBoundSchema, startBoundSchema } from "@/lib/coupons/input";
 import { normalizeCouponCode } from "@/lib/coupons/rules";
+import { isPromoUrl, PROMO_URL_MAX } from "./url";
 
 /**
  * The promotional window (the modal a visitor sees on entering the website):
@@ -58,6 +59,8 @@ export const PROMO_LIMITS = {
   title: 80,
   body: 400,
   button: 40,
+  /** The address the button leads to (`url.ts`). */
+  url: PROMO_URL_MAX,
   delaySeconds: 60,
 } as const;
 
@@ -110,6 +113,22 @@ const plainText = (max: number) =>
     .refine((text) => codePointLength(text) <= max, "tooLong")
     .refine(isPlainText, "plainTextOnly");
 
+/**
+ * The address the button leads to, in one language: none (empty), an address on
+ * this site (starts with ONE slash) or a full `https://` one (`url.ts` says
+ * exactly which, and it is the same question the route and the browser ask
+ * again). Trimmed, capped, and REFUSED when it is none of those, with the reason
+ * `urlInvalid`: never cleaned up into another address. An old stored value that
+ * has no `url` at all reads as none (`.default("")`), so a window saved before
+ * the field existed still reads; saving writes the new shape.
+ */
+const buttonUrl = z
+  .string()
+  .trim()
+  .refine((text) => codePointLength(text) <= PROMO_LIMITS.url, "tooLong")
+  .refine(isPromoUrl, "urlInvalid")
+  .default("");
+
 /** One language of the window. Any of them may be empty while it is being written. */
 export const promoTextSchema = z.strictObject({
   /** The small line above the title; optional. */
@@ -117,6 +136,8 @@ export const promoTextSchema = z.strictObject({
   title: plainText(PROMO_LIMITS.title),
   body: plainText(PROMO_LIMITS.body),
   button: plainText(PROMO_LIMITS.button),
+  /** Where the button leads; empty is the booking page. */
+  url: buttonUrl,
 });
 
 export type PromoText = z.output<typeof promoTextSchema>;
@@ -126,6 +147,7 @@ export const PROMO_TEXT_KEYS = [
   "title",
   "body",
   "button",
+  "url",
 ] as const satisfies readonly PromoTextKey[];
 
 export const promoModalSchema = z
@@ -224,6 +246,7 @@ export function defaultPromoModal(): PromoModal {
     title: "",
     body: "",
     button: "",
+    url: "",
   });
   return {
     enabled: false,

@@ -2,9 +2,17 @@
 
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { MultiOptionSelect } from "@/components/ui/multi-option-select";
 import type { ScopeChoice } from "@/lib/coupons/form-state";
 import type { ValidationKey } from "@/lib/coupons/form-state";
 import { unknownScope } from "@/lib/coupons/scope-options";
+import {
+  changedIds,
+  scopeValues,
+  serviceOptions,
+  tierOptions,
+  type ScopeWords,
+} from "@/lib/coupons/select-options";
 import { ErrorLine } from "./field";
 import type { ScopeLoad } from "./use-coupon-data";
 
@@ -13,11 +21,15 @@ const RADIO = "accent-petroleum-700 size-4";
 /**
  * "Applies to": everything, or only some services and treatments.
  *
- * A service ticked covers every session type it has, now and later; a session
- * type of a ticked service is shown ticked and cannot be unticked on its own
- * (it is included). A session type can also be ticked by itself without its
- * service. Both lists empty is "everything", so choosing "only some" and
- * ticking nothing is refused by the form, not sent.
+ * "Only some" is two selects, not a tree of boxes: whole SERVICES (one option
+ * each, which takes all its session types, now and later) and single
+ * TREATMENTS (one option each). A treatment of a service picked as a whole is
+ * included: it stays in the list, greyed and marked, cannot be toggled on its
+ * own and is not part of the select's value (the rules are
+ * `app/lib/coupons/select-options.ts`, which also turns what a select hands
+ * back into the toggles the form already has: its state and reducers are the
+ * same as with boxes). Both lists empty is "everything", so choosing "only
+ * some" and picking nothing is refused by the form, not sent.
  *
  * What the coupon already names but the read does not offer (a service that is
  * off sale, a session type that is gone) is listed apart so it can be seen and
@@ -62,6 +74,20 @@ export function ScopePicker({
     unknown.serviceIds.length + unknown.tierIds.length > 0;
   const tierLabels = load.status === "ready" ? load.tierLabels : {};
   const held = serviceIds.length + tierIds.length;
+
+  // What the two selects are made of, from the same words as the rest.
+  const words: ScopeWords = {
+    serviceDesc: t("serviceDesc"),
+    tierOff: t("tierOff"),
+    included: t("included"),
+    minutes: (count) => t("minutes", { count }),
+  };
+  const values = scopeValues(services, serviceIds, tierIds);
+  const filterWords = {
+    searchLabel: t("searchLabel"),
+    searchPlaceholder: t("searchPlaceholder"),
+    emptyText: t("noMatches"),
+  };
 
   return (
     <fieldset
@@ -112,70 +138,51 @@ export function ScopePicker({
       )}
 
       {scope === "some" && load.status === "ready" && (
-        <div className="border-sand-200 flex max-h-96 flex-col gap-4 overflow-y-auto rounded-xl border p-4">
-          {load.services.map((service) => {
-            const whole = serviceIds.includes(service.id);
-            return (
-              <div key={service.id} className="flex flex-col gap-2">
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={whole}
-                    disabled={disabled}
-                    onChange={() => onToggleService(service.id)}
-                    className={RADIO}
-                  />
-                  <span className="text-petroleum-700 text-sm font-medium">
-                    {service.title}
-                  </span>
-                  <span className="text-petroleum-400 text-xs">
-                    {t("wholeService")}
-                  </span>
-                </label>
-                <ul className="ml-6 flex flex-col gap-1.5">
-                  {service.tiers.map((tier) => {
-                    const picked = tierIds.includes(tier.id);
-                    return (
-                      <li key={tier.id}>
-                        <label
-                          className={`flex items-center gap-2.5 ${
-                            whole ? "opacity-70" : "cursor-pointer"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={whole || picked}
-                            disabled={disabled || whole}
-                            onChange={() => onToggleTier(tier.id)}
-                            className={RADIO}
-                          />
-                          <span className="text-petroleum-700 text-sm">
-                            {tier.label}
-                            {tier.minutes !== null && (
-                              <span className="text-petroleum-400">
-                                {" · "}
-                                {t("minutes", { count: tier.minutes })}
-                              </span>
-                            )}
-                          </span>
-                          {!tier.active && (
-                            <span className="bg-sand-100 text-petroleum-500 rounded-full px-2 py-0.5 text-[11px] font-medium">
-                              {t("tierOff")}
-                            </span>
-                          )}
-                          {whole && (
-                            <span className="text-petroleum-400 text-xs">
-                              {t("included")}
-                            </span>
-                          )}
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
+        <div className="flex flex-col gap-4 pl-6.5">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="coupon-scope-services"
+              className="text-petroleum-500 text-xs font-medium"
+            >
+              {t("servicesLabel")}
+            </label>
+            <MultiOptionSelect
+              id="coupon-scope-services"
+              value={values.services}
+              options={serviceOptions(load.services, words)}
+              placeholder={t("servicesPlaceholder")}
+              disabled={disabled}
+              onChange={(next) => {
+                // One change per click: the form toggles that one service.
+                for (const id of changedIds(values.services, next)) {
+                  onToggleService(id);
+                }
+              }}
+              {...filterWords}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="coupon-scope-tiers"
+              className="text-petroleum-500 text-xs font-medium"
+            >
+              {t("tiersLabel")}
+            </label>
+            <MultiOptionSelect
+              id="coupon-scope-tiers"
+              value={values.tiers}
+              options={tierOptions(load.services, serviceIds, words)}
+              placeholder={t("tiersPlaceholder")}
+              disabled={disabled}
+              onChange={(next) => {
+                for (const id of changedIds(values.tiers, next)) {
+                  onToggleTier(id);
+                }
+              }}
+              {...filterWords}
+            />
+            <p className="text-petroleum-400 text-xs">{t("tiersHelp")}</p>
+          </div>
         </div>
       )}
 

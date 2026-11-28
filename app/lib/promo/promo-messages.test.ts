@@ -18,7 +18,7 @@ import { PROMO_TEXT_KEYS } from "./schema";
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const SCREENS = join(
   ROOT,
-  "app/(dashboard)/dashboard/coupons/popup/_components",
+  "app/(dashboard)/dashboard/settings/welcome-window/_components",
 );
 
 type Tree = { [key: string]: string | Tree };
@@ -45,7 +45,7 @@ function placeholders(text: string): string[] {
   return [...names].sort();
 }
 
-const PREFIX = "coupons.popup.";
+const PREFIX = "settings.welcomeWindow.";
 const keys = (locale: "es" | "en") =>
   Object.keys(flat[locale])
     .filter((key) => key.startsWith(PREFIX))
@@ -96,13 +96,17 @@ describe("the window's copy is the same in both languages", () => {
   test("the crumb and the button are named in both, and Spanish says the owner's words", () => {
     for (const locale of ["es", "en"] as const) {
       expect(
-        flat[locale]["breadcrumbs.leaves.promoModal"]?.trim(),
+        flat[locale]["breadcrumbs.leaves.welcomeWindow"]?.trim(),
       ).toBeTruthy();
-      expect(flat[locale]["coupons.popup.link"]?.trim()).toBeTruthy();
-      expect(flat[locale]["coupons.popup.title"]?.trim()).toBeTruthy();
+      expect(
+        flat[locale]["settings.welcomeWindow.card.heading"]?.trim(),
+      ).toBeTruthy();
+      expect(flat[locale]["settings.welcomeWindow.title"]?.trim()).toBeTruthy();
     }
-    expect(flat.es["coupons.popup.link"]).toBe("Ventana de bienvenida");
-    expect(flat.es["breadcrumbs.leaves.promoModal"]).toBe(
+    expect(flat.es["settings.welcomeWindow.card.heading"]).toBe(
+      "Ventana de bienvenida",
+    );
+    expect(flat.es["breadcrumbs.leaves.welcomeWindow"]).toBe(
       "Ventana de bienvenida",
     );
   });
@@ -110,8 +114,8 @@ describe("the window's copy is the same in both languages", () => {
 
 describe("what the copy promises, which the public side has to keep", () => {
   test("a window someone closed does not come back unless its content changes, and a change of the switch, the wait or the dates does not bring it back", () => {
-    const es = flat.es["coupons.popup.when.description"]!;
-    const en = flat.en["coupons.popup.when.description"]!;
+    const es = flat.es["settings.welcomeWindow.when.description"]!;
+    const en = flat.en["settings.welcomeWindow.when.description"]!;
     expect(es).toContain("salvo que cambies su contenido");
     expect(es).toMatch(
       /interruptor, la espera o las fechas no hace que vuelva/,
@@ -127,27 +131,29 @@ describe("what the copy promises, which the public side has to keep", () => {
   });
 
   test("a change takes up to a minute to be seen on the website, and the page says so (the CDN keeps the answer for that long)", () => {
-    expect(flat.es["coupons.popup.when.description"]).toContain(
+    expect(flat.es["settings.welcomeWindow.when.description"]).toContain(
       "Los cambios pueden tardar hasta un minuto en verse en la web.",
     );
-    expect(flat.en["coupons.popup.when.description"]).toContain(
+    expect(flat.en["settings.welcomeWindow.when.description"]).toContain(
       "Changes can take up to a minute to show on the website.",
     );
   });
 
   test("a coupon that has not started yet is not announced, and the help says so beside the others", () => {
-    expect(flat.es["coupons.popup.coupon.help"]).toContain(
+    expect(flat.es["settings.welcomeWindow.coupon.help"]).toContain(
       "que aún no ha empezado",
     );
-    expect(flat.en["coupons.popup.coupon.help"]).toContain("not started yet");
+    expect(flat.en["settings.welcomeWindow.coupon.help"]).toContain(
+      "not started yet",
+    );
   });
 
   test("the title and the button say what their asterisk means", () => {
     for (const key of ["title", "button"]) {
-      expect(flat.es[`coupons.popup.text.${key}.help`]).toContain(
+      expect(flat.es[`settings.welcomeWindow.text.${key}.help`]).toContain(
         "Necesario para que se muestre la ventana",
       );
-      expect(flat.en[`coupons.popup.text.${key}.help`]).toContain(
+      expect(flat.en[`settings.welcomeWindow.text.${key}.help`]).toContain(
         "Needed for the window to show",
       );
     }
@@ -155,19 +161,19 @@ describe("what the copy promises, which the public side has to keep", () => {
 
   test("a code the window names cannot change: the coupon form says why, in both languages", () => {
     expect(flat.es["coupons.validation.codeInWindow"]).toBe(
-      "Este cupón está en la ventana de bienvenida. Cambia o quita el cupón de la ventana antes de cambiar su código.",
+      "Este cupón está en la ventana de bienvenida (Ajustes › Ventana de bienvenida). Cambia o quita el cupón de la ventana antes de cambiar su código.",
     );
     expect(flat.en["coupons.validation.codeInWindow"]).toContain(
-      "welcome window",
+      "Settings › Welcome window",
     );
     expect(flat.en["coupons.validation.codeInWindow"]).not.toContain("'");
   });
 
   test("a text refused as not plain says invisible characters are refused too", () => {
-    expect(flat.es["coupons.popup.validation.plainText"]).toContain(
+    expect(flat.es["settings.welcomeWindow.validation.plainText"]).toContain(
       "invisibles",
     );
-    expect(flat.en["coupons.popup.validation.plainText"]).toContain(
+    expect(flat.en["settings.welcomeWindow.validation.plainText"]).toContain(
       "invisible",
     );
   });
@@ -175,14 +181,14 @@ describe("what the copy promises, which the public side has to keep", () => {
 
 describe("every key the code builds has a text", () => {
   const sections: (readonly [string, readonly string[]])[] = [
-    ["coupons.popup.errors", PROMO_ERROR_KEYS],
-    ["coupons.popup.validation", PROMO_VALIDATION_KEYS],
+    ["settings.welcomeWindow.errors", PROMO_ERROR_KEYS],
+    ["settings.welcomeWindow.validation", PROMO_VALIDATION_KEYS],
     [
-      "coupons.popup.warnings.coupon",
+      "settings.welcomeWindow.warnings.coupon",
       ["inactive", "not_started", "expired", "exhausted"],
     ],
     [
-      "coupons.popup.coupon.state",
+      "settings.welcomeWindow.coupon.state",
       [
         "inactive",
         "not_started",
@@ -193,7 +199,7 @@ describe("every key the code builds has a text", () => {
       ],
     ],
     [
-      "coupons.popup.warnings",
+      "settings.welcomeWindow.warnings",
       [
         "heading",
         "couponUnknown",
@@ -205,7 +211,8 @@ describe("every key the code builds has a text", () => {
       ],
     ],
     ...PROMO_TEXT_KEYS.map(
-      (key) => [`coupons.popup.text.${key}`, ["label", "help"]] as const,
+      (key) =>
+        [`settings.welcomeWindow.text.${key}`, ["label", "help"]] as const,
     ),
   ];
 
@@ -231,9 +238,12 @@ describe("every key the code builds has a text", () => {
   test("every key the screens ask for in plain text exists, in both languages", () => {
     // Each component opens its own namespace (the form also has the discard bar's).
     const namespaces: Record<string, string[]> = {
-      "promo-form.tsx": ["coupons.popup.", "coupons.popup.form."],
-      "promo-editor.tsx": ["coupons.popup."],
-      "promo-preview.tsx": ["coupons.popup.preview."],
+      "promo-form.tsx": [
+        "settings.welcomeWindow.",
+        "settings.welcomeWindow.form.",
+      ],
+      "promo-editor.tsx": ["settings.welcomeWindow."],
+      "promo-preview.tsx": ["settings.welcomeWindow.preview."],
     };
     let asked = 0;
     for (const [name, prefixes] of Object.entries(namespaces)) {

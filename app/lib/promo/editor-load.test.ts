@@ -14,8 +14,8 @@ const saved = (): PromoModal => ({
   enabled: true,
   couponCode: "BIENVENIDA10",
   content: {
-    es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-    en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+    es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
+    en: { eyebrow: "", title: "Hello", body: "", button: "Book", url: "" },
   },
 });
 const V = "2026-12-01T09:00:00.000Z";

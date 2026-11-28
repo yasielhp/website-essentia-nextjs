@@ -26,7 +26,8 @@ const render = (over: Partial<Parameters<typeof PromoDialog>[0]> = {}) =>
       discountLine="10 % de descuento"
       codeLabel="Código"
       closeLabel="Cerrar"
-      bookingHref="/es/reserva?cupon=BIENVENIDA10"
+      newTabLabel="se abre en una pestaña nueva"
+      target={{ href: "/es/reserva?cupon=BIENVENIDA10", external: false }}
       onClose={() => {}}
       onApply={() => {}}
       {...over}
@@ -69,11 +70,72 @@ describe("the window's markup", () => {
     expect(html).toContain('href="/es/reserva?cupon=BIENVENIDA10"');
   });
 
+  test("an address of this site is a plain same-tab link to exactly that path: no new tab, no rel", () => {
+    const own = render({
+      target: { href: "/wellness?x=1#top", external: false },
+    });
+    expect(own).toContain('href="/wellness?x=1#top"');
+    expect(own).not.toContain('target="_blank"');
+    expect(own).not.toContain("noopener");
+    expect(own).not.toContain("se abre en una pestaña nueva");
+  });
+
+  test("a full address is a link for a new tab that cannot reach back, and says so to a screen reader", () => {
+    const outside = render({
+      target: { href: "https://example.com/oferta?x=1", external: true },
+    });
+    const link =
+      outside.match(/<a [^>]*href="https:\/\/example\.com[^>]*>/)?.[0] ?? "";
+    expect(link).toContain('href="https://example.com/oferta?x=1"');
+    expect(link).toContain('target="_blank"');
+    expect(link).toContain('rel="noopener noreferrer"');
+    expect(outside).toContain(
+      '<span class="sr-only"> (se abre en una pestaña nueva)</span>',
+    );
+    // The button's own words are still there, and it is the one link.
+    expect(outside).toContain("Reservar<span");
+    expect(outside.match(/<a /g)).toHaveLength(1);
+  });
+
+  test.each([
+    ["a script", { href: "javascript:alert(1)", external: false }],
+    [
+      "a script marked as outside",
+      { href: "javascript:alert(1)", external: true },
+    ],
+    ["plain http", { href: "http://example.com", external: true }],
+    [
+      "another site's address without its scheme",
+      { href: "//evil.example", external: false },
+    ],
+    ["a slash and a backslash", { href: "/\\evil.example", external: false }],
+    ["a bare host", { href: "example.com", external: true }],
+    [
+      "a quote in the address",
+      { href: '/a"onmouseover="alert(1)', external: false },
+    ],
+    ["credentials", { href: "https://user:pass@example.com", external: true }],
+    ["nothing", { href: "", external: false }],
+    [
+      "an outside address marked as ours",
+      { href: "https://example.com", external: false },
+    ],
+    ["a path marked as outside", { href: "/es/reserva", external: true }],
+  ])(
+    "a target that fails the rule (%s) is not made into a link: the window is not drawn at all",
+    (_why, target) => {
+      const html = render({ target });
+      expect(html).toBe("");
+      expect(html).not.toContain("href=");
+      expect(html).not.toContain("<dialog");
+    },
+  );
+
   test("without a coupon there is no chip, and the button is still there", () => {
     const plain = render({
       code: null,
       discountLine: null,
-      bookingHref: "/booking",
+      target: { href: "/booking", external: false },
     });
     expect(plain).not.toContain("BIENVENIDA10");
     expect(plain).not.toContain("translate=");
@@ -167,6 +229,26 @@ describe("the window's source", () => {
     expect(code).toContain(
       "backdrop.click(event.target === event.currentTarget)",
     );
+  });
+
+  test("an address of this site goes through next/link as the path it is, not through the locale-aware link that would prefix the language again", () => {
+    expect(source).toContain('import Link from "next/link";');
+    expect(code).not.toMatch(/i18n\/navigation|next-intl/);
+    expect(code).toContain("<Link href={target.href}");
+  });
+
+  test("the outside link opens a new tab and cannot reach back, and the check comes before any link is made", () => {
+    expect(code).toContain('target="_blank"');
+    expect(code).toContain('rel="noopener noreferrer"');
+    expect(code.indexOf("isDrawableTarget(target)")).toBeGreaterThan(-1);
+    expect(code.indexOf("isDrawableTarget(target)")).toBeLessThan(
+      code.indexOf("<Link"),
+    );
+    expect(code.indexOf("isDrawableTarget(target)")).toBeLessThan(
+      code.indexOf("<a"),
+    );
+    // Both links apply the window the same way, whatever the target.
+    expect(code.match(/onClick=\{onApply\}/g)).toHaveLength(2);
   });
 
   test("never builds markup from the setting", () => {

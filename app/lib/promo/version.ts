@@ -7,9 +7,10 @@ import type { PromoLocale, PromoModal } from "./schema";
  * is shown it again.
  *
  * WHAT IS IN IT, and only that: the four texts of the language asked for
- * (eyebrow, title, body, button), the coupon's code and the discount that goes
- * with it (type and value). Change any of those and the window is a NEW one,
- * and everybody who closed the old one sees it again. NOT in it: whether it is
+ * (eyebrow, title, body, button), the ADDRESS the button leads to (a window
+ * that sends people somewhere else is another window), the coupon's code and
+ * the discount that goes with it (type and value). Change any of those and the
+ * window is a NEW one, and everybody who closed the old one sees it again. NOT in it: whether it is
  * switched on, how long it waits, its dates, the other language, the
  * coupon's name or its limits. Those change all the time (a toggle at night, a
  * longer delay, a new end date) without the window saying anything new, and
@@ -21,8 +22,9 @@ import type { PromoLocale, PromoModal } from "./schema";
  * same text everywhere: the route sends it and the browser only keeps it. Not
  * a security hash and not meant to be: a collision would only hide a window
  * from somebody who closed a different one, at odds of one in 2^64. The
- * algorithm is pinned by a test, because changing it shows the window again to
- * everybody once.
+ * algorithm and the list of what is hashed are pinned by a test, because
+ * changing either shows the window again to everybody once (adding the address
+ * did, on purpose: nothing was deployed with the earlier one).
  */
 
 /** What the visitor is told about the coupon (the reply's own `discount`), or null. */
@@ -57,6 +59,9 @@ export function promoVersionOf(
   discount: VersionDiscount | null,
 ): string {
   const { eyebrow, title, body, button } = setting.content[locale];
+  // A snapshot kept by an older build has no address: the same as none, so it
+  // hashes as the window it will be once it is read again.
+  const url = setting.content[locale].url ?? "";
   // JSON, not a joined string: a quote or a separator inside a text cannot be
   // taken for the edge of another field, so two different windows never
   // spell the same input. A coupon-less window has `null` where the others
@@ -66,6 +71,7 @@ export function promoVersionOf(
     title,
     body,
     button,
+    url,
     discount === null ? null : setting.couponCode,
     discount === null ? null : discount.type,
     discount === null ? null : discount.value,

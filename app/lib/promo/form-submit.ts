@@ -22,7 +22,7 @@ import type { PromoSaveReply } from "./save";
 type SaveError = Extract<PromoSaveReply, { ok: false }>["error"];
 
 /**
- * The keys of `dashboard.coupons.popup.errors`: a refusal that has no field to
+ * The keys of `dashboard.settings.welcomeWindow.errors`: a refusal that has no field to
  * sit under, said as a notice. A tuple so a test can hold each one to a text
  * in both languages.
  */
@@ -65,10 +65,12 @@ const DRAWN_FIELDS: ReadonlySet<PromoField> = new Set<PromoField>([
   "content.es.title",
   "content.es.body",
   "content.es.button",
+  "content.es.url",
   "content.en.eyebrow",
   "content.en.title",
   "content.en.body",
   "content.en.button",
+  "content.en.url",
 ]);
 
 export type PromoSaveAction = (

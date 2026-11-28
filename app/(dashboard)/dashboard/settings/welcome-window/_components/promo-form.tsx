@@ -13,14 +13,13 @@ import {
 } from "@/constants/form-styles";
 import { savePromoModal } from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
-import { COUPONS_PATH } from "@/lib/coupons/routes";
 import { makeFormat } from "@/lib/coupons/form-summary";
 import { couponOptions, type CouponOption } from "@/lib/promo/coupon-options";
 import { readBadDates } from "@/lib/promo/bad-dates";
+import { DISCARD_RETURN_TO, discardAsk } from "@/lib/promo/discard";
 import { canSave, initialUi, reduce } from "@/lib/promo/form-outcome";
 import {
   blockedErrors,
@@ -30,9 +29,12 @@ import {
   isDirty,
   keyAddsLineBreak,
   localeToShow,
+  PROMO_URL_EXAMPLES,
   type PromoFormState,
 } from "@/lib/promo/form-state";
 import { submitPromo, submitRequest } from "@/lib/promo/form-submit";
+import { welcomeWindowCardHref } from "@/lib/promo/routes";
+import { warningText } from "@/lib/promo/warning-text";
 import {
   markedIncomplete,
   warningsOf,
@@ -48,47 +50,22 @@ import {
   type PromoModal,
   type PromoTextKey,
 } from "@/lib/promo/schema";
-import { closeDecision } from "../../../settings/messages/whatsapp/close-decision";
-import {
-  MessagePageHeader,
-  UnsavedBar,
-} from "../../../settings/messages/email/page-parts";
-import { Section } from "../../_components/field";
+import { closeDecision } from "../../messages/whatsapp/close-decision";
+import { ConfirmDialog } from "../../messages/email/confirm-dialog";
+import { MessagePageHeader } from "../../messages/email/page-parts";
+import { Section } from "../../../coupons/_components/field";
 import { PromoField } from "./promo-field";
 import { PromoPreview } from "./promo-preview";
 
-/** "Discard the changes?" in the footer; focus goes to keeping and back to Cancel. */
-function DiscardBar({
-  onKeep,
-  onDiscard,
-}: {
-  onKeep: () => void;
-  onDiscard: () => void;
-}) {
-  const t = useTranslations("dashboard.coupons.popup.form");
-  const ref = useRef<HTMLDivElement>(null);
-  useDialogFocus(ref, () => document.getElementById("promo-cancel-button"));
-  return (
-    <div
-      ref={ref}
-      role="alertdialog"
-      aria-label={t("discardConfirm")}
-      className="flex w-full flex-wrap items-center justify-between gap-3"
-    >
-      <p className="text-petroleum-700 text-sm font-medium">
-        {t("discardConfirm")}
-      </p>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onKeep}>
-          {t("discardKeep")}
-        </Button>
-        <Button variant="danger" onClick={onDiscard}>
-          {t("discardYes")}
-        </Button>
-      </div>
-    </div>
-  );
-}
+/**
+ * The form's own address: Save is in the page's header, outside the `<form>`,
+ * and submits it by this id (`<button type="submit" form=...>`), which is also
+ * what lets Enter in a text field go on submitting.
+ */
+const PROMO_FORM_ID = "promo-form";
+
+/** The server's notice, under the header where the buttons are. */
+const PROMO_NOTICE_ID = "promo-notice";
 
 /** Moves the cursor to the first field that was refused, or brings the first message into view. */
 function focusFirstError(form: HTMLFormElement | null) {
@@ -99,9 +76,12 @@ function focusFirstError(form: HTMLFormElement | null) {
       field.focus();
       return;
     }
-    form
-      ?.querySelector<HTMLElement>('[role="alert"]')
-      ?.scrollIntoView({ block: "center" });
+    // The server's notice is under the header, outside the form: brought into
+    // view when no field is the one that was refused.
+    (
+      form?.querySelector<HTMLElement>('[role="alert"]') ??
+      document.getElementById(PROMO_NOTICE_ID)
+    )?.scrollIntoView({ block: "center" });
   });
 }
 
@@ -114,9 +94,18 @@ function secondsOf(text: string): number | null {
 /**
  * The page of the promotional window: the modal a visitor sees on entering the
  * website. Sections in white cards on the left, a picture of the window on the
- * right (under the sections on a phone), Cancel and Save at the end. Cancel
- * asks before throwing away what was typed, and so does a link that leaves the
- * page (`useUnsavedGuard`).
+ * right (under the sections on a phone). CANCEL AND SAVE ARE IN THE HEADER, on
+ * the right of the title (the owner's decision of 2026-11-28: they are always
+ * where the eyes are, however long the form), in the header's `actions` slot,
+ * and the "Discard the changes?" question takes their place while it is asked.
+ * The header is outside the `<form>`, so the form has an id and Save is
+ * `<button type="submit" form=...>`: the browser's own association, so a click
+ * submits the form and Enter in a text field still does (the form's default
+ * button is the first submit button that belongs to it, wherever it stands).
+ * The server's notice sits right under the header, above the sections, for the
+ * same reason: the result of pressing Save is seen where the button is. Field
+ * errors stay under their inputs. Cancel asks before throwing away what was
+ * typed, and so does a link that leaves the page (`useUnsavedGuard`).
  *
  * All the deciding is in `app/lib/promo/` (what each field means, what is sent,
  * what each answer of the server becomes, what to warn of): this file only
@@ -136,7 +125,7 @@ export function PromoForm({
   coupons: CouponsKnown;
   onRetryCoupons: () => void;
 }) {
-  const t = useTranslations("dashboard.coupons.popup");
+  const t = useTranslations("dashboard.settings.welcomeWindow");
   const tList = useTranslations("dashboard.coupons.list");
   const tCommon = useTranslations("dashboard.common");
   const locale = useDashboardLocale();
@@ -211,32 +200,17 @@ export function PromoForm({
   };
 
   const warnings = warningsOf(state, coupons, now, ui.serverWarning);
-  const warningText = (warning: PromoWarning): string => {
-    switch (warning.kind) {
-      case "couponUnknown":
-        return t("warnings.couponUnknown", { code: warning.code });
-      case "couponProblem":
-        return t(`warnings.coupon.${warning.reason}`, { code: warning.code });
-      case "languageIncomplete":
-        return t("warnings.languageIncomplete", {
-          languages: warning.locales.map(localeName).join(", "),
-        });
-      case "nothingToShow":
-        return t("warnings.nothingToShow");
-      case "noCoupon":
-        return t("warnings.noCoupon");
-      case "notStarted":
-        return t("warnings.notStarted");
-      case "ended":
-        return t("warnings.ended");
-    }
-  };
+  const textOf = (warning: PromoWarning) => warningText(warning, t, localeName);
 
-  const closeToList = () => router.push(COUPONS_PATH);
+  // Back to Settings, at the window's card (the page is a step out of it).
+  const closeToSettings = () => router.push(welcomeWindowCardHref());
+
+  // Which question is asked: Cancel's, an intercepted link's, or none.
+  const asked = discardAsk({ pendingLink: guard.pending, cancelAsked: asking });
 
   function requestClose() {
     const decision = closeDecision({ dirty, submitting });
-    if (decision === "close") closeToList();
+    if (decision === "close") closeToSettings();
     else if (decision === "ask") setAsking(true);
   }
 
@@ -289,11 +263,15 @@ export function PromoForm({
     key: PromoTextKey;
     multiline?: boolean;
     required?: boolean;
+    /** An address, not words: no capitals, no spell check, the address keyboard. */
+    address?: boolean;
   }[] = [
     { key: "eyebrow" },
     { key: "title", required: true },
     { key: "body", multiline: true },
     { key: "button", required: true },
+    // Where the button leads, under the button's own text (optional).
+    { key: "url", address: true },
   ];
 
   return (
@@ -305,11 +283,53 @@ export function PromoForm({
             ? { text: t("form.statusOn"), tone: "custom" }
             : { text: t("form.statusOff"), tone: "default" }
         }
+        actions={
+          <>
+            <Button
+              id="promo-cancel-button"
+              variant="ghost"
+              onClick={requestClose}
+              disabled={submitting}
+            >
+              {tCommon("cancel")}
+            </Button>
+            {/* Outside the form, so it names it: the same submit. */}
+            <Button type="submit" form={PROMO_FORM_ID} disabled={!canSave(ui)}>
+              {submitting ? t("form.saving") : t("form.save")}
+            </Button>
+          </>
+        }
       />
       <p className="text-petroleum-400 -mt-3 max-w-2xl text-sm">{t("intro")}</p>
 
-      {guard.pending && (
-        <UnsavedBar onStay={guard.stay} onLeave={guard.leave} />
+      {notice && (
+        <p
+          id={PROMO_NOTICE_ID}
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {t(`errors.${notice}`)}
+        </p>
+      )}
+
+      {/* "Discard your changes?", ONE modal for both ways of asking it: Cancel
+          with changes, and a link that leaves the page (`discardAsk`). It
+          exists only while it is asked. */}
+      {asked !== "none" && (
+        <ConfirmDialog
+          title={t("form.discardTitle")}
+          body={t("form.discardBody")}
+          yesLabel={t("form.discardYes")}
+          workingLabel={t("form.discardYes")}
+          noLabel={t("form.discardKeep")}
+          returnTo={DISCARD_RETURN_TO[asked]}
+          busy={false}
+          onCancel={() => {
+            guard.stay();
+            setAsking(false);
+          }}
+          onConfirm={asked === "link" ? guard.leave : closeToSettings}
+        />
       )}
 
       {ui.banner && (
@@ -343,6 +363,7 @@ export function PromoForm({
       )}
 
       <form
+        id={PROMO_FORM_ID}
         ref={formRef}
         onSubmit={handleSubmit}
         noValidate
@@ -364,7 +385,7 @@ export function PromoForm({
                     key={`${warning.kind}-${"reason" in warning ? warning.reason : ""}`}
                     className="rounded-xl bg-yellow-50 px-4 py-3 text-xs text-yellow-800"
                   >
-                    {warningText(warning)}
+                    {textOf(warning)}
                   </p>
                 ))}
               </div>
@@ -518,7 +539,7 @@ export function PromoForm({
                   {t("text.languageHint")}
                 </p>
               </div>
-              {textFields.map(({ key, multiline, required }) => {
+              {textFields.map(({ key, multiline, required, address }) => {
                 const id = `promo-${language}-${key}`;
                 const field: PromoFieldName = `content.${language}.${key}`;
                 const props = {
@@ -564,6 +585,16 @@ export function PromoForm({
                         }}
                         className={TEXTAREA_CLASS}
                       />
+                    ) : address ? (
+                      <input
+                        {...props}
+                        type="text"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder={PROMO_URL_EXAMPLES[language]}
+                        className={INPUT_CLASS}
+                      />
                     ) : (
                       <input {...props} type="text" className={INPUT_CLASS} />
                     )}
@@ -583,38 +614,6 @@ export function PromoForm({
               {delay !== null && <> {t("preview.delay", { seconds: delay })}</>}
             </p>
           </aside>
-        </div>
-
-        {notice && (
-          <p
-            role="alert"
-            className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {t(`errors.${notice}`)}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-3">
-          {asking ? (
-            <DiscardBar
-              onKeep={() => setAsking(false)}
-              onDiscard={closeToList}
-            />
-          ) : (
-            <>
-              <Button
-                id="promo-cancel-button"
-                variant="ghost"
-                onClick={requestClose}
-                disabled={submitting}
-              >
-                {tCommon("cancel")}
-              </Button>
-              <Button type="submit" disabled={!canSave(ui)}>
-                {submitting ? t("form.saving") : t("form.save")}
-              </Button>
-            </>
-          )}
         </div>
       </form>
     </div>

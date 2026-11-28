@@ -9,7 +9,7 @@ import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { listCoupons } from "@/actions/coupons";
 import { getAccessToken } from "@/lib/client-session";
 import { readFailureKind } from "@/lib/coupons/list-view";
-import { newCouponHref, promoModalHref } from "@/lib/coupons/routes";
+import { newCouponHref } from "@/lib/coupons/routes";
 import type { CouponView } from "@/lib/coupons/read";
 import { CouponTable, EmptyCoupons } from "./coupon-table";
 
@@ -58,16 +58,10 @@ export function CouponList() {
         <h1 className="font-display text-petroleum-700 text-3xl">
           {t("title")}
         </h1>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {/* The window visitors see on entering the site: one setting, apart from any coupon. */}
-          <Button href={promoModalHref()} variant="outline">
-            {t("popup.link")}
-          </Button>
-          <Button href={newCouponHref()} className="gap-2">
-            <IconPlus />
-            {t("new")}
-          </Button>
-        </div>
+        <Button href={newCouponHref()} className="gap-2">
+          <IconPlus />
+          {t("new")}
+        </Button>
       </div>
 
       {loaded.kind === "loading" && (

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { PromoText } from "@/lib/promo/schema";
+import { targetCaption } from "@/lib/promo/target-caption";
 
 /**
  * A drawing of the window as a visitor will see it: the small line above, the
@@ -19,6 +20,11 @@ import type { PromoText } from "@/lib/promo/schema";
  * 400-letter paragraph, an unbroken run of letters) nothing is clipped and the
  * button is always there, instead of a fixed frame that cut the end off.
  *
+ * Under the button a small caption says where it LEADS (the address typed for
+ * this language, or the booking page by default) and, when the window names a
+ * coupon, that the button keeps it for the payment step: text nodes only,
+ * decided by `targetCaption`.
+ *
  * The real component lives on the public site and is built by its own task:
  * this is the dashboard's reading of it, and it is kept simple on purpose.
  */
@@ -30,11 +36,12 @@ export function PromoPreview({
   /** The coupon's code, or null for a window with no coupon. */
   code: string | null;
 }) {
-  const t = useTranslations("dashboard.coupons.popup.preview");
+  const t = useTranslations("dashboard.settings.welcomeWindow.preview");
   const eyebrow = text.eyebrow.trim();
   const title = text.title.trim();
   const body = text.body.trim();
   const button = text.button.trim();
+  const where = targetCaption(text.url, code);
 
   return (
     <div
@@ -71,6 +78,20 @@ export function PromoPreview({
         >
           {button === "" ? t("emptyButton") : button}
         </span>
+        {/* Where the button leads, as text: the address as typed is a text node
+            and never a link (the picture is not for pressing). */}
+        <p className="text-petroleum-400 max-w-full text-xs break-words">
+          {where.kind === "address"
+            ? t("leadsTo", { address: where.address })
+            : where.kind === "invalid"
+              ? t("leadsToInvalid")
+              : t("leadsToBooking")}
+        </p>
+        {where.keepsCode !== null && (
+          <p className="text-petroleum-400 max-w-full text-xs break-words">
+            {t("keepsCoupon", { code: where.keepsCode })}
+          </p>
+        )}
       </div>
     </div>
   );

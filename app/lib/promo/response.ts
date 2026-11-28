@@ -1,4 +1,5 @@
 import { normalizeCouponCode } from "@/lib/coupons/rules";
+import { isPromoUrl } from "./url";
 
 /**
  * What `GET /api/promo-modal` answers, and how the browser reads it. The ONE
@@ -10,17 +11,23 @@ import { normalizeCouponCode } from "@/lib/coupons/rules";
  * THE ANSWER IS ONE OF TWO SHAPES, and the keys are exactly these:
  *
  *   { show: false }
- *   { show: true, version, delayMs, code, discount, text }
+ *   { show: true, version, delayMs, code, discount, href, text }
  *
  *  - `version`: 16 hex digits, a hash of what the visitor is shown (her
- *    language's four texts, the code and the discount; `version.ts`). A visitor
- *    who closed or used one version is shown the next, and changing only the
- *    switch, the delay or the dates leaves it as it was.
+ *    language's four texts, the address of the button, the code and the
+ *    discount; `version.ts`). A visitor who closed or used one version is shown
+ *    the next, and changing only the switch, the delay or the dates leaves it
+ *    as it was.
  *  - `delayMs`: how long after the page loaded the window may appear.
  *  - `code`, `discount`: the coupon the window announces, or both null when it
  *    announces none. `discount.value` is a percent (1..99) for `percent` and
  *    CENTS, a whole number, for `fixed` (money is integer cents everywhere but
  *    at the edges: the component turns it into euros to print it).
+ *  - `href`: where the button leads, in the language the visitor asked for: an
+ *    address on this site (`/es/reserva`, one slash), a full `https://` one, or
+ *    null, which is the booking page of her language. Null is "the setting has
+ *    none"; an address that is not one `isPromoUrl` accepts never leaves the
+ *    route and is never read by the browser (see below).
  *  - `text`: the eyebrow, title, body and button in the language the visitor
  *    asked for, and no other language.
  *
@@ -52,6 +59,8 @@ export type PromoReply =
       delayMs: number;
       code: string | null;
       discount: PromoDiscount | null;
+      /** Where the button leads (`url.ts`); null: the booking page. */
+      href: string | null;
       text: PromoReplyText;
     };
 
@@ -127,6 +136,19 @@ function parseText(value: unknown): PromoReplyText | null {
   };
 }
 
+/**
+ * The reply's `href`: null, or an address `isPromoUrl` accepts and that is not
+ * empty (an empty one is `null`: there is one way to say "none"). Anything else
+ * is not what the route sends: `undefined` is a reply of an older deploy
+ * (missing key), and a value that fails the address rules is one nobody may
+ * link to. `false` tells them apart from a null href.
+ */
+function parseHref(value: unknown): string | null | false {
+  if (value === null) return null;
+  if (typeof value !== "string" || value === "") return false;
+  return isPromoUrl(value) ? value : false;
+}
+
 export function parsePromoReply(value: unknown): PromoReply {
   try {
     if (!isRecord(value)) return promoOff();
@@ -138,6 +160,7 @@ export function parsePromoReply(value: unknown): PromoReply {
         "delayMs",
         "code",
         "discount",
+        "href",
         "text",
       ])
     ) {
@@ -158,11 +181,23 @@ export function parsePromoReply(value: unknown): PromoReply {
     }
     const text = parseText(value.text);
     if (text === null) return promoOff();
+    // An address that is not one the setting could hold is a damaged answer:
+    // no window, never a link to wherever it points.
+    const href = parseHref(value.href);
+    if (href === false) return promoOff();
 
     // The coupon is both or neither: a code with no discount to say, or a
     // discount with no code to keep, is not a window the route sends.
     if (code === null && discount === null) {
-      return { show: true, version, delayMs, code: null, discount: null, text };
+      return {
+        show: true,
+        version,
+        delayMs,
+        code: null,
+        discount: null,
+        href,
+        text,
+      };
     }
     const cleanCode = normalizeCouponCode(code);
     if (cleanCode === null || cleanCode !== code) return promoOff();
@@ -181,6 +216,7 @@ export function parsePromoReply(value: unknown): PromoReply {
         type: discount.type as PromoDiscount["type"],
         value: discount.value,
       },
+      href,
       text,
     };
   } catch {

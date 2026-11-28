@@ -4,6 +4,7 @@ import {
   whatsappTemplatesHref,
 } from "@/lib/messages/message-route";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
+import { welcomeWindowCardHref } from "@/lib/promo/routes";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -115,21 +116,26 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     ];
   }
 
+  // The welcome window is configured under Settings (the owner's decision of
+  // 2026-11-28): Settings (back to the window's card) › Welcome window. A fixed
+  // word, so without this the generic leaf would print it as it is.
+  if (
+    section === "settings" &&
+    rest[0] === "welcome-window" &&
+    rest.length === 1
+  ) {
+    return [
+      { key: "sections.settings", href: welcomeWindowCardHref() },
+      { key: "leaves.welcomeWindow" },
+    ];
+  }
+
   // A new coupon: Coupons (back to the list) › New coupon. The generic leaf
   // would read just "New", which on this screen does not say what is new.
   if (section === "coupons" && rest.length === 1 && rest[0] === "new") {
     return [
       { key: "sections.coupons", href: COUPONS_PATH },
       { key: "leaves.newCoupon" },
-    ];
-  }
-
-  // The promotional window: Coupons (back to the list) › Welcome window. A
-  // fixed word, so without this the generic leaf would print it as it is.
-  if (section === "coupons" && rest.length === 1 && rest[0] === "popup") {
-    return [
-      { key: "sections.coupons", href: COUPONS_PATH },
-      { key: "leaves.promoModal" },
     ];
   }
 

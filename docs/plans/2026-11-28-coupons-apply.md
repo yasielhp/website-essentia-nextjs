@@ -4,10 +4,10 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 
 **Lo esencial.**
 
-1. El código está hecho y probado con tests. La migración de la base de datos (`insforge/migrations/20261128_coupons.sql`) **no está aplicada**: las tablas no existen todavía.
+1. El código está hecho y probado con tests. La migración de la base de datos (`insforge/migrations/20261128_coupons.sql`) **se aplicó el 2026-11-28, con tu visto bueno, y se verificó** (los pasos A, B, C y la prueba de D de abajo ya están hechos y dieron lo esperado). El código **no está publicado**: falta fusionar y desplegar.
 2. Hay que aplicarla **antes** de publicar el código. Aplicarla antes no cambia nada de lo que hay publicado hoy.
 3. Nadie ha abierto ninguna pantalla en un navegador (apartado 3). Todo lo visual está sin ver.
-4. Necesitan tu visto bueno, uno a uno: aplicar la migración, cualquier prueba que escriba filas en la base real y cada `push`.
+4. Necesitan tu visto bueno, uno a uno: cualquier prueba que escriba filas en la base real y cada `push` (la migración ya está aplicada).
 
 ## 1. Qué está hecho
 
@@ -15,7 +15,7 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 - **Paso de pago de la reserva.** La clienta ve tres líneas: Precio, Cupón y Total. Puede escribir un código, quitarlo o cambiarlo. Un enlace `…/reserva?cupon=CODIGO` lo deja puesto.
 - **Cobro.** El servidor decide el precio, nunca el navegador. Redsys cobra el precio con el cupón. Si en ese instante el cupón ya no vale (se agotó, se apagó), **no se cobra nada** y la clienta lo ve en el paso.
 - **Ficha de una reserva (panel).** Una línea con el cupón, el precio de lista, el descuento y el total.
-- **Ventana promocional** (`/dashboard/coupons/popup`). Una ventana al entrar en la web, con texto en español e inglés y, si quieres, un cupón enlazado.
+- **Ventana de bienvenida** (Ajustes → «Ventana de bienvenida», `/dashboard/settings/welcome-window`). Una ventana al entrar en la web, con texto en español e inglés y, si quieres, un cupón enlazado. Se configura en **Ajustes**, no en Cupones: es un ajuste de la web que puede nombrar un cupón.
 - **Textos legales.** Términos, apartado 3.5 «Cupones de descuento», y una línea en la Política de privacidad (ver la decisión 7 del apartado 6).
 
 **Reglas, en llano.**
@@ -30,14 +30,15 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 
 ## 2. Qué verá la dueña
 
-| Dónde                                                | Qué hay                                                                                                                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Menú del panel → **Cupones** (`/dashboard/coupons`)  | La lista: interruptor, código, descuento, a qué se aplica, quién, usos («3 de 50»), vigencia. Botón **Nuevo cupón**.                                                 |
-| `/dashboard/coupons/new` y `/dashboard/coupons/<id>` | El formulario; en la página de un cupón, debajo, sus usos (quién, la reserva, fecha, descuento) y los totales.                                                       |
-| `/dashboard/coupons/popup`                           | La ventana promocional: interruptor, cupón enlazado, textos ES/EN, segundos de espera, fechas, y una vista previa al lado.                                           |
-| Paso de pago en `/reserva` (y `/booking`)            | Precio, Cupón, Total; «¿Tienes un cupón?», Aplicar, Quitar; avisos («Este cupón no es válido», «Tu cupón no suma…»).                                                 |
-| Cualquier página pública                             | La ventana, cuando esté encendida, tras la espera configurada. Su botón lleva a reservar con el código puesto.                                                       |
-| Ficha de una reserva con cupón                       | La línea del cupón junto al pago. En la edición de esa reserva, al elegir «Estado del pago: Pagada», el «Importe cobrado (€)» ya viene con el precio de esa reserva. |
+| Dónde                                                            | Qué hay                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Menú del panel → **Cupones** (`/dashboard/coupons`)              | La lista: interruptor, código, descuento, a qué se aplica, quién, usos («3 de 50»), vigencia. Botón **Nuevo cupón**.                                                                              |
+| `/dashboard/coupons/new` y `/dashboard/coupons/<id>`             | El formulario; en la página de un cupón, debajo, sus usos (quién, la reserva, fecha, descuento) y los totales.                                                                                    |
+| Menú del panel → **Ajustes** → tarjeta **Ventana de bienvenida** | Su estado de un vistazo (encendida o apagada, en qué idiomas tiene título y botón, el cupón y un aviso si no valdría) y el botón **Configurar**. Carga cuando la tarjeta se acerca a la pantalla. |
+| `/dashboard/settings/welcome-window` (botón **Configurar**)      | La ventana de bienvenida: interruptor, cupón enlazado, textos ES/EN, segundos de espera, fechas, y una vista previa al lado. Miga de pan: Ajustes › Ventana de bienvenida.                        |
+| Paso de pago en `/reserva` (y `/booking`)                        | Precio, Cupón, Total; «¿Tienes un cupón?», Aplicar, Quitar; avisos («Este cupón no es válido», «Tu cupón no suma…»).                                                                              |
+| Cualquier página pública                                         | La ventana, cuando esté encendida, tras la espera configurada. Su botón lleva a reservar con el código puesto.                                                                                    |
+| Ficha de una reserva con cupón                                   | La línea del cupón junto al pago. En la edición de esa reserva, al elegir «Estado del pago: Pagada», el «Importe cobrado (€)» ya viene con el precio de esa reserva.                              |
 
 El menú **Cupones** solo lo ven las administradoras. El personal y las socias (partners) siguen viendo solo Resumen y Reservas.
 
@@ -45,7 +46,7 @@ El menú **Cupones** solo lo ven las administradoras. El personal y las socias (
 
 **Nadie ha abierto el navegador.** Todo se ha comprobado con tests, el compilador y el linter, nada con los ojos. Sin ver, como mínimo:
 
-- las cuatro pantallas del panel (lista, nuevo/editar, detalle con usos, ventana promocional con su vista previa);
+- las tres pantallas de Cupones (lista, nuevo/editar, detalle con usos) y la ventana de bienvenida en Ajustes (su tarjeta y su página, con vista previa);
 - el paso de pago con y sin cupón, en móvil y en escritorio, en español e inglés;
 - la ventana en la web pública (su aspecto, la espera, que no salga en la reserva ni con el aviso de cookies sin responder, el foco y el cierre con Escape);
 - la línea del cupón en la ficha de una reserva y la edición de esa reserva;
@@ -83,7 +84,7 @@ npx -y @insforge/cli@latest db query "SELECT c.relname, c.relrowsecurity FROM pg
 
 Esperado antes de aplicar: `No rows returned.`
 
-### B. Aplicar la migración (necesita el visto bueno de la dueña)
+### B. Aplicar la migración (necesitaba el visto bueno de la dueña: **hecho el 2026-11-28**)
 
 ```bash
 git status                      # limpio, en la rama feat/coupons (o en la que vaya a salir)
@@ -189,6 +190,8 @@ npx -y @insforge/cli@latest db query "NOTIFY pgrst, 'reload schema'"
 Normalmente no hace falta: Insforge tiene un disparador que recarga el esquema solo, al terminar cada cambio de estructura (`insforge_sync_postgrest_schemas`). Un `PGRST202` justo después de aplicar suele ser solo el instante que tarda el servidor en recargar: espera unos segundos y repite. No se ha podido comprobar que Insforge acepte el comando de arriba por esta herramienta; si no lo acepta, esperar es suficiente. Hasta que el `rpc` conteste `not_found`, **no se publica el código**: sin la función visible, ningún cobro con cupón podría abrirse.
 
 ### E. Cambios en el repositorio tras aplicar (quien programa; un solo commit)
+
+**Hecho el 2026-11-28** (commit `7c706874` y el siguiente de documentación): los puntos 1 a 4 de abajo. Queda el 5 (comentarios sueltos que hablan de la migración como pendiente; no son tests).
 
 Para que el repositorio diga la verdad y los tests sigan en verde:
 
@@ -370,7 +373,7 @@ Cuando la migración esté aplicada y el código publicado (o en local con `bun 
 3. **`/dashboard/coupons/<id>`.** Cambia el nombre y guarda; apaga y enciende el interruptor de la lista (déjalo **encendido**).
 4. **`/reserva`** (y `/booking` en inglés). Haz una reserva hasta el último paso: «¿Tienes un cupón?», Aplicar, las tres líneas Precio/Cupón/Total, Quitar, y un código que no existe. Hasta ver las tres líneas no se reserva ningún uso. **Al pulsar Pagar se abre el pedido en el banco y se reserva un uso del cupón hasta que la reserva caduque** (hasta unos 45 minutos); por eso el cupón de prueba tiene usos de sobra. No hace falta pagar: vuelve con «Cancelar» del banco y la reserva se cancela sola. Prueba también `/es/reserva?cupon=PRUEBA10`.
 5. **Otra vez `/dashboard/coupons/<id>`**, ya con un uso: debe aparecer en la lista de usos (quién, reserva, descuento) y la **lista de cupones** debe contar «1 de 5». El **código ya no se puede editar** (hay un uso). Cuando esa reserva caduque, el uso deja de contar.
-6. **`/dashboard/coupons/popup`.** Rellena la ventana en español e inglés, enlaza el cupón de prueba, mira la vista previa y los avisos (cupón apagado, fechas). Guarda.
+6. **Ajustes → «Ventana de bienvenida» → Configurar** (`/dashboard/settings/welcome-window`). Mira primero la tarjeta en Ajustes: debe decir si está encendida, en qué idiomas tiene título y botón y el cupón, y avisar si el cupón está apagado o agotado. Entra con **Configurar**. Rellena la ventana en español e inglés, enlaza el cupón de prueba, mira la vista previa y los avisos (cupón apagado, fechas). Prueba también el campo **«Dirección del botón (opcional)»** de cada idioma: vacío, el botón lleva a reservar; con `/es/reserva` (una dirección de esta web, que empieza por una sola `/`) o con una completa que empiece por `https://`, lleva ahí (la completa se abre en una pestaña nueva); una `http://`, una que empiece por `//`, una con espacios o un `javascript:` debe dar el error «No es una dirección válida» bajo el campo y llevarte a la pestaña del idioma que lo tiene. La vista previa dice debajo del botón adónde lleva y, si hay cupón, que lo guarda para el paso de pago. Con una dirección y un cupón, comprueba en la web pública que, tras pulsar el botón y llegar a reservar, el cupón sigue puesto en el paso de pago. Pulsar **Cancelar** con cambios abre un cuadro («¿Descartar los cambios?», **Seguir editando** o **Descartar**) y sin cambios vuelve a Ajustes. Guarda.
 7. **La web pública** (`/` y `/es`). Con la ventana encendida, espera el tiempo configurado: debe salir **una vez**, no salir en `/reserva`, ni mientras el aviso de cookies esté sin responder, y cerrarse con Escape. Prueba el botón: debe llevar a reservar con el código ya puesto.
 8. **`/terms` y `/es/terms`, apartado 3.5**; **`/privacy` y `/es/privacy`, «Cómo utilizamos sus datos»** (la línea nueva).
 9. **Una reserva con cupón** (la del punto 4 o la de la prueba G2): su ficha en `/dashboard/bookings/<id>` con la línea del cupón, y su pantalla de edición (`/edit`): en «Pago», al elegir «Estado del pago: Pagada», el «Importe cobrado (€)» debe traer el precio de la reserva, no el de lista.

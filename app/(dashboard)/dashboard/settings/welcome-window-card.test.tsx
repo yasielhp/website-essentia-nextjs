@@ -1,0 +1,269 @@
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import es from "../../../../messages/es/dashboard.json";
+import en from "../../../../messages/en/dashboard.json";
+import type { WelcomeCardStatus } from "@/lib/promo/card-status";
+
+// The card is drawn without a mounted app: the router's hooks are replaced and
+// the real module put back afterwards (`mock.module` is process-wide).
+const realNavigation = await import("next/navigation");
+mock.module("next/navigation", () => ({
+  ...realNavigation,
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}),
+}));
+afterAll(() => {
+  mock.module("next/navigation", () => realNavigation);
+});
+const { WelcomeWindowSettings, WelcomeWindowStatusView } =
+  await import("./welcome-window-card");
+
+/**
+ * The window's card in Settings, tested the way the messages cards are: its
+ * heading like the others', what it draws before it loads (nothing is read
+ * until it is near the screen), the button to the page, and each state of its
+ * status. What the status IS is `app/lib/promo/card-status.ts`'s, and its tests.
+ */
+
+const render = (node: React.ReactNode, locale: "es" | "en" = "es") =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Atlantic/Canary"
+      messages={{ dashboard: locale === "es" ? es : en }}
+    >
+      {node}
+    </NextIntlClientProvider>,
+  );
+
+const ready = (
+  over: Partial<Extract<WelcomeCardStatus, { kind: "ready" }>> = {},
+): WelcomeCardStatus => ({
+  kind: "ready",
+  enabled: true,
+  neverSaved: false,
+  unreadable: false,
+  complete: ["es", "en"],
+  couponCode: "BIENVENIDA10",
+  couponChecked: true,
+  warnings: [],
+  ...over,
+});
+const view = (status: WelcomeCardStatus | null, locale: "es" | "en" = "es") =>
+  render(
+    <WelcomeWindowStatusView status={status} onRetry={() => {}} />,
+    locale,
+  );
+
+describe("the card", () => {
+  test("has a heading of its own like the other cards (a second-level heading in a row of the same height) and says what the window is", () => {
+    const html = render(<WelcomeWindowSettings />);
+    expect(html).toContain("<h2");
+    expect(html).toContain("h-10");
+    expect(html).toContain(">Ventana de bienvenida<");
+    expect(html).toContain(
+      "La ventana que ven las visitantes al entrar en la web",
+    );
+    expect(html).toContain("con un cupón si quieres");
+    expect(html).toContain("Los cambios pueden tardar un minuto en verse");
+  });
+
+  test("and in English", () => {
+    const html = render(<WelcomeWindowSettings />, "en");
+    expect(html).toContain(">Welcome window<");
+    expect(html).toContain(
+      "The window visitors see when they enter the website",
+    );
+    expect(html).toContain("Changes can take about a minute to show");
+    expect(html).toContain("Configure");
+  });
+
+  test("its button leads to the window's page, from the card's header", () => {
+    const html = render(<WelcomeWindowSettings />);
+    expect(html).toMatch(
+      /<a[^>]*href="\/dashboard\/settings\/welcome-window"[^>]*>[\s\S]*Configurar[\s\S]*<\/a>/,
+    );
+    // Two columns from the top, like the WhatsApp card's header: the title with
+    // its description, and the button to their right (below them on a phone).
+    expect(html).toMatch(
+      /<div class="[^"]*mb-6[^"]*flex-col[^"]*sm:flex-row[^"]*sm:items-start[^"]*sm:justify-between[^"]*"><div class="min-w-0"><div class="mb-4 flex h-10 items-center"><h2/,
+    );
+  });
+
+  test("nothing is read until the card is near the screen: what is drawn first is the status's own loading shape", () => {
+    const html = render(<WelcomeWindowSettings />);
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("Cargando el estado");
+    // Not a state: neither "off" nor a failure.
+    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("Encendida");
+    expect(html).not.toContain("No se pudo cargar el estado");
+  });
+
+  test("it loads when it is near the screen, the pattern of the messages cards, and says so", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "welcome-window-card.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("<LoadWhenVisible");
+    // The read is inside what is mounted only when visible.
+    expect(source.indexOf("<LoadWhenVisible")).toBeLessThan(
+      source.indexOf("<WelcomeWindowStatus />"),
+    );
+    expect(source.match(/getPromoModal\(/g)).toHaveLength(1);
+    expect(source).toContain("useKeepAnchorInView(WELCOME_WINDOW_ANCHOR)");
+  });
+
+  test("there are no tabs and no page header of its own in the card", () => {
+    const html = render(<WelcomeWindowSettings />);
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain("<h1");
+  });
+});
+
+describe("the status", () => {
+  test("on: the switch, the languages with a title and a button, and the coupon", () => {
+    const html = view(ready());
+    expect(html).toContain("Encendida");
+    expect(html).toContain("Con título y botón en: Español, English");
+    expect(html).toContain("Cupón: BIENVENIDA10");
+    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("No se pudo");
+  });
+
+  test("off", () => {
+    const html = view(ready({ enabled: false }));
+    expect(html).toContain("Apagada");
+    expect(html).not.toContain("Encendida");
+  });
+
+  test("one language written, none, and no coupon", () => {
+    expect(view(ready({ complete: ["en"] }))).toContain(
+      "Con título y botón en: English",
+    );
+    expect(view(ready({ complete: [] }))).toContain(
+      "Ningún idioma tiene título y botón",
+    );
+    expect(view(ready({ couponCode: null }))).toContain("Sin cupón");
+    expect(view(ready({ couponCode: null }))).not.toContain("Cupón:");
+  });
+
+  test("a window that was never set up says so, and one that cannot be read says it does not show", () => {
+    expect(view(ready({ enabled: false, neverSaved: true }))).toContain(
+      "Todavía no se ha configurado",
+    );
+    const html = view(ready({ enabled: false, unreadable: true }));
+    expect(html).toContain("no se puede leer");
+    expect(html).toContain("ahora mismo la ventana no sale");
+  });
+
+  test("a coupon that would not work is warned about in the page's own words", () => {
+    const html = view(
+      ready({
+        warnings: [
+          { kind: "couponProblem", code: "BIENVENIDA10", reason: "exhausted" },
+        ],
+      }),
+    );
+    expect(html).toContain("Al cupón BIENVENIDA10 no le quedan usos");
+    expect(
+      view(
+        ready({
+          warnings: [{ kind: "couponUnknown", code: "BIENVENIDA10" }],
+        }),
+      ),
+    ).toContain("No hay ningún cupón con el código BIENVENIDA10");
+    expect(view(ready({ warnings: [{ kind: "ended" }] }))).toContain(
+      "su fecha final ya ha pasado",
+    );
+  });
+
+  test("a coupon that could not be checked says so, and does not claim a warning", () => {
+    const html = view(ready({ couponChecked: false }));
+    expect(html).toContain("No se pudo comprobar el cupón BIENVENIDA10");
+    expect(html).toContain("Cupón: BIENVENIDA10");
+  });
+
+  test("the warnings are a plain block, never a live region", () => {
+    const html = view(ready({ warnings: [{ kind: "ended" }] }));
+    expect(html).not.toContain("aria-live");
+    expect(html).not.toContain('role="status"');
+  });
+
+  test("a status that could not be read says so and offers to read it again: never 'off', never blank", () => {
+    const html = view({ kind: "failed" });
+    expect(html).toContain("No se pudo cargar el estado");
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Reintentar");
+    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("Encendida");
+    expect(html).not.toContain("Sin cupón");
+  });
+
+  test("while it reads it shows a loading shape, not a state", () => {
+    const html = view(null);
+    expect(html).toContain('aria-busy="true"');
+    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("No se pudo");
+  });
+
+  test("in English", () => {
+    expect(view(ready(), "en")).toContain("On");
+    expect(view(ready(), "en")).toContain(
+      "With a title and a button in: Español, English",
+    );
+    expect(view(ready(), "en")).toContain("Coupon: BIENVENIDA10");
+    expect(view({ kind: "failed" }, "en")).toContain(
+      "The status could not be loaded",
+    );
+    expect(view({ kind: "failed" }, "en")).toContain("Try again");
+  });
+
+  test("no text is missing: a key that is not written would show as its own path", () => {
+    for (const locale of ["es", "en"] as const) {
+      for (const status of [
+        null,
+        { kind: "failed" } as WelcomeCardStatus,
+        ready({
+          neverSaved: true,
+          unreadable: true,
+          couponChecked: false,
+          warnings: [
+            { kind: "couponUnknown", code: "A" },
+            { kind: "couponProblem", code: "A", reason: "inactive" },
+            { kind: "notStarted" },
+            { kind: "ended" },
+          ],
+        }),
+        ready({ complete: [], couponCode: null }),
+      ]) {
+        const html = view(status, locale);
+        expect(html).not.toContain("settings.welcomeWindow");
+        expect(html).not.toContain("dashboard.settings");
+      }
+      expect(render(<WelcomeWindowSettings />, locale)).not.toContain(
+        "settings.welcomeWindow",
+      );
+    }
+  });
+});
+
+describe("the card in the settings page", () => {
+  const sections = readFileSync(
+    join(import.meta.dir, "settings-sections.tsx"),
+    "utf8",
+  );
+
+  test("sits after Payments and before the messages cards, with the id the crumb of its page leads back to", () => {
+    const at = (id: string) => sections.indexOf(`<SettingsCard id="${id}">`);
+    expect(at("payments")).toBeGreaterThan(-1);
+    expect(at("welcome-window")).toBeGreaterThan(at("payments"));
+    expect(at("messages")).toBeGreaterThan(at("welcome-window"));
+    expect(sections).toContain("<WelcomeWindowSettings />");
+  });
+});

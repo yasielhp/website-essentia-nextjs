@@ -39,6 +39,7 @@ const REPLY: PromoReply = {
   delayMs: 5000,
   code: "BIENVENIDA10",
   discount: { type: "percent", value: 10 },
+  href: null,
   text: {
     eyebrow: "Bienvenida",
     title: "10 % en tu primera sesión",
@@ -89,7 +90,7 @@ describe("the pages where it never shows", () => {
     "/account/bookings",
     "/es/account/bookings",
     "/dashboard",
-    "/dashboard/coupons/popup",
+    "/dashboard/settings/welcome-window",
     "/oauth/authorize",
     "/api/promo-modal",
   ])("%s is excluded", (path) => {

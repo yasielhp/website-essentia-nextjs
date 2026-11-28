@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   canSave,
+  discardQuestion,
   initialUi,
   laterOf,
   reduce,
@@ -326,5 +327,21 @@ describe("every event leaves the baseline alone unless a write landed", () => {
     for (const event of events) {
       expect(reduce(open(), event).initial).toEqual(open().initial);
     }
+  });
+});
+
+describe("which 'discard your changes?' question is open", () => {
+  test("none; Cancel's; a link the guard stopped", () => {
+    expect(discardQuestion(false, null)).toBeNull();
+    expect(discardQuestion(true, null)).toBe("cancel");
+    expect(discardQuestion(false, "/dashboard/coupons")).toBe("link");
+  });
+
+  test("both at once is still ONE question, the link's: never two modals", () => {
+    expect(discardQuestion(true, "/dashboard/coupons")).toBe("link");
+  });
+
+  test("a link with an empty address is still a link that was stopped", () => {
+    expect(discardQuestion(false, "")).toBe("link");
   });
 });

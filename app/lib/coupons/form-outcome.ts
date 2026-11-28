@@ -210,3 +210,18 @@ export function reduce(ui: FormUi, event: FormEvent): FormUi {
     }
   }
 }
+
+/**
+ * Which "discard your changes?" question is open. There is ONE modal for two
+ * ways of asking it: Cancel pressed with unsaved changes, and a link or a
+ * navigation the unsaved-changes guard stopped (`pendingLink`, where she was
+ * going). Both at once never draw two: the link wins (it is the more specific
+ * request, and answering it settles Cancel's too). Null is no question.
+ */
+export function discardQuestion(
+  cancelAsked: boolean,
+  pendingLink: string | null,
+): "link" | "cancel" | null {
+  if (pendingLink !== null) return "link";
+  return cancelAsked ? "cancel" : null;
+}

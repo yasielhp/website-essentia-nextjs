@@ -35,8 +35,8 @@ const snapshot = (over: Partial<PromoSnapshot> = {}): PromoSnapshot => ({
     enabled: true,
     couponCode: null,
     content: {
-      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
-      en: { eyebrow: "", title: "Hello", body: "", button: "Book" },
+      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
+      en: { eyebrow: "", title: "Hello", body: "", button: "Book", url: "" },
     },
   },
   coupon: { kind: "unread" },
@@ -153,6 +153,48 @@ describe("GET /api/promo-modal", () => {
     expect((await ask()).headers.has("set-cookie")).toBe(false);
   });
 
+  test("the address of the button is the one of the language asked for, and null when there is none", async () => {
+    next = async () => {
+      const base = snapshot();
+      return {
+        ...base,
+        setting: {
+          ...base.setting,
+          content: {
+            es: { ...base.setting.content.es, url: "/es/reserva" },
+            en: { ...base.setting.content.en, url: "" },
+          },
+        },
+      };
+    };
+    expect(await (await ask("?locale=es")).json()).toMatchObject({
+      show: true,
+      href: "/es/reserva",
+    });
+    expect(await (await ask("?locale=en")).json()).toMatchObject({
+      show: true,
+      href: null,
+    });
+  });
+
+  test("an address that is not one answers nothing: no window, and no link to it", async () => {
+    next = async () => {
+      const base = snapshot();
+      return {
+        ...base,
+        setting: {
+          ...base.setting,
+          content: {
+            ...base.setting.content,
+            es: { ...base.setting.content.es, url: "javascript:alert(1)" },
+          },
+        },
+      };
+    };
+    const response = await ask("?locale=es");
+    expect(await response.json()).toEqual({ show: false });
+  });
+
   test("an invalid or missing locale is English; the key set is exactly the shape", async () => {
     for (const query of ["?locale=klingon", "", "?locale="]) {
       const body = await (await ask(query)).json();
@@ -161,6 +203,7 @@ describe("GET /api/promo-modal", () => {
         "code",
         "delayMs",
         "discount",
+        "href",
         "show",
         "text",
         "version",
@@ -237,7 +280,7 @@ describe("the proxy leaves this route alone", () => {
       "/booking",
       "/es/reserva",
       "/account",
-      "/dashboard/coupons/popup",
+      "/dashboard/settings/welcome-window",
       "/api/checkout/booking-session",
       "/api/google/calendar/freebusy",
     ]) {

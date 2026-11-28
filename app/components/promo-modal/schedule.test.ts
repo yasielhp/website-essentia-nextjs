@@ -24,6 +24,7 @@ const reply = (over: Partial<Extract<PromoReply, { show: true }>> = {}) =>
     delayMs: 5000,
     code: "BIENVENIDA10",
     discount: { type: "percent", value: 10 },
+    href: null,
     text: { eyebrow: "", title: "T", body: "", button: "B" },
     ...over,
   }) as Extract<PromoReply, { show: true }>;

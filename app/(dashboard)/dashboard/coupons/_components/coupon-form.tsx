@@ -8,7 +8,6 @@ import { ToggleRow } from "@/components/dashboard/toggle-row";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { createCoupon, updateCoupon } from "@/actions/coupons";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
@@ -25,7 +24,12 @@ import {
   type BadDates,
   type CouponFormState,
 } from "@/lib/coupons/form-state";
-import { canSave, initialUi, reduce } from "@/lib/coupons/form-outcome";
+import {
+  canSave,
+  discardQuestion,
+  initialUi,
+  reduce,
+} from "@/lib/coupons/form-outcome";
 import {
   makeFormat,
   neverApplies,
@@ -35,10 +39,8 @@ import { submitCoupon } from "@/lib/coupons/form-submit";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
 import type { CouponField } from "@/lib/coupons/input";
 import type { CouponView } from "@/lib/coupons/read";
-import {
-  MessagePageHeader,
-  UnsavedBar,
-} from "../../settings/messages/email/page-parts";
+import { MessagePageHeader } from "../../settings/messages/email/page-parts";
+import { ConfirmDialog } from "../../settings/messages/email/confirm-dialog";
 import { closeDecision } from "../../settings/messages/whatsapp/close-decision";
 import { CouponStateSwitch } from "./coupon-state-switch";
 import { Field, Section } from "./field";
@@ -46,37 +48,16 @@ import { ScopePicker } from "./scope-picker";
 import type { ScopeLoad, SegmentsLoad } from "./use-coupon-data";
 import { WhoPicker } from "./who-picker";
 
-/** "Discard this coupon?" in the footer; focus goes to keeping and back to Cancel. */
-function DiscardBar({
-  onKeep,
-  onDiscard,
-}: {
-  onKeep: () => void;
-  onDiscard: () => void;
-}) {
-  const tForm = useTranslations("dashboard.coupons.form");
-  const ref = useRef<HTMLDivElement>(null);
-  useDialogFocus(ref, () => document.getElementById("coupon-cancel-button"));
-  return (
-    <div
-      ref={ref}
-      role="alertdialog"
-      aria-label={tForm("discardConfirm")}
-      className="flex w-full flex-wrap items-center justify-between gap-3"
-    >
-      <p className="text-petroleum-700 text-sm font-medium">
-        {tForm("discardConfirm")}
-      </p>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onKeep}>
-          {tForm("discardKeep")}
-        </Button>
-        <Button variant="danger" onClick={onDiscard}>
-          {tForm("discardYes")}
-        </Button>
-      </div>
-    </div>
-  );
+/**
+ * The form's id: the header, which is outside the `<form>`, has its Save button
+ * say which form it submits (`form=`). Such a button is still the form's
+ * default button, so Enter in a text box submits as it always did.
+ */
+const FORM_ID = "coupon-form";
+
+/** The filter box of a select (`type="search"`): Enter there is not "save". */
+function isFilterBox(target: EventTarget): boolean {
+  return target instanceof HTMLInputElement && target.type === "search";
 }
 
 /** Moves the cursor to the first field that was refused, or brings the first message into view. */
@@ -109,8 +90,13 @@ function readBadDates(form: HTMLFormElement | null): BadDates {
 /**
  * The page of a coupon: new, or an existing one prefilled. Sections in white
  * cards on the left, the summary of what is being written on the right (under
- * the sections on a phone), Cancel and Save at the end. Cancel asks before
- * throwing away what was typed, and so does a link that leaves the page
+ * the sections on a phone). Cancel and Save are in the HEADER, with the title,
+ * so they are in reach however far down the form is; the header is outside the
+ * `<form>`, which is why the form has an id and Save is a submit button of it
+ * (`form=`). What a press of Save answers (a notice, or a line saying there is
+ * something to fix) is drawn right under the header, where the buttons are;
+ * the field errors stay under their inputs. Cancel asks before throwing away
+ * what was typed, and so does a link that leaves the page
  * (`useUnsavedGuard`).
  *
  * All the deciding is in `app/lib/coupons/` (what each field means, what is
@@ -212,6 +198,8 @@ export function CouponForm({
     : ({ kind: "create" } as const);
   const closeToList = () => router.push(COUPONS_PATH);
 
+  const question = discardQuestion(asking, guard.pending);
+
   function requestClose() {
     const decision = closeDecision({ dirty, submitting });
     if (decision === "close") closeToList();
@@ -286,10 +274,65 @@ export function CouponForm({
               : { text: t("form.statusOff"), tone: "default" }
             : null
         }
+        actions={
+          <>
+            <Button
+              id="coupon-cancel-button"
+              variant="ghost"
+              onClick={requestClose}
+              disabled={submitting}
+            >
+              {tCommon("cancel")}
+            </Button>
+            <Button type="submit" form={FORM_ID} disabled={!canSave(ui)}>
+              {submitting ? t("form.saving") : t("form.save")}
+            </Button>
+          </>
+        }
       />
 
-      {guard.pending && (
-        <UnsavedBar onStay={guard.stay} onLeave={guard.leave} />
+      {/* What pressing Save answered, where Save is: a refusal that has no
+          field to sit under, or a line saying the fields marked below need a
+          look (focus goes to the first of them). */}
+      {notice && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {t(`errors.${notice}`)}
+        </p>
+      )}
+      {!notice && Object.keys(errors).length > 0 && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {t("errors.fieldsToFix")}
+        </p>
+      )}
+
+      {/* The one question, for Cancel and for a link the guard stopped: a
+          modal, so nothing behind it can be pressed and focus starts on the
+          safe answer. Never two at once (`discardQuestion`). */}
+      {question && (
+        <ConfirmDialog
+          title={t("form.discardTitle")}
+          body={t("form.discardBody")}
+          yesLabel={t("form.discardYes")}
+          workingLabel={t("form.discardYes")}
+          noLabel={t("form.discardKeep")}
+          returnTo="coupon-cancel-button"
+          busy={false}
+          onCancel={() => {
+            if (question === "link") guard.stay();
+            setAsking(false);
+          }}
+          onConfirm={() => {
+            setAsking(false);
+            if (question === "link") guard.leave();
+            else closeToList();
+          }}
+        />
       )}
 
       {ui.banner && (
@@ -317,8 +360,15 @@ export function CouponForm({
       )}
 
       <form
+        id={FORM_ID}
         ref={formRef}
         onSubmit={handleSubmit}
+        // Enter in a text box saves the form (Save, in the header, is its
+        // default submit button), except in the filter box of a select, where
+        // it is the end of a search and not a request to save.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && isFilterBox(e.target)) e.preventDefault();
+        }}
         noValidate
         className="flex flex-col gap-6"
       >
@@ -654,38 +704,6 @@ export function CouponForm({
               {t("summary.notStacked")}
             </p>
           </aside>
-        </div>
-
-        {notice && (
-          <p
-            role="alert"
-            className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {t(`errors.${notice}`)}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-3">
-          {asking ? (
-            <DiscardBar
-              onKeep={() => setAsking(false)}
-              onDiscard={closeToList}
-            />
-          ) : (
-            <>
-              <Button
-                id="coupon-cancel-button"
-                variant="ghost"
-                onClick={requestClose}
-                disabled={submitting}
-              >
-                {tCommon("cancel")}
-              </Button>
-              <Button type="submit" disabled={!canSave(ui)}>
-                {submitting ? t("form.saving") : t("form.save")}
-              </Button>
-            </>
-          )}
         </div>
       </form>
     </div>

@@ -20,6 +20,7 @@ import {
   type PromoModalInput,
   type PromoText,
 } from "./schema";
+import { isPromoUrl } from "./url";
 
 /**
  * The page of the promotional window as plain values: what is typed, what is
@@ -56,6 +57,16 @@ export type PromoFormState = {
   /** The instants the setting came with (see the note on dates above). */
   originalStartsAt: string | null;
   originalEndsAt: string | null;
+};
+
+/**
+ * What the button's address box shows as an example, by the language of the
+ * TEXT being written (not the dashboard's): the booking page of that language.
+ * They are addresses, not words, so they are not translated.
+ */
+export const PROMO_URL_EXAMPLES: Record<PromoLocale, string> = {
+  es: "/es/reserva",
+  en: "/booking",
 };
 
 /**
@@ -102,7 +113,7 @@ export function formFromSetting(setting: PromoModal): PromoFormState {
 }
 
 /**
- * The keys of `dashboard.coupons.popup.validation`: what a field can be told it
+ * The keys of `dashboard.settings.welcomeWindow.validation`: what a field can be told it
  * did wrong. A tuple so a test can hold every one of them to a text in both
  * languages.
  */
@@ -115,6 +126,7 @@ export const PROMO_VALIDATION_KEYS = [
   "endBeforeStart",
   "tooLong",
   "plainText",
+  "urlInvalid",
   "invalidField",
   "unknownCoupon",
 ] as const;
@@ -128,6 +140,7 @@ const SCHEMA_MESSAGES: Record<string, PromoValidationKey> = {
   invalidCode: "codeInvalid",
   tooLong: "tooLong",
   plainTextOnly: "plainText",
+  urlInvalid: "urlInvalid",
   endBeforeStart: "endBeforeStart",
   unreadableDate: "dateInvalid",
   instantRequired: "dateInvalid",
@@ -181,7 +194,11 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
       content[locale][key] = text;
       const field: PromoField = `content.${locale}.${key}`;
       if (codePointLength(text) > PROMO_LIMITS[key]) errors[field] = "tooLong";
-      else if (!isPlainText(text)) errors[field] = "plainText";
+      // The button's address has its own rule (an address on this site, or a
+      // full https one) and its own words; every other text is plain text.
+      else if (key === "url") {
+        if (!isPromoUrl(text)) errors[field] = "urlInvalid";
+      } else if (!isPlainText(text)) errors[field] = "plainText";
     }
   }
 
@@ -258,12 +275,11 @@ function comparable(state: PromoFormState) {
   void originalEndsAt;
   const trimmed = {} as Record<PromoLocale, PromoText>;
   for (const locale of PROMO_LOCALES) {
-    trimmed[locale] = {
-      eyebrow: rest.content[locale].eyebrow.trim(),
-      title: rest.content[locale].title.trim(),
-      body: rest.content[locale].body.trim(),
-      button: rest.content[locale].button.trim(),
-    };
+    // Every text, the button's address included: it is saved with the rest.
+    trimmed[locale] = {} as PromoText;
+    for (const key of PROMO_TEXT_KEYS) {
+      trimmed[locale][key] = rest.content[locale][key].trim();
+    }
   }
   return {
     ...rest,
