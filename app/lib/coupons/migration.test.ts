@@ -55,12 +55,14 @@ const releaseBody = (() => {
 })();
 
 describe("the coupons migration: the file and the filter", () => {
-  // When the first line is changed to say when it was applied, this is the
-  // one assertion to change with it (the sibling migrations' tests do too).
-  test("it says it is not applied", () => {
-    expect(raw.split("\n")[0]).toStartWith("-- NOT APPLIED");
+  // The first line says when the file was applied to the live database (the
+  // sibling migrations' tests pin theirs the same way).
+  test("it says when it was applied", () => {
+    expect(raw.split("\n")[0]).toStartWith(
+      "-- APPLIED to the live database on 20",
+    );
     expect(raw.split("\n")[0]).toBe(
-      "-- NOT APPLIED to the live database. Apply by hand after review (see CLAUDE.md), then change this line to say when it was.",
+      '-- APPLIED to the live database on 2026-11-28, and verified (see "Verify afterwards" below). (Was: NOT APPLIED.)',
     );
   });
 

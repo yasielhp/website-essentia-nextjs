@@ -678,26 +678,23 @@ describe("nothing else writes a session type", () => {
     "record_campaign_event",
     "register_for_education",
     "register_for_race",
-    // NOT READ IN `pg_proc` YET either (the same file, `20261128_coupons.sql`,
-    // not applied): `release_coupon_use` frees a booking's use when the
-    // booking carries no coupon, in one transaction. Its body was read from
-    // the committed migration FILE (it
-    // reads `bookings` and deletes from `coupon_redemptions`; it touches none
-    // of the three tables this test watches and is not SECURITY DEFINER), and
-    // the real read must be repeated right after the migration is applied:
-    //   SELECT proname, prosecdef, prosrc FROM pg_proc WHERE proname = 'release_coupon_use';
-    // Its one caller is the checkout's coupon module (`releaseStaleUse`).
+    // Read in `pg_proc` on 2026-11-28, right after `20261128_coupons.sql` was
+    // applied: the md5 of the whitespace-normalised `prosrc`
+    // (`md5(btrim(regexp_replace(prosrc, '\s+', ' ', 'g')))`) equals the
+    // migration file's, `9f8e47cb6aeae95363e46b0fa68a4ef7`, and it is not
+    // SECURITY DEFINER. `release_coupon_use` frees a booking's use when the
+    // booking carries no coupon, in one transaction: it reads `bookings` and
+    // deletes from `coupon_redemptions`, and touches none of the three tables
+    // this test watches. Its one caller is the checkout's coupon module
+    // (`scheduleStaleUseRelease`).
     "release_coupon_use",
-    // NOT READ IN `pg_proc` YET: `20261128_coupons.sql` is committed but NOT
-    // applied to the live database, so this function does not exist there.
-    // Its body was read from the committed migration FILE (it reads `coupons`,
-    // `bookings` and `coupon_redemptions`, and writes only
-    // `coupon_redemptions`, not any of the three tables this test watches; it
-    // is not SECURITY DEFINER). REPEAT THE REAL READ right after the migration
-    // is applied and before anything calls it in production:
-    //   SELECT proname, prosecdef, prosrc FROM pg_proc WHERE proname = 'reserve_coupon';
-    // and compare `prosrc` with the file. Its one caller is the checkout's
-    // coupon module (`coupons-writes.test.ts` holds it to that list).
+    // Read in `pg_proc` on 2026-11-28, right after `20261128_coupons.sql` was
+    // applied: the md5 of the whitespace-normalised `prosrc` equals the
+    // migration file's, `783073258d08ff81eec4091025dd965d`, and it is not
+    // SECURITY DEFINER. It reads `coupons`, `bookings` and
+    // `coupon_redemptions` and writes only `coupon_redemptions`, not any of the
+    // three tables this test watches. Its one caller is the checkout's coupon
+    // module (`coupons-writes.test.ts` holds it to that list).
     "reserve_coupon",
     "update_booking_datetime",
     "update_booking_returning_previous",

@@ -1,4 +1,4 @@
--- NOT APPLIED to the live database. Apply by hand after review (see CLAUDE.md), then change this line to say when it was.
+-- APPLIED to the live database on 2026-11-28, and verified (see "Verify afterwards" below). (Was: NOT APPLIED.)
 --
 -- Discount coupons (docs/plans/2026-11-28-coupons-design.md, sections 4 and 11).
 -- The centre creates a code in the dashboard, a visitor applies it in the
