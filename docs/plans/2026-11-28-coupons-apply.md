@@ -290,6 +290,12 @@ Salen de la revisión del código. Ninguna impide publicar; cada una dice qué p
    - Hoy el cupón y el descuento online no se suman: se cobra el más bajo. Si algún día el descuento online sube, un cupón de igual o menor valor deja de tener efecto y la clienta ve «Tu cupón no suma».
 9. **Pago de más.** El cobro con cupón escribe en la reserva el precio final. Si llega el pago de un pedido abierto **antes** de aplicar el cupón (un precio más alto que el de la reserva ahora, por ejemplo desde otra pestaña), el webhook ya lo detecta (comprobado en pruebas, no con un pago real): la reserva sigue pagada y confirmada, **solo se anota como pendiente de devolver lo que sobra** («Reembolso pendiente: 7,00 € (pagó de más)»), la oficina recibe un correo con el número de pedido, y un administrador lo marca como devuelto desde la ficha de la reserva tras devolverlo en el portal de Redsys. Decisiones tuyas: si se avisa también a la clienta del exceso (hoy solo a la oficina) y si alguna vez debe absorberse un exceso pequeño en lugar de devolverlo (hoy nunca).
 
+10. **Casos raros del pago de más** (el webhook ya anota el exceso; estos tres no se han tocado y son decisiones tuyas):
+
+- **Un precio que sube.** Ella abre la página del banco con cupón (63 €), quita el cupón, otro intento reescribe el precio a 70 € y paga la página vieja: queda pagada con 7 € de menos sin aviso (o, si el pago se lee tras reescribir el precio, queda «pendiente 7,00 €» y el correo de confirmación enseña un saldo de un precio que no vio). Opción: respetar lo que la página mostró (no cobrar la diferencia) o cobrar la diferencia a mano.
+- **Una hora perdida y reservada de nuevo.** Si el pago llega a una hora que otra persona ya tenía (se debe devolver todo) y luego ella reserva otra vez, el aviso de «reembolso pendiente» se retira, y un exceso sobre el precio que hubiera quedado se queda sin avisar.
+- **Otros:** la clienta no recibe aviso del exceso (solo la oficina); no hay forma de «descartar» un exceso (dejarlo como saldo a favor): la única salida es registrar el reembolso; un precio puesto a 0 a mano con una página de banco abierta no marca el pago; una reserva cancelada y reactivada vuelve a contar su cupón y puede dejarlo una unidad por encima de su límite.
+
 ## 7. Qué mirar primero en el navegador
 
 Cuando la migración esté aplicada y el código publicado (o en local con `bun run dev` apuntando a la base buena: ojo, es la misma base). En este orden:
