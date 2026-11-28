@@ -14,13 +14,20 @@ import { PROMO_MODAL_TAG } from "./constants";
  *    now, and one that starts working may start being.
  *
  * It never throws, as `refreshTierPrices` in `app/actions/session-types.ts`
- * does not: if the tag cannot be dropped the write stands, and the site catches
- * up when its cache expires on its own.
+ * does not: if the tag cannot be dropped the write stands, the failure is
+ * logged, and the site catches up when its cache expires on its own.
  */
 export function dropPromoModalCache(): void {
   try {
     updateTag(PROMO_MODAL_TAG);
-  } catch {
-    // The write stands; the site catches up when the cache expires.
+  } catch (error) {
+    // The write stands; the site catches up when the cache expires. It is
+    // said, so a tag that stopped being droppable (called from where it may not
+    // be, a renamed API) is not found out five minutes later by a visitor: the
+    // message only, which carries nothing but what Next says about itself.
+    console.error(
+      "[promo] could not drop the cache:",
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }

@@ -232,6 +232,7 @@ export const VALIDATION_KEYS = [
   "invalidField",
   "codeTaken",
   "codeLocked",
+  "codeInWindow",
   "unknownService",
   "unknownConditionService",
   "unknownTier",

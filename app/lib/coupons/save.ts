@@ -12,6 +12,7 @@ import {
   type CouponField,
   type ParsedCouponInput,
 } from "./input";
+import { windowNamesCoupon } from "@/lib/promo/names-coupon";
 import { couponDiscountCents, eurosToCents } from "./rules";
 
 export { couponInputSchema } from "./input";
@@ -58,6 +59,13 @@ export type { CouponField, CouponInput, CouponUpdateInput } from "./input";
  * The outcome says `written` (the row was written, or a write was begun and
  * nobody knows how it ended), and the door (`app/actions/coupons.ts`) drops the
  * promotional window's tag (`promo-modal`, `app/lib/promo/refresh.ts`) on it.
+ *
+ * A CODE THE WINDOW NAMES CANNOT CHANGE. The promotional window announces a
+ * coupon by its code, so renaming that coupon would turn the window off without
+ * a word (it would name nothing). A code change is refused with `code_in_window`
+ * while the saved window names the old code (`windowNamesCoupon`, the window
+ * switched on or not); the administrator changes the window first. A read of
+ * the window that fails never blocks the edit.
  */
 
 export type CouponSaveError =
@@ -75,6 +83,12 @@ export type CouponSaveError =
   | "code_taken"
   /** The code cannot change once the coupon has been used (even by a booking since cancelled). */
   | "code_locked"
+  /**
+   * The promotional window names this coupon by its code, so the code cannot
+   * change until the window stops naming it (the window would silently stop
+   * showing). The administrator changes the window first.
+   */
+  | "code_in_window"
   | "unknown_service"
   | "unknown_tier"
   | "unknown_segment"
@@ -429,6 +443,12 @@ export async function saveCouponCore(
             ),
           );
           if (uses.length > 0) return refused("code_locked", "code");
+          // The window announces a coupon by its code: renaming that coupon
+          // would switch the window off without a word. Asked of the saved
+          // setting, switched on or not; a read that fails never blocks.
+          if (await windowNamesCoupon(call, current.code)) {
+            return refused("code_in_window", "code");
+          }
         }
       }
 

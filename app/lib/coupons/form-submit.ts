@@ -52,6 +52,7 @@ export const SAVE_ERRORS = {
   timeout: { notice: "timeout" },
   code_taken: { field: "code", message: "codeTaken" },
   code_locked: { field: "code", message: "codeLocked" },
+  code_in_window: { field: "code", message: "codeInWindow" },
   // A service the CONDITIONS name (the server then says `field: "eligibility"`)
   // is a different message from one of the coupon's own services: see below.
   unknown_service: { field: "serviceIds", message: "unknownService" },

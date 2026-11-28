@@ -144,6 +144,15 @@ const form = (over: Partial<PromoModalInput> = {}): PromoModalInput => ({
   ...over,
 });
 
+/**
+ * What a page sends: the form AND the version it was shown (`null`: it saw no
+ * row). The door requires the key; the Core, for tests and scripts, does not.
+ */
+const seen = (input: unknown, version: string | null = null) => ({
+  ...(input as object),
+  expectedUpdatedAt: version,
+});
+
 const settingRows = () => store.tables.app_settings!;
 const coupon = (patch: Row) => Object.assign(store.tables.coupons![0]!, patch);
 const reads = (table: string) =>
@@ -154,7 +163,7 @@ describe("who may save the window", () => {
     "a %s gets forbidden, and nothing is read, written or dropped",
     async (other) => {
       role = other;
-      const reply = await savePromoModal("token", form());
+      const reply = await savePromoModal("token", seen(form()));
       expect(reply).toEqual({ ok: false, error: "forbidden" });
       expect(store.log).toEqual([]);
       expect(dropped).toEqual([]);
@@ -162,12 +171,12 @@ describe("who may save the window", () => {
   );
 
   test("no token and a session that does not check out are the same forbidden", async () => {
-    expect(await savePromoModal(null, form())).toEqual({
+    expect(await savePromoModal(null, seen(form()))).toEqual({
       ok: false,
       error: "forbidden",
     });
     role = null;
-    expect(await savePromoModal("token", form())).toEqual({
+    expect(await savePromoModal("token", seen(form()))).toEqual({
       ok: false,
       error: "forbidden",
     });
@@ -208,7 +217,7 @@ describe("what may be saved", () => {
       ],
     ];
     for (const [input, field] of cases) {
-      const reply = await savePromoModal("token", input);
+      const reply = await savePromoModal("token", seen(input));
       expect(reply).toEqual(
         field
           ? { ok: false, error: "invalid", field }
@@ -248,7 +257,7 @@ describe("what may be saved", () => {
 describe("the coupon it names", () => {
   test("has to exist, by its code, and a missing one is unknown_coupon on the field", async () => {
     store.tables.coupons!.length = 0;
-    expect(await savePromoModal("token", form())).toEqual({
+    expect(await savePromoModal("token", seen(form()))).toEqual({
       ok: false,
       error: "unknown_coupon",
       field: "couponCode",
@@ -260,7 +269,7 @@ describe("the coupon it names", () => {
   test("is looked up in capitals, however it was typed", async () => {
     const reply = await savePromoModal(
       "token",
-      form({ couponCode: "  bienvenida10" }),
+      seen(form({ couponCode: "  bienvenida10" })),
     );
     expect(reply.ok).toBe(true);
     const query = store.log.find((q) => q.table === "coupons")!;
@@ -271,7 +280,10 @@ describe("the coupon it names", () => {
   });
 
   test("no coupon reads no coupon", async () => {
-    const reply = await savePromoModal("token", form({ couponCode: null }));
+    const reply = await savePromoModal(
+      "token",
+      seen(form({ couponCode: null })),
+    );
     expect(reply).toMatchObject({ ok: true, couponWarning: null });
     expect(reads("coupons")).toBe(0);
   });
@@ -549,29 +561,67 @@ describe("the save is of the version the page was shown", () => {
     expect(dropped).toEqual(["promo-modal"]);
   });
 
-  test("nothing about a version means no guard: the page of a script or a test", async () => {
+  test("nothing about a version means no guard in the CORE: the path of a script or a test, an upsert", async () => {
     seeded();
-    const reply = await savePromoModal("token", form());
+    const { reply } = await savePromoModalCore("token", form(), {
+      now: () => NOW,
+    });
     expect(reply.ok).toBe(true);
     const write = store.log.find((q) => q.table === "app_settings")!;
     expect(write.chain[0]!.name).toBe("upsert");
+  });
+
+  test("the DOOR does not offer that path: a browser that leaves the version out is refused, whatever else it sends", async () => {
+    seeded();
+    const before = JSON.stringify(settingRows());
+    for (const input of [
+      form(),
+      { ...form(), expectedUpdatedAt: undefined },
+      // A Server Action drops what is `undefined` on the way: the same thing.
+      JSON.parse(JSON.stringify({ ...form(), expectedUpdatedAt: undefined })),
+    ]) {
+      expect(await savePromoModal("token", input)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(JSON.stringify(settingRows())).toBe(before);
+    expect(dropped).toEqual([]);
+  });
+
+  test("the door takes the version when it is there: a string, or null", async () => {
+    expect((await savePromoModal("token", seen(form()))).ok).toBe(true);
+    expect(dropped).toEqual(["promo-modal"]);
+    seeded();
+    expect(
+      (await savePromoModal("token", { ...form(), expectedUpdatedAt: SEEN }))
+        .ok,
+    ).toBe(true);
+  });
+
+  test("the role is still asked before the version: a member of staff who leaves it out is forbidden, not invalid", async () => {
+    role = "staff";
+    expect(await savePromoModal("token", form())).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
   });
 });
 
 describe("the site is told", () => {
   test("the tag is dropped once after a save, and the answer is the save's", async () => {
-    const reply = await savePromoModal("token", form());
+    const reply = await savePromoModal("token", seen(form()));
     expect(reply.ok).toBe(true);
     expect(dropped).toEqual(["promo-modal"]);
   });
 
   test("never after a refusal: forbidden, invalid, an unknown coupon or a stale version", async () => {
     role = "staff";
-    await savePromoModal("token", form());
+    await savePromoModal("token", seen(form()));
     role = "admin";
     await savePromoModal("token", { garbage: 1 });
     store.tables.coupons!.length = 0;
-    await savePromoModal("token", form());
+    await savePromoModal("token", seen(form()));
     expect(dropped).toEqual([]);
 
     store.tables.coupons!.push({ id: COUPON, code: "BIENVENIDA10" });
@@ -589,27 +639,27 @@ describe("the site is told", () => {
 
   test("never after a write the database refused with its own answer", async () => {
     answer = (table, kind) =>
-      table === "app_settings" && kind === "upsert"
+      table === "app_settings" && kind === "insert"
         ? { data: null, error: { code: "42501", message: "denied" } }
         : undefined;
-    const reply = await savePromoModal("token", form());
+    const reply = await savePromoModal("token", seen(form()));
     expect(reply).toEqual({ ok: false, error: "failed" });
     expect(dropped).toEqual([]);
   });
 
   test("after a write that may have landed (a gateway error with no SQLSTATE), because nobody knows", async () => {
     answer = (table, kind) =>
-      table === "app_settings" && kind === "upsert"
+      table === "app_settings" && kind === "insert"
         ? { data: null, error: { message: "502 bad gateway" } }
         : undefined;
-    const reply = await savePromoModal("token", form());
+    const reply = await savePromoModal("token", seen(form()));
     expect(reply).toEqual({ ok: false, error: "failed" });
     expect(dropped).toEqual(["promo-modal"]);
   });
 
   test("a cache that cannot be dropped never turns a saved window into an error", async () => {
     cacheFails = true;
-    const reply = await savePromoModal("token", form());
+    const reply = await savePromoModal("token", seen(form()));
     expect(reply.ok).toBe(true);
     expect(settingRows()).toHaveLength(1);
     expect(dropped).toEqual([]);
@@ -654,7 +704,7 @@ describe("the site is told", () => {
         throw new Error("password=hunter2 at db.internal");
       return undefined;
     };
-    const reply = await savePromoModal("token", form());
+    const reply = await savePromoModal("token", seen(form()));
     expect(reply).toEqual({ ok: false, error: "failed" });
     expect(JSON.stringify(reply)).not.toContain("hunter2");
     expect(settingRows()).toEqual([]);

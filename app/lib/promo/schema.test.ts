@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  codePointLength,
   defaultPromoModal,
   fieldOf,
   incompletePromoLocales,
@@ -119,6 +120,186 @@ describe("plain text only: refused, never stripped", () => {
     expect(isPlainText("&lt;b&gt;")).toBe(true);
     expect(isPlainText("＜b＞")).toBe(true);
     expect(isPlainText("<")).toBe(false);
+  });
+});
+
+const cp = (...codes: number[]) => String.fromCodePoint(...codes);
+
+describe("what cannot be seen is not text", () => {
+  const title = (value: string) =>
+    input({ content: { es: text({ title: value }), en: text() } });
+
+  test.each([
+    ["a zero-width space", cp(0x200b)],
+    ["a zero-width non-joiner", cp(0x200c)],
+    ["a left-to-right mark", cp(0x200e)],
+    ["a right-to-left mark", cp(0x200f)],
+    ["a right-to-left override", cp(0x202e)],
+    ["a left-to-right embedding", cp(0x202a)],
+    ["a bidirectional isolate", cp(0x2066)],
+    ["a pop isolate", cp(0x2069)],
+    ["a word joiner", cp(0x2060)],
+    ["a soft hyphen", cp(0x00ad)],
+    ["a mongolian vowel separator", cp(0x180e)],
+    ["an invisible separator", cp(0x2063)],
+    ["a tag character", cp(0xe0067)],
+  ] as const)("%s, inside a word, is refused on its field", (_name, bad) => {
+    for (const where of [`a${bad}b`, `${bad}ab`, `ab${bad}`]) {
+      expect(isPlainText(where)).toBe(false);
+      expect(refusedAt(title(where))).toBe("content.es.title");
+    }
+  });
+
+  test("a byte order mark in the middle is refused (at the edges it is trimmed away with the other white space)", () => {
+    expect(isPlainText(`a${cp(0xfeff)}b`)).toBe(false);
+    expect(refusedAt(title(`a${cp(0xfeff)}b`))).toBe("content.es.title");
+    const parsed = promoModalSchema.safeParse(title(`${cp(0xfeff)}Hola`));
+    expect(parsed.success && parsed.data.content.es.title).toBe("Hola");
+  });
+
+  test("the zero-width joiner stays: emoji sequences are made of it", () => {
+    for (const ok of ["👩‍⚕️", "👨‍👩‍👧", "🏳️‍🌈", `a${cp(0x200d)}b`]) {
+      expect(isPlainText(ok)).toBe(true);
+    }
+    expect(promoModalSchema.safeParse(title("Hola 👩‍⚕️")).success).toBe(true);
+  });
+
+  test("a string with half of a surrogate pair is not well formed and is refused", () => {
+    for (const bad of ["ab\uD800cd", "ab\uDC00cd", "\uD83D", "x\uD83D"]) {
+      expect(isPlainText(bad)).toBe(false);
+      expect(refusedAt(title(bad))).toBe("content.es.title");
+    }
+    // A whole pair is a character.
+    expect(isPlainText("😀")).toBe(true);
+    expect(isPlainText("\uD83D\uDE00")).toBe(true);
+  });
+
+  test("the other fields are held to the same rule", () => {
+    for (const key of ["eyebrow", "body", "button"] as const) {
+      expect(
+        refusedAt(
+          input({
+            content: { es: text(), en: text({ [key]: `a${cp(0x202e)}b` }) },
+          }),
+        ),
+      ).toBe(`content.en.${key}`);
+    }
+  });
+
+  test("letters with accents, the euro sign and ordinary punctuation are untouched by all this", () => {
+    for (const ok of ["Reserva ya: ¡10 € menos!", "ñandú — “sí”", "Ça va?"]) {
+      expect(isPlainText(ok)).toBe(true);
+    }
+  });
+});
+
+describe("a language is complete only with something a visitor can see", () => {
+  const complete = (title: string, button = "Reservar") =>
+    isPromoTextComplete({ title, button });
+
+  test.each([
+    ["zero-width spaces", cp(0x200b, 0x200b)],
+    ["a soft hyphen", cp(0x00ad)],
+    ["a braille blank", cp(0x2800)],
+    ["braille blanks and spaces", ` ${cp(0x2800)} ${cp(0x2800)} `],
+    ["a Hangul filler", cp(0x3164)],
+    ["the other Hangul fillers", cp(0x115f, 0x1160, 0xffa0)],
+    ["a joiner", cp(0x200d)],
+    ["a byte order mark", cp(0xfeff)],
+    ["a word joiner", cp(0x2060)],
+    ["a no-break space", cp(0x00a0)],
+    ["an em space", cp(0x2003)],
+    ["a mix of all of them", cp(0x200b, 0x00ad, 0x2800, 0x200d, 0x2060, 0x20)],
+    ["nothing", ""],
+    ["spaces", "   "],
+  ] as const)(
+    "a title of %s is not complete, nor is a button of it",
+    (_n, blank) => {
+      expect(complete(blank)).toBe(false);
+      expect(isPromoTextComplete({ title: "Hola", button: blank })).toBe(false);
+    },
+  );
+
+  test.each([
+    ["a letter", "A"],
+    ["a digit", "1"],
+    ["punctuation", "!"],
+    ["a symbol", "€"],
+    ["a percent sign", "%"],
+    ["an emoji", "🙂"],
+    ["an emoji sequence", "👩‍⚕️"],
+    ["a flag", "🇪🇸"],
+    ["a letter among the blanks", `${cp(0x200b)}${cp(0x2800)}A${cp(0x00ad)}`],
+    ["a word", "Reservar"],
+    ["a letter that is not Latin", "予約"],
+  ] as const)("%s is enough", (_n, visible) => {
+    expect(complete(visible)).toBe(true);
+    expect(isPromoTextComplete({ title: "Hola", button: visible })).toBe(true);
+  });
+
+  test("both a title and a button are needed", () => {
+    expect(isPromoTextComplete({ title: "Hola", button: "" })).toBe(false);
+    expect(isPromoTextComplete({ title: "", button: "Hola" })).toBe(false);
+    expect(isPromoTextComplete({ title: "Hola", button: "Ir" })).toBe(true);
+  });
+
+  test("so the languages that cannot be shown are told by the same rule", () => {
+    expect(
+      incompletePromoLocales({
+        es: { title: "Hola", button: "Ir" },
+        en: { title: cp(0x200b), button: "Go" },
+      }),
+    ).toEqual(["en"]);
+  });
+});
+
+describe("the caps count characters, not UTF-16 units", () => {
+  const holds = (key: "eyebrow" | "title" | "body" | "button", value: string) =>
+    promoModalSchema.safeParse(
+      input({ content: { es: text({ [key]: value }), en: text() } }),
+    ).success;
+
+  test("a code point is one, whatever it takes to store", () => {
+    expect(codePointLength("")).toBe(0);
+    expect(codePointLength("abc")).toBe(3);
+    expect(codePointLength("😀")).toBe(1);
+    expect("😀".length).toBe(2);
+    expect(codePointLength("😀".repeat(41))).toBe(41);
+    expect(codePointLength("a😀é")).toBe(3);
+    // A sequence is several code points: the joiner and the selector count.
+    expect(codePointLength("👩‍⚕️")).toBe(4);
+  });
+
+  test("41 emoji (82 units) are inside an 80 cap, 80 are, and 81 are not", () => {
+    expect("😀".repeat(41).length).toBeGreaterThan(PROMO_LIMITS.title);
+    expect(holds("title", "😀".repeat(41))).toBe(true);
+    expect(holds("title", "😀".repeat(PROMO_LIMITS.title))).toBe(true);
+    expect(holds("title", "😀".repeat(PROMO_LIMITS.title + 1))).toBe(false);
+  });
+
+  test("the same on every field, at its own cap", () => {
+    for (const key of ["eyebrow", "title", "body", "button"] as const) {
+      const cap = PROMO_LIMITS[key];
+      expect(holds(key, "😀".repeat(cap))).toBe(true);
+      expect(holds(key, "😀".repeat(cap + 1))).toBe(false);
+      expect(holds(key, `${"a".repeat(cap - 1)}😀`)).toBe(true);
+      expect(holds(key, `${"a".repeat(cap)}😀`)).toBe(false);
+    }
+  });
+
+  test("a text refused for its length is refused on its field with the length's own reason", () => {
+    const parsed = promoModalSchema.safeParse(
+      input({
+        content: {
+          es: text({ title: "😀".repeat(PROMO_LIMITS.title + 1) }),
+          en: text(),
+        },
+      }),
+    );
+    expect(parsed.success).toBe(false);
+    expect(
+      !parsed.success && parsed.error.issues.map((i) => i.message),
+    ).toEqual(["tooLong"]);
   });
 });
 

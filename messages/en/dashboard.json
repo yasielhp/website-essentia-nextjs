@@ -2725,7 +2725,7 @@
         "discardYes": "Discard"
       },
       "when": {
-        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer, and it does not come back for someone who closed it."
+        "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back."
       },
       "enabled": {
         "label": "Window on",
@@ -2743,7 +2743,7 @@
       "coupon": {
         "description": "The coupon it announces, chosen from the ones that exist.",
         "label": "Coupon it announces",
-        "help": "Only a coupon that works is announced: one that is switched off, expired or used up is not.",
+        "help": "Only a coupon that works is announced: one that is switched off, not started yet, expired or used up is not.",
         "none": "No coupon",
         "noneHelp": "With no coupon, the window only announces and its button leads to booking.",
         "conditionsHelp": "The button keeps the code and leads to booking; the discount is applied at payment. If the coupon has conditions (new clients, newsletter subscribers), say so in the text: they are checked at the payment step, once there is an email address.",
@@ -2770,7 +2770,7 @@
         },
         "title": {
           "label": "Title",
-          "help": "Plain text: no tags and no line breaks."
+          "help": "Needed for the window to show. Plain text: no tags and no line breaks."
         },
         "body": {
           "label": "Text",
@@ -2778,7 +2778,7 @@
         },
         "button": {
           "label": "Button",
-          "help": "What the button says, for example “Book”."
+          "help": "Needed for the window to show. What the button says, for example “Book”."
         }
       },
       "preview": {
@@ -2822,7 +2822,7 @@
         "dateRange": "The date must be between the years 2000 and 2099.",
         "endBeforeStart": "The end date must be after the start date.",
         "tooLong": "This is too long: it takes {max} characters at most.",
-        "plainText": "Write plain text only: no HTML tags and no line breaks.",
+        "plainText": "Write plain text only: no HTML tags, no line breaks and no invisible characters.",
         "invalidField": "Check this value.",
         "unknownCoupon": "That coupon no longer exists. Choose another."
       }
@@ -2910,6 +2910,7 @@
       "invalidField": "Check this value.",
       "codeTaken": "Another coupon already has this code.",
       "codeLocked": "This coupon has been used: its code cannot be changed.",
+      "codeInWindow": "This coupon is in the welcome window. Change or remove the coupon of the window before changing its code.",
       "unknownService": "A service you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
       "unknownConditionService": "One of the conditions names a service that no longer exists. Choose other conditions.",
       "unknownTier": "A treatment you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",

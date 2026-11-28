@@ -108,6 +108,62 @@ describe("the window's copy is the same in both languages", () => {
   });
 });
 
+describe("what the copy promises, which the public side has to keep", () => {
+  test("a window someone closed does not come back unless its content changes, and a change of the switch, the wait or the dates does not bring it back", () => {
+    const es = flat.es["coupons.popup.when.description"]!;
+    const en = flat.en["coupons.popup.when.description"]!;
+    expect(es).toContain("salvo que cambies su contenido");
+    expect(es).toMatch(
+      /interruptor, la espera o las fechas no hace que vuelva/,
+    );
+    expect(en).toContain("unless you change its content");
+    expect(en).toMatch(
+      /switch, the delay or the dates does not make it come back/,
+    );
+    // The rest of what it said before is still said.
+    for (const text of [es, en]) {
+      expect(text).toMatch(/cookie/);
+    }
+  });
+
+  test("a coupon that has not started yet is not announced, and the help says so beside the others", () => {
+    expect(flat.es["coupons.popup.coupon.help"]).toContain(
+      "que aún no ha empezado",
+    );
+    expect(flat.en["coupons.popup.coupon.help"]).toContain("not started yet");
+  });
+
+  test("the title and the button say what their asterisk means", () => {
+    for (const key of ["title", "button"]) {
+      expect(flat.es[`coupons.popup.text.${key}.help`]).toContain(
+        "Necesario para que se muestre la ventana",
+      );
+      expect(flat.en[`coupons.popup.text.${key}.help`]).toContain(
+        "Needed for the window to show",
+      );
+    }
+  });
+
+  test("a code the window names cannot change: the coupon form says why, in both languages", () => {
+    expect(flat.es["coupons.validation.codeInWindow"]).toBe(
+      "Este cupón está en la ventana de bienvenida. Cambia o quita el cupón de la ventana antes de cambiar su código.",
+    );
+    expect(flat.en["coupons.validation.codeInWindow"]).toContain(
+      "welcome window",
+    );
+    expect(flat.en["coupons.validation.codeInWindow"]).not.toContain("'");
+  });
+
+  test("a text refused as not plain says invisible characters are refused too", () => {
+    expect(flat.es["coupons.popup.validation.plainText"]).toContain(
+      "invisibles",
+    );
+    expect(flat.en["coupons.popup.validation.plainText"]).toContain(
+      "invisible",
+    );
+  });
+});
+
 describe("every key the code builds has a text", () => {
   const sections: (readonly [string, readonly string[]])[] = [
     ["coupons.popup.errors", PROMO_ERROR_KEYS],

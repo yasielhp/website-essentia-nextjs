@@ -268,6 +268,13 @@ describe("every refusal of the server lands where it belongs", () => {
       errors: { code: "codeLocked" },
       notice: null,
     });
+    expect(
+      await refuse({ ok: false, error: "code_in_window", field: "code" }),
+    ).toEqual({
+      kind: "refused",
+      errors: { code: "codeInWindow" },
+      notice: null,
+    });
     expect(await refuse({ ok: false, error: "unknown_service" })).toEqual({
       kind: "refused",
       errors: { serviceIds: "unknownService" },
@@ -393,6 +400,7 @@ describe("every refusal of the server lands where it belongs", () => {
   test("the table places every key the save can answer with, and every notice has a name", () => {
     expect(Object.keys(SAVE_ERRORS).sort()).toEqual(
       [
+        "code_in_window",
         "code_locked",
         "code_taken",
         "discount_never_applies",

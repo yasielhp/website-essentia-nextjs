@@ -892,6 +892,8 @@ const PROMO_PURE = [
   "form-submit",
   "form-outcome",
   "form-warnings",
+  "editor-load",
+  "bad-dates",
 ].map((name) => `app/lib/promo/${name}.ts`);
 
 describe("the promotional window's setting", () => {
@@ -952,7 +954,10 @@ describe("the promotional window's setting", () => {
     ).toEqual(["getPromoModal", "savePromoModal"]);
     // Both go through their core, with the token first.
     expect(source).toContain("readPromoModalForAdmin(accessToken)");
-    expect(source).toContain("savePromoModalCore(accessToken, input)");
+    expect(source).toContain("savePromoModalCore(accessToken, input, {");
+    // The browser's door cannot be talked out of the version guard: the Core's
+    // unguarded path (a script, a test) is not one a Server Action offers.
+    expect(source.match(/requireVersion: true/g)).toHaveLength(1);
   });
 
   test("the tag is dropped by the two doors that can change the window, after a write, and nowhere else", () => {
@@ -974,6 +979,31 @@ describe("the promotional window's setting", () => {
     expect(
       all.filter((path) => /updateTag\(\s*PROMO_MODAL_TAG/.test(read(path))),
     ).toEqual([PROMO_REFRESH]);
+  });
+
+  test("the coupon's save asks whether the window names a code it is about to change, through the call it was handed, and only it does", () => {
+    const NAMES = "app/lib/promo/names-coupon.ts";
+    expect(all).toContain(NAMES);
+    // One importer: the coupon's save, on the update path.
+    expect(all.filter((path) => /\/names-coupon["']/.test(read(path)))).toEqual(
+      [SAVE],
+    );
+    const save = read(SAVE);
+    expect(save.match(/\bwindowNamesCoupon\(/g)).toHaveLength(1);
+    // After the used-coupon lock, and before anything is written.
+    expect(save.indexOf('refused("code_locked", "code")')).toBeLessThan(
+      save.indexOf("windowNamesCoupon(call, current.code)"),
+    );
+    expect(save.indexOf("windowNamesCoupon(call, current.code)")).toBeLessThan(
+      save.indexOf("call.wrote = true"),
+    );
+    // It is handed the call and never makes a client; it only reads.
+    const helper = read(NAMES);
+    expect(/insforge-admin|getAdminClient/.test(helper)).toBe(false);
+    expect(notARead("app_settings").test(helper)).toBe(false);
+    expect(helper).toContain("call.db");
+    expect(helper).toContain("PROMO_SETTING_KEY");
+    expect(browser.has(NAMES)).toBe(false);
   });
 
   test("nothing that runs in the browser touches `app_settings`, reads included", () => {

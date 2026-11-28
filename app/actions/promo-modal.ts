@@ -33,16 +33,21 @@ export async function getPromoModal(
 }
 
 /**
- * Saves the window with the whole form. The input may carry
+ * Saves the window with the whole form. The input MUST carry
  * `expectedUpdatedAt`, the `updatedAt` the page was opened with (or the one the
  * last save answered), or `null` when it saw no setting yet: the write then
- * only lands on that version, else the answer is `stale`.
+ * only lands on that version, else the answer is `stale`. An input without the
+ * key is `invalid`: a caller does not get to skip the guard by omitting it.
  */
 export async function savePromoModal(
   accessToken: string | null,
   input: unknown,
 ): Promise<PromoSaveReply> {
-  const { reply, written } = await savePromoModalCore(accessToken, input);
+  // `requireVersion`: this door is the browser's, and the browser may not
+  // choose to be unguarded by leaving the key out.
+  const { reply, written } = await savePromoModalCore(accessToken, input, {
+    requireVersion: true,
+  });
   if (written) dropPromoModalCache();
   return reply;
 }

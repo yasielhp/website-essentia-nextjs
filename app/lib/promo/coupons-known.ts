@@ -8,7 +8,9 @@ import type { CouponsKnown } from "./form-warnings";
  * read as every code being unknown.
  */
 export function couponsKnownFrom(reply: CouponListReply): CouponsKnown {
-  return reply.ok
+  // Whatever answered is checked, not trusted: an answer that is not the list
+  // is a failure, never an empty list.
+  return reply?.ok === true && Array.isArray(reply.coupons)
     ? { status: "ready", coupons: reply.coupons }
     : { status: "failed" };
 }

@@ -126,6 +126,25 @@ describe("the texts", () => {
     ]);
   });
 
+  test("a title that only LOOKS written (zero-width spaces, a braille blank) is not a title: the language is flagged as the site would treat it", () => {
+    const invisible = (title: string): Partial<PromoModal> => ({
+      content: {
+        es: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
+        en: { eyebrow: "", title, body: "", button: "Book" },
+      },
+    });
+    for (const title of [
+      String.fromCodePoint(0x200b, 0x200b),
+      String.fromCodePoint(0x2800),
+      String.fromCodePoint(0x00ad),
+    ]) {
+      expect(warningsOf(form(invisible(title)), ready(coupon()), NOW)).toEqual([
+        { kind: "languageIncomplete", locales: ["en"] },
+      ]);
+      expect(markedIncomplete(form(invisible(title)))).toEqual(["en"]);
+    }
+  });
+
   test("on with no language complete, nothing would show", () => {
     expect(
       warningsOf(

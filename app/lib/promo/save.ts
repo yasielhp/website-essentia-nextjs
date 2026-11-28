@@ -170,7 +170,19 @@ export async function savePromoModalCore(
   {
     deadlineMs = COUPON_CALL_DEADLINE_MS,
     now = () => new Date(),
-  }: { deadlineMs?: number; now?: () => Date } = {},
+    requireVersion = false,
+  }: {
+    deadlineMs?: number;
+    now?: () => Date;
+    /**
+     * The door sets it: a browser's save must say which version it was shown
+     * (`expectedUpdatedAt`, a string, or null for "I saw no row"). Left off,
+     * an absent version means no guard, an upsert: a path for tests and
+     * scripts that is NOT one a Server Action may offer, since the key is the
+     * browser's to leave out.
+     */
+    requireVersion?: boolean;
+  } = {},
 ): Promise<PromoWriteOutcome> {
   const run = await asAdmin(
     accessToken,
@@ -195,6 +207,11 @@ export async function savePromoModalCore(
         expected = parsed.data;
         formRaw = rest;
       }
+
+      // The door asked for a version and none came (the key absent, or
+      // `undefined`, which a Server Action drops on the way): the save would
+      // be unguarded, so it is refused.
+      if (requireVersion && expected === undefined) return refused("invalid");
 
       const form = promoModalSchema.safeParse(formRaw);
       if (!form.success) return refused("invalid", fieldOf(form.error));

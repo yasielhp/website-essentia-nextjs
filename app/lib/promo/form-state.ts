@@ -7,6 +7,7 @@ import {
 } from "@/lib/coupons/form-state";
 import { normalizeCouponCode } from "@/lib/coupons/rules";
 import {
+  codePointLength,
   fieldOfPath,
   isPlainText,
   promoModalSchema,
@@ -56,6 +57,32 @@ export type PromoFormState = {
   originalStartsAt: string | null;
   originalEndsAt: string | null;
 };
+
+/**
+ * The `name` of the two date boxes. The boxes carry it (`<input name=...>`) and
+ * the page finds them by it (`readBadDates`): written once, here, so a box and
+ * the question put to it cannot drift apart (a renamed box would answer "not
+ * half typed" for ever, and a half-typed end date would save as "no end", which
+ * leaves the window up for ever). A test pins both ends.
+ */
+export const DATE_INPUT_NAMES = {
+  startsOn: "startsOn",
+  endsOn: "endsOn",
+} as const satisfies Record<keyof BadDates, string>;
+
+/**
+ * Whether a key press would put a line break into a text. The body is ONE
+ * paragraph and a line break is refused on save, so Enter (Shift+Enter too) is
+ * not let in as it is typed; a break that is PASTED still reaches the field and
+ * is refused on save, by its name. A key that confirms an input method's
+ * candidate (Enter while composing) is not a line break and is never blocked.
+ */
+export function keyAddsLineBreak(press: {
+  key: string;
+  composing?: boolean;
+}): boolean {
+  return press.key === "Enter" && press.composing !== true;
+}
 
 /** The form a stored setting opens as. */
 export function formFromSetting(setting: PromoModal): PromoFormState {
@@ -153,7 +180,7 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
       const text = state.content[locale][key].trim();
       content[locale][key] = text;
       const field: PromoField = `content.${locale}.${key}`;
-      if (text.length > PROMO_LIMITS[key]) errors[field] = "tooLong";
+      if (codePointLength(text) > PROMO_LIMITS[key]) errors[field] = "tooLong";
       else if (!isPlainText(text)) errors[field] = "plainText";
     }
   }

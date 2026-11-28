@@ -47,7 +47,13 @@ export function PromoField({
   label: string;
   help?: string;
   error?: PromoValidationKey;
-  /** Marks the field as needed (title and button): the asterisk the dashboard's forms use. */
+  /**
+   * Marks the field as needed for the window to be SHOWN (title and button):
+   * the asterisk the dashboard's forms use, and nothing more. It is NOT
+   * `aria-required`: the page saves a window with them empty (it is how a draft
+   * is kept), so the control is not required to submit, and its hint says what
+   * the asterisk means.
+   */
   required?: boolean;
   /** How much of its cap a text has used. Drawn beside the label; red past the cap. */
   counter?: { used: number; max: number };
@@ -64,7 +70,12 @@ export function PromoField({
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-petroleum-500 text-xs font-medium">
           {label}
-          {required && <span className="text-red-400"> *</span>}
+          {required && (
+            <span aria-hidden="true" className="text-red-400">
+              {" "}
+              *
+            </span>
+          )}
         </label>
         {counter && (
           <span
@@ -80,7 +91,6 @@ export function PromoField({
         isValidElement<{
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
-          "aria-required"?: boolean;
         }>(child) &&
         (child.type === "input" ||
           child.type === "textarea" ||
@@ -88,7 +98,6 @@ export function PromoField({
           ? cloneElement(child, {
               "aria-describedby": described,
               "aria-invalid": error || over ? true : undefined,
-              "aria-required": required ? true : undefined,
             })
           : child,
       )}

@@ -227,6 +227,53 @@ describe("a text that is not text is refused on its field, and nothing is cleane
     },
   );
 
+  test("the cap counts characters, as the server does: 41 emoji (82 units) fit an 80 cap, 81 do not", () => {
+    expect("😀".repeat(41).length).toBeGreaterThan(PROMO_LIMITS.title);
+    expect(inputFromForm(edit("es", "title", "😀".repeat(41))).ok).toBe(true);
+    expect(
+      inputFromForm(edit("es", "title", "😀".repeat(PROMO_LIMITS.title))).ok,
+    ).toBe(true);
+    const over = inputFromForm(
+      edit("es", "title", "😀".repeat(PROMO_LIMITS.title + 1)),
+    );
+    expect(!over.ok && over.errors).toEqual({ "content.es.title": "tooLong" });
+    // The form and the schema agree on every one of them.
+    for (const n of [40, 41, 80, 81]) {
+      const text = "😀".repeat(n);
+      const built = inputFromForm(edit("en", "title", text));
+      expect({ n, form: built.ok }).toEqual({
+        n,
+        form: promoModalSchema.safeParse({
+          enabled: true,
+          couponCode: null,
+          delaySeconds: 5,
+          startsAt: null,
+          endsAt: null,
+          content: {
+            es: { eyebrow: "", title: "", body: "", button: "" },
+            en: { eyebrow: "", title: text, body: "", button: "" },
+          },
+        }).success,
+      });
+    }
+  });
+
+  test("an invisible character, or half of a surrogate pair, is refused on its field like any other markup-adjacent text", () => {
+    for (const bad of [
+      `a${String.fromCodePoint(0x200b)}b`,
+      `a${String.fromCodePoint(0x202e)}b`,
+      `a${String.fromCodePoint(0x00ad)}b`,
+      "ab\uD800cd",
+    ]) {
+      const built = inputFromForm(edit("es", "button", bad));
+      expect(!built.ok && built.errors).toEqual({
+        "content.es.button": "plainText",
+      });
+    }
+    // The joiner emoji are made of stays.
+    expect(inputFromForm(edit("es", "button", "Reserva 👩‍⚕️")).ok).toBe(true);
+  });
+
   test("the cap counts what is sent: trimmed", () => {
     expect(
       inputFromForm(edit("es", "title", ` ${"a".repeat(PROMO_LIMITS.title)} `))

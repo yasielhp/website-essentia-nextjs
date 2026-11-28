@@ -19,18 +19,20 @@ import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
 import { makeFormat } from "@/lib/coupons/form-summary";
-import type { BadDates } from "@/lib/coupons/form-state";
 import { couponOptions, type CouponOption } from "@/lib/promo/coupon-options";
+import { readBadDates } from "@/lib/promo/bad-dates";
 import { canSave, initialUi, reduce } from "@/lib/promo/form-outcome";
 import {
   blockedErrors,
+  DATE_INPUT_NAMES,
   formFromSetting,
   inputFromForm,
   isDirty,
+  keyAddsLineBreak,
   localeToShow,
   type PromoFormState,
 } from "@/lib/promo/form-state";
-import { submitPromo } from "@/lib/promo/form-submit";
+import { submitPromo, submitRequest } from "@/lib/promo/form-submit";
 import {
   markedIncomplete,
   warningsOf,
@@ -38,6 +40,7 @@ import {
   type PromoWarning,
 } from "@/lib/promo/form-warnings";
 import {
+  codePointLength,
   PROMO_LIMITS,
   PROMO_LOCALES,
   type PromoField as PromoFieldName,
@@ -100,19 +103,6 @@ function focusFirstError(form: HTMLFormElement | null) {
       ?.querySelector<HTMLElement>('[role="alert"]')
       ?.scrollIntoView({ block: "center" });
   });
-}
-
-/**
- * Whether each date box holds something the browser could not make a day of.
- * A half-typed date reports an empty value, which the form would read as "no
- * date" (and a window with no end shows for ever); only the box itself knows
- * (`validity.badInput`).
- */
-function readBadDates(form: HTMLFormElement | null): BadDates {
-  const bad = (name: string) =>
-    form?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.validity
-      .badInput === true;
-  return { startsOn: bad("startsOn"), endsOn: bad("endsOn") };
 }
 
 /** The whole seconds typed, or null while the box holds something else. */
@@ -278,12 +268,9 @@ export function PromoForm({
 
     inFlight.current = true;
     dispatch({ type: "submit" });
-    const outcome = await submitPromo({
-      state: submitted,
-      token: getAccessToken(),
-      save: savePromoModal,
-      expectedUpdatedAt: ui.expectedAt,
-    });
+    const outcome = await submitPromo(
+      submitRequest(submitted, ui.expectedAt, getAccessToken(), savePromoModal),
+    );
     inFlight.current = false;
     dispatch({ type: "outcome", outcome, submitted, bounds });
 
@@ -364,8 +351,11 @@ export function PromoForm({
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex flex-col gap-6">
             {warnings.length > 0 && (
+              // A plain group, not a live region: the warnings change as the
+              // fields are typed in, and a live region would read each one
+              // out on every keystroke.
               <div
-                role="status"
+                role="group"
                 aria-label={t("warnings.heading")}
                 className="flex flex-col gap-2"
               >
@@ -419,7 +409,7 @@ export function PromoForm({
                 >
                   <input
                     id="promo-starts-on"
-                    name="startsOn"
+                    name={DATE_INPUT_NAMES.startsOn}
                     type="date"
                     value={state.startsOn}
                     onChange={(e) =>
@@ -439,7 +429,7 @@ export function PromoForm({
                 >
                   <input
                     id="promo-ends-on"
-                    name="endsOn"
+                    name={DATE_INPUT_NAMES.endsOn}
                     type="date"
                     value={state.endsOn}
                     onChange={(e) =>
@@ -552,7 +542,7 @@ export function PromoForm({
                     error={errors[field]}
                     required={required}
                     counter={{
-                      used: text[key].trim().length,
+                      used: codePointLength(text[key].trim()),
                       max: PROMO_LIMITS[key],
                     }}
                   >
@@ -560,6 +550,18 @@ export function PromoForm({
                       <textarea
                         {...props}
                         rows={4}
+                        // One paragraph: Enter does not add a line break (a
+                        // pasted one is refused on save, by its field).
+                        onKeyDown={(e) => {
+                          if (
+                            keyAddsLineBreak({
+                              key: e.key,
+                              composing: e.nativeEvent.isComposing,
+                            })
+                          ) {
+                            e.preventDefault();
+                          }
+                        }}
                         className={TEXTAREA_CLASS}
                       />
                     ) : (

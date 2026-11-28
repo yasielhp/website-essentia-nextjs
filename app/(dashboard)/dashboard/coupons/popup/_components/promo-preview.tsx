@@ -14,8 +14,10 @@ import type { PromoText } from "@/lib/promo/schema";
  * in the language chosen over the texts. A field still empty shows what it
  * will need in a dimmed placeholder, so an unfinished window does not look
  * finished. It sits in a frame of its own with a dimmed backdrop (the way a
- * modal sits over a page) and a height of its own, so it never takes over the
- * dashboard.
+ * modal sits over a page). The frame has a least height and GROWS with the
+ * text, and the card breaks a long word: at the caps (an 80-letter title, a
+ * 400-letter paragraph, an unbroken run of letters) nothing is clipped and the
+ * button is always there, instead of a fixed frame that cut the end off.
  *
  * The real component lives on the public site and is built by its own task:
  * this is the dashboard's reading of it, and it is kept simple on purpose.
@@ -37,9 +39,9 @@ export function PromoPreview({
   return (
     <div
       aria-hidden="true"
-      className="bg-petroleum-700/70 relative flex h-[26rem] items-center justify-center overflow-hidden rounded-2xl p-5"
+      className="bg-petroleum-700/70 relative flex min-h-[26rem] items-center justify-center overflow-hidden rounded-2xl p-5"
     >
-      <div className="bg-sand-100 flex w-full max-w-xs flex-col items-center gap-3 rounded-3xl px-6 py-8 text-center shadow-xl">
+      <div className="bg-sand-100 flex w-full max-w-xs flex-col items-center gap-3 rounded-3xl px-6 py-8 text-center break-words shadow-xl">
         {eyebrow !== "" && (
           <p className="text-petroleum-500 text-[0.65rem] font-medium tracking-[0.18em] uppercase">
             {eyebrow}

@@ -2725,7 +2725,7 @@
         "discardYes": "Descartar"
       },
       "when": {
-        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta, y no vuelve a salir a quien la cerró."
+        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva."
       },
       "enabled": {
         "label": "Ventana encendida",
@@ -2743,7 +2743,7 @@
       "coupon": {
         "description": "El cupón que anuncia, elegido entre los que ya existen.",
         "label": "Cupón que anuncia",
-        "help": "Solo se anuncia un cupón que funciona: uno desactivado, caducado o sin usos no se anuncia.",
+        "help": "Solo se anuncia un cupón que funciona: uno desactivado, que aún no ha empezado, caducado o sin usos no se anuncia.",
         "none": "Sin cupón",
         "noneHelp": "Sin cupón, la ventana solo anuncia y su botón lleva a reservar.",
         "conditionsHelp": "El botón guarda el código y lleva a reservar; el descuento se aplica al pagar. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban en el paso de pago, cuando ya hay correo.",
@@ -2770,7 +2770,7 @@
         },
         "title": {
           "label": "Título",
-          "help": "Solo texto: sin etiquetas ni saltos de línea."
+          "help": "Necesario para que se muestre la ventana. Solo texto: sin etiquetas ni saltos de línea."
         },
         "body": {
           "label": "Texto",
@@ -2778,7 +2778,7 @@
         },
         "button": {
           "label": "Botón",
-          "help": "Lo que dice el botón, por ejemplo «Reservar»."
+          "help": "Necesario para que se muestre la ventana. Lo que dice el botón, por ejemplo «Reservar»."
         }
       },
       "preview": {
@@ -2822,7 +2822,7 @@
         "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
         "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
         "tooLong": "Es demasiado largo: admite {max} caracteres como máximo.",
-        "plainText": "Escribe solo texto: sin etiquetas HTML ni saltos de línea.",
+        "plainText": "Escribe solo texto: sin etiquetas HTML, saltos de línea ni caracteres invisibles.",
         "invalidField": "Revisa este dato.",
         "unknownCoupon": "Ese cupón ya no existe. Elige otro."
       }
@@ -2910,6 +2910,7 @@
       "invalidField": "Revisa este dato.",
       "codeTaken": "Ya hay un cupón con este código.",
       "codeLocked": "Este cupón ya se ha usado: su código no se puede cambiar.",
+      "codeInWindow": "Este cupón está en la ventana de bienvenida. Cambia o quita el cupón de la ventana antes de cambiar su código.",
       "unknownService": "Algún servicio elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",
       "unknownConditionService": "Alguna de las condiciones nombra un servicio que ya no existe. Elige otras condiciones.",
       "unknownTier": "Algún tratamiento elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",

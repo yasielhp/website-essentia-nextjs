@@ -4,6 +4,7 @@ import {
   PROMO_ERROR_KEYS,
   PROMO_SAVE_ERRORS,
   submitPromo,
+  submitRequest,
   type PromoSaveAction,
 } from "./form-submit";
 import { defaultPromoModal } from "./schema";
@@ -183,4 +184,69 @@ test("every key the save can answer with is placed", () => {
       expect(PROMO_ERROR_KEYS as readonly string[]).toContain(rule.notice);
     }
   }
+});
+
+describe("what the page hands the save", () => {
+  const fake = () => {
+    const calls: { token: string | null; input: unknown }[] = [];
+    const save: PromoSaveAction = async (token, input) => {
+      calls.push({ token, input });
+      return {
+        ok: true,
+        updatedAt: "2026-12-02T09:00:00.000Z",
+        couponWarning: null,
+      };
+    };
+    return { calls, save };
+  };
+  const V = "2026-12-01T09:00:00.000Z";
+
+  test("a page that saw a row sends that row's version, with the session's token", async () => {
+    const { calls, save } = fake();
+    await submitPromo(submitRequest(state(), V, "tok-1", save));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.token).toBe("tok-1");
+    expect((calls[0]!.input as Record<string, unknown>).expectedUpdatedAt).toBe(
+      V,
+    );
+  });
+
+  test("a page that saw NONE sends null, the key present: 'I saw no row', never 'no guard'", async () => {
+    const { calls, save } = fake();
+    await submitPromo(submitRequest(state(), null, "tok-1", save));
+    const input = calls[0]!.input as Record<string, unknown>;
+    expect(Object.keys(input)).toContain("expectedUpdatedAt");
+    expect(input.expectedUpdatedAt).toBeNull();
+  });
+
+  test("a version that is somehow missing is null, not an absent key", async () => {
+    const { calls, save } = fake();
+    await submitPromo(
+      submitRequest(state(), undefined as unknown as null, "tok", save),
+    );
+    expect(
+      (calls[0]!.input as Record<string, unknown>).expectedUpdatedAt,
+    ).toBeNull();
+  });
+
+  test("the token is always passed, the one the session gave, and an anonymous browser's null too", async () => {
+    for (const token of ["tok-a", "", null]) {
+      const { calls, save } = fake();
+      await submitPromo(submitRequest(state(), V, token, save));
+      expect(calls[0]!.token).toBe(token);
+    }
+  });
+
+  test("the form is the one that was on screen when Save was pressed, and the action is the one handed over", () => {
+    const { save } = fake();
+    const submitted = state({ delaySeconds: "9" });
+    const args = submitRequest(submitted, V, "tok", save);
+    expect(args).toEqual({
+      state: submitted,
+      token: "tok",
+      save,
+      expectedUpdatedAt: V,
+    });
+    expect(args.state).toBe(submitted);
+  });
 });

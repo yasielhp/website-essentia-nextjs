@@ -1,4 +1,6 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import es from "../../../../../../messages/es/dashboard.json";
@@ -355,5 +357,228 @@ describe("the picture of the window", () => {
     expect(render({ locale: "en" })).toContain(
       "It shows 7 seconds after the page opens.",
     );
+  });
+});
+
+/** The source of a screen, on one line, so a test reads what it says and not how it was wrapped. */
+const sourceOf = (name: string) =>
+  readFileSync(join(import.meta.dir, name), "utf8").replace(/\s+/g, " ");
+
+describe("the two date boxes and the question put to them are one contract", () => {
+  const form = sourceOf("promo-form.tsx");
+
+  test("both boxes are on the page, as dates, under the names the page asks for", () => {
+    const html = render();
+    expect(html).toMatch(/<input[^>]*type="date"[^>]*name="startsOn"/);
+    expect(html).toMatch(/<input[^>]*type="date"[^>]*name="endsOn"/);
+  });
+
+  test("the names come from the constants in the source, written once, on the boxes", () => {
+    expect(form).toContain("name={DATE_INPUT_NAMES.startsOn}");
+    expect(form).toContain("name={DATE_INPUT_NAMES.endsOn}");
+    // No second spelling of either name for them to drift from.
+    expect(form).not.toMatch(/name="(startsOn|endsOn)"/);
+  });
+
+  test("the half-typed question is the shared one, asked of the form the page holds", () => {
+    expect(form).toContain(
+      'import { readBadDates } from "@/lib/promo/bad-dates"',
+    );
+    expect(form).toContain("readBadDates(formRef.current)");
+    // The page does not carry a copy that could ask for other names.
+    expect(form).not.toContain("validity");
+    expect(form).not.toContain("badInput");
+  });
+});
+
+describe("the save is assembled in one place, with the token and the version", () => {
+  const form = sourceOf("promo-form.tsx");
+
+  test("the page hands submitPromo what submitRequest builds, from the form as sent, the version it holds and the session's token", () => {
+    expect(form).toContain(
+      "submitPromo( submitRequest(submitted, ui.expectedAt, getAccessToken(), savePromoModal), )",
+    );
+  });
+
+  test("it does not spell the version or the token out anywhere else", () => {
+    expect(form).not.toContain("expectedUpdatedAt");
+    expect(form.match(/getAccessToken\(\)/g)).toHaveLength(1);
+    expect(form.match(/submitPromo\(/g)).toHaveLength(1);
+  });
+});
+
+describe("a refusal brings the language that has it on screen", () => {
+  const form = sourceOf("promo-form.tsx");
+
+  test("a blocked save shows the language of its first error, and only then moves the cursor", () => {
+    // Side by side: the cursor is moved to a field the next frame draws, so the
+    // language has to be set in the same breath, first.
+    expect(form).toContain(
+      "setLanguage((current) => localeToShow(early, current)); focusFirstError(formRef.current);",
+    );
+  });
+
+  test("so does a refusal from the server, and only for the outcomes that carry errors", () => {
+    expect(form).toContain(
+      'if (outcome.kind === "blocked" || outcome.kind === "refused") { setLanguage((current) => localeToShow(outcome.errors, current)); focusFirstError(formRef.current);',
+    );
+  });
+
+  test("both are the only places the language is set from an error (the switch itself aside)", () => {
+    expect(form.match(/localeToShow\(/g)).toHaveLength(2);
+  });
+});
+
+describe("accessibility of the fields and the warnings", () => {
+  test("the title and the button have an asterisk and a hint that says what it means, and are not marked required: the page saves them empty", () => {
+    const html = render();
+    expect(html).not.toContain("aria-required");
+    expect(html).toContain("Necesario para que se muestre la ventana");
+    // The asterisk is decoration: the hint carries its meaning.
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*> \*<\/span>/);
+    expect(
+      render({ locale: "en" }).includes("Needed for the window to show"),
+    ).toBe(true);
+  });
+
+  test("the warnings are a plain group, never a live region: they change as the fields are typed", () => {
+    const html = render({
+      coupons: { status: "ready", coupons: [listed({ active: false })] },
+    });
+    const group = html.match(/<div role="group" aria-label="Avisos"[^>]*>/);
+    expect(group).not.toBeNull();
+    expect(group![0]).not.toContain("aria-live");
+    expect(html).not.toContain('role="status" aria-label="Avisos"');
+    expect(html).not.toContain('aria-live="polite"');
+    expect(html).not.toContain('aria-live="assertive"');
+  });
+
+  test("Enter is not let into the body: the key is held back by the shared rule, composition excepted", () => {
+    const form = sourceOf("promo-form.tsx");
+    // The whole guard, unbroken: the rule decides, and what it decides is
+    // `preventDefault`, with nothing else in the condition.
+    expect(form).toContain(
+      "onKeyDown={(e) => { if ( keyAddsLineBreak({ key: e.key, composing: e.nativeEvent.isComposing, }) ) { e.preventDefault(); } }}",
+    );
+    // On the body alone: the fields that are one line already cannot take one.
+    const body = form.indexOf("<textarea");
+    expect(form.indexOf("onKeyDown", body)).toBeGreaterThan(body);
+    expect(form.match(/onKeyDown/g)).toHaveLength(1);
+  });
+
+  test("a line break that is PASTED into the body is still refused on save, by its field", async () => {
+    const { inputFromForm, formFromSetting } =
+      await import("@/lib/promo/form-state");
+    const state = formFromSetting(setting());
+    state.content = {
+      ...state.content,
+      es: { ...state.content.es, body: "uno\ndos" },
+    };
+    const built = inputFromForm(state);
+    expect(!built.ok && built.errors).toEqual({
+      "content.es.body": "plainText",
+    });
+  });
+});
+
+describe("the counters count characters, as the server does", () => {
+  const withTitle = (title: string) =>
+    render({
+      setting: setting({
+        content: {
+          ...setting().content,
+          es: { ...setting().content.es, title },
+        },
+      }),
+    });
+
+  test("41 emoji are 41 of 80, not 82, and the field is not flagged", () => {
+    const html = withTitle("😀".repeat(41));
+    expect(html).toContain("41/80");
+    expect(html).not.toContain("82/80");
+    expect(html).not.toMatch(/<input[^>]*id="promo-es-title"[^>]*aria-invalid/);
+  });
+
+  test("80 emoji fill the cap; 81 go over it, in red, and the field is flagged", () => {
+    expect(withTitle("😀".repeat(80))).toContain("80/80");
+    const html = withTitle("😀".repeat(81));
+    expect(html).toContain("81/80");
+    expect(html).toMatch(
+      /<input[^>]*id="promo-es-title"[^>]*aria-invalid="true"/,
+    );
+  });
+
+  test("the page counts with the shared function, not with .length", () => {
+    const form = sourceOf("promo-form.tsx");
+    expect(form).toContain("codePointLength(text[key].trim())");
+    expect(form).not.toMatch(/\.trim\(\)\.length/);
+  });
+});
+
+describe("the picture does not clip a long text", () => {
+  const frame = (html: string) =>
+    html.match(/<div aria-hidden="true"[^>]*>/)?.[0] ?? "";
+
+  test("its frame grows with the text (a least height, not a fixed one) and its card breaks a long word", () => {
+    const html = render();
+    expect(frame(html)).toContain("min-h-[26rem]");
+    expect(frame(html)).not.toMatch(/(^|[ "])h-\[26rem\]/);
+    expect(html).toContain("break-words");
+    // The card, which holds the title, the text and the button.
+    const card = html.match(/<div class="[^"]*break-words[^"]*">/);
+    expect(card).not.toBeNull();
+  });
+
+  test("at the caps, the button is still drawn after an 80-letter title, a 400-letter paragraph and an unbroken run", () => {
+    const hostile = setting({
+      content: {
+        es: {
+          eyebrow: "E".repeat(60),
+          title: "W".repeat(80),
+          body: "x".repeat(400),
+          button: "B".repeat(40),
+        },
+        en: setting().content.en,
+      },
+    });
+    const html = render({ setting: hostile });
+    const preview = html.slice(html.indexOf('<div aria-hidden="true"'));
+    expect(preview.indexOf("B".repeat(40))).toBeGreaterThan(
+      preview.indexOf("x".repeat(400)),
+    );
+    expect(preview).toContain("W".repeat(80));
+    expect(preview).toContain("E".repeat(60));
+  });
+});
+
+describe("the page opens from the shared decision, never from the raw answer", () => {
+  const editor = sourceOf("promo-editor.tsx");
+
+  test("what the read means is loadPromo's, called with the session's token inside the effect", () => {
+    expect(editor).toContain(
+      "loadPromo(() => getPromoModal(getAccessToken()))",
+    );
+    expect(editor).toContain("setLoaded(next)");
+  });
+
+  test("the editor never reads the answer itself or falls back to the blank default", () => {
+    expect(editor).not.toContain("defaultPromoModal");
+    expect(editor).not.toContain("reply.ok");
+    expect(editor).not.toContain("reply.setting");
+    // The only `.catch(` is the coupon list's: the setting's goes through loadPromo.
+    expect(editor.match(/\.catch\(/g)).toHaveLength(1);
+    expect(editor.indexOf(".catch(")).toBeGreaterThan(
+      editor.indexOf("listCoupons("),
+    );
+    // A failure is shown as one, with a way to try again.
+    expect(editor).toContain('loaded.kind === "failed"');
+    expect(editor).toContain("<LoadFailed");
+  });
+
+  test("the form is mounted only on a page that was read", () => {
+    const failed = editor.indexOf('loaded.kind === "failed"');
+    const form = editor.indexOf("<PromoForm");
+    expect(failed).toBeGreaterThan(-1);
+    expect(form).toBeGreaterThan(failed);
   });
 });

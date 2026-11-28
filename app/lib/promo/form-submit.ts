@@ -101,7 +101,7 @@ export type PromoSubmitOutcome =
   /** Refused: `errors` go under their fields, `notice` (when there is one) is said on its own. */
   | { kind: "refused"; errors: PromoFormErrors; notice: PromoErrorKey | null };
 
-export async function submitPromo(args: {
+export type PromoSubmitArgs = {
   state: PromoFormState;
   token: string | null;
   save: PromoSaveAction;
@@ -111,7 +111,34 @@ export async function submitPromo(args: {
    * if the window is still that version.
    */
   expectedUpdatedAt: string | null;
-}): Promise<PromoSubmitOutcome> {
+};
+
+/**
+ * What the page hands `submitPromo`, assembled in ONE place the page does not
+ * decide in: the form as it was when Save was pressed, the version the page
+ * holds (`PromoUi.expectedAt`: a string once it has seen or written a row,
+ * null while it has seen none), and the session's token, which is always
+ * passed (null for an anonymous browser: the server then answers `forbidden`).
+ * A page that saw a row sends its `updatedAt`; one that saw none sends `null`,
+ * never leaves it out, which the server would read as "no guard".
+ */
+export function submitRequest(
+  submitted: PromoFormState,
+  expectedAt: string | null,
+  token: string | null,
+  save: PromoSaveAction,
+): PromoSubmitArgs {
+  return {
+    state: submitted,
+    token,
+    save,
+    expectedUpdatedAt: expectedAt ?? null,
+  };
+}
+
+export async function submitPromo(
+  args: PromoSubmitArgs,
+): Promise<PromoSubmitOutcome> {
   const built = inputFromForm(args.state);
   if (!built.ok) return { kind: "blocked", errors: built.errors };
 

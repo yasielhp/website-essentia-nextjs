@@ -8,19 +8,11 @@ import { listCoupons } from "@/actions/coupons";
 import { getPromoModal } from "@/actions/promo-modal";
 import { getAccessToken } from "@/lib/client-session";
 import { couponsKnownFrom } from "@/lib/promo/coupons-known";
+import { loadPromo, type PromoLoad } from "@/lib/promo/editor-load";
 import type { CouponsKnown } from "@/lib/promo/form-warnings";
-import type { PromoModal } from "@/lib/promo/schema";
 import { PromoForm } from "./promo-form";
 
-type Loaded =
-  | { kind: "loading" }
-  | { kind: "failed" }
-  | {
-      kind: "ready";
-      setting: PromoModal;
-      updatedAt: string | null;
-      unreadable: boolean;
-    };
+type Loaded = { kind: "loading" } | PromoLoad;
 
 /**
  * The window's setting and the coupons it may name, read when the page opens.
@@ -39,25 +31,13 @@ export function PromoEditor() {
   const [coupons, setCoupons] = useState<CouponsKnown>({ status: "loading" });
   const [couponAttempt, setCouponAttempt] = useState(0);
 
+  // What an answer means (a page to show, or a failure, never the blank
+  // default) is `loadPromo`'s, apart from this file and held by its tests.
   useEffect(() => {
     let cancelled = false;
-    void getPromoModal(getAccessToken())
-      .then((reply) => {
-        if (cancelled) return;
-        setLoaded(
-          reply.ok
-            ? {
-                kind: "ready",
-                setting: reply.setting,
-                updatedAt: reply.updatedAt,
-                unreadable: reply.unreadable,
-              }
-            : { kind: "failed" },
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setLoaded({ kind: "failed" });
-      });
+    void loadPromo(() => getPromoModal(getAccessToken())).then((next) => {
+      if (!cancelled) setLoaded(next);
+    });
     return () => {
       cancelled = true;
     };
