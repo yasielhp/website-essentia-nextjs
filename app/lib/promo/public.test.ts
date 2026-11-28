@@ -1,0 +1,462 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  answerPromoRequest,
+  decidePublicPromo,
+  parsePromoLocale,
+  PROMO_CACHE_CONTROL,
+  PROMO_CACHE_CONTROL_FAILED,
+  PROMO_REVALIDATE_SECONDS,
+  type PromoCouponFacts,
+  type PromoSnapshot,
+} from "./public";
+import { parsePromoReply } from "./response";
+import { defaultPromoModal, type PromoModal } from "./schema";
+import { promoVersionOf } from "./version";
+
+/**
+ * The decision of the public route, over snapshots: WHEN the window shows, WHAT
+ * it carries, and that nothing else reaches the browser. The clock is always
+ * handed in.
+ */
+
+const NOW = new Date("2026-12-10T12:00:00.000Z");
+
+let errors: ReturnType<typeof spyOn>;
+beforeEach(() => {
+  errors = spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => errors.mockRestore());
+
+const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
+  ...defaultPromoModal(),
+  enabled: true,
+  couponCode: "BIENVENIDA10",
+  delaySeconds: 7,
+  content: {
+    es: {
+      eyebrow: "Bienvenida",
+      title: "10 % en tu primera sesión",
+      body: "Reserva online y se descuenta al pagar.",
+      button: "Reservar",
+    },
+    en: {
+      eyebrow: "Welcome",
+      title: "10% off your first session",
+      body: "Book online and it comes off when you pay.",
+      button: "Book",
+    },
+  },
+  ...over,
+});
+
+const facts = (over: Partial<PromoCouponFacts> = {}): PromoCouponFacts => ({
+  code: "BIENVENIDA10",
+  active: true,
+  starts_at: null,
+  ends_at: null,
+  discount_type: "percent",
+  discount_value: 10,
+  max_redemptions: null,
+  liveUses: 0,
+  ...over,
+});
+
+const snapshot = (
+  over: {
+    setting?: Partial<PromoModal>;
+    coupon?: PromoSnapshot["coupon"];
+  } = {},
+): PromoSnapshot => ({
+  setting: setting(over.setting),
+  coupon: over.coupon ?? { kind: "found", facts: facts() },
+});
+
+const off = { show: false } as const;
+
+describe("when the window shows", () => {
+  test("switched on, in dates, written, with a coupon that works: the window of her language", () => {
+    expect(decidePublicPromo(snapshot(), "es", NOW)).toEqual({
+      show: true,
+      version: promoVersionOf(setting(), "es", { type: "percent", value: 10 }),
+      delayMs: 7000,
+      code: "BIENVENIDA10",
+      discount: { type: "percent", value: 10 },
+      text: {
+        eyebrow: "Bienvenida",
+        title: "10 % en tu primera sesión",
+        body: "Reserva online y se descuenta al pagar.",
+        button: "Reservar",
+      },
+    });
+    const english = decidePublicPromo(snapshot(), "en", NOW);
+    expect(english).toMatchObject({ show: true, text: { button: "Book" } });
+  });
+
+  test("a window with no coupon shows its text alone: no code, no discount", () => {
+    const plain = decidePublicPromo(
+      { setting: setting({ couponCode: null }), coupon: { kind: "unread" } },
+      "es",
+      NOW,
+    );
+    expect(plain).toMatchObject({ show: true, code: null, discount: null });
+  });
+
+  test("a fixed coupon says its discount in cents", () => {
+    const answer = decidePublicPromo(
+      snapshot({
+        coupon: {
+          kind: "found",
+          facts: facts({ discount_type: "fixed", discount_value: 700 }),
+        },
+      }),
+      "es",
+      NOW,
+    );
+    expect(answer).toMatchObject({
+      show: true,
+      discount: { type: "fixed", value: 700 },
+    });
+  });
+
+  test("the version moves with the words and the coupon, not with the switch, the delay or the dates", () => {
+    const version = (s: PromoSnapshot) => {
+      const answer = decidePublicPromo(s, "es", NOW);
+      if (!answer.show) throw new Error("expected a window");
+      return answer.version;
+    };
+    const base = version(snapshot());
+    expect(version(snapshot({ setting: { delaySeconds: 30 } }))).toBe(base);
+    expect(
+      version(
+        snapshot({
+          setting: { startsAt: "2026-12-01T00:00:00.000Z", endsAt: null },
+        }),
+      ),
+    ).toBe(base);
+    expect(
+      version(
+        snapshot({
+          coupon: { kind: "found", facts: facts({ discount_value: 15 }) },
+        }),
+      ),
+    ).not.toBe(base);
+  });
+
+  test("the cache is not part of the answer: the same snapshot gives the answer of the minute it is asked in", () => {
+    const s = snapshot({ setting: { endsAt: "2026-12-10T12:00:00.000Z" } });
+    expect(decidePublicPromo(s, "es", NOW)).toMatchObject({ show: true });
+    expect(decidePublicPromo(s, "es", new Date(NOW.getTime() + 1))).toEqual(
+      off,
+    );
+  });
+});
+
+describe("when it does not", () => {
+  test("switched off", () => {
+    expect(
+      decidePublicPromo(snapshot({ setting: { enabled: false } }), "es", NOW),
+    ).toEqual(off);
+  });
+
+  test("before its start and after its end (both ends inclusive)", () => {
+    const dated = (startsAt: string | null, endsAt: string | null) =>
+      snapshot({ setting: { startsAt, endsAt } });
+    expect(
+      decidePublicPromo(dated("2026-12-10T12:00:00.001Z", null), "es", NOW),
+    ).toEqual(off);
+    expect(
+      decidePublicPromo(dated(null, "2026-12-10T11:59:59.999Z"), "es", NOW),
+    ).toEqual(off);
+    expect(
+      decidePublicPromo(dated("2026-12-10T12:00:00.000Z", null), "es", NOW),
+    ).toMatchObject({ show: true });
+  });
+
+  test("a language that is not complete: that visitor gets nothing, the other still gets the window", () => {
+    const base = setting();
+    const halfEnglish = snapshot({
+      setting: {
+        content: { ...base.content, en: { ...base.content.en, button: "" } },
+      },
+    });
+    expect(decidePublicPromo(halfEnglish, "en", NOW)).toEqual(off);
+    expect(decidePublicPromo(halfEnglish, "es", NOW)).toMatchObject({
+      show: true,
+    });
+    const noTitle = snapshot({
+      setting: {
+        content: { ...base.content, es: { ...base.content.es, title: " " } },
+      },
+    });
+    expect(decidePublicPromo(noTitle, "es", NOW)).toEqual(off);
+  });
+
+  test.each([
+    ["a coupon that does not exist", { kind: "missing" } as const],
+    ["a coupon that was not read", { kind: "unread" } as const],
+    [
+      "a coupon of another code",
+      { kind: "found", facts: facts({ code: "OTRO" }) } as const,
+    ],
+    [
+      "a coupon switched off",
+      { kind: "found", facts: facts({ active: false }) } as const,
+    ],
+    [
+      "a coupon that has not started",
+      {
+        kind: "found",
+        facts: facts({ starts_at: "2026-12-11T00:00:00Z" }),
+      } as const,
+    ],
+    [
+      "a coupon that is over",
+      {
+        kind: "found",
+        facts: facts({ ends_at: "2026-12-09T23:59:59Z" }),
+      } as const,
+    ],
+    [
+      "a coupon whose date cannot be read",
+      { kind: "found", facts: facts({ ends_at: "soon" }) } as const,
+    ],
+    [
+      "a coupon with every use taken",
+      {
+        kind: "found",
+        facts: facts({ max_redemptions: 5, liveUses: 5 }),
+      } as const,
+    ],
+    [
+      "a coupon over its limit (a booking came back to life)",
+      {
+        kind: "found",
+        facts: facts({ max_redemptions: 5, liveUses: 6 }),
+      } as const,
+    ],
+    [
+      "a limit that is not a limit",
+      { kind: "found", facts: facts({ max_redemptions: 0 }) } as const,
+    ],
+    [
+      "a discount of nothing",
+      { kind: "found", facts: facts({ discount_value: 0 }) } as const,
+    ],
+    [
+      "a percent past 99",
+      { kind: "found", facts: facts({ discount_value: 100 }) } as const,
+    ],
+    [
+      "a fixed discount in fractions of a cent",
+      {
+        kind: "found",
+        facts: facts({ discount_type: "fixed", discount_value: 7.5 }),
+      } as const,
+    ],
+  ])(
+    "%s means no window at all, however well the text is written",
+    (_why, coupon) => {
+      expect(decidePublicPromo(snapshot({ coupon }), "es", NOW)).toEqual(off);
+      expect(decidePublicPromo(snapshot({ coupon }), "en", NOW)).toEqual(off);
+    },
+  );
+
+  test("a coupon with uses left shows; the last use still shows, one more does not", () => {
+    const withUses = (liveUses: number) =>
+      snapshot({
+        coupon: {
+          kind: "found",
+          facts: facts({ max_redemptions: 5, liveUses }),
+        },
+      });
+    expect(decidePublicPromo(withUses(4), "es", NOW)).toMatchObject({
+      show: true,
+    });
+    expect(decidePublicPromo(withUses(5), "es", NOW)).toEqual(off);
+  });
+
+  test("a window that names no coupon ignores whatever the coupon reading says", () => {
+    const s: PromoSnapshot = {
+      setting: setting({ couponCode: null }),
+      coupon: { kind: "missing" },
+    };
+    expect(decidePublicPromo(s, "es", NOW)).toMatchObject({ show: true });
+  });
+});
+
+describe("what leaves the server", () => {
+  test("the exact keys, and the other language's text and the coupon's other facts nowhere", () => {
+    const dirty = snapshot({
+      coupon: {
+        kind: "found",
+        facts: {
+          ...facts({ max_redemptions: 50, liveUses: 3 }),
+          // What a careless read could hand over; none of it may come out.
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          name: "Internal: VIP women of the spring list",
+          eligibility: { kind: "segment", segmentId: "x" },
+          max_per_client: 1,
+        } as PromoCouponFacts,
+      },
+    });
+    const answer = decidePublicPromo(dirty, "es", NOW);
+    if (!answer.show) throw new Error("expected a window");
+    expect(Object.keys(answer).sort()).toEqual([
+      "code",
+      "delayMs",
+      "discount",
+      "show",
+      "text",
+      "version",
+    ]);
+    expect(Object.keys(answer.text).sort()).toEqual([
+      "body",
+      "button",
+      "eyebrow",
+      "title",
+    ]);
+    expect(Object.keys(answer.discount!).sort()).toEqual(["type", "value"]);
+
+    const wire = JSON.stringify(answer);
+    for (const secret of [
+      "Internal: VIP",
+      "cccccccc",
+      "segment",
+      "max_per_client",
+      "liveUses",
+      "max_redemptions",
+      // The other language.
+      "first session",
+      "Welcome",
+    ]) {
+      expect(wire).not.toContain(secret);
+    }
+    // And what the browser's own reader makes of it is the same answer.
+    expect(parsePromoReply(JSON.parse(wire))).toEqual(answer);
+  });
+
+  test("a field added to the setting later does not reach the browser", () => {
+    const base = snapshot();
+    const grown = {
+      ...base,
+      setting: {
+        ...base.setting,
+        internalNote: "do not show",
+        content: {
+          ...base.setting.content,
+          es: { ...base.setting.content.es, secret: "x" },
+        },
+      },
+    } as unknown as PromoSnapshot;
+    const wire = JSON.stringify(decidePublicPromo(grown, "es", NOW));
+    expect(wire).not.toContain("internalNote");
+    expect(wire).not.toContain("secret");
+  });
+});
+
+describe("the locale asked for", () => {
+  test("es is Spanish; anything else is English", () => {
+    expect(parsePromoLocale("es")).toBe("es");
+    expect(parsePromoLocale("en")).toBe("en");
+    for (const odd of [
+      null,
+      undefined,
+      "",
+      "fr",
+      "ES",
+      "es-ES",
+      "es ",
+      "../x",
+    ]) {
+      expect(parsePromoLocale(odd)).toBe("en");
+    }
+  });
+});
+
+describe("the route's answer", () => {
+  const load =
+    (s: PromoSnapshot = snapshot()) =>
+    async () =>
+      s;
+
+  test("a window, from a successful read, is cached for a minute in the browser and five at the CDN", async () => {
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: load(),
+      now: () => NOW,
+    });
+    expect(answer.body).toMatchObject({ show: true });
+    expect(answer.cacheControl).toBe(
+      "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
+    );
+    expect(answer.cacheControl).toBe(PROMO_CACHE_CONTROL);
+    expect(PROMO_REVALIDATE_SECONDS).toBe(300);
+    expect(answer.cacheControl).toContain(
+      `s-maxage=${PROMO_REVALIDATE_SECONDS}`,
+    );
+  });
+
+  test("'off' from a successful read is cached too", async () => {
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: load(snapshot({ setting: { enabled: false } })),
+      now: () => NOW,
+    });
+    expect(answer).toEqual({ body: off, cacheControl: PROMO_CACHE_CONTROL });
+  });
+
+  test("an invalid locale is English", async () => {
+    const answer = await answerPromoRequest({
+      locale: "klingon",
+      load: load(),
+      now: () => NOW,
+    });
+    expect(answer.body).toMatchObject({ show: true, text: { button: "Book" } });
+    const none = await answerPromoRequest({
+      locale: null,
+      load: load(),
+      now: () => NOW,
+    });
+    expect(none.body).toMatchObject({ show: true, text: { button: "Book" } });
+  });
+
+  test("a read that FAILS is { show: false } with no-store, never an error and never kept", async () => {
+    for (const failure of [
+      async (): Promise<PromoSnapshot> => {
+        throw new Error("coupons does not exist");
+      },
+      () => {
+        throw new Error("threw before it returned a promise");
+      },
+    ]) {
+      const answer = await answerPromoRequest({
+        locale: "es",
+        load: failure,
+        now: () => NOW,
+      });
+      expect(answer).toEqual({
+        body: off,
+        cacheControl: PROMO_CACHE_CONTROL_FAILED,
+      });
+    }
+    expect(PROMO_CACHE_CONTROL_FAILED).toBe("no-store");
+  });
+
+  test("a read that never answers is a failure after the deadline", async () => {
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: () => new Promise<PromoSnapshot>(() => {}),
+      deadlineMs: 20,
+    });
+    expect(answer).toEqual({ body: off, cacheControl: "no-store" });
+  });
+
+  test("something that is not a snapshot is a failure, not a thrown error", async () => {
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: async () => null as unknown as PromoSnapshot,
+      now: () => NOW,
+    });
+    expect(answer).toEqual({ body: off, cacheControl: "no-store" });
+  });
+});

@@ -6,6 +6,7 @@ import { routing } from "../../../../i18n/routing";
 import { Header } from "@components/header";
 import { Footer } from "@components/footer";
 import { ScrollReset } from "@components/scroll-reset";
+import { PromoModalLoader } from "@components/promo-modal/loader";
 
 /** The centre is in Tenerife; everything it schedules happens there. */
 const TIME_ZONE = "Atlantic/Canary";
@@ -50,6 +51,11 @@ export default async function PageLayout({ children, params }: Props) {
       <Header />
       <main>{children}</main>
       <Footer />
+      {/* Renders nothing until the browser is idle, then loads the promotional
+          window apart from the page (see its loader). Here and not in the
+          site's root layout: the 404 and error screens replace this layout, so
+          they never carry it, and the messages it needs are provided here. */}
+      <PromoModalLoader locale={locale} />
     </NextIntlClientProvider>
   );
 }

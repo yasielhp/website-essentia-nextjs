@@ -1,0 +1,176 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
+import type { PromoReplyText } from "@/lib/promo/response";
+
+/**
+ * The window itself, as a modal dialog. Everything it shows arrives as props
+ * (the container decides WHETHER to show it, `decide.ts`), and every word of the
+ * administrator's is drawn as a TEXT NODE: the setting is admin input, so
+ * nothing here ever builds markup from it.
+ *
+ * A native `<dialog>` opened with `showModal()`, as the dashboard's dialogs
+ * are: the browser gives it the focus trap (the rest of the page is inert),
+ * the top layer (above the cookie button and the header, whatever their
+ * z-index) and the Escape key. On top of that:
+ *
+ *  - `role="dialog"`, `aria-modal`, named by its title and described by its
+ *    text;
+ *  - the focus goes to the dialog itself, not to a button: a window that
+ *    appears while somebody is reading must not put a key press (Space, Enter)
+ *    on its button, and a screen reader reads its name and text first;
+ *  - Escape, the close button and a click on the backdrop all close it; a
+ *    click only counts when it STARTED on the backdrop too, so selecting text
+ *    and letting go outside the card does not close it;
+ *  - the page behind does not scroll while it is open, and the focus goes back
+ *    to what had it when it closes;
+ *  - on a phone it is a card at the bottom with a 16 px gutter, on a larger
+ *    screen centred; the entrance is a short fade and rise that
+ *    `prefers-reduced-motion` turns off (`motion-safe:`), and it is declared
+ *    in CSS (`starting:`), so there is no state to flip after mounting.
+ *
+ * The button is a link to the booking page, not a `Button`: that one splits its
+ * text into letters joined by no-break spaces, and a 40-character label then
+ * cannot wrap on a phone.
+ */
+export function PromoDialog({
+  text,
+  code,
+  discountLine,
+  codeLabel,
+  closeLabel,
+  bookingHref,
+  onClose,
+  onApply,
+}: {
+  text: PromoReplyText;
+  code: string | null;
+  /** «10 % de descuento», or null when there is no coupon. */
+  discountLine: string | null;
+  /** «Código»: said to a screen reader before the code. */
+  codeLabel: string;
+  closeLabel: string;
+  /** Where the button goes (the booking page of this language, with the code). */
+  bookingHref: string;
+  onClose: () => void;
+  onApply: () => void;
+}) {
+  const id = useId();
+  const titleId = `${id}-title`;
+  const bodyId = `${id}-body`;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedOnBackdrop = useRef(false);
+
+  // The listeners are put once and read the latest callbacks.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    const returnTo =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialog.showModal();
+    dialog.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (dialog.open) dialog.close();
+      if (returnTo?.isConnected) returnTo.focus();
+    };
+  }, []);
+
+  const eyebrow = text.eyebrow.trim();
+  const body = text.body.trim();
+
+  return (
+    <dialog
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={body !== "" ? bodyId : undefined}
+      tabIndex={-1}
+      // Escape fires `cancel`: the container decides what closing means.
+      onCancel={(event) => {
+        event.preventDefault();
+        onCloseRef.current();
+      }}
+      onPointerDown={(event) => {
+        pressedOnBackdrop.current = event.target === event.currentTarget;
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && pressedOnBackdrop.current) {
+          onCloseRef.current();
+        }
+        pressedOnBackdrop.current = false;
+      }}
+      // `m-0` and the auto margins live here: Tailwind's reset gives every
+      // element `margin: 0`, which cancels the browser's own centring of a
+      // modal. On a phone the top margin is auto, which sets the card on the
+      // bottom edge, with 16 px at the sides and under it; from `sm` up the
+      // vertical margins are auto too, which centres it.
+      className="m-0 mx-auto mt-auto mb-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto bg-transparent p-0 text-inherit backdrop:bg-black/50 focus:outline-none sm:my-auto"
+    >
+      <div className="bg-sand-100 relative flex w-full flex-col items-center gap-3 rounded-3xl px-6 pt-12 pb-8 text-center shadow-xl motion-safe:transition-[opacity,translate] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:translate-y-6 motion-safe:starting:opacity-0">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="text-petroleum-700 hover:bg-petroleum-50 focus-visible:ring-petroleum-500 absolute top-2 right-2 grid size-11 cursor-pointer place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </button>
+
+        {eyebrow !== "" && (
+          <p className="text-petroleum-500 text-xs font-medium tracking-[0.18em] break-words uppercase">
+            {eyebrow}
+          </p>
+        )}
+        <h2
+          id={titleId}
+          className="font-display text-petroleum-700 text-3xl leading-tight tracking-wide text-balance break-words"
+        >
+          {text.title}
+        </h2>
+        {body !== "" && (
+          <p
+            id={bodyId}
+            className="text-petroleum-500 text-sm leading-relaxed font-light break-words"
+          >
+            {body}
+          </p>
+        )}
+        {code !== null && (
+          <p className="border-petroleum-300 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm">
+            <span className="sr-only">{codeLabel}: </span>
+            <span translate="no" className="font-mono tracking-wide break-all">
+              {code}
+            </span>
+            {discountLine !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{discountLine}</span>
+              </>
+            )}
+          </p>
+        )}
+        <Link
+          href={bookingHref}
+          onClick={onApply}
+          className="bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-center text-base font-medium break-words text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none sm:w-auto sm:px-8"
+        >
+          {text.button}
+        </Link>
+      </div>
+    </dialog>
+  );
+}

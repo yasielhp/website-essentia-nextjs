@@ -8,8 +8,8 @@ import { PROMO_SETTING_KEY } from "./constants";
 import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
 
 /**
- * Reading the promotional window. SERVER ONLY (the service key). There are two
- * readers, because they answer two different questions:
+ * Reading the promotional window. SERVER ONLY (the service key). There are
+ * three readers, because they answer different questions:
  *
  *  - `readPromoModal()`: WHAT THE SITE SHOWS. Public in effect (the route of
  *    the window serves it to anybody), so it reads the way `readPaymentSettings`
@@ -20,6 +20,10 @@ import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
  *    one that was not meant to be. It never throws. The price of that kindness
  *    is that "the read failed" and "it is off" look the same to the caller: a
  *    cache that holds this answer holds a blip for as long as it lives.
+ *
+ *  - `readPromoModalStrict()`: WHAT THE PUBLIC ROUTE CACHES. Like the first, it
+ *    needs no session, but it must tell "off" from "unreadable" (see its own
+ *    comment), because what it reads is kept for five minutes.
  *
  *  - `readPromoModalForAdmin(token)`: WHAT THE PAGE EDITS. Administrators
  *    only, through the same door as every coupon call (`asAdmin`: the role
@@ -51,6 +55,60 @@ export async function readPromoModal(): Promise<PromoModal> {
   } catch (error) {
     console.error("[promo] the promotional window is unreadable:", error);
     return defaultPromoModal();
+  }
+}
+
+/** What the public route asks of the setting (`readPromoModalStrict`). */
+export type PromoStrictReply =
+  { ok: true; setting: PromoModal } | { ok: false };
+
+type PromoDb = ReturnType<typeof getAdminClient>["database"];
+
+/**
+ * The reader of the PUBLIC route, the one that tells "it is off" from "it could
+ * not be read" (`readPromoModal` cannot: both come back as the default).
+ *
+ * The route caches what it reads for five minutes, and a cache that held "off"
+ * because the database blinked once would hold the blink for as long as it
+ * lives. So here:
+ *
+ *  - a row that is not there, or whose value is not a window (a hand-edited
+ *    row, a shape an older build wrote), is a STABLE state and answers
+ *    `ok: true` with the default, which is a window that is switched off: it
+ *    may be kept;
+ *  - a database error or a client that throws is `ok: false`, which the route
+ *    must NOT keep.
+ *
+ * It does not return the row's `updated_at`: the version a visitor's "closed"
+ * is stored under is a hash of what the window SAYS (`version.ts`), because
+ * `updated_at` moves on every save, a toggle or a new delay included, and would
+ * show the window again to everyone who already closed it.
+ *
+ * Nothing here writes. `db` is a parameter so a test can hand over a fake.
+ */
+export async function readPromoModalStrict(
+  db?: PromoDb,
+): Promise<PromoStrictReply> {
+  try {
+    const { data, error } = await (db ?? getAdminClient().database)
+      .from("app_settings")
+      .select("value")
+      .eq("key", PROMO_SETTING_KEY)
+      .maybeSingle();
+    if (error) {
+      console.error("[promo] the promotional window is unreadable:", error);
+      return { ok: false };
+    }
+    const row = data as { value: unknown } | null;
+    if (!row) return { ok: true, setting: defaultPromoModal() };
+    const setting = parsePromoModal(row.value);
+    if (setting === null) {
+      console.error("[promo] the promotional window is not a window");
+    }
+    return { ok: true, setting: setting ?? defaultPromoModal() };
+  } catch (error) {
+    console.error("[promo] the promotional window is unreadable:", error);
+    return { ok: false };
   }
 }
 
