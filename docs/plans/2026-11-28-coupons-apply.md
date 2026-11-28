@@ -278,9 +278,32 @@ Estas reservas no pasan por la aplicación, así que no escriben historial (`boo
 4. Cancela esa reserva (por el enlace del correo o desde el panel, con más de 24 horas de antelación): debe aparecer «Reembolso pendiente» por el importe **rebajado**, y el uso del cupón queda libre (la lista vuelve a 0 usos).
 5. Limpieza: apaga el cupón; la reserva de prueba la marca el personal como cancelada y reembolsada («Marcar como reembolsado»); en Redsys de pruebas no hay dinero que devolver. Los correos de la prueba (cliente y copia oculta a administración) salen de verdad.
 
+### H. Revisar pagos de más (solo lecturas)
+
+Una clienta puede pagar una página del banco abierta antes de que un cupón, un descuento o un cambio de precio bajara el precio de la reserva. El sistema lo detecta solo: deja en el historial «Pago de 70,00 € sobre un precio de 63,00 €: sobran 7,00 €», pone «Reembolso pendiente: 7,00 € (pagó de más)» en la ficha y avisa por correo a administración. La reserva sigue pagada y confirmada; solo hay que devolver lo que sobra. Pero si ese registro falla (los casos están en `CLAUDE.md`, «Money after a coupon»: W1 y W1b), la reserva queda pagada de más **sin ningún aviso**. Esta revisión lo encuentra. Es solo lectura; hazla después de publicar (F) y de vez en cuando mientras haya cupones.
+
+```bash
+# 1. Todas las reservas pagadas por más de su precio (con_aviso = el sistema lo registró)
+npx -y @insforge/cli@latest db query "SELECT b.id, b.date, b.status, b.payment_mode, b.price_eur, b.amount_paid_eur, (b.amount_paid_eur - b.price_eur) AS sobra, b.stripe_session_id, EXISTS (SELECT 1 FROM booking_events e WHERE e.booking_id = b.id AND e.channel = 'payment' AND e.event = 'overpaid') AS con_aviso FROM bookings b WHERE b.payment_status = 'paid' AND b.price_eur > 0 AND b.amount_paid_eur > b.price_eur ORDER BY b.date DESC;"
+# Esperado ahora: No rows returned.
+
+# 2. Las mismas, solo las que NO tienen la entrada «payment/overpaid»
+npx -y @insforge/cli@latest db query "SELECT b.id, b.date, b.status, b.payment_mode, b.price_eur, b.amount_paid_eur, (b.amount_paid_eur - b.price_eur) AS sobra, b.stripe_session_id FROM bookings b WHERE b.payment_status = 'paid' AND b.price_eur > 0 AND b.amount_paid_eur > b.price_eur AND NOT EXISTS (SELECT 1 FROM booking_events e WHERE e.booking_id = b.id AND e.channel = 'payment' AND e.event = 'overpaid') ORDER BY b.date DESC;"
+# Esperado ahora: No rows returned.
+```
+
+**Comprobado el 2026-11-28, antes de aplicar la migración** (solo `SELECT`, con la herramienta; sin cupones todavía no puede haber pagos de más por esta vía): las dos consultas dieron `Query executed successfully. No rows returned.` Para que ese «ninguna» no sea un vacío: `SELECT count(*) AS pagadas, count(*) FILTER (WHERE amount_paid_eur = price_eur) AS exactas, count(*) FILTER (WHERE amount_paid_eur < price_eur) AS menos, count(*) FILTER (WHERE amount_paid_eur > price_eur) AS mas FROM bookings WHERE payment_status = 'paid' AND price_eur > 0;` dio una fila: `pagadas 4 · exactas 3 · menos 1 · mas 0`.
+
+**Qué hacer con cada fila** (`sobra` es lo que hay que devolver, y `stripe_session_id` el pedido de Redsys; **nunca se devuelve el pago entero**, la reserva sigue siendo suya):
+
+- **`con_aviso = true`** (sale en la consulta 1, no en la 2): ya está en la ficha como «Reembolso pendiente … (pagó de más)». Devuelve `sobra` en el portal de Redsys, con ese pedido (devolución parcial), y pulsa «Marcar como reembolsado» en la ficha (solo administración). El importe de la reserva baja al precio y la fila deja de salir.
+- **`con_aviso = false`** (sale también en la consulta 2): el sistema no llegó a registrarlo. La ficha solo enseña el aviso amarillo de «figura pagada … no consta el cobro de Redsys» y «Marcar como reembolsado» no está disponible. Mira el pedido en el portal de Redsys: si se cobró más que el precio, devuelve la diferencia (parcial, con ese pedido) y baja el importe pagado al precio en la pantalla de edición de la reserva; la fila deja de salir. Si el cobro coincide con el precio, el dato de la reserva es el equivocado: corrígelo en la misma pantalla.
+- **Una reserva de mostrador, de un bono o antigua** (no pagada por la web: `stripe_session_id` vacío o `payment_mode` distinto de `full`): `sobra` puede ser legítimo (redondeo, propina). Se decide con la dueña y, si no procede, se corrige en la pantalla de edición. No es un reembolso de Redsys.
+- Un correo de administración «Reembolso pendiente (pagó de más)» cuya ficha **no** muestra ese reembolso es el caso W1 de `CLAUDE.md` (aparece en la consulta 2): el botón del correo no sirve, se hace como en `con_aviso = false`. Una ficha con el reembolso pendiente de la que administración **no** recibió correo es el caso W2: se trata como `con_aviso = true`.
+
 ## 5. Orden y marcha atrás
 
-**Orden:** A (comprobar) → B (aplicar) → C (verificar) → D (si hace falta) → E (commit con los cambios) → F (publicar) → G (pruebas con filas, con el visto bueno) → anunciar.
+**Orden:** A (comprobar) → B (aplicar) → C (verificar) → D (si hace falta) → E (commit con los cambios) → F (publicar) → G (pruebas con filas, con el visto bueno) → anunciar. H (revisar pagos de más) es solo lectura: se repite de vez en cuando.
 
 **Marcha atrás.**
 

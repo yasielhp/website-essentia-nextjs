@@ -632,4 +632,29 @@ describe("a booking that was cancelled for not paying in time", () => {
       overpaid: true,
     });
   });
+
+  test("the office is told as for any overpayment, and the entries go in one insert", async () => {
+    booking.status = "cancelled";
+    await handleBookingPaid("b-1", 7000, O1);
+
+    expect(batches).toEqual([
+      ["payment/paid", "payment/overpaid", "payment/refund_owed"],
+    ]);
+    expect(office()).toHaveLength(1);
+    expect(office()[0]!.subject).toBe(
+      `Reembolso pendiente (pagó de más) — ${formatPrice(7, "es")} · Ana García`,
+    );
+    expect(office()[0]!.html).toContain(O1);
+    expect(office()[0]!.html).toContain("SIGUE pagada y confirmada");
+    // The booking really is confirmed by then: what the email says is true.
+    expect(booking.status).toBe("confirmed");
+    // And the office hears of it only once the excess is on record.
+    expect(onRecordWhenOfficeMailed).toEqual([
+      "payment/checkout",
+      "payment/checkout",
+      "payment/paid",
+      "payment/overpaid",
+      "payment/refund_owed",
+    ]);
+  });
 });

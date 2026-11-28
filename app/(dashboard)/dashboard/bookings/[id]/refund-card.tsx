@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { notifySuccess } from "@/lib/feedback";
-import type { BookingRefundView } from "@/lib/bookings/refund-rules";
+import {
+  markDialogFigures,
+  type BookingRefundView,
+} from "@/lib/bookings/refund-rules";
 import { formatPrice, type SupportedLocale } from "@/utils/format";
 import { MarkRefundedDialog } from "./mark-refunded-dialog";
 
@@ -35,6 +38,7 @@ export function RefundCard({
   );
   const price = (eur: number) => formatPrice(eur, locale);
   const { state } = view;
+  const markDialog = markDialogFigures(view);
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -127,10 +131,8 @@ export function RefundCard({
       {open && (
         <MarkRefundedDialog
           bookingId={bookingId}
-          amountEur={
-            state.kind === "owed" ? state.amountEur : view.markableNowEur
-          }
-          maxEur={view.markableNowEur}
+          amountEur={markDialog.amountEur}
+          maxEur={markDialog.maxEur}
           orderId={view.orderId}
           locale={locale}
           onClose={() => setOpen(false)}

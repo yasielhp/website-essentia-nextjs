@@ -3,6 +3,7 @@ import { heldEur } from "@/lib/payments/ledger";
 import {
   excessPatch,
   hasOverpaidDebt,
+  markDialogFigures,
   markNowEur,
   onlinePayment,
   overpaidOwed,
@@ -10,6 +11,7 @@ import {
   refundPatch,
   refundState,
   refundView,
+  refundedEur,
   type PaymentEntry,
   type RefundBooking,
 } from "./refund-rules";
@@ -48,7 +50,7 @@ const entry = (
 });
 const redsysPaid = (amountEur: number, order = O1) =>
   entry("paid", amountEur, { provider_id: order });
-/** What `recordOverpaidPayment` writes as the debt. */
+/** The debt `overpaidEvents` writes for the excess. */
 const excessOwed = (amountEur: number, order = O1, priceEur = 63) =>
   entry("refund_owed", amountEur, {
     provider_id: order,
@@ -333,5 +335,147 @@ describe("hasOverpaidDebt: one debt per Redsys order", () => {
       payload: { amountEur: 7, reason: "overpaid" },
     });
     expect(hasOverpaidDebt([cancel, doubt], O1)).toBe(false);
+  });
+});
+
+describe("a return cannot exceed the debt it clears", () => {
+  const owed = [redsysPaid(70), excessOwed(7)];
+
+  it("two returns of the same excess (a double press that raced) count once", () => {
+    const entries = [...owed, excessReturned(7), excessReturned(7)];
+    expect(refundedEur(entries)).toBe(7);
+    const after: RefundBooking = { ...confirmed70, amount_paid_eur: "63.00" };
+    expect(owedState(after, entries)).toEqual({
+      kind: "refunded",
+      amountEur: 7,
+    });
+    // What a later cancellation can still return: 63, not 56.
+    expect(refundView(after, entries, true).refundableEur).toBe(63);
+    expect(refundView(after, entries, true).canMark).toBe(false);
+  });
+
+  it("an ordinary return is never clamped: only the ones tagged as an excess are", () => {
+    const entries = [
+      ...owed,
+      entry("refunded", 7, { actor_role: "admin", provider_id: O1 }),
+      excessReturned(7),
+      excessReturned(7),
+    ];
+    expect(refundedEur(entries)).toBe(14);
+  });
+
+  it("a return of less than was owed counts what it says", () => {
+    expect(refundedEur([...owed, excessReturned(3)])).toBe(3);
+  });
+
+  it("with no debt on record, a tagged return counts for nothing", () => {
+    expect(refundedEur([redsysPaid(70), excessReturned(7)])).toBe(0);
+  });
+});
+
+describe("an excess that was returned some other way is not owed again", () => {
+  // Cancelled: the whole 70 is owed (it includes the 7), the team marks
+  // exactly 7 as an ordinary partial return, then the booking is brought back.
+  const cancelledOwed = entry("refund_owed", 70, {
+    provider_id: O1,
+    payload: { amountEur: 70, reason: "in_advance" },
+  });
+  const ordinary7 = entry("refunded", 7, {
+    actor_role: "admin",
+    provider_id: O1,
+    payload: { amountEur: 7 },
+  });
+  const reactivated = entry("refund_waived", 63, {
+    actor_role: "admin",
+    payload: { amountEur: 63, reason: "reactivated" },
+  });
+  const held63: RefundBooking = { ...confirmed70, amount_paid_eur: "63.00" };
+
+  it("while cancelled the cancellation owes the rest, as always", () => {
+    const entries = [redsysPaid(70), excessOwed(7), cancelledOwed, ordinary7];
+    expect(owedState({ ...held63, status: "cancelled" }, entries)).toEqual({
+      kind: "owed",
+      amountEur: 63,
+    });
+  });
+
+  it("once brought back, the excess does not reappear: the books no longer hold it", () => {
+    const entries = [
+      redsysPaid(70),
+      excessOwed(7),
+      cancelledOwed,
+      ordinary7,
+      reactivated,
+    ];
+    expect(owedState(held63, entries)).toEqual({
+      kind: "refunded",
+      amountEur: 7,
+    });
+    expect(refundOpen(held63, entries)).toBe(false);
+    expect(markNowEur(held63, entries)).toBe(0);
+    expect(refundView(held63, entries, true).canMark).toBe(false);
+  });
+
+  it("a hand-fixed amount does not hide it: nothing was returned, so it is still owed", () => {
+    // Staff set the amount to the price; the 7 never went back.
+    const entries = [redsysPaid(70), excessOwed(7)];
+    expect(owedState(held63, entries)).toEqual({
+      kind: "owed",
+      amountEur: 7,
+      overpaid: true,
+    });
+    expect(markNowEur(held63, entries)).toBe(7);
+  });
+
+  it("an excess entry that carries no price is not capped: nothing can be said to be above it", () => {
+    const entries = [
+      redsysPaid(70),
+      entry("refund_owed", 7, {
+        provider_id: O1,
+        payload: { amountEur: 7, orderId: O1, reason: "overpaid" },
+      }),
+      cancelledOwed,
+      ordinary7,
+      reactivated,
+    ];
+    expect(owedState(held63, entries)).toMatchObject({ overpaid: true });
+  });
+});
+
+describe("the dialog of Marcar como reembolsado opens with what can be marked NOW", () => {
+  const view = (over: Partial<ReturnType<typeof refundView>>) => ({
+    ...refundView(confirmed70, [redsysPaid(70), excessOwed(7)], true),
+    ...over,
+  });
+
+  it("an excess on a live booking: starts at 7 and allows no more, though the booking could return 70 if cancelled", () => {
+    const v = view({});
+    expect(v.refundableEur).toBe(70);
+    expect(markDialogFigures(v)).toEqual({ amountEur: 7, maxEur: 7 });
+  });
+
+  it("with nothing owed it starts at what can be marked now, not at what a cancellation could return", () => {
+    const v = view({
+      state: { kind: "none" },
+      refundableEur: 70,
+      markableNowEur: 5,
+    });
+    expect(markDialogFigures(v)).toEqual({ amountEur: 5, maxEur: 5 });
+  });
+
+  it("a cancelled booking is unchanged: what is owed, up to everything refundable", () => {
+    const entries = [
+      redsysPaid(100),
+      entry("refund_owed", 100, { payload: { amountEur: 100 } }),
+    ];
+    const cancelled: RefundBooking = {
+      ...confirmed70,
+      status: "cancelled",
+      amount_paid_eur: "100.00",
+    };
+    expect(markDialogFigures(refundView(cancelled, entries, true))).toEqual({
+      amountEur: 100,
+      maxEur: 100,
+    });
   });
 });

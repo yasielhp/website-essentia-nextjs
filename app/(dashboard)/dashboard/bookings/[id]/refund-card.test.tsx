@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import es from "../../../../../messages/es/dashboard.json";
@@ -109,5 +111,23 @@ describe("the refund card", () => {
     );
     expect(out).not.toContain("pagó de más");
     expect(out).toContain("Devuélvelo en el portal de Redsys con el número");
+  });
+});
+
+describe("the dialog's figures come from what can be marked NOW", () => {
+  // The dialog only opens on a click, so the card is read as source: it takes
+  // its starting amount and its maximum from `markDialogFigures` (which uses
+  // `markableNowEur`) and never from `refundableEur`, which is what the
+  // booking could return if it were CANCELLED (the whole payment).
+  const source = readFileSync(join(import.meta.dir, "refund-card.tsx"), "utf8");
+
+  test("it asks markDialogFigures for both", () => {
+    expect(source).toContain("markDialogFigures(view)");
+    expect(source).toContain("amountEur={markDialog.amountEur}");
+    expect(source).toContain("maxEur={markDialog.maxEur}");
+  });
+
+  test("it never reads refundableEur", () => {
+    expect(source).not.toContain("refundableEur");
   });
 });

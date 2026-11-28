@@ -315,6 +315,38 @@ describe("marking the excess as returned", () => {
     expect(writes).toEqual([]);
   });
 
+  test("two administrators marking the same 7 at once, on an amount already at the price: the books never read more than the debt", async () => {
+    // Staff had already set the amount to the price, so each conditional
+    // UPDATE writes the same value and BOTH match: nothing makes one lose.
+    bookingRow = { ...bookingRow, amount_paid_eur: "63.00" };
+    const [a, b] = await Promise.all([mark({}), mark({})]);
+    expect([a, b]).toEqual([{ error: null }, { error: null }]);
+    expect(recorded.filter((e) => e.event === "refunded")).toHaveLength(2);
+
+    // The history as it now reads.
+    entries = [
+      paidEntry,
+      excessOwed,
+      ...recorded.map((e, i) => ({
+        event: e.event,
+        actor_role: "admin",
+        provider_id: e.providerId,
+        payload: e.payload,
+        created_at: `2026-11-28T11:00:0${i}Z`,
+      })),
+    ];
+    const view = await actions.fetchBookingRefund("token", "b-1");
+    // Returned once (7), not twice (14), and nothing more is owed.
+    expect(view).toMatchObject({
+      state: { kind: "refunded", amountEur: 7 },
+      canMark: false,
+      markableNowEur: 0,
+      // So a later cancellation returns what is really held, 63, not 56.
+      refundableEur: 63,
+    });
+    expect((await mark({ amountEur: 1 })).error).toBe("not_cancelled");
+  });
+
   test("a live booking with no excess still cannot be marked: it was never cancelled", async () => {
     entries = [paidEntry];
     expect((await mark({ amountEur: 7 })).error).toBe("not_cancelled");

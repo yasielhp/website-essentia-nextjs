@@ -277,11 +277,29 @@ export function cancelErasesOnlinePayment(
   return lowersStatus || lowersAmount;
 }
 
-/** Cents already marked as returned. */
+/**
+ * Cents already marked as returned. What is marked as the return of an EXCESS
+ * (`refunded` entries tagged `overpaid`) is never counted beyond the excess
+ * that was owed: a return cannot exceed the debt it clears. Two
+ * administrators pressing at once on a booking whose amount already equals its
+ * price both write (there is nothing for their conditional updates to
+ * conflict on), and the second return is money the books never held, which
+ * would read as refunded twice and make a later cancellation under-refund.
+ */
 function refundedCents(entries: PaymentEntry[]): number {
-  return entries
-    .filter((e) => e.event === REFUNDED && own(e))
-    .reduce((sum, e) => sum + toCents(entryAmount(e)), 0);
+  let excessOwed = 0;
+  let ordinary = 0;
+  let excess = 0;
+  for (const e of entries) {
+    if (!own(e)) continue;
+    if (e.event === REFUND_OWED && isOverpaid(e)) {
+      excessOwed += toCents(entryAmount(e));
+    } else if (e.event === REFUNDED) {
+      if (isOverpaid(e)) excess += toCents(entryAmount(e));
+      else ordinary += toCents(entryAmount(e));
+    }
+  }
+  return ordinary + Math.min(excess, excessOwed);
 }
 
 /**
@@ -347,6 +365,40 @@ export function hasOverpaidDebt(
   );
 }
 
+/** The price the latest excess carries (what the money was compared with). */
+function recordedExcessPriceCents(entries: PaymentEntry[]): number | null {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]!;
+    if (e.event !== REFUND_OWED || !own(e) || !isOverpaid(e)) continue;
+    const price = Number(e.payload?.priceEur);
+    if (Number.isFinite(price) && price > 0) return toCents(price);
+  }
+  return null;
+}
+
+/**
+ * What of the excess is REALLY still owed, in cents: the pool, and never more
+ * than what was paid online above the price and not returned since. Without
+ * the second cap a payment returned some other way (a cancellation's partial
+ * return of exactly the excess, then the booking brought back) would leave a
+ * ghost excess owed again for money the centre no longer holds. Skipped when
+ * the entry carries no price: nothing can be said to be above it.
+ */
+function excessLeftCents(
+  entries: PaymentEntry[],
+  mode: string | null | undefined,
+): number {
+  const pool = overpaidOwed(entries).owedCents;
+  if (pool <= 0) return 0;
+  const price = recordedExcessPriceCents(entries);
+  if (price === null) return pool;
+  const online = toCents(
+    onlinePayment({ payment_mode: mode ?? null } as RefundBooking, entries)
+      .onlineEur,
+  );
+  return Math.max(Math.min(pool, online - refundedCents(entries) - price), 0);
+}
+
 /**
  * The price an excess is measured against, in cents: the one the webhook
  * recorded with the latest excess (what the money was compared with), else
@@ -357,12 +409,8 @@ function excessPriceCents(
   booking: Pick<RefundBooking, "price_eur">,
   entries: PaymentEntry[],
 ): number | null {
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const e = entries[i]!;
-    if (e.event !== REFUND_OWED || !own(e) || !isOverpaid(e)) continue;
-    const price = Number(e.payload?.priceEur);
-    if (Number.isFinite(price) && price > 0) return toCents(price);
-  }
+  const recorded = recordedExcessPriceCents(entries);
+  if (recorded !== null) return recorded;
   const current = Number(booking.price_eur);
   return booking.price_eur != null && Number.isFinite(current) && current > 0
     ? toCents(current)
@@ -429,10 +477,13 @@ export function lifecycleOpen(
  * (`overpaidOwed`), which is never cancelled first.
  */
 export function refundOpen(
-  booking: Pick<RefundBooking, "status">,
+  booking: Pick<RefundBooking, "status"> & Partial<RefundBooking>,
   entries: PaymentEntry[],
 ): boolean {
-  return lifecycleOpen(booking, entries) || overpaidOwed(entries).owedCents > 0;
+  return (
+    lifecycleOpen(booking, entries) ||
+    excessLeftCents(entries, booking.payment_mode) > 0
+  );
 }
 
 /**
@@ -482,7 +533,7 @@ export function refundState(
   }
 
   const excess = Math.min(
-    overpaidOwed(entries).owedCents,
+    excessLeftCents(entries, booking.payment_mode),
     toCents(refundableEur(booking, entries, online)),
   );
   if (excess > 0)
@@ -565,7 +616,7 @@ export function markNowEur(
 ): number {
   const base = toCents(markableEur(booking, entries));
   if (lifecycleOpen(booking, entries)) return base / 100;
-  return Math.min(base, overpaidOwed(entries).owedCents) / 100;
+  return Math.min(base, excessLeftCents(entries, booking.payment_mode)) / 100;
 }
 
 /** A duplicate payment and what is still owed back on it. */
@@ -597,6 +648,24 @@ export function duplicateRefunds(entries: PaymentEntry[]): DuplicateRefund[] {
       amountEur: row.owed / 100,
       owedEur: Math.max(row.owed - row.back, 0) / 100,
     }));
+}
+
+/**
+ * The figures "Marcar como reembolsado" opens with: the amount it starts at
+ * and the most it may record. Both are what can be marked NOW
+ * (`markableNowEur`), never `refundableEur` (what the booking could return if
+ * it were cancelled): on a live booking that overpaid, the dialog must not
+ * offer the whole payment.
+ */
+export function markDialogFigures(view: BookingRefundView): {
+  amountEur: number;
+  maxEur: number;
+} {
+  return {
+    amountEur:
+      view.state.kind === "owed" ? view.state.amountEur : view.markableNowEur,
+    maxEur: view.markableNowEur,
+  };
 }
 
 /** The dashboard's view of it, from what the server read. */
