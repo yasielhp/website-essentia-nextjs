@@ -24,6 +24,17 @@ import type { SegmentConditions } from "@/types/campaign";
  * one does not. Feed `conditionsMatch` a `bookingsCount` counted that way.
  */
 
+/**
+ * The shape of a service id: the site's own slugs (`manual-therapies`), read
+ * from `service_settings` on 2026-11-28. Ids go into an `in(...)` filter, so
+ * the characters that filter treats as syntax (commas, quotes, parentheses)
+ * are refused before a read is ever built from them. Here and not in
+ * `input.ts` because that file imports this one.
+ */
+export const SERVICE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+/** The most services a coupon may name, in its scope or in its conditions. */
+export const COUPON_MAX_SERVICES = 20;
+
 export type CouponEligibility =
   | { kind: "everyone" }
   | { kind: "conditions"; conditions: SegmentConditions }
@@ -54,6 +65,13 @@ const couponConditionsSchema = campaignAudienceSchema
       .unwrap()
       .strict()
       .nullable(),
+    // The campaign audience takes any text here (up to fifty of them). A
+    // coupon's are checked against `service_settings` when it is saved, in an
+    // `in(...)` filter, so they have the SHAPE of a service id and no more of
+    // them than a coupon may name (`save.ts` makes sure each one exists).
+    services: z
+      .array(z.string().regex(SERVICE_ID_PATTERN))
+      .max(COUPON_MAX_SERVICES),
   })
   .strict();
 

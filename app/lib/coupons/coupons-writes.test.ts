@@ -1,0 +1,695 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, normalize, relative } from "node:path";
+
+/**
+ * Who writes coupons, read from the SOURCE (the app, the scripts, `i18n/` and
+ * the files at the root of the repository, tests and scratch files aside).
+ * A coupon decides what a client is charged, and a use of one is what limits
+ * it, so the two tables are written by a short list of server modules that
+ * check who is asking, and by nothing that runs in the browser.
+ *
+ *  - `coupons` is written ONLY by `app/lib/coupons/save.ts`, which every
+ *    administrator action goes through, and NOTHING deletes from it: a coupon
+ *    that was used is history (a redemption points at it) and every other one
+ *    is switched off, so there is no delete to guard and no action named like
+ *    one.
+ *  - `coupon_redemptions` is written by NOBODY yet. Its writers come with the
+ *    checkout (the function `reserve_coupon` writes it, and removing or
+ *    swapping a coupon on a pending booking deletes or replaces its row).
+ *  - `reserve_coupon` is called by NOBODY yet, and when the checkout task adds
+ *    it, it adds itself here.
+ *
+ * HOW A NEW WRITER GETS ADDED (the checkout task, the promotional window...):
+ *
+ *   1. Put the write in a SERVER module that checks who is asking and uses the
+ *      service key (`getAdminClient()`), never the browser's client.
+ *   2. Add its path to `WRITERS` below, under the table it writes. A route
+ *      handler counts (`app/api/checkout/booking-session/route.ts`).
+ *   3. If it calls `reserve_coupon`, add its path to `RESERVE_CALLERS`, and add
+ *      `reserve_coupon` to `READ_FUNCTIONS` in `app/actions/session-types.test.ts`
+ *      once its body has been read in the database (`SELECT proname,
+ *      prosecdef, prosrc FROM pg_proc WHERE proname = 'reserve_coupon'`; it is
+ *      not SECURITY DEFINER, so `public-definer-functions.test.ts` needs no
+ *      entry, and what it says of the browser's side applies here too).
+ *   4. A write of `bookings.coupon_id` is `bookings-writes.test.ts`'s business
+ *      (by claim, not by `bookingAccess`), not this file's.
+ *
+ * WHAT IT CATCHES, in the modules that touch a database client (they import
+ * it, make it with `getAdminClient`, call `.from(`, or query a table by name
+ * through a client they were handed):
+ *   - a write of either table by name, a table name kept in a variable, a
+ *     property or a default (`const T = "coupons"`; the nav entry
+ *     `{ key: "coupons" }` of a module with no client is NOT one);
+ *   - any `from(` / `from<T>(` whose first argument is not a plain string
+ *     literal (`from(table)`, `from(TABLES[kind])`, a template with `${}`), so
+ *     a name cannot arrive at `from` without being written next to it. The
+ *     few that exist today are pinned by name and count (`DYNAMIC_FROM`) and
+ *     none of those files names a coupon table;
+ *   - `save.ts` and `read.ts` making the client themselves: only
+ *     `admin-call.ts` does, so every query goes through `call.db`, after the
+ *     role check and inside the deadline;
+ *   - the same in `.js`, `.mjs` and `.cjs` files under `app/`, `scripts/`,
+ *     `i18n/` and at the root, not only TypeScript.
+ *
+ * WHAT IT CANNOT CATCH (the variants that remain): a raw REST call (`fetch` to
+ * the database's own address with the service key); a function of the
+ * database that writes the tables (`.rpc(` is held to a list apart); a helper
+ * that is HANDED the client and the table NAME together and queries nothing
+ * by a literal name itself (`function w(db, table) { db.from(table)... }` in
+ * a module that imports no client: the module is not recognised as one that
+ * touches a database); a name put together out of two strings and handed to
+ * such a helper. Being text, it cannot see what is built at run time.
+ *
+ * THIS IS A REMINDER, NOT THE BARRIER. The barrier is
+ * `insforge/migrations/20261128_coupons.sql`: row level security with no
+ * policy and the writes revoked from the browser's roles on both tables, and
+ * EXECUTE on `reserve_coupon` revoked from PUBLIC, `anon` and `authenticated`.
+ * That migration is NOT applied to the live database yet, so until it is, the
+ * barrier is this reminder and the fact that the tables do not exist.
+ */
+
+const ROOT = join(import.meta.dir, "..", "..", "..");
+/** TypeScript and JavaScript alike: a write is no less one for being in a `.mjs`. */
+const SOURCE = /\.(tsx?|jsx?|mjs|cjs)$/;
+const TEST = /\.test\.(tsx?|jsx?|mjs|cjs)$/;
+const isSource = (name: string) =>
+  SOURCE.test(name) &&
+  !TEST.test(name) &&
+  !/\.d\.(c|m)?ts$/.test(name) &&
+  // Somebody's scratch file (`.wa-*.tmp.ts`) is not the app.
+  !name.startsWith(".");
+const under = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return under(path);
+    return isSource(entry.name) ? [path] : [];
+  });
+const all = [
+  ...under(join(ROOT, "app")),
+  ...under(join(ROOT, "scripts")),
+  ...under(join(ROOT, "i18n")),
+  ...readdirSync(ROOT, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && isSource(entry.name))
+    .map((entry) => join(ROOT, entry.name)),
+]
+  .map((path) => relative(ROOT, path))
+  .sort();
+const known = new Set(all);
+const cache = new Map<string, string>();
+const read = (path: string) => {
+  if (!cache.has(path)) cache.set(path, readFileSync(join(ROOT, path), "utf8"));
+  return cache.get(path)!;
+};
+
+const SAVE = "app/lib/coupons/save.ts";
+const READ = "app/lib/coupons/read.ts";
+const CALL = "app/lib/coupons/admin-call.ts";
+const INPUT = "app/lib/coupons/input.ts";
+const DOOR = "app/actions/coupons.ts";
+
+/** Each table and the only modules that may write it. */
+const WRITERS: Record<string, string[]> = {
+  coupons: [SAVE],
+  // Nobody yet: the checkout's `reserve_coupon` and the removal of a coupon
+  // from a pending booking are added by the task that writes them.
+  coupon_redemptions: [],
+};
+const TABLES = Object.keys(WRITERS);
+/** The modules that call `reserve_coupon`. Nobody yet (see above). */
+const RESERVE_CALLERS: string[] = [];
+
+/**
+ * The modules that touch a client and call `from(` with something that is not
+ * a plain string, by count (a new one in the same file changes the count and
+ * fails). Each was read on 2026-11-28 and passes a name that is not a coupon
+ * table:
+ *  - `app/actions/contacts.ts` (1), `app/lib/whatsapp/suppression.ts` (3):
+ *    `SUPPRESSED_TABLE`, the STOP list's table;
+ *  - `app/lib/contacts/event-registration.ts` (1): `TABLES[kind]`, races or
+ *    education sessions;
+ *  - `app/lib/coupons/preview.ts` (1): the read-only facade the public check
+ *    hands its callees; it passes on the name it is given and exposes only
+ *    `select`, so it cannot write whatever the name;
+ *  - `app/components/ui/image-upload.tsx` (2): the storage API's `from(bucket)`,
+ *    files and not tables.
+ * A new entry here is a decision somebody makes knowing that.
+ */
+const DYNAMIC_FROM: Record<string, number> = {
+  "app/actions/contacts.ts": 1,
+  "app/components/ui/image-upload.tsx": 2,
+  "app/lib/contacts/event-registration.ts": 1,
+  "app/lib/coupons/preview.ts": 1,
+  "app/lib/whatsapp/suppression.ts": 3,
+};
+
+const named = (table: string) => `["'\`]${table}["'\`]`;
+/**
+ * `from(table)` that does not go straight on to `.select(`: an update, an
+ * insert, an upsert, a delete, or a builder kept in a variable, which could be
+ * any of them a line later. Stricter than looking for the four verbs.
+ */
+const notARead = (table: string) =>
+  new RegExp(`from\\(\\s*${named(table)}\\s*\\)(?!\\s*\\.select\\()`);
+/** Any use of the table by name in a `from(`, read or write. */
+const touches = (table: string) =>
+  new RegExp(`from\\(\\s*${named(table)}\\s*\\)`);
+const deletes = (table: string) =>
+  new RegExp(`from\\(\\s*${named(table)}\\s*\\)\\s*\\.delete\\s*\\(`);
+/**
+ * The table's name given to a variable, a property or a default, to be handed
+ * to `from(` under another name (`const T = "coupons"`).
+ */
+const aliased = (table: string) =>
+  new RegExp(
+    `(?<![=!<>])=\\s*${named(table)}|[\\w$\\]?]\\s*:\\s*${named(table)}`,
+  );
+/**
+ * Whether a module touches a database client: it imports one (the service
+ * key's, the browser's, the SDK) or makes it, or calls `.from(`. Only such a
+ * module can write a table, so the checks of names apply to these and not to
+ * a sidebar entry that happens to be called "coupons".
+ */
+const usesDatabase = (source: string) =>
+  /insforge(-admin|-public)?["']|getAdminClient|\.from\s*\(/.test(source);
+/** The narrower test: the client itself, not a call that merely looks like one. */
+const holdsClient = (source: string) =>
+  /@insforge\/sdk["']|insforge(-admin|-public)?["']|getAdminClient/.test(
+    source,
+  );
+/** A table's name handed to a variable or property, in a module that has a client. */
+const aliasedInDbModule = (table: string, source: string) =>
+  usesDatabase(source) && aliased(table).test(source);
+/**
+ * `from(` or `from<T>(` whose first argument is not a plain string: a name in
+ * a variable, an index, a template with `${}`. Not `Array.from`, `Buffer.from`
+ * or the animation library's `gsap.from`, which are not tables.
+ */
+const NON_LITERAL_FROM =
+  /(?<!\bArray)(?<!\bBuffer)(?<!\bUint8Array)(?<!\bgsap)\.from\s*(?:<[^>]*>)?\s*\(\s*(?!(?:"\w+"|'\w+'|`\w+`)\s*[,)])/g;
+/**
+ * A module that queries a table with a client it was HANDED (`call.db`, a
+ * `db` parameter) has no import to give it away, but it writes the query as
+ * `from("table")` followed by a verb, which no `Array.from` or animation does.
+ */
+const queriesATable = (source: string) =>
+  /\.from\s*(?:<[^>]*>)?\s*\(\s*["'`]\w+["'`]\s*\)\s*\.(?:select|insert|update|upsert|delete)\b/.test(
+    source,
+  );
+const nonLiteralFroms = (source: string) =>
+  holdsClient(source) || queriesATable(source)
+    ? (source.match(NON_LITERAL_FROM)?.length ?? 0)
+    : 0;
+/** The client the browser holds (the public key, or a user's session). */
+const BROWSER_CLIENT = /from\s+["']@\/?lib\/insforge(-public)?["']/;
+/** `.rpc(` (also `.rpc (` and `.rpc<T>(`): a call of a function of the database. */
+const RPC_CALL = /\.rpc\s*(<[^>]*>)?\s*\(/;
+/** The same call with that function's name in quotes as its first argument. */
+const callsRpc = (fn: string) =>
+  new RegExp(`\\.rpc\\s*(?:<[^>]*>)?\\s*\\(\\s*["'\`]${fn}["'\`]`);
+/**
+ * `rpc` reached another way: taken out of the client (`const { rpc } = db`),
+ * by its name in brackets, or passed around without being called.
+ */
+const RPC_ALIAS =
+  /\{[^}]*\brpc\b[^}]*\}\s*=|\[\s*["'`]rpc["'`]\s*\]|\.rpc\b(?!\s*(?:<[^>]*>)?\s*\()/;
+
+/** The project's import aliases (`tsconfig.json`). */
+const ALIASES: [string, string][] = [
+  ["@/", "app/"],
+  ["@components/", "app/components/"],
+  ["@data/", "app/data/"],
+  ["@lib/", "app/lib/"],
+  ["@sections/", "app/components/sections/"],
+];
+
+/** The module an import names, when it is one of the project's own. */
+function resolve(from: string, spec: string): string | null {
+  let base: string | null = null;
+  if (spec.startsWith(".")) base = normalize(join(dirname(from), spec));
+  else {
+    const alias = ALIASES.find(([prefix]) => spec.startsWith(prefix));
+    if (alias) base = alias[1] + spec.slice(alias[0].length);
+  }
+  if (base === null) return null;
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}/index.ts`,
+    `${base}/index.tsx`,
+  ]) {
+    if (known.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * What a module brings in with it: `import … from`, `export … from`, a bare
+ * `import "…"` and `import("…")`. An `import type` or `export type` is erased
+ * by the compiler and brings nothing.
+ */
+const IMPORTS =
+  /(?:^|[\s;])(?:import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s*)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g;
+function importsOf(path: string): string[] {
+  const out: string[] = [];
+  for (const m of read(path).matchAll(IMPORTS)) {
+    if (m[1]) continue;
+    const target = resolve(path, m[2] ?? m[3]!);
+    if (target) out.push(target);
+  }
+  return out;
+}
+
+const directive = (source: string, name: string) =>
+  new RegExp(`^\\s*["']use ${name}["']`, "m").test(source);
+
+/**
+ * Everything `start` reaches through its imports, up to a `"use server"`
+ * module (of which a client only gets a reference: its code stays on the
+ * server, so a form importing `createCoupon` does not bring `save.ts` along).
+ */
+function reach(start: string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...start];
+  while (queue.length > 0) {
+    const path = queue.pop()!;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    for (const next of importsOf(path)) {
+      if (!seen.has(next) && !directive(read(next), "server")) queue.push(next);
+    }
+  }
+  return seen;
+}
+
+/**
+ * The browser's side: every `"use client"` module, everything it imports (up
+ * to a `"use server"` module), and every module that holds the browser's
+ * client.
+ */
+const browser = reach(
+  all.filter((path) => {
+    const source = read(path);
+    return directive(source, "client") || BROWSER_CLIENT.test(source);
+  }),
+);
+
+describe("what this test reads", () => {
+  test("it reads the app, the scripts and the root, tests and scratch files aside", () => {
+    expect(all).toContain("proxy.ts");
+    expect(all).toContain("app/llms.txt/route.ts");
+    expect(all).toContain("i18n/request.ts");
+    for (const path of [SAVE, READ, CALL, INPUT, DOOR]) {
+      expect(all).toContain(path);
+    }
+    expect(all.some((path) => path.includes(".test."))).toBe(false);
+    expect(all.length).toBeGreaterThan(500);
+  });
+
+  test("it follows the browser's side far enough to mean something", () => {
+    expect(browser.size).toBeGreaterThan(50);
+  });
+});
+
+describe("nothing else writes a coupon", () => {
+  test.each(TABLES)(
+    "%s is written by the modules on its list and by nothing else",
+    (table) => {
+      const writers = all.filter((path) => notARead(table).test(read(path)));
+      expect(writers).toEqual(WRITERS[table]!);
+    },
+  );
+
+  test("none of them goes under another name, in any module that touches a database client", () => {
+    expect(
+      all.filter((path) =>
+        TABLES.some((table) => aliasedInDbModule(table, read(path))),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a name cannot reach `from(` without being written beside it: no `from(x)` with a name in a variable, but the ones pinned", () => {
+    const found = Object.fromEntries(
+      all
+        .map((path) => [path, nonLiteralFroms(read(path))] as const)
+        .filter(([, count]) => count > 0),
+    );
+    expect(found).toEqual(DYNAMIC_FROM);
+    // None of the modules allowed names a coupon table at all, so what they
+    // pass through `from(` is not one of them.
+    for (const path of Object.keys(DYNAMIC_FROM)) {
+      for (const table of TABLES) {
+        expect(new RegExp(named(table)).test(read(path))).toBe(false);
+      }
+    }
+  });
+
+  test("the coupon modules themselves name every table they use, as plain text", () => {
+    for (const path of all.filter((p) => p.startsWith("app/lib/coupons/"))) {
+      expect(nonLiteralFroms(read(path))).toBe(
+        path in DYNAMIC_FROM ? DYNAMIC_FROM[path]! : 0,
+      );
+    }
+  });
+
+  test("save.ts and read.ts never make the database client: only the admin door does, so every query goes through `call.db`", () => {
+    const makesClient = (source: string) =>
+      /insforge-admin|getAdminClient/.test(source);
+    expect({
+      save: makesClient(read(SAVE)),
+      read: makesClient(read(READ)),
+      door: makesClient(read(CALL)),
+      input: makesClient(read(INPUT)),
+      actions: makesClient(read(DOOR)),
+    }).toEqual({
+      save: false,
+      read: false,
+      door: true,
+      input: false,
+      actions: false,
+    });
+    // And of everything that is not the door, in this folder: nobody else
+    // makes it for the coupon tables (the judge and the preview take it from
+    // their caller or from the shared helper, and are held by the checks above).
+    expect(
+      all.filter(
+        (path) =>
+          [SAVE, READ, INPUT, DOOR].includes(path) && makesClient(read(path)),
+      ),
+    ).toEqual([]);
+  });
+
+  test("NOTHING deletes a coupon: no module, and no `.delete(` in the one that writes them", () => {
+    expect(all.filter((path) => deletes("coupons").test(read(path)))).toEqual(
+      [],
+    );
+    for (const path of [SAVE, READ, CALL, INPUT, DOOR]) {
+      expect(/\.delete\s*\(/.test(read(path))).toBe(false);
+    }
+  });
+
+  test("the module that writes them is the server's: service key, administrators, no browser client", () => {
+    const source = read(SAVE);
+    expect({
+      client: directive(source, "client"),
+      browserClient: BROWSER_CLIENT.test(source),
+      // The write goes through the one door that asks who is calling.
+      throughTheAdminDoor: /\basAdmin\(\s*accessToken\b/.test(source),
+    }).toEqual({
+      client: false,
+      browserClient: false,
+      throughTheAdminDoor: true,
+    });
+    const door = read(CALL);
+    // The door asks for an administrator BEFORE it makes the database client.
+    const asks = door.indexOf("requireRole(accessToken, ADMIN_ROLES)");
+    const client = door.indexOf("getAdminClient()");
+    expect(asks).toBeGreaterThan(-1);
+    expect(client).toBeGreaterThan(asks);
+    expect(BROWSER_CLIENT.test(door)).toBe(false);
+    expect(directive(door, "client")).toBe(false);
+  });
+
+  test("every read of coupons goes through the same door: administrators only", () => {
+    expect(/\basAdmin\(\s*accessToken\b/.test(read(READ))).toBe(true);
+    // The three reads and the three writes, once each.
+    expect(read(READ).match(/\basAdmin\(/g)).toHaveLength(3);
+    expect(read(SAVE).match(/\basAdmin\(/g)).toHaveLength(2);
+  });
+
+  test("nothing that runs in the browser touches either table, reads included", () => {
+    expect(
+      [...browser].filter((path) =>
+        TABLES.some(
+          (table) =>
+            touches(table).test(read(path)) ||
+            aliasedInDbModule(table, read(path)),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the server-only modules never reach the browser", () => {
+    for (const path of [SAVE, READ, CALL]) {
+      expect(browser.has(path)).toBe(false);
+    }
+  });
+
+  test("the form's schema is safe to import in the browser: nothing it imports reaches the admin client or the auth guard", () => {
+    const reached = [...reach([INPUT])];
+    expect(reached).toContain(INPUT);
+    const server = reached.filter((path) => {
+      const source = read(path);
+      return (
+        /from\s+["']@\/lib\/(insforge-admin|auth-guard)["']/.test(source) ||
+        directive(source, "server")
+      );
+    });
+    expect(server).toEqual([]);
+  });
+});
+
+describe("the door", () => {
+  const source = read(DOOR);
+  const exported = [...source.matchAll(/^export\s+(.*)$/gm)].map((m) => m[1]!);
+
+  test("it is a module of actions: it opens with 'use server' and exports async functions only", () => {
+    expect(source.trimStart().startsWith('"use server"')).toBe(true);
+    // A type or a constant exported from here crashes at run time and the
+    // build does not notice.
+    for (const line of exported) {
+      expect(line).toMatch(/^async function \w+\(/);
+    }
+  });
+
+  test("the actions are the six, and none of them is named like a deletion", () => {
+    const names = exported.map(
+      (line) => /^async function (\w+)/.exec(line)![1],
+    );
+    expect(names).toEqual([
+      "createCoupon",
+      "updateCoupon",
+      "setCouponActive",
+      "listCoupons",
+      "getCoupon",
+      "listCouponUses",
+    ]);
+    expect(
+      names.filter((name) => /delet|remov|destroy|drop/i.test(name!)),
+    ).toEqual([]);
+  });
+
+  test("each action goes through its core and takes the token as the first argument", () => {
+    for (const [action, core] of [
+      ["createCoupon", "saveCouponCore("],
+      ["updateCoupon", "saveCouponCore("],
+      ["setCouponActive", "setCouponActiveCore("],
+      ["listCoupons", "listCouponsCore("],
+      ["getCoupon", "getCouponCore("],
+      ["listCouponUses", "listCouponUsesCore("],
+    ]) {
+      const start = source.indexOf(`export async function ${action}(`);
+      expect(start).toBeGreaterThan(-1);
+      const body = source.slice(start, source.indexOf("\n}\n", start));
+      expect(body).toContain("accessToken: string | null");
+      expect(body).toContain(core);
+    }
+  });
+});
+
+describe("the functions of the database", () => {
+  test("`reserve_coupon` is called by the modules on its list and by nothing else", () => {
+    // As a call, not as a word: the judge's comments name it.
+    const callers = all.filter((path) =>
+      callsRpc("reserve_coupon").test(read(path)),
+    );
+    expect(callers).toEqual(RESERVE_CALLERS);
+  });
+
+  test("nothing on the browser's side calls a function of the database at all", () => {
+    expect(
+      [...browser].filter((path) => {
+        const source = read(path);
+        return RPC_CALL.test(source) || RPC_ALIAS.test(source);
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("the checks themselves, and the bypasses they now catch", () => {
+  test("a name in a variable is a bypass in a module with a client, and a sidebar entry is not", () => {
+    const withClient =
+      'import { getAdminClient } from "@/lib/insforge-admin";\nconst T = "coupons";\nconst db = getAdminClient().database;\ndb.from(T).delete();';
+    const nav = '{ key: "coupons", href: "/dashboard/coupons", icon: Ticket }';
+    expect(aliasedInDbModule("coupons", withClient)).toBe(true);
+    expect(aliasedInDbModule("coupons", nav)).toBe(false);
+    // The same text, with the client removed from it, is a sidebar again.
+    expect(
+      aliasedInDbModule("coupons", 'const T = "coupons";\nexport { T };'),
+    ).toBe(false);
+    // A property with a client behind it.
+    expect(
+      aliasedInDbModule(
+        "coupon_redemptions",
+        'import { x } from "@/lib/insforge";\nconst o = { table: "coupon_redemptions" };',
+      ),
+    ).toBe(true);
+    // A module that calls `.from(` without importing a client still counts.
+    expect(
+      aliasedInDbModule("coupons", 'db.from("x");\nconst T = "coupons";'),
+    ).toBe(true);
+  });
+
+  test("a name that is not a plain string in `from(` is told from a table written out", () => {
+    const client = 'import { getAdminClient } from "@/lib/insforge-admin";\n';
+    const count = (code: string) => nonLiteralFroms(client + code);
+    expect(count("db.from(table).delete();")).toBe(1);
+    expect(count("db.from(TABLES[kind]).select();")).toBe(1);
+    expect(count("db.from<Row>(name).select();")).toBe(1);
+    expect(count("db.from <Row> ( name )")).toBe(1);
+    expect(count("db.from(`coupon${x}`).delete();")).toBe(1);
+    expect(count("db\n  .from(\n    name,\n  )")).toBe(1);
+    expect(count("const t = (n: string) => db.from(n);")).toBe(1);
+    // Written out: any quote, with or without a type argument.
+    expect(count('db.from("coupons").select("id")')).toBe(0);
+    expect(count("db.from('coupons').select('id')")).toBe(0);
+    expect(count('db.from<Row>("coupons").select()')).toBe(0);
+    expect(count("db.from(`coupons`).select()")).toBe(0);
+    // What is not a table.
+    expect(count("Array.from(items)")).toBe(0);
+    expect(count("Buffer.from(text, 'utf8')")).toBe(0);
+    expect(count("gsap.from(el, { opacity: 0 })")).toBe(0);
+    // Without a client in the module, or a table queried by name, there is
+    // nothing to guard.
+    expect(nonLiteralFroms("const t = x.from(n);")).toBe(0);
+    // A client handed to the module (`call.db`) is told by the query it writes.
+    const handed =
+      'call.db.from("coupons").select("id");\nconst t = (n: string) => call.db.from(n);';
+    expect(nonLiteralFroms(handed)).toBe(1);
+    expect(nonLiteralFroms('call.db\n  .from("coupons")\n  .update({})')).toBe(
+      0,
+    );
+  });
+
+  test("the client made in a module that is not the door is told: insforge-admin, getAdminClient, the SDK", () => {
+    expect(holdsClient('import { x } from "@/lib/insforge-admin";')).toBe(true);
+    expect(holdsClient("const db = getAdminClient().database;")).toBe(true);
+    expect(holdsClient('import { createClient } from "@insforge/sdk";')).toBe(
+      true,
+    );
+    expect(holdsClient('import { x } from "@/lib/insforge";')).toBe(true);
+    expect(holdsClient('import { x } from "@/lib/coupons/rules";')).toBe(false);
+    // The words the check looks for, in a comment, would fail save.ts: which
+    // is why its comments do not say them.
+    expect(/insforge-admin|getAdminClient/.test("// the admin client")).toBe(
+      false,
+    );
+  });
+
+  test("JavaScript files are read as well as TypeScript, tests and declarations aside", () => {
+    for (const name of ["a.ts", "a.tsx", "a.js", "a.jsx", "a.mjs", "a.cjs"]) {
+      expect({ name, source: isSource(name) }).toEqual({ name, source: true });
+    }
+    for (const name of [
+      "a.test.ts",
+      "a.test.mjs",
+      "a.test.js",
+      "a.d.ts",
+      "a.d.mts",
+      ".scratch.mjs",
+      "a.json",
+      "a.css",
+    ]) {
+      expect({ name, source: isSource(name) }).toEqual({ name, source: false });
+    }
+    expect(all).toContain("eslint.config.mjs");
+  });
+
+  test("a write is told from a read, a delete from both, and a name in a variable from a call", () => {
+    expect(notARead("coupons").test('db.from("coupons").insert({})')).toBe(
+      true,
+    );
+    expect(
+      notARead("coupons").test('db\n  .from("coupons")\n  .update({})'),
+    ).toBe(true);
+    expect(notARead("coupons").test('const q = db.from("coupons");')).toBe(
+      true,
+    );
+    expect(notARead("coupons").test('db.from("coupons").select("id")')).toBe(
+      false,
+    );
+    expect(
+      notARead("coupons").test('db\n  .from("coupons")\n  .select("id")'),
+    ).toBe(false);
+    // A table whose name only starts the same is not the table.
+    expect(
+      notARead("coupons").test('db.from("coupons_archive").insert({})'),
+    ).toBe(false);
+    expect(
+      notARead("coupon_redemptions").test(
+        'db.from("coupon_redemptions").delete()',
+      ),
+    ).toBe(true);
+
+    expect(
+      deletes("coupons").test('db.from("coupons").delete().eq("id", 1)'),
+    ).toBe(true);
+    expect(deletes("coupons").test('db\n  .from("coupons")\n  .delete()')).toBe(
+      true,
+    );
+    expect(deletes("coupons").test('db.from("coupons").select("id")')).toBe(
+      false,
+    );
+
+    expect(aliased("coupons").test('const T = "coupons";')).toBe(true);
+    expect(aliased("coupons").test("{ table: 'coupons' }")).toBe(true);
+    expect(aliased("coupons").test('db.from("coupons").select("id")')).toBe(
+      false,
+    );
+    expect(aliased("coupons").test('table === "coupons"')).toBe(false);
+
+    expect(touches("coupons").test('db.from("coupons").select("id")')).toBe(
+      true,
+    );
+    expect(touches("coupons").test('db.from("campaigns").select("id")')).toBe(
+      false,
+    );
+  });
+
+  test("a call of reserve_coupon is told from a mention of it", () => {
+    expect(
+      callsRpc("reserve_coupon").test(
+        'await db.rpc(\n  "reserve_coupon",\n  { p_coupon_id: 1 },\n)',
+      ),
+    ).toBe(true);
+    expect(
+      callsRpc("reserve_coupon").test('db.rpc<string>("reserve_coupon", {})'),
+    ).toBe(true);
+    expect(
+      callsRpc("reserve_coupon").test("// `reserve_coupon` takes the lock"),
+    ).toBe(false);
+    expect(
+      callsRpc("reserve_coupon").test('db.rpc("upsert_contact", {})'),
+    ).toBe(false);
+    expect(RPC_CALL.test("db.rpc (FN)")).toBe(true);
+    expect(RPC_ALIAS.test("const { rpc } = db")).toBe(true);
+    expect(RPC_ALIAS.test('db["rpc"]("x")')).toBe(true);
+    expect(RPC_ALIAS.test("const f = db.rpc;")).toBe(true);
+    expect(RPC_ALIAS.test('db.rpc("x")')).toBe(false);
+  });
+
+  test("the walk follows a client module's imports and stops at a server one", () => {
+    // The settings modal is a client module that calls a Server Action: it is
+    // on the browser's side, and the action's own imports (which write the
+    // session types with the service key) are not.
+    expect(
+      browser.has("app/components/dashboard/settings/tier-modal.tsx"),
+    ).toBe(true);
+    expect(directive(read("app/actions/session-types.ts"), "server")).toBe(
+      true,
+    );
+    expect(browser.has("app/actions/session-types.ts")).toBe(false);
+    expect(browser.has("app/lib/session-types/save.ts")).toBe(false);
+  });
+});

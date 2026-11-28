@@ -153,6 +153,36 @@ describe("parseEligibility: what it refuses", () => {
     expect(bad({ lastBooking: { op: "gt", days: 1.5 } })).toBeNull();
   });
 
+  test("the services of conditions have the shape of a service id, and a coupon names few of them", () => {
+    const withServices = (services: unknown) =>
+      parseEligibility({
+        kind: "conditions",
+        conditions: { ...neutral(), services },
+      });
+    expect(
+      withServices(["manual-therapies", "facial-therapies"]),
+    ).not.toBeNull();
+    expect(withServices(["a", "b_c", "D-9"])).not.toBeNull();
+    // The characters an `in(...)` filter reads as syntax, and what is no id.
+    for (const bad of [
+      ["a,b"],
+      ["a)"],
+      ['a"b'],
+      ["a b"],
+      [""],
+      ["-start-with-a-dash"],
+      ["a".repeat(65)],
+      [1],
+      Array.from({ length: 21 }, (_, i) => `service-${i}`),
+    ]) {
+      expect(withServices(bad)).toBeNull();
+    }
+    expect(withServices(["a".repeat(64)])).not.toBeNull();
+    expect(
+      withServices(Array.from({ length: 20 }, (_, i) => `service-${i}`)),
+    ).not.toBeNull();
+  });
+
   test("an unknown key inside lastBooking is refused too, not silently dropped", () => {
     expect(
       parseEligibility({
