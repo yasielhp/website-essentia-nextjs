@@ -8,14 +8,42 @@ import {
   spyOn,
   test,
 } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { CLAIM_COOKIE, claimFor } from "@/lib/bookings/draft-claim";
+import type { FakeDbClient, Step } from "@/lib/campaigns/fake-db";
+import {
+  fakeAdminDb,
+  type Answer,
+  type Kind,
+  type Row,
+  type Tables,
+} from "@/lib/coupons/fake-coupon-admin-db";
+import {
+  reserveCouponStub,
+  type ReserveCouponAnswer,
+  type ReserveCouponArgs,
+} from "@/lib/coupons/fake-reserve-coupon";
 
 /**
  * The real checkout route, with the database replaced and the real Redsys
  * provider on the public test key. Since 2026-11-24 a booking made on the
  * website is paid in full: whatever a page still open on the old form asks for,
  * the bank is sent the whole price and the booking is written as `full`.
+ *
+ * Two databases stand in, because the coupons migration is NOT applied to the
+ * live one and the checkout must work on both sides of it:
+ *  - the first half of this file runs on a database WITHOUT `bookings.coupon_id`
+ *    (it answers `42703`, exactly as the live one does today: a plain object,
+ *    read on 2026-11-28), which is how the code behaves if it is deployed
+ *    before the migration is applied. Those tests are the ones that existed
+ *    before coupons and they are unchanged: nothing about them moves;
+ *  - the second half runs on a stateful one WITH the column, the coupons, their
+ *    uses and a stand-in for `reserve_coupon` (the SQL of the committed
+ *    migration), with the real judge.
+ * What neither can show is what only the real database does after the
+ * migration is applied (see the final report of the task).
  */
 
 // The claim cookie is signed with a server secret; the tests have no keys.
@@ -68,14 +96,37 @@ let inserts: Record<string, unknown>[] = [];
 /** When set, the `app_settings` read is refused by the database. */
 let settingsRefused = false;
 
+/** Every chain the first database was asked, to see what each query names. */
+let legacyChains: { table: string; steps: unknown[][] }[] = [];
+
+/** What the live database answers today to a select of `bookings.coupon_id`. */
+const NO_COLUMN = {
+  code: "42703",
+  details: null,
+  hint: null,
+  message: "column bookings.coupon_id does not exist",
+};
+
 /** A query chain that answers `result` however it is built, and records an UPDATE. */
 function chain(table: string): unknown {
   let patch: Record<string, unknown> | null = null;
   let id: unknown = null;
+  const steps: unknown[][] = [];
+  legacyChains.push({ table, steps });
   const result = () => {
     if (patch) {
       if (table === "bookings") bookingUpdates.push(patch);
       return { data: writeRefused ? [] : [{ id: ID }], error: null };
+    }
+    // The database has no coupons yet: the one read that names the column
+    // fails the way the live database fails it.
+    if (
+      table === "bookings" &&
+      steps.some(
+        (step) => step[0] === "select" && String(step[1]).includes("coupon_id"),
+      )
+    ) {
+      return { data: null, error: NO_COLUMN };
     }
     if (table === "bookings") return { data: booking, error: null };
     if (table === "service_tiers") {
@@ -97,32 +148,41 @@ function chain(table: string): unknown {
       }
       if (prop === "update") {
         return (p: Record<string, unknown>) => {
+          steps.push(["update", p]);
           patch = p;
           return proxy;
         };
       }
       if (prop === "eq") {
         return (column: string, value: unknown) => {
+          steps.push(["eq", column, value]);
           if (column === "id") id = value;
           return proxy;
         };
       }
       if (prop === "insert") {
         return (rows: Record<string, unknown>[]) => {
+          steps.push(["insert", rows]);
           if (table === "booking_events") inserts.push(...rows);
           return proxy;
         };
       }
-      return () => proxy;
+      return (...args: unknown[]) => {
+        steps.push([String(prop), ...args]);
+        return proxy;
+      };
     },
     apply: () => proxy,
   });
   return proxy;
 }
 
+/** The second database, while a test of the coupons runs; null otherwise. */
+let withCouponsDb: FakeDbClient | null = null;
+
 const fakeAdmin = {
   getAdminClient: () => ({
-    database: { from: (table: string) => chain(table) },
+    database: withCouponsDb ?? { from: (table: string) => chain(table) },
   }),
 };
 
@@ -160,6 +220,8 @@ beforeEach(() => {
   writeRefused = false;
   inserts = [];
   tiersAsked = [];
+  legacyChains = [];
+  withCouponsDb = null;
 });
 
 /** This browser's claim on the booking, as the public form's server action set it. */
@@ -182,6 +244,7 @@ async function checkout(
     Ds_MerchantParameters?: string;
     orderId?: string;
     code?: string;
+    reason?: string;
   };
   const sent = json.Ds_MerchantParameters
     ? (JSON.parse(
@@ -193,6 +256,7 @@ async function checkout(
     sent,
     orderId: json.orderId ?? null,
     code: json.code ?? null,
+    reason: json.reason ?? null,
   };
 }
 
@@ -355,5 +419,644 @@ describe("the price is the booking's, and the checkout is the form's own", () =>
   test("an id that is not one is refused before anything is read", async () => {
     const { status } = await checkout({ bookingId: "b-1" });
     expect(status).toBe(400);
+  });
+});
+
+describe("deployed before the migration: the checkout is exactly what it was", () => {
+  test("no query after the one that finds the column missing names it, and a paid-in-between booking is still `already_paid`", async () => {
+    writeRefused = true;
+    const { status, code } = await checkout({});
+    expect(status).toBe(409);
+    expect(code).toBe("already_paid");
+    expect(inserts).toEqual([]);
+    const naming = legacyChains.filter((q) =>
+      JSON.stringify(q.steps).includes("coupon_id"),
+    );
+    // Only the read that asked for the column, and it was the first about
+    // the booking's coupon: no filter, no update, no delete, no function.
+    expect(naming).toHaveLength(1);
+    expect(naming[0]!.steps.map((step) => step[0])).toEqual([
+      "select",
+      "eq",
+      "maybeSingle",
+    ]);
+    expect(legacyChains.filter((q) => q.table.startsWith("coupon"))).toEqual(
+      [],
+    );
+  });
+
+  test("an order is opened at the whole price, with no condition on a column that is not there", async () => {
+    const { status, sent } = await checkout({});
+    expect(status).toBe(200);
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    const writes = legacyChains.filter((q) =>
+      q.steps.some((step) => step[0] === "update"),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.steps.map((step) => step.slice(0, 2))).toEqual([
+      ["update", expect.any(Object)],
+      ["eq", "id"],
+      ["eq", "status"],
+      ["in", "payment_status"],
+      ["select", "id"],
+    ]);
+    // The history is the one it always was.
+    expect(inserts).toHaveLength(1);
+    expect(Object.keys(inserts[0]!.payload as object).sort()).toEqual([
+      "amountEur",
+      "orderId",
+    ]);
+    expect(String(inserts[0]!.summary)).not.toContain("cupón");
+  });
+
+  test("a coupon read that fails for any other reason opens no payment", async () => {
+    // Not a missing column: the database is there and could not answer.
+    const failing = fakeAdminDb(couponTables(), {
+      answer: (table, kind, chain) =>
+        table === "bookings" &&
+        kind === "select" &&
+        String(chain.find((s) => s.name === "select")?.args[0]).includes(
+          "coupon_id",
+        )
+          ? {
+              data: null,
+              error: {
+                code: "57014",
+                message: "canceling statement due to statement timeout",
+              },
+            }
+          : undefined,
+    });
+    withCouponsDb = failing.db;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const { status, code } = await checkout({});
+    quiet.mockRestore();
+    expect(status).toBe(503);
+    expect(code).toBe("try_again");
+    expect(failing.tables.booking_events).toEqual([]);
+    expect(failing.tables.bookings![0]).toEqual(couponBooking());
+  });
+});
+
+const COUPON_A = "c0000000-0000-4000-8000-00000000000a";
+const COUPON_B = "c0000000-0000-4000-8000-00000000000b";
+const ORDER_BEFORE = "790098209516";
+
+const couponA = (extra: Row = {}): Row => ({
+  id: COUPON_A,
+  code: "WELCOME10",
+  name: "Internal: never public",
+  discount_type: "percent",
+  discount_value: 10,
+  service_ids: [],
+  tier_ids: [],
+  starts_at: null,
+  ends_at: null,
+  max_redemptions: null,
+  max_per_client: 1,
+  eligibility: { kind: "everyone" },
+  active: true,
+  ...extra,
+});
+
+/** The booking as the form leaves it, carrying a coupon and an earlier order. */
+const couponBooking = (extra: Row = {}): Row => ({
+  id: ID,
+  service_id: "manual-therapies",
+  tier_id: "t-1",
+  status: "pending",
+  payment_status: "pending",
+  amount_paid_eur: 0,
+  email: "ana@x.com",
+  coupon_id: COUPON_A,
+  // An order opened earlier, priced with the coupon, maybe still open at the
+  // bank: the price is the discounted one.
+  price_eur: 117,
+  stripe_session_id: ORDER_BEFORE,
+  payment_mode: "full",
+  ...extra,
+});
+
+const use = (extra: Row = {}): Row => ({
+  id: `use-${ID}`,
+  coupon_id: COUPON_A,
+  booking_id: ID,
+  email: "ana@x.com",
+  contact_id: null,
+  code: "WELCOME10",
+  list_cents: 13000,
+  discount_cents: 1300,
+  final_cents: 11700,
+  ...extra,
+});
+
+function couponTables(extra: Partial<Tables> = {}): Tables {
+  return {
+    bookings: [couponBooking()],
+    service_tiers: [
+      {
+        id: "t-1",
+        service_id: "manual-therapies",
+        price_eur: 130,
+        price_center_eur: 140,
+      },
+    ],
+    coupons: [couponA()],
+    coupon_redemptions: [],
+    campaign_segments: [],
+    app_settings: [
+      {
+        key: "payments",
+        value: { depositPercent: 50, fullPaymentDiscountPercent: 0 },
+      },
+    ],
+    booking_events: [],
+    ...extra,
+  };
+}
+
+type CouponWorld = {
+  tables?: Partial<Tables>;
+  answer?: (
+    table: string,
+    kind: Kind,
+    chain: Step[],
+  ) => Answer | undefined | Promise<Answer | undefined>;
+  reserve?: (args: ReserveCouponArgs) => ReserveCouponAnswer;
+};
+
+/** The database WITH the column, the coupons and the function, for this test. */
+function world(options: CouponWorld = {}) {
+  const tables = couponTables(options.tables);
+  const fake = fakeAdminDb(tables, { answer: options.answer });
+  const reserve = options.reserve ?? reserveCouponStub(tables);
+  const reserved: ReserveCouponArgs[] = [];
+  const db = {
+    from: fake.db.from,
+    rpc: async (name: string, args: ReserveCouponArgs) => {
+      expect(name).toBe("reserve_coupon");
+      reserved.push(args);
+      return reserve(args);
+    },
+  } as unknown as FakeDbClient;
+  withCouponsDb = db;
+  return { tables: fake.tables, log: fake.log, reserved };
+}
+
+const row = (w: ReturnType<typeof world>) => w.tables.bookings![0]!;
+const writesOf = (w: ReturnType<typeof world>) =>
+  w.log.filter(
+    (q) => q.table === "bookings" && q.chain.some((s) => s.name === "update"),
+  );
+const noText = (value: unknown) => String(value).replace(/ /g, " ");
+
+describe("a booking with a coupon (the database has the column)", () => {
+  test("the coupon price is charged, written as the booking's price, reserved with the judge's numbers, and recorded", async () => {
+    const w = world();
+    const { status, sent, orderId } = await checkout({});
+    expect(status).toBe(200);
+    // 10 % of 130 €: 11 700 cents to the bank, and the same figure as the
+    // booking's price (what the Redsys notification will judge against).
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+    expect(row(w)).toMatchObject({
+      price_eur: 117,
+      payment_mode: "full",
+      stripe_session_id: orderId,
+      coupon_id: COUPON_A,
+    });
+    // The function was asked once, with the numbers the judge made.
+    expect(w.reserved).toEqual([
+      {
+        p_coupon_id: COUPON_A,
+        p_booking_id: ID,
+        p_email: "ana@x.com",
+        p_list_cents: 13000,
+        p_discount_cents: 1300,
+        p_final_cents: 11700,
+      },
+    ]);
+    expect(w.tables.coupon_redemptions).toEqual([
+      expect.objectContaining({
+        booking_id: ID,
+        coupon_id: COUPON_A,
+        list_cents: 13000,
+        discount_cents: 1300,
+        final_cents: 11700,
+      }),
+    ]);
+    // The one write is conditioned on the coupon it priced with.
+    const [write] = writesOf(w);
+    expect(writesOf(w)).toHaveLength(1);
+    expect(write!.chain.map((s) => [s.name, ...s.args.slice(0, 2)])).toEqual([
+      ["update", expect.any(Object)],
+      ["eq", "id", ID],
+      ["eq", "status", "pending"],
+      ["in", "payment_status", ["pending", "failed"]],
+      ["eq", "coupon_id", COUPON_A],
+      ["select", "id"],
+    ]);
+    // The history: the line and the numbers, and none of the coupon's rules.
+    expect(w.tables.booking_events).toHaveLength(1);
+    const event = w.tables.booking_events![0]!;
+    expect(event).toMatchObject({
+      booking_id: ID,
+      channel: "payment",
+      event: "checkout",
+      provider_id: orderId,
+    });
+    expect(noText(event.summary)).toBe(
+      `Pago iniciado · 117,00 € · pedido ${orderId} · cupón WELCOME10 −13,00 €`,
+    );
+    expect(event.payload).toEqual({
+      orderId,
+      amountEur: 117,
+      couponId: COUPON_A,
+      couponCode: "WELCOME10",
+      listCents: 13000,
+      discountCents: 1300,
+    });
+    expect(JSON.stringify(event)).not.toMatch(
+      /Internal|eligibility|max_redemptions|"name"/,
+    );
+  });
+
+  test("a code or a coupon id in the request is never read: the booking's own coupon is the one", async () => {
+    const w = world();
+    const { sent } = await checkout({
+      couponCode: "SOMETHING-ELSE",
+      couponId: COUPON_B,
+      coupon: { code: "X" },
+      priceEur: 1,
+      amountEur: 1,
+    });
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("11700");
+    expect(w.reserved[0]!.p_coupon_id).toBe(COUPON_A);
+
+    // A booking that carries none gets none, whatever the body says.
+    const bare = world({
+      tables: { bookings: [couponBooking({ coupon_id: null })] },
+    });
+    const plain = await checkout({
+      couponCode: "WELCOME10",
+      couponId: COUPON_A,
+    });
+    expect(plain.sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    expect(bare.reserved).toEqual([]);
+  });
+
+  test("a retry for the same booking replaces its use (a retry is not blocked by its own), and opens a new order", async () => {
+    const w = world({
+      tables: {
+        coupons: [couponA({ max_redemptions: 1 })],
+        coupon_redemptions: [use({ discount_cents: 900, final_cents: 12100 })],
+      },
+    });
+    const { status, orderId } = await checkout({});
+    expect(status).toBe(200);
+    expect(orderId).not.toBe(ORDER_BEFORE);
+    expect(w.tables.coupon_redemptions).toHaveLength(1);
+    expect(w.tables.coupon_redemptions![0]).toMatchObject({
+      discount_cents: 1300,
+      final_cents: 11700,
+    });
+  });
+
+  test("no coupon: the whole price, conditioned on still carrying none, and a stale use is freed AFTER the price is rewritten", async () => {
+    const w = world({
+      tables: {
+        bookings: [couponBooking({ coupon_id: null, price_eur: 117 })],
+        coupon_redemptions: [use()],
+      },
+    });
+    const { status, sent, orderId } = await checkout({});
+    expect(status).toBe(200);
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    expect(row(w)).toMatchObject({
+      price_eur: 130,
+      stripe_session_id: orderId,
+      coupon_id: null,
+    });
+    expect(w.reserved).toEqual([]);
+    const [write] = writesOf(w);
+    expect(
+      write!.chain
+        .filter((s) => s.name === "is")
+        .map((s) => [s.name, ...s.args]),
+    ).toEqual([["is", "coupon_id", null]]);
+    // The stale use is gone, and it went AFTER the write that put the
+    // coupon-free price on the booking, never before.
+    expect(w.tables.coupon_redemptions).toEqual([]);
+    const order = w.log.map((q) =>
+      q.chain.some((s) => s.name === "delete")
+        ? `delete:${q.table}`
+        : q.chain.some((s) => s.name === "update")
+          ? `update:${q.table}`
+          : null,
+    );
+    expect(order.indexOf("update:bookings")).toBeGreaterThan(-1);
+    expect(order.indexOf("delete:coupon_redemptions")).toBeGreaterThan(
+      order.indexOf("update:bookings"),
+    );
+    // The history is the plain one.
+    const event = w.tables.booking_events![0]!;
+    expect(Object.keys(event.payload as object).sort()).toEqual([
+      "amountEur",
+      "orderId",
+    ]);
+    expect(String(event.summary)).not.toContain("cupón");
+  });
+
+  test("the online discount beats the coupon: the online price is charged, the coupon is taken off, the use is freed after the write", async () => {
+    const w = world({
+      tables: {
+        app_settings: [
+          {
+            key: "payments",
+            value: { depositPercent: 50, fullPaymentDiscountPercent: 30 },
+          },
+        ],
+        coupon_redemptions: [use()],
+      },
+    });
+    const { status, sent } = await checkout({});
+    expect(status).toBe(200);
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("9100");
+    expect(row(w)).toMatchObject({ price_eur: 91, coupon_id: null });
+    expect(w.reserved).toEqual([]);
+    expect(w.tables.coupon_redemptions).toEqual([]);
+    expect(String(w.tables.booking_events![0]!.summary)).not.toContain("cupón");
+  });
+
+  test("the use is never freed when the write that rewrites the price did not happen", async () => {
+    // Paid in the instant between the read and the write.
+    const w = world({
+      tables: {
+        bookings: [couponBooking({ coupon_id: null })],
+        coupon_redemptions: [use()],
+      },
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update") {
+          Object.assign(w.tables.bookings![0]!, {
+            payment_status: "paid",
+            amount_paid_eur: 117,
+          });
+        }
+        return undefined;
+      },
+    });
+    const { status, code } = await checkout({});
+    expect(status).toBe(409);
+    expect(code).toBe("already_paid");
+    expect(w.tables.coupon_redemptions).toEqual([use()]);
+    expect(w.tables.booking_events).toEqual([]);
+  });
+});
+
+describe("a coupon that stopped working opens no payment", () => {
+  const untouchedOrder = (w: ReturnType<typeof world>) => {
+    // The order open at the bank is not touched: not its number, not the
+    // price it was opened at, not the use that its price depends on.
+    expect(row(w)).toMatchObject({
+      stripe_session_id: ORDER_BEFORE,
+      price_eur: 117,
+      status: "pending",
+      payment_status: "pending",
+    });
+    expect(w.tables.booking_events).toEqual([]);
+  };
+
+  test.each([
+    ["exhausted", "invalid"],
+    ["inactive", "invalid"],
+    ["expired", "invalid"],
+    ["not_started", "invalid"],
+    ["not_found", "invalid"],
+    ["client_limit", "not_for_booking"],
+    ["something new", "could_not_check"],
+  ])(
+    "the function says %s: 409 coupon_unavailable (%s), detached",
+    async (word, reason) => {
+      const w = world({
+        tables: { coupon_redemptions: [use()] },
+        reserve: () => ({ data: word, error: null }),
+      });
+      const res = await checkout({});
+      expect(res.status).toBe(409);
+      expect(res.code).toBe("coupon_unavailable");
+      expect(res.reason).toBe(reason);
+      expect(res.sent).toBeNull();
+      expect(w.reserved).toHaveLength(1);
+      expect(row(w).coupon_id).toBeNull();
+      // Never freed while an order may be open at its discounted price.
+      expect(w.tables.coupon_redemptions).toEqual([use()]);
+      untouchedOrder(w);
+    },
+  );
+
+  test("she presses Pay again: the coupon is off the booking, so the order opens at the whole price, and only then is the use freed", async () => {
+    const w = world({
+      tables: { coupon_redemptions: [use()] },
+      reserve: () => ({ data: "exhausted", error: null }),
+    });
+    expect((await checkout({})).status).toBe(409);
+    const again = await checkout({});
+    expect(again.status).toBe(200);
+    expect(again.sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    expect(row(w)).toMatchObject({
+      coupon_id: null,
+      price_eur: 130,
+      stripe_session_id: again.orderId,
+    });
+    expect(w.tables.coupon_redemptions).toEqual([]);
+    expect(w.reserved).toHaveLength(1);
+  });
+
+  test("the answer is exactly the code, the public reason and a text, nothing of the coupon", async () => {
+    world({ reserve: () => ({ data: "client_limit", error: null }) });
+    const res = await POST(
+      new NextRequest("https://app.example.test/api/checkout/booking-session", {
+        method: "POST",
+        headers: claimed(),
+        body: JSON.stringify({ bookingId: ID }),
+      }),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: "Coupon is no longer available",
+      code: "coupon_unavailable",
+      reason: "not_for_booking",
+    });
+  });
+
+  test("the judge refuses it (switched off, over, for another treatment): no function call, no order, the coupon off the booking", async () => {
+    for (const [extra, reason] of [
+      [{ active: false }, "invalid"],
+      [{ ends_at: "2020-01-01T00:00:00Z" }, "invalid"],
+      [{ tier_ids: [COUPON_B] }, "not_for_treatment"],
+    ] as const) {
+      const w = world({
+        tables: { coupons: [couponA(extra)], coupon_redemptions: [use()] },
+      });
+      const res = await POST(
+        new NextRequest(
+          "https://app.example.test/api/checkout/booking-session",
+          {
+            method: "POST",
+            headers: claimed(),
+            body: JSON.stringify({ bookingId: ID }),
+          },
+        ),
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        code: "coupon_unavailable",
+        reason,
+      });
+      expect(w.reserved).toEqual([]);
+      expect(row(w).coupon_id).toBeNull();
+      expect(w.tables.coupon_redemptions).toEqual([use()]);
+      untouchedOrder(w);
+    }
+  });
+
+  test("the function refusing the booking itself is `not_open`; any other failure is `try_again`; nothing else changes", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const w1 = world({
+      reserve: () => ({
+        data: null,
+        error: { code: "23514", message: "booking is not open for a coupon" },
+      }),
+    });
+    expect(await checkout({})).toMatchObject({ status: 409, code: "not_open" });
+    expect(row(w1)).toEqual(couponBooking());
+    expect(w1.tables.booking_events).toEqual([]);
+
+    for (const error of [
+      { code: "PGRST202", message: "no such function" },
+      { code: "57014", message: "timeout" },
+      { message: "fetch failed" },
+    ]) {
+      const w = world({ reserve: () => ({ data: null, error }) });
+      expect(await checkout({})).toMatchObject({
+        status: 503,
+        code: "try_again",
+      });
+      expect(row(w)).toEqual(couponBooking());
+      expect(w.tables.booking_events).toEqual([]);
+    }
+    quiet.mockRestore();
+  });
+});
+
+describe("the booking changed under the call", () => {
+  test("another tab swaps or removes the coupon between the reserve and the write: `changed`, no order, no history", async () => {
+    for (const next of [COUPON_B, null]) {
+      const w = world({
+        answer: (table, kind) => {
+          if (table === "bookings" && kind === "update") {
+            w.tables.bookings![0]!.coupon_id = next;
+          }
+          return undefined;
+        },
+      });
+      const { status, code, sent } = await checkout({});
+      expect({ status, code, sent }).toEqual({
+        status: 409,
+        code: "changed",
+        sent: null,
+      });
+      // The price written is never one for a coupon the booking no longer
+      // holds: the order and the price are as they were.
+      expect(row(w)).toMatchObject({
+        stripe_session_id: ORDER_BEFORE,
+        price_eur: 117,
+        coupon_id: next,
+      });
+      expect(w.tables.booking_events).toEqual([]);
+      // The use this call reserved stays: the next opening replaces it or
+      // deletes it, and cancelling the booking frees it.
+      expect(w.reserved).toHaveLength(1);
+      expect(w.tables.coupon_redemptions).toHaveLength(1);
+    }
+  });
+
+  test("a coupon applied in another tab to a booking that had none: the price made without it is not written", async () => {
+    const w = world({
+      tables: { bookings: [couponBooking({ coupon_id: null })] },
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update") {
+          w.tables.bookings![0]!.coupon_id = COUPON_A;
+        }
+        return undefined;
+      },
+    });
+    const { status, code } = await checkout({});
+    expect({ status, code }).toEqual({ status: 409, code: "changed" });
+    expect(row(w)).toMatchObject({
+      price_eur: 117,
+      stripe_session_id: ORDER_BEFORE,
+    });
+    expect(w.tables.booking_events).toEqual([]);
+  });
+
+  test("paid in that instant: `already_paid`, the order and the price are the payment's", async () => {
+    const w = world({
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update") {
+          Object.assign(w.tables.bookings![0]!, {
+            payment_status: "paid",
+            amount_paid_eur: 117,
+          });
+        }
+        return undefined;
+      },
+    });
+    const { status, code } = await checkout({});
+    expect({ status, code }).toEqual({ status: 409, code: "already_paid" });
+    expect(row(w)).toMatchObject({ stripe_session_id: ORDER_BEFORE });
+    expect(w.tables.booking_events).toEqual([]);
+  });
+
+  test("a write the database refuses is `try_again`, never 'already paid'", async () => {
+    world({
+      answer: (table, kind) =>
+        table === "bookings" && kind === "update"
+          ? { data: null, error: { code: "57014", message: "timeout" } }
+          : undefined,
+    });
+    const { status, code } = await checkout({});
+    expect({ status, code }).toEqual({ status: 503, code: "try_again" });
+  });
+});
+
+describe("the route is thin, and the coupon is the booking's", () => {
+  const source = readFileSync(join(import.meta.dir, "route.ts"), "utf8");
+  const code = source
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+    .join("\n");
+
+  test("the route never names the column or the use table: that is the coupon module's", () => {
+    expect(code).not.toMatch(/coupon_id|coupon_redemptions|reserve_coupon/);
+  });
+
+  test("the claim is checked before the coupon is looked at, and the body carries no coupon", () => {
+    const claim = code.indexOf("holdsClaim(");
+    const resolver = code.indexOf("resolveCheckoutCoupon(");
+    expect(claim).toBeGreaterThan(-1);
+    expect(resolver).toBeGreaterThan(claim);
+    const body = /type CheckoutBody = \{[\s\S]*?\n\};/.exec(code)![0];
+    expect(body).not.toMatch(/coupon/i);
+  });
+
+  test("the price written and the amount charged come from the plan or the ordinary charge, in that order", () => {
+    expect(code).toContain("coupon.chargeCents");
+    expect(code).toContain("guardCoupon(");
+    expect(code.indexOf("guardCoupon(")).toBeLessThan(
+      code.indexOf("releaseStaleUse("),
+    );
+    expect(code.indexOf("releaseStaleUse(")).toBeLessThan(
+      code.indexOf("recordBookingEvent("),
+    );
   });
 });

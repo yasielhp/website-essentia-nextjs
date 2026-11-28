@@ -14,21 +14,28 @@ import { dirname, join, normalize, relative } from "node:path";
  *    that was used is history (a redemption points at it) and every other one
  *    is switched off, so there is no delete to guard and no action named like
  *    one.
- *  - `coupon_redemptions` is written by NOBODY yet, and when the checkout
- *    task adds its writers it adds itself here. Its writers belong to the
- *    CHECKOUT alone: the function `reserve_coupon` writes a use (and replaces
- *    the row of a booking it reserves again, which is how a swap is settled),
- *    and the checkout deletes a booking's row when it opens an order for a
- *    booking that carries no coupon. `setBookingCoupon` (apply, swap, remove on
- *    a booking waiting for its payment) writes `bookings.coupon_id` and NEVER
- *    this table, because a use freed while an order may be open at the bank
- *    lets a discounted payment land with no use counted against the coupon (an
- *    order already open was priced with it, and the Redsys notification judges
- *    a payment only against the booking's price), and, repeated, gets round
- *    `max_per_client`. `booking-coupon.ts` therefore has no delete at all, and
- *    the test below fails if it ever names the table in a query.
- *  - `reserve_coupon` is called by NOBODY yet, and when the checkout task adds
- *    it, it adds itself here.
+ *  - `coupon_redemptions` is written ONLY by `app/lib/coupons/checkout-coupon.ts`,
+ *    the CHECKOUT's coupon module, and only in two ways. The function
+ *    `reserve_coupon` writes a use (and replaces the row of a booking it
+ *    reserves again, which is how a swap is settled): that module is its only
+ *    caller (`RESERVE_CALLERS`), and NOTHING in the application inserts,
+ *    updates or upserts the table itself. And the module deletes a booking's
+ *    row (`.delete().eq("booking_id", ...)`, once, never a coupon's or all of
+ *    them) after the checkout's conditional write has put a price WITHOUT the
+ *    discount on a booking that carries no coupon. `setBookingCoupon` (apply,
+ *    swap, remove on a booking waiting for its payment) writes
+ *    `bookings.coupon_id` and NEVER this table, because a use freed while an
+ *    order may be open at the bank lets a discounted payment land with no use
+ *    counted against the coupon (an order already open was priced with it, and
+ *    the Redsys notification judges a payment only against the booking's
+ *    price), and, repeated, gets round `max_per_client`. The checkout obeys the
+ *    same rule: a refusal (a coupon that stopped working) detaches the coupon
+ *    and deletes nothing, because it opens no order and the price still holds
+ *    the discount. `booking-coupon.ts` therefore has no delete at all, and the
+ *    test below fails if it ever names the table in a query.
+ *  - `reserve_coupon` is called ONLY by that module, with the six arguments the
+ *    judge's numbers give (the other guards pin its body, the amounts that go
+ *    in and the answers it reads).
  *
  * HOW A NEW WRITER GETS ADDED (the checkout task, the promotional window...):
  *
@@ -118,18 +125,19 @@ const CALL = "app/lib/coupons/admin-call.ts";
 const INPUT = "app/lib/coupons/input.ts";
 const DOOR = "app/actions/coupons.ts";
 const BOOKING_COUPON = "app/lib/coupons/booking-coupon.ts";
+const CHECKOUT = "app/lib/coupons/checkout-coupon.ts";
 
 /** Each table and the only modules that may write it. */
 const WRITERS: Record<string, string[]> = {
   coupons: [SAVE],
-  // Nobody yet: the checkout's deletion of a booking's row (when it opens an
-  // order for a booking with no coupon) is added by the task that writes it.
-  // `reserve_coupon` is a function of the database, held to `RESERVE_CALLERS`.
-  coupon_redemptions: [],
+  // The checkout's one delete of a booking's row, after its price was
+  // rewritten without the discount. The uses themselves are written by the
+  // database function `reserve_coupon`, held to `RESERVE_CALLERS`.
+  coupon_redemptions: [CHECKOUT],
 };
 const TABLES = Object.keys(WRITERS);
-/** The modules that call `reserve_coupon`. Nobody yet (see above). */
-const RESERVE_CALLERS: string[] = [];
+/** The modules that call `reserve_coupon`: the checkout's coupon module, and only it. */
+const RESERVE_CALLERS: string[] = [CHECKOUT];
 
 /**
  * The modules that touch a client and call `from(` with something that is not
@@ -312,7 +320,7 @@ describe("what this test reads", () => {
     expect(all).toContain("proxy.ts");
     expect(all).toContain("app/llms.txt/route.ts");
     expect(all).toContain("i18n/request.ts");
-    for (const path of [SAVE, READ, CALL, INPUT, DOOR]) {
+    for (const path of [SAVE, READ, CALL, INPUT, DOOR, CHECKOUT]) {
       expect(all).toContain(path);
     }
     expect(all.some((path) => path.includes(".test."))).toBe(false);
@@ -401,10 +409,12 @@ describe("nothing else writes a coupon", () => {
     }
   });
 
-  test("nobody writes a use yet, and setBookingCoupon in particular never names the table in a query", () => {
+  test("the checkout's coupon module is the only one that deletes a use, nothing inserts, updates or upserts one, and setBookingCoupon never names the table in a query", () => {
     const verbs = (table: string, verb: string) =>
       new RegExp(`from\\(\\s*${named(table)}\\s*\\)\\s*\\.${verb}\\s*\\(`);
-    for (const verb of ["insert", "update", "upsert", "delete"]) {
+    // The rows are written by the database function, never by a query of the
+    // application: not an insert, not an update, not an upsert.
+    for (const verb of ["insert", "update", "upsert"]) {
       expect({
         verb,
         writers: all.filter((path) =>
@@ -412,9 +422,20 @@ describe("nothing else writes a coupon", () => {
         ),
       }).toEqual({ verb, writers: [] });
     }
+    // The one delete there is.
     expect(
       all.filter((path) => deletes("coupon_redemptions").test(read(path))),
-    ).toEqual([]);
+    ).toEqual([CHECKOUT]);
+    const checkout = read(CHECKOUT);
+    // ...by the booking, and nothing else: never a coupon's uses, never an
+    // unfiltered delete (a delete with no filter is refused by PostgREST, but
+    // the shape is pinned here as well).
+    expect(
+      checkout.match(
+        /from\(\s*["'`]coupon_redemptions["'`]\s*\)\s*\.delete\(\)\s*\.eq\(\s*["'`]booking_id["'`],\s*bookingId\s*\)/g,
+      ),
+    ).toHaveLength(1);
+    expect(checkout.match(/\.delete\s*\(/g)).toHaveLength(1);
     // The module of the payment step's coupon changes `bookings.coupon_id`
     // and that is all: no query of the uses at all (the judge reads them for
     // its counts, in another module), and no delete of anything.
@@ -468,7 +489,7 @@ describe("nothing else writes a coupon", () => {
   });
 
   test("the server-only modules never reach the browser", () => {
-    for (const path of [SAVE, READ, CALL, BOOKING_COUPON]) {
+    for (const path of [SAVE, READ, CALL, BOOKING_COUPON, CHECKOUT]) {
       expect(browser.has(path)).toBe(false);
     }
   });
@@ -542,6 +563,34 @@ describe("the functions of the database", () => {
       callsRpc("reserve_coupon").test(read(path)),
     );
     expect(callers).toEqual(RESERVE_CALLERS);
+  });
+
+  test("the checkout's coupon module calls it once, by the service key, with exactly the six arguments the judge's numbers give", () => {
+    const source = read(CHECKOUT);
+    expect(source.match(/\.rpc\s*\(/g)).toHaveLength(1);
+    expect(source).toContain("getAdminClient");
+    expect(source).not.toMatch(/insforge["'](?!-admin)/);
+    expect(directive(source, "client")).toBe(false);
+    expect(BROWSER_CLIENT.test(source)).toBe(false);
+    const call = /\.rpc\(\s*["']reserve_coupon["'],\s*\{([^}]*)\}/.exec(source);
+    expect(call).not.toBeNull();
+    // Each argument from the plan the judge made (cents), the address the
+    // caller normalised, and the booking's own id: nothing from a request.
+    expect(
+      [...call![1]!.matchAll(/(\w+):\s*([\w.]+)/g)].map((m) => [m[1], m[2]]),
+    ).toEqual([
+      ["p_coupon_id", "coupon.couponId"],
+      ["p_booking_id", "bookingId"],
+      ["p_email", "email"],
+      ["p_list_cents", "coupon.listCents"],
+      ["p_discount_cents", "coupon.discountCents"],
+      ["p_final_cents", "coupon.chargeCents"],
+    ]);
+    // The amounts are checked, and the zero payment refused, BEFORE the call.
+    expect(source.indexOf("amountsAddUp(coupon)")).toBeGreaterThan(-1);
+    expect(source.indexOf("amountsAddUp(coupon)")).toBeLessThan(
+      source.indexOf("reserve(db, bookingId, email, coupon)"),
+    );
   });
 
   test("nothing on the browser's side calls a function of the database at all", () => {

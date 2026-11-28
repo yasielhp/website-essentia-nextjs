@@ -678,6 +678,17 @@ describe("nothing else writes a session type", () => {
     "record_campaign_event",
     "register_for_education",
     "register_for_race",
+    // NOT READ IN `pg_proc` YET: `20261128_coupons.sql` is committed but NOT
+    // applied to the live database, so this function does not exist there.
+    // Its body was read from the committed migration FILE (it reads `coupons`,
+    // `bookings` and `coupon_redemptions`, and writes only
+    // `coupon_redemptions`, not any of the three tables this test watches; it
+    // is not SECURITY DEFINER). REPEAT THE REAL READ right after the migration
+    // is applied and before anything calls it in production:
+    //   SELECT proname, prosecdef, prosrc FROM pg_proc WHERE proname = 'reserve_coupon';
+    // and compare `prosrc` with the file. Its one caller is the checkout's
+    // coupon module (`coupons-writes.test.ts` holds it to that list).
+    "reserve_coupon",
     "update_booking_datetime",
     "update_booking_returning_previous",
     "upsert_contact",

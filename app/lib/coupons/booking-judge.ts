@@ -63,14 +63,27 @@ export type BookingCouponAsk = {
 /**
  * What the answer means for the booking:
  *  - `attach`: the coupon is the one that makes the price, so the booking
- *    carries it (`bookings.coupon_id`) and the checkout reserves its use;
+ *    carries it (`bookings.coupon_id`) and the checkout reserves its use.
+ *    It carries the three numbers the judge priced (list = discount + charge,
+ *    in cents, checked by `decide`): the checkout hands them to
+ *    `reserve_coupon` and charges `chargeCents`, so the figure that is
+ *    reserved, written and charged is the one the judge computed and nobody
+ *    prices it a second time. The form's last step and `setBookingCoupon`
+ *    branch on `kind` and ignore them;
  *  - `beaten`: the coupon is valid but the online discount is the lower
  *    price, so the booking carries NO coupon and nothing is spent;
  *  - `refused`: why not, in the public words only (`PublicCouponReason`, never
  *    the team's reason).
  */
 export type CouponDecision =
-  | { kind: "attach"; couponId: string; code: string }
+  | {
+      kind: "attach";
+      couponId: string;
+      code: string;
+      listCents: number;
+      discountCents: number;
+      chargeCents: number;
+    }
   | { kind: "beaten" }
   | { kind: "refused"; reason: PublicCouponReason };
 
@@ -135,7 +148,14 @@ export function decide(
   ) {
     const couponId = verdict.coupon.id;
     return typeof couponId === "string" && couponId !== ""
-      ? { kind: "attach", couponId, code: shown.code }
+      ? {
+          kind: "attach",
+          couponId,
+          code: shown.code,
+          listCents,
+          discountCents: couponDiscountCents,
+          chargeCents,
+        }
       : refused("could_not_check");
   }
   // The online discount is the answer only when the coupon applied and lost

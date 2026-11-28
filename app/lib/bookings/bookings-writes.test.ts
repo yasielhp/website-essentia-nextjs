@@ -101,6 +101,14 @@ const WRITERS = [
   // has no account). It writes the one column `coupon_id`, as a compare-and-set
   // conditioned on the booking still being open and on the value it read.
   "app/lib/coupons/booking-coupon.ts",
+  // The checkout's coupon module (`resolveCheckoutCoupon`): the ONE write it
+  // makes to `bookings` is taking a coupon that stopped working off a booking
+  // (`coupon_id` back to null), as a compare-and-set on the coupon it read, for
+  // a booking that is still waiting for its payment and whose browser holds
+  // the claim (the route verifies it before it calls this). It also supplies
+  // the condition on `coupon_id` that the route's own conditional write adds
+  // (`guardCoupon`), so the route never names the column.
+  "app/lib/coupons/checkout-coupon.ts",
   "app/services/booking-payments.service.ts",
 ];
 
@@ -260,16 +268,23 @@ describe("the doors that write instead of the browser", () => {
     });
   });
 
-  test("`coupon_id` of a booking is named by two writers and no other: the form's last step, which attaches it only when a coupon is attached, and the coupon's own action", () => {
+  test("`coupon_id` of a booking is named by three writers and no other: the form's last step, which attaches it only when a coupon is attached, the coupon's own action, and the checkout's coupon module (never the route itself)", () => {
     // The key is in a payload only when a coupon is attached (a booking with
     // none must work before the coupons migration is applied: the test of the
     // last step checks that the stored row has no such key at all). The
-    // checkout will add itself here when it writes it (taking a coupon off a
-    // booking whose last use was taken by somebody else).
+    // checkout names it in ONE module, `checkout-coupon.ts`: the read of the
+    // booking's coupon, the detach of a coupon that stopped working and the
+    // condition its conditional write carries. The route imports those and
+    // never writes the column's name, so a code deployed before the migration
+    // is applied has a single place to look at for "no query names it".
     expect(WRITERS.filter((path) => /\bcoupon_id\b/.test(read(path)))).toEqual([
       "app/lib/bookings/public-booking.ts",
       "app/lib/coupons/booking-coupon.ts",
+      "app/lib/coupons/checkout-coupon.ts",
     ]);
+    expect(read("app/api/checkout/booking-session/route.ts")).not.toMatch(
+      /\bcoupon_id\b/,
+    );
     const form = read("app/lib/bookings/public-booking.ts");
     // Written only through the conditional spread, never as a key of its own
     // (the lines of code that name it, comments aside).
@@ -283,6 +298,60 @@ describe("the doors that write instead of the browser", () => {
     expect(form).not.toMatch(/coupon_id:\s*(undefined|null)/);
     // And no read of the booking asks for it.
     expect(form).not.toMatch(/select\([^)]*coupon_id/);
+  });
+
+  test("the checkout's coupon module writes `coupon_id` in one way only: to null, for the coupon it read, on a booking still waiting for its payment, and it never writes a price or a status", () => {
+    const core = read("app/lib/coupons/checkout-coupon.ts");
+    const route = read("app/api/checkout/booking-session/route.ts");
+    // The code, comments aside.
+    const code = core
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .join("\n");
+    expect({
+      serviceKey: core.includes("getAdminClient"),
+      byClaim:
+        route.indexOf("holdsClaim(") < route.indexOf("resolveCheckoutCoupon("),
+      browserClient: runsInBrowser(core),
+      byBookingAccess: core.includes("bookingAccess("),
+      // The one update, and its shape: a null, the booking, the coupon it
+      // read, still pending, still unpaid.
+      updates: (code.match(/\.update\(/g) ?? []).length,
+      detach:
+        /\.update\(\{ coupon_id: null \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("coupon_id", couponId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)\s*\.select\("id"\)/.test(
+          code,
+        ),
+      // Never a price, a status, an order or a payment.
+      writesMore:
+        /\.update\(\{[^}]*\b(price_eur|status|payment_status|stripe_session_id|payment_mode|amount_paid_eur)\b/.test(
+          code,
+        ),
+      // The condition the route's write carries: null, or the coupon priced.
+      guards:
+        code.includes('query.is("coupon_id", null)') &&
+        code.includes('query.eq("coupon_id", guard.couponId)'),
+      // Nothing about the booking is deleted or inserted here.
+      deletesBookings:
+        /from\(\s*["'`]bookings["'`]\s*\)\s*\.(delete|insert|upsert)\b/.test(
+          code,
+        ),
+      // `bookings` is read in two places (the coupon and the lost write) and
+      // written in one.
+      bookingReads: (
+        code.match(/from\(\s*["'`]bookings["'`]\s*\)\s*\.select\(/g) ?? []
+      ).length,
+    }).toEqual({
+      serviceKey: true,
+      byClaim: true,
+      browserClient: false,
+      byBookingAccess: false,
+      updates: 1,
+      detach: true,
+      writesMore: false,
+      guards: true,
+      deletesBookings: false,
+      bookingReads: 2,
+    });
   });
 
   test("the desk's: the team only, over a strict schema", () => {
