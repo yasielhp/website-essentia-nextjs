@@ -119,3 +119,42 @@ export type PublicCouponVerdict =
       couponBeaten: boolean;
     }
   | { ok: false; reason: PublicCouponReason };
+
+/**
+ * What the browser hears when `setBookingCoupon` says no: the four public
+ * reasons of the judge plus `not_open` (the booking cannot take a coupon
+ * change, or is not hers), `rate_limited` (too many calls from one caller) and
+ * `invalid_request` (not what the step sends). Here and not in
+ * `booking-coupon.ts` so the payment step can `import type` it without
+ * pulling the server module (`next/server`, the database) into the browser's
+ * side.
+ */
+export type SetBookingCouponReason =
+  PublicCouponReason | "not_open" | "rate_limited" | "invalid_request";
+
+/**
+ * The answer of `setBookingCoupon`. `applied` is whether the booking carries a
+ * coupon AFTER this call: true after an apply, false after a removal, and false
+ * when the coupon is valid but the online discount is the lower price (the
+ * booking then carries none).
+ *
+ * It deliberately does NOT say WHICH code the booking holds: the step knows
+ * what it just asked for, and after any change it asks `previewCoupon` again
+ * for the figures, so the answer carries no code, price or discount that could
+ * drift from that one.
+ */
+export type SetBookingCouponResult =
+  | { ok: true; applied: boolean }
+  | { ok: false; reason: SetBookingCouponReason };
+
+/**
+ * The answer of the last step of the form (`confirmPublicBooking`) when the
+ * coupon she sent does not work for this booking: any PUBLIC reason, never the
+ * team's. Nothing was written: her draft is still a draft and no payment can
+ * open, so the step shows the notice and she decides (for instance, to confirm
+ * again without the coupon).
+ */
+export type ConfirmCouponRefused = {
+  kind: "coupon_refused";
+  reason: PublicCouponReason;
+};

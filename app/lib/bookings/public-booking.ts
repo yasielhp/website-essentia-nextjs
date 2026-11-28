@@ -14,7 +14,8 @@ import {
   decideBookingCoupon,
   type BookingCouponDeps,
 } from "@/lib/coupons/booking-judge";
-import type { PublicCouponReason } from "@/lib/coupons/types";
+import type { ConfirmCouponRefused } from "@/lib/coupons/types";
+import { normalizeEmail } from "@/utils/contact";
 import { isSlotTaken } from "./slot-taken";
 import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
@@ -176,7 +177,7 @@ export type ConfirmPublicResult =
    * payment can open. The step shows the notice and she decides, for instance
    * to confirm again without the coupon.
    */
-  | { kind: "coupon_refused"; reason: PublicCouponReason }
+  | ConfirmCouponRefused
   /** The draft is past being a draft: confirmed elsewhere (another tab). */
   | { kind: "not_draft" }
   /** The professional's hour is not free (taken, or not offered any more). */
@@ -383,11 +384,6 @@ const priceOf = (tier: TierRow | null): number | null => {
   const value = tier.price_eur ?? tier.price_center_eur;
   return value === null || value === undefined ? null : Number(value);
 };
-
-/** The same address, as the judge and `reserve_coupon` compare them. */
-const sameAddress = (a: string | null, b: string | null): boolean =>
-  (a ?? "").trim().toLowerCase() !== "" &&
-  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
 const durationOf = (tier: TierRow | null): string =>
   tier?.duration_minutes != null ? `${tier.duration_minutes} min` : "";
@@ -677,6 +673,12 @@ export async function confirmPublicBookingCore(
     // The coupon, judged on the server BEFORE anything is written. The
     // per-address brakes above already cover this call (the judge adds only
     // reads: it never writes and reserves no use, which is the checkout's).
+    // That brake is 10 confirmations per 10 minutes per CALLER, which is all
+    // this step has: the preview's second brake (how many DIFFERENT e-mail
+    // addresses one caller may try) is not applied here, because a
+    // confirmation needs a real draft of this browser, a real slot and a
+    // professional's free hour, so it is no way to probe a list of other
+    // people's addresses.
     // A booking with no coupon makes no query of the coupon's at all.
     const code =
       typeof input.couponCode === "string" && input.couponCode.trim() !== ""
@@ -689,9 +691,11 @@ export async function confirmPublicBookingCore(
       // so that is the one the use will be held under; a booking written
       // afresh has the form's. The draft's own id goes along only for the
       // judge's usage counts, and only when it is a draft THIS browser holds
-      // the claim of and the address is the same.
+      // the claim of and the address is the same (one normalisation, the
+      // judge's own: `normalizeEmail`).
       const promoting =
         draftId && row ? { id: draftId, email: row.email } : null;
+      const draftAddress = promoting ? normalizeEmail(promoting.email) : null;
       const decision = await decideBookingCoupon(
         {
           code,
@@ -700,7 +704,9 @@ export async function confirmPublicBookingCore(
           priceEur: priceOf(tier),
           email: promoting ? promoting.email : input.email,
           bookingId:
-            promoting && sameAddress(promoting.email, input.email)
+            promoting &&
+            draftAddress !== null &&
+            draftAddress === normalizeEmail(input.email)
               ? promoting.id
               : null,
           now: new Date(now),

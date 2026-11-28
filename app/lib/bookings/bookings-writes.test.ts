@@ -98,8 +98,8 @@ const WRITERS = [
   "app/lib/calendar-sync.ts",
   // The coupon of a booking waiting for its payment (`setBookingCoupon`): by
   // CLAIM, like the public form's own writes, not by `bookingAccess` (a guest
-  // has no account). It writes the one column `coupon_id`, conditioned on the
-  // booking still being open.
+  // has no account). It writes the one column `coupon_id`, as a compare-and-set
+  // conditioned on the booking still being open and on the value it read.
   "app/lib/coupons/booking-coupon.ts",
   "app/services/booking-payments.service.ts",
 ];
@@ -229,11 +229,21 @@ describe("the doors that write instead of the browser", () => {
       // The booking, conditioned on its still being open (a payment landing
       // between the read and the write matches nothing)...
       conditioned:
-        /\.update\(\{ coupon_id: couponId \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)/.test(
+        /\.update\(\{ coupon_id: next \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)/.test(
           core,
         ),
-      // ...and the one column, never a price, a status or a payment.
+      // ...and on the coupon it read, so a call that lost a race to another
+      // tab matches nothing instead of overwriting it...
+      compareAndSet:
+        core.includes('open.is("coupon_id", null)') &&
+        core.includes('open.eq("coupon_id", previous)'),
+      // ...the one column, never a price, a status or a payment...
       updates: (core.match(/\.update\(/g) ?? []).length,
+      // ...and never a use of a coupon: the checkout owns that table (an
+      // order open at the bank was priced with it), so this module does not
+      // even name it in a query.
+      touchesUses: /from\(\s*["'`]coupon_redemptions["'`]/.test(core),
+      deletes: /\.delete\s*\(/.test(core),
     }).toEqual({
       server: true,
       onlyAsyncFunctions: true,
@@ -243,7 +253,10 @@ describe("the doors that write instead of the browser", () => {
       byBookingAccess: false,
       browserClient: false,
       conditioned: true,
+      compareAndSet: true,
       updates: 1,
+      touchesUses: false,
+      deletes: false,
     });
   });
 

@@ -9,13 +9,9 @@ import { holdsClaim } from "@/lib/bookings/draft-claim";
 import type { Visitor } from "@/lib/bookings/visitor";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { holdsMoney } from "@/lib/payments/checkout-order";
-import {
-  decideBookingCoupon,
-  type BookingCouponDeps,
-  type CouponDecision,
-} from "./booking-judge";
+import { decideBookingCoupon, type BookingCouponDeps } from "./booking-judge";
 import { callerKey } from "./preview";
-import type { PublicCouponReason } from "./types";
+import type { SetBookingCouponResult } from "./types";
 
 /**
  * Apply, change or remove the coupon of a booking that is waiting for its
@@ -28,13 +24,18 @@ import type { PublicCouponReason } from "./types";
  *
  * It is where a client who came back from the bank without paying changes her
  * mind (design 2026-11-28, section 6.5): the booking keeps the coupon it had,
- * and she can drop it, swap it or apply one. It writes ONE column of
- * `bookings` (`coupon_id`) and deletes at most ONE row of `coupon_redemptions`
- * (the booking's own use). It never prices anything: the price is written by
- * the checkout when it opens the next order, and this module must NOT touch
- * `bookings.price_eur` (the Redsys notification of an order still open at the
- * bank is judged against what the last checkout wrote, so the figure has to
- * stay the one of the last order opened).
+ * and she can drop it, swap it or apply one. It writes ONE column of ONE table,
+ * `bookings.coupon_id`, and NOTHING ELSE: not `bookings.price_eur`, and never
+ * `coupon_redemptions`. The price and the use are the checkout's. When it opens
+ * the next order it writes the price, takes the use with `reserve_coupon` (which
+ * replaces the booking's row on a swap) and deletes the row when the booking
+ * carries no coupon. Deleting the use here would be a hole: an order already
+ * open at the bank was priced with the coupon (`price_eur` stays at the
+ * discounted figure, and the Redsys notification judges a payment only against
+ * `price_eur`), so freeing the use while that order is open would let the
+ * discounted payment land with no use counted, and repeating it would get round
+ * `max_per_client`. Until the next order the old row keeps counting: it can
+ * only make a coupon look used for a moment, never give one away.
  *
  * Public on purpose, like the form: a guest has no session. What bounds it:
  *  - the input is a strict object: a key the step does not send (a price, an
@@ -54,41 +55,40 @@ import type { PublicCouponReason } from "./types";
  *    (`PublicCouponReason`, never the team's), so the form cannot learn which
  *    personal condition she failed.
  *
- * ORDER OF THE WRITES. The booking first, as a CONDITIONAL update
- * (`status = pending`, `payment_status` pending or failed, matched rows
- * counted), and only if it matched, the redemption. The delete of a use has no
- * condition on the booking of its own, so it must never come before the
- * update that proved the booking still open at that instant: deleting first
- * would erase the use of a booking paid between the read and the write.
+ * THE WRITE. One conditional update, a COMPARE-AND-SET: the booking is still
+ * open (`status = pending`, `payment_status` pending or failed) AND its
+ * `coupon_id` is still the value this call read (`.is(null)` when it had
+ * none). Matched rows are counted. A call that changes nothing (the same coupon
+ * again, a removal with none to remove) writes nothing. Zero rows means
+ * something moved between the read and the write, so the booking is read ONCE
+ * more: gone or no longer open is `not_open`; still open is a lost race (another
+ * tab, a repeated click) and the answer is `could_not_check`, so the form asks
+ * again and sees the truth. Never "applied", never a guess at which call won.
  * `payment_status` null is NOT open (`reserve_coupon` and the checkout's own
  * conditional write refuse it too, and PostgREST cannot say "or null" on an
  * UPDATE), so the read and the write agree.
  *
- * The delete is idempotent and keyed by the booking: on a swap it removes only
- * a row of ANOTHER coupon (`neq`), on a removal any row of the booking. It runs
- * on every removal-shaped path even when `coupon_id` was already null, so a
- * call repeated after a failed delete cleans up. Nothing here depends on
- * which coupon the booking had before. A stale row would keep a use counted
- * for a coupon she no longer holds (and, on a booking that is then paid,
- * for ever); the checkout's `reserve_coupon` replaces the row of a booking it
- * reserves again, which covers the rest.
- *
  * Time. Next runs a page's server actions one at a time, so a slow call would
  * hold up the ones queued behind it. The limit is kept HERE (`deadlineMs`, 3 s):
  * when it is up the action answers `could_not_check`. The clock is looked at
- * ONCE before the first write and never between the booking's update and the
- * redemption's delete (that is one operation: half of it would leave the
- * booking and its use disagreeing). A write already begun at the deadline is
- * finished: it is handed to `keepAlive` (`after()` of `next/server`, the
- * platform's `waitUntil`) bounded by a grace, as `saveBookingConsents` does.
- * So AFTER a `could_not_check` the coupon of the booking is UNKNOWN to the
- * browser: the step must not assume either state, and repeating the same call
- * is safe (every write is conditional and idempotent) and tells the truth.
+ * ONCE, before the write. A write already begun at the deadline is finished:
+ * it is handed to `keepAlive` (`after()` of `next/server`, the platform's
+ * `waitUntil`) bounded by a grace, as `saveBookingConsents` does. So AFTER a
+ * `could_not_check` the coupon of the booking is UNKNOWN to the browser: the
+ * step must not assume either state, and repeating the same call is safe (the
+ * write is a compare-and-set) and tells the truth.
+ *
+ * WHAT THE ANSWER DOES NOT SAY. It carries `applied` and no code: it cannot
+ * tell the browser WHICH coupon the booking holds, and that is accepted on
+ * purpose. The step knows what it just asked for, and after any change it asks
+ * `previewCoupon` again for the figures it shows (the same judge, the same
+ * numbers), so an answer that repeated a code or a price would only be a second
+ * source of the same truth that could drift from the first.
  *
  * History. One line in the booking's history ("Cupón X aplicado" / "Cupón X
- * quitado", actor anonymous, channel system) ONLY when `coupon_id` really
- * changed, written right after the update that changed it, so a retry never
- * writes it twice.
+ * quitado", actor anonymous, channel system) ONLY when the compare-and-set
+ * matched and `coupon_id` really changed, written right after it. A lost race
+ * writes none, and a call repeated after a timeout writes none a second time.
  *
  * Everything fails closed and nothing throws.
  */
@@ -111,24 +111,6 @@ export const setBookingCouponSchema = z.strictObject({
   code: z.string().max(BOOKING_COUPON_CODE_MAX).nullable(),
 });
 export type SetBookingCouponInput = z.input<typeof setBookingCouponSchema>;
-
-/**
- * What the browser hears when it is no: the four public reasons of the judge
- * plus `not_open` (the booking cannot take a coupon change), `rate_limited`
- * (too many calls from one caller) and `invalid_request` (not what the step
- * sends).
- */
-export type SetBookingCouponReason =
-  PublicCouponReason | "not_open" | "rate_limited" | "invalid_request";
-
-/**
- * `applied` is whether the booking now carries a coupon: true after an apply,
- * false after a removal, and false when the coupon is valid but the online
- * discount is the lower price (the booking then carries none).
- */
-export type SetBookingCouponResult =
-  | { ok: true; applied: boolean }
-  | { ok: false; reason: SetBookingCouponReason };
 
 type Db = ReturnType<typeof getAdminClient>["database"];
 
@@ -200,52 +182,32 @@ type Clock = {
 };
 
 /**
- * The booking's coupon, set or cleared, ONLY while it is still open: the
- * conditional write, and the answer says whether it matched. An empty answer
- * is "not open" (paid, cancelled or released between the read and now).
+ * The compare-and-set: the booking's coupon becomes `next` only if the booking
+ * is still open AND its coupon is still `previous` (the value this call read).
+ * "matched" and "no row" are told apart by the rows the update returns.
  */
 async function writeCoupon(
   db: Db,
   bookingId: string,
-  couponId: string | null,
-): Promise<"written" | "not_open" | "failed"> {
-  const { data, error } = await db
+  previous: string | null,
+  next: string | null,
+): Promise<"matched" | "no_row" | "failed"> {
+  const open = db
     .from("bookings")
-    .update({ coupon_id: couponId })
+    .update({ coupon_id: next })
     .eq("id", bookingId)
     .eq("status", "pending")
-    .in("payment_status", OPEN_PAYMENT)
-    .select("id");
+    .in("payment_status", OPEN_PAYMENT);
+  const { data, error } = await (
+    previous === null
+      ? open.is("coupon_id", null)
+      : open.eq("coupon_id", previous)
+  ).select("id");
   if (error) {
     console.error("[bookingCoupon] the coupon could not be written");
     return "failed";
   }
-  return ((data ?? []) as unknown[]).length > 0 ? "written" : "not_open";
-}
-
-/**
- * The booking's use of a coupon, deleted: every row of the booking, or, with
- * `keepCouponId`, only a row of another coupon (the swap keeps the one that
- * is right). Idempotent; true when the database accepted it.
- */
-async function dropRedemption(
-  db: Db,
-  bookingId: string,
-  keepCouponId: string | null,
-): Promise<boolean> {
-  const own = db
-    .from("coupon_redemptions")
-    .delete()
-    .eq("booking_id", bookingId);
-  const { error } =
-    keepCouponId === null
-      ? await own
-      : await own.neq("coupon_id", keepCouponId);
-  if (error) {
-    console.error("[bookingCoupon] the old use could not be removed");
-    return false;
-  }
-  return true;
+  return ((data ?? []) as unknown[]).length > 0 ? "matched" : "no_row";
 }
 
 /** The code of a coupon, for the history line; null when it cannot be read. */
@@ -284,58 +246,66 @@ async function note(
 }
 
 /**
- * The booking carries no coupon, and its use is gone: the removal, and the
- * outcome of a coupon the online discount beat. Both writes, in order; the
- * history line only when `coupon_id` held something.
+ * Makes the booking's coupon `next` (the coupon the judge attached, or none:
+ * a removal, or a coupon the online discount beat), if it is not already. The
+ * one write is the compare-and-set above; the history line only when it
+ * matched.
  */
-async function remove(
+async function change(
   db: Db,
   booking: BookingRow,
+  next: { couponId: string; code: string } | null,
   deps: SetBookingCouponDeps,
   clock: Clock,
 ): Promise<SetBookingCouponResult> {
+  const applied = next !== null;
+  const previous = booking.coupon_id;
+  // Nothing to change: no write, and no history.
+  if (previous === (next?.couponId ?? null)) return { ok: true, applied };
+
   if (clock.expired()) return couldNotCheck();
   clock.began = true;
-  const written = await writeCoupon(db, booking.id, null);
-  if (written === "not_open") return notOpen();
+  const written = await writeCoupon(
+    db,
+    booking.id,
+    previous,
+    next?.couponId ?? null,
+  );
   if (written === "failed") return couldNotCheck();
-
-  if (booking.coupon_id) {
-    await note(
-      deps,
-      booking.id,
-      "removed",
-      await codeOf(db, booking.coupon_id),
-    );
+  if (written === "no_row") {
+    // Something moved since the read. Read once more: a booking that is gone
+    // or no longer open is `not_open`; one that is still open lost a race to
+    // another call, and the form must ask again (it never learns a guess).
+    const now = await readBooking(db, booking.id);
+    if (now === "failed") return couldNotCheck();
+    return now === null || !isOpen(now) ? notOpen() : couldNotCheck();
   }
-  // Even with nothing on the booking: a repeated call finishes a delete that
-  // failed the first time.
-  if (!(await dropRedemption(db, booking.id, null))) return couldNotCheck();
-  return { ok: true, applied: false };
+
+  if (next) await note(deps, booking.id, "applied", next.code);
+  else await note(deps, booking.id, "removed", await codeOf(db, previous));
+  return { ok: true, applied };
 }
 
-async function apply(
+/** The booking, as this module needs it; null when it is not there. */
+async function readBooking(
   db: Db,
-  booking: BookingRow,
-  decision: Extract<CouponDecision, { kind: "attach" }>,
-  deps: SetBookingCouponDeps,
-  clock: Clock,
-): Promise<SetBookingCouponResult> {
-  if (clock.expired()) return couldNotCheck();
-  clock.began = true;
-  const written = await writeCoupon(db, booking.id, decision.couponId);
-  if (written === "not_open") return notOpen();
-  if (written === "failed") return couldNotCheck();
-
-  if (booking.coupon_id !== decision.couponId) {
-    await note(deps, booking.id, "applied", decision.code);
+  bookingId: string,
+): Promise<BookingRow | null | "failed"> {
+  const { data, error } = await db
+    .from("bookings")
+    .select(
+      "id, status, payment_status, amount_paid_eur, email, tier_id, service_id, coupon_id",
+    )
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (error) {
+    console.error("[bookingCoupon] the booking could not be read");
+    return "failed";
   }
-  // A use of another coupon is stale now; the one of this coupon is kept (the
-  // checkout rewrites it with the final figures).
-  if (!(await dropRedemption(db, booking.id, decision.couponId))) {
-    return couldNotCheck();
-  }
-  return { ok: true, applied: true };
+  const row = data as BookingRow | null;
+  // A column the row does not carry is no coupon: the compare-and-set asks
+  // for `is null`, and `undefined` must never be read as a coupon she holds.
+  return row ? { ...row, coupon_id: row.coupon_id ?? null } : null;
 }
 
 /**
@@ -351,22 +321,12 @@ async function work(
   clock: Clock,
 ): Promise<SetBookingCouponResult> {
   try {
-    const { data, error } = await db
-      .from("bookings")
-      .select(
-        "id, status, payment_status, amount_paid_eur, email, tier_id, service_id, coupon_id",
-      )
-      .eq("id", bookingId)
-      .maybeSingle();
-    if (error) {
-      console.error("[bookingCoupon] the booking could not be read");
-      return couldNotCheck();
-    }
-    const booking = data as BookingRow | null;
+    const booking = await readBooking(db, bookingId);
+    if (booking === "failed") return couldNotCheck();
     // Gone, or in a state no coupon may change in.
     if (!booking || !isOpen(booking)) return notOpen();
 
-    if (code === null) return await remove(db, booking, deps, clock);
+    if (code === null) return await change(db, booking, null, deps, clock);
 
     // The session type is the BOOKING's, read the way the checkout reads it;
     // nothing about the treatment or the price comes from the request.
@@ -413,9 +373,16 @@ async function work(
     if (decision.kind === "beaten") {
       // Valid, but the online discount is lower: the booking carries NO
       // coupon (a previous one is taken off too), and nothing is spent.
-      return await remove(db, booking, deps, clock);
+      // `applied` is false in the answer.
+      return await change(db, booking, null, deps, clock);
     }
-    return await apply(db, booking, decision, deps, clock);
+    return await change(
+      db,
+      booking,
+      { couponId: decision.couponId, code: decision.code },
+      deps,
+      clock,
+    );
   } catch (error) {
     console.error(
       "[bookingCoupon] unexpected failure",

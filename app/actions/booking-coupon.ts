@@ -1,9 +1,7 @@
 "use server";
 
-import {
-  setBookingCouponCore,
-  type SetBookingCouponResult,
-} from "@/lib/coupons/booking-coupon";
+import { setBookingCouponCore } from "@/lib/coupons/booking-coupon";
+import type { SetBookingCouponResult } from "@/lib/coupons/types";
 import { readVisitor } from "@/lib/bookings/visitor";
 
 /**

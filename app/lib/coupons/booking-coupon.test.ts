@@ -11,8 +11,6 @@ import {
   setBookingCouponCore,
   setBookingCouponSchema,
   type SetBookingCouponDeps,
-  type SetBookingCouponReason,
-  type SetBookingCouponResult,
 } from "./booking-coupon";
 import { newClientConditions } from "./eligibility";
 import type { BuyerFacts } from "./facts";
@@ -24,13 +22,18 @@ import {
   type Tables,
 } from "./fake-coupon-admin-db";
 import { publicReasonOf } from "./rules";
-import type { CouponRejection, CouponVerdict } from "./types";
+import type {
+  CouponRejection,
+  CouponVerdict,
+  SetBookingCouponReason,
+  SetBookingCouponResult,
+} from "./types";
 import type { JudgeInput } from "./validate";
 
 /**
  * `setBookingCoupon` run for real over `fakeAdminDb`, which KEEPS what is
- * written (and knows `delete`), so the tests look at the tables afterwards and
- * not only at the shape of a call. The judge is the real one except where a
+ * written (and knows `delete`, which this module must never call), so the
+ * tests look at the tables afterwards and not only at the shape of a call. The judge is the real one except where a
  * test needs a verdict it would not give; nothing here mocks a module, every
  * dependency is handed in (which is also how the code is built).
  *
@@ -102,7 +105,7 @@ const pending = (extra: Row = {}): Row => ({
 });
 
 /** A use of a coupon, as `reserve_coupon` writes it. */
-const use = (couponId: string, bookingId: string, extra: Row = {}): Row => ({
+const usage = (couponId: string, bookingId: string, extra: Row = {}): Row => ({
   id: `r-${couponId}-${bookingId}`,
   coupon_id: couponId,
   booking_id: bookingId,
@@ -236,10 +239,7 @@ describe("setBookingCoupon: apply", () => {
     expect(booking().status).toBe("pending");
     // The use is reserved by the checkout, not here.
     expect(uses()).toEqual([]);
-    expect(writes(log)).toEqual([
-      "bookings.update",
-      "coupon_redemptions.delete",
-    ]);
+    expect(writes(log)).toEqual(["bookings.update"]);
     expect(events).toEqual([
       {
         bookingId: BOOKING,
@@ -258,11 +258,11 @@ describe("setBookingCoupon: apply", () => {
     expect(booking().coupon_id).toBe(COUPON_A);
   });
 
-  test("applying the coupon she already has changes nothing and writes no second line", async () => {
-    const { result, booking, uses, events } = await run(body(), {
+  test("applying the coupon she already has changes nothing: no write at all, and no second line", async () => {
+    const { result, booking, uses, events, log } = await run(body(), {
       tables: {
         bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
+        coupon_redemptions: [usage(COUPON_A, BOOKING)],
       },
     });
     expect(result).toEqual({ ok: true, applied: true });
@@ -270,6 +270,7 @@ describe("setBookingCoupon: apply", () => {
     // Its use is kept: the checkout rewrites it with the final figures.
     expect(uses()).toHaveLength(1);
     expect(events).toEqual([]);
+    expect(writes(log)).toEqual([]);
   });
 
   test("the judge is asked about the BOOKING's own data: the tier's price in cents, its service, its address, its id", async () => {
@@ -371,7 +372,7 @@ describe("setBookingCoupon: apply", () => {
 });
 
 describe("setBookingCoupon: change", () => {
-  test("another coupon replaces the first, and the use of the first goes", async () => {
+  test("another coupon replaces the first in `coupon_id` ONLY: every use stays, the checkout owns them", async () => {
     const { result, booking, uses, events } = await run(
       body({ code: "SPRING5" }),
       {
@@ -381,17 +382,56 @@ describe("setBookingCoupon: change", () => {
             pending({ id: OTHER_BOOKING }),
           ],
           coupon_redemptions: [
-            use(COUPON_A, BOOKING),
+            usage(COUPON_A, BOOKING),
             // Somebody else's use of the same coupon is nobody's to touch.
-            use(COUPON_A, OTHER_BOOKING),
+            usage(COUPON_A, OTHER_BOOKING),
           ],
         },
       },
     );
     expect(result).toEqual({ ok: true, applied: true });
     expect(booking().coupon_id).toBe(COUPON_B);
-    expect(uses().map((u) => u.booking_id)).toEqual([OTHER_BOOKING]);
+    // Her old use is still there: an order open at the bank may have been
+    // priced with it, and the next checkout replaces it (`reserve_coupon`).
+    expect(uses().map((u) => u.booking_id)).toEqual([BOOKING, OTHER_BOOKING]);
     expect(events.map((e) => e.summary)).toEqual(["Cupón SPRING5 aplicado"]);
+  });
+
+  test("the swap A to B changes `coupon_id` and nothing else in the world", async () => {
+    const tables: Tables = {
+      ...baseTables(),
+      bookings: [
+        pending({ coupon_id: COUPON_A }),
+        pending({ id: OTHER_BOOKING, coupon_id: COUPON_A }),
+      ],
+      coupon_redemptions: [
+        usage(COUPON_A, BOOKING),
+        usage(COUPON_A, OTHER_BOOKING),
+      ],
+    };
+    const expected = structuredClone(tables);
+    expected.bookings![0]!.coupon_id = COUPON_B;
+    const admin = fakeAdminDb(tables);
+    const events: BookingEventInput[] = [];
+    const result = await setBookingCouponCore(body({ code: "SPRING5" }), {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      loadFacts: async () => buyer(),
+      recordEvent: async (event) => {
+        events.push(event);
+      },
+    });
+    expect(result).toEqual({ ok: true, applied: true });
+    // Every table, every row, every other column: as it was.
+    expect(admin.tables).toEqual(expected);
+    expect(writes(admin.log)).toEqual(["bookings.update"]);
+    const update = admin.log.find((q) =>
+      q.chain.some((step) => step.name === "update"),
+    )!;
+    expect(update.chain.find((step) => step.name === "update")!.args).toEqual([
+      { coupon_id: COUPON_B },
+    ]);
   });
 
   test("a refused replacement leaves the coupon she had, and its use", async () => {
@@ -400,7 +440,7 @@ describe("setBookingCoupon: change", () => {
       {
         tables: {
           bookings: [pending({ coupon_id: COUPON_A })],
-          coupon_redemptions: [use(COUPON_A, BOOKING)],
+          coupon_redemptions: [usage(COUPON_A, BOOKING)],
         },
       },
     );
@@ -412,7 +452,7 @@ describe("setBookingCoupon: change", () => {
 });
 
 describe("setBookingCoupon: remove", () => {
-  test("null takes the coupon off, deletes its use and says so in the history", async () => {
+  test("null takes the coupon off and says so in the history; its use stays, the checkout owns it", async () => {
     const { result, booking, uses, events } = await run(body({ code: null }), {
       tables: {
         bookings: [
@@ -420,14 +460,14 @@ describe("setBookingCoupon: remove", () => {
           pending({ id: OTHER_BOOKING }),
         ],
         coupon_redemptions: [
-          use(COUPON_A, BOOKING),
-          use(COUPON_A, OTHER_BOOKING),
+          usage(COUPON_A, BOOKING),
+          usage(COUPON_A, OTHER_BOOKING),
         ],
       },
     });
     expect(result).toEqual({ ok: true, applied: false });
     expect(booking().coupon_id).toBeNull();
-    expect(uses().map((u) => u.booking_id)).toEqual([OTHER_BOOKING]);
+    expect(uses().map((u) => u.booking_id)).toEqual([BOOKING, OTHER_BOOKING]);
     expect(events).toEqual([
       {
         bookingId: BOOKING,
@@ -445,7 +485,7 @@ describe("setBookingCoupon: remove", () => {
     const { result, log } = await run(body({ code: null }), {
       tables: {
         bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
+        coupon_redemptions: [usage(COUPON_A, BOOKING)],
       },
       deps: {
         judge: async () => {
@@ -458,90 +498,12 @@ describe("setBookingCoupon: remove", () => {
     expect(log.map((q) => q.table)).not.toContain("app_settings");
   });
 
-  test("removing when there is nothing to remove succeeds, writes no history and is idempotent", async () => {
+  test("removing when there is nothing to remove succeeds with no write and no history", async () => {
     const first = await run(body({ code: null }));
     expect(first.result).toEqual({ ok: true, applied: false });
     expect(first.events).toEqual([]);
     expect(first.uses()).toEqual([]);
-  });
-
-  test("a delete that failed is finished by a repeat, and the history is written once", async () => {
-    let fail = true;
-    const tables = {
-      bookings: [pending({ coupon_id: COUPON_A })],
-      coupon_redemptions: [use(COUPON_A, BOOKING)],
-    };
-    const world: Tables = { ...baseTables(), ...tables };
-    const admin = fakeAdminDb(world, {
-      answer: (table, kind) => {
-        if (table === "coupon_redemptions" && kind === "delete" && fail) {
-          fail = false;
-          return { data: null, error: { message: "boom" } };
-        }
-        return undefined;
-      },
-    });
-    const events: BookingEventInput[] = [];
-    const deps = {
-      visitor: { claims: claimed(), ip: null },
-      db: admin.db,
-      now: NOW,
-      recordEvent: async (event: BookingEventInput) => {
-        events.push(event);
-      },
-    };
-    // The booking is already without its coupon; the use is still there.
-    expect(await setBookingCouponCore(body({ code: null }), deps)).toEqual(
-      COULD_NOT_CHECK,
-    );
-    expect(admin.tables.bookings![0]!.coupon_id).toBeNull();
-    expect(admin.tables.coupon_redemptions).toHaveLength(1);
-    // The same call again cleans up.
-    expect(await setBookingCouponCore(body({ code: null }), deps)).toEqual({
-      ok: true,
-      applied: false,
-    });
-    expect(admin.tables.coupon_redemptions).toHaveLength(0);
-    expect(events.map((e) => e.summary)).toEqual(["Cupón WELCOME10 quitado"]);
-  });
-
-  test("a swap whose delete failed is finished by repeating the same call", async () => {
-    let fail = true;
-    const world: Tables = {
-      ...baseTables(),
-      bookings: [pending({ coupon_id: COUPON_A })],
-      coupon_redemptions: [use(COUPON_A, BOOKING)],
-    };
-    const admin = fakeAdminDb(world, {
-      answer: (table, kind) => {
-        if (table === "coupon_redemptions" && kind === "delete" && fail) {
-          fail = false;
-          return { data: null, error: { message: "boom" } };
-        }
-        return undefined;
-      },
-    });
-    const events: BookingEventInput[] = [];
-    const deps = {
-      visitor: { claims: claimed(), ip: null },
-      db: admin.db,
-      now: NOW,
-      loadFacts: async () => buyer(),
-      recordEvent: async (event: BookingEventInput) => {
-        events.push(event);
-      },
-    };
-    const swap = body({ code: "SPRING5" });
-    expect(await setBookingCouponCore(swap, deps)).toEqual(COULD_NOT_CHECK);
-    // Already on the new coupon, still holding the old one's use.
-    expect(admin.tables.bookings![0]!.coupon_id).toBe(COUPON_B);
-    expect(admin.tables.coupon_redemptions).toHaveLength(1);
-    expect(await setBookingCouponCore(swap, deps)).toEqual({
-      ok: true,
-      applied: true,
-    });
-    expect(admin.tables.coupon_redemptions).toHaveLength(0);
-    expect(events.map((e) => e.summary)).toEqual(["Cupón SPRING5 aplicado"]);
+    expect(writes(first.log)).toEqual([]);
   });
 });
 
@@ -556,20 +518,20 @@ describe("setBookingCoupon: the online discount wins", () => {
     expect(events).toEqual([]);
   });
 
-  test("and the coupon she had is taken off, with its use", async () => {
+  test("and the coupon she had is taken off; its use stays for the checkout", async () => {
     const { result, booking, uses, events } = await run(
       body({ code: "SPRING5" }),
       {
         tables: {
           app_settings: [payments(20)],
           bookings: [pending({ coupon_id: COUPON_A })],
-          coupon_redemptions: [use(COUPON_A, BOOKING)],
+          coupon_redemptions: [usage(COUPON_A, BOOKING)],
         },
       },
     );
     expect(result).toEqual({ ok: true, applied: false });
     expect(booking().coupon_id).toBeNull();
-    expect(uses()).toEqual([]);
+    expect(uses()).toHaveLength(1);
     expect(events.map((e) => e.summary)).toEqual(["Cupón WELCOME10 quitado"]);
   });
 
@@ -578,6 +540,311 @@ describe("setBookingCoupon: the online discount wins", () => {
       tables: { app_settings: [payments(10)] },
     });
     expect(result).toEqual({ ok: true, applied: false });
+  });
+});
+
+describe("setBookingCoupon: it never deletes a use, in any branch", () => {
+  // An order already open at the bank was priced with the coupon, and the
+  // notification of a payment is judged against the booking's price alone:
+  // freeing the use here would let the discounted payment land with no use
+  // counted (and, repeated, get round `max_per_client`). The row is the
+  // checkout's: it replaces it on a swap and deletes it when it opens an order
+  // for a booking that carries no coupon.
+  const HELD = (): Tables["coupon_redemptions"] => [
+    usage(COUPON_A, BOOKING),
+    usage(COUPON_A, OTHER_BOOKING),
+  ];
+  const world = (over: Partial<Tables> = {}): Partial<Tables> => ({
+    bookings: [
+      pending({ coupon_id: COUPON_A }),
+      pending({ id: OTHER_BOOKING, coupon_id: COUPON_A }),
+    ],
+    coupon_redemptions: HELD(),
+    ...over,
+  });
+
+  const branches: [string, unknown, Partial<Tables>][] = [
+    ["apply (a coupon from none)", body(), world({ bookings: [pending()] })],
+    ["apply (the same coupon again)", body(), world()],
+    ["swap A to B", body({ code: "SPRING5" }), world()],
+    ["remove", body({ code: null }), world()],
+    [
+      "beaten by the online discount",
+      body({ code: "SPRING5" }),
+      world({ app_settings: [payments(20)] }),
+    ],
+    ["refused", body({ code: "NOPE" }), world()],
+  ];
+
+  test.each(branches)(
+    "%s: no `delete` anywhere, and the uses are exactly as they were",
+    async (_name, request, tables) => {
+      const before = JSON.stringify(
+        (tables.coupon_redemptions ?? []).map((u) => ({ ...u })),
+      );
+      const { log, uses } = await run(request, { tables });
+      expect(JSON.stringify(uses())).toBe(before);
+      for (const query of log) {
+        const steps = query.chain.map((step) => step.name);
+        expect(steps).not.toContain("delete");
+        // And nothing at all is written to the table of uses: it is only ever
+        // read (by the judge's counts).
+        if (query.table === "coupon_redemptions") {
+          expect(steps).toContain("select");
+          for (const write of ["insert", "update", "upsert", "delete"]) {
+            expect(steps).not.toContain(write);
+          }
+        }
+      }
+    },
+  );
+
+  test("even when the booking was paid in between and the call is refused", async () => {
+    const tables: Tables = { ...baseTables(), ...world() } as Tables;
+    const admin = fakeAdminDb(tables, {
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update") {
+          Object.assign(tables.bookings![0]!, {
+            status: "confirmed",
+            payment_status: "paid",
+          });
+        }
+        return undefined;
+      },
+    });
+    const result = await setBookingCouponCore(body({ code: null }), {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      recordEvent: async () => {},
+    });
+    expect(result).toEqual(NOT_OPEN);
+    expect(admin.tables.coupon_redemptions).toHaveLength(2);
+    expect(writes(admin.log)).toEqual(["bookings.update"]);
+  });
+});
+
+describe("setBookingCoupon: the write is a compare-and-set", () => {
+  /**
+   * A call whose booking is changed by somebody else (another tab) just before
+   * its write lands: `change` runs against the table, as the other call's
+   * write would.
+   */
+  async function race(
+    request: unknown,
+    initial: Row,
+    other: (booking: Row) => void,
+    extra: Partial<Setup> = {},
+  ) {
+    const tables: Tables = {
+      ...baseTables(),
+      bookings: [initial],
+      coupon_redemptions: [usage(COUPON_A, BOOKING)],
+    };
+    const events: BookingEventInput[] = [];
+    let moved = false;
+    const admin = fakeAdminDb(tables, {
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update" && !moved) {
+          moved = true;
+          other(tables.bookings![0]!);
+        }
+        return undefined;
+      },
+    });
+    const result = await setBookingCouponCore(request, {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      loadFacts: async () => buyer(),
+      recordEvent: async (event) => {
+        events.push(event);
+      },
+      ...extra.deps,
+    });
+    return { result, tables: admin.tables, events, log: admin.log, moved };
+  }
+
+  test("the update asks for the value it read: `.eq` the previous coupon, or `.is(null)` when there was none", async () => {
+    const swap = await run(body({ code: "SPRING5" }), {
+      tables: { bookings: [pending({ coupon_id: COUPON_A })] },
+    });
+    const first = await run(body());
+    const chainOf = (log: typeof swap.log) =>
+      log
+        .find((q) => q.chain.some((s) => s.name === "update"))!
+        .chain.filter((s) => ["eq", "is", "in"].includes(s.name))
+        .map(
+          (s) => `${s.name}(${s.args.map((a) => JSON.stringify(a)).join(",")})`,
+        );
+    expect(chainOf(swap.log)).toEqual([
+      `eq("id",${JSON.stringify(BOOKING)})`,
+      'eq("status","pending")',
+      'in("payment_status",["pending","failed"])',
+      `eq("coupon_id",${JSON.stringify(COUPON_A)})`,
+    ]);
+    expect(chainOf(first.log)).toEqual([
+      `eq("id",${JSON.stringify(BOOKING)})`,
+      'eq("status","pending")',
+      'in("payment_status",["pending","failed"])',
+      'is("coupon_id",null)',
+    ]);
+  });
+
+  test("another tab swapped the coupon between the read and the write: 'could not check', no history line, and the other call's value stands", async () => {
+    const { result, tables, events, moved } = await race(
+      body({ code: "SPRING5" }),
+      pending({ coupon_id: COUPON_A }),
+      (booking) => {
+        booking.coupon_id = COUPON_B;
+      },
+    );
+    expect(moved).toBe(true);
+    expect(result).toEqual(COULD_NOT_CHECK);
+    expect(tables.bookings![0]!.coupon_id).toBe(COUPON_B);
+    expect(events).toEqual([]);
+    expect(tables.coupon_redemptions).toHaveLength(1);
+  });
+
+  test("another tab applied a coupon to a booking that had none: the same", async () => {
+    const { result, tables, events } = await race(
+      body(),
+      pending(),
+      (booking) => {
+        booking.coupon_id = COUPON_B;
+      },
+    );
+    expect(result).toEqual(COULD_NOT_CHECK);
+    expect(tables.bookings![0]!.coupon_id).toBe(COUPON_B);
+    expect(events).toEqual([]);
+  });
+
+  test("another tab took the coupon off: removing is 'could not check' too, never a claim that this call did it", async () => {
+    const { result, tables, events } = await race(
+      body({ code: null }),
+      pending({ coupon_id: COUPON_A }),
+      (booking) => {
+        booking.coupon_id = null;
+      },
+    );
+    expect(result).toEqual(COULD_NOT_CHECK);
+    expect(tables.bookings![0]!.coupon_id).toBeNull();
+    expect(events).toEqual([]);
+  });
+
+  test("a lost race is told from a booking that is no longer open: that is 'not open'", async () => {
+    for (const closed of [
+      { status: "cancelled" },
+      { status: "confirmed", payment_status: "paid" },
+      { payment_status: "deposit_paid", amount_paid_eur: 63 },
+    ]) {
+      const { result, events } = await race(
+        body({ code: "SPRING5" }),
+        pending({ coupon_id: COUPON_A }),
+        (booking) => {
+          Object.assign(booking, closed);
+        },
+      );
+      expect(result).toEqual(NOT_OPEN);
+      expect(events).toEqual([]);
+    }
+  });
+
+  test("a booking deleted in between is 'not open'", async () => {
+    const tables: Tables = {
+      ...baseTables(),
+      bookings: [pending({ coupon_id: COUPON_A })],
+    };
+    let gone = false;
+    const admin = fakeAdminDb(tables, {
+      answer: (table, kind) => {
+        if (table === "bookings" && kind === "update" && !gone) {
+          gone = true;
+          tables.bookings!.length = 0;
+        }
+        return undefined;
+      },
+    });
+    const result = await setBookingCouponCore(body({ code: null }), {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      recordEvent: async () => {},
+    });
+    expect(result).toEqual(NOT_OPEN);
+  });
+
+  test("the second read of a lost race failing is 'could not check'", async () => {
+    let reads = 0;
+    const tables: Tables = {
+      ...baseTables(),
+      bookings: [pending({ coupon_id: COUPON_A })],
+    };
+    const admin = fakeAdminDb(tables, {
+      answer: (table, kind) => {
+        if (table !== "bookings") return undefined;
+        if (kind === "update") {
+          tables.bookings![0]!.coupon_id = COUPON_B;
+          return undefined;
+        }
+        reads += 1;
+        // The first read is the call's own; the second is the re-read.
+        return reads === 2
+          ? { data: null, error: { message: "boom" } }
+          : undefined;
+      },
+    });
+    const events: BookingEventInput[] = [];
+    const result = await setBookingCouponCore(body({ code: "SPRING5" }), {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      loadFacts: async () => buyer(),
+      recordEvent: async (event) => {
+        events.push(event);
+      },
+    });
+    expect(reads).toBe(2);
+    expect(result).toEqual(COULD_NOT_CHECK);
+    expect(events).toEqual([]);
+  });
+
+  test("a write the database refuses is 'could not check', with no history line", async () => {
+    const { result, events, booking } = await run(body(), {
+      answer: (table, kind) =>
+        table === "bookings" && kind === "update"
+          ? { data: null, error: { message: "boom" } }
+          : undefined,
+    });
+    expect(result).toEqual(COULD_NOT_CHECK);
+    expect(events).toEqual([]);
+    expect("coupon_id" in booking()).toBe(false);
+  });
+
+  test("the call repeated after a timeout writes its history line once", async () => {
+    const tables: Tables = { ...baseTables() };
+    const events: BookingEventInput[] = [];
+    const admin = fakeAdminDb(tables);
+    const deps = {
+      visitor: { claims: claimed(), ip: null },
+      db: admin.db,
+      now: NOW,
+      loadFacts: async () => buyer(),
+      recordEvent: async (event: BookingEventInput) => {
+        events.push(event);
+      },
+    };
+    expect(await setBookingCouponCore(body(), deps)).toEqual({
+      ok: true,
+      applied: true,
+    });
+    // The step did not hear the answer and asks again: nothing changes.
+    expect(await setBookingCouponCore(body(), deps)).toEqual({
+      ok: true,
+      applied: true,
+    });
+    expect(events.map((e) => e.summary)).toEqual(["Cupón WELCOME10 aplicado"]);
+    expect(writes(admin.log)).toEqual(["bookings.update"]);
   });
 });
 
@@ -604,7 +871,7 @@ describe("setBookingCoupon: what the judge refuses", () => {
             pending({ id: OTHER_BOOKING, email: "z@x.com" }),
           ],
           coupon_redemptions: [
-            use(COUPON_A, OTHER_BOOKING, { email: "z@x.com" }),
+            usage(COUPON_A, OTHER_BOOKING, { email: "z@x.com" }),
           ],
         },
       },
@@ -632,7 +899,7 @@ describe("setBookingCoupon: what the judge refuses", () => {
             pending(),
             pending({ id: OTHER_BOOKING, status: "confirmed" }),
           ],
-          coupon_redemptions: [use(COUPON_A, OTHER_BOOKING)],
+          coupon_redemptions: [usage(COUPON_A, OTHER_BOOKING)],
         },
       },
       "not_for_booking",
@@ -760,7 +1027,7 @@ describe("setBookingCoupon: what the judge refuses", () => {
       tables: {
         coupons: [couponA({ max_redemptions: 1 })],
         bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
+        coupon_redemptions: [usage(COUPON_A, BOOKING)],
       },
     });
     expect(result).toEqual({ ok: true, applied: true });
@@ -795,7 +1062,7 @@ describe("setBookingCoupon: only a booking that is still waiting for its payment
         const { result, log, events, tables } = await run(request, {
           tables: {
             bookings: [pending({ ...over, coupon_id: COUPON_A })],
-            coupon_redemptions: [use(COUPON_A, BOOKING)],
+            coupon_redemptions: [usage(COUPON_A, BOOKING)],
           },
         });
         expect(result).toEqual(NOT_OPEN);
@@ -847,7 +1114,7 @@ describe("setBookingCoupon: only a booking that is still waiting for its payment
     const tables: Tables = {
       ...baseTables(),
       bookings: [pending({ coupon_id: COUPON_A })],
-      coupon_redemptions: [use(COUPON_A, BOOKING)],
+      coupon_redemptions: [usage(COUPON_A, BOOKING)],
     };
     const events: BookingEventInput[] = [];
     const admin = fakeAdminDb(tables, {
@@ -885,7 +1152,7 @@ describe("setBookingCoupon: only a booking that is still waiting for its payment
     const tables: Tables = {
       ...baseTables(),
       bookings: [pending({ coupon_id: COUPON_A })],
-      coupon_redemptions: [use(COUPON_A, BOOKING)],
+      coupon_redemptions: [usage(COUPON_A, BOOKING)],
     };
     const admin = fakeAdminDb(tables, {
       answer: (table, kind) => {
@@ -1103,27 +1370,6 @@ describe("setBookingCoupon: the deadline", () => {
     expect(events.map((e) => e.summary)).toEqual(["Cupón WELCOME10 aplicado"]);
   });
 
-  test("the booking's update and the use's delete are one operation: the clock is not looked at between them", async () => {
-    const { result, tables, kept } = await run(body({ code: "SPRING5" }), {
-      deps: { deadlineMs: 40 },
-      tables: {
-        bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
-      },
-      answer: async (table, kind) => {
-        // The update lands before the deadline; the history and the delete
-        // after it.
-        if (table === "coupon_redemptions" && kind === "delete")
-          await sleep(80);
-        return undefined;
-      },
-    });
-    expect(result).toEqual(COULD_NOT_CHECK);
-    await kept[0];
-    expect(tables.bookings![0]!.coupon_id).toBe(COUPON_B);
-    expect(tables.coupon_redemptions).toEqual([]);
-  });
-
   test("a keeper that throws costs nothing", async () => {
     const { result } = await run(body(), {
       deps: {
@@ -1147,7 +1393,7 @@ describe("setBookingCoupon: it never writes what is not its own", () => {
     const { log } = await run(body({ code: "SPRING5" }), {
       tables: {
         bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
+        coupon_redemptions: [usage(COUPON_A, BOOKING)],
       },
     });
     const updates = log
@@ -1156,37 +1402,32 @@ describe("setBookingCoupon: it never writes what is not its own", () => {
     expect(updates).toEqual([{ coupon_id: COUPON_B }]);
   });
 
-  test("the update is conditioned on the booking still being open, and the delete on the booking alone", async () => {
+  test("the update is conditioned on the booking still being open, and on the coupon it read", async () => {
     const { log } = await run(body({ code: "SPRING5" }), {
       tables: {
         bookings: [pending({ coupon_id: COUPON_A })],
-        coupon_redemptions: [use(COUPON_A, BOOKING)],
+        coupon_redemptions: [usage(COUPON_A, BOOKING)],
       },
     });
-    const shown = (table: string, verb: string) =>
-      log
-        .filter(
-          (q) => q.table === table && q.chain.some((s) => s.name === verb),
-        )
-        .map((q) =>
-          q.chain
-            .filter((s) => ["eq", "neq", "in"].includes(s.name))
-            .map(
-              (s) =>
-                `${s.name}(${s.args.map((a) => JSON.stringify(a)).join(",")})`,
-            ),
-        );
-    expect(shown("bookings", "update")).toEqual([
+    const conditions = log
+      .filter(
+        (q) =>
+          q.table === "bookings" && q.chain.some((s) => s.name === "update"),
+      )
+      .map((q) =>
+        q.chain
+          .filter((s) => ["eq", "neq", "in", "is"].includes(s.name))
+          .map(
+            (s) =>
+              `${s.name}(${s.args.map((a) => JSON.stringify(a)).join(",")})`,
+          ),
+      );
+    expect(conditions).toEqual([
       [
         `eq("id",${JSON.stringify(BOOKING)})`,
         'eq("status","pending")',
         'in("payment_status",["pending","failed"])',
-      ],
-    ]);
-    expect(shown("coupon_redemptions", "delete")).toEqual([
-      [
-        `eq("booking_id",${JSON.stringify(BOOKING)})`,
-        `neq("coupon_id",${JSON.stringify(COUPON_B)})`,
+        `eq("coupon_id",${JSON.stringify(COUPON_A)})`,
       ],
     ]);
   });
@@ -1247,25 +1488,38 @@ describe("setBookingCoupon: the sources", () => {
     }
   });
 
-  test("the module writes exactly two things: the booking's coupon, and its own use", () => {
+  test("the module writes exactly ONE thing: the booking's coupon, as a compare-and-set; it never touches the table of uses", () => {
     const code = withoutComments(read("app/lib/coupons/booking-coupon.ts"));
     expect(code.match(/\.update\(/g)).toHaveLength(1);
-    expect(code).toMatch(/\.update\(\{ coupon_id: couponId \}\)/);
-    expect(code.match(/\.delete\(/g)).toHaveLength(1);
-    expect(code).toMatch(
-      /\.from\("coupon_redemptions"\)\s*\.delete\(\)\s*\.eq\("booking_id", bookingId\)/,
-    );
-    for (const verb of ["insert", "upsert", "rpc"]) {
+    expect(code).toMatch(/\.update\(\{ coupon_id: next \}\)/);
+    // The compare-and-set: the value it read, or null.
+    expect(code).toContain('open.is("coupon_id", null)');
+    expect(code).toContain('open.eq("coupon_id", previous)');
+    // No delete, no insert, no function of the database, in any spelling; and
+    // the table of uses is not even named.
+    for (const verb of ["delete", "insert", "upsert", "rpc"]) {
       expect(code).not.toMatch(new RegExp(`\\.${verb}\\b`));
     }
+    expect(code).not.toMatch(WRITE_INDEX);
+    expect(code).not.toContain("coupon_redemptions");
     // Never the price: the checkout writes it.
     expect(code).not.toMatch(/\.update\([^)]*price/);
     // By claim, not by `bookingAccess`: a guest has no account.
     expect(code).toContain("holdsClaim(");
     expect(code).not.toContain("bookingAccess(");
-    // The booking first, the use second.
-    expect(code.indexOf("writeCoupon(db, booking.id")).toBeLessThan(
-      code.indexOf("dropRedemption(db, booking.id"),
+  });
+
+  test("the answer types are in `types.ts`, which the browser can import: no server module comes with them", () => {
+    const types = read("app/lib/coupons/types.ts");
+    expect(types).toContain("export type SetBookingCouponReason");
+    expect(types).toContain("export type SetBookingCouponResult");
+    expect(types).toContain("export type ConfirmCouponRefused");
+    // Types only, and only type imports: nothing that reaches `next/server`.
+    expect(withoutComments(types)).not.toMatch(/^import (?!type )/m);
+    const code = withoutComments(read("app/lib/coupons/booking-coupon.ts"));
+    expect(code).not.toMatch(/export type SetBookingCoupon(Reason|Result)\b/);
+    expect(withoutComments(read("app/actions/booking-coupon.ts"))).toContain(
+      'from "@/lib/coupons/types"',
     );
   });
 

@@ -1041,6 +1041,22 @@ describe("the last step: the coupon", () => {
     expect(accepted).toMatchObject({ kind: "promoted", couponApplied: true });
   });
 
+  test("the draft's address and the form's are compared by the one normalisation (case and spaces), so her own draft still counts as hers", async () => {
+    tables.bookings.push(draftRow({ email: "  Ana@EXAMPLE.com " }));
+    const asked: JudgeInput[] = [];
+    const { coupon } = couponDeps(
+      {},
+      {
+        judge: async (input: JudgeInput) => {
+          asked.push(input);
+          return refusal("not_found");
+        },
+      },
+    );
+    await confirmWith(coupon, { email: "ana@example.com" });
+    expect(asked[0]).toMatchObject({ bookingId: DRAFT });
+  });
+
   test("a draft of another address is not handed to the judge as hers", async () => {
     tables.bookings.push(draftRow({ email: "other@x.com" }));
     const asked: JudgeInput[] = [];

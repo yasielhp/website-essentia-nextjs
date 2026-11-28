@@ -154,10 +154,22 @@
 --     keep a count exact would be worse than one use too many.
 --     The dashboard counts live uses with the SAME predicate (the booking's
 --     status is not `cancelled`), so what it shows is what this decides on.
---     Removing a coupon from a pending booking, or swapping it for another,
---     must delete or replace that booking's `coupon_redemptions` row
---     (the application does it; a swap through this function replaces it),
---     otherwise the row keeps counting for as long as the booking lives.
+--     WHO OWNS THE ROW. The application's CHECKOUT owns a booking's
+--     `coupon_redemptions` row: it writes it through this function when it
+--     opens an order for a booking that carries a coupon (a swap is this
+--     function REPLACING the row, `ON CONFLICT (booking_id)`), and it deletes
+--     the row when it opens an order for a booking that carries NO coupon, so
+--     a row never outlives the coupon its booking carries past the next order.
+--     Nothing else writes it. In particular `setBookingCoupon` (the payment
+--     step's apply, swap and remove) only writes `bookings.coupon_id` and
+--     NEVER touches this table: an order already open at the bank was priced
+--     with the coupon, and the Redsys notification judges a payment only
+--     against the booking's price, so freeing the use while that order is open
+--     would let the discounted payment land with no use counted against the
+--     coupon (and, repeated, would get round `max_per_client`). Until the next
+--     order is opened the row therefore keeps counting, which is the safe
+--     side: it can only make a coupon look used up for a moment, never give
+--     one away.
 --
 --     Why plpgsql, VOLATILE and not STABLE. The lock is taken by the first
 --     statement and the counts are LATER statements: in READ COMMITTED each

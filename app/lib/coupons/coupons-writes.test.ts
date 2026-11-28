@@ -14,13 +14,19 @@ import { dirname, join, normalize, relative } from "node:path";
  *    that was used is history (a redemption points at it) and every other one
  *    is switched off, so there is no delete to guard and no action named like
  *    one.
- *  - `coupon_redemptions` is written, outside the database function
- *    `reserve_coupon`, by ONE module and ONE verb: `booking-coupon.ts` DELETES
- *    the booking's own use when she removes or swaps the coupon of a booking
- *    waiting for its payment (`setBookingCoupon`), after the conditional update
- *    of `bookings.coupon_id` proved the booking still open. Nobody inserts,
- *    updates or upserts it from the application: a use is written by
- *    `reserve_coupon` alone.
+ *  - `coupon_redemptions` is written by NOBODY yet, and when the checkout
+ *    task adds its writers it adds itself here. Its writers belong to the
+ *    CHECKOUT alone: the function `reserve_coupon` writes a use (and replaces
+ *    the row of a booking it reserves again, which is how a swap is settled),
+ *    and the checkout deletes a booking's row when it opens an order for a
+ *    booking that carries no coupon. `setBookingCoupon` (apply, swap, remove on
+ *    a booking waiting for its payment) writes `bookings.coupon_id` and NEVER
+ *    this table, because a use freed while an order may be open at the bank
+ *    lets a discounted payment land with no use counted against the coupon (an
+ *    order already open was priced with it, and the Redsys notification judges
+ *    a payment only against the booking's price), and, repeated, gets round
+ *    `max_per_client`. `booking-coupon.ts` therefore has no delete at all, and
+ *    the test below fails if it ever names the table in a query.
  *  - `reserve_coupon` is called by NOBODY yet, and when the checkout task adds
  *    it, it adds itself here.
  *
@@ -116,9 +122,10 @@ const BOOKING_COUPON = "app/lib/coupons/booking-coupon.ts";
 /** Each table and the only modules that may write it. */
 const WRITERS: Record<string, string[]> = {
   coupons: [SAVE],
-  // The delete of a booking's own use (`setBookingCoupon`). The checkout's
+  // Nobody yet: the checkout's deletion of a booking's row (when it opens an
+  // order for a booking with no coupon) is added by the task that writes it.
   // `reserve_coupon` is a function of the database, held to `RESERVE_CALLERS`.
-  coupon_redemptions: [BOOKING_COUPON],
+  coupon_redemptions: [],
 };
 const TABLES = Object.keys(WRITERS);
 /** The modules that call `reserve_coupon`. Nobody yet (see above). */
@@ -394,31 +401,26 @@ describe("nothing else writes a coupon", () => {
     }
   });
 
-  test("a use is only ever DELETED from the application, and only by the one module that proved the booking open first", () => {
+  test("nobody writes a use yet, and setBookingCoupon in particular never names the table in a query", () => {
     const verbs = (table: string, verb: string) =>
       new RegExp(`from\\(\\s*${named(table)}\\s*\\)\\s*\\.${verb}\\s*\\(`);
-    for (const verb of ["insert", "update", "upsert"]) {
-      expect(
-        all.filter((path) =>
+    for (const verb of ["insert", "update", "upsert", "delete"]) {
+      expect({
+        verb,
+        writers: all.filter((path) =>
           verbs("coupon_redemptions", verb).test(read(path)),
         ),
-      ).toEqual([]);
+      }).toEqual({ verb, writers: [] });
     }
     expect(
       all.filter((path) => deletes("coupon_redemptions").test(read(path))),
-    ).toEqual([BOOKING_COUPON]);
-    expect(read(BOOKING_COUPON).match(/\.delete\s*\(/g)).toHaveLength(1);
-    // The delete follows the conditional update of the booking: the use of a
-    // booking paid in between must never be erased.
+    ).toEqual([]);
+    // The module of the payment step's coupon changes `bookings.coupon_id`
+    // and that is all: no query of the uses at all (the judge reads them for
+    // its counts, in another module), and no delete of anything.
     const source = read(BOOKING_COUPON);
-    expect(source.indexOf("await writeCoupon(db, booking.id")).toBeGreaterThan(
-      -1,
-    );
-    expect(source.lastIndexOf("await dropRedemption(")).toBeGreaterThan(
-      source.indexOf("await writeCoupon("),
-    );
-    // It takes its client from its caller, or makes it itself; it is not the
-    // browser's.
+    expect(touches("coupon_redemptions").test(source)).toBe(false);
+    expect(/\.delete\s*\(/.test(source)).toBe(false);
     expect(browser.has(BOOKING_COUPON)).toBe(false);
     expect(directive(source, "client")).toBe(false);
     expect(BROWSER_CLIENT.test(source)).toBe(false);
