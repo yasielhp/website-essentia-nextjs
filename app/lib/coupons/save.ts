@@ -54,10 +54,10 @@ export type { CouponField, CouponInput, CouponUpdateInput } from "./input";
  * test (`coupons-writes.test.ts`) reads the source and fails if anything but
  * this module writes the table, or if anything deletes from it.
  *
- * The site's cache is NOT dropped here yet: the promotional window's tag
- * (`promo-modal`) does not exist in the code until its own task. The outcome
- * says `written` (the row was written, or a write was begun and nobody knows
- * how it ended), which is what that task will drop the tag on.
+ * The site's cache is NOT dropped here: this module stays free of Next's cache.
+ * The outcome says `written` (the row was written, or a write was begun and
+ * nobody knows how it ended), and the door (`app/actions/coupons.ts`) drops the
+ * promotional window's tag (`promo-modal`, `app/lib/promo/refresh.ts`) on it.
  */
 
 export type CouponSaveError =

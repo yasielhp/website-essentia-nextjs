@@ -18,8 +18,10 @@
  *            eq, neq, in, is, order (with `ascending`), range, limit,
  *            maybeSingle, single
  *   writes   insert and update (each with `.select()` to read the row back),
- *            delete; `coupons.code` and `coupon_redemptions.booking_id` are
- *            UNIQUE and a second one answers Postgres' own `23505`
+ *            delete, and upsert (`onConflict` a column of the table; the row
+ *            that has it is replaced, else one is added); `coupons.code`,
+ *            `coupon_redemptions.booking_id` and `app_settings.key` are UNIQUE
+ *            and a second insert answers Postgres' own `23505`
  *
  * What it cannot show, because the migration is not applied to the live
  * database: the real column types, the CHECK constraints, that the embed
@@ -41,6 +43,7 @@ const SUPPORTED = new Set([
   "select",
   "insert",
   "update",
+  "upsert",
   "delete",
   "eq",
   "neq",
@@ -66,7 +69,12 @@ const UNIQUE: Record<string, { column: string; constraint: string }> = {
     column: "booking_id",
     constraint: "coupon_redemptions_booking_id_key",
   },
+  // The settings are keyed by their name: no id of their own.
+  app_settings: { column: "key", constraint: "app_settings_pkey" },
 };
+
+/** Tables whose rows have no `id` or `created_at` to make up on an insert. */
+const NO_GENERATED_COLUMNS = new Set(["app_settings"]);
 
 /** Splits `a, b(c, d), e` at the commas outside parentheses. */
 function selectItems(text: string): string[] {
@@ -109,6 +117,13 @@ export function fakeAdminDb(
   } = {},
 ): { db: ReturnType<typeof chainDb>["db"]; log: Query[]; tables: Tables } {
   let serial = 0;
+  const generated = (table: string): Row =>
+    NO_GENERATED_COLUMNS.has(table)
+      ? {}
+      : {
+          id: `00000000-0000-4000-8000-${String(++serial).padStart(12, "0")}`,
+          created_at: new Date().toISOString(),
+        };
 
   const built = chainDb(async (table, chain: Step[]) => {
     const kind = kindOf(chain);
@@ -150,8 +165,7 @@ export function fakeAdminDb(
       touched = [];
       for (const item of Array.isArray(given) ? given : [given]) {
         const row: Row = {
-          id: `00000000-0000-4000-8000-${String(++serial).padStart(12, "0")}`,
-          created_at: new Date().toISOString(),
+          ...generated(table),
           ...(item as Row),
         };
         if (
@@ -194,7 +208,30 @@ export function fakeAdminDb(
       touched = matching();
       tables[table] = rows.filter((row) => !touched.includes(row));
     } else if (kind === "upsert") {
-      return { data: null, error: { message: "fake: unsupported upsert" } };
+      const step = chain.find((s) => s.name === "upsert")!;
+      const given = step.args[0];
+      const conflict =
+        (step.args[1] as { onConflict?: string } | undefined)?.onConflict ??
+        UNIQUE[table]?.column;
+      if (!conflict) {
+        return {
+          data: null,
+          error: { message: "fake: upsert needs an onConflict column" },
+        };
+      }
+      touched = [];
+      for (const item of Array.isArray(given) ? given : [given]) {
+        const incoming = item as Row;
+        const existing = rows.find((r) => r[conflict] === incoming[conflict]);
+        if (existing) {
+          Object.assign(existing, incoming);
+          touched.push(existing);
+        } else {
+          const row: Row = { ...generated(table), ...incoming };
+          rows.push(row);
+          touched.push(row);
+        }
+      }
     } else {
       touched = matching();
     }

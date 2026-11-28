@@ -1,0 +1,210 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import es from "../../../messages/es/dashboard.json";
+import en from "../../../messages/en/dashboard.json";
+import { PROMO_ERROR_KEYS } from "./form-submit";
+import { PROMO_VALIDATION_KEYS } from "./form-state";
+import { PROMO_TEXT_KEYS } from "./schema";
+
+/**
+ * The words of the promotional window's page, in both languages: the two files
+ * hold the same keys with the same placeholders, every key the code can ask
+ * for has a text, and nothing is left blank. `check:messages` (the Python
+ * script) skips every key built from a template, so the page's own keys are
+ * held here, including the ones the code builds.
+ */
+
+const ROOT = join(import.meta.dir, "..", "..", "..");
+const SCREENS = join(
+  ROOT,
+  "app/(dashboard)/dashboard/coupons/popup/_components",
+);
+
+type Tree = { [key: string]: string | Tree };
+
+/** Every leaf of a tree as `a.b.c`. */
+function flatten(node: Tree, prefix = ""): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (typeof value === "string") out[`${prefix}${key}`] = value;
+    else Object.assign(out, flatten(value, `${prefix}${key}.`));
+  }
+  return out;
+}
+
+const flat = {
+  es: flatten(es as unknown as Tree),
+  en: flatten(en as unknown as Tree),
+};
+
+/** The names inside `{…}` of an ICU message, without the plural branches' own text. */
+function placeholders(text: string): string[] {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/\{\s*([a-zA-Z_]+)\s*[,}]/g)) names.add(m[1]!);
+  return [...names].sort();
+}
+
+const PREFIX = "coupons.popup.";
+const keys = (locale: "es" | "en") =>
+  Object.keys(flat[locale])
+    .filter((key) => key.startsWith(PREFIX))
+    .sort();
+
+describe("the window's copy is the same in both languages", () => {
+  test("the same keys, none missing on either side", () => {
+    expect(keys("es")).toEqual(keys("en"));
+    expect(keys("es").length).toBeGreaterThan(60);
+  });
+
+  test("every text is written (no blank, no stray space around it)", () => {
+    for (const locale of ["es", "en"] as const) {
+      for (const key of keys(locale)) {
+        const text = flat[locale][key]!;
+        expect(text.trim()).not.toBe("");
+        expect(text).toBe(text.trim());
+      }
+    }
+  });
+
+  test("each key takes the same values in both languages", () => {
+    for (const key of keys("es")) {
+      expect({ key, names: placeholders(flat.es[key]!) }).toEqual({
+        key,
+        names: placeholders(flat.en[key]!),
+      });
+    }
+  });
+
+  test("no text can be read as markup or as an unfinished placeholder", () => {
+    for (const locale of ["es", "en"] as const) {
+      for (const key of keys(locale)) {
+        const text = flat[locale][key]!;
+        expect({ key, angle: /[<>]/.test(text) }).toEqual({
+          key,
+          angle: false,
+        });
+        // No apostrophe: the message format reads it as an escape.
+        expect({ key, quote: text.includes("'") }).toEqual({
+          key,
+          quote: false,
+        });
+      }
+    }
+  });
+
+  test("the crumb and the button are named in both, and Spanish says the owner's words", () => {
+    for (const locale of ["es", "en"] as const) {
+      expect(
+        flat[locale]["breadcrumbs.leaves.promoModal"]?.trim(),
+      ).toBeTruthy();
+      expect(flat[locale]["coupons.popup.link"]?.trim()).toBeTruthy();
+      expect(flat[locale]["coupons.popup.title"]?.trim()).toBeTruthy();
+    }
+    expect(flat.es["coupons.popup.link"]).toBe("Ventana de bienvenida");
+    expect(flat.es["breadcrumbs.leaves.promoModal"]).toBe(
+      "Ventana de bienvenida",
+    );
+  });
+});
+
+describe("every key the code builds has a text", () => {
+  const sections: (readonly [string, readonly string[]])[] = [
+    ["coupons.popup.errors", PROMO_ERROR_KEYS],
+    ["coupons.popup.validation", PROMO_VALIDATION_KEYS],
+    [
+      "coupons.popup.warnings.coupon",
+      ["inactive", "not_started", "expired", "exhausted"],
+    ],
+    [
+      "coupons.popup.coupon.state",
+      [
+        "inactive",
+        "not_started",
+        "expired",
+        "exhausted",
+        "unknown",
+        "unchecked",
+      ],
+    ],
+    [
+      "coupons.popup.warnings",
+      [
+        "heading",
+        "couponUnknown",
+        "languageIncomplete",
+        "nothingToShow",
+        "noCoupon",
+        "notStarted",
+        "ended",
+      ],
+    ],
+    ...PROMO_TEXT_KEYS.map(
+      (key) => [`coupons.popup.text.${key}`, ["label", "help"]] as const,
+    ),
+  ];
+
+  for (const [section, wanted] of sections) {
+    test(section, () => {
+      for (const locale of ["es", "en"] as const) {
+        for (const key of wanted) {
+          expect({
+            locale,
+            key: `${section}.${key}`,
+            text: flat[locale][`${section}.${key}`]?.trim(),
+          }).toEqual({
+            locale,
+            key: `${section}.${key}`,
+            text: expect.any(String),
+          });
+          expect(flat[locale][`${section}.${key}`]!.trim()).not.toBe("");
+        }
+      }
+    });
+  }
+
+  test("every key the screens ask for in plain text exists, in both languages", () => {
+    // Each component opens its own namespace (the form also has the discard bar's).
+    const namespaces: Record<string, string[]> = {
+      "promo-form.tsx": ["coupons.popup.", "coupons.popup.form."],
+      "promo-editor.tsx": ["coupons.popup."],
+      "promo-preview.tsx": ["coupons.popup.preview."],
+    };
+    let asked = 0;
+    for (const [name, prefixes] of Object.entries(namespaces)) {
+      const source = readFileSync(join(SCREENS, name), "utf8");
+      for (const m of source.matchAll(/(?<![\w.])t\(\s*"([\w.]+)"/g)) {
+        asked++;
+        for (const locale of ["es", "en"] as const) {
+          const found = prefixes.some(
+            (prefix) => `${prefix}${m[1]!}` in flat[locale],
+          );
+          expect({ name, key: m[1], locale, found }).toEqual({
+            name,
+            key: m[1],
+            locale,
+            found: true,
+          });
+        }
+      }
+    }
+    expect(asked).toBeGreaterThan(30);
+  });
+
+  test("the keys the form's ternaries and templates build are all written", () => {
+    // `t(ui.banner === "stale" ? "errors.stale" : "errors.timeout")`, the
+    // coupon's `t(state.couponCode === "" ? "coupon.noneHelp" : ...)`.
+    for (const locale of ["es", "en"] as const) {
+      for (const key of [
+        "errors.stale",
+        "errors.timeout",
+        "coupon.noneHelp",
+        "coupon.conditionsHelp",
+        "coupon.state.unknown",
+        "coupon.state.unchecked",
+      ]) {
+        expect(flat[locale][`${PREFIX}${key}`]?.trim()).toBeTruthy();
+      }
+    }
+  });
+});

@@ -269,8 +269,12 @@ export function discountFromText(
   return cents > COUPON_INT_MAX ? { error: "fixedTooBig" } : { value: cents };
 }
 
-/** The bound to send for a day: the instant it came with when the day is untouched, else the day's edge. */
-function boundFor(
+/**
+ * The bound to send for a day: the instant it came with when the day is
+ * untouched, else the day's edge. Exported for the promotional window's page,
+ * whose dates are Canary days the same way.
+ */
+export function boundFor(
   day: string,
   original: string | null,
   edge: (day: string) => string | null,

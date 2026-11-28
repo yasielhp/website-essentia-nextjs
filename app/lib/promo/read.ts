@@ -1,0 +1,122 @@
+import { getAdminClient } from "@/lib/insforge-admin";
+import {
+  asAdmin,
+  COUPON_CALL_DEADLINE_MS,
+  type AdminFailure,
+} from "@/lib/coupons/admin-call";
+import { PROMO_SETTING_KEY } from "./constants";
+import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
+
+/**
+ * Reading the promotional window. SERVER ONLY (the service key). There are two
+ * readers, because they answer two different questions:
+ *
+ *  - `readPromoModal()`: WHAT THE SITE SHOWS. Public in effect (the route of
+ *    the window serves it to anybody), so it reads the way `readPaymentSettings`
+ *    does and for the same reason: a missing row, a value that is not a window,
+ *    a read the database refused and one that threw all come back as the
+ *    default, which is a window that is SWITCHED OFF. A bad edit or an outage
+ *    can only cost the visitors a window, never break a page, and never show
+ *    one that was not meant to be. It never throws. The price of that kindness
+ *    is that "the read failed" and "it is off" look the same to the caller: a
+ *    cache that holds this answer holds a blip for as long as it lives.
+ *
+ *  - `readPromoModalForAdmin(token)`: WHAT THE PAGE EDITS. Administrators
+ *    only, through the same door as every coupon call (`asAdmin`: the role
+ *    check, one clock of eight seconds, failures said without their why). Here
+ *    a failed read must NOT look like an empty setting: the page would open on
+ *    the default and an administrator who then saved would replace the real
+ *    window with a blank one. So it answers `ok: false` on any failure, and
+ *    tells apart a setting never saved (`updatedAt: null`, the screen opens on
+ *    the default and a first save only lands while there is still no row) from
+ *    one that is saved but cannot be read (`unreadable`: the screen opens on
+ *    the default too, says so, and a save is held to the row's `updatedAt`).
+ *
+ * Nothing here writes.
+ */
+
+export async function readPromoModal(): Promise<PromoModal> {
+  try {
+    const { data, error } = await getAdminClient()
+      .database.from("app_settings")
+      .select("value")
+      .eq("key", PROMO_SETTING_KEY)
+      .maybeSingle();
+    if (error) {
+      console.error("[promo] the promotional window is unreadable:", error);
+      return defaultPromoModal();
+    }
+    const value = (data as { value: unknown } | null)?.value;
+    return parsePromoModal(value) ?? defaultPromoModal();
+  } catch (error) {
+    console.error("[promo] the promotional window is unreadable:", error);
+    return defaultPromoModal();
+  }
+}
+
+export type PromoAdminReply =
+  | {
+      ok: true;
+      setting: PromoModal;
+      /**
+       * The version the page was shown, an instant in UTC with milliseconds
+       * (what `toISOString` writes, which is how this code always writes it);
+       * null when there is no row yet.
+       */
+      updatedAt: string | null;
+      /** A row exists but is not a window the schema accepts: `setting` is the default. */
+      unreadable: boolean;
+    }
+  | { ok: false; error: AdminFailure };
+
+/** An instant as UTC text with milliseconds; null when it is not an instant. */
+function version(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : new Date(at).toISOString();
+}
+
+export async function readPromoModalForAdmin(
+  accessToken: string | null,
+  { deadlineMs = COUPON_CALL_DEADLINE_MS }: { deadlineMs?: number } = {},
+): Promise<PromoAdminReply> {
+  const run = await asAdmin(
+    accessToken,
+    deadlineMs,
+    "read the promotional window",
+    async (call): Promise<PromoAdminReply> => {
+      const row = (await call.rows(
+        "read the promotional window",
+        call.db
+          .from("app_settings")
+          .select("value, updated_at")
+          .eq("key", PROMO_SETTING_KEY)
+          .maybeSingle(),
+      )) as { value: unknown; updated_at: unknown } | null;
+      if (!row) {
+        return {
+          ok: true,
+          setting: defaultPromoModal(),
+          updatedAt: null,
+          unreadable: false,
+        };
+      }
+      const setting = parsePromoModal(row.value);
+      const updatedAt = version(row.updated_at);
+      // A row whose version cannot be read cannot be guarded: the save
+      // would be refused as stale for ever. Saying so is the honest answer.
+      if (updatedAt === null) return { ok: false, error: "failed" };
+      return {
+        ok: true,
+        setting: setting ?? defaultPromoModal(),
+        updatedAt,
+        unreadable: setting === null,
+      };
+    },
+  );
+  if (run.done) return run.value;
+  return {
+    ok: false,
+    error: run.error === "too_large" ? "failed" : run.error,
+  };
+}

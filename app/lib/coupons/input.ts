@@ -115,6 +115,15 @@ const bound = (readable: (text: string) => boolean) =>
     .transform((text) => new Date(Date.parse(text)).toISOString())
     .nullable();
 
+/**
+ * The same two bounds for anything else that opens and closes on dates the
+ * way a coupon does (the promotional window: `app/lib/promo/schema.ts`). One
+ * definition of "an instant that says what it means", so the window and the
+ * coupon it announces read their dates by the same rules.
+ */
+export const startBoundSchema = bound(readableStart);
+export const endBoundSchema = bound(readableEnd);
+
 const noRepeats = (list: readonly string[]) =>
   new Set(list).size === list.length;
 

@@ -39,6 +39,7 @@
       "new": "Nuevo",
       "newWhatsAppTemplate": "Nueva plantilla de WhatsApp",
       "newCoupon": "Nuevo cupón",
+      "promoModal": "Ventana de bienvenida",
       "partner": "Reserva de partner",
       "edit": "Editar",
       "registrations": "Inscripciones",
@@ -572,6 +573,11 @@
       "failed": "Pago fallido",
       "refunded": "Reembolsada",
       "deposit_paid": "Depósito pagado"
+    },
+    "coupon": {
+      "line": "Cupón {code} · precio de lista {list} · descuento −{discount} · total con cupón {total} · {status}",
+      "cancelled": "(reserva cancelada: el uso queda libre)",
+      "repriced": "(el precio de la reserva es ahora {price})"
     }
   },
   "transactions": {
@@ -2697,6 +2703,130 @@
     "title": "Cupones",
     "tooLarge": "Hay demasiados cupones para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web.",
     "new": "Nuevo cupón",
+    "popup": {
+      "link": "Ventana de bienvenida",
+      "title": "Ventana de bienvenida",
+      "intro": "La ventana que sale a quien entra en la web. Anuncia un cupón y su botón lleva a reservar.",
+      "loading": "Cargando la ventana de bienvenida…",
+      "unreadable": "Lo que había guardado no se puede leer, así que la página parte de una ventana en blanco. Si guardas, sustituyes lo anterior.",
+      "sections": {
+        "when": "Cuándo sale",
+        "coupon": "Cupón",
+        "text": "Texto"
+      },
+      "form": {
+        "statusOn": "Encendida",
+        "statusOff": "Apagada",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "reload": "Recargar la página",
+        "discardConfirm": "¿Descartar los cambios de la ventana?",
+        "discardKeep": "Seguir editando",
+        "discardYes": "Descartar"
+      },
+      "when": {
+        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta, y no vuelve a salir a quien la cerró."
+      },
+      "enabled": {
+        "label": "Ventana encendida",
+        "hint": "Si está encendida, sale a quien entra en la web, dentro de las fechas de abajo. Se guarda con el formulario."
+      },
+      "delay": {
+        "label": "Segundos de espera",
+        "help": "Desde que se abre la página hasta que sale la ventana, de 0 a 60."
+      },
+      "dates": {
+        "startsOn": "Desde",
+        "endsOn": "Hasta",
+        "help": "Los días son de hora de Canarias: empieza a primera hora del primer día y acaba a última hora del último. Vacío, sin fecha."
+      },
+      "coupon": {
+        "description": "El cupón que anuncia, elegido entre los que ya existen.",
+        "label": "Cupón que anuncia",
+        "help": "Solo se anuncia un cupón que funciona: uno desactivado, caducado o sin usos no se anuncia.",
+        "none": "Sin cupón",
+        "noneHelp": "Sin cupón, la ventana solo anuncia y su botón lleva a reservar.",
+        "conditionsHelp": "El botón guarda el código y lleva a reservar; el descuento se aplica al pagar. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban en el paso de pago, cuando ya hay correo.",
+        "loading": "Cargando los cupones…",
+        "failed": "No se pudieron cargar los cupones. El cupón guardado se conserva tal como está.",
+        "retry": "Reintentar",
+        "state": {
+          "inactive": "desactivado",
+          "not_started": "aún no empieza",
+          "expired": "caducado",
+          "exhausted": "sin usos",
+          "unknown": "no existe",
+          "unchecked": "sin comprobar"
+        }
+      },
+      "text": {
+        "description": "En español y en inglés: cada visitante lo ve en el idioma de la web que lee.",
+        "language": "Idioma del texto",
+        "languageHint": "Un idioma sin título o sin botón no se muestra: quien lea la web en ese idioma no verá la ventana.",
+        "incomplete": "(incompleto)",
+        "eyebrow": {
+          "label": "Antetítulo",
+          "help": "La línea pequeña sobre el título. Opcional."
+        },
+        "title": {
+          "label": "Título",
+          "help": "Solo texto: sin etiquetas ni saltos de línea."
+        },
+        "body": {
+          "label": "Texto",
+          "help": "Un solo párrafo, sin etiquetas. Opcional."
+        },
+        "button": {
+          "label": "Botón",
+          "help": "Lo que dice el botón, por ejemplo «Reservar»."
+        }
+      },
+      "preview": {
+        "heading": "Vista previa",
+        "note": "Así se verá en la web, en el idioma elegido arriba. Es un dibujo: no se puede pulsar.",
+        "delay": "{seconds, plural, =0 {Sale nada más entrar.} one {Sale 1 segundo después de entrar.} other {Sale # segundos después de entrar.}}",
+        "emptyTitle": "Sin título",
+        "emptyButton": "Botón"
+      },
+      "warnings": {
+        "heading": "Avisos",
+        "couponUnknown": "No hay ningún cupón con el código {code} (puede que se haya cambiado). La ventana no saldrá hasta que elijas otro.",
+        "coupon": {
+          "inactive": "El cupón {code} está desactivado: la ventana no saldrá hasta que lo actives.",
+          "not_started": "El cupón {code} aún no ha empezado: la ventana no saldrá hasta entonces.",
+          "expired": "El cupón {code} ya ha caducado: la ventana no saldrá.",
+          "exhausted": "Al cupón {code} no le quedan usos: la ventana no saldrá."
+        },
+        "languageIncomplete": "Falta el título o el botón en {languages}: quien lea la web en ese idioma no verá la ventana.",
+        "nothingToShow": "Está encendida, pero ningún idioma tiene título y botón: no saldría nada.",
+        "noCoupon": "Sin cupón, la ventana solo anuncia y su botón lleva a reservar.",
+        "notStarted": "Está encendida, pero su fecha de inicio aún no ha llegado: no sale todavía.",
+        "ended": "Está encendida, pero su fecha final ya ha pasado: ya no sale."
+      },
+      "errors": {
+        "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
+        "invalid": "Algún dato no es válido. Revisa el formulario.",
+        "stale": "La ventana ha cambiado desde que abriste la página: alguien la ha guardado. No se guardó nada. Recarga para ver la versión actual.",
+        "failed": "No se pudo completar. Inténtalo de nuevo.",
+        "timeout": "El servidor no contestó a tiempo. Puede que la ventana se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
+        "generic": "Algo ha fallado. Inténtalo de nuevo."
+      },
+      "toasts": {
+        "saved": "Ventana guardada"
+      },
+      "validation": {
+        "codeInvalid": "Ese código no es válido. Elige un cupón de la lista.",
+        "delayInvalid": "Indica un número entero de segundos, de 0 a 60.",
+        "dateInvalid": "Esa fecha no es válida.",
+        "dateIncomplete": "La fecha está a medias: complétala o bórrala.",
+        "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
+        "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
+        "tooLong": "Es demasiado largo: admite {max} caracteres como máximo.",
+        "plainText": "Escribe solo texto: sin etiquetas HTML ni saltos de línea.",
+        "invalidField": "Revisa este dato.",
+        "unknownCoupon": "Ese cupón ya no existe. Elige otro."
+      }
+    },
     "table": {
       "state": "Estado",
       "code": "Código",

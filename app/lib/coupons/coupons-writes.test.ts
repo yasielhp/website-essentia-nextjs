@@ -862,3 +862,163 @@ describe("the checks themselves, and the bypasses they now catch", () => {
     expect(browser.has("app/lib/session-types/save.ts")).toBe(false);
   });
 });
+
+// ── The promotional window's setting ────────────────────────────────────
+//
+// The window (the modal a visitor sees on entering the site) is one JSON value
+// in `app_settings`, under the key `promo_modal`. The table is shared with the
+// payments setting (`writePaymentSettings`), so what is pinned here is BY KEY:
+// each writer of the table writes its own key, the window's key is written by
+// one module, and the browser touches none of it. The table itself is closed to
+// the browser by row level security with no policies (checked live on
+// 2026-11-28: `relrowsecurity` true, no policy), so the public site reads it
+// with the service key, on the server.
+
+const PROMO_SAVE = "app/lib/promo/save.ts";
+const PROMO_READ = "app/lib/promo/read.ts";
+const PROMO_CONSTANTS = "app/lib/promo/constants.ts";
+const PROMO_REFRESH = "app/lib/promo/refresh.ts";
+const PROMO_DOOR = "app/actions/promo-modal.ts";
+const PAYMENT_SETTINGS = "app/lib/settings/app-settings.ts";
+
+/** Everything of the window's own that has to be safe to bundle for the browser. */
+const PROMO_PURE = [
+  "schema",
+  "window",
+  "coupon-warning",
+  "coupon-options",
+  "coupons-known",
+  "form-state",
+  "form-submit",
+  "form-outcome",
+  "form-warnings",
+].map((name) => `app/lib/promo/${name}.ts`);
+
+describe("the promotional window's setting", () => {
+  test("`app_settings` is written by the payments setting and by the window's save, and by nothing else", () => {
+    expect(
+      all.filter((path) => notARead("app_settings").test(read(path))).sort(),
+    ).toEqual([PROMO_SAVE, PAYMENT_SETTINGS].sort());
+  });
+
+  test("each writer writes its own key: the window's is named by one module and the payments writer never mentions it", () => {
+    // A string literal (comments name the key between backticks).
+    const literal = /["']promo_modal["']/;
+    expect(all.filter((path) => literal.test(read(path)))).toEqual([
+      PROMO_CONSTANTS,
+    ]);
+    expect(/promo/i.test(read(PAYMENT_SETTINGS))).toBe(false);
+    expect(read(PAYMENT_SETTINGS)).toContain('key: "payments"');
+    // The window's save takes the key from the constants, in the row and in
+    // the conditional update.
+    const save = read(PROMO_SAVE);
+    expect(save).toMatch(/from\s+["']\.\/constants["']/);
+    expect(save).toContain("key: PROMO_SETTING_KEY");
+    expect(save).not.toContain('"payments"');
+    // The public read takes it from there too, and writes nothing.
+    expect(read(PROMO_READ)).toContain("PROMO_SETTING_KEY");
+    expect(notARead("app_settings").test(read(PROMO_READ))).toBe(false);
+  });
+
+  test("the save and the page's read go through the administrators' door and never make the database client; only the public read does", () => {
+    const makesClient = (source: string) =>
+      /insforge-admin|getAdminClient/.test(source);
+    expect({
+      save: makesClient(read(PROMO_SAVE)),
+      read: makesClient(read(PROMO_READ)),
+      door: makesClient(read(PROMO_DOOR)),
+    }).toEqual({ save: false, read: true, door: false });
+    expect(/\basAdmin\(\s*accessToken\b/.test(read(PROMO_SAVE))).toBe(true);
+    expect(read(PROMO_SAVE).match(/\basAdmin\(/g)).toHaveLength(1);
+    // The one read that hands data to a screen asks who is calling, and the
+    // public read is the only function of the module that does not.
+    expect(read(PROMO_READ).match(/\basAdmin\(/g)).toHaveLength(1);
+    expect(read(PROMO_READ)).toMatch(
+      /export async function readPromoModalForAdmin\(\s*accessToken: string \| null/,
+    );
+  });
+
+  test("the door is a module of actions: it opens with 'use server' and exports the two async functions, and only them", () => {
+    const source = read(PROMO_DOOR);
+    expect(source.trimStart().startsWith('"use server"')).toBe(true);
+    const exported = [...source.matchAll(/^export\s+(.*)$/gm)].map(
+      (m) => m[1]!,
+    );
+    for (const line of exported) {
+      expect(line).toMatch(/^async function \w+\(/);
+    }
+    expect(
+      exported.map((line) => /^async function (\w+)/.exec(line)![1]),
+    ).toEqual(["getPromoModal", "savePromoModal"]);
+    // Both go through their core, with the token first.
+    expect(source).toContain("readPromoModalForAdmin(accessToken)");
+    expect(source).toContain("savePromoModalCore(accessToken, input)");
+  });
+
+  test("the tag is dropped by the two doors that can change the window, after a write, and nowhere else", () => {
+    const calls = (path: string) =>
+      read(path).match(/(?<!function )\bdropPromoModalCache\(/g)?.length ?? 0;
+    expect(
+      all.filter((path) => calls(path) > 0 && path !== PROMO_REFRESH).sort(),
+    ).toEqual(["app/actions/coupons.ts", PROMO_DOOR].sort());
+    // Every coupon write (create, edit, switch) and the window's own save.
+    expect(calls("app/actions/coupons.ts")).toBe(3);
+    expect(calls(PROMO_DOOR)).toBe(1);
+    // Only after the outcome says a write may have landed.
+    for (const path of ["app/actions/coupons.ts", PROMO_DOOR]) {
+      expect(
+        read(path).match(/if \(written\) dropPromoModalCache\(\);/g),
+      ).toHaveLength(calls(path));
+    }
+    // The tag is expired in one place.
+    expect(
+      all.filter((path) => /updateTag\(\s*PROMO_MODAL_TAG/.test(read(path))),
+    ).toEqual([PROMO_REFRESH]);
+  });
+
+  test("nothing that runs in the browser touches `app_settings`, reads included", () => {
+    expect(
+      [...browser].filter(
+        (path) =>
+          touches("app_settings").test(read(path)) ||
+          aliasedInDbModule("app_settings", read(path)),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the server-only modules never reach the browser", () => {
+    for (const path of [PROMO_SAVE, PROMO_READ, PROMO_REFRESH]) {
+      expect(browser.has(path)).toBe(false);
+    }
+  });
+
+  test("the pure modules, and the schema above all, are safe to bundle: nothing they import reaches the admin client or the auth guard", () => {
+    for (const start of PROMO_PURE) {
+      expect(all).toContain(start);
+      const server = [...reach([start])].filter((path) => {
+        const source = read(path);
+        return (
+          /from\s+["']@\/lib\/(insforge-admin|auth-guard)["']/.test(source) ||
+          /from\s+["']next\/(cache|headers)["']/.test(source) ||
+          directive(source, "server")
+        );
+      });
+      expect({ start, server }).toEqual({ start, server: [] });
+    }
+  });
+
+  test("the page, its form and its preview run in the browser and write nothing of their own", () => {
+    const screens = all.filter((path) =>
+      path.startsWith("app/(dashboard)/dashboard/coupons/popup/_components/"),
+    );
+    expect(screens.length).toBeGreaterThanOrEqual(4);
+    for (const path of screens) {
+      expect({ path, browser: browser.has(path) }).toEqual({
+        path,
+        browser: true,
+      });
+      expect(notARead("app_settings").test(read(path))).toBe(false);
+      expect(BROWSER_CLIENT.test(read(path))).toBe(false);
+    }
+  });
+});

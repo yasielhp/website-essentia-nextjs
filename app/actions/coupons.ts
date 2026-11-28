@@ -8,6 +8,7 @@ import {
   type CouponReply,
   type CouponUsesReply,
 } from "@/lib/coupons/read";
+import { dropPromoModalCache } from "@/lib/promo/refresh";
 import {
   saveCouponCore,
   setCouponActiveCore,
@@ -38,13 +39,16 @@ import {
  * Never throw and never return the database's text: every failure is a key the
  * screen translates.
  *
- * TODO(promo-modal task): the promotional window will read coupons through a
- * cached route tagged `promo-modal`. When that tag exists in the code, drop it
- * here with `updateTag` after every write whose outcome says `written` (the
- * cores already return it: it is true when the row was written or a write was
- * begun and nobody knows how it ended), in the same call, as
- * `app/actions/session-types.ts` does for its prices. Not before: the tag does
- * not exist yet, and an invented one would be dropped for nothing.
+ * THE PROMOTIONAL WINDOW IS TOLD. The window announces a coupon by its code
+ * and is served from a cache under the tag `promo-modal` (`app/lib/promo/`).
+ * Creating, editing or switching a coupon can change whether the window may
+ * show it (a coupon switched off must stop being announced at once, one just
+ * created may be the one the window already names), so every write whose
+ * outcome says `written` (the row was written, or a write was begun and nobody
+ * knows how it ended) drops the tag in the same call, with `updateTag`, as
+ * `app/actions/session-types.ts` does for its prices. A refusal never does,
+ * and a tag that cannot be dropped never turns a saved coupon into an error
+ * (`dropPromoModalCache`).
  */
 
 /** Creates a coupon. The answer carries its id and its code in capitals. */
@@ -52,11 +56,12 @@ export async function createCoupon(
   accessToken: string | null,
   input: unknown,
 ): Promise<CouponSaveReply> {
-  const { reply } = await saveCouponCore(
+  const { reply, written } = await saveCouponCore(
     accessToken,
     { mode: "create" },
     input,
   );
+  if (written) dropPromoModalCache();
   return reply;
 }
 
@@ -72,11 +77,12 @@ export async function updateCoupon(
   couponId: string,
   input: unknown,
 ): Promise<CouponSaveReply> {
-  const { reply } = await saveCouponCore(
+  const { reply, written } = await saveCouponCore(
     accessToken,
     { mode: "update", id: couponId },
     input,
   );
+  if (written) dropPromoModalCache();
   return reply;
 }
 
@@ -86,7 +92,12 @@ export async function setCouponActive(
   couponId: string,
   active: boolean,
 ): Promise<CouponActiveReply> {
-  const { reply } = await setCouponActiveCore(accessToken, couponId, active);
+  const { reply, written } = await setCouponActiveCore(
+    accessToken,
+    couponId,
+    active,
+  );
+  if (written) dropPromoModalCache();
   return reply;
 }
 

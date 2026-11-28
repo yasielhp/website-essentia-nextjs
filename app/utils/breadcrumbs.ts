@@ -124,6 +124,15 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     ];
   }
 
+  // The promotional window: Coupons (back to the list) › Welcome window. A
+  // fixed word, so without this the generic leaf would print it as it is.
+  if (section === "coupons" && rest.length === 1 && rest[0] === "popup") {
+    return [
+      { key: "sections.coupons", href: COUPONS_PATH },
+      { key: "leaves.promoModal" },
+    ];
+  }
+
   // A sub-list under a section — campaigns/segments — is its own crumb, so
   // the trail reads Campañas › Segmentos › <name> and not Campañas › <name>.
   const parents: Breadcrumb[] = [{ ...sectionCrumb, href: sectionHref }];
