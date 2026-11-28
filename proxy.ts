@@ -44,6 +44,6 @@ export const config = {
   // window: the session refresh below would put a `Set-Cookie` on a response
   // the CDN may keep and hand to the next visitor. It reads no session.
   matcher: [
-    "/((?!_next|monitoring|opengraph-image|twitter-image|api/promo-modal|.*\\..*).*)",
+    "/((?!_next|monitoring|opengraph-image|twitter-image|api/promo-modal(?:/|$)|.*\\..*).*)",
   ],
 };

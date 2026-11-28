@@ -222,6 +222,13 @@ describe("the proxy leaves this route alone", () => {
   test("the matcher does not run on /api/promo-modal", () => {
     expect(runs("/api/promo-modal")).toBe(false);
     expect(runs("/api/promo-modal?locale=es".split("?")[0]!)).toBe(false);
+    expect(runs("/api/promo-modal/x")).toBe(false);
+  });
+
+  test("a bare prefix would also have skipped a sibling route: only the route itself is left out", () => {
+    for (const path of ["/api/promo-modalx", "/api/promo-modal-admin"]) {
+      expect({ path, runs: runs(path) }).toEqual({ path, runs: true });
+    }
   });
 
   test("and still runs on the rest, the API included", () => {

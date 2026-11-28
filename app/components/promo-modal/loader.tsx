@@ -21,7 +21,7 @@ import { useConsentGate } from "./use-consent-answered";
  * "Only when there is one" is the point of doing the asking here: the request
  * is a few hundred bytes and goes through the small browser-safe reader
  * (`response.ts`), so a site whose window is switched off (most of the time)
- * never downloads the dialog, its script or its styles, and a visitor who will
+ * never downloads the dialog's script (its styles are utilities of the one global stylesheet, a few hundred bytes), and a visitor who will
  * be shown it does not wait on a second round trip, because the chunk is handed
  * the reply as a prop. The chunk is mounted when the reply says show, she has
  * not closed this version, the path may show it and the cookie notice is
@@ -65,7 +65,7 @@ const PromoModal = dynamic(
   { ssr: false },
 );
 
-export function PromoModalLoader({ locale }: { locale: string }) {
+function PromoModalLoaderBody({ locale }: { locale: string }) {
   const lang = promoLocale(locale);
   const pathname = usePathname();
   const consent = useConsentGate();
@@ -105,6 +105,20 @@ export function PromoModalLoader({ locale }: { locale: string }) {
   return (
     <PromoBoundary>
       <PromoModal locale={locale} reply={reply} consent={consent} />
+    </PromoBoundary>
+  );
+}
+
+/**
+ * What the layout mounts. The boundary is around the WHOLE loader, not only
+ * the lazily loaded dialog: a throw from the consent hook or from anything in
+ * the loader's own body would otherwise reach the site's error screen, and the
+ * window is an extra that must never cost a visitor the page.
+ */
+export function PromoModalLoader({ locale }: { locale: string }) {
+  return (
+    <PromoBoundary>
+      <PromoModalLoaderBody locale={locale} />
     </PromoBoundary>
   );
 }

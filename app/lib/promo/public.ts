@@ -12,7 +12,7 @@ import { promoShowsIn } from "./window";
  * and answers). Nothing here reads, writes or throws.
  *
  * THE SNAPSHOT IS WHAT IS KEPT, THE DECISION IS NOT. The route keeps the
- * setting and the coupon's own fields for five minutes
+ * setting and the coupon's own fields for a minute
  * (`PROMO_REVALIDATE_SECONDS`) under one cache tag, which saving the window and
  * creating, editing or switching a coupon all drop. The questions that depend
  * on the CLOCK and on the visitor's LANGUAGE (is it inside its dates, is that
@@ -42,8 +42,11 @@ import { promoShowsIn } from "./window";
  * How long a snapshot is kept in the data cache; the `Cache-Control` of the
  * answer repeats it. A minute, not five, because of what the CDN does with the
  * answer (below): a coupon that runs out, or a window switched off, must stop
- * being announced within about two minutes (the snapshot's minute and the
- * CDN's), not ten.
+ * being announced within a few minutes, not ten: the snapshot's minute and the
+ * CDN's, plus up to one more minute while a stale snapshot is served once and
+ * refreshed behind it (`unstable_cache` after its `revalidate`), and a coupon
+ * that runs out because of a booking drops no tag at all, so the first visitor
+ * after a quiet spell can still be told of it (the checkout refuses it).
  */
 export const PROMO_REVALIDATE_SECONDS = 60;
 

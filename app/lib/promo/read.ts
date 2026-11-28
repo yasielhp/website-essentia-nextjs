@@ -23,7 +23,7 @@ import { defaultPromoModal, parsePromoModal, type PromoModal } from "./schema";
  *
  *  - `readPromoModalStrict()`: WHAT THE PUBLIC ROUTE CACHES. Like the first, it
  *    needs no session, but it must tell "off" from "unreadable" (see its own
- *    comment), because what it reads is kept for five minutes.
+ *    comment), because what it reads is kept for a minute (`PROMO_REVALIDATE_SECONDS`).
  *
  *  - `readPromoModalForAdmin(token)`: WHAT THE PAGE EDITS. Administrators
  *    only, through the same door as every coupon call (`asAdmin`: the role
@@ -68,7 +68,7 @@ type PromoDb = ReturnType<typeof getAdminClient>["database"];
  * The reader of the PUBLIC route, the one that tells "it is off" from "it could
  * not be read" (`readPromoModal` cannot: both come back as the default).
  *
- * The route caches what it reads for five minutes, and a cache that held "off"
+ * The route caches what it reads for a minute, and a cache that held "off"
  * because the database blinked once would hold the blink for as long as it
  * lives. So here:
  *

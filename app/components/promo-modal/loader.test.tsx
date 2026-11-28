@@ -132,6 +132,14 @@ describe("the loader", () => {
       /<PromoBoundary>\s*<PromoModal[^>]*\/>\s*<\/PromoBoundary>/,
     );
   });
+
+  test("and around the WHOLE loader, not only the lazy dialog: a throw in its own body (the consent hook) must not reach the error screen", () => {
+    const source = code("components/promo-modal/loader.tsx");
+    expect(source).toMatch(
+      /export function PromoModalLoader\([^)]*\)\s*\{\s*return \(\s*<PromoBoundary>\s*<PromoModalLoaderBody[^>]*\/>\s*<\/PromoBoundary>/,
+    );
+    expect(source).not.toMatch(/export function PromoModalLoaderBody/);
+  });
 });
 
 describe("the chunk that cannot be loaded", () => {
