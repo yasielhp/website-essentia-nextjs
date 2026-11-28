@@ -279,9 +279,19 @@
 -- so the safeguard is to apply at a quiet moment and check first that nothing
 -- is open:
 --
---   SELECT pid, state, now() - xact_start AS age, left(query, 60)
---   FROM pg_stat_activity
---   WHERE xact_start IS NOT NULL AND pid <> pg_backend_pid();
+--   SELECT (SELECT count(*) FROM pg_locks WHERE locktype = 'virtualxid'
+--             AND pid <> pg_backend_pid()) AS other_open_transactions,
+--          (SELECT count(*) FROM pg_locks
+--             WHERE relation = 'public.bookings'::regclass) AS locks_on_bookings,
+--          (SELECT count(*) FROM pg_locks WHERE NOT granted) AS waiting_locks,
+--          (SELECT count(*) FROM pg_prepared_xacts) AS prepared_xacts;
+--
+-- (`pg_stat_activity` is useless here: the CLI's role cannot see the other
+-- sessions' transactions, every row reads "insufficient privilege".) Expected:
+-- other_open_transactions 0 and locks_on_bookings 0. If a long transaction is
+-- open, the ALTER waits for it for up to the server's statement_timeout (30 s
+-- today), the site's bookings queue behind it, and then the whole string fails
+-- with nothing applied: run it again at a quieter moment.
 --
 -- The table is small (209 bookings) and the statements are instant once they
 -- hold their locks.

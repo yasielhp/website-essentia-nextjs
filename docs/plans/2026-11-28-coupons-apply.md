@@ -70,10 +70,10 @@ Todo desde la carpeta del repositorio. Las consultas de lectura son seguras y se
 La migración toca la tabla de reservas (209 filas hoy; es instantánea una vez tiene sus bloqueos). Si hubiera una transacción larga abierta, la migración esperaría y todo lo demás detrás de ella. Elige un momento tranquilo y comprueba:
 
 ```bash
-npx -y @insforge/cli@latest db query "SELECT pid, state, now() - xact_start AS age, left(query, 60) FROM pg_stat_activity WHERE xact_start IS NOT NULL AND pid <> pg_backend_pid();"
+npx -y @insforge/cli@latest db query "SELECT (SELECT count(*) FROM pg_locks WHERE locktype = 'virtualxid' AND pid <> pg_backend_pid()) AS other_open_transactions, (SELECT count(*) FROM pg_locks WHERE relation = 'public.bookings'::regclass) AS locks_on_bookings, (SELECT count(*) FROM pg_locks WHERE NOT granted) AS waiting_locks, (SELECT count(*) FROM pg_prepared_xacts) AS prepared_xacts, current_setting('statement_timeout') AS statement_timeout;"
 ```
 
-Esperado: `No rows returned.` (es lo que contestó hoy). Si sale alguna fila, espera a que acabe y repite.
+Esperado: `other_open_transactions` 0 y `locks_on_bookings` 0 (es lo que salió hoy; `waiting_locks` y `prepared_xacts` también 0 y `statement_timeout` 30s). Si no, espera a que acabe lo que haya y repite. (La consulta antigua con `pg_stat_activity` no sirve: la herramienta no puede ver las transacciones de otras sesiones y siempre contesta «No rows returned».) Si hubiera una transacción larga abierta, la migración esperaría hasta 30 segundos (el límite del servidor), las reservas de la web esperarían detrás, y al final falla entera sin aplicar nada: se repite en otro momento. Mira también que no haya una copia de seguridad en marcha: aparecería como bloqueos sobre `bookings`.
 
 También comprueba que no está ya aplicada:
 
@@ -135,6 +135,20 @@ npx -y @insforge/cli@latest db query "SELECT indexname FROM pg_indexes WHERE sch
 # coupon_redemptions_pkey, coupons_code_key, coupons_pkey
 ```
 
+```bash
+# 9. Claves ajenas y restricciones
+npx -y @insforge/cli@latest db query "SELECT conrelid::regclass AS tabla, conname, contype, confdeltype FROM pg_constraint WHERE conrelid IN ('public.coupons'::regclass, 'public.coupon_redemptions'::regclass) OR conname = 'bookings_coupon_id_fkey' ORDER BY 1, 2;"
+# Esperado (claves ajenas, contype f): bookings_coupon_id_fkey r; coupon_redemptions_booking_id_fkey c;
+# coupon_redemptions_contact_id_fkey n; coupon_redemptions_coupon_id_fkey r. Además dos restricciones de comprobación
+# en coupon_redemptions (_amounts_check, _email_check), diez en coupons (code, dates, discount, discount_type,
+# eligibility, max_per_client, max_redemptions, name, service_ids, tier_ids), las dos _pkey, coupons_code_key y
+# coupon_redemptions_booking_id_key.
+
+# 10. Que las funciones fijan su ruta de búsqueda
+npx -y @insforge/cli@latest db query "SELECT proname, proconfig FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('reserve_coupon', 'release_coupon_use') ORDER BY 1;"
+# Esperado: {"search_path=public, pg_catalog"} en las dos
+```
+
 **Las funciones son las del fichero.** El código de las dos funciones no se puede leer en el repositorio de la base, solo en la base. Se compara por huella (la misma operación en los dos lados; se probó hoy con un texto de ejemplo y las dos huellas coinciden):
 
 ```bash
@@ -159,18 +173,20 @@ const a = await db.from("coupons").select("id").limit(1);
 console.log("lectura de coupons ->", JSON.stringify({ data: a.data, error: a.error ? { code: a.error.code, message: a.error.message } : null }));
 const b = await db.rpc("reserve_coupon", { p_coupon_id: "00000000-0000-0000-0000-000000000001", p_booking_id: "00000000-0000-0000-0000-000000000002", p_email: "humo@example.invalid", p_list_cents: 1000, p_discount_cents: 100, p_final_cents: 900 });
 console.log("reserve_coupon ->", JSON.stringify({ data: b.data, error: b.error ? { code: b.error.code, message: b.error.message } : null }));
+const c = await db.from("coupon_redemptions").select("coupon_id, bookings(status)").limit(1);
+console.log("relación con reservas ->", JSON.stringify({ data: c.data, error: c.error ? { code: c.error.code, message: c.error.message } : null }));
 '
 ```
 
 - Las dos líneas **se ejecutaron hoy, antes de aplicar**, y no escriben nada (la tabla y la función no existen). Así se ve «no aplicada»: la lectura contestó `{"data":null,"error":{"code":"42P01","message":"relation \"public.coupons\" does not exist"}}` y la llamada contestó `{"data":null,"error":{"code":"PGRST202","message":"Could not find the function public.reserve_coupon(...) in the schema cache"}}`.
-- Después de aplicar deben contestar `{"data":[],"error":null}` y `{"data":"not_found","error":null}`. La segunda no escribe nada: la función busca un cupón que no existe y responde antes de tocar ninguna reserva.
+- Después de aplicar deben contestar `{"data":[],"error":null}`, `{"data":"not_found","error":null}` y `{"data":[],"error":null}` otra vez para la relación con reservas (si contesta `PGRST200` o `PGRST201`, el servidor no encuentra o ve ambigua la relación y **todas** las lecturas de cupones fallarían: no se publica). La segunda no escribe nada: la función busca un cupón que no existe y responde antes de tocar ninguna reserva.
 - Si tras salir bien los puntos 1 a 8 de C la llamada sigue contestando `PGRST202` («in the schema cache»), el servidor aún no ha visto la función nueva: recarga su caché y repite.
 
 ```bash
 npx -y @insforge/cli@latest db query "NOTIFY pgrst, 'reload schema'"
 ```
 
-No se ha podido comprobar que Insforge acepte este comando por esta herramienta. Si no lo acepta, hay que recargar el esquema desde el panel de Insforge o esperar a que se refresque solo. Hasta que el `rpc` conteste `not_found`, **no se publica el código**: sin la función visible, ningún cobro con cupón podría abrirse.
+Normalmente no hace falta: Insforge tiene un disparador que recarga el esquema solo, al terminar cada cambio de estructura (`insforge_sync_postgrest_schemas`). Un `PGRST202` justo después de aplicar suele ser solo el instante que tarda el servidor en recargar: espera unos segundos y repite. No se ha podido comprobar que Insforge acepte el comando de arriba por esta herramienta; si no lo acepta, esperar es suficiente. Hasta que el `rpc` conteste `not_found`, **no se publica el código**: sin la función visible, ningún cobro con cupón podría abrirse.
 
 ### E. Cambios en el repositorio tras aplicar (quien programa; un solo commit)
 
@@ -236,8 +252,12 @@ Comprobar y probar la liberación:
 npx -y @insforge/cli@latest db query "SELECT r.booking_id, r.final_cents FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
 # Esperado: una sola fila, la de ...0a1
 
-npx -y @insforge/cli@latest db query "SELECT release_coupon_use('00000000-0000-4000-8000-0000000000a1'::uuid); SELECT count(*) AS usos FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
-# Esperado: 0 (la reserva de prueba no lleva cupón elegido, así que su uso se libera)
+npx -y @insforge/cli@latest db query "SELECT release_coupon_use('00000000-0000-4000-8000-0000000000a1'::uuid);"
+# Esperado: «No rows returned» o una fila vacía (la función no devuelve nada)
+
+npx -y @insforge/cli@latest db query "SELECT count(*) AS usos FROM coupon_redemptions r JOIN coupons c ON c.id = r.coupon_id WHERE c.code = 'ZZTEST-CARRERA';"
+# Esperado: 0 (la reserva de prueba no lleva cupón elegido, así que su uso se libera).
+# Dos invocaciones distintas a propósito: la herramienta no imprime nada cuando una sola cadena lleva varias sentencias.
 ```
 
 **Limpieza, siempre** (primero las reservas, que se llevan sus usos; después el cupón, porque las dos claves hacia el cupón son RESTRICT):
@@ -265,7 +285,7 @@ Estas reservas no pasan por la aplicación, así que no escriben historial (`boo
 **Marcha atrás.**
 
 - **Quitar el código publicado** (volver al despliegue anterior): es seguro con la migración aplicada. El código viejo no conoce las tablas nuevas y la columna `bookings.coupon_id` admite nulos. Los cupones y sus usos se quedan en la base.
-- **Deshacer la migración**: solo **después** de retirar el código nuevo (con el código puesto, el cobro y el formulario darían error). Antes, exporta los usos si importan: `SELECT * FROM coupon_redemptions;`. El bloque de marcha atrás está al final de `20261128_coupons.sql` (se borran, por este orden, la función `release_coupon_use`, la función `reserve_coupon`, el índice, la columna `bookings.coupon_id`, la tabla `coupon_redemptions` y la tabla `coupons`). Quitar la columna olvida qué cupón tenía cada reserva; los precios ya cobrados (`price_eur`) se quedan como están.
+- **Deshacer la migración**: solo **después** de retirar el código nuevo (con el código puesto, el cobro y el formulario darían error). Antes, exporta si importan, con `--json` (la tabla que imprime la herramienta no es una copia): `SELECT * FROM coupon_redemptions;`, `SELECT * FROM coupons;` y `SELECT id, coupon_id FROM bookings WHERE coupon_id IS NOT NULL;`. El bloque de marcha atrás está al final de `20261128_coupons.sql` (son comentarios: el filtro de la puesta en marcha no lo ejecuta; para lanzarlo, copia las seis sentencias en una sola cadena y envíala con el mismo comando de `db query`) (se borran, por este orden, la función `release_coupon_use`, la función `reserve_coupon`, el índice, la columna `bookings.coupon_id`, la tabla `coupon_redemptions` y la tabla `coupons`). Quitar la columna olvida qué cupón tenía cada reserva; los precios ya cobrados (`price_eur`) se quedan como están.
 - **Si la aplicación falla**: es una sola transacción; no queda nada a medias. Repite A para comprobarlo.
 - Los pagos ya hechos con cupón no se tocan: el precio cobrado está en la reserva.
 
