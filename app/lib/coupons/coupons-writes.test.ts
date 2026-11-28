@@ -14,9 +14,13 @@ import { dirname, join, normalize, relative } from "node:path";
  *    that was used is history (a redemption points at it) and every other one
  *    is switched off, so there is no delete to guard and no action named like
  *    one.
- *  - `coupon_redemptions` is written by NOBODY yet. Its writers come with the
- *    checkout (the function `reserve_coupon` writes it, and removing or
- *    swapping a coupon on a pending booking deletes or replaces its row).
+ *  - `coupon_redemptions` is written, outside the database function
+ *    `reserve_coupon`, by ONE module and ONE verb: `booking-coupon.ts` DELETES
+ *    the booking's own use when she removes or swaps the coupon of a booking
+ *    waiting for its payment (`setBookingCoupon`), after the conditional update
+ *    of `bookings.coupon_id` proved the booking still open. Nobody inserts,
+ *    updates or upserts it from the application: a use is written by
+ *    `reserve_coupon` alone.
  *  - `reserve_coupon` is called by NOBODY yet, and when the checkout task adds
  *    it, it adds itself here.
  *
@@ -107,13 +111,14 @@ const READ = "app/lib/coupons/read.ts";
 const CALL = "app/lib/coupons/admin-call.ts";
 const INPUT = "app/lib/coupons/input.ts";
 const DOOR = "app/actions/coupons.ts";
+const BOOKING_COUPON = "app/lib/coupons/booking-coupon.ts";
 
 /** Each table and the only modules that may write it. */
 const WRITERS: Record<string, string[]> = {
   coupons: [SAVE],
-  // Nobody yet: the checkout's `reserve_coupon` and the removal of a coupon
-  // from a pending booking are added by the task that writes them.
-  coupon_redemptions: [],
+  // The delete of a booking's own use (`setBookingCoupon`). The checkout's
+  // `reserve_coupon` is a function of the database, held to `RESERVE_CALLERS`.
+  coupon_redemptions: [BOOKING_COUPON],
 };
 const TABLES = Object.keys(WRITERS);
 /** The modules that call `reserve_coupon`. Nobody yet (see above). */
@@ -389,6 +394,36 @@ describe("nothing else writes a coupon", () => {
     }
   });
 
+  test("a use is only ever DELETED from the application, and only by the one module that proved the booking open first", () => {
+    const verbs = (table: string, verb: string) =>
+      new RegExp(`from\\(\\s*${named(table)}\\s*\\)\\s*\\.${verb}\\s*\\(`);
+    for (const verb of ["insert", "update", "upsert"]) {
+      expect(
+        all.filter((path) =>
+          verbs("coupon_redemptions", verb).test(read(path)),
+        ),
+      ).toEqual([]);
+    }
+    expect(
+      all.filter((path) => deletes("coupon_redemptions").test(read(path))),
+    ).toEqual([BOOKING_COUPON]);
+    expect(read(BOOKING_COUPON).match(/\.delete\s*\(/g)).toHaveLength(1);
+    // The delete follows the conditional update of the booking: the use of a
+    // booking paid in between must never be erased.
+    const source = read(BOOKING_COUPON);
+    expect(source.indexOf("await writeCoupon(db, booking.id")).toBeGreaterThan(
+      -1,
+    );
+    expect(source.lastIndexOf("await dropRedemption(")).toBeGreaterThan(
+      source.indexOf("await writeCoupon("),
+    );
+    // It takes its client from its caller, or makes it itself; it is not the
+    // browser's.
+    expect(browser.has(BOOKING_COUPON)).toBe(false);
+    expect(directive(source, "client")).toBe(false);
+    expect(BROWSER_CLIENT.test(source)).toBe(false);
+  });
+
   test("the module that writes them is the server's: service key, administrators, no browser client", () => {
     const source = read(SAVE);
     expect({
@@ -431,7 +466,7 @@ describe("nothing else writes a coupon", () => {
   });
 
   test("the server-only modules never reach the browser", () => {
-    for (const path of [SAVE, READ, CALL]) {
+    for (const path of [SAVE, READ, CALL, BOOKING_COUPON]) {
       expect(browser.has(path)).toBe(false);
     }
   });

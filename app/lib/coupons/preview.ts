@@ -469,9 +469,11 @@ async function readTier(
  * the same read-only facade as everything else, so no read of this call goes
  * around it. The rule is the one of `app/lib/settings/app-settings.ts`
  * (`DEFAULT_PAYMENT_SETTINGS`, `paymentSettingsSchema`): change one, change
- * the other.
+ * the other. Exported for the two other places that judge a coupon for a
+ * booking (`booking-judge.ts`: the last step of the form and `setBookingCoupon`),
+ * so the rule is written once.
  */
-async function readOnlineDiscountPercent(db: Db): Promise<number> {
+export async function readOnlineDiscountPercent(db: Db): Promise<number> {
   try {
     const { data, error } = await db
       .from("app_settings")

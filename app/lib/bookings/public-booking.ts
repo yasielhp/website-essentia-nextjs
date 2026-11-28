@@ -10,6 +10,11 @@ import {
   createRateLimiter,
   type RateLimiter,
 } from "@/lib/campaigns/rate-limit";
+import {
+  decideBookingCoupon,
+  type BookingCouponDeps,
+} from "@/lib/coupons/booking-judge";
+import type { PublicCouponReason } from "@/lib/coupons/types";
 import { isSlotTaken } from "./slot-taken";
 import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
@@ -65,6 +70,17 @@ import type { Visitor } from "./visitor";
  * memory of the instance, not a guarantee), and one address may keep only a
  * few bookings waiting for their payment at once.
  *
+ * The third step also takes the COUPON the payment step shows (`couponCode`,
+ * design 2026-11-28, section 6.3), and judges it again on the server before
+ * anything is written (`app/lib/coupons/booking-judge.ts`). It never takes a
+ * price or a discount from the request: the list price is the session type's,
+ * read from `service_tiers`, and the discount is the judge's. A coupon that
+ * does not work refuses the confirmation (`coupon_refused`): the booking stays
+ * a draft, nothing is written and no payment can open, and the client decides
+ * what to do. A booking that carries no coupon never mentions the column
+ * `bookings.coupon_id`, in its payload or in a read, so that code works
+ * whether or not the coupons migration has been applied.
+ *
  * Server only, and deliberately not a `"use server"` module: the thin doors
  * are in `app/actions/public-booking.ts`.
  */
@@ -105,12 +121,25 @@ export const publicDraftTimeSchema = z.strictObject({
 });
 export type PublicDraftTimeInput = z.input<typeof publicDraftTimeSchema>;
 
-/** The last step: everything above, with the session type, day and hour required. */
+/**
+ * The longest coupon code the last step lets through. A real code is at most
+ * 32 characters, but the field has a generous maximum on purpose: a pasted
+ * sentence comes back from the judge as "not valid", and only a payload nobody
+ * types is refused outright (the preview's own limit).
+ */
+const COUPON_CODE_MAX = 200;
+
+/**
+ * The last step: everything above, with the session type, day and hour
+ * required, and the coupon the payment step shows, if any. Only the CODE: the
+ * price and the discount are the server's.
+ */
 export const publicConfirmSchema = z.strictObject({
   ...draftFields,
   tierId: z.guid(),
   date: isoDay,
   time: hourMinute,
+  couponCode: z.string().max(COUPON_CODE_MAX).nullish(),
 });
 export type PublicConfirmInput = z.input<typeof publicConfirmSchema>;
 
@@ -132,10 +161,22 @@ export type SetDraftTimeResult =
     };
 
 export type ConfirmPublicResult =
-  /** Her draft is a booking now, made by this call. */
-  | { kind: "promoted"; bookingId: string }
+  /**
+   * Her draft is a booking now, made by this call. `couponApplied` is whether
+   * the booking carries the coupon she sent: false when she sent none, and
+   * also when she sent one that the online discount beat (it is valid but not
+   * the lower price, so it is not attached and nothing is spent).
+   */
+  | { kind: "promoted"; bookingId: string; couponApplied: boolean }
   /** She had no draft (or it was gone): a booking was written afresh. */
-  | { kind: "created"; bookingId: string }
+  | { kind: "created"; bookingId: string; couponApplied: boolean }
+  /**
+   * The coupon she sent does not work for this booking (any PUBLIC reason,
+   * never the team's). Nothing was written: her draft is still a draft and no
+   * payment can open. The step shows the notice and she decides, for instance
+   * to confirm again without the coupon.
+   */
+  | { kind: "coupon_refused"; reason: PublicCouponReason }
   /** The draft is past being a draft: confirmed elsewhere (another tab). */
   | { kind: "not_draft" }
   /** The professional's hour is not free (taken, or not offered any more). */
@@ -181,6 +222,11 @@ export type PublicDeps = {
   limiters?: PublicLimiters;
   /** The clock, for "not in the past". */
   now?: () => number;
+  /**
+   * Stand-ins for the coupon's judge, for tests: the form never sends them
+   * (the action passes the visitor and nothing else).
+   */
+  coupon?: BookingCouponDeps;
 };
 
 /** Spends one call of `step` for this address; no address (no proxy), no limit. */
@@ -337,6 +383,11 @@ const priceOf = (tier: TierRow | null): number | null => {
   const value = tier.price_eur ?? tier.price_center_eur;
   return value === null || value === undefined ? null : Number(value);
 };
+
+/** The same address, as the judge and `reserve_coupon` compare them. */
+const sameAddress = (a: string | null, b: string | null): boolean =>
+  (a ?? "").trim().toLowerCase() !== "" &&
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
 const durationOf = (tier: TierRow | null): string =>
   tier?.duration_minutes != null ? `${tier.duration_minutes} min` : "";
@@ -587,12 +638,16 @@ export async function confirmPublicBookingCore(
     if (!choice || !choice.tier) return { kind: "invalid" };
     const { tier, staffIds } = choice;
 
-    type DraftRow = { status: string | null; service_title: string | null };
+    type DraftRow = {
+      status: string | null;
+      service_title: string | null;
+      email: string | null;
+    };
     let row: DraftRow | null = null;
     if (draftId) {
       const { data: before, error: readError } = await db
         .from("bookings")
-        .select("status, service_title")
+        .select("status, service_title, email")
         .eq("id", draftId)
         .maybeSingle();
       if (readError) return { kind: "failed" };
@@ -619,6 +674,49 @@ export async function confirmPublicBookingCore(
     );
     if (!staffId) return { kind: "slot_taken" };
 
+    // The coupon, judged on the server BEFORE anything is written. The
+    // per-address brakes above already cover this call (the judge adds only
+    // reads: it never writes and reserves no use, which is the checkout's).
+    // A booking with no coupon makes no query of the coupon's at all.
+    const code =
+      typeof input.couponCode === "string" && input.couponCode.trim() !== ""
+        ? input.couponCode
+        : null;
+    let couponId: string | null = null;
+    if (code !== null) {
+      // Whose coupon it is: the booking's address. A draft that is promoted
+      // keeps the address it was written with (the promotion writes none),
+      // so that is the one the use will be held under; a booking written
+      // afresh has the form's. The draft's own id goes along only for the
+      // judge's usage counts, and only when it is a draft THIS browser holds
+      // the claim of and the address is the same.
+      const promoting =
+        draftId && row ? { id: draftId, email: row.email } : null;
+      const decision = await decideBookingCoupon(
+        {
+          code,
+          serviceId: tier.service_id ?? input.serviceId,
+          tierId: tier.id,
+          priceEur: priceOf(tier),
+          email: promoting ? promoting.email : input.email,
+          bookingId:
+            promoting && sameAddress(promoting.email, input.email)
+              ? promoting.id
+              : null,
+          now: new Date(now),
+        },
+        deps.coupon,
+      );
+      if (decision.kind === "refused") {
+        return { kind: "coupon_refused", reason: decision.reason };
+      }
+      // `beaten`: valid, but the online discount is the lower price, so the
+      // booking goes on without it.
+      if (decision.kind === "attach") couponId = decision.couponId;
+    }
+    // Only when a coupon is attached does the payload mention the column.
+    const coupon = couponId ? { coupon_id: couponId } : {};
+
     const serviceId = tier.service_id ?? input.serviceId;
     const slot = {
       tier_id: tier.id,
@@ -636,7 +734,7 @@ export async function confirmPublicBookingCore(
     if (draftId && row) {
       const { data: written, error: writeError } = await db
         .from("bookings")
-        .update({ ...slot, status: "pending" })
+        .update({ ...slot, ...coupon, status: "pending" })
         .eq("id", draftId)
         .eq("status", "draft")
         .select("id");
@@ -670,13 +768,21 @@ export async function confirmPublicBookingCore(
         db,
         await ownContact(db, input.contactId, input.email),
       );
-      return { kind: "promoted", bookingId: draftId };
+      return {
+        kind: "promoted",
+        bookingId: draftId,
+        couponApplied: couponId !== null,
+      };
     }
 
     const contactId = await ownContact(db, input.contactId, input.email);
     const written = await insertBooking(
       db,
-      { ...bookingColumns(input, tier, session, contactId), ...slot },
+      {
+        ...bookingColumns(input, tier, session, contactId),
+        ...slot,
+        ...coupon,
+      },
       "pending",
     );
     if ("error" in written) {
@@ -688,7 +794,11 @@ export async function confirmPublicBookingCore(
       return { kind: "failed" };
     }
     await promoteToClient(db, contactId);
-    return { kind: "created", bookingId: written.id };
+    return {
+      kind: "created",
+      bookingId: written.id,
+      couponApplied: couponId !== null,
+    };
   } catch (err) {
     console.error("[booking] the booking could not be confirmed:", err);
     return { kind: "failed" };
