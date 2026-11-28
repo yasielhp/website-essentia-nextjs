@@ -354,6 +354,13 @@ Salen de la revisión del código. Ninguna impide publicar; cada una dice qué p
 - **Una hora perdida y reservada de nuevo.** Si el pago llega a una hora que otra persona ya tenía (se debe devolver todo) y luego ella reserva otra vez, el aviso de «reembolso pendiente» se retira, y un exceso sobre el precio que hubiera quedado se queda sin avisar.
 - **Otros:** la clienta no recibe aviso del exceso (solo la oficina); no hay forma de «descartar» un exceso (dejarlo como saldo a favor): la única salida es registrar el reembolso; un precio puesto a 0 a mano con una página de banco abierta no marca el pago; una reserva cancelada y reactivada vuelve a contar su cupón y puede dejarlo una unidad por encima de su límite.
 
+11. **Pequeños asuntos del cobro que se han dejado como están** (los vio la segunda revisión; ninguno cobra de más a nadie):
+
+- **El aviso del freno.** Quien pulsa «Pagar» con cupón más de 30 veces en diez minutos desde la misma conexión recibe «inténtalo de nuevo en unos segundos»: el mensaje es el de un fallo pasajero y el freno dura diez minutos. Quitar el cupón permite pagar el precio normal. Si te importa, se le da un código propio con su texto.
+- **El pago que llega justo mientras se actualiza el precio.** El webhook decide si la reserva queda «pagada» con el precio que leyó al empezar: si el precio se reescribe en esos milisegundos, la reserva puede quedar pagada con el importe de un precio algo distinto. Es el mismo margen que ya existía con el descuento online; arreglarlo es condicionar esa escritura al precio leído y se hace aparte, porque toca todos los pagos.
+- **Usos «fantasma».** Si falla la liberación de un uso (se hace después de responder al cliente), o el servidor se cae entre dos pasos, una reserva ya pagada puede seguir contando un uso del cupón para siempre. Se ve en la lista de usos de la ficha del cupón (reserva pagada sin descuento) y se resuelve a mano.
+- **Antes de aplicar la migración**, para dejar escrita la respuesta «columna ausente» del servidor por el camino de la web: ejecuta con el SDK `db.from("bookings").select("coupon_id, email").limit(1)` (como en el apartado D) y guarda lo que contesta; si no es el error `42703` que espera el código, publicar sin aplicar la migración haría que **todos** los cobros contesten «inténtalo de nuevo». (La migración se aplica **antes** de publicar, así que no debería ocurrir.)
+
 ## 7. Qué mirar primero en el navegador
 
 Cuando la migración esté aplicada y el código publicado (o en local con `bun run dev` apuntando a la base buena: ojo, es la misma base). En este orden:
