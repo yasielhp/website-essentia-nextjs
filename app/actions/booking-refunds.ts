@@ -7,11 +7,14 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
 import { readRefundContext } from "@/lib/bookings/refunds";
 import {
+  OVERPAID_REASON,
   REFUNDED,
   duplicateRefunds,
-  markableEur,
+  markNowEur,
   onlinePayment,
+  overpaidOwed,
   refundPatch,
+  refundState,
   refundView,
   refundedEur,
   suspectedOnline,
@@ -74,13 +77,16 @@ const markSchema = z
  * Records that money paid online was returned: by hand, in the Redsys portal,
  * BEFORE pressing this. It returns nothing itself. Administrators only.
  *
- * Only on a cancelled booking, and never more than is left to return (what
- * Redsys took, less what was already returned, and at most what the booking
- * still holds). All of it makes the booking `refunded`, which the ledger
- * stops counting as income; part of it lowers `amount_paid_eur`, so the rest
- * stays income. Who and when go into the history with the amount, the order
- * number and the note. The write is conditioned on the state just read, so a
- * double click or two administrators at once record it once.
+ * Only on a cancelled booking (or one whose hour was taken, or one that
+ * stays paid with an EXCESS owed), and never more than is left to return
+ * (what Redsys took, less what was already returned, and at most what the
+ * booking still holds; on a booking that stays paid, only the excess). All of
+ * it makes the booking `refunded`, which the ledger stops counting as income;
+ * part of it lowers `amount_paid_eur`, so the rest stays income: returning the
+ * excess leaves the booking paid and confirmed, holding exactly its price.
+ * Who and when go into the history with the amount, the order number and the
+ * note. The write is conditioned on the state just read, so a double click or
+ * two administrators at once record it once.
  */
 export async function markBookingRefunded(
   accessToken: string | null,
@@ -151,11 +157,24 @@ export async function markBookingRefunded(
   // its order: the administrator checked the portal before pressing this.
   const orderId =
     online.orderId ?? suspectedOnline(booking, entries)?.orderId ?? null;
-  const max = markableEur(booking, entries);
+  const max = markNowEur(booking, entries);
   if (max <= 0) return { error: "nothing_to_refund" };
   if (Math.round(amountEur * 100) > Math.round(max * 100)) {
     return { error: "exceeds" };
   }
+
+  // What the page showed as owed is the EXCESS of an overpayment (the booking
+  // stays paid): this return is that excess, and is written as such so it
+  // settles it and nothing else. More than the excess (a cancelled booking
+  // whose whole payment goes back) is the ordinary return.
+  const state = refundState(booking, entries, online);
+  const excess =
+    state.kind === "owed" &&
+    state.overpaid === true &&
+    Math.round(amountEur * 100) <= Math.round(state.amountEur * 100);
+  const excessOrder = excess
+    ? (overpaidOwed(entries).orderId ?? orderId)
+    : orderId;
 
   const patch = refundPatch(booking, amountEur, refundedEur(entries));
   const whole = "payment_status" in patch;
@@ -178,11 +197,18 @@ export async function markBookingRefunded(
     actorRole: actor.role as BookingEventActorRole,
     summary:
       `Reembolso hecho · ${formatPrice(amountEur, "es")}` +
-      (orderId ? ` · pedido ${orderId}` : "") +
+      (excessOrder ? ` · pedido ${excessOrder}` : "") +
+      (excess ? " · lo que sobraba del pago" : "") +
       (whole ? "" : " · parcial") +
       (note ? ` · ${note}` : ""),
-    providerId: orderId,
-    payload: { amountEur, orderId, whole, note },
+    providerId: excessOrder,
+    payload: {
+      amountEur,
+      orderId: excessOrder,
+      whole,
+      note,
+      ...(excess ? { reason: OVERPAID_REASON } : {}),
+    },
   });
 
   return { error: null };

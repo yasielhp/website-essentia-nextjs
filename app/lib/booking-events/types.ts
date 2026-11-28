@@ -42,6 +42,12 @@ export type BookingEventName =
   | "checkout"
   /** A second authorised payment for a booking already paid: to refund. */
   | "duplicate"
+  /**
+   * A first payment for MORE than the booking costs when it arrived (a bank
+   * page opened before a coupon or a discount lowered the price): the booking
+   * stays paid, the excess is owed back.
+   */
+  | "overpaid"
   /** A cancelled bonus session that went back to the bonus. */
   | "bonus_returned"
   /** A cancelled bonus session lost under the 24-hour rule. */

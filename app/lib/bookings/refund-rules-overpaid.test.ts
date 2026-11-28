@@ -1,0 +1,248 @@
+import { describe, expect, it } from "bun:test";
+import { heldEur } from "@/lib/payments/ledger";
+import {
+  markNowEur,
+  onlinePayment,
+  overpaidOwed,
+  refundOpen,
+  refundPatch,
+  refundState,
+  refundView,
+  type PaymentEntry,
+  type RefundBooking,
+} from "./refund-rules";
+
+/**
+ * The EXCESS of an overpayment in the refund rules: a booking that stays paid
+ * and confirmed, whose first payment was for more than its price. Only the
+ * excess is owed; it is read apart from the cancellation's own words, and
+ * marking it returned never touches the price.
+ */
+
+const O1 = "790098209516";
+const O3 = "790098255555";
+
+const confirmed70: RefundBooking = {
+  status: "confirmed",
+  payment_status: "paid",
+  payment_mode: "full",
+  amount_paid_eur: "70.00",
+  stripe_session_id: O1,
+  balance_settled_method: null,
+};
+
+let clock = 0;
+const entry = (
+  event: string,
+  amountEur: number,
+  extra: Partial<PaymentEntry> = {},
+): PaymentEntry => ({
+  event,
+  actor_role: "system",
+  provider_id: null,
+  payload: { amountEur },
+  created_at: new Date(Date.UTC(2026, 10, 28, 0, clock++)).toISOString(),
+  ...extra,
+});
+const redsysPaid = (amountEur: number, order = O1) =>
+  entry("paid", amountEur, { provider_id: order });
+/** What `recordOverpaidPayment` writes as the debt. */
+const excessOwed = (amountEur: number, order = O1) =>
+  entry("refund_owed", amountEur, {
+    provider_id: order,
+    payload: { amountEur, orderId: order, reason: "overpaid" },
+  });
+/** What `markBookingRefunded` writes when the excess is returned. */
+const excessReturned = (amountEur: number, order = O1) =>
+  entry("refunded", amountEur, {
+    actor_role: "admin",
+    provider_id: order,
+    payload: { amountEur, orderId: order, reason: "overpaid" },
+  });
+
+const owedState = (booking: RefundBooking, entries: PaymentEntry[]) =>
+  refundState(booking, entries, onlinePayment(booking, entries));
+
+describe("an excess on a booking that stays paid", () => {
+  const entries = [redsysPaid(70), excessOwed(7)];
+
+  it("is an open refund even though the booking is not cancelled", () => {
+    expect(refundOpen({ status: "confirmed" }, entries)).toBe(true);
+    // The reason says it is not the slot-taken refund of a live booking, which
+    // stays closed (the existing rule).
+    expect(
+      refundOpen({ status: "confirmed" }, [
+        redsysPaid(70),
+        entry("refund_owed", 70, {
+          payload: { amountEur: 70, reason: "slot_taken" },
+        }),
+      ]),
+    ).toBe(false);
+    expect(refundOpen({ status: "confirmed" }, [redsysPaid(70)])).toBe(false);
+  });
+
+  it("is shown as the EXCESS owed, flagged so the screen says she paid too much", () => {
+    expect(owedState(confirmed70, entries)).toEqual({
+      kind: "owed",
+      amountEur: 7,
+      overpaid: true,
+    });
+  });
+
+  it("an administrator may mark exactly that; staff may not", () => {
+    const admin = refundView(confirmed70, entries, true);
+    expect(admin).toMatchObject({
+      orderId: O1,
+      onlineEur: 70,
+      state: { kind: "owed", amountEur: 7, overpaid: true },
+      canMark: true,
+      markableNowEur: 7,
+      // What it could return if it were CANCELLED stays what the edit screen
+      // reads: the whole payment.
+      refundableEur: 70,
+      duplicates: [],
+    });
+    expect(refundView(confirmed70, entries, false).canMark).toBe(false);
+  });
+
+  it("can never mark the price: the cap is the excess, not the whole payment", () => {
+    expect(markNowEur(confirmed70, entries)).toBe(7);
+    // No excess, no cap to speak of: a live booking marks nothing.
+    expect(markNowEur(confirmed70, [redsysPaid(70)])).toBe(0);
+  });
+
+  it("returning it lowers the booking to its price and leaves it paid", () => {
+    const patch = refundPatch(confirmed70, 7, 0);
+    expect(patch).toEqual({ amount_paid_eur: 63 });
+    expect("payment_status" in patch).toBe(false);
+
+    const after: RefundBooking = { ...confirmed70, amount_paid_eur: "63.00" };
+    const done = [...entries, excessReturned(7)];
+    expect(refundOpen(after, done)).toBe(false);
+    expect(markNowEur(after, done)).toBe(0);
+    expect(refundView(after, done, true).canMark).toBe(false);
+    expect(owedState(after, done)).toEqual({ kind: "refunded", amountEur: 7 });
+    // The ledger and "pagado hasta la fecha" count only what the centre keeps.
+    expect(heldEur({ payment_status: "paid", amount_paid_eur: 70 })).toBe(70);
+    expect(heldEur(after)).toBe(63);
+  });
+
+  it("a part of it leaves the rest owed", () => {
+    const after: RefundBooking = { ...confirmed70, amount_paid_eur: "67.00" };
+    const done = [...entries, excessReturned(3)];
+    expect(owedState(after, done)).toEqual({
+      kind: "owed",
+      amountEur: 4,
+      overpaid: true,
+    });
+    expect(markNowEur(after, done)).toBe(4);
+  });
+
+  it("is never more than the booking still holds", () => {
+    const held5: RefundBooking = { ...confirmed70, amount_paid_eur: "5.00" };
+    expect(owedState(held5, entries)).toEqual({
+      kind: "owed",
+      amountEur: 5,
+      overpaid: true,
+    });
+  });
+
+  it("is not an excess once the whole payment is refunded", () => {
+    const refunded: RefundBooking = {
+      ...confirmed70,
+      payment_status: "refunded",
+      amount_paid_eur: "70.00",
+    };
+    const done = [...entries, entry("refunded", 70, { actor_role: "admin" })];
+    expect(owedState(refunded, done)).toEqual({
+      kind: "refunded",
+      amountEur: 70,
+    });
+    expect(markNowEur(refunded, done)).toBe(0);
+  });
+
+  it("an entry that records a doubt (status failed) is not a debt", () => {
+    const doubt = entry("refund_owed", 7, {
+      provider_id: O1,
+      status: "failed",
+      payload: { amountEur: 7, reason: "overpaid" },
+    });
+    expect(refundOpen({ status: "confirmed" }, [redsysPaid(70), doubt])).toBe(
+      false,
+    );
+  });
+
+  it("is not a duplicate: it never reaches the duplicate list", () => {
+    expect(refundView(confirmed70, entries, true).duplicates).toEqual([]);
+  });
+});
+
+describe("the excess does not follow the cancellation's words", () => {
+  const cancelled: RefundBooking = { ...confirmed70, status: "cancelled" };
+
+  it("a late cancellation with no refund does not waive what she overpaid", () => {
+    const entries = [
+      redsysPaid(70),
+      excessOwed(7),
+      entry("refund_waived", 70, { actor_role: "admin" }),
+    ];
+    expect(owedState(cancelled, entries)).toEqual({
+      kind: "owed",
+      amountEur: 7,
+      overpaid: true,
+    });
+    // A cancelled booking still lets the team return the whole payment.
+    expect(markNowEur(cancelled, entries)).toBe(70);
+    expect(refundView(cancelled, entries, true).canMark).toBe(true);
+  });
+
+  it("a cancellation in advance owes the whole payment, which already includes it", () => {
+    const entries = [
+      redsysPaid(70),
+      excessOwed(7),
+      entry("refund_owed", 70, {
+        provider_id: O1,
+        payload: { amountEur: 70, reason: "in_advance" },
+      }),
+    ];
+    expect(owedState(cancelled, entries)).toEqual({
+      kind: "owed",
+      amountEur: 70,
+    });
+  });
+});
+
+describe("what is owed on several payments", () => {
+  it("adds the excess of each order and names the latest order", () => {
+    const entries = [
+      redsysPaid(70, O1),
+      excessOwed(7, O1),
+      excessOwed(2.5, O3),
+    ];
+    expect(overpaidOwed(entries)).toEqual({ owedCents: 950, orderId: O3 });
+  });
+
+  it("is nothing for a booking with none", () => {
+    expect(overpaidOwed([redsysPaid(70)])).toEqual({
+      owedCents: 0,
+      orderId: null,
+    });
+  });
+});
+
+describe("a deposit-era booking is never an excess", () => {
+  it("a partial payment on a deposit booking owes nothing and opens nothing", () => {
+    const deposit: RefundBooking = {
+      status: "confirmed",
+      payment_status: "deposit_paid",
+      payment_mode: "deposit",
+      amount_paid_eur: "65.00",
+      stripe_session_id: O1,
+      balance_settled_method: null,
+    };
+    const entries = [redsysPaid(65)];
+    expect(refundOpen(deposit, entries)).toBe(false);
+    expect(owedState(deposit, entries)).toEqual({ kind: "none" });
+    expect(refundView(deposit, entries, true).canMark).toBe(false);
+  });
+});

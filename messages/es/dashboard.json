@@ -483,6 +483,7 @@
           "refunded": "Reembolsada",
           "checkout": "Pago iniciado",
           "duplicate": "Pago duplicado",
+          "overpaid": "Pagó de más",
           "bonus_returned": "Sesión devuelta al bono",
           "bonus_lost": "Sesión del bono perdida"
         },
@@ -541,6 +542,8 @@
         "paidOnline": "Pagado online",
         "owed": "Reembolso pendiente: {amount}",
         "owedHelp": "Devuélvelo en el portal de Redsys con el número de pedido y, cuando esté hecho, márcalo aquí como reembolsado.",
+        "owedOverpaid": "Reembolso pendiente: {amount} (pagó de más)",
+        "owedOverpaidHelp": "La reserva sigue pagada y confirmada: solo sobra esta parte del pago. Devuélvela en el portal de Redsys (devolución parcial, con el número de pedido) y, cuando esté hecho, márcala aquí como reembolsada.",
         "refunded": "Reembolsado: {amount}",
         "mark": "Marcar como reembolsado",
         "done": "Reembolso registrado",

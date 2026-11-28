@@ -483,6 +483,7 @@
           "refunded": "Refunded",
           "checkout": "Payment started",
           "duplicate": "Duplicate payment",
+          "overpaid": "Paid too much",
           "bonus_returned": "Session back to the voucher",
           "bonus_lost": "Voucher session lost"
         },
@@ -541,6 +542,8 @@
         "paidOnline": "Paid online",
         "owed": "Refund pending: {amount}",
         "owedHelp": "Return it in the Redsys portal with the order number and, once done, mark it here as refunded.",
+        "owedOverpaid": "Refund pending: {amount} (paid too much)",
+        "owedOverpaidHelp": "The booking stays paid and confirmed: only this part of the payment is too much. Return it in the Redsys portal (a partial refund, with the order number) and, once done, mark it here as refunded.",
         "refunded": "Refunded: {amount}",
         "mark": "Mark as refunded",
         "done": "Refund recorded",

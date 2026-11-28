@@ -11,11 +11,16 @@ import { formatLongDate, formatPrice } from "@/utils/format";
 import { notifyStaffOnWhatsApp } from "@/lib/whatsapp/notify";
 import { notifyStaffOfPaidBooking } from "@/lib/bookings/notify-staff-paid";
 import { pendingConsentUrl } from "@/lib/consent/server";
-import { amountOwed, paymentStatusAfter } from "@/lib/payments/amounts";
+import {
+  amountOverpaid,
+  amountOwed,
+  paymentStatusAfter,
+} from "@/lib/payments/amounts";
 import { notifyClientOnWhatsApp } from "@/lib/whatsapp/notify-client";
 import { judgeArrival } from "@/lib/payments/duplicate-payment";
 import {
   recordDuplicatePayment,
+  recordOverpaidPayment,
   recordSlotTakenPayment,
 } from "@/lib/bookings/refunds";
 import type { PaymentEntry } from "@/lib/bookings/refund-rules";
@@ -107,7 +112,10 @@ export async function handleBookingPaid(
   // "First payment wins", in ONE statement: the booking is marked paid only
   // while it is still unpaid (state and amount as read), and the order that
   // paid it is written with it (`stripe_session_id`), so whoever loses can
-  // tell which order won.
+  // tell which order won. It also hands back the price the row has AT the
+  // write: the checkout rewrites `price_eur` at every opening (a coupon, a
+  // discount), so the one read above may already be an older price than the
+  // one this money is judged against.
   const apply = (confirm: boolean) =>
     adminClient.database
       .from("bookings")
@@ -120,7 +128,7 @@ export async function handleBookingPaid(
       .eq("id", bookingId)
       .eq("amount_paid_eur", Number(booking.amount_paid_eur ?? 0))
       .in("payment_status", ["pending", "failed"])
-      .select("id");
+      .select("id, price_eur");
   let { data: applied, error: applyError } = await apply(true);
   // The money always lands. A booking that did not hold its hour (a draft, or
   // one the cron released) cannot be confirmed onto an hour another booking
@@ -173,6 +181,20 @@ export async function handleBookingPaid(
     return;
   }
 
+  // Paid MORE than the booking costs now: the client paid a bank page opened
+  // at an older, higher price (a coupon or a discount lowered it since), or
+  // the price moved while the notification was in flight. Judged in cents
+  // against the price as the write saw it, never against `Ds_Amount` of an
+  // earlier order. A booking with no price, and a deposit that is still short
+  // of it, are never flagged. When the hour was lost the WHOLE payment is
+  // already owed (below), so no excess is split out of it.
+  const writtenPrice = (applied as { price_eur?: unknown }[])[0]?.price_eur;
+  const priceAtWrite =
+    writtenPrice == null || !Number.isFinite(Number(writtenPrice))
+      ? priceEur
+      : Number(writtenPrice);
+  const overpaidEur = slotLost ? 0 : amountOverpaid(priceAtWrite, paidEur);
+
   // The money wins: a booking the cron released as unpaid comes back when the
   // bank finally answers. But its hour may have been given to somebody else in
   // between, so the entry says so and the staff notice below goes out.
@@ -219,6 +241,20 @@ export async function handleBookingPaid(
       ),
     });
     return;
+  }
+
+  // The booking stays paid and confirmed (the client paid and is entitled to
+  // her session, whichever way she got here: a revived one included); only the
+  // excess is owed back, recorded and told to the office before anything below
+  // that could stop the function. It never throws.
+  if (overpaidEur > 0) {
+    await recordOverpaidPayment({
+      bookingId,
+      orderId,
+      paidEur,
+      priceEur: priceAtWrite,
+      overpaidEur,
+    });
   }
 
   // The booking has just become one somebody has to be there for, so it goes

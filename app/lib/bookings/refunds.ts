@@ -15,6 +15,7 @@ import { formatLongDate } from "@/lib/format-date";
 import { formatPrice } from "@/utils/format";
 import { hoursUntilSession } from "@/lib/bookings/cancellation-window";
 import {
+  OVERPAID_REASON,
   REFUND_OWED,
   REFUND_WAIVED,
   SLOT_TAKEN_REASON,
@@ -396,6 +397,102 @@ export async function recordDuplicatePayment(input: {
 }
 
 /**
+ * A first payment for MORE than the booking costs when it arrived: the client
+ * paid a bank page opened at an older, higher price (a coupon or a discount
+ * lowered it since: the checkout rewrites `price_eur` at every opening), or
+ * the price moved between the webhook's read and its write. The booking STAYS
+ * paid and confirmed, the session is hers; only the excess is owed back, so
+ * nothing here touches the booking's amount or state (the ledger keeps
+ * counting the whole payment as income until an administrator marks the
+ * excess returned, which lowers `amount_paid_eur` to the price).
+ *
+ * Writes the words (`payment/overpaid`: "Pago de 70,00 € sobre un precio de
+ * 63,00 €: sobran 7,00 €"), a `refund_owed` for the excess alone (reason
+ * `overpaid`, NOT `duplicate`: it belongs to the booking's own order), and the
+ * office's email naming the amount, the order and what to return. One
+ * `refund_owed` per Redsys order, ever: a second call for the same order (a
+ * replay, a retried half-finished write) finds it in the history and does
+ * nothing. Never throws.
+ */
+export async function recordOverpaidPayment(input: {
+  bookingId: string;
+  orderId: string | null;
+  /** What the booking holds after this payment. */
+  paidEur: number;
+  /** The price it is judged against, at the moment of the write. */
+  priceEur: number;
+  /** `paidEur` less `priceEur`, in whole cents (`amountOverpaid`). */
+  overpaidEur: number;
+}): Promise<void> {
+  const { bookingId, orderId, paidEur, priceEur, overpaidEur } = input;
+  const paid = formatPrice(paidEur, "es");
+  const price = formatPrice(priceEur, "es");
+  const excess = formatPrice(overpaidEur, "es");
+  try {
+    const ctx = await readRefundContext(bookingId);
+    if (
+      orderId &&
+      ctx?.entries.some(
+        (e) =>
+          e.event === REFUND_OWED &&
+          e.payload?.reason === OVERPAID_REASON &&
+          e.provider_id === orderId,
+      )
+    ) {
+      return;
+    }
+    await recordBookingEvent({
+      bookingId,
+      channel: "payment",
+      event: "overpaid",
+      actorRole: "system",
+      summary:
+        `Pago de ${paid} sobre un precio de ${price}: sobran ${excess}` +
+        (orderId ? ` · pedido ${orderId}` : "") +
+        " · la reserva sigue pagada y confirmada; solo se debe devolver lo que sobra",
+      providerId: orderId,
+      payload: { orderId, paidEur, priceEur, overpaidEur },
+    });
+    await recordBookingEvent({
+      bookingId,
+      channel: "payment",
+      event: REFUND_OWED,
+      actorRole: "system",
+      summary:
+        `Reembolso pendiente · ${excess}` +
+        (orderId ? ` · pedido ${orderId}` : "") +
+        " · pagó de más",
+      providerId: orderId,
+      payload: {
+        amountEur: overpaidEur,
+        orderId,
+        reason: OVERPAID_REASON,
+        paidEur,
+        priceEur,
+      },
+    });
+    if (!ctx) {
+      console.error("[refunds] overpaid payment, booking unreadable:", {
+        bookingId,
+        orderId,
+      });
+      return;
+    }
+    await tellTheOffice(ctx, {
+      amount: excess,
+      orderId,
+      source: "overpaid",
+      late: false,
+      overpaid: { paid, price },
+      actorRole: "system",
+      actorId: null,
+    });
+  } catch (err) {
+    console.error("[refunds] could not record the overpaid payment:", err);
+  }
+}
+
+/**
  * Money that arrived for an hour another booking of the professional already
  * held (`handleBookingPaid` recorded it on the booking, unconfirmed): it is
  * owed back unless the team finds the client another hour. A `refund_owed`
@@ -508,6 +605,8 @@ async function tellTheOffice(
     unverified?: boolean;
     /** A duplicate payment: the order the booking was first paid with. */
     duplicateOf?: string | null;
+    /** An overpayment: what was charged and the price, already formatted. */
+    overpaid?: { paid: string; price: string };
     actorRole: BookingEventActorRole;
     actorId: string | null;
   },
@@ -522,7 +621,7 @@ async function tellTheOffice(
   const subject =
     notice.source === "slot_taken" && !notice.unverified
       ? `Pago recibido para una hora ya ocupada: reembolsar o recolocar — ${notice.amount} · ${clientName}`
-      : `${notice.unverified ? "Revisar reembolso" : notice.source === "duplicate" ? "Reembolso pendiente (pago duplicado)" : "Reembolso pendiente"} — ${notice.amount} · ${clientName}`;
+      : `${notice.unverified ? "Revisar reembolso" : notice.source === "duplicate" ? "Reembolso pendiente (pago duplicado)" : notice.source === "overpaid" ? "Reembolso pendiente (pagó de más)" : "Reembolso pendiente"} — ${notice.amount} · ${clientName}`;
   const entry: BookingEventInput = {
     bookingId: b.id,
     channel: "email",
@@ -552,6 +651,7 @@ async function tellTheOffice(
         late: notice.late,
         unverified: notice.unverified === true,
         duplicateOf: notice.duplicateOf ?? null,
+        overpaid: notice.overpaid ?? null,
         bookingUrl: `${getAppUrl()}/dashboard/bookings/${b.id}`,
       }),
     });
@@ -591,7 +691,9 @@ export async function withdrawRefundOnReactivation(input: {
       ctx.entries,
       online,
     );
-    if (pending.kind !== "owed") return;
+    // The excess of an overpayment (`overpaid`) is not what the cancellation
+    // owed: bringing the booking back leaves it owed.
+    if (pending.kind !== "owed" || pending.overpaid) return;
     await recordBookingEvent({
       bookingId: input.bookingId,
       channel: "payment",

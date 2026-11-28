@@ -26,6 +26,15 @@ export const REFUNDED = "refunded";
  * it was recorded on the booking as it stood, unconfirmed (a draft).
  */
 export const SLOT_TAKEN_REASON = "slot_taken";
+/**
+ * Why a `refund_owed` is owed on a booking that STAYS paid and confirmed: the
+ * money that arrived for an order was MORE than the booking cost at that
+ * moment (the client paid a bank page opened before a coupon or a discount
+ * lowered the price, `handleBookingPaid`). Only the excess is owed, and it is
+ * kept apart from the booking's own refund lifecycle (cancel, waive, return):
+ * a late cancellation or a reactivation settles the price, never the excess.
+ */
+export const OVERPAID_REASON = "overpaid";
 
 /** The columns of a booking the rules read. */
 export type RefundBooking = {
@@ -63,12 +72,19 @@ export const isDuplicate = (e: PaymentEntry) => e.payload?.duplicate === true;
 /** The booking's own refund entries: facts, and not about a duplicate. */
 const own = (e: PaymentEntry) => counts(e) && !isDuplicate(e);
 
+/** An entry about the EXCESS of an overpayment (`OVERPAID_REASON`). */
+const isOverpaid = (e: PaymentEntry) => e.payload?.reason === OVERPAID_REASON;
+
 /** What was paid online, and the Redsys order that took it. */
 export type OnlinePayment = { orderId: string | null; onlineEur: number };
 
 export type RefundState =
   | { kind: "none" }
-  | { kind: "owed"; amountEur: number }
+  /**
+   * `overpaid` is set only when what is owed is the EXCESS of a payment on a
+   * booking that stays paid (`OVERPAID_REASON`): the screen says so.
+   */
+  | { kind: "owed"; amountEur: number; overpaid?: true }
   | { kind: "refunded"; amountEur: number };
 
 /** What the dashboard shows of a booking's online payment and its refund. */
@@ -80,8 +96,16 @@ export type BookingRefundView = OnlinePayment & {
    * the payment is on record, or there is none).
    */
   unverifiedEur: number;
-  /** What can still be marked as refunded (0 when nothing can). */
+  /**
+   * What the booking could return if it were cancelled (0 when nothing can):
+   * the edit screen reads it for the choice it offers on a cancellation.
+   */
   refundableEur: number;
+  /**
+   * What "Marcar como reembolsado" may record NOW (`markNowEur`): the same
+   * figure on a cancelled booking, only the excess on one that stays paid.
+   */
+  markableNowEur: number;
   /**
    * True for an administrator, on a cancelled booking with money to return, or
    * on a draft whose payment arrived for an hour already taken (`refundOpen`).
@@ -275,20 +299,41 @@ export function refundableEur(
 }
 
 /**
- * Where the refund stands, decided by the LATEST word on it: a `refund_owed`
- * stands until a later `refund_waived` (a late cancellation after a
- * reactivation, or the reactivation itself) or the `refunded` entries after it
- * settle it, and only while the booking is cancelled. Owed is what that last
- * `refund_owed` named, less what was returned since; returned, or nothing.
+ * What clients paid ABOVE the price and is still owed back, in cents: the
+ * `refund_owed` entries of reason `overpaid`, less the `refunded` ones marked
+ * on them as an excess. A pool for the booking, with the order of the latest
+ * excess (the one the Redsys portal is asked for). Independent of the
+ * cancellation's own words: see `OVERPAID_REASON`.
  */
+export function overpaidOwed(entries: PaymentEntry[]): {
+  owedCents: number;
+  orderId: string | null;
+} {
+  let owed = 0;
+  let back = 0;
+  let orderId: string | null = null;
+  for (const e of entries) {
+    if (!own(e) || !isOverpaid(e)) continue;
+    if (e.event === REFUND_OWED) {
+      owed += toCents(entryAmount(e));
+      orderId = e.provider_id ?? orderId;
+    } else if (e.event === REFUNDED) {
+      back += toCents(entryAmount(e));
+    }
+  }
+  return { owedCents: Math.max(owed - back, 0), orderId };
+}
+
 /**
- * Whether the booking's money may be owed back, and marked as returned:
- * a cancelled booking, or a draft whose payment arrived for an hour another
- * booking held (its last word is a `refund_owed` for that reason). The second
- * is never cancelled: the team either finds it another hour (and confirms it,
- * which withdraws the refund) or returns the money from its page.
+ * Whether the booking's money may be owed back by the cancellation lifecycle,
+ * and marked as returned: a cancelled booking, or a draft whose payment
+ * arrived for an hour another booking held (its last word is a `refund_owed`
+ * for that reason). The second is never cancelled: the team either finds it
+ * another hour (and confirms it, which withdraws the refund) or returns the
+ * money from its page. The excess of an overpayment is not a word of this
+ * lifecycle (`overpaidOwed`), so its entries are skipped here.
  */
-export function refundOpen(
+function lifecycleOpen(
   booking: Pick<RefundBooking, "status">,
   entries: PaymentEntry[],
 ): boolean {
@@ -296,7 +341,11 @@ export function refundOpen(
   if (booking.status !== "draft") return false;
   let lastWord: PaymentEntry | undefined;
   for (const e of entries) {
-    if ((e.event === REFUND_OWED || e.event === REFUND_WAIVED) && own(e)) {
+    if (
+      (e.event === REFUND_OWED || e.event === REFUND_WAIVED) &&
+      own(e) &&
+      !isOverpaid(e)
+    ) {
       lastWord = e;
     }
   }
@@ -306,6 +355,30 @@ export function refundOpen(
   );
 }
 
+/**
+ * Whether money may be owed back and marked as returned on this booking: the
+ * lifecycle above, or an excess a client paid on a booking that stays paid
+ * (`overpaidOwed`), which is never cancelled first.
+ */
+export function refundOpen(
+  booking: Pick<RefundBooking, "status">,
+  entries: PaymentEntry[],
+): boolean {
+  return lifecycleOpen(booking, entries) || overpaidOwed(entries).owedCents > 0;
+}
+
+/**
+ * Where the refund stands, decided by the LATEST word on it: a `refund_owed`
+ * stands until a later `refund_waived` (a late cancellation after a
+ * reactivation, or the reactivation itself) or the `refunded` entries after it
+ * settle it, and only while the booking is cancelled. Owed is what that last
+ * `refund_owed` named, less what was returned since; returned, or nothing.
+ *
+ * When that lifecycle owes nothing, the excess of an overpayment may still be
+ * owed (`overpaid: true`): the client paid more than the price, whatever
+ * happened to the booking since, and only marking it returned (or the whole
+ * payment returned) settles it. Never more than the booking still holds.
+ */
 export function refundState(
   booking: RefundBooking,
   entries: PaymentEntry[],
@@ -321,12 +394,16 @@ export function refundState(
 
   let last = -1;
   entries.forEach((e, i) => {
-    if ((e.event === REFUND_OWED || e.event === REFUND_WAIVED) && own(e)) {
+    if (
+      (e.event === REFUND_OWED || e.event === REFUND_WAIVED) &&
+      own(e) &&
+      !isOverpaid(e)
+    ) {
       last = i;
     }
   });
   const lastWord = last >= 0 ? entries[last] : undefined;
-  if (refundOpen(booking, entries) && lastWord?.event === REFUND_OWED) {
+  if (lifecycleOpen(booking, entries) && lastWord?.event === REFUND_OWED) {
     const owed = toCents(entryAmount(lastWord));
     const returnedSince = refundedCents(entries.slice(last + 1));
     const left = Math.min(
@@ -335,6 +412,13 @@ export function refundState(
     );
     if (left > 0) return { kind: "owed", amountEur: left / 100 };
   }
+
+  const excess = Math.min(
+    overpaidOwed(entries).owedCents,
+    toCents(refundableEur(booking, entries, online)),
+  );
+  if (excess > 0)
+    return { kind: "owed", amountEur: excess / 100, overpaid: true };
 
   return returned > 0
     ? { kind: "refunded", amountEur: returned / 100 }
@@ -392,6 +476,24 @@ export function markableEur(
     : 0;
 }
 
+/**
+ * What "Marcar como reembolsado" may record right now. On a cancelled booking,
+ * or a draft whose hour was taken, whatever is refundable (`markableEur`): the
+ * whole payment is what is going back. On any other booking only the EXCESS of
+ * an overpayment is owed: the price is hers to keep, so the amount is capped at
+ * the excess still outstanding (and at what the booking holds), and 0 once it
+ * is marked returned, however much `markableEur` says the booking could return
+ * if it were cancelled.
+ */
+export function markNowEur(
+  booking: RefundBooking,
+  entries: PaymentEntry[],
+): number {
+  const base = toCents(markableEur(booking, entries));
+  if (lifecycleOpen(booking, entries)) return base / 100;
+  return Math.min(base, overpaidOwed(entries).owedCents) / 100;
+}
+
 /** A duplicate payment and what is still owed back on it. */
 export type DuplicateRefund = {
   orderId: string;
@@ -432,13 +534,15 @@ export function refundView(
   const online = onlinePayment(booking, entries);
   const suspect = suspectedOnline(booking, entries);
   const markable = markableEur(booking, entries);
+  const markNow = markNowEur(booking, entries);
   return {
     orderId: online.orderId ?? suspect?.orderId ?? null,
     onlineEur: online.onlineEur,
     unverifiedEur: suspect?.amountEur ?? 0,
     state: refundState(booking, entries, online),
     refundableEur: markable,
-    canMark: isAdmin && refundOpen(booking, entries) && markable > 0,
+    markableNowEur: markNow,
+    canMark: isAdmin && refundOpen(booking, entries) && markNow > 0,
     duplicates: duplicateRefunds(entries),
     canMarkDuplicates: isAdmin,
   };
