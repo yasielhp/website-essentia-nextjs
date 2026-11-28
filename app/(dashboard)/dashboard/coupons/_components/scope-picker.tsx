@@ -20,9 +20,13 @@ const RADIO = "accent-petroleum-700 size-4";
  * ticking nothing is refused by the form, not sent.
  *
  * What the coupon already names but the read does not offer (a service that is
- * off sale, a session type that is gone, or everything while the read failed)
- * is listed apart, by its id, so it can be seen and taken off and is never
- * dropped without a word.
+ * off sale, a session type that is gone) is listed apart so it can be seen and
+ * taken off, and is never dropped without a word: a service by its name (its
+ * id), a session type by its label when the read knows it and else as "a
+ * session type that was withdrawn", never by a piece of its id. That box is
+ * only about a coupon that is limited to some services, and only when the
+ * list WAS read: while the read failed nothing is called unknown (the picker
+ * says the list could not be loaded and that what the coupon holds is kept).
  */
 export function ScopePicker({
   scope,
@@ -53,8 +57,11 @@ export function ScopePicker({
   const services = load.status === "ready" ? load.services : [];
   const unknown = unknownScope(services, serviceIds, tierIds);
   const hasUnknown =
-    load.status !== "loading" &&
+    scope === "some" &&
+    load.status === "ready" &&
     unknown.serviceIds.length + unknown.tierIds.length > 0;
+  const tierLabels = load.status === "ready" ? load.tierLabels : {};
+  const held = serviceIds.length + tierIds.length;
 
   return (
     <fieldset
@@ -96,7 +103,7 @@ export function ScopePicker({
       {scope === "some" && load.status === "failed" && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-yellow-50 px-4 py-3">
           <p role="alert" className="text-sm text-yellow-800">
-            {t("loadFailed")}
+            {held > 0 ? t("loadFailedHeld") : t("loadFailed")}
           </p>
           <Button variant="outline" size="sm" onClick={onRetry}>
             {t("retry")}
@@ -183,22 +190,29 @@ export function ScopePicker({
               <li key={`s-${id}`}>
                 <UnknownChip
                   label={t("unknownService", { id })}
-                  removeLabel={t("removeUnknown", { id })}
+                  removeLabel={t("removeUnknown", { name: id })}
                   disabled={disabled}
                   onRemove={() => onRemoveUnknown("service", id)}
                 />
               </li>
             ))}
-            {unknown.tierIds.map((id) => (
-              <li key={`t-${id}`}>
-                <UnknownChip
-                  label={t("unknownTier", { id: id.slice(0, 8) })}
-                  removeLabel={t("removeUnknown", { id: id.slice(0, 8) })}
-                  disabled={disabled}
-                  onRemove={() => onRemoveUnknown("tier", id)}
-                />
-              </li>
-            ))}
+            {unknown.tierIds.map((id) => {
+              const label = tierLabels[id];
+              return (
+                <li key={`t-${id}`}>
+                  <UnknownChip
+                    label={
+                      label ? t("unknownTier", { label }) : t("unknownTierGone")
+                    }
+                    removeLabel={t("removeUnknown", {
+                      name: label ?? t("unknownTierGone"),
+                    })}
+                    disabled={disabled}
+                    onRemove={() => onRemoveUnknown("tier", id)}
+                  />
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

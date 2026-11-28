@@ -33,7 +33,6 @@ export const ERROR_KEYS = [
   "stale",
   "failed",
   "timeout",
-  "takenAfterTimeout",
   "generic",
 ] as const;
 export type ErrorKey = (typeof ERROR_KEYS)[number];
@@ -73,6 +72,24 @@ export const SWITCH_ERRORS = {
   timeout: "timeout",
 } as const satisfies Record<SwitchError, ErrorKey>;
 
+/**
+ * The fields the form draws an error line for. A refusal that names any other
+ * (the radios of the discount's type, the switch) would sit under nothing, so
+ * it is said as a notice instead.
+ */
+export const DRAWN_FIELDS: ReadonlySet<CouponField> = new Set<CouponField>([
+  "code",
+  "name",
+  "discountValue",
+  "serviceIds",
+  "tierIds",
+  "startsAt",
+  "endsAt",
+  "maxRedemptions",
+  "maxPerClient",
+  "eligibility",
+]);
+
 export type SaveTarget = { kind: "create" } | { kind: "update"; id: string };
 
 export type SaveActions = {
@@ -104,12 +121,6 @@ export type SubmitOutcome =
    * it): nothing was written. The screen says so and offers to reload it.
    */
   | { kind: "stale" }
-  /**
-   * A creation that was tried before and got no answer now finds its code
-   * taken: almost certainly by the coupon the first try wrote. The screen
-   * says so and sends her to the list instead of showing a plain "code taken".
-   */
-  | { kind: "takenAfterTimeout" }
   /** Refused: `errors` go under their fields, `notice` (when there is one) is said on its own. */
   | { kind: "refused"; errors: FormErrors; notice: ErrorKey | null };
 
@@ -132,12 +143,6 @@ export async function submitCoupon(args: {
    * sends none (the server refuses the key there).
    */
   expectedUpdatedAt?: string | null;
-  /**
-   * A creation: an earlier try of this same form got no answer (`maybe`). Its
-   * write may have landed, and a retry then answers `code_taken` for the
-   * administrator's own coupon.
-   */
-  afterTimeout?: boolean;
 }): Promise<SubmitOutcome> {
   const built = inputFromForm(args.state);
   if (!built.ok) return { kind: "blocked", errors: built.errors };
@@ -176,13 +181,6 @@ export async function submitCoupon(args: {
   }
   if (reply.error === "timeout") return { kind: "maybe" };
   if (reply.error === "stale") return { kind: "stale" };
-  if (
-    reply.error === "code_taken" &&
-    args.target.kind === "create" &&
-    args.afterTimeout
-  ) {
-    return { kind: "takenAfterTimeout" };
-  }
   // A service named by the conditions, not by the scope, is under "Who".
   if (reply.error === "unknown_service" && reply.field === "eligibility") {
     return {
@@ -205,7 +203,11 @@ export async function submitCoupon(args: {
     };
   }
   // `invalid` that names its field sits under it; one that does not is a notice.
-  if (reply.error === "invalid" && reply.field) {
+  if (
+    reply.error === "invalid" &&
+    reply.field &&
+    DRAWN_FIELDS.has(reply.field)
+  ) {
     return {
       kind: "refused",
       errors: { [reply.field]: "invalidField" },

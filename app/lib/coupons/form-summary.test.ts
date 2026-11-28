@@ -87,6 +87,27 @@ describe("the sentence of the summary", () => {
     expect(sentence(state, "en")).toContain("up to 50 uses in total");
   });
 
+  test("the total of uses is a plural: one use, five uses (and in English)", () => {
+    expect(sentence(base({ maxRedemptions: "1" }), "es")).toContain(
+      "hasta 1 uso en total",
+    );
+    expect(sentence(base({ maxRedemptions: "5" }), "es")).toContain(
+      "hasta 5 usos en total",
+    );
+    expect(sentence(base({ maxRedemptions: "1" }), "en")).toContain(
+      "up to 1 use in total",
+    );
+    expect(sentence(base({ maxRedemptions: "5" }), "en")).toContain(
+      "up to 5 uses in total",
+    );
+  });
+
+  test("nothing chosen to apply to is said in plain words, in both languages", () => {
+    const state = base({ scope: "some" });
+    expect(sentence(state, "es")).toContain("sin elegir a qué se aplica");
+    expect(sentence(state, "en")).toContain("nothing chosen yet");
+  });
+
   test("only a start date says 'from'", () => {
     expect(sentence(base({ startsOn: "2026-12-01" }), "en")).toContain(
       "from 1 Dec 2026",

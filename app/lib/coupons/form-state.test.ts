@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { newClientConditions, type CouponEligibility } from "./eligibility";
 import {
+  blockedErrors,
   canaryDayEnd,
   canaryDayOf,
   canaryDayStart,
   discountFromText,
+  halfTypedDates,
   emptyForm,
   formFromView,
   inputFromForm,
@@ -16,7 +18,7 @@ import {
   VALIDATION_KEYS,
   type CouponFormState,
 } from "./form-state";
-import { couponInputSchema } from "./input";
+import { COUPON_INT_MAX, couponInputSchema } from "./input";
 import type { CouponView } from "./read";
 import { buildScopeOptions } from "./scope-options";
 
@@ -595,5 +597,99 @@ describe("the eligibility held as it came", () => {
     expect(form.customEligibility).toEqual(custom);
     const built = inputFromForm(form);
     expect(built.ok && built.input.eligibility).toEqual(custom);
+  });
+});
+
+describe("the limits are whole numbers from 1: zero is named, not left to the generic message", () => {
+  const errorsOf = (extra: Partial<CouponFormState>) => {
+    const built = inputFromForm(filled(extra));
+    return built.ok ? {} : built.errors;
+  };
+
+  test("0 uses per client is maxPerClientInvalid, and so are 00, spaces and a fraction", () => {
+    for (const text of ["0", "00", " 0 ", "0.5", "-1", "abc"]) {
+      expect(errorsOf({ maxPerClient: text })).toEqual({
+        maxPerClient: "maxPerClientInvalid",
+      });
+    }
+    expect(errorsOf({ maxPerClient: "1" })).toEqual({});
+    expect(errorsOf({ maxPerClient: "1000" })).toEqual({});
+  });
+
+  test("0 total uses is maxRedemptionsInvalid, and so is anything past what the database holds", () => {
+    for (const text of ["0", "00", " 0 ", "2147483648", "99999999999"]) {
+      expect(errorsOf({ maxRedemptions: text })).toEqual({
+        maxRedemptions: "maxRedemptionsInvalid",
+      });
+    }
+    expect(errorsOf({ maxRedemptions: "2147483647" })).toEqual({});
+    expect(errorsOf({ maxRedemptions: "" })).toEqual({});
+    expect(errorsOf({ maxRedemptions: "   " })).toEqual({});
+  });
+
+  test("neither falls through to the generic 'invalidField' that the schema would give", () => {
+    for (const extra of [{ maxPerClient: "0" }, { maxRedemptions: "0" }]) {
+      expect(Object.values(errorsOf(extra))).not.toContain("invalidField");
+    }
+  });
+});
+
+describe("the largest amount the database holds, in cents", () => {
+  test("the amount whose cents are exactly the limit is accepted and sent as that integer", () => {
+    expect(discountFromText("fixed", "21474836.47")).toEqual({
+      value: COUPON_INT_MAX,
+    });
+    expect(
+      inputFromForm(
+        filled({ discountType: "fixed", discountValue: "21474836,47" }),
+      ).ok,
+    ).toBe(true);
+  });
+
+  test("one cent more is 'too big', named, and never sent", () => {
+    expect(discountFromText("fixed", "21474836.48")).toEqual({
+      error: "fixedTooBig",
+    });
+    const built = inputFromForm(
+      filled({ discountType: "fixed", discountValue: "21474836,48" }),
+    );
+    expect(built).toEqual({
+      ok: false,
+      errors: { discountValue: "fixedTooBig" },
+    });
+  });
+});
+
+describe("a date box the browser could not read", () => {
+  test("a half-typed date reads as empty to the state, and the box's own flag is what names it", () => {
+    expect(halfTypedDates({ startsOn: false, endsOn: false })).toEqual({});
+    expect(halfTypedDates({ startsOn: true, endsOn: false })).toEqual({
+      startsAt: "dateIncomplete",
+    });
+    expect(halfTypedDates({ startsOn: true, endsOn: true })).toEqual({
+      startsAt: "dateIncomplete",
+      endsAt: "dateIncomplete",
+    });
+  });
+
+  test("it blocks a form that is otherwise valid, which would have been saved with an open end", () => {
+    // The state holds "" for the end (that is all the box reports), and the
+    // form on its own is fine.
+    expect(inputFromForm(filled({ endsOn: "" })).ok).toBe(true);
+    expect(
+      blockedErrors(filled({ endsOn: "" }), { startsOn: false, endsOn: true }),
+    ).toEqual({ endsAt: "dateIncomplete" });
+  });
+
+  test("and it comes with the form's other errors, so one press shows everything", () => {
+    expect(
+      blockedErrors(filled({ name: "" }), { startsOn: true, endsOn: false }),
+    ).toEqual({ name: "nameRequired", startsAt: "dateIncomplete" });
+  });
+
+  test("a clean form with clean boxes is not blocked", () => {
+    expect(
+      blockedErrors(filled(), { startsOn: false, endsOn: false }),
+    ).toBeNull();
   });
 });

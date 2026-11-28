@@ -65,7 +65,15 @@ const SERVICES = buildScopeOptions(
     },
   ],
 );
-const READY: ScopeLoad = { status: "ready", services: SERVICES };
+const READY: ScopeLoad = {
+  status: "ready",
+  services: SERVICES,
+  // Every session type read, those of a service that is off sale too.
+  tierLabels: {
+    "aaaaaaaa-1111-4222-8333-444455556666": "Soma",
+    "eeeeeeee-1111-4222-8333-444455556666": "Withdrawn drip",
+  },
+};
 
 const view = (extra: Partial<CouponView> = {}): CouponView => ({
   id: "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34",
@@ -275,42 +283,117 @@ describe("the state of the coupon", () => {
   });
 });
 
-describe("a save that may or may not have landed", () => {
+describe("the page is wired to the reducer that decides what a save does", () => {
+  // The decisions are the reducer's and are tested in
+  // `app/lib/coupons/form-outcome.test.ts`; what is held here is that the page
+  // really goes through it and does not keep a second copy of any of it.
   const source = readFileSync(join(import.meta.dir, "coupon-form.tsx"), "utf8");
 
-  test("a creation that got no answer stops offering to save and sends her to the list: a second try could write a second coupon", () => {
-    expect(source).toContain("if (!coupon) setCreateMaybe(true)");
-    expect(source).toContain("disabled={submitting || blocked}");
-    expect(source).toContain("afterTimeout: createMaybe");
-    expect(source).toContain('case "takenAfterTimeout":');
+  test("every answer of a save, the switch and each keystroke go through `reduce`", () => {
+    expect(source).toContain("useReducer(reduce");
+    expect(source).toContain('type: "outcome"');
+    expect(source).toContain('type: "switched"');
+    expect(source).toContain('type: "switching"');
+    expect(source).toContain('type: "edit"');
+    // No state of its own for what the reducer owns.
+    for (const gone of [
+      "setInitial",
+      "setExpectedAt",
+      "setCreateMaybe",
+      "setReloadFor",
+      "setErrors",
+      "setNotice",
+      "setSubmitting",
+    ]) {
+      expect(source).not.toContain(gone);
+    }
   });
 
-  test("and a retry that finds its own code taken is told to look at the list", () => {
-    expect(es.coupons.errors.takenAfterTimeout).toContain("lista de cupones");
-    expect(en.coupons.errors.takenAfterTimeout).toContain("coupon list");
+  test("Save is off exactly when the reducer says so (a save or a switch running, a stale coupon, a creation with no answer)", () => {
+    expect(source).toContain("disabled={!canSave(ui)}");
+    expect(source).toContain("if (inFlight.current || !canSave(ui)) return;");
   });
 
-  test("an edit's timeout offers to reload the page; a creation's, to see the list", () => {
-    expect(source).toContain("coupon ? window.location.reload()");
+  test("an edit names the version of the coupon it was shown, from the reducer", () => {
+    expect(source).toContain("coupon?.updatedAt");
+    expect(source).toContain("expectedUpdatedAt: ui.expectedAt");
+  });
+
+  test("a coupon that changed meanwhile, and a save with no answer, ask for a reload, in both languages", () => {
+    expect(source).toContain('ui.banner === "stale"');
+    expect(es.coupons.errors.stale).toContain("Recarga");
+    expect(en.coupons.errors.stale).toContain("Reload");
+    expect(es.coupons.errors.timeout).toContain("recarga");
+    expect(en.coupons.errors.timeout).toContain("reload");
+  });
+
+  test("an edit's banner offers to reload the page; a creation's, to see the list", () => {
+    expect(source).toContain("window.location.reload()");
+    expect(source).toContain("router.push(COUPONS_PATH)");
     expect(es.coupons.form.reload).toBe("Recargar la página");
     expect(es.coupons.form.openList).toBe("Ver los cupones");
   });
-});
 
-describe("an edit says which version it was shown", () => {
-  const source = readFileSync(join(import.meta.dir, "coupon-form.tsx"), "utf8");
-
-  test("the save carries the coupon's updatedAt, and moves it forward after a save and after a switch", () => {
-    expect(source).toContain("coupon?.updatedAt");
-    expect(source).toContain("expectedUpdatedAt: expectedAt");
-    expect(source).toContain("setExpectedAt(outcome.updatedAt)");
-    expect(source).toContain("setExpectedAt(updatedAt)");
+  test("the reload stands the unsaved-changes guard down first and reloads only afterwards, from an effect", () => {
+    expect(source).toContain('dispatch({ type: "leave" })');
+    expect(source).toContain("setReloadAsked(true)");
+    expect(source).toMatch(
+      /useEffect\(\(\) => \{\s*if \(reloadAsked && ui\.leaving\) window\.location\.reload\(\);/,
+    );
+    expect(source).toContain(
+      "useUnsavedGuard(dirty && !submitting && !ui.leaving)",
+    );
+    // The reload is not called from the click itself: the guard would still be on.
+    const click = source.slice(
+      source.indexOf('dispatch({ type: "leave" })') - 200,
+      source.indexOf("setReloadAsked(true)") + 40,
+    );
+    expect(click).not.toContain("window.location.reload()");
   });
 
-  test("a coupon that changed meanwhile asks for a reload, in both languages", () => {
-    expect(source).toContain('case "stale":');
-    expect(es.coupons.errors.stale).toContain("Recarga");
-    expect(en.coupons.errors.stale).toContain("Reload");
+  test("a half-typed date is read from the box before anything is sent", () => {
+    expect(source).toContain("validity");
+    expect(source).toContain("badInput");
+    expect(source).toContain("blockedErrors(state, readBadDates(");
+    expect(es.coupons.validation.dateIncomplete).toContain("a medias");
+    expect(en.coupons.validation.dateIncomplete).toContain("half typed");
+  });
+
+  test("the header and the switch use the code as last saved, not the one the page was opened with", () => {
+    expect(source).toContain('t("form.editTitle", { code: initial.code })');
+    expect(source).toContain("code={initial.code}");
+    expect(source).not.toContain("coupon.code");
+  });
+
+  test("the switch tells the form when it is saving, so Save waits for it", () => {
+    expect(source).toContain(
+      'onBusy={(busy) => dispatch({ type: "switching", busy })}',
+    );
+  });
+});
+
+describe("the fields the coupon cannot do without are marked", () => {
+  const html = render();
+  const label = (id: string) =>
+    html.match(new RegExp(`<label for="${id}"[^>]*>(.*?)</label>`))?.[1] ?? "";
+
+  test("code, name and discount carry the asterisk the dashboard's forms use; the optional ones do not", () => {
+    for (const id of ["coupon-code", "coupon-name", "coupon-discount"]) {
+      expect(label(id)).toContain("*");
+      expect(tagOf(html, id)).toContain('aria-required="true"');
+    }
+    for (const id of [
+      "coupon-max-redemptions",
+      "coupon-max-per-client",
+      "coupon-starts-on",
+      "coupon-ends-on",
+    ]) {
+      expect(label(id)).not.toContain("*");
+    }
+  });
+
+  test("the summary is not a live region that talks over the typing", () => {
+    expect(html).not.toContain("aria-live");
   });
 });
 
@@ -331,17 +414,31 @@ describe("what applies to", () => {
     expect(html).toContain("Desactivado");
   });
 
-  test("what the coupon names that is not offered is listed, by id, with a way to remove it", () => {
+  test("what the coupon names that is not offered is listed with a way to remove it, a session type by its name when the read knows it and never by a piece of its id", () => {
     const html = render({
       coupon: view({
         serviceIds: ["gone-service"],
-        tierIds: ["dddddddd-1111-4222-8333-444455556666"],
+        tierIds: [
+          "eeeeeeee-1111-4222-8333-444455556666",
+          "dddddddd-1111-4222-8333-444455556666",
+        ],
       }),
     });
-    expect(html).toContain("Ya no se ofrecen");
+    expect(html).toContain("Ya no se ofrecen; puedes quitarlos");
     expect(html).toContain("Servicio gone-service");
-    expect(html).toContain("Tratamiento dddddddd");
+    expect(html).toContain("Tratamiento Withdrawn drip");
+    expect(html).toContain("Tratamiento retirado");
     expect(html).toContain('aria-label="Quitar gone-service"');
+    expect(html).toContain('aria-label="Quitar Withdrawn drip"');
+    expect(html).toContain('aria-label="Quitar Tratamiento retirado"');
+    // No uuid, whole or cut, reaches the screen as a name.
+    expect(html).not.toContain("dddddddd");
+    expect(html).not.toContain("eeeeeeee");
+  });
+
+  test("the box is about a coupon limited to some services: with 'everything' it is not drawn", () => {
+    // Both lists empty means "everything": nothing is unknown.
+    expect(render({ coupon: view() })).not.toContain("Ya no se ofrecen");
   });
 
   test("while the services load, the coupon's own ids are not called unknown", () => {
@@ -353,17 +450,26 @@ describe("what applies to", () => {
     expect(html).toContain('aria-label="Cargando los servicios"');
   });
 
-  test("a read that failed says so with a way to try again; it is not an empty list", () => {
+  test("a read that failed says so, with a way to try again, and does not call what the coupon holds unknown", () => {
     const html = render({
       coupon: view({ serviceIds: ["manual-therapies"] }),
       scope: { status: "failed" },
     });
     expect(html).toContain(
-      "No se pudieron cargar los servicios y tratamientos.",
+      "No se pudo cargar la lista de servicios y tratamientos",
     );
+    expect(html).toContain("Se mantiene tal cual");
     expect(html).toContain(">Reintentar<");
-    // What the coupon names is still shown, so it can be seen and taken off.
-    expect(html).toContain("Servicio manual-therapies");
+    expect(html).not.toContain("Ya no se ofrecen");
+    expect(html).not.toContain("Servicio manual-therapies");
+  });
+
+  test("a coupon with nothing held says the plain 'could not load' line", () => {
+    const html = render({
+      coupon: view(),
+      scope: { status: "failed" },
+    });
+    expect(html).not.toContain("Se mantiene tal cual");
   });
 });
 
@@ -458,7 +564,9 @@ describe("who can use it", () => {
     });
     expect(chosen(html, "coupon-who", "segment")).toBe(true);
     expect(html).toContain("VIP");
-    expect(html).toContain("solo con reservas confirmadas o completadas");
+    expect(html).toContain(
+      "solo cuenta reservas confirmadas o completadas, no las pendientes de pago",
+    );
     expect(html).not.toContain("ya no existe");
   });
 
@@ -493,7 +601,9 @@ describe("the page asks before it loses what was typed", () => {
   const source = readFileSync(join(import.meta.dir, "coupon-form.tsx"), "utf8");
 
   test("a link that leaves is guarded while something is unsaved and nothing is being saved", () => {
-    expect(source).toContain("useUnsavedGuard(dirty && !submitting && !saved)");
+    expect(source).toContain(
+      "useUnsavedGuard(dirty && !submitting && !ui.leaving)",
+    );
     expect(source).toContain("<UnsavedBar");
   });
 
@@ -510,11 +620,5 @@ describe("the page asks before it loses what was typed", () => {
     expect(en.coupons.form.discardConfirm).toBe(
       "Discard the changes to this coupon?",
     );
-  });
-
-  test("a save that may or may not have landed offers to reload (an edit) or to see the list (a creation)", () => {
-    expect(source).toContain("window.location.reload()");
-    expect(source).toContain('case "maybe"');
-    expect(es.coupons.errors.timeout).toContain("recarga");
   });
 });

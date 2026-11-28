@@ -132,6 +132,7 @@ describe("every key the code builds has a text", () => {
     ],
     ["coupons.discount.type", ["percent", "fixed"]],
     ["coupons.uses.totals", ["live", "discount", "income"]],
+    ["coupons.uses.statuses", ["completed", "paid"]],
     [
       "coupons.uses.columns",
       ["date", "client", "discount", "final", "status", "booking"],

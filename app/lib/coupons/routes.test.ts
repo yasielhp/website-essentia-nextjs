@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  bookingHref,
-  COUPONS_NAV_KEY,
-  COUPONS_PATH,
-  couponHref,
-  newCouponHref,
-} from "./routes";
+import { bookingHref, COUPONS_PATH, couponHref, newCouponHref } from "./routes";
 
 describe("the addresses of the coupon screens", () => {
   test("the list, the new coupon and one coupon sit under the same section", () => {
@@ -14,10 +8,6 @@ describe("the addresses of the coupon screens", () => {
     expect(couponHref("3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34")).toBe(
       "/dashboard/coupons/3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34",
     );
-  });
-
-  test("the sidebar's key is the section's own name, as dashboard.nav and the icons spell it", () => {
-    expect(COUPONS_NAV_KEY).toBe("coupons");
   });
 
   test("an id is encoded, so a link built from anything cannot leave the section", () => {

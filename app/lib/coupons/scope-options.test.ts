@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildScopeOptions,
   listCentsOf,
+  tierLabelsOf,
   tiersById,
   unknownScope,
   type ServiceRow,
@@ -111,5 +112,58 @@ describe("what a coupon names that is not offered", () => {
       serviceIds: ["a"],
       tierIds: ["b"],
     });
+  });
+});
+
+describe("session types come in the order Settings keeps them (sort_order)", () => {
+  const services = [service("manual", "Manual")];
+
+  test("by sort_order, whatever the order the rows were read in", () => {
+    const rows = [
+      tier("c", "manual", { sort_order: 30, label: "Third" }),
+      tier("a", "manual", { sort_order: 10, label: "First" }),
+      tier("b", "manual", { sort_order: 20, label: "Second" }),
+    ];
+    expect(
+      buildScopeOptions(services, rows)[0]!.tiers.map((t) => t.label),
+    ).toEqual(["First", "Second", "Third"]);
+    expect(
+      buildScopeOptions(services, [...rows].reverse())[0]!.tiers.map(
+        (t) => t.label,
+      ),
+    ).toEqual(["First", "Second", "Third"]);
+  });
+
+  test("negative and missing positions: a negative goes first and a missing one is read as 0", () => {
+    const rows = [
+      tier("z", "manual", { sort_order: 5, label: "Five" }),
+      tier("n", "manual", { sort_order: null, label: "Nothing" }),
+      tier("m", "manual", { sort_order: -1, label: "Minus one" }),
+    ];
+    expect(
+      buildScopeOptions(services, rows)[0]!.tiers.map((t) => t.label),
+    ).toEqual(["Minus one", "Nothing", "Five"]);
+  });
+
+  test("two with the same position keep the order they came in", () => {
+    const rows = [
+      tier("x", "manual", { sort_order: 1, label: "X" }),
+      tier("y", "manual", { sort_order: 1, label: "Y" }),
+    ];
+    expect(
+      buildScopeOptions(services, rows)[0]!.tiers.map((t) => t.label),
+    ).toEqual(["X", "Y"]);
+  });
+});
+
+describe("the name of every session type read, offered or not", () => {
+  test("by id in lower case, including those of a service that is not offered", () => {
+    const labels = tierLabelsOf([
+      tier("AAAA", "manual", { label: "Soma " }),
+      tier("BBBB", "off-sale", { label: "Withdrawn" }),
+      tier("CCCC", "manual", { label: null }),
+      tier("DDDD", "manual", { label: "  " }),
+    ]);
+    expect(labels).toEqual({ aaaa: "Soma", bbbb: "Withdrawn" });
   });
 });

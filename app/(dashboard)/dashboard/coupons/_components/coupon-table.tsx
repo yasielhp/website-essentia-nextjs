@@ -59,8 +59,18 @@ function openRow(event: MouseEvent<HTMLElement>) {
   link.click();
 }
 
-/** The id the switch of a coupon carries (also where focus returns after its dialog). */
-const switchId = (id: string) => `coupon-switch-${id}`;
+/** Which of the two drawings of the list a switch is in. */
+type Layout = "table" | "card";
+
+/**
+ * The id the switch of a coupon carries in each layout (also where focus
+ * returns after its question). The table and the cards are BOTH in the page
+ * (CSS decides which one is seen), so one coupon has two switches: they must
+ * not share an id, and the question hands focus back to the one that asked,
+ * which is the one on screen.
+ */
+const switchId = (id: string, layout: Layout) =>
+  `coupon-switch-${id}-${layout}`;
 
 /**
  * The words of one row, written once for the table and the cards: the
@@ -146,7 +156,10 @@ function useCouponSwitches() {
   const t = useTranslations("dashboard.coupons");
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
-  const [asking, setAsking] = useState<CouponView | null>(null);
+  const [asking, setAsking] = useState<{
+    coupon: CouponView;
+    layout: Layout;
+  } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const isOn = (coupon: CouponView) => done[coupon.id] ?? coupon.active;
@@ -193,35 +206,37 @@ function useCouponSwitches() {
     return problem;
   }
 
-  function press(coupon: CouponView) {
+  function press(coupon: CouponView, layout: Layout) {
     if (saving[coupon.id]) return;
+    // A press starts from a clean slate: an earlier failure is not left under
+    // a question that is new.
+    setFailure(null);
     if (switchPress(isOn(coupon)) === "write") {
       void write(coupon, true);
     } else {
-      setFailure(null);
-      setAsking(coupon);
+      setAsking({ coupon, layout });
     }
   }
 
-  const control = (coupon: CouponView) => (
+  const control = (coupon: CouponView, layout: Layout) => (
     <MessageSwitch
-      id={switchId(coupon.id)}
+      id={switchId(coupon.id, layout)}
       label={t("switch.label", { code: coupon.code })}
       checked={isOn(coupon)}
       busy={saving[coupon.id] === true}
-      onToggle={() => press(coupon)}
+      onToggle={() => press(coupon, layout)}
     />
   );
 
   const dialog = asking ? (
     <SwitchOffDialog
-      code={asking.code}
-      returnTo={switchId(asking.id)}
-      busy={saving[asking.id] === true}
+      code={asking.coupon.code}
+      returnTo={switchId(asking.coupon.id, asking.layout)}
+      busy={saving[asking.coupon.id] === true}
       error={failure}
       onCancel={() => setAsking(null)}
       onConfirm={() => {
-        const coupon = asking;
+        const { coupon } = asking;
         void write(coupon, false).then((problem) => {
           if (problem === null) {
             notifySuccess(t("switch.turnedOff", { code: coupon.code }));
@@ -303,7 +318,7 @@ export function CouponTable({ coupons }: { coupons: CouponView[] }) {
                 className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b align-top transition-colors last:border-0"
               >
                 <td className="px-5 py-1.5 md:py-2.5">
-                  {switches.control(coupon)}
+                  {switches.control(coupon, "table")}
                 </td>
                 <th scope="row" className="px-5 py-3.5 text-left font-normal">
                   <Link
@@ -353,7 +368,7 @@ export function CouponTable({ coupons }: { coupons: CouponView[] }) {
             onClick={openRow}
             title={
               <span className="flex items-start gap-3">
-                {switches.control(coupon)}
+                {switches.control(coupon, "card")}
                 <Link
                   href={couponHref(coupon.id)}
                   aria-label={t("list.openRow", { code: coupon.code })}

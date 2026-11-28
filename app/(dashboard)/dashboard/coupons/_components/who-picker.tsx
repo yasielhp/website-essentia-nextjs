@@ -15,12 +15,13 @@ const RADIO = "accent-petroleum-700 size-4";
  *
  * Two more states exist only when a stored coupon is in them, and are not
  * offered otherwise: CUSTOM conditions the form cannot build (a language,
- * services booked, a last booking), which are kept exactly as they are, and
- * UNREADABLE, a value the server could not read, which reaches nobody and has
+ * services booked, a last booking), which are kept exactly as they are and
+ * stay a choice (`hasCustom`) even after another is picked, and UNREADABLE, a value the server could not read, which reaches nobody and has
  * to be replaced by an explicit choice before the coupon can be saved.
  */
 export function WhoPicker({
   who,
+  hasCustom,
   newClients,
   newsletterOnly,
   segmentId,
@@ -34,6 +35,12 @@ export function WhoPicker({
   onRetrySegments,
 }: {
   who: WhoChoice;
+  /**
+   * The coupon holds conditions the form cannot build. The choice stays
+   * offered for as long as it does, so picking "everyone" to look is never a
+   * way to lose them without a way back.
+   */
+  hasCustom: boolean;
   newClients: boolean;
   newsletterOnly: boolean;
   segmentId: string;
@@ -51,7 +58,7 @@ export function WhoPicker({
     "everyone",
     "conditions",
     "segment",
-    ...(who === "custom" ? (["custom"] as const) : []),
+    ...(hasCustom || who === "custom" ? (["custom"] as const) : []),
   ];
 
   const segmentList = segments.status === "ready" ? segments.segments : [];

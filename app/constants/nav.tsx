@@ -10,7 +10,7 @@ import {
   IconMail,
   IconTag,
 } from "@/components/ui/icons";
-import { COUPONS_NAV_KEY, COUPONS_PATH } from "@/lib/coupons/routes";
+import { COUPONS_PATH } from "@/lib/coupons/routes";
 
 /**
  * `key` indexes both `navIcons` and the `dashboard.nav.*` messages, so the
@@ -23,7 +23,7 @@ export const navLinks = [
   { key: "subscriptions", href: "/dashboard/subscriptions" },
   { key: "transactions", href: "/dashboard/transactions" },
   { key: "campaigns", href: "/dashboard/campaigns" },
-  { key: COUPONS_NAV_KEY, href: COUPONS_PATH },
+  { key: "coupons", href: COUPONS_PATH },
   { key: "races", href: "/dashboard/races" },
   { key: "education", href: "/dashboard/education" },
   { key: "blog", href: "/dashboard/blog" },

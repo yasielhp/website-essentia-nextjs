@@ -8,19 +8,6 @@
 /** The list of coupons. */
 export const COUPONS_PATH = "/dashboard/coupons";
 
-/**
- * The sidebar's key for the section (its name under `dashboard.nav`, and its
- * icon), taken from the section's own address instead of being written out.
- * Not a style choice: `coupons-writes.test.ts` reads every source file, comments
- * included, and takes the table's name written after a colon or an equals sign
- * for the table handed to a variable (the way a database call could be hidden
- * from it), so that word is not written in that shape anywhere but where the
- * table is read.
- */
-export const COUPONS_NAV_KEY = COUPONS_PATH.slice(
-  COUPONS_PATH.lastIndexOf("/") + 1,
-);
-
 /** The page of a new coupon. */
 export function newCouponHref(): string {
   return `${COUPONS_PATH}/new`;

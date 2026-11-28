@@ -3,6 +3,7 @@ import es from "../../../messages/es/dashboard.json";
 import en from "../../../messages/en/dashboard.json";
 import { emptyForm, type CouponFormState } from "./form-state";
 import {
+  DRAWN_FIELDS,
   ERROR_KEYS,
   SAVE_ERRORS,
   SWITCH_ERRORS,
@@ -306,6 +307,24 @@ describe("every refusal of the server lands where it belongs", () => {
     });
   });
 
+  test("an 'invalid' that names a field the form draws nothing for (the discount's type, the switch) is the generic notice, not a message under nothing", async () => {
+    for (const field of ["discountType", "active"] as const) {
+      expect(await refuse({ ok: false, error: "invalid", field })).toEqual({
+        kind: "refused",
+        errors: {},
+        notice: "invalid",
+      });
+    }
+    // and every field the form does draw keeps its line
+    for (const field of [...DRAWN_FIELDS]) {
+      expect(await refuse({ ok: false, error: "invalid", field })).toEqual({
+        kind: "refused",
+        errors: { [field]: "invalidField" },
+        notice: null,
+      });
+    }
+  });
+
   test("forbidden, not found and failed are notices", async () => {
     for (const error of ["forbidden", "not_found", "failed"] as const) {
       expect(await refuse({ ok: false, error })).toEqual({
@@ -394,47 +413,6 @@ describe("every refusal of the server lands where it belongs", () => {
     for (const notice of Object.values(SWITCH_ERRORS)) {
       expect(ERROR_KEYS).toContain(notice);
     }
-  });
-});
-
-describe("a creation that got no answer, tried again", () => {
-  test("finding its own code taken is said as 'look at the list', not as a plain 'code taken'", async () => {
-    const { fake } = actions({ ok: false, error: "code_taken", field: "code" });
-    expect(
-      await submitCoupon({
-        state: form(),
-        target: create,
-        token: "tok",
-        actions: fake,
-        afterTimeout: true,
-      }),
-    ).toEqual({ kind: "takenAfterTimeout" });
-  });
-
-  test("without an earlier timeout a taken code is the plain refusal, and an edit never gets this answer", async () => {
-    const { fake } = actions({ ok: false, error: "code_taken", field: "code" });
-    const taken = {
-      kind: "refused",
-      errors: { code: "codeTaken" },
-      notice: null,
-    } as const;
-    expect(
-      await submitCoupon({
-        state: form(),
-        target: create,
-        token: "t",
-        actions: fake,
-      }),
-    ).toEqual(taken);
-    expect(
-      await submitCoupon({
-        state: form(),
-        target: update,
-        token: "t",
-        actions: fake,
-        afterTimeout: true,
-      }),
-    ).toEqual(taken);
   });
 });
 

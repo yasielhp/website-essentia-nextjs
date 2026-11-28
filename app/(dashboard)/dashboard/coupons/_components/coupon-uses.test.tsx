@@ -157,14 +157,37 @@ describe("the other states", () => {
     expect(html).not.toContain("<button");
   });
 
-  test("a booking whose status is not one the dashboard names is shown as it is, and an unseen one as unknown", () => {
+  test("completed and paid bookings have their own words, in both languages, and the column says it is the booking's state", () => {
     const html = render(
       ready([
         use({ bookingStatus: "completed" }),
+        use({ id: "u2", bookingStatus: "paid" }),
+      ]),
+    );
+    expect(html).toContain("Completada");
+    expect(html).toContain("Pagada");
+    expect(html).not.toContain(">completed<");
+    expect(html).toContain(">Estado de la reserva</th>");
+    const english = render(
+      ready([
+        use({ bookingStatus: "completed" }),
+        use({ id: "u2", bookingStatus: "paid" }),
+      ]),
+      "en",
+    );
+    expect(english).toContain("Completed");
+    expect(english).toContain("Paid");
+    expect(english).toContain(">Booking status</th>");
+  });
+
+  test("a booking whose status is not one the dashboard names is shown as it is, and an unseen one as unknown", () => {
+    const html = render(
+      ready([
+        use({ bookingStatus: "waiting_for_bank" }),
         use({ id: "u2", bookingStatus: null }),
       ]),
     );
-    expect(html).toContain("completed");
+    expect(html).toContain("waiting_for_bank");
     expect(html).toContain("Desconocida");
   });
 

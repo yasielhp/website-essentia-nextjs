@@ -10,7 +10,12 @@ import type { ScopeService } from "@/lib/coupons/scope-options";
 export type ScopeLoad =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; services: ScopeService[] };
+  | {
+      status: "ready";
+      services: ScopeService[];
+      /** The name of every session type read, offered or not (see `tierLabelsOf`). */
+      tierLabels: Record<string, string>;
+    };
 
 /** The saved segments of Campaigns the "who" picker offers. Read only when it is asked for. */
 export type SegmentsLoad =
@@ -34,7 +39,11 @@ export function useScopeLoad(): { load: ScopeLoad; retry: () => void } {
       if (cancelled) return;
       setLoad(
         result.ok
-          ? { status: "ready", services: result.services }
+          ? {
+              status: "ready",
+              services: result.services,
+              tierLabels: result.tierLabels,
+            }
           : { status: "failed" },
       );
     });
@@ -56,6 +65,12 @@ export function useScopeLoad(): { load: ScopeLoad; retry: () => void } {
  * the counts `listSegments` also answers are the campaigns' (they count
  * drafts and pending bookings as bookings) and would not be what a coupon
  * reaches, so they are not shown here.
+ *
+ * KNOWN COST: `listSegments` loads every candidate contact and counts every
+ * segment's audience just to hand back names. It is the only read of the saved
+ * segments the dashboard has (the coupon's own actions are not to be touched
+ * for this), it runs only when "a saved segment" is chosen, and a lighter
+ * names-only action is a follow-up, not something to build here.
  */
 export function useSegmentsLoad(): {
   load: SegmentsLoad;

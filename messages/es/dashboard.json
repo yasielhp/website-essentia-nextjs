@@ -2754,7 +2754,6 @@
       "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
       "invalid": "Algún dato no es válido. Revisa el formulario.",
       "not_found": "Este cupón ya no existe.",
-      "takenAfterTimeout": "Este código ya existe: lo más probable es que el intento anterior sí se guardara. Mira la lista de cupones antes de volver a intentarlo.",
       "stale": "Este cupón ha cambiado desde que abriste la página: alguien lo ha editado, activado o desactivado. No se guardó nada. Recarga para ver la versión actual.",
       "failed": "No se pudo completar. Inténtalo de nuevo.",
       "timeout": "El servidor no contestó a tiempo. Puede que el cupón se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
@@ -2775,6 +2774,7 @@
       "maxRedemptionsInvalid": "Indica un número entero de 1 en adelante, o déjalo vacío para no limitar.",
       "maxPerClientInvalid": "Indica un número entero de 1 a 1.000.",
       "dateInvalid": "Esa fecha no es válida.",
+      "dateIncomplete": "La fecha está a medias: complétala o bórrala.",
       "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
       "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
       "invalidField": "Revisa este dato.",
@@ -2843,16 +2843,18 @@
       },
       "loading": "Cargando los servicios",
       "loadFailed": "No se pudieron cargar los servicios y tratamientos.",
+      "loadFailedHeld": "No se pudo cargar la lista de servicios y tratamientos, así que no se ve lo que el cupón ya tiene marcado. Se mantiene tal cual.",
       "retry": "Reintentar",
       "wholeService": "Todo el servicio",
       "included": "Incluido",
       "minutes": "{count} min",
       "tierOff": "Desactivado",
-      "unknownTitle": "Ya no se ofrecen",
-      "unknownHelp": "El cupón nombra esto, pero ya no está entre los servicios y tratamientos que se pueden elegir (o no se pudo cargar). Quítalo para guardar.",
+      "unknownTitle": "Ya no se ofrecen; puedes quitarlos",
+      "unknownHelp": "El cupón los nombra, pero ya no están entre los servicios y tratamientos que se pueden elegir. Quítalos para poder guardar.",
       "unknownService": "Servicio {id}",
-      "unknownTier": "Tratamiento {id}",
-      "removeUnknown": "Quitar {id}"
+      "unknownTier": "Tratamiento {label}",
+      "unknownTierGone": "Tratamiento retirado",
+      "removeUnknown": "Quitar {name}"
     },
     "limits": {
       "maxRedemptions": "Usos en total",
@@ -2893,7 +2895,7 @@
       "segmentLabel": "Segmento",
       "segmentPlaceholder": "Elige un segmento",
       "segmentGone": "Este segmento ya no existe: el cupón no lo puede usar nadie. Elige otro.",
-      "segmentHelp": "En un cupón, «nunca ha reservado» se cuenta solo con reservas confirmadas o completadas, no con las pendientes; en Campañas también cuentan las pendientes. La lista de segmentos de aquí no muestra cuántas personas alcanza por eso."
+      "segmentHelp": "«Nunca ha reservado» solo cuenta reservas confirmadas o completadas, no las pendientes de pago."
     },
     "summary": {
       "heading": "Resumen",
@@ -2902,14 +2904,14 @@
       "percent": "{value} % de descuento",
       "fixed": "{amount} de descuento",
       "scopeAll": "en todo",
-      "scopeNone": "(sin elegir dónde)",
+      "scopeNone": "sin elegir a qué se aplica",
       "scopeNamed": "en {names}",
       "scopeServices": "{count, plural, one {# servicio} other {# servicios}}",
       "scopeTiers": "{count, plural, one {# tratamiento} other {# tratamientos}}",
       "scopeCounted": "en {what}",
       "oncePerClient": "una vez por clienta",
       "timesPerClient": "{count} veces por clienta",
-      "totalUses": "hasta {count} usos en total",
+      "totalUses": "hasta {count, plural, one {# uso} other {# usos}} en total",
       "whoNewNewsletter": "solo para clientas nuevas suscritas a la newsletter",
       "whoNew": "solo para clientas nuevas",
       "whoNewsletter": "solo para suscritas a la newsletter",
@@ -2948,10 +2950,11 @@
         "client": "Correo",
         "discount": "Descuento",
         "final": "Precio final",
-        "status": "Reserva",
+        "status": "Estado de la reserva",
         "booking": "Abrir la reserva"
       },
       "notCounted": "Cancelada: no cuenta",
+      "statuses": { "completed": "Completada", "paid": "Pagada" },
       "openBooking": "Abrir la reserva"
     }
   },

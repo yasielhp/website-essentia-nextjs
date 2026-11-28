@@ -3,6 +3,7 @@
 import { insforge } from "@/lib/insforge";
 import {
   buildScopeOptions,
+  tierLabelsOf,
   type ScopeService,
   type ServiceRow,
   type TierRow,
@@ -19,7 +20,8 @@ import {
  * saved services as unknown. The caller says it and offers to try again.
  */
 export async function fetchCouponScope(): Promise<
-  { ok: true; services: ScopeService[] } | { ok: false }
+  | { ok: true; services: ScopeService[]; tierLabels: Record<string, string> }
+  | { ok: false }
 > {
   try {
     const [services, tiers] = await Promise.all([
@@ -43,6 +45,7 @@ export async function fetchCouponScope(): Promise<
         services.data as ServiceRow[],
         tiers.data as TierRow[],
       ),
+      tierLabels: tierLabelsOf(tiers.data as TierRow[]),
     };
   } catch {
     return { ok: false };

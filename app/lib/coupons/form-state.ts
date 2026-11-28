@@ -226,6 +226,7 @@ export const VALIDATION_KEYS = [
   "maxRedemptionsInvalid",
   "maxPerClientInvalid",
   "dateInvalid",
+  "dateIncomplete",
   "dateRange",
   "endBeforeStart",
   "invalidField",
@@ -410,6 +411,41 @@ export function inputFromForm(state: CouponFormState): BuiltInput {
       SCHEMA_MESSAGES[issue.message] ?? "invalidField";
   }
   return { ok: false, errors: fromSchema };
+}
+
+// ── What the browser knows and the state does not ───────────────────────
+
+/**
+ * Whether each date box holds something the browser could not turn into a day.
+ * A half-typed `<input type="date">` reports an EMPTY value (and
+ * `validity.badInput`), so the state reads it as "no date": the coupon would
+ * be saved with an open end that its owner had half written. The component
+ * reads the two flags from the boxes; what to do with them is decided here.
+ */
+export type BadDates = { startsOn: boolean; endsOn: boolean };
+
+export function halfTypedDates(bad: BadDates): FormErrors {
+  const errors: FormErrors = {};
+  if (bad.startsOn) errors.startsAt = "dateIncomplete";
+  if (bad.endsOn) errors.endsAt = "dateIncomplete";
+  return errors;
+}
+
+/**
+ * Everything wrong with the form before anything is sent: the form's own
+ * rules and the half-typed dates, together, so one press shows all of it.
+ * Null when there is nothing to say.
+ */
+export function blockedErrors(
+  state: CouponFormState,
+  bad: BadDates,
+): FormErrors | null {
+  const built = inputFromForm(state);
+  const all: FormErrors = {
+    ...(built.ok ? {} : built.errors),
+    ...halfTypedDates(bad),
+  };
+  return Object.keys(all).length > 0 ? all : null;
 }
 
 // ── Has anything changed ────────────────────────────────────────────────

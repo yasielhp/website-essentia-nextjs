@@ -2754,7 +2754,6 @@
       "forbidden": "You are not allowed to do this, or your session has expired. Sign in again and retry.",
       "invalid": "Some of the data is not valid. Check the form.",
       "not_found": "This coupon no longer exists.",
-      "takenAfterTimeout": "This code already exists: most likely the previous attempt did save. Check the coupon list before trying again.",
       "stale": "This coupon changed since you opened the page: somebody edited it, or switched it on or off. Nothing was saved. Reload to see the current version.",
       "failed": "It could not be completed. Please try again.",
       "timeout": "The server did not answer in time. The coupon may or may not have been saved: reload to check before saving again.",
@@ -2775,6 +2774,7 @@
       "maxRedemptionsInvalid": "Enter a whole number from 1 up, or leave it empty for no limit.",
       "maxPerClientInvalid": "Enter a whole number from 1 to 1,000.",
       "dateInvalid": "That date is not valid.",
+      "dateIncomplete": "The date is half typed: complete it or clear it.",
       "dateRange": "The date must be between the years 2000 and 2099.",
       "endBeforeStart": "The end date must be after the start date.",
       "invalidField": "Check this value.",
@@ -2843,16 +2843,18 @@
       },
       "loading": "Loading the services",
       "loadFailed": "The services and treatments could not be loaded.",
+      "loadFailedHeld": "The list of services and treatments could not be loaded, so what the coupon already has ticked is not shown. It is kept as it is.",
       "retry": "Try again",
       "wholeService": "Whole service",
       "included": "Included",
       "minutes": "{count} min",
       "tierOff": "Switched off",
-      "unknownTitle": "No longer offered",
-      "unknownHelp": "The coupon names these, but they are no longer among the services and treatments that can be chosen (or they could not be loaded). Remove them to save.",
+      "unknownTitle": "No longer offered; you can remove them",
+      "unknownHelp": "The coupon names these, but they are no longer among the services and treatments that can be chosen. Remove them to be able to save.",
       "unknownService": "Service {id}",
-      "unknownTier": "Treatment {id}",
-      "removeUnknown": "Remove {id}"
+      "unknownTier": "Treatment {label}",
+      "unknownTierGone": "Treatment withdrawn",
+      "removeUnknown": "Remove {name}"
     },
     "limits": {
       "maxRedemptions": "Total uses",
@@ -2893,7 +2895,7 @@
       "segmentLabel": "Segment",
       "segmentPlaceholder": "Choose a segment",
       "segmentGone": "This segment no longer exists: nobody can use the coupon. Choose another.",
-      "segmentHelp": "In a coupon, “never booked” counts only confirmed or completed bookings, not pending ones; in Campaigns pending ones count too. That is why the list of segments here does not show how many people each reaches."
+      "segmentHelp": "“Never booked” counts only confirmed or completed bookings, not those still waiting for payment."
     },
     "summary": {
       "heading": "Summary",
@@ -2909,7 +2911,7 @@
       "scopeCounted": "{what}",
       "oncePerClient": "once per client",
       "timesPerClient": "{count} times per client",
-      "totalUses": "up to {count} uses in total",
+      "totalUses": "up to {count, plural, one {# use} other {# uses}} in total",
       "whoNewNewsletter": "new clients subscribed to the newsletter only",
       "whoNew": "new clients only",
       "whoNewsletter": "newsletter subscribers only",
@@ -2948,10 +2950,11 @@
         "client": "Email",
         "discount": "Discount",
         "final": "Final price",
-        "status": "Booking",
+        "status": "Booking status",
         "booking": "Open the booking"
       },
       "notCounted": "Cancelled: does not count",
+      "statuses": { "completed": "Completed", "paid": "Paid" },
       "openBooking": "Open the booking"
     }
   },

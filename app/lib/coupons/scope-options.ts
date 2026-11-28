@@ -106,6 +106,20 @@ export function buildScopeOptions(
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
+/**
+ * The name of EVERY session type read, offered or not, by id: a coupon may name
+ * one of a service that is off sale, which `buildScopeOptions` leaves out, and
+ * the form can still say which it is.
+ */
+export function tierLabelsOf(tiers: TierRow[]): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const tier of tiers) {
+    const label = tier.label?.trim();
+    if (label) labels[tier.id.toLowerCase()] = label;
+  }
+  return labels;
+}
+
 /** Every session type of every service, by id. */
 export function tiersById(services: ScopeService[]): Map<string, ScopeTier> {
   const map = new Map<string, ScopeTier>();

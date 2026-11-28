@@ -30,11 +30,17 @@ export type UsesLoad =
 const TH =
   "text-petroleum-400 px-4 py-3 text-left text-xs font-medium whitespace-nowrap";
 
-/** The booking's own status in words; one the dashboard has no word for is shown as it is. */
+/**
+ * The booking's own status in words: the ones this panel names itself
+ * (`completed`, `paid`, which the dashboard's own list has no word for), then
+ * the dashboard's; one that has neither is shown as it is.
+ */
 function useStatusText() {
   const tStatus = useTranslations("dashboard.bookings.status");
+  const tNamed = useTranslations("dashboard.coupons.uses.statuses");
   return (status: string | null) => {
     if (status === null) return tStatus("unknown");
+    if (tNamed.has(status)) return tNamed(status);
     return tStatus.has(status) ? tStatus(status) : status;
   };
 }

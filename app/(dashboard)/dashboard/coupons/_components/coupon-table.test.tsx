@@ -100,6 +100,23 @@ describe("the list of coupons", () => {
     expect(html).toContain('aria-label="Abrir el cupón BIENVENIDA10"');
   });
 
+  test("a coupon has two switches, one in the table and one in the card, and they do not share an id", () => {
+    const ids = [...html.matchAll(/<button id="(coupon-switch-[^"]+)"/g)].map(
+      (m) => m[1]!,
+    );
+    expect(ids).toEqual([
+      `coupon-switch-${ID}-table`,
+      `coupon-switch-${ID}-card`,
+    ]);
+    expect(new Set(ids).size).toBe(ids.length);
+    // each in its own drawing
+    const cards = html.slice(html.indexOf('<ul class="divide-sand-100'));
+    expect(tableOf(html)).toContain(`id="coupon-switch-${ID}-table"`);
+    expect(tableOf(html)).not.toContain(`-card"`);
+    expect(cards).toContain(`id="coupon-switch-${ID}-card"`);
+    expect(cards).not.toContain(`-table"`);
+  });
+
   test("the state is a switch named for its coupon, on when the coupon is", () => {
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
@@ -287,11 +304,38 @@ describe("switching a coupon off", () => {
     expect(source).toContain("switchPress(isOn(coupon))");
     // Only the 'ask' branch opens the dialog; the 'write' branch turns it ON.
     expect(source).toMatch(
-      /if \(switchPress\(isOn\(coupon\)\) === "write"\) \{\s*void write\(coupon, true\);\s*\} else \{\s*setFailure\(null\);\s*setAsking\(coupon\);/,
+      /if \(switchPress\(isOn\(coupon\)\) === "write"\) \{\s*void write\(coupon, true\);\s*\} else \{\s*setAsking\(\{ coupon, layout \}\);/,
     );
     // The off write happens only from the dialog's confirm.
     expect(source.match(/write\(coupon, false\)/g)).toHaveLength(1);
     expect(source.match(/write\(coupon, true\)/g)).toHaveLength(1);
+  });
+
+  test("the question hands focus back to the switch that ASKED, in its own layout", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-table.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('switches.control(coupon, "table")');
+    expect(source).toContain('switches.control(coupon, "card")');
+    expect(source).toContain("setAsking({ coupon, layout })");
+    expect(source).toContain(
+      "returnTo={switchId(asking.coupon.id, asking.layout)}",
+    );
+  });
+
+  test("a press clears the failure of the try before it", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-table.tsx"),
+      "utf8",
+    );
+    const press = source.slice(
+      source.indexOf("function press(coupon: CouponView, layout: Layout)"),
+    );
+    expect(press.indexOf("setFailure(null)")).toBeGreaterThan(-1);
+    expect(press.indexOf("setFailure(null)")).toBeLessThan(
+      press.indexOf("switchPress("),
+    );
   });
 
   test("the switch writes the switch and nothing else: it calls the one action", () => {

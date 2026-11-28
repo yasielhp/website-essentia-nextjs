@@ -24,12 +24,15 @@ export function Field({
   label,
   help,
   error,
+  required = false,
   children,
 }: {
   id: string;
   label: string;
   help?: string;
   error?: ValidationKey;
+  /** Marks the field as needed: the asterisk the dashboard's forms use. */
+  required?: boolean;
   children: ReactNode;
 }) {
   const described =
@@ -41,15 +44,18 @@ export function Field({
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-petroleum-500 text-xs font-medium">
         {label}
+        {required && <span className="text-red-400"> *</span>}
       </label>
       {Children.map(children, (child) =>
         isValidElement<{
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
+          "aria-required"?: boolean;
         }>(child) && child.type === "input"
           ? cloneElement(child, {
               "aria-describedby": described,
               "aria-invalid": error ? true : undefined,
+              "aria-required": required ? true : undefined,
             })
           : child,
       )}

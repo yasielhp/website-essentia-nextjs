@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { formatAmountInput } from "@/utils/parse-amount";
 import {
+  blockedErrors,
   emptyForm,
   formFromView,
   inputFromForm,
@@ -21,15 +22,16 @@ import {
   toggleId,
   toggleService,
   typedCode,
+  type BadDates,
   type CouponFormState,
-  type FormErrors,
 } from "@/lib/coupons/form-state";
+import { canSave, initialUi, reduce } from "@/lib/coupons/form-outcome";
 import {
   makeFormat,
   neverApplies,
   summarize,
 } from "@/lib/coupons/form-summary";
-import { submitCoupon, type ErrorKey } from "@/lib/coupons/form-submit";
+import { submitCoupon } from "@/lib/coupons/form-submit";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
 import type { CouponField } from "@/lib/coupons/input";
 import type { CouponView } from "@/lib/coupons/read";
@@ -93,6 +95,18 @@ function focusFirstError(form: HTMLFormElement | null) {
 }
 
 /**
+ * Whether each date box holds something the browser could not make a day of.
+ * A half-typed date reports an empty value, which the form would read as "no
+ * date"; only the box itself knows (`validity.badInput`).
+ */
+function readBadDates(form: HTMLFormElement | null): BadDates {
+  const bad = (name: string) =>
+    form?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.validity
+      .badInput === true;
+  return { startsOn: bad("startsOn"), endsOn: bad("endsOn") };
+}
+
+/**
  * The page of a coupon: new, or an existing one prefilled. Sections in white
  * cards on the left, the summary of what is being written on the right (under
  * the sections on a phone), Cancel and Save at the end. Cancel asks before
@@ -131,34 +145,30 @@ export function CouponForm({
   const locale = useDashboardLocale();
   const router = useRouter();
 
-  const [initial, setInitial] = useState<CouponFormState>(() =>
-    coupon ? formFromView(coupon, locale) : emptyForm(),
+  // Everything the page shows and how it changes lives in one reducer
+  // (`form-outcome.ts`), so a save, a switch and a keystroke each change what
+  // is THERE, never a copy a handler captured earlier.
+  const [ui, dispatch] = useReducer(reduce, undefined, () =>
+    initialUi(
+      coupon ? formFromView(coupon, locale) : emptyForm(),
+      coupon?.updatedAt ?? null,
+    ),
   );
-  const [state, setState] = useState<CouponFormState>(initial);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [notice, setNotice] = useState<ErrorKey | null>(null);
-  // Why the save needs the page (or the list) looked at again: no answer came
-  // ("maybe"), the coupon changed since the form opened ("stale"), or a
-  // creation that got no answer is now found with its code taken ("taken",
-  // which is almost surely the first try's own coupon).
-  const [reloadFor, setReloadFor] = useState<
-    "maybe" | "stale" | "taken" | null
-  >(null);
-  // A creation of this form already got no answer: a second try could write a
-  // second coupon, so the form stops offering to save and sends her to the list.
-  const [createMaybe, setCreateMaybe] = useState(false);
-  // What the form was shown, sent with every edit so the server can tell it
-  // is still the same coupon. A save or a switch moves it forward.
-  const [expectedAt, setExpectedAt] = useState<string | null>(
-    coupon?.updatedAt ?? null,
-  );
-  const [submitting, setSubmitting] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const { initial, state, errors, notice, submitting } = ui;
   const [asking, setAsking] = useState(false);
+  // The reload button leaves ON PURPOSE: the unsaved-changes guard has to stand
+  // down first (its `beforeunload` question would otherwise stop it), and the
+  // reload happens in an effect, after the guard has let go.
+  const [reloadAsked, setReloadAsked] = useState(false);
+  const inFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const dirty = isDirty(state, initial);
-  const guard = useUnsavedGuard(dirty && !submitting && !saved);
+  const guard = useUnsavedGuard(dirty && !submitting && !ui.leaving);
+
+  useEffect(() => {
+    if (reloadAsked && ui.leaving) window.location.reload();
+  }, [reloadAsked, ui.leaving]);
 
   // A coupon for everyone never reads the segments; one for a segment does.
   useEffect(() => {
@@ -166,14 +176,7 @@ export function CouponForm({
   }, [state.who, onNeedSegments]);
 
   function change(patch: Partial<CouponFormState>, clears: CouponField[] = []) {
-    setState((now) => ({ ...now, ...patch }));
-    setErrors((now) => {
-      if (clears.length === 0) return now;
-      const next = { ...now };
-      for (const field of clears) delete next[field];
-      return next;
-    });
-    setNotice(null);
+    dispatch({ type: "edit", patch, clears });
   }
 
   // What the summary may name: the services and session types read, and the segments.
@@ -215,82 +218,61 @@ export function CouponForm({
     else if (decision === "ask") setAsking(true);
   }
 
-  // Saving again would only repeat what the banner already said: after a
-  // coupon changed under the form, or a creation whose answer is unknown.
-  const blocked = reloadFor === "stale" || reloadFor === "taken" || createMaybe;
-
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
-    if (submitting || blocked) return;
-    setNotice(null);
-    setReloadFor(null);
-    setSubmitting(true);
+    if (inFlight.current || !canSave(ui)) return;
 
+    // What the form can see is wrong, half-typed dates included (the box
+    // knows; the state reads it as "no date").
+    const early = blockedErrors(state, readBadDates(formRef.current));
+    const submitted = state;
+    const built = inputFromForm(submitted);
+    const bounds = {
+      startsAt: built.ok ? built.input.startsAt : null,
+      endsAt: built.ok ? built.input.endsAt : null,
+    };
+    if (early) {
+      dispatch({
+        type: "outcome",
+        outcome: { kind: "blocked", errors: early },
+        creating: !coupon,
+        submitted,
+        bounds,
+      });
+      focusFirstError(formRef.current);
+      return;
+    }
+
+    inFlight.current = true;
+    dispatch({ type: "submit" });
     const outcome = await submitCoupon({
-      state,
+      state: submitted,
       target,
       token: getAccessToken(),
       actions: { create: createCoupon, update: updateCoupon },
       knownSegmentIds:
         segments.status === "ready" ? segments.segments.map((s) => s.id) : null,
-      expectedUpdatedAt: expectedAt,
-      afterTimeout: createMaybe,
+      expectedUpdatedAt: ui.expectedAt,
+    });
+    inFlight.current = false;
+    dispatch({
+      type: "outcome",
+      outcome,
+      creating: !coupon,
+      submitted,
+      bounds,
     });
 
-    switch (outcome.kind) {
-      case "blocked":
-        setErrors(outcome.errors);
-        setSubmitting(false);
-        focusFirstError(formRef.current);
-        return;
-      case "refused":
-        setErrors(outcome.errors);
-        setNotice(outcome.notice);
-        setSubmitting(false);
-        focusFirstError(formRef.current);
-        return;
-      case "maybe":
-        if (!coupon) setCreateMaybe(true);
-        setReloadFor("maybe");
-        setSubmitting(false);
-        return;
-      case "stale":
-        setReloadFor("stale");
-        setSubmitting(false);
-        return;
-      case "takenAfterTimeout":
-        setReloadFor("taken");
-        setSubmitting(false);
-        return;
-      case "saved": {
-        setErrors({});
-        notifySuccess(t(coupon ? "toasts.saved" : "toasts.created"));
-        if (!coupon) {
-          // Leaving: nothing is unsaved any more, so the guard stands down.
-          setSaved(true);
-          router.push(COUPONS_PATH);
-          return;
-        }
-        // An edit stays on the page: what was saved is the new baseline, so
-        // nothing says "unsaved" and the instants kept are the ones written.
-        const built = inputFromForm(state);
-        const next = {
-          ...state,
-          code: outcome.code,
-          originalStartsAt: built.ok ? built.input.startsAt : null,
-          originalEndsAt: built.ok ? built.input.endsAt : null,
-        };
-        setInitial(next);
-        setState(next);
-        setExpectedAt(outcome.updatedAt);
-        setSubmitting(false);
-        return;
-      }
+    if (outcome.kind === "blocked" || outcome.kind === "refused") {
+      focusFirstError(formRef.current);
+    } else if (outcome.kind === "saved") {
+      notifySuccess(t(coupon ? "toasts.saved" : "toasts.created"));
+      if (!coupon) router.push(COUPONS_PATH);
     }
   }
 
   const title = coupon
-    ? t("form.editTitle", { code: coupon.code })
+    ? t("form.editTitle", { code: initial.code })
     : t("form.newTitle");
 
   return (
@@ -310,25 +292,24 @@ export function CouponForm({
         <UnsavedBar onStay={guard.stay} onLeave={guard.leave} />
       )}
 
-      {reloadFor && (
+      {ui.banner && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-yellow-50 px-4 py-3"
         >
           <p className="text-sm text-yellow-800">
-            {t(
-              reloadFor === "stale"
-                ? "errors.stale"
-                : reloadFor === "taken"
-                  ? "errors.takenAfterTimeout"
-                  : "errors.timeout",
-            )}
+            {t(ui.banner === "stale" ? "errors.stale" : "errors.timeout")}
           </p>
           <Button
             variant="outline"
-            onClick={() =>
-              coupon ? window.location.reload() : router.push(COUPONS_PATH)
-            }
+            onClick={() => {
+              if (!coupon) {
+                router.push(COUPONS_PATH);
+                return;
+              }
+              dispatch({ type: "leave" });
+              setReloadAsked(true);
+            }}
           >
             {coupon ? t("form.reload") : t("form.openList")}
           </Button>
@@ -346,6 +327,7 @@ export function CouponForm({
             <Section title={t("sections.identity")}>
               <Field
                 id="coupon-code"
+                required
                 label={t("code.label")}
                 help={codeLocked ? t("code.locked") : t("code.help")}
                 error={errors.code}
@@ -373,6 +355,7 @@ export function CouponForm({
               </Field>
               <Field
                 id="coupon-name"
+                required
                 label={t("name.label")}
                 help={t("name.help")}
                 error={errors.name}
@@ -423,6 +406,7 @@ export function CouponForm({
               </fieldset>
               <Field
                 id="coupon-discount"
+                required
                 label={t(
                   state.discountType === "percent"
                     ? "discount.percentLabel"
@@ -607,14 +591,16 @@ export function CouponForm({
                 // is the real one, which saves at once.
                 <CouponStateSwitch
                   couponId={coupon.id}
-                  code={coupon.code}
+                  // The code as last saved: after a save that changed it, the
+                  // switch is named for the new one (the crumb above keeps
+                  // the old until the page is reloaded).
+                  code={initial.code}
                   active={state.active}
                   disabled={submitting}
-                  onChanged={(active, updatedAt) => {
-                    setInitial((now) => ({ ...now, active }));
-                    setState((now) => ({ ...now, active }));
-                    setExpectedAt(updatedAt);
-                  }}
+                  onBusy={(busy) => dispatch({ type: "switching", busy })}
+                  onChanged={(active, updatedAt) =>
+                    dispatch({ type: "switched", active, updatedAt })
+                  }
                 />
               ) : (
                 <ToggleRow
@@ -633,6 +619,7 @@ export function CouponForm({
             >
               <WhoPicker
                 who={state.who}
+                hasCustom={state.customEligibility !== null}
                 newClients={state.newClients}
                 newsletterOnly={state.newsletterOnly}
                 segmentId={state.segmentId}
@@ -656,10 +643,7 @@ export function CouponForm({
             <p className="text-petroleum-500 text-xs font-medium">
               {t("summary.heading")}
             </p>
-            <div
-              aria-live="polite"
-              className="bg-petroleum-50 text-petroleum-700 rounded-2xl p-5 text-sm"
-            >
+            <div className="bg-petroleum-50 text-petroleum-700 rounded-2xl p-5 text-sm">
               {summary ? (
                 <p>{summary}</p>
               ) : (
@@ -697,7 +681,7 @@ export function CouponForm({
               >
                 {tCommon("cancel")}
               </Button>
-              <Button type="submit" disabled={submitting || blocked}>
+              <Button type="submit" disabled={!canSave(ui)}>
                 {submitting ? t("form.saving") : t("form.save")}
               </Button>
             </>

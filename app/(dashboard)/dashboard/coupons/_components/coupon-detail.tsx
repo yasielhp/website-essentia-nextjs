@@ -33,6 +33,10 @@ export function CouponDetail({ id }: { id: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
 
+  // The crumb is the code the coupon was LOADED with. After a save that
+  // changes it, the page's header and its switch use the new one, and the crumb
+  // keeps the old until the page is reloaded (the context offers no way to
+  // take a label back once it is set).
   useDynamicBreadcrumb(loaded.kind === "ready" ? loaded.coupon.code : null);
 
   useEffect(() => {
