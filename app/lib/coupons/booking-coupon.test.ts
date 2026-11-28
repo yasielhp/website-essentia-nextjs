@@ -171,6 +171,16 @@ type Setup = {
 async function run(raw: unknown, setup: Setup = {}) {
   const tables = { ...baseTables(), ...setup.tables } as Tables;
   const admin = fakeAdminDb(tables, { answer: setup.answer });
+  // A function of the database is never this module's to call: the use is the
+  // checkout's (`reserve_coupon` takes it, `release_coupon_use` frees it).
+  const rpcCalls: string[] = [];
+  const db = {
+    from: admin.db.from,
+    rpc: async (name: string) => {
+      rpcCalls.push(name);
+      return { data: null, error: null };
+    },
+  } as unknown as typeof admin.db;
   const events: BookingEventInput[] = [];
   const kept: Promise<unknown>[] = [];
   const result = await setBookingCouponCore(raw, {
@@ -178,7 +188,7 @@ async function run(raw: unknown, setup: Setup = {}) {
       claims: setup.claims === undefined ? claimed() : setup.claims,
       ip: setup.ip === undefined ? uniqueIp() : setup.ip,
     },
-    db: admin.db,
+    db,
     now: NOW,
     loadFacts: async () => buyer(),
     recordEvent: async (event) => {
@@ -191,6 +201,7 @@ async function run(raw: unknown, setup: Setup = {}) {
     result,
     tables: admin.tables,
     log: admin.log,
+    rpcCalls,
     events,
     kept,
     booking: () => admin.tables.bookings![0]!,
@@ -448,6 +459,54 @@ describe("setBookingCoupon: change", () => {
     expect(booking().coupon_id).toBe(COUPON_A);
     expect(uses()).toHaveLength(1);
     expect(events).toEqual([]);
+  });
+});
+
+describe("setBookingCoupon never calls a function of the database", () => {
+  test("not to reserve a use, and above all not to free one: apply, swap, remove and a coupon the online discount beats", async () => {
+    const withCoupon = { bookings: [pending({ coupon_id: COUPON_A })] };
+    const cases: [string, Parameters<typeof run>[0], Setup][] = [
+      ["apply", body({ code: "WELCOME10" }), {}],
+      [
+        "swap",
+        body({ code: "SPRING5" }),
+        {
+          tables: {
+            ...withCoupon,
+            coupon_redemptions: [usage(COUPON_A, BOOKING)],
+          },
+        },
+      ],
+      [
+        "remove",
+        body({ code: null }),
+        {
+          tables: {
+            ...withCoupon,
+            coupon_redemptions: [usage(COUPON_A, BOOKING)],
+          },
+        },
+      ],
+      [
+        "beaten",
+        body({ code: "WELCOME10" }),
+        {
+          tables: {
+            ...withCoupon,
+            app_settings: [payments(30)],
+            coupon_redemptions: [usage(COUPON_A, BOOKING)],
+          },
+        },
+      ],
+    ];
+    for (const [label, raw, setup] of cases) {
+      const { rpcCalls, uses } = await run(raw, setup);
+      expect({ label, rpcCalls }).toEqual({ label, rpcCalls: [] });
+      // And the use it found is still there.
+      if (setup.tables?.coupon_redemptions) {
+        expect({ label, uses: uses().length }).toEqual({ label, uses: 1 });
+      }
+    }
   });
 });
 

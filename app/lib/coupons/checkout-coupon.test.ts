@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import type { FakeDbClient, Step } from "@/lib/campaigns/fake-db";
 import type { CouponDecision } from "./booking-judge";
 import {
   CHANGED,
+  CHECKOUT_COUPON_LIMIT,
   COUPON_UNAVAILABLE,
   TRY_AGAIN,
   couponHistory,
+  forwardedIp,
   guardCoupon,
   isMissingCouponColumn,
   lostWrite,
@@ -24,6 +27,7 @@ import {
   type Tables,
 } from "./fake-coupon-admin-db";
 import {
+  releaseCouponUseStub,
   reserveCouponStub,
   type ReserveCouponAnswer,
   type ReserveCouponArgs,
@@ -148,18 +152,29 @@ type Setup = {
   reserve?: (args: ReserveCouponArgs) => ReserveCouponAnswer;
   /** The stand-in for the function throws instead of answering. */
   reserveThrows?: boolean;
+  /** What `release_coupon_use` says, instead of the stand-in of its SQL. */
+  release?: () => ReserveCouponAnswer;
+  /** A hook that runs when the release is called, before it decides (another tab). */
+  beforeRelease?: () => void;
+  releaseThrows?: boolean;
 };
 
 function setup(tables: Tables, options: Setup = {}) {
   const fake = fakeAdminDb(tables, { answer: options.answer });
   const reserve = options.reserve ?? reserveCouponStub(tables, () => NOW);
-  const calls: { name: string; args: ReserveCouponArgs }[] = [];
+  const release = releaseCouponUseStub(tables);
+  const calls: { name: string; args: unknown }[] = [];
   const db = {
     from: fake.db.from,
-    rpc: async (name: string, args: ReserveCouponArgs) => {
+    rpc: async (name: string, args: Record<string, unknown>) => {
       calls.push({ name, args });
+      if (name === "release_coupon_use") {
+        if (options.releaseThrows) throw new Error("connection reset");
+        options.beforeRelease?.();
+        return (options.release ?? (() => release(args as never)))();
+      }
       if (options.reserveThrows) throw new Error("connection reset");
-      return reserve(args);
+      return reserve(args as unknown as ReserveCouponArgs);
     },
   } as unknown as FakeDbClient;
   return { db, tables: fake.tables, log: fake.log, calls };
@@ -204,6 +219,16 @@ describe("the database has no coupons yet: the checkout is what it always was", 
       undefined,
       "column bookings.coupon_id does not exist",
     ],
+    [
+      "a wrapper that gave the error a code of its own and kept the text",
+      "DATABASE_ERROR",
+      "column bookings.coupon_id does not exist",
+    ],
+    [
+      "a wrapper with its own code that says it could not find the column",
+      "DATABASE_ERROR",
+      "Could not find the 'coupon_id' column of 'bookings' in the schema cache",
+    ],
   ])(
     "%s: no coupon feature, and no further query at all",
     async (_n, code, message) => {
@@ -232,6 +257,8 @@ describe("the database has no coupons yet: the checkout is what it always was", 
       { code: "08006", message: "connection failure" },
       // A different column missing is not this column missing.
       { code: "XX000", message: "column bookings.email does not exist" },
+      // A wrapper's own code with a text that is not about the column.
+      { code: "DATABASE_ERROR", message: "connection terminated unexpectedly" },
       { message: "fetch failed" },
     ]) {
       const t = setup(baseTables(), {
@@ -262,20 +289,33 @@ describe("the database has no coupons yet: the checkout is what it always was", 
   });
 
   test("isMissingCouponColumn reads the shapes it should and no others", () => {
-    expect(isMissingCouponColumn(NO_COLUMN.error)).toBe(true);
-    expect(isMissingCouponColumn({ code: "42703" })).toBe(true);
-    expect(isMissingCouponColumn({ code: "PGRST204", message: "x" })).toBe(
-      true,
-    );
-    expect(
-      isMissingCouponColumn({
+    for (const missing of [
+      NO_COLUMN.error,
+      { code: "42703" },
+      { code: "PGRST204", message: "x" },
+      {
         message:
           "Could not find the 'coupon_id' column of 'bookings' in the schema cache",
-      }),
-    ).toBe(true);
-    expect(
-      isMissingCouponColumn({ message: 'column "coupon_id" does not exist' }),
-    ).toBe(true);
+      },
+      { message: 'column "coupon_id" does not exist' },
+      // The message decides, whatever the code: a layer in between may wrap
+      // the error and give it a code of its own, or a different SQLSTATE.
+      {
+        code: "DATABASE_ERROR",
+        message: "column bookings.coupon_id does not exist",
+      },
+      { code: "57014", message: "column bookings.coupon_id does not exist" },
+      { code: "XX000", message: "Could not find the coupon_id column" },
+      {
+        error: "DATABASE_ERROR",
+        message: "column bookings.coupon_id does not exist",
+      },
+    ]) {
+      expect({ missing, is: isMissingCouponColumn(missing) }).toEqual({
+        missing,
+        is: true,
+      });
+    }
     for (const other of [
       null,
       undefined,
@@ -285,11 +325,19 @@ describe("the database has no coupons yet: the checkout is what it always was", 
         message: "relation public.coupon_redemptions does not exist",
         code: "42P01",
       },
-      { code: "57014", message: "column bookings.coupon_id does not exist" },
+      { message: 'relation "public.coupon_redemptions" does not exist' },
       { code: "23514", message: "check violation" },
+      { code: "DATABASE_ERROR", message: "connection terminated" },
+      // Names the column but says nothing is missing.
+      { message: "permission denied for column coupon_id" },
+      // Says something is missing but not this.
+      { message: "column bookings.email does not exist" },
       { message: "timeout" },
     ]) {
-      expect(isMissingCouponColumn(other)).toBe(false);
+      expect({ other, is: isMissingCouponColumn(other) }).toEqual({
+        other,
+        is: false,
+      });
     }
   });
 });
@@ -867,42 +915,196 @@ describe("a use the booking no longer needs", () => {
     ["no such column", { kind: "none" }, false],
   ];
 
-  test.each(guards)("%s: deleted %p", async (_n, guard, deletes) => {
-    const t = setup({
-      ...baseTables(),
-      coupon_redemptions: [usage(BOOKING), usage(OTHER_BOOKING)],
-    });
-    await releaseStaleUse(t.db, BOOKING, guard);
-    expect(t.tables.coupon_redemptions).toEqual(
-      deletes ? [usage(OTHER_BOOKING)] : [usage(BOOKING), usage(OTHER_BOOKING)],
-    );
-    if (deletes) {
-      // The one delete there is: by the booking, and only that.
-      expect(
-        t.log.map((q) => [q.table, ...q.chain.map((s) => [s.name, ...s.args])]),
-      ).toEqual([
-        ["coupon_redemptions", ["delete"], ["eq", "booking_id", BOOKING]],
-      ]);
-    } else {
+  test.each(guards)(
+    "%s: the function is asked: %p",
+    async (_n, guard, asks) => {
+      const t = setup({
+        ...baseTables(),
+        bookings: [booking({ coupon_id: null })],
+        coupon_redemptions: [usage(BOOKING), usage(OTHER_BOOKING)],
+      });
+      await releaseStaleUse(t.db, BOOKING, guard);
+      expect(t.calls).toEqual(
+        asks
+          ? [{ name: "release_coupon_use", args: { p_booking_id: BOOKING } }]
+          : [],
+      );
+      expect(t.tables.coupon_redemptions).toEqual(
+        asks ? [usage(OTHER_BOOKING)] : [usage(BOOKING), usage(OTHER_BOOKING)],
+      );
+      // Never a query of the table from this code: the database decides and
+      // deletes in one transaction.
       expect(t.log).toEqual([]);
-    }
+    },
+  );
+
+  test("a booking that carries a coupon by the time the function looks keeps its LIVE use: another tab applied it and reserved", async () => {
+    const t = setup(
+      {
+        ...baseTables(),
+        bookings: [booking({ coupon_id: null })],
+        coupon_redemptions: [usage(BOOKING)],
+      },
+      {
+        // Tab B: applies the coupon and reserves, after tab A's write and
+        // before tab A's release lands.
+        beforeRelease: () => {
+          t.tables.bookings![0]!.coupon_id = COUPON_A;
+          Object.assign(t.tables.coupon_redemptions![0]!, {
+            discount_cents: 1300,
+            final_cents: 11700,
+            list_cents: 13000,
+          });
+        },
+      },
+    );
+    await releaseStaleUse(t.db, BOOKING, { kind: "no_coupon" });
+    expect(t.calls).toHaveLength(1);
+    expect(t.tables.coupon_redemptions).toEqual([
+      usage(BOOKING, {
+        discount_cents: 1300,
+        final_cents: 11700,
+        list_cents: 13000,
+      }),
+    ]);
   });
 
-  test("a delete the database refuses, or that throws, is logged and never stops the payment", async () => {
-    for (const answer of [
-      () => ({ data: null, error: { code: "57014", message: "timeout" } }),
-      () => {
-        throw new Error("socket closed");
+  test("a failure of the function, or a call that throws, is logged and never stops the payment", async () => {
+    for (const options of [
+      {
+        release: () => ({
+          data: null,
+          error: { code: "57014", message: "timeout" },
+        }),
       },
-    ]) {
+      { releaseThrows: true },
+    ] as Setup[]) {
       const t = setup(
-        { ...baseTables(), coupon_redemptions: [usage(BOOKING)] },
-        { answer },
+        {
+          ...baseTables(),
+          bookings: [booking({ coupon_id: null })],
+          coupon_redemptions: [usage(BOOKING)],
+        },
+        options,
       );
       await expect(
         releaseStaleUse(t.db, BOOKING, { kind: "no_coupon" }),
       ).resolves.toBeUndefined();
       expect(t.tables.coupon_redemptions).toEqual([usage(BOOKING)]);
+    }
+  });
+});
+
+describe("the brake: per caller, only where a use is taken", () => {
+  const IP = "203.0.113.5";
+
+  test("the limit is thirty uses in ten minutes", () => {
+    expect(CHECKOUT_COUPON_LIMIT).toEqual({ max: 30, windowMs: 600_000 });
+  });
+
+  test("over the limit nothing is reserved, nothing is changed, and she may try again", async () => {
+    const brake = createRateLimiter({ max: 2, windowMs: 60_000 });
+    const answers = [];
+    const t = setup(baseTables());
+    for (let attempt = 0; attempt < 3; attempt++) {
+      answers.push(
+        await resolveCheckoutCoupon(input(t.db, { ip: IP }), {
+          now: NOW,
+          brake,
+        }),
+      );
+    }
+    expect(answers.map((plan) => plan.kind)).toEqual(["go", "go", "stop"]);
+    expect(answers[2]).toEqual({
+      kind: "stop",
+      status: 503,
+      body: { error: TRY_AGAIN, code: TRY_AGAIN },
+    });
+    // Two uses taken, never a third, and the booking is as it was.
+    expect(t.calls).toHaveLength(2);
+    expect(t.tables.bookings![0]).toEqual(booking());
+    expect(updatesOf(t.log)).toEqual([]);
+  });
+
+  test("another caller is not held by it, and no address means nobody to count", async () => {
+    const brake = createRateLimiter({ max: 1, windowMs: 60_000 });
+    const t = setup(baseTables());
+    const run = (ip: string | null) =>
+      resolveCheckoutCoupon(input(t.db, { ip }), { now: NOW, brake });
+    expect((await run(IP)).kind).toBe("go");
+    expect((await run(IP)).kind).toBe("stop");
+    expect((await run("203.0.113.6")).kind).toBe("go");
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect((await run(null)).kind).toBe("go");
+    }
+    // An address that is not one counts nobody either.
+    expect((await run("not an address")).kind).toBe("go");
+  });
+
+  test("an IPv6 address is its /64, as everywhere else: a household is one caller", async () => {
+    const brake = createRateLimiter({ max: 1, windowMs: 60_000 });
+    const t = setup(baseTables());
+    const run = (ip: string) =>
+      resolveCheckoutCoupon(input(t.db, { ip }), { now: NOW, brake });
+    expect((await run("2001:db8:1:2::1")).kind).toBe("go");
+    expect((await run("2001:db8:1:2:ffff::9")).kind).toBe("stop");
+    expect((await run("2001:db8:1:3::1")).kind).toBe("go");
+  });
+
+  test("it counts only a use about to be taken: an ordinary checkout, a coupon the judge refuses, and one the online discount beats never touch it", async () => {
+    const brake = createRateLimiter({ max: 1, windowMs: 60_000 });
+    const run = async (tables: Tables) => {
+      const t = setup(tables);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await resolveCheckoutCoupon(input(t.db, { ip: IP }), {
+          now: NOW,
+          brake,
+        });
+      }
+    };
+    // No coupon.
+    await run({ ...baseTables(), bookings: [booking({ coupon_id: null })] });
+    // The judge says no (switched off).
+    await run({ ...baseTables(), coupons: [couponA({ active: false })] });
+    // The online discount beats it.
+    await run({ ...baseTables(), app_settings: [payments(30)] });
+    // The column is not there.
+    const absent = setup(baseTables(), {
+      answer: (table, kind, chain) =>
+        isCouponRead(table, kind, chain) ? NO_COLUMN : undefined,
+    });
+    await resolveCheckoutCoupon(input(absent.db, { ip: IP }), {
+      now: NOW,
+      brake,
+    });
+    expect(brake.size()).toBe(0);
+    // And the first real attempt still has its turn.
+    const t = setup(baseTables());
+    expect(
+      (
+        await resolveCheckoutCoupon(input(t.db, { ip: IP }), {
+          now: NOW,
+          brake,
+        })
+      ).kind,
+    ).toBe("go");
+  });
+
+  test("the address is the head of x-forwarded-for, when it is plainly one", () => {
+    expect(forwardedIp("203.0.113.5")).toBe("203.0.113.5");
+    expect(forwardedIp("203.0.113.5, 10.0.0.1, 10.0.0.2")).toBe("203.0.113.5");
+    expect(forwardedIp(" 2001:db8::1 ")).toBe("2001:db8::1");
+    for (const nothing of [
+      null,
+      undefined,
+      "",
+      "   ",
+      ", 10.0.0.1",
+      "unknown",
+      "203.0.113.5; DROP TABLE",
+      "1".repeat(60),
+    ]) {
+      expect(forwardedIp(nothing)).toBeNull();
     }
   });
 });

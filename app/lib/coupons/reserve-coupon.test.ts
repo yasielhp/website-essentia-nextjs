@@ -23,9 +23,11 @@ import {
  * database on 2026-11-28). Then the function is called the way the checkout
  * will call it.
  *
- * What it cannot show: two transactions racing for the last use. PGlite is one
- * session; the lock is pinned as text in `migration.test.ts` and raced on the
- * real database in the approved test of the design (section 12).
+ * What it cannot show: two transactions racing for the last use, or a release
+ * racing a reservation (`release_coupon_use` takes the booking's lock and
+ * re-reads `coupon_id` once it has it). PGlite is one session; the locks are
+ * pinned as text in `migration.test.ts` and raced on the real database in the
+ * approved test of the design (section 12).
  */
 const FILE = join(
   import.meta.dir,
@@ -144,6 +146,18 @@ async function reserve(
     [coupon, booking, email, list, discount, final],
   );
   return rows[0].r;
+}
+
+async function release(booking: string): Promise<void> {
+  await q("SELECT release_coupon_use($1)", [booking]);
+}
+
+/** Makes the booking carry the coupon, as `setBookingCoupon` does. */
+async function carry(booking: string, coupon: string | null): Promise<void> {
+  await q("UPDATE bookings SET coupon_id = $1 WHERE id = $2", [
+    coupon,
+    booking,
+  ]);
 }
 
 const redemptions = () =>
@@ -924,6 +938,132 @@ describe("closed to the browser's roles", () => {
       const owner = row.role === "project_admin";
       expect([row.s, row.i, row.u, row.d]).toEqual([true, owner, owner, owner]);
     }
+  });
+});
+
+describe("release_coupon_use: a booking that carries no coupon stops holding a use, and only then", () => {
+  test("it is not a definer, returns nothing, fixes its path, and only the owner may run it", async () => {
+    const [fn] = await q<{
+      prosecdef: boolean;
+      provolatile: string;
+      proacl: string;
+      proconfig: string[];
+      ret: string;
+    }>(
+      `SELECT prosecdef, provolatile, proacl::text, proconfig,
+              pg_get_function_result(oid) AS ret
+       FROM pg_proc WHERE proname = 'release_coupon_use'`,
+    );
+    expect(fn.prosecdef).toBe(false);
+    expect(fn.provolatile).toBe("v");
+    expect(fn.ret).toBe("void");
+    expect(fn.proacl).toBe("{project_admin=X/project_admin}");
+    expect(fn.proconfig).toEqual(["search_path=public, pg_catalog"]);
+  });
+
+  test("a booking with no coupon loses its row (the use of an earlier order, now priced without it)", async () => {
+    const coupon = await newCoupon();
+    const booking = await newBooking();
+    await reserve(coupon, booking);
+    expect(await redemptions()).toHaveLength(1);
+    // The booking carries no coupon: the row goes.
+    await release(booking);
+    expect(await redemptions()).toEqual([]);
+    // And the coupon is free again for somebody else's one-use turn.
+    const other = await newBooking({ email: "bea@x.com" });
+    expect(await reserve(coupon, other, "bea@x.com")).toBe("ok");
+  });
+
+  test("a booking that carries a coupon KEEPS its row: a live use is never freed", async () => {
+    const coupon = await newCoupon({ maxRedemptions: 1 });
+    const booking = await newBooking();
+    await reserve(coupon, booking);
+    // Another tab applied the coupon and reserved between the checkout's
+    // write and its release: the row is a live use.
+    await carry(booking, coupon);
+    await release(booking);
+    expect(await redemptions()).toHaveLength(1);
+    // So the coupon stays used up for everybody else.
+    const other = await newBooking({ email: "bea@x.com" });
+    expect(await reserve(coupon, other, "bea@x.com")).toBe("exhausted");
+  });
+
+  test("whichever coupon the booking carries, it keeps the row (even another coupon's)", async () => {
+    const first = await newCoupon();
+    const second = await newCoupon();
+    const booking = await newBooking();
+    await reserve(first, booking);
+    await carry(booking, second);
+    await release(booking);
+    expect(await redemptions()).toHaveLength(1);
+  });
+
+  test("a booking that is not there is a no-op, never an error, and nobody else's row moves", async () => {
+    const coupon = await newCoupon({ maxPerClient: 2 });
+    const booking = await newBooking();
+    await reserve(coupon, booking);
+    expect(await sqlstate(() => release(NIL))).toBe("none");
+    expect(await redemptions()).toHaveLength(1);
+  });
+
+  test("it deletes that booking's row and no other, and a booking with no row is a no-op", async () => {
+    const coupon = await newCoupon({ maxPerClient: 2 });
+    const mine = await newBooking({ email: "ana@x.com" });
+    const hers = await newBooking({ email: "ana@x.com" });
+    const bare = await newBooking({ email: "ana@x.com" });
+    await reserve(coupon, mine);
+    await reserve(coupon, hers);
+    await release(bare);
+    expect(await redemptions()).toHaveLength(2);
+    await release(mine);
+    expect((await redemptions()).map((row) => row.booking_id)).toEqual([hers]);
+  });
+
+  test("it is idempotent: a retry of the same request deletes nothing more and raises nothing", async () => {
+    const coupon = await newCoupon();
+    const booking = await newBooking();
+    await reserve(coupon, booking);
+    await release(booking);
+    expect(await sqlstate(() => release(booking))).toBe("none");
+    expect(await redemptions()).toEqual([]);
+  });
+
+  test("it does not look at the booking's state: a settled booking with no coupon is released too (the checkout only calls it for an open one)", async () => {
+    const coupon = await newCoupon();
+    const booking = await newBooking();
+    await reserve(coupon, booking);
+    await q("UPDATE bookings SET status = 'confirmed' WHERE id = $1", [
+      booking,
+    ]);
+    await release(booking);
+    expect(await redemptions()).toEqual([]);
+  });
+
+  test.each(["anon", "authenticated"] as const)(
+    "%s cannot call it, and the row is still there",
+    async (role) => {
+      const coupon = await newCoupon();
+      const booking = await newBooking();
+      await reserve(coupon, booking);
+      await as(role, async () => {
+        expect(await sqlstate(() => release(booking))).toBe("42501");
+      });
+      expect(await redemptions()).toHaveLength(1);
+    },
+  );
+
+  test("EXECUTE is closed to PUBLIC, anon and authenticated, open to the owner", async () => {
+    const rows = await q<{ role: string; can: boolean }>(
+      `SELECT r.role, has_function_privilege(r.role, p.oid, 'EXECUTE') AS can
+       FROM pg_proc p
+       CROSS JOIN (VALUES ('anon'), ('authenticated'), ('project_admin')) AS r(role)
+       WHERE p.proname = 'release_coupon_use' ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { role: "anon", can: false },
+      { role: "authenticated", can: false },
+      { role: "project_admin", can: true },
+    ]);
   });
 });
 

@@ -678,6 +678,16 @@ describe("nothing else writes a session type", () => {
     "record_campaign_event",
     "register_for_education",
     "register_for_race",
+    // NOT READ IN `pg_proc` YET either (the same file, `20261128_coupons.sql`,
+    // not applied): `release_coupon_use` frees a booking's use when the
+    // booking carries no coupon, in one transaction. Its body was read from
+    // the committed migration FILE (it
+    // reads `bookings` and deletes from `coupon_redemptions`; it touches none
+    // of the three tables this test watches and is not SECURITY DEFINER), and
+    // the real read must be repeated right after the migration is applied:
+    //   SELECT proname, prosecdef, prosrc FROM pg_proc WHERE proname = 'release_coupon_use';
+    // Its one caller is the checkout's coupon module (`releaseStaleUse`).
+    "release_coupon_use",
     // NOT READ IN `pg_proc` YET: `20261128_coupons.sql` is committed but NOT
     // applied to the live database, so this function does not exist there.
     // Its body was read from the committed migration FILE (it reads `coupons`,

@@ -10,6 +10,7 @@ import { formatPrice } from "@/utils/format";
 import { CLAIM_COOKIE, holdsClaim } from "@/lib/bookings/draft-claim";
 import {
   couponHistory,
+  forwardedIp,
   guardCoupon,
   lostWrite,
   releaseStaleUse,
@@ -204,6 +205,9 @@ export async function POST(req: NextRequest) {
     tierId: booking.tier_id,
     serviceId: tier.service_id ?? booking.service_id,
     priceEur: tier.price_eur ?? tier.price_center_eur,
+    // Who is asking, for the brake on taking a coupon's use (never the
+    // address of the booking): the head of `x-forwarded-for`.
+    ip: forwardedIp(req.headers.get("x-forwarded-for")),
   });
   if (plan.kind === "stop") {
     return NextResponse.json(plan.body, { status: plan.status });

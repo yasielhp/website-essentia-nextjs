@@ -3,7 +3,7 @@
 -- Discount coupons (docs/plans/2026-11-28-coupons-design.md, sections 4 and 11).
 -- The centre creates a code in the dashboard, a visitor applies it in the
 -- booking form's payment step, and the checkout charges the discounted price.
--- This file is the data side only: two tables, one column and one function.
+-- This file is the data side only: two tables, one column and two functions.
 -- It is ADDITIVE: nothing the site runs today reads or writes any of it, so
 -- the current code does not notice it, and it can be applied BEFORE the
 -- deploy that uses it (see "ORDER").
@@ -157,10 +157,10 @@
 --     WHO OWNS THE ROW. The application's CHECKOUT owns a booking's
 --     `coupon_redemptions` row: it writes it through this function when it
 --     opens an order for a booking that carries a coupon (a swap is this
---     function REPLACING the row, `ON CONFLICT (booking_id)`), and it deletes
---     the row when it opens an order for a booking that carries NO coupon, so
---     a row never outlives the coupon its booking carries past the next order.
---     Nothing else writes it. In particular `setBookingCoupon` (the payment
+--     function REPLACING the row, `ON CONFLICT (booking_id)`), and it frees
+--     the row with `release_coupon_use` (below) once it has priced an order for
+--     a booking that carries NO coupon, so a row never outlives the coupon its
+--     booking carries past the next order. Nothing else writes it. In particular `setBookingCoupon` (the payment
 --     step's apply, swap and remove) only writes `bookings.coupon_id` and
 --     NEVER touches this table: an order already open at the bank was priced
 --     with the coupon, and the Redsys notification judges a payment only
@@ -184,6 +184,43 @@
 --     nothing is written, so the caller must treat an error as "no coupon, no
 --     payment opened".
 --
+--   release_coupon_use(p_booking_id)
+--                        frees a booking's use WHEN THE BOOKING CARRIES NO
+--                        COUPON, atomically. The checkout calls it right after
+--                        it has written a price without a discount for a
+--                        booking that carries none (a coupon she took off, or
+--                        one the online discount beat), so the row of an
+--                        earlier order stops counting. A plain
+--                        `DELETE ... WHERE booking_id` sent by the application
+--                        would be a race: between the checkout's
+--                        write and its delete, another tab of the same client
+--                        can apply a coupon, press Pay and reserve a use for
+--                        the very same booking (the SDK retries a request
+--                        that met a 5xx, which makes the gap longer than a
+--                        round trip), and the late delete would remove a LIVE
+--                        use, with the discount about to be charged. So the
+--                        decision and the delete are ONE transaction here:
+--                        the booking's row is locked FOR NO KEY UPDATE, only
+--                        if its `coupon_id` IS NULL, and the row is deleted
+--                        only if that lock was got. The lock is the same one
+--                        `reserve_coupon` takes on the booking, so the two are
+--                        serialised: a reservation that holds the lock is
+--                        waited for, and the booking's `coupon_id` is read
+--                        AGAIN once the lock is got (in READ COMMITTED a
+--                        locking statement re-evaluates its WHERE against the
+--                        latest committed version of a row that changed after
+--                        its snapshot), so a coupon applied while this
+--                        waited, or just before it locked, leaves the use
+--                        alone; a reservation that comes
+--                        after waits for this transaction and writes its row
+--                        once this one has deleted the old. A booking that
+--                        does not exist, or that carries a coupon, is a
+--                        no-op, never an error. It takes only the booking's
+--                        lock, and `reserve_coupon` takes the coupon's first
+--                        and the booking's second, so the two cannot deadlock
+--                        (neither holds the booking while it waits for the
+--                        coupon). It returns nothing.
+--
 -- SECURITY, by the rules in CLAUDE.md for new internal tables and functions.
 -- Read on the live database on 2026-11-28 (pg_roles, pg_default_acl, pg_proc):
 --
@@ -203,12 +240,12 @@
 --     revoke of the writes is what makes sure a table whose RLS were ever
 --     turned off still cannot be WRITTEN with the public key. They hold
 --     customers' e-mails, so never add a policy here.
---   - The function is NOT SECURITY DEFINER: it runs as its caller, which is
+--   - Neither function is SECURITY DEFINER: each runs as its caller, which is
 --     the service key, and needs no more than that. Postgres grants EXECUTE
 --     to PUBLIC on every new function, so it is revoked from PUBLIC, `anon`
---     and `authenticated` in the same file: only the server, with the
---     service key, calls it, and nothing on the browser's side may (the guard
---     tests that follow every `.rpc` call are to pin its caller). No grant
+--     and `authenticated` in the same file, for each: only the server, with
+--     the service key, calls them, and nothing on the browser's side may (the
+--     guard tests that follow every `.rpc` call are to pin their callers). No grant
 --     is added back: as the owner `project_admin` keeps its EXECUTE (the live `upsert_contact` and
 --     `check_email_role` read `{project_admin=X/project_admin}` after the
 --     same revoke, and the service key calls both).
@@ -276,13 +313,17 @@
 --          has_function_privilege(r.rolname, p.oid, 'EXECUTE') AS can_execute
 --   FROM pg_proc p
 --   CROSS JOIN (VALUES ('anon'), ('authenticated'), ('project_admin')) AS r(rolname)
---   WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'reserve_coupon'
---   ORDER BY 2;
---   -- expected: false, false, true
+--   WHERE p.pronamespace = 'public'::regnamespace
+--     AND p.proname IN ('reserve_coupon', 'release_coupon_use')
+--   ORDER BY 1, 2;
+--   -- expected: for each of the two functions: false, false, true
 --
 --   SELECT proname, prosecdef, provolatile, proacl FROM pg_proc
---   WHERE pronamespace = 'public'::regnamespace AND proname = 'reserve_coupon';
+--   WHERE pronamespace = 'public'::regnamespace
+--     AND proname IN ('reserve_coupon', 'release_coupon_use')
+--   ORDER BY 1;
 --   -- expected: prosecdef f, provolatile v, proacl {project_admin=X/project_admin}
+--   -- on both rows
 --
 --   SELECT column_name, data_type, is_nullable FROM information_schema.columns
 --   WHERE table_schema = 'public' AND table_name = 'bookings' AND column_name = 'coupon_id';
@@ -300,7 +341,7 @@
 --   --   coupon_redemptions_booking_id_key, coupon_redemptions_coupon_email_idx,
 --   --   coupon_redemptions_pkey, coupons_code_key, coupons_pkey
 --
--- The behaviour of reserve_coupon is tested on a local Postgres in
+-- The behaviour of both functions is tested on a local Postgres in
 -- app/lib/coupons/reserve-coupon.test.ts, which applies this very file. What a
 -- local test cannot show is two transactions racing for the last use on the
 -- real database: that is tested with a throwaway coupon and two throwaway
@@ -473,11 +514,27 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION reserve_coupon(uuid, uuid, text, integer, integer, integer) FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION release_coupon_use(p_booking_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = public, pg_catalog
+AS $$
+BEGIN
+  PERFORM 1 FROM bookings WHERE id = p_booking_id AND coupon_id IS NULL FOR NO KEY UPDATE;
+  IF FOUND THEN
+    DELETE FROM coupon_redemptions WHERE booking_id = p_booking_id;
+  END IF;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION release_coupon_use(uuid) FROM PUBLIC, anon, authenticated;
+
 COMMIT;
 
 -- ROLLBACK (do not run it with the coupon code deployed; in this order, each
 -- object is what the next one points at):
 --
+--   DROP FUNCTION IF EXISTS release_coupon_use(uuid);
 --   DROP FUNCTION IF EXISTS reserve_coupon(uuid, uuid, text, integer, integer, integer);
 --   DROP INDEX IF EXISTS bookings_coupon_id_idx;
 --   ALTER TABLE bookings DROP COLUMN IF EXISTS coupon_id;

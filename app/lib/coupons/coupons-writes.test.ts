@@ -14,28 +14,35 @@ import { dirname, join, normalize, relative } from "node:path";
  *    that was used is history (a redemption points at it) and every other one
  *    is switched off, so there is no delete to guard and no action named like
  *    one.
- *  - `coupon_redemptions` is written ONLY by `app/lib/coupons/checkout-coupon.ts`,
- *    the CHECKOUT's coupon module, and only in two ways. The function
- *    `reserve_coupon` writes a use (and replaces the row of a booking it
- *    reserves again, which is how a swap is settled): that module is its only
- *    caller (`RESERVE_CALLERS`), and NOTHING in the application inserts,
- *    updates or upserts the table itself. And the module deletes a booking's
- *    row (`.delete().eq("booking_id", ...)`, once, never a coupon's or all of
- *    them) after the checkout's conditional write has put a price WITHOUT the
- *    discount on a booking that carries no coupon. `setBookingCoupon` (apply,
- *    swap, remove on a booking waiting for its payment) writes
- *    `bookings.coupon_id` and NEVER this table, because a use freed while an
- *    order may be open at the bank lets a discounted payment land with no use
- *    counted against the coupon (an order already open was priced with it, and
- *    the Redsys notification judges a payment only against the booking's
- *    price), and, repeated, gets round `max_per_client`. The checkout obeys the
- *    same rule: a refusal (a coupon that stopped working) detaches the coupon
- *    and deletes nothing, because it opens no order and the price still holds
- *    the discount. `booking-coupon.ts` therefore has no delete at all, and the
- *    test below fails if it ever names the table in a query.
- *  - `reserve_coupon` is called ONLY by that module, with the six arguments the
- *    judge's numbers give (the other guards pin its body, the amounts that go
- *    in and the answers it reads).
+ *  - `coupon_redemptions` is written by NOTHING that queries it: no module of
+ *    the application inserts, updates, upserts or deletes a row through the
+ *    client, and none even selects it except the judge's own reads for its
+ *    counts. The rows are written and freed by two functions of the database,
+ *    and `app/lib/coupons/checkout-coupon.ts`, the CHECKOUT's coupon module, is
+ *    the only caller of both:
+ *      - `reserve_coupon` writes a use (and replaces the row of a booking it
+ *        reserves again, which is how a swap is settled): `RESERVE_CALLERS`;
+ *      - `release_coupon_use` frees a booking's use once the checkout has put
+ *        a price WITHOUT the discount on a booking that carries no coupon:
+ *        `RELEASE_CALLERS`. It is a function and not a delete sent from the
+ *        application because the decision and the delete must be one
+ *        transaction: a plain delete would race another tab that applies a
+ *        coupon and reserves between the checkout's write and the delete, and
+ *        remove a LIVE use. The function takes the booking's lock, and only
+ *        deletes if the booking still carries no coupon when it gets it. Its
+ *        one caller in this module is `releaseStaleUse`, and the only importer
+ *        of that is the checkout route (`RELEASE_IMPORTERS`).
+ *    `setBookingCoupon` (apply, swap, remove on a booking waiting for its
+ *    payment) writes `bookings.coupon_id` and NEVER this table, nor calls
+ *    either function, because a use freed while an order may be open at the
+ *    bank lets a discounted payment land with no use counted against the
+ *    coupon (an order already open was priced with it, and the Redsys
+ *    notification judges a payment only against the booking's price), and,
+ *    repeated, gets round `max_per_client`. The checkout obeys the same rule: a
+ *    refusal (a coupon that stopped working) detaches the coupon and frees
+ *    nothing, because it opens no order and the price still holds the
+ *    discount. `booking-coupon.ts` therefore never names the table, never
+ *    imports the checkout's module, and the tests below fail if it does.
  *
  * HOW A NEW WRITER GETS ADDED (the checkout task, the promotional window...):
  *
@@ -43,12 +50,13 @@ import { dirname, join, normalize, relative } from "node:path";
  *      service key (`getAdminClient()`), never the browser's client.
  *   2. Add its path to `WRITERS` below, under the table it writes. A route
  *      handler counts (`app/api/checkout/booking-session/route.ts`).
- *   3. If it calls `reserve_coupon`, add its path to `RESERVE_CALLERS`, and add
- *      `reserve_coupon` to `READ_FUNCTIONS` in `app/actions/session-types.test.ts`
- *      once its body has been read in the database (`SELECT proname,
- *      prosecdef, prosrc FROM pg_proc WHERE proname = 'reserve_coupon'`; it is
- *      not SECURITY DEFINER, so `public-definer-functions.test.ts` needs no
- *      entry, and what it says of the browser's side applies here too).
+ *   3. If it calls `reserve_coupon` or `release_coupon_use`, add its path to
+ *      `RESERVE_CALLERS` / `RELEASE_CALLERS`, and add the function to
+ *      `READ_FUNCTIONS` in `app/actions/session-types.test.ts` once its body
+ *      has been read in the database (`SELECT proname, prosecdef, prosrc FROM
+ *      pg_proc WHERE proname = '<name>'`; neither is SECURITY DEFINER, so
+ *      `public-definer-functions.test.ts` needs no entry, and what it says of
+ *      the browser's side applies here too).
  *   4. A write of `bookings.coupon_id` is `bookings-writes.test.ts`'s business
  *      (by claim, not by `bookingAccess`), not this file's.
  *
@@ -130,14 +138,25 @@ const CHECKOUT = "app/lib/coupons/checkout-coupon.ts";
 /** Each table and the only modules that may write it. */
 const WRITERS: Record<string, string[]> = {
   coupons: [SAVE],
-  // The checkout's one delete of a booking's row, after its price was
-  // rewritten without the discount. The uses themselves are written by the
-  // database function `reserve_coupon`, held to `RESERVE_CALLERS`.
-  coupon_redemptions: [CHECKOUT],
+  // Nobody, through the client: the uses are written by `reserve_coupon` and
+  // freed by `release_coupon_use`, functions of the database held to
+  // `RESERVE_CALLERS` and `RELEASE_CALLERS`.
+  coupon_redemptions: [],
 };
 const TABLES = Object.keys(WRITERS);
 /** The modules that call `reserve_coupon`: the checkout's coupon module, and only it. */
 const RESERVE_CALLERS: string[] = [CHECKOUT];
+/** The modules that call `release_coupon_use`: the same one, and only it. */
+const RELEASE_CALLERS: string[] = [CHECKOUT];
+/**
+ * The modules that name `releaseStaleUse`, the one function that calls it: the
+ * module that defines it and the checkout route, which calls it AFTER its
+ * conditional write. `setBookingCoupon` is not on the list and must never be.
+ */
+const RELEASE_IMPORTERS: string[] = [
+  "app/api/checkout/booking-session/route.ts",
+  CHECKOUT,
+];
 
 /**
  * The modules that touch a client and call `from(` with something that is not
@@ -409,12 +428,13 @@ describe("nothing else writes a coupon", () => {
     }
   });
 
-  test("the checkout's coupon module is the only one that deletes a use, nothing inserts, updates or upserts one, and setBookingCoupon never names the table in a query", () => {
+  test("nothing queries the uses to write or delete them (the database functions do), and setBookingCoupon never names the table in a query", () => {
     const verbs = (table: string, verb: string) =>
       new RegExp(`from\\(\\s*${named(table)}\\s*\\)\\s*\\.${verb}\\s*\\(`);
-    // The rows are written by the database function, never by a query of the
-    // application: not an insert, not an update, not an upsert.
-    for (const verb of ["insert", "update", "upsert"]) {
+    // The rows are written and freed by the database functions, never by a
+    // query of the application: not an insert, not an update, not an upsert,
+    // not a delete.
+    for (const verb of ["insert", "update", "upsert", "delete"]) {
       expect({
         verb,
         writers: all.filter((path) =>
@@ -422,26 +442,25 @@ describe("nothing else writes a coupon", () => {
         ),
       }).toEqual({ verb, writers: [] });
     }
-    // The one delete there is.
     expect(
       all.filter((path) => deletes("coupon_redemptions").test(read(path))),
-    ).toEqual([CHECKOUT]);
+    ).toEqual([]);
+    // The checkout's module in particular: no query of the table at all (it
+    // reads nothing of it and writes only through the two functions), and no
+    // delete of anything.
     const checkout = read(CHECKOUT);
-    // ...by the booking, and nothing else: never a coupon's uses, never an
-    // unfiltered delete (a delete with no filter is refused by PostgREST, but
-    // the shape is pinned here as well).
-    expect(
-      checkout.match(
-        /from\(\s*["'`]coupon_redemptions["'`]\s*\)\s*\.delete\(\)\s*\.eq\(\s*["'`]booking_id["'`],\s*bookingId\s*\)/g,
-      ),
-    ).toHaveLength(1);
-    expect(checkout.match(/\.delete\s*\(/g)).toHaveLength(1);
+    expect(touches("coupon_redemptions").test(checkout)).toBe(false);
+    expect(/\.delete\s*\(/.test(checkout)).toBe(false);
     // The module of the payment step's coupon changes `bookings.coupon_id`
     // and that is all: no query of the uses at all (the judge reads them for
-    // its counts, in another module), and no delete of anything.
+    // its counts, in another module), no delete of anything, and it never
+    // reaches the checkout's module, whose release it must not call.
     const source = read(BOOKING_COUPON);
     expect(touches("coupon_redemptions").test(source)).toBe(false);
     expect(/\.delete\s*\(/.test(source)).toBe(false);
+    expect(
+      /checkout-coupon|releaseStaleUse|release_coupon_use/.test(source),
+    ).toBe(false);
     expect(browser.has(BOOKING_COUPON)).toBe(false);
     expect(directive(source, "client")).toBe(false);
     expect(BROWSER_CLIENT.test(source)).toBe(false);
@@ -565,9 +584,54 @@ describe("the functions of the database", () => {
     expect(callers).toEqual(RESERVE_CALLERS);
   });
 
-  test("the checkout's coupon module calls it once, by the service key, with exactly the six arguments the judge's numbers give", () => {
+  test("`release_coupon_use` is called by the modules on its list and by nothing else, and only the checkout route imports the function that calls it", () => {
+    const callers = all.filter((path) =>
+      callsRpc("release_coupon_use").test(read(path)),
+    );
+    expect(callers).toEqual(RELEASE_CALLERS);
+    // A static pin of everything that names `releaseStaleUse`: the module and
+    // the route, never the coupon of the payment step or an action.
+    expect(
+      all.filter((path) => /\breleaseStaleUse\b/.test(read(path))),
+    ).toEqual(RELEASE_IMPORTERS);
+    // The route calls it after its write and only from there: once.
+    const route = read("app/api/checkout/booking-session/route.ts");
+    expect(route.match(/\breleaseStaleUse\(/g)).toHaveLength(1);
+    expect(route.indexOf("guardCoupon(")).toBeLessThan(
+      route.indexOf("releaseStaleUse("),
+    );
+  });
+
+  test("the checkout's coupon module calls the release once, with the booking's id and nothing else", () => {
     const source = read(CHECKOUT);
-    expect(source.match(/\.rpc\s*\(/g)).toHaveLength(1);
+    const call = /\.rpc\(\s*["']release_coupon_use["'],\s*\{([^}]*)\}/.exec(
+      source,
+    );
+    expect(call).not.toBeNull();
+    expect(
+      [...call![1]!.matchAll(/(\w+):\s*([\w.]+)/g)].map((m) => [m[1], m[2]]),
+    ).toEqual([["p_booking_id", "bookingId"]]);
+    // Only after the route's write: the function is reached through
+    // `releaseStaleUse`, which asks for the guard `no_coupon`.
+    const fn = source.slice(
+      source.indexOf("export async function releaseStaleUse"),
+    );
+    expect(fn).toContain('if (guard.kind !== "no_coupon") return;');
+    expect(fn.indexOf('guard.kind !== "no_coupon"')).toBeLessThan(
+      fn.indexOf("release_coupon_use"),
+    );
+  });
+
+  test("the checkout's coupon module calls `reserve_coupon` once, by the service key, with exactly the six arguments the judge's numbers give", () => {
+    const source = read(CHECKOUT);
+    // Two functions of the database, one call each.
+    expect(source.match(/\.rpc\s*\(/g)).toHaveLength(2);
+    expect(
+      source.match(new RegExp(callsRpc("reserve_coupon").source, "g")),
+    ).toHaveLength(1);
+    expect(
+      source.match(new RegExp(callsRpc("release_coupon_use").source, "g")),
+    ).toHaveLength(1);
     expect(source).toContain("getAdminClient");
     expect(source).not.toMatch(/insforge["'](?!-admin)/);
     expect(directive(source, "client")).toBe(false);
@@ -741,6 +805,25 @@ describe("the checks themselves, and the bypasses they now catch", () => {
     expect(touches("coupons").test('db.from("campaigns").select("id")')).toBe(
       false,
     );
+  });
+
+  test("a call of release_coupon_use is told from a mention of it", () => {
+    expect(
+      callsRpc("release_coupon_use").test(
+        'await db.rpc("release_coupon_use", { p_booking_id: id })',
+      ),
+    ).toBe(true);
+    expect(
+      callsRpc("release_coupon_use").test(
+        'db.rpc<void>(\n  "release_coupon_use",\n  {},\n)',
+      ),
+    ).toBe(true);
+    expect(
+      callsRpc("release_coupon_use").test("// `release_coupon_use` frees it"),
+    ).toBe(false);
+    expect(
+      callsRpc("release_coupon_use").test('db.rpc("reserve_coupon", {})'),
+    ).toBe(false);
   });
 
   test("a call of reserve_coupon is told from a mention of it", () => {

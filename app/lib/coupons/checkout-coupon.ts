@@ -1,8 +1,13 @@
 import { getAdminClient } from "@/lib/insforge-admin";
 import { ALREADY_PAID, holdsMoney } from "@/lib/payments/checkout-order";
+import {
+  createRateLimiter,
+  type RateLimiter,
+} from "@/lib/campaigns/rate-limit";
 import { normalizeEmail } from "@/utils/contact";
 import { formatPrice } from "@/utils/format";
 import { decideBookingCoupon, type BookingCouponDeps } from "./booking-judge";
+import { callerKey } from "./preview";
 import { MIN_CHARGE_CENTS, publicReasonOf } from "./rules";
 import type { CouponRejection, PublicCouponReason } from "./types";
 
@@ -19,7 +24,8 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * nothing else; see its header):
  *  - the USE: a row of `coupon_redemptions`, written only by the database
  *    function `reserve_coupon` (idempotent per booking, it replaces the
- *    booking's own row), and deleted only here;
+ *    booking's own row) and freed only by `release_coupon_use`; this module is
+ *    the only caller of both, and it never queries the table;
  *  - the PRICE: `bookings.price_eur`, the figure the Redsys notification
  *    judges a payment against, written by the route's one conditional update;
  *  - the DETACH: a coupon that stopped working is taken off the booking
@@ -29,13 +35,32 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * order opened at the bank earlier was priced with the coupon, and the
  * notification judges it only against `price_eur`, so while `price_eur` still
  * holds the discounted figure the use must keep counting. Therefore a row is
- * deleted ONLY after the route's conditional write has rewritten the price to
+ * freed ONLY after the route's conditional write has rewritten the price to
  * one WITHOUT the discount (`releaseStaleUse`, the booking carries no coupon);
  * a checkout that refuses (a coupon that no longer works) detaches the coupon
- * and deletes nothing, because it opens no order and `price_eur` is untouched.
+ * and frees nothing, because it opens no order and `price_eur` is untouched.
  * The row keeps counting until the booking is cancelled (the 30 minutes of an
- * unpaid one) or the next order replaces or deletes it: it can only make a
+ * unpaid one) or the next order replaces or frees it: it can only make a
  * coupon look used for a moment, never give one away.
+ *
+ * The release is ATOMIC in the database, never a delete sent by this code:
+ * `release_coupon_use` locks the booking only while it carries no coupon and
+ * deletes the row only if it got the lock. A plain delete here would race
+ * another tab of the same client that applies a coupon, presses Pay and
+ * reserves between the route's write and the delete (the SDK retries a
+ * request that met a 5xx, so the gap is not a round trip): the late delete
+ * would remove a LIVE use with the discount about to be charged. Held to
+ * `reserve_coupon`'s own lock, the two are serialised and the booking's coupon
+ * is read again once the lock is got.
+ *
+ * WHAT STAYS COUNTED, ON PURPOSE. A use is live while its booking is not
+ * cancelled, and what cancels an unpaid web booking is the 30 minute cron
+ * (`expireUnpaidBookings`), which only releases bookings made by a client or an
+ * anonymous visitor (`created_by_role`). A booking that cron never releases (a
+ * pending one made by staff) therefore keeps its use counting until somebody
+ * cancels it, and a use reserved by a call that then lost the race above
+ * lives until its booking is cancelled or expires. Both only ever make a
+ * coupon look used up for longer, never give a discount away.
  *
  * THE STEPS, in the order the route runs them (after the claim, the booking,
  * the cancelled / already-paid / not-pending checks, the session type and its
@@ -48,13 +73,18 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *     `try_again` and no payment (never charge a price she was not shown).
  *  2. No coupon: the ordinary price (`guard: no_coupon`). The route conditions
  *     its write on the booking still carrying none and, after it matched,
- *     frees a stale use (`releaseStaleUse`).
+ *     frees a stale use (`releaseStaleUse`, one atomic call to the database).
  *  3. A coupon: the shared judge (`decideBookingCoupon`, read only) on the
  *     booking's OWN session type, service, list price and address. The CLAIM
  *     was verified at the top of the route (`holdsClaim`), so the booking id is
  *     the browser's own and the judge may leave its use out of the counts.
  *      - refused (a coupon that no longer works): detach, `coupon_unavailable`
- *        with the public reason, NO payment;
+ *        with the public reason, NO payment. That includes a refusal of
+ *        `could_not_check`, which a failed read can cause too: the coupon
+ *        comes off anyway, on purpose. She loses nothing she cannot get back
+ *        (she applies it again) and is told so; the alternative, `try_again`
+ *        with the coupon still on, would loop her on a coupon the judge cannot
+ *        read, with no way forward but to find the remove button;
  *      - beaten (the online discount is lower): detach and go on at the
  *        ordinary price, which is what the payment step showed;
  *      - attached: `reserve_coupon` (the lock that serialises the last use),
@@ -64,6 +94,17 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  *     row (`changed`), never a price for a coupon the booking no longer holds.
  *     A use reserved by a call that then loses that race is left: the next
  *     opening replaces or deletes it, and cancelling the booking frees it.
+ *
+ * THE BRAKE. Taking a use is the one expensive, locking thing a visitor can
+ * make this route do over and over (the route is public, the booking only has
+ * to be hers). It is held to `CHECKOUT_COUPON_LIMIT` attempts per CALLER (the
+ * address of the request, an IPv6 one as its /64: `callerKey`), counted only
+ * when an order with a coupon is about to take its use, so an ordinary checkout
+ * is never counted, and never per address of a booking (that would let a
+ * stranger spend a client's turns). Over it, the answer is `try_again` and
+ * nothing is reserved. It lives in the memory of the instance, a brake and not
+ * a guarantee, like every other one here. No address (local development, an
+ * unreadable header) means no limit, as everywhere else.
  *
  * Everything fails closed and nothing throws: whatever cannot be read or does
  * not add up is "no payment opened", which costs the client a retry, never the
@@ -135,13 +176,43 @@ export type CheckoutCouponInput = {
   tierId: string;
   /** The session type's service, else the booking's. */
   serviceId: string | null;
+  /** The caller's address (`forwardedIp`), for the brake; null counts nobody. */
+  ip?: string | null;
   /** The web price, else the centre's, as the table holds it: the route's own expression. */
   priceEur: unknown;
 };
 
+/**
+ * How many times one caller may have a coupon's use taken in ten minutes. A
+ * real client takes it once, or a few times when she changes her mind and comes
+ * back from the bank; a script trying codes or hammering the lock takes it
+ * thirty-one times.
+ */
+export const CHECKOUT_COUPON_LIMIT = {
+  max: 30,
+  windowMs: 10 * 60_000,
+} as const;
+
+const sharedBrake = createRateLimiter(CHECKOUT_COUPON_LIMIT);
+
+/**
+ * The address of the request, as the public actions read it (`clientIp` of
+ * `auth-security.ts`, which reads it from `next/headers` and so cannot be used
+ * where a test hands in a plain request): the head of `x-forwarded-for`, which
+ * the host rewrites rather than extends, and only if it is plainly an address.
+ * Null means "nobody to count".
+ */
+export function forwardedIp(header: string | null | undefined): string | null {
+  const first = header?.split(",")[0]?.trim();
+  if (!first) return null;
+  return /^[0-9a-fA-F:.]+$/.test(first) && first.length <= 45 ? first : null;
+}
+
 /** What a test may stand in for. The route passes nothing. */
 export type CheckoutCouponDeps = {
   decide?: typeof decideBookingCoupon;
+  /** A fresh brake in a test; the instance's own otherwise. */
+  brake?: RateLimiter;
   /** Handed to the judge: the database for its reads, its own stand-ins. */
   judge?: BookingCouponDeps;
   now?: Date;
@@ -182,26 +253,29 @@ const changed = (): CheckoutStop =>
  * plain object `{ code: "42703", message: "column bookings.coupon_id does not
  * exist", details, hint }` (read from the live database on 2026-11-28 with a
  * select of exactly that column; also `relation "public.coupon_redemptions"
- * does not exist`, `42P01`, for the table). The read this is asked about
- * selects `coupon_id` and `email`, and `email` has always been there, so a
- * `42703` can only be the new column. Tolerant on purpose, because the cost
- * of missing it is that EVERY payment answers `try_again` until the migration
- * is applied: the schema cache's own `PGRST204` ("Could not find the
- * 'coupon_id' column ... in the schema cache"), and, when the error carries no
- * code at all (a layer that kept only the text), the message. Any OTHER
- * database error (a timeout, a permission, a dead connection) is not "absent":
- * it is a failure, and the route does not charge on a guess.
+ * does not exist`, `42P01`, for the table). The cost of missing it is that
+ * EVERY payment answers `try_again` until the migration is applied, so the
+ * test is wide, and the code is not trusted to be the only way it shows:
+ *  - `42703` (and the schema cache's own `PGRST204`), whatever the text: the
+ *    read this is asked about selects `coupon_id` and `email`, and `email` has
+ *    always been there, so it can only be the new column;
+ *  - or the MESSAGE, whatever the code: it names `coupon_id` and says it does
+ *    not exist or could not be found. A layer between the database and the
+ *    SDK may wrap the error and give it a code of its own (`DATABASE_ERROR`),
+ *    keeping the text.
+ * Any OTHER database error (a timeout, a permission, a dead connection) names
+ * neither, so it is not "absent": it is a failure, and the route does not
+ * charge on a guess. The table's own missing relation says `coupon_redemptions`,
+ * not `coupon_id`, so it is not taken for the column either.
  */
 export function isMissingCouponColumn(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const { code, message } = error as { code?: unknown; message?: unknown };
   if (code === "42703" || code === "PGRST204") return true;
-  if (typeof code === "string" && code !== "") return false;
   return (
     typeof message === "string" &&
-    /\bcoupon_id\b[^]*\b(?:does not exist|schema cache)\b|\bcolumn\b[^]*\bcoupon_id\b[^]*\bdoes not exist\b/i.test(
-      message,
-    )
+    /\bcoupon_id\b/.test(message) &&
+    /does not exist|could not find/i.test(message)
   );
 }
 
@@ -473,6 +547,15 @@ async function resolve(
     return tryAgain();
   }
 
+  // The brake of the one thing that takes a lock: per caller, only here (an
+  // order with a coupon about to take its use), and before anything is
+  // reserved. Over the limit nothing changes and she may try again later.
+  const caller = callerKey(input.ip);
+  if (caller && !(deps.brake ?? sharedBrake).take(caller)) {
+    console.error("[checkoutCoupon] too many uses taken from one caller");
+    return tryAgain();
+  }
+
   const reserved = await reserve(db, bookingId, email, coupon);
   if (reserved !== "ok") return reserved;
   return {
@@ -527,10 +610,16 @@ export function guardCoupon<Q extends Conditionable<Q>>(
  * conditional write has put a price without the discount on the booking (see
  * the invariant in the header): a stale row (an earlier order's coupon that
  * she removed, or that the online discount beat) must not keep counting once
- * the booking is priced without it. Only for `no_coupon`. A failure is logged
- * and changes nothing: the payment is open and the price written is the
- * ordinary one, so a leftover row can only make a coupon look used for as long
- * as the booking lives, never give a discount.
+ * the booking is priced without it. Only for `no_coupon`.
+ *
+ * One call to the database function `release_coupon_use`, which decides and
+ * deletes in one transaction: it deletes the row only if the booking STILL
+ * carries no coupon at the moment it gets its lock, so a coupon another tab
+ * applied and reserved since the route's write keeps its LIVE use (a delete
+ * sent from here could not know). A failure is logged and changes nothing: the
+ * payment is open and the price written is the ordinary one, so a leftover row
+ * can only make a coupon look used for as long as the booking lives, never
+ * give a discount.
  */
 export async function releaseStaleUse(
   db: Db,
@@ -539,10 +628,9 @@ export async function releaseStaleUse(
 ): Promise<void> {
   if (guard.kind !== "no_coupon") return;
   try {
-    const { error } = await db
-      .from("coupon_redemptions")
-      .delete()
-      .eq("booking_id", bookingId);
+    const { error } = await db.rpc("release_coupon_use", {
+      p_booking_id: bookingId,
+    });
     if (error) {
       console.error("[checkoutCoupon] a stale use could not be released");
     }

@@ -1,5 +1,6 @@
 /**
- * A stand-in for the database function `reserve_coupon`, for tests only:
+ * Stand-ins for the database functions `reserve_coupon` and
+ * `release_coupon_use`, for tests only:
  * nothing in the app imports this file. It works on the same in-memory tables
  * as `fake-coupon-admin-db.ts` and does what the SQL of
  * `insforge/migrations/20261128_coupons.sql` does, statement by statement, so
@@ -20,6 +21,21 @@
  *     100, list = discount + final): it raises the same `23514`;
  *   - otherwise the booking's row is written, REPLACED when it has one, and
  *     the answer is `ok`.
+ *
+ * `releaseCouponUseStub` does what `release_coupon_use` does: the booking's use
+ * is deleted if the booking EXISTS and carries NO coupon at that moment, and
+ * is left alone otherwise (a booking that is not there, or that carries any
+ * coupon, is a no-op). The real function decides and deletes in one
+ * transaction under the booking's lock; here, one synchronous step, so a test
+ * that changes the booking before the stand-in runs (another tab applying and
+ * reserving) sees what the lock would have shown.
+ *
+ * Fidelity, read against the SQL: addresses are compared as `lower(btrim(x))`
+ * where `btrim` strips ASCII SPACES only (a tab or a no-break space stays, as
+ * the function's own tests pin); and a use counts as live only through an
+ * INNER JOIN to its booking with `status <> 'cancelled'`, so a use whose
+ * booking is missing, or whose status is NULL, is NOT live (a NULL comparison
+ * is not true).
  *
  * What it cannot show is what only the real database does: the lock that
  * serialises two reservations of the last use, the types, and what the SDK
@@ -43,9 +59,10 @@ export type ReserveCouponAnswer = {
   error: { code?: string; message: string } | null;
 };
 
+/** `lower(btrim(x))`: `btrim` takes ASCII spaces off both ends and nothing else. */
 const tidy = (value: unknown) =>
   String(value ?? "")
-    .trim()
+    .replace(/^ +| +$/g, "")
     .toLowerCase();
 
 export function reserveCouponStub(
@@ -91,8 +108,15 @@ export function reserveCouponStub(
     const live = uses.filter((use) => {
       if (use.coupon_id !== args.p_coupon_id) return false;
       if (use.booking_id === args.p_booking_id) return false;
+      // JOIN bookings b ... AND b.status <> 'cancelled': no booking, or a
+      // NULL status, is not a row of the join.
       const owner = bookings.find((row) => row.id === use.booking_id);
-      return owner?.status !== "cancelled";
+      return (
+        owner !== undefined &&
+        owner.status !== null &&
+        owner.status !== undefined &&
+        owner.status !== "cancelled"
+      );
     });
     if (
       typeof coupon.max_redemptions === "number" &&
@@ -126,5 +150,27 @@ export function reserveCouponStub(
     if (own) Object.assign(own, row);
     else uses.push({ id: `use-${uses.length + 1}`, ...row });
     return said("ok");
+  };
+}
+
+/**
+ * `release_coupon_use(p_booking_id)`: frees the booking's use when the booking
+ * is there and carries no coupon, and does nothing otherwise. Returns what the
+ * database hands back for a function that returns nothing: no data and no
+ * error.
+ */
+export function releaseCouponUseStub(
+  tables: Tables,
+): (args: { p_booking_id: string }) => ReserveCouponAnswer {
+  return (args) => {
+    const booking = (tables.bookings ?? []).find(
+      (row) => row.id === args.p_booking_id,
+    );
+    if (booking !== undefined && (booking.coupon_id ?? null) === null) {
+      tables.coupon_redemptions = (tables.coupon_redemptions ?? []).filter(
+        (use) => use.booking_id !== args.p_booking_id,
+      );
+    }
+    return { data: null, error: null };
   };
 }

@@ -39,11 +39,19 @@ const sent = raw
 /** The same text on one line, so a layout change does not break a match. */
 const flat = sent.replace(/\s+/g, " ").trim();
 
-/** The body of `reserve_coupon`, between its `$$` marks, on one line. */
+/** The bodies of the two functions, between their `$$` marks, each on one line. */
+const bodies = [...sent.matchAll(/AS \$\$([\s\S]*?)\$\$;/g)].map((match) =>
+  match[1].replace(/\s+/g, " ").trim(),
+);
+/** The body of `reserve_coupon`, the first. */
 const body = (() => {
-  const match = /AS \$\$([\s\S]*?)\$\$;/.exec(sent);
-  if (!match) throw new Error("reserve_coupon's body not found");
-  return match[1].replace(/\s+/g, " ").trim();
+  if (!bodies[0]) throw new Error("reserve_coupon's body not found");
+  return bodies[0];
+})();
+/** The body of `release_coupon_use`, the second. */
+const releaseBody = (() => {
+  if (!bodies[1]) throw new Error("release_coupon_use's body not found");
+  return bodies[1];
 })();
 
 describe("the coupons migration: the file and the filter", () => {
@@ -85,16 +93,20 @@ describe("the coupons migration: the file and the filter", () => {
     expect(/^END$/m.test(sent)).toBe(true);
   });
 
-  test("both tables and the function survive the filter", () => {
+  test("both tables and both functions survive the filter", () => {
     expect(sent).toContain("CREATE TABLE IF NOT EXISTS coupons (");
     expect(sent).toContain("CREATE TABLE IF NOT EXISTS coupon_redemptions (");
     expect(sent).toContain("CREATE OR REPLACE FUNCTION reserve_coupon(");
-    expect(sent.match(/\$\$/g)).toHaveLength(2);
+    expect(sent).toContain("CREATE OR REPLACE FUNCTION release_coupon_use(");
+    // Two functions, each with its two marks.
+    expect(sent.match(/\$\$/g)).toHaveLength(4);
+    expect(bodies).toHaveLength(2);
   });
 
   test("the rollback is the last block, in the order each object points at the next", () => {
     const tail = raw.slice(raw.lastIndexOf("\nCOMMIT;\n"));
     const commands = [
+      "DROP FUNCTION IF EXISTS release_coupon_use(uuid);",
       "DROP FUNCTION IF EXISTS reserve_coupon(uuid, uuid, text, integer, integer, integer);",
       "DROP INDEX IF EXISTS bookings_coupon_id_idx;",
       "ALTER TABLE bookings DROP COLUMN IF EXISTS coupon_id;",
@@ -154,6 +166,18 @@ describe("the coupons migration: closed to the browser's roles", () => {
       flat,
     );
     expect(revoked![1].split(",").map((type) => type.trim())).toEqual(types);
+  });
+
+  test("release_coupon_use loses EXECUTE for PUBLIC, anon and authenticated, by its exact signature, and the created one is the revoked one", () => {
+    expect(flat).toContain(
+      "REVOKE EXECUTE ON FUNCTION release_coupon_use(uuid) FROM PUBLIC, anon, authenticated;",
+    );
+    const created =
+      /CREATE OR REPLACE FUNCTION release_coupon_use\(([^)]*)\)/.exec(flat);
+    expect(created).not.toBeNull();
+    expect(created![1].trim()).toBe("p_booking_id uuid");
+    // One REVOKE per function: nothing is left open by a signature that moved.
+    expect(flat.match(/REVOKE EXECUTE ON FUNCTION/g)).toHaveLength(2);
   });
 
   test("nothing is granted: the owner keeps its own EXECUTE, which is the service key's", () => {
@@ -270,7 +294,12 @@ describe("the coupons migration: the tables", () => {
       "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS coupon_id uuid REFERENCES coupons(id) ON DELETE RESTRICT;",
     );
     expect(flat).not.toMatch(/\b(DROP|TRUNCATE)\b/i);
-    expect(flat).not.toMatch(/\b(DELETE FROM|UPDATE\s+\w+\s+SET)\b/i);
+    expect(flat).not.toMatch(/\bUPDATE\s+\w+\s+SET\b/i);
+    // The only delete is the one of `release_coupon_use`: a booking's own use.
+    expect(flat.match(/\bDELETE FROM\b/gi)).toHaveLength(1);
+    expect(releaseBody).toContain(
+      "DELETE FROM coupon_redemptions WHERE booking_id = p_booking_id;",
+    );
   });
 });
 
@@ -393,6 +422,54 @@ describe("the coupons migration: reserve_coupon", () => {
       "coupon_redemptions",
       "coupons",
     ]);
+  });
+});
+
+describe("the coupons migration: release_coupon_use", () => {
+  test("it locks the booking only while it carries no coupon, FOR NO KEY UPDATE, and deletes only if it got the lock", () => {
+    // The statement that decides and the lock are ONE: the WHERE is read
+    // again once the lock is got, so a coupon applied in the meantime stops
+    // the delete. A lock first and a separate test of `coupon_id` after it
+    // would test the old snapshot.
+    expect(releaseBody).toContain(
+      "PERFORM 1 FROM bookings WHERE id = p_booking_id AND coupon_id IS NULL FOR NO KEY UPDATE;",
+    );
+    expect(releaseBody).toContain("IF FOUND THEN");
+    expect(releaseBody.match(/FOR NO KEY UPDATE/g)).toHaveLength(1);
+    expect(releaseBody).not.toMatch(/\bFOR UPDATE\b/);
+    expect(releaseBody).not.toMatch(/\bFOR (SHARE|KEY SHARE)\b/);
+    expect(releaseBody.indexOf("IF FOUND")).toBeGreaterThan(
+      releaseBody.indexOf("FOR NO KEY UPDATE"),
+    );
+    expect(releaseBody.indexOf("DELETE FROM")).toBeGreaterThan(
+      releaseBody.indexOf("IF FOUND"),
+    );
+  });
+
+  test("it deletes one booking's row and nothing else, and takes no other lock (so it cannot deadlock with the reservation)", () => {
+    expect(releaseBody.match(/DELETE FROM/g)).toHaveLength(1);
+    expect(releaseBody).toContain(
+      "DELETE FROM coupon_redemptions WHERE booking_id = p_booking_id;",
+    );
+    // The coupon is never touched: the reservation locks it first and the
+    // booking second, and this takes the booking alone.
+    expect(releaseBody).not.toMatch(/\bcoupons\b/);
+    expect(releaseBody).not.toMatch(/\bINSERT\b|\bUPDATE\s+\w+\s+SET\b/);
+    const touched = new Set(
+      [...releaseBody.matchAll(/\b(?:FROM|JOIN|INTO)\s+([a-z_]+)/g)].map(
+        (match) => match[1],
+      ),
+    );
+    expect([...touched].sort()).toEqual(["bookings", "coupon_redemptions"]);
+  });
+
+  test("it returns nothing, is not a definer, is volatile by default, and fixes its search path", () => {
+    expect(flat).toMatch(
+      /CREATE OR REPLACE FUNCTION release_coupon_use\(p_booking_id uuid\) RETURNS void LANGUAGE plpgsql SET search_path = public, pg_catalog AS \$\$/,
+    );
+    expect(releaseBody).not.toMatch(/\bRAISE\b/);
+    // A booking that is not there is a no-op, never an answer to forget.
+    expect(releaseBody).not.toMatch(/\bRETURN\b/);
   });
 });
 
