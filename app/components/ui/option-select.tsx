@@ -9,6 +9,12 @@ import {
   type ReactNode,
 } from "react";
 import { IconChevronDown, IconCheckmark } from "@/components/ui/icons";
+import {
+  LIST_CLASS,
+  placeList,
+  type Placement,
+  type Side,
+} from "@/components/ui/list-placement";
 
 /**
  * Dropdown for choices that need a label *and* an explanation.
@@ -94,6 +100,14 @@ type Props<T extends string> = {
   commitOnArrows?: boolean;
   /** Starts with the list open. For a test of the list; nothing else needs it. */
   defaultOpen?: boolean;
+  /**
+   * Where the list opens: `"bottom"` (the default, below the button, as it
+   * always was), `"top"` (above it, for a select at the end of a long form,
+   * where a list opening downward would run past the page) or `"auto"` (below
+   * unless it does not fit there and fits better above, decided when it
+   * opens; see `list-placement.ts`).
+   */
+  placement?: Placement;
 };
 
 export function OptionSelect<T extends string>({
@@ -109,8 +123,13 @@ export function OptionSelect<T extends string>({
   searchableFrom = 8,
   commitOnArrows = true,
   defaultOpen = false,
+  placement = "bottom",
 }: Props<T>) {
   const [open, setOpen] = useState(defaultOpen);
+  // Where an "auto" list opens, decided in the handler that opens it.
+  const [auto, setAuto] = useState<{ side: Side; maxHeight?: number }>({
+    side: "bottom",
+  });
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -124,6 +143,17 @@ export function OptionSelect<T extends string>({
   const searchable = options.length >= searchableFrom;
   // Some options have a picture: the others keep an empty slot so names line up.
   const anyIcon = options.some((o) => o.icon);
+
+  const side: Side =
+    placement === "top" ? "top" : placement === "auto" ? auto.side : "bottom";
+
+  /** Opens the list; an "auto" one first measures the room around the button. */
+  function openList() {
+    if (placement === "auto") {
+      setAuto(placeList(options, searchable, triggerRef.current));
+    }
+    setOpen(true);
+  }
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -221,13 +251,13 @@ export function OptionSelect<T extends string>({
         aria-describedby={ariaDescribedBy}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : openList())}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
           e.preventDefault();
           if (!open) {
             focusOnOpen.current = !commitOnArrows;
-            setOpen(true);
+            openList();
             return;
           }
           const offset = e.key === "ArrowDown" ? 1 : -1;
@@ -280,7 +310,14 @@ export function OptionSelect<T extends string>({
             e.preventDefault();
             moveFocus(e.key === "ArrowDown" ? 1 : -1);
           }}
-          className="border-sand-200 absolute top-full right-0 left-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border bg-white shadow-lg"
+          className={LIST_CLASS[side]}
+          // An "auto" list that did not fit anywhere is shortened to the room
+          // it has and scrolls inside itself.
+          style={
+            placement === "auto" && auto.maxHeight
+              ? { maxHeight: auto.maxHeight }
+              : undefined
+          }
         >
           {searchable && (
             <li className="border-sand-100 sticky top-0 border-b bg-white p-2">

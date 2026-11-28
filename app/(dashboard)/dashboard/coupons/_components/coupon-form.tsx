@@ -455,6 +455,7 @@ export function CouponForm({
                   }
                   disabled={submitting}
                   commitOnArrows={false}
+                  placement="auto"
                 />
               </div>
               <Field

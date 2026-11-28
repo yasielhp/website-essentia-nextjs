@@ -559,3 +559,47 @@ describe("no radio and no box is left anywhere in the coupon screens", () => {
     }
   });
 });
+
+describe("where each select of the form opens its list", () => {
+  const read = (file: string) =>
+    readFileSync(join(import.meta.dir, file), "utf8");
+  const count = (source: string, needle: string) =>
+    source.split(needle).length - 1;
+
+  test("the three of 'who can use it', the last section of the form, open above", () => {
+    const who = read("who-picker.tsx");
+    expect(count(who, 'placement="top"')).toBe(3);
+    // the main choice, the conditions and the segment
+    expect(count(who, "<OptionSelect")).toBe(2);
+    expect(count(who, "<MultiOptionSelect")).toBe(1);
+    expect(count(who, 'placement="auto"')).toBe(0);
+  });
+
+  test("every other select of the form (discount type, applies to, services, treatments) opens where there is room", () => {
+    const scope = read("scope-picker.tsx");
+    expect(count(scope, 'placement="auto"')).toBe(3);
+    expect(
+      count(scope, "<OptionSelect") + count(scope, "<MultiOptionSelect"),
+    ).toBe(3);
+    expect(count(read("coupon-form.tsx"), 'placement="auto"')).toBe(1);
+    expect(count(read("coupon-form.tsx"), "<OptionSelect")).toBe(1);
+    expect(count(scope, 'placement="top"')).toBe(0);
+  });
+
+  test("no select of the form is left on the default placement", () => {
+    let selects = 0;
+    let placed = 0;
+    for (const file of [
+      "who-picker.tsx",
+      "scope-picker.tsx",
+      "coupon-form.tsx",
+    ]) {
+      const source = read(file);
+      selects +=
+        count(source, "<OptionSelect") + count(source, "<MultiOptionSelect");
+      placed += count(source, "placement=");
+    }
+    expect(selects).toBe(7);
+    expect(placed).toBe(7);
+  });
+});

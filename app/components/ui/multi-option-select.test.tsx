@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MultiOptionSelect } from "./multi-option-select";
 import type { SelectOption } from "./option-select";
@@ -94,5 +96,65 @@ describe("the words of the filter box can be given", () => {
     expect(
       render(many, { defaultOpen: true, searchableFrom: 20 }),
     ).not.toContain('type="search"');
+  });
+});
+
+describe("where the list opens", () => {
+  test("by default below the button, exactly as it always was: no other class, no style", () => {
+    const html = render(plain, { defaultOpen: true });
+    expect(html).toContain(
+      'class="border-sand-200 absolute top-full right-0 left-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border bg-white shadow-lg"',
+    );
+    expect(html).not.toContain("bottom-full");
+    expect(html).not.toContain("style=");
+    expect(render(plain, { defaultOpen: true, placement: "bottom" })).toBe(
+      html,
+    );
+  });
+
+  test("'top' opens it above the button, the same list on the other side", () => {
+    const html = render(plain, { defaultOpen: true, placement: "top" });
+    expect(html).toContain("absolute right-0 bottom-full left-0 z-30 mb-2");
+    expect(html).not.toContain("top-full");
+    expect(html).not.toContain("mt-2");
+    expect(html).toContain('aria-multiselectable="true"');
+    expect(html.match(/role="option"/g)).toHaveLength(2);
+  });
+
+  test("the filter box and the options keep their place in a list that is above", () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      value: `v${i}`,
+      label: `V${i}`,
+    }));
+    const html = render(many, { defaultOpen: true, placement: "top" });
+    expect(html.indexOf('type="search"')).toBeLessThan(
+      html.indexOf('role="option"'),
+    );
+    expect(html).toContain("bottom-full");
+  });
+
+  test("'auto' draws below until it is opened and measured, with no style", () => {
+    const html = render(plain, { defaultOpen: true, placement: "auto" });
+    expect(html).toContain("top-full");
+    expect(html).not.toContain("bottom-full");
+    expect(html).not.toContain("style=");
+  });
+
+  test("a closed select draws the same whatever the placement", () => {
+    const closed = render(plain);
+    expect(render(plain, { placement: "top" })).toBe(closed);
+    expect(render(plain, { placement: "auto" })).toBe(closed);
+  });
+
+  test("the side is decided where the list is opened, in the click, not in an effect", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "multi-option-select.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("function openList()");
+    expect(source).toContain("onClick={() => (open ? close() : openList())}");
+    expect(source).toContain(
+      "setAuto(placeList(options, searchable, triggerRef.current))",
+    );
   });
 });

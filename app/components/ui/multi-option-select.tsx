@@ -2,6 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconChevronDown, IconCheckmark } from "@/components/ui/icons";
+import {
+  LIST_CLASS,
+  placeList,
+  type Placement,
+  type Side,
+} from "@/components/ui/list-placement";
 import type { SelectOption } from "@/components/ui/option-select";
 
 /** The small tag after an option's name, the same as `OptionSelect`'s. */
@@ -28,6 +34,13 @@ type Props<T extends string> = {
   emptyText?: string;
   /** Starts with the list open. For a test of the list; nothing else needs it. */
   defaultOpen?: boolean;
+  /**
+   * Where the list opens: `"bottom"` (the default, below the button, as it
+   * always was), `"top"` (above it) or `"auto"` (below unless it does not fit
+   * there and fits better above, decided when it opens). The same as
+   * `OptionSelect`'s.
+   */
+  placement?: Placement;
 };
 
 /**
@@ -55,14 +68,29 @@ export function MultiOptionSelect<T extends string>({
   searchPlaceholder = "Search…",
   emptyText = "No matches.",
   defaultOpen = false,
+  placement = "bottom",
 }: Props<T>) {
   const [open, setOpen] = useState(defaultOpen);
+  const [auto, setAuto] = useState<{ side: Side; maxHeight?: number }>({
+    side: "bottom",
+  });
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const generatedId = useId();
   const listboxId = `${id ?? generatedId}-listbox`;
 
   const searchable = options.length >= searchableFrom;
+  const side: Side =
+    placement === "top" ? "top" : placement === "auto" ? auto.side : "bottom";
+
+  /** Opens the list; an "auto" one first measures the room around the button. */
+  function openList() {
+    if (placement === "auto") {
+      setAuto(placeList(options, searchable, triggerRef.current));
+    }
+    setOpen(true);
+  }
 
   // One pass to build, constant-time to ask. The list below asks once per
   // option on every render, and the array scan made that quadratic.
@@ -118,6 +146,7 @@ export function MultiOptionSelect<T extends string>({
     <div ref={containerRef} className="relative">
       <button
         id={id}
+        ref={triggerRef}
         type="button"
         role="combobox"
         aria-expanded={open}
@@ -125,7 +154,7 @@ export function MultiOptionSelect<T extends string>({
         aria-haspopup="listbox"
         aria-label={ariaLabel}
         disabled={disabled}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : openList())}
         className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60"
       >
         <span
@@ -153,7 +182,12 @@ export function MultiOptionSelect<T extends string>({
           id={listboxId}
           role="listbox"
           aria-multiselectable
-          className="border-sand-200 absolute top-full right-0 left-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border bg-white shadow-lg"
+          className={LIST_CLASS[side]}
+          style={
+            placement === "auto" && auto.maxHeight
+              ? { maxHeight: auto.maxHeight }
+              : undefined
+          }
         >
           {searchable && (
             <li className="border-sand-100 sticky top-0 border-b bg-white p-2">

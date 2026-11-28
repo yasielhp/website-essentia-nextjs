@@ -112,6 +112,8 @@ export function ScopePicker({
           // The choice shows or hides what is below it: arrows move through the
           // list, and a choice is made by activating an option.
           commitOnArrows={false}
+          // Below unless there is no room there, and then above.
+          placement="auto"
           ariaDescribedBy={error ? "coupon-scope-error" : undefined}
           invalid={Boolean(error)}
         />
@@ -150,6 +152,7 @@ export function ScopePicker({
               value={values.services}
               options={serviceOptions(load.services, words)}
               placeholder={t("servicesPlaceholder")}
+              placement="auto"
               disabled={disabled}
               onChange={(next) => {
                 // One change per click: the form toggles that one service.
@@ -172,6 +175,7 @@ export function ScopePicker({
               value={values.tiers}
               options={tierOptions(load.services, serviceIds, words)}
               placeholder={t("tiersPlaceholder")}
+              placement="auto"
               disabled={disabled}
               onChange={(next) => {
                 for (const id of changedIds(values.tiers, next)) {
