@@ -63,7 +63,7 @@ export type RefundContext = {
 };
 
 const SELECT =
-  "id, status, payment_status, payment_mode, amount_paid_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_title, date, time, service_tiers(label)";
+  "id, status, payment_status, payment_mode, amount_paid_eur, price_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_title, date, time, service_tiers(label)";
 
 /**
  * The booking and its payment history; null only when the booking itself
@@ -397,24 +397,29 @@ export async function recordDuplicatePayment(input: {
 }
 
 /**
- * A first payment for MORE than the booking costs when it arrived: the client
- * paid a bank page opened at an older, higher price (a coupon or a discount
- * lowered it since: the checkout rewrites `price_eur` at every opening), or
- * the price moved between the webhook's read and its write. The booking STAYS
- * paid and confirmed, the session is hers; only the excess is owed back, so
- * nothing here touches the booking's amount or state (the ledger keeps
- * counting the whole payment as income until an administrator marks the
- * excess returned, which lowers `amount_paid_eur` to the price).
+ * What an overpayment writes to the history: the words (`payment/overpaid`:
+ * "Pago de 70,00 € sobre un precio de 63,00 €: sobran 7,00 €") and the debt
+ * for the excess alone, a `refund_owed` with reason `overpaid` (NOT
+ * `duplicate`: it belongs to the booking's own order).
  *
- * Writes the words (`payment/overpaid`: "Pago de 70,00 € sobre un precio de
- * 63,00 €: sobran 7,00 €"), a `refund_owed` for the excess alone (reason
- * `overpaid`, NOT `duplicate`: it belongs to the booking's own order), and the
- * office's email naming the amount, the order and what to return. One
- * `refund_owed` per Redsys order, ever: a second call for the same order (a
- * replay, a retried half-finished write) finds it in the history and does
- * nothing. Never throws.
+ * Returned, not written: `handleBookingPaid` records them in ONE batch with
+ * the `payment/paid` entry (`recordBookingEvents`, a single insert), so there
+ * is never a booking whose payment is on record and whose excess is not. Were
+ * they separate writes, a failure between them would leave exactly that, and
+ * nothing repairs it: Redsys is always answered 200, so it never repeats the
+ * notification, and `judgeArrival` would call a repeat a `retry` and write
+ * nothing. What the batch itself leaves when the insert fails is all or
+ * nothing: no `payment/paid` entry either, so the booking page shows the
+ * booking as paid under an order with no Redsys payment on record (the
+ * "figura pagada" doubt card, `suspectedOnline`), never as a clean booking
+ * that kept an excess. To repair it by hand: compare `amount_paid_eur` with
+ * `price_eur` on the booking, return the difference in the Redsys portal
+ * under that order and lower `amount_paid_eur` to the price on the edit
+ * screen.
+ *
+ * The caller asks `hasOverpaidDebt` first: one debt per Redsys order, ever.
  */
-export async function recordOverpaidPayment(input: {
+export function overpaidEvents(input: {
   bookingId: string;
   orderId: string | null;
   /** What the booking holds after this payment. */
@@ -423,25 +428,13 @@ export async function recordOverpaidPayment(input: {
   priceEur: number;
   /** `paidEur` less `priceEur`, in whole cents (`amountOverpaid`). */
   overpaidEur: number;
-}): Promise<void> {
+}): BookingEventInput[] {
   const { bookingId, orderId, paidEur, priceEur, overpaidEur } = input;
   const paid = formatPrice(paidEur, "es");
   const price = formatPrice(priceEur, "es");
   const excess = formatPrice(overpaidEur, "es");
-  try {
-    const ctx = await readRefundContext(bookingId);
-    if (
-      orderId &&
-      ctx?.entries.some(
-        (e) =>
-          e.event === REFUND_OWED &&
-          e.payload?.reason === OVERPAID_REASON &&
-          e.provider_id === orderId,
-      )
-    ) {
-      return;
-    }
-    await recordBookingEvent({
+  return [
+    {
       bookingId,
       channel: "payment",
       event: "overpaid",
@@ -452,8 +445,8 @@ export async function recordOverpaidPayment(input: {
         " · la reserva sigue pagada y confirmada; solo se debe devolver lo que sobra",
       providerId: orderId,
       payload: { orderId, paidEur, priceEur, overpaidEur },
-    });
-    await recordBookingEvent({
+    },
+    {
       bookingId,
       channel: "payment",
       event: REFUND_OWED,
@@ -470,7 +463,25 @@ export async function recordOverpaidPayment(input: {
         paidEur,
         priceEur,
       },
-    });
+    },
+  ];
+}
+
+/**
+ * The office's email for an overpayment: the excess to return, the order to
+ * return it under, what was charged and the price, and that the booking stays.
+ * Awaited by the webhook after its entries are written. Never throws.
+ */
+export async function tellOfficeOfOverpayment(input: {
+  bookingId: string;
+  orderId: string | null;
+  paidEur: number;
+  priceEur: number;
+  overpaidEur: number;
+}): Promise<void> {
+  const { bookingId, orderId, paidEur, priceEur, overpaidEur } = input;
+  try {
+    const ctx = await readRefundContext(bookingId);
     if (!ctx) {
       console.error("[refunds] overpaid payment, booking unreadable:", {
         bookingId,
@@ -479,16 +490,22 @@ export async function recordOverpaidPayment(input: {
       return;
     }
     await tellTheOffice(ctx, {
-      amount: excess,
+      amount: formatPrice(overpaidEur, "es"),
       orderId,
       source: "overpaid",
       late: false,
-      overpaid: { paid, price },
+      overpaid: {
+        paid: formatPrice(paidEur, "es"),
+        price: formatPrice(priceEur, "es"),
+      },
       actorRole: "system",
       actorId: null,
     });
   } catch (err) {
-    console.error("[refunds] could not record the overpaid payment:", err);
+    console.error(
+      "[refunds] could not tell the office of the overpayment:",
+      err,
+    );
   }
 }
 

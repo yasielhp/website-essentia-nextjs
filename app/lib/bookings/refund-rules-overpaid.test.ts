@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { heldEur } from "@/lib/payments/ledger";
 import {
+  excessPatch,
+  hasOverpaidDebt,
   markNowEur,
   onlinePayment,
   overpaidOwed,
@@ -47,10 +49,10 @@ const entry = (
 const redsysPaid = (amountEur: number, order = O1) =>
   entry("paid", amountEur, { provider_id: order });
 /** What `recordOverpaidPayment` writes as the debt. */
-const excessOwed = (amountEur: number, order = O1) =>
+const excessOwed = (amountEur: number, order = O1, priceEur = 63) =>
   entry("refund_owed", amountEur, {
     provider_id: order,
-    payload: { amountEur, orderId: order, reason: "overpaid" },
+    payload: { amountEur, orderId: order, reason: "overpaid", priceEur },
   });
 /** What `markBookingRefunded` writes when the excess is returned. */
 const excessReturned = (amountEur: number, order = O1) =>
@@ -244,5 +246,92 @@ describe("a deposit-era booking is never an excess", () => {
     expect(refundOpen(deposit, entries)).toBe(false);
     expect(owedState(deposit, entries)).toEqual({ kind: "none" });
     expect(refundView(deposit, entries, true).canMark).toBe(false);
+  });
+});
+
+describe("excessPatch: returning an excess on a booking that stays paid", () => {
+  const owed = [redsysPaid(70), excessOwed(7)];
+
+  it("lowers the amount to the price and nothing else", () => {
+    const patch = excessPatch(confirmed70, owed, 7);
+    expect(patch).toEqual({ amount_paid_eur: 63 });
+    expect(patch).not.toHaveProperty("payment_status");
+  });
+
+  it("a part lowers it by that part", () => {
+    expect(excessPatch(confirmed70, owed, 3)).toEqual({ amount_paid_eur: 67 });
+  });
+
+  it("never below the price, however much is marked", () => {
+    expect(excessPatch(confirmed70, owed, 20)).toEqual({ amount_paid_eur: 63 });
+    // Staff already took it to 65: only the 2 that is still above the price.
+    expect(
+      excessPatch({ ...confirmed70, amount_paid_eur: "65.00" }, owed, 7),
+    ).toEqual({ amount_paid_eur: 63 });
+  });
+
+  it("leaves an amount staff already fixed by hand exactly where it is", () => {
+    expect(
+      excessPatch({ ...confirmed70, amount_paid_eur: "63.00" }, owed, 7),
+    ).toEqual({ amount_paid_eur: 63 });
+  });
+
+  it("never raises an amount that is under the price, nor turns it into a refund", () => {
+    const patch = excessPatch(
+      { ...confirmed70, amount_paid_eur: "5.00" },
+      owed,
+      5,
+    );
+    expect(patch).toEqual({ amount_paid_eur: 5 });
+    expect(patch).not.toHaveProperty("payment_status");
+  });
+
+  it("measures against the price the excess was judged at, else the booking's own", () => {
+    // The entry says 63: the booking's own price (now 80) does not matter.
+    expect(excessPatch({ ...confirmed70, price_eur: 80 }, owed, 7)).toEqual({
+      amount_paid_eur: 63,
+    });
+    // An entry without a price: the booking's.
+    const bare = [
+      redsysPaid(70),
+      entry("refund_owed", 7, {
+        provider_id: O1,
+        payload: { amountEur: 7, reason: "overpaid" },
+      }),
+    ];
+    expect(
+      excessPatch({ ...confirmed70, price_eur: "63.00" }, bare, 7),
+    ).toEqual({ amount_paid_eur: 63 });
+    // Neither: nothing can be said to be above a price nobody knows.
+    expect(excessPatch(confirmed70, bare, 7)).toEqual({ amount_paid_eur: 70 });
+  });
+
+  it("works in cents", () => {
+    const owed1 = [redsysPaid(64.1), excessOwed(1.1)];
+    expect(
+      excessPatch({ ...confirmed70, amount_paid_eur: "64.10" }, owed1, 1.1),
+    ).toEqual({ amount_paid_eur: 63 });
+  });
+});
+
+describe("hasOverpaidDebt: one debt per Redsys order", () => {
+  it("is true for the order that owes, false for another or for none", () => {
+    const entries = [redsysPaid(70), excessOwed(7, O1)];
+    expect(hasOverpaidDebt(entries, O1)).toBe(true);
+    expect(hasOverpaidDebt(entries, O3)).toBe(false);
+    expect(hasOverpaidDebt([redsysPaid(70)], O1)).toBe(false);
+  });
+
+  it("ignores a debt that is not an excess, and a doubt", () => {
+    const cancel = entry("refund_owed", 70, {
+      provider_id: O1,
+      payload: { amountEur: 70, reason: "in_advance" },
+    });
+    const doubt = entry("refund_owed", 7, {
+      provider_id: O1,
+      status: "failed",
+      payload: { amountEur: 7, reason: "overpaid" },
+    });
+    expect(hasOverpaidDebt([cancel, doubt], O1)).toBe(false);
   });
 });

@@ -10,6 +10,8 @@ import {
   OVERPAID_REASON,
   REFUNDED,
   duplicateRefunds,
+  excessPatch,
+  lifecycleOpen,
   markNowEur,
   onlinePayment,
   overpaidOwed,
@@ -163,20 +165,30 @@ export async function markBookingRefunded(
     return { error: "exceeds" };
   }
 
-  // What the page showed as owed is the EXCESS of an overpayment (the booking
-  // stays paid): this return is that excess, and is written as such so it
-  // settles it and nothing else. More than the excess (a cancelled booking
-  // whose whole payment goes back) is the ordinary return.
+  // A booking that is neither cancelled nor a draft whose hour was taken stays
+  // paid and confirmed: what is returned is the EXCESS of an overpayment, and
+  // it is written as such. Its books are lowered by at most what they hold
+  // above the price and `payment_status` is never touched (`excessPatch`:
+  // `refundPatch` would turn the booking `refunded` when the amount reached
+  // what it holds, and lower it below its price when staff had already fixed
+  // the amount by hand). A cancelled booking whose payment goes back is the
+  // ordinary return; when what it returns is only what the page showed as the
+  // excess it is still tagged as that, so it settles the excess and nothing
+  // else.
+  const excessOnly = !lifecycleOpen(booking, entries);
   const state = refundState(booking, entries, online);
   const excess =
-    state.kind === "owed" &&
-    state.overpaid === true &&
-    Math.round(amountEur * 100) <= Math.round(state.amountEur * 100);
+    excessOnly ||
+    (state.kind === "owed" &&
+      state.overpaid === true &&
+      Math.round(amountEur * 100) <= Math.round(state.amountEur * 100));
   const excessOrder = excess
     ? (overpaidOwed(entries).orderId ?? orderId)
     : orderId;
 
-  const patch = refundPatch(booking, amountEur, refundedEur(entries));
+  const patch = excessOnly
+    ? excessPatch(booking, entries, amountEur)
+    : refundPatch(booking, amountEur, refundedEur(entries));
   const whole = "payment_status" in patch;
   const { data, error } = await getAdminClient()
     .database.from("bookings")

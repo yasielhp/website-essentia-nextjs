@@ -45,6 +45,12 @@ export type RefundBooking = {
   /** The Redsys order number, under its historical name. */
   stripe_session_id: string | null;
   balance_settled_method: string | null;
+  /**
+   * The booking's price now. Read only by the return of an excess (the floor
+   * its amount is never lowered below, when no entry carries the price the
+   * excess was judged against).
+   */
+  price_eur?: number | string | null;
 };
 
 /** One `channel = 'payment'` entry of the booking's history, oldest first. */
@@ -325,6 +331,68 @@ export function overpaidOwed(entries: PaymentEntry[]): {
 }
 
 /**
+ * Whether the excess of this Redsys order was already recorded as owed: the
+ * webhook writes one debt per order, ever, and asks before it adds another.
+ */
+export function hasOverpaidDebt(
+  entries: PaymentEntry[],
+  orderId: string,
+): boolean {
+  return entries.some(
+    (e) =>
+      e.event === REFUND_OWED &&
+      own(e) &&
+      isOverpaid(e) &&
+      e.provider_id === orderId,
+  );
+}
+
+/**
+ * The price an excess is measured against, in cents: the one the webhook
+ * recorded with the latest excess (what the money was compared with), else
+ * the booking's own. Null when neither is known: nothing can be said to be
+ * above a price nobody knows.
+ */
+function excessPriceCents(
+  booking: Pick<RefundBooking, "price_eur">,
+  entries: PaymentEntry[],
+): number | null {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]!;
+    if (e.event !== REFUND_OWED || !own(e) || !isOverpaid(e)) continue;
+    const price = Number(e.payload?.priceEur);
+    if (Number.isFinite(price) && price > 0) return toCents(price);
+  }
+  const current = Number(booking.price_eur);
+  return booking.price_eur != null && Number.isFinite(current) && current > 0
+    ? toCents(current)
+    : null;
+}
+
+/**
+ * The write that records `amountEur` of an EXCESS as returned on a booking
+ * that stays paid. NOT `refundPatch`: that one turns a booking `refunded` when
+ * the amount reaches what it holds, which is right for a cancelled booking
+ * whose payment goes back and wrong for one whose client keeps her session.
+ * Here the books are lowered by at most what they hold ABOVE the price: never
+ * below the price, never raised, and `payment_status` is never touched. When
+ * staff already fixed the amount by hand (or lowered it under the price) the
+ * amount stays as it is; the return is still written to the history, so the
+ * pending refund clears.
+ */
+export function excessPatch(
+  booking: Pick<RefundBooking, "amount_paid_eur" | "price_eur">,
+  entries: PaymentEntry[],
+  amountEur: number,
+): { amount_paid_eur: number } {
+  const paid = toCents(Number(booking.amount_paid_eur ?? 0));
+  const price = excessPriceCents(booking, entries);
+  if (price === null) return { amount_paid_eur: paid / 100 };
+  const lower = Math.min(toCents(amountEur), Math.max(paid - price, 0));
+  return { amount_paid_eur: (paid - lower) / 100 };
+}
+
+/**
  * Whether the booking's money may be owed back by the cancellation lifecycle,
  * and marked as returned: a cancelled booking, or a draft whose payment
  * arrived for an hour another booking held (its last word is a `refund_owed`
@@ -333,7 +401,7 @@ export function overpaidOwed(entries: PaymentEntry[]): {
  * money from its page. The excess of an overpayment is not a word of this
  * lifecycle (`overpaidOwed`), so its entries are skipped here.
  */
-function lifecycleOpen(
+export function lifecycleOpen(
   booking: Pick<RefundBooking, "status">,
   entries: PaymentEntry[],
 ): boolean {
@@ -479,11 +547,17 @@ export function markableEur(
 /**
  * What "Marcar como reembolsado" may record right now. On a cancelled booking,
  * or a draft whose hour was taken, whatever is refundable (`markableEur`): the
- * whole payment is what is going back. On any other booking only the EXCESS of
- * an overpayment is owed: the price is hers to keep, so the amount is capped at
- * the excess still outstanding (and at what the booking holds), and 0 once it
+ * whole payment is what is going back. On any other booking the only thing
+ * owed is the EXCESS of an overpayment, so the amount is capped at the excess
+ * still outstanding (the pool) and at what the booking holds, and is 0 once it
  * is marked returned, however much `markableEur` says the booking could return
  * if it were cancelled.
+ *
+ * It is NOT capped at what the books hold above the price: the money really
+ * left the Redsys account, and staff may have fixed `amount_paid_eur` by hand
+ * since, so refusing the mark would leave the refund pending for ever. What
+ * protects the books is the write (`excessPatch`): it lowers the amount by at
+ * most what is held above the price and never touches `payment_status`.
  */
 export function markNowEur(
   booking: RefundBooking,

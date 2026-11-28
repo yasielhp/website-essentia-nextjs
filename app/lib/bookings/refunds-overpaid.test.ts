@@ -9,14 +9,19 @@ import {
   test,
 } from "bun:test";
 import { formatPrice } from "@/utils/format";
-import { overpaidOwed, refundState, onlinePayment } from "./refund-rules";
+import {
+  hasOverpaidDebt,
+  overpaidOwed,
+  refundState,
+  onlinePayment,
+} from "./refund-rules";
 import type { PaymentEntry, RefundBooking } from "./refund-rules";
 
 /**
- * The real `recordOverpaidPayment` and `withdrawRefundOnReactivation`, with
- * the database, the mailer and the history replaced: what an excess writes,
- * that the same order is never owed twice, and that bringing a cancelled
- * booking back leaves the excess owed.
+ * The real `overpaidEvents`, `tellOfficeOfOverpayment` and
+ * `withdrawRefundOnReactivation`, with the database, the mailer and the
+ * history replaced: what an excess writes, who is told, and that bringing a
+ * cancelled booking back leaves the excess owed.
  */
 
 const O1 = "790098209516";
@@ -60,7 +65,8 @@ const real = {
   send: { ...(await import("@/emails/send")) },
   record: { ...(await import("@/lib/booking-events/record")) },
 };
-let recordOverpaidPayment: typeof import("./refunds").recordOverpaidPayment;
+let overpaidEvents: typeof import("./refunds").overpaidEvents;
+let tellOfficeOfOverpayment: typeof import("./refunds").tellOfficeOfOverpayment;
 let withdrawRefundOnReactivation: typeof import("./refunds").withdrawRefundOnReactivation;
 
 beforeAll(async () => {
@@ -92,7 +98,7 @@ beforeAll(async () => {
       });
     },
   }));
-  ({ recordOverpaidPayment, withdrawRefundOnReactivation } =
+  ({ overpaidEvents, tellOfficeOfOverpayment, withdrawRefundOnReactivation } =
     await import("./refunds"));
 });
 
@@ -132,78 +138,99 @@ beforeEach(() => {
   recorded = [];
 });
 
-const record = (orderId: string | null = O1, overpaidEur = 7) =>
-  recordOverpaidPayment({
-    bookingId: "b-1",
-    orderId,
-    paidEur: 70,
-    priceEur: 70 - overpaidEur,
-    overpaidEur,
-  });
-const debts = () =>
-  recorded.filter(
-    (e) => e.event === "refund_owed" && e.payload?.reason === "overpaid",
-  );
+const input = (orderId: string | null = O1, overpaidEur = 7) => ({
+  bookingId: "b-1",
+  orderId,
+  paidEur: 70,
+  priceEur: 70 - overpaidEur,
+  overpaidEur,
+});
 
-describe("recordOverpaidPayment", () => {
-  test("writes the words, the debt for the excess alone, and tells the office", async () => {
-    await record();
+describe("overpaidEvents", () => {
+  test("the words, then the debt for the excess alone: nothing is written here", () => {
+    const [words, debt, ...rest] = overpaidEvents(input());
+    expect(rest).toEqual([]);
+    expect(recorded).toEqual([]);
 
-    expect(recorded.map((e) => e.event)).toEqual([
-      "overpaid",
-      "refund_owed",
-      "refund_owed", // the office's email, recorded in the history
-    ]);
-    expect(recorded[0]!.summary).toBe(
+    expect(words).toMatchObject({
+      bookingId: "b-1",
+      channel: "payment",
+      event: "overpaid",
+      actorRole: "system",
+      providerId: O1,
+      payload: { orderId: O1, paidEur: 70, priceEur: 63, overpaidEur: 7 },
+    });
+    expect(words!.summary).toBe(
       `Pago de ${formatPrice(70, "es")} sobre un precio de ${formatPrice(63, "es")}: sobran ${formatPrice(7, "es")} · pedido ${O1} · la reserva sigue pagada y confirmada; solo se debe devolver lo que sobra`,
     );
-    expect(debts()).toHaveLength(1);
-    expect(debts()[0]).toMatchObject({
+    expect(debt).toMatchObject({
+      channel: "payment",
+      event: "refund_owed",
+      actorRole: "system",
       providerId: O1,
-      payload: { amountEur: 7, orderId: O1, paidEur: 70, priceEur: 63 },
+      payload: {
+        amountEur: 7,
+        orderId: O1,
+        reason: "overpaid",
+        paidEur: 70,
+        priceEur: 63,
+      },
     });
-    expect(debts()[0]!.payload).not.toHaveProperty("duplicate");
+    expect(debt!.payload).not.toHaveProperty("duplicate");
+    expect(debt!.summary).toBe(
+      `Reembolso pendiente · ${formatPrice(7, "es")} · pedido ${O1} · pagó de más`,
+    );
+  });
+
+  test("what it writes is read back as the excess owed, on its order", () => {
+    const written = overpaidEvents(input()).map((e) => ({
+      event: e.event,
+      actor_role: e.actorRole ?? null,
+      provider_id: e.providerId ?? null,
+      payload: e.payload ?? null,
+      created_at: "2026-11-28T10:00:00Z",
+    })) as PaymentEntry[];
+    expect(overpaidOwed(written)).toEqual({ owedCents: 700, orderId: O1 });
+    expect(hasOverpaidDebt(written, O1)).toBe(true);
+    expect(hasOverpaidDebt(written, O3)).toBe(false);
+  });
+
+  test("an order that is not known is still recorded", () => {
+    const [words, debt] = overpaidEvents(input(null));
+    expect(words!.providerId).toBeNull();
+    expect(debt!.providerId).toBeNull();
+    expect(debt!.summary).not.toContain("pedido");
+  });
+});
+
+describe("tellOfficeOfOverpayment", () => {
+  test("tells the office the excess, the order, what was charged and the price", async () => {
+    await tellOfficeOfOverpayment(input());
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe("office@example.test");
+    expect(sent[0]!.subject).toBe(
+      `Reembolso pendiente (pagó de más) — ${formatPrice(7, "es")} · Ana García`,
+    );
+    expect(sent[0]!.html).toContain(O1);
+    expect(sent[0]!.html).toContain(formatPrice(70, "es"));
+    expect(sent[0]!.html).toContain(formatPrice(63, "es"));
+    // The email is recorded in the history like every other; it is not a debt.
+    expect(recorded.filter((e) => e.payload?.reason === "overpaid")).toEqual(
+      [],
+    );
+    expect(recorded).toHaveLength(1);
   });
 
-  test("one debt per Redsys order, ever: a second call for the same order does nothing", async () => {
-    await record();
-    const written = recorded.length;
-    const mails = sent.length;
-
-    await record();
-    await record();
-
-    expect(recorded).toHaveLength(written);
-    expect(sent).toHaveLength(mails);
-    expect(debts()).toHaveLength(1);
-  });
-
-  test("two different orders each owe their own excess", async () => {
-    await record(O1, 7);
-    await record(O3, 2.5);
-    expect(debts()).toHaveLength(2);
-    expect(overpaidOwed(entries as PaymentEntry[])).toEqual({
-      owedCents: 950,
-      orderId: O3,
-    });
-    expect(sent).toHaveLength(2);
-  });
-
-  test("an order that is not known is still recorded and told", async () => {
-    await record(null);
-    expect(debts()).toHaveLength(1);
-    expect(debts()[0]!.providerId).toBeNull();
+  test("an order that is not known says so", async () => {
+    await tellOfficeOfOverpayment(input(null));
     expect(sent[0]!.html).toContain("sin número");
   });
 
-  test("a booking that cannot be read still has its debt written, and never throws", async () => {
+  test("a booking that cannot be read: nobody is told, and it never throws", async () => {
     bookingRow = null;
     const quiet = spyOn(console, "error").mockImplementation(() => {});
-    await expect(record()).resolves.toBeUndefined();
+    await expect(tellOfficeOfOverpayment(input())).resolves.toBeUndefined();
     quiet.mockRestore();
-    expect(debts()).toHaveLength(1);
     expect(sent).toEqual([]);
   });
 });

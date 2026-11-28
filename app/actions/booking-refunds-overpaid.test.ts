@@ -112,7 +112,13 @@ const excessOwed = {
   event: "refund_owed",
   actor_role: "system",
   provider_id: O1,
-  payload: { amountEur: 7, orderId: O1, reason: "overpaid" },
+  payload: {
+    amountEur: 7,
+    orderId: O1,
+    reason: "overpaid",
+    paidEur: 70,
+    priceEur: 63,
+  },
   created_at: "2026-11-28T10:00:01Z",
 };
 
@@ -125,6 +131,7 @@ beforeEach(() => {
     payment_status: "paid",
     payment_mode: "full",
     amount_paid_eur: "70.00",
+    price_eur: 63,
     stripe_session_id: O1,
     balance_settled_method: null,
   };
@@ -192,6 +199,65 @@ describe("marking the excess as returned", () => {
       `Reembolso hecho · ${formatPrice(7, "es")}`,
     );
     expect(recorded[0]!.summary).toContain("lo que sobraba del pago");
+  });
+
+  test("staff lowered the amount by hand to 5: marking 5 leaves it paid at 5, never `refunded`", async () => {
+    bookingRow = { ...bookingRow, amount_paid_eur: "5.00" };
+    // The page still owes what the booking holds, at most.
+    expect(await actions.fetchBookingRefund("token", "b-1")).toMatchObject({
+      state: { kind: "owed", amountEur: 5, overpaid: true },
+      markableNowEur: 5,
+    });
+
+    expect(await mark({ amountEur: 5 })).toEqual({ error: null });
+    expect(writes).toHaveLength(1);
+    // The books are not touched: under the price there is nothing above it
+    // to lower, and the booking is not turned into a refund.
+    expect(writes[0]!.patch).toEqual({ amount_paid_eur: 5 });
+    expect(writes[0]!.patch).not.toHaveProperty("payment_status");
+    expect(recorded[0]).toMatchObject({
+      event: "refunded",
+      payload: { amountEur: 5, whole: false, reason: "overpaid" },
+    });
+  });
+
+  test("staff already fixed the amount to the price: marking 7 never takes it below 63, and still settles the refund", async () => {
+    bookingRow = { ...bookingRow, amount_paid_eur: "63.00" };
+    expect(await mark({ amountEur: 7 })).toEqual({ error: null });
+    expect(writes[0]!.patch).toEqual({ amount_paid_eur: 63 });
+    expect(writes[0]!.patch).not.toHaveProperty("payment_status");
+    // The return is on record, so the pending refund is settled.
+    expect(recorded[0]).toMatchObject({
+      event: "refunded",
+      payload: { amountEur: 7, orderId: O1, reason: "overpaid" },
+    });
+    entries = [
+      paidEntry,
+      excessOwed,
+      { ...recorded[0], provider_id: O1, created_at: "2026-11-28T11:00:00Z" },
+    ];
+    expect(await actions.fetchBookingRefund("token", "b-1")).toMatchObject({
+      state: { kind: "refunded", amountEur: 7 },
+      canMark: false,
+    });
+  });
+
+  test("staff took it to 65: only the 2 still above the price comes off, the 7 is settled", async () => {
+    bookingRow = { ...bookingRow, amount_paid_eur: "65.00" };
+    expect(await mark({ amountEur: 7 })).toEqual({ error: null });
+    expect(writes[0]!.patch).toEqual({ amount_paid_eur: 63 });
+  });
+
+  test("an excess entry with no price of its own is measured against the booking's price", async () => {
+    entries = [
+      paidEntry,
+      {
+        ...excessOwed,
+        payload: { amountEur: 7, orderId: O1, reason: "overpaid" },
+      },
+    ];
+    expect(await mark({ amountEur: 7 })).toEqual({ error: null });
+    expect(writes[0]!.patch).toEqual({ amount_paid_eur: 63 });
   });
 
   test("never more than the excess: not part of the price, not the whole payment", async () => {

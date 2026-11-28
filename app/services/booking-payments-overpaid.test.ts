@@ -38,9 +38,36 @@ let sent: { to: string; subject: string; html: string }[] = [];
 let priceAtWrite: number | null = null;
 /** When true, confirming is refused: the professional's hour is another's. */
 let hourTaken = false;
+/** Every `recordBookingEvents` call: the entries written in ONE insert. */
+let batches: string[][] = [];
+/** What the history held the moment the office's email started to go out. */
+let onRecordWhenOfficeMailed: string[] | null = null;
+
+/**
+ * A real answer carries only the columns that were asked for: a code path
+ * that reads a column it did not select must see it missing, as it would
+ * from the database.
+ */
+function pick(row: Booking, columns: string | null): Booking {
+  if (!columns) return { ...row };
+  const out: Booking = {};
+  for (const name of columns.split(",").map((c) => c.trim())) {
+    if (name in row) out[name] = row[name];
+  }
+  return out;
+}
+
+/**
+ * A write takes a while to land, as over the network: one nobody awaited has
+ * not landed by the time the function returns, which is what a test that reads
+ * the history right after it would otherwise never see.
+ */
+const tick = (ms = 20) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function chain(table: string): unknown {
   let patch: Record<string, unknown> | null = null;
+  let selected: string | null = null;
   const filters: [string, unknown][] = [];
   const within: [string, unknown[]][] = [];
   const result = (): unknown => {
@@ -58,11 +85,11 @@ function chain(table: string): unknown {
         if (priceAtWrite !== null) booking.price_eur = priceAtWrite;
         Object.assign(booking, patch);
         return {
-          data: [{ id: "b-1", price_eur: booking.price_eur }],
+          data: selected ? [pick(booking, selected)] : null,
           error: null,
         };
       }
-      return { data: { ...booking }, error: null };
+      return { data: pick(booking, selected), error: null };
     }
     if (table === "booking_events") {
       return {
@@ -84,6 +111,12 @@ function chain(table: string): unknown {
       if (prop === "update") {
         return (p: Record<string, unknown>) => {
           patch = p;
+          return proxy;
+        };
+      }
+      if (prop === "select") {
+        return (columns?: string) => {
+          selected = columns ?? null;
           return proxy;
         };
       }
@@ -128,31 +161,49 @@ beforeAll(async () => {
   mock.module("@/emails/send", () => ({
     ...real.send,
     sendEmail: async (m: (typeof sent)[number]) => {
+      // The office's email is the slow one: the client's confirmation, which
+      // the function awaits later, must not give it time to land unawaited.
+      if (m.to === OFFICE) {
+        onRecordWhenOfficeMailed = history.map(
+          (e) => `${e.channel}/${e.event}`,
+        );
+      }
+      await tick(m.to === OFFICE ? 40 : 0);
       sent.push(m);
       return { error: null, id: "re-1" };
     },
   }));
+  type Recorded = {
+    channel: string;
+    event: string;
+    actorRole?: string | null;
+    providerId?: string | null;
+    payload?: Record<string, unknown> | null;
+    status?: string;
+    summary: string;
+  };
+  const write = (e: Recorded) => {
+    history.push({
+      channel: e.channel,
+      event: e.event,
+      actor_role: e.actorRole ?? null,
+      provider_id: e.providerId ?? null,
+      payload: e.payload ?? null,
+      status: e.status ?? "done",
+      created_at: new Date(Date.UTC(2026, 10, 28, 0, clock++)).toISOString(),
+      summary: e.summary,
+    });
+  };
   mock.module("@/lib/booking-events/record", () => ({
     ...real.record,
-    recordBookingEvent: async (e: {
-      channel: string;
-      event: string;
-      actorRole?: string | null;
-      providerId?: string | null;
-      payload?: Record<string, unknown> | null;
-      status?: string;
-      summary: string;
-    }) => {
-      history.push({
-        channel: e.channel,
-        event: e.event,
-        actor_role: e.actorRole ?? null,
-        provider_id: e.providerId ?? null,
-        payload: e.payload ?? null,
-        status: e.status ?? "done",
-        created_at: new Date(Date.UTC(2026, 10, 28, 0, clock++)).toISOString(),
-        summary: e.summary,
-      });
+    recordBookingEvent: async (e: Recorded) => {
+      await tick();
+      write(e);
+    },
+    recordBookingEvents: async (es: Recorded[]) => {
+      await tick();
+      batches.push(es.map((e) => `${e.channel}/${e.event}`));
+      for (const e of es) write(e);
     },
   }));
   mock.module("@/lib/consent/server", () => ({
@@ -225,6 +276,8 @@ beforeEach(() => {
   sent = [];
   priceAtWrite = null;
   hourTaken = false;
+  batches = [];
+  onRecordWhenOfficeMailed = null;
 });
 
 const payments = (event: string) =>
@@ -281,6 +334,15 @@ describe("the old bank page paid after a coupon lowered the price", () => {
     await handleBookingPaid("b-1", 7000, O1);
 
     expect(office()).toHaveLength(1);
+    // The office hears of it only once the payment and its excess are on
+    // record: the order it is told to return is already in the history.
+    expect(onRecordWhenOfficeMailed).toEqual([
+      "payment/checkout",
+      "payment/checkout",
+      "payment/paid",
+      "payment/overpaid",
+      "payment/refund_owed",
+    ]);
     expect(office()[0]!.subject).toBe(
       `Reembolso pendiente (pagó de más) — ${formatPrice(7, "es")} · Ana García`,
     );
@@ -380,6 +442,60 @@ describe("the old bank page paid after a coupon lowered the price", () => {
     expect(payments("paid")).toHaveLength(1);
     expect(payments("refund_owed")).toHaveLength(1);
     expect(office()).toHaveLength(1);
+  });
+});
+
+describe("the payment and its excess are one write", () => {
+  test("the payment, the words and the debt go into the history in ONE insert", async () => {
+    await handleBookingPaid("b-1", 7000, O1);
+    expect(batches).toEqual([
+      ["payment/paid", "payment/overpaid", "payment/refund_owed"],
+    ]);
+  });
+
+  test("an ordinary payment is written as it always was: one entry, no batch", async () => {
+    await handleBookingPaid("b-1", 6300, O2);
+    expect(batches).toEqual([]);
+    expect(payments("paid")).toHaveLength(1);
+  });
+
+  test("a debt already on record for this order is not written twice, nor the office told again", async () => {
+    // Its payment entry is not there (the write that carried it was lost),
+    // but the debt of this very order is: the order is owed once, ever.
+    history.push({
+      channel: "payment",
+      event: "refund_owed",
+      actor_role: "system",
+      provider_id: O1,
+      payload: { amountEur: 7, orderId: O1, reason: "overpaid", priceEur: 63 },
+      created_at: "2026-11-28T09:00:00Z",
+    } as PaymentEntry & { channel: string });
+    await handleBookingPaid("b-1", 7000, O1);
+
+    expect(
+      payments("refund_owed").filter((e) => e.payload?.reason === "overpaid"),
+    ).toHaveLength(1);
+    expect(payments("overpaid")).toEqual([]);
+    expect(office()).toEqual([]);
+    expect(payments("paid")).toHaveLength(1);
+  });
+});
+
+describe("a price that went UP after the order was opened", () => {
+  test("paying the old, lower amount is a shortfall as it always was: partly paid, nothing owed back", async () => {
+    // Opened at 63, then the price became 70: 63 arrives for a full-mode
+    // booking. It is read as partly paid (`deposit_paid`), as before; the
+    // webhook flags only money ABOVE the price.
+    booking.price_eur = 70;
+    await handleBookingPaid("b-1", 6300, O1);
+    expect(booking).toMatchObject({
+      payment_status: "deposit_paid",
+      amount_paid_eur: 63,
+    });
+    expect(payments("overpaid")).toEqual([]);
+    expect(payments("refund_owed")).toEqual([]);
+    expect(office()).toEqual([]);
+    expect(asView().canMark).toBe(false);
   });
 });
 

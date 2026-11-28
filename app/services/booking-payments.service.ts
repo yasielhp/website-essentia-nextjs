@@ -1,7 +1,11 @@
 import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import { pushBookingToCalendars } from "@/lib/calendar-sync";
-import { recordBookingEvent } from "@/lib/booking-events/record";
+import {
+  recordBookingEvent,
+  recordBookingEvents,
+} from "@/lib/booking-events/record";
+import type { BookingEventInput } from "@/lib/booking-events/types";
 import { sendEmail } from "@/emails/send";
 import { bookingConfirmationEmail } from "@/emails/templates/booking-confirmation";
 import { fixedBlocksByKind } from "@/lib/messages/fixed-blocks";
@@ -19,10 +23,12 @@ import {
 import { notifyClientOnWhatsApp } from "@/lib/whatsapp/notify-client";
 import { judgeArrival } from "@/lib/payments/duplicate-payment";
 import {
+  overpaidEvents,
   recordDuplicatePayment,
-  recordOverpaidPayment,
   recordSlotTakenPayment,
+  tellOfficeOfOverpayment,
 } from "@/lib/bookings/refunds";
+import { hasOverpaidDebt } from "@/lib/bookings/refund-rules";
 import type { PaymentEntry } from "@/lib/bookings/refund-rules";
 import { isSlotTaken } from "@/lib/bookings/slot-taken";
 
@@ -77,10 +83,12 @@ export async function handleBookingPaid(
     notifiedOrderId ?? (booking.stripe_session_id as string | null) ?? null;
   const received =
     Number.isFinite(amountCents) && amountCents > 0 ? amountCents / 100 : 0;
+  let history: PaymentEntry[] = [];
   if (orderId) {
+    history = await paymentEntries(bookingId);
     const arrival = judgeArrival(
       booking as Parameters<typeof judgeArrival>[0],
-      await paymentEntries(bookingId),
+      history,
       orderId,
     );
     if (arrival.kind === "retry") return;
@@ -199,7 +207,7 @@ export async function handleBookingPaid(
   // bank finally answers. But its hour may have been given to somebody else in
   // between, so the entry says so and the staff notice below goes out.
   const revived = booking.status === "cancelled";
-  await recordBookingEvent({
+  const paidEvent: BookingEventInput = {
     bookingId,
     channel: "payment",
     event: "paid",
@@ -222,7 +230,25 @@ export async function handleBookingPaid(
       currency: "EUR",
       ...(slotLost ? { slotTaken: true } : {}),
     },
-  });
+  };
+  // The excess of an overpayment goes in the SAME insert as the payment: a
+  // failure between two writes would leave a booking whose payment is on
+  // record and whose excess is not, and `judgeArrival` would call any repeat
+  // a `retry` (see `overpaidEvents`). An ordinary payment is written exactly
+  // as it always was. One debt per Redsys order, ever: when the history
+  // already holds this order's, nothing more is added.
+  const excess =
+    overpaidEur > 0 && !(orderId && hasOverpaidDebt(history, orderId))
+      ? overpaidEvents({
+          bookingId,
+          orderId,
+          paidEur,
+          priceEur: priceAtWrite,
+          overpaidEur,
+        })
+      : [];
+  if (excess.length === 0) await recordBookingEvent(paidEvent);
+  else await recordBookingEvents([paidEvent, ...excess]);
 
   // Paid, but for an hour another booking holds: the money is recorded above
   // and owed back unless the team finds her another hour. A `refund_owed`,
@@ -245,10 +271,10 @@ export async function handleBookingPaid(
 
   // The booking stays paid and confirmed (the client paid and is entitled to
   // her session, whichever way she got here: a revived one included); only the
-  // excess is owed back, recorded and told to the office before anything below
-  // that could stop the function. It never throws.
-  if (overpaidEur > 0) {
-    await recordOverpaidPayment({
+  // excess is owed back, told to the office before anything below that could
+  // stop the function. It never throws.
+  if (excess.length > 0) {
+    await tellOfficeOfOverpayment({
       bookingId,
       orderId,
       paidEur,

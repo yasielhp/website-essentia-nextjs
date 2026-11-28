@@ -63,7 +63,7 @@ const COPY = {
       kicker: "Reembolso pendiente: pagó de más",
       title: (amount: string, client: string) =>
         `Hay que devolver ${amount} a ${client}: pagó de más`,
-      body: "El pago llegó por más de lo que cuesta la reserva ahora (la clienta pagó en una página del banco abierta antes de que un cupón o un descuento bajara el precio). La reserva SIGUE pagada y confirmada: la sesión es suya y no hay que cancelarla. Devuelve solo lo que sobra (el importe de abajo) desde el portal de Redsys, con este número de pedido (devolución parcial), y márcalo como reembolsado en la reserva.",
+      body: "Se cobró más de lo que cuesta la reserva ahora: el precio de la reserva es ahora menor que lo cobrado, por ejemplo porque se aplicó un cupón o un descuento, o porque se cambió el precio. La reserva SIGUE pagada y confirmada: la sesión es suya y no hay que cancelarla. Devuelve solo lo que sobra (el importe de abajo) desde el portal de Redsys, con este número de pedido (devolución parcial), y márcalo como reembolsado en la reserva.",
       paid: "Cobrado",
       price: "Precio de la reserva",
     },
@@ -119,7 +119,7 @@ const COPY = {
       kicker: "Refund pending: paid too much",
       title: (amount: string, client: string) =>
         `${amount} must be returned to ${client} (paid too much)`,
-      body: "The payment came in for more than the booking costs now (the client paid on a bank page opened before a coupon or a discount lowered the price). The booking STAYS paid and confirmed: the session is hers and does not need cancelling. Return only the excess (the amount below) from the Redsys portal, with this order number (a partial refund), and mark it as refunded on the booking.",
+      body: "More was charged than the booking costs now: the booking's price is now lower than what was charged, for example because a coupon or a discount was applied, or because the price was changed. The booking STAYS paid and confirmed: the session is hers and does not need cancelling. Return only the excess (the amount below) from the Redsys portal, with this order number (a partial refund), and mark it as refunded on the booking.",
       paid: "Charged",
       price: "Booking price",
     },

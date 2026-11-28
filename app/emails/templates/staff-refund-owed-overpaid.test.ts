@@ -33,6 +33,19 @@ describe("staffRefundOwedEmail, an overpayment", () => {
     expect(html).not.toContain("Esta reserva se pagó online y se ha cancelado");
   });
 
+  test("does not say why the price changed: a coupon, a discount or an edit", () => {
+    const es = staffRefundOwedEmail({ ...base, locale: "es" });
+    expect(es).toContain(
+      "el precio de la reserva es ahora menor que lo cobrado, por ejemplo porque se aplicó un cupón o un descuento, o porque se cambió el precio",
+    );
+    expect(es).not.toContain("bajara el precio");
+    const en = staffRefundOwedEmail({ ...base, locale: "en" });
+    expect(en).toContain(
+      "the booking&#39;s price is now lower than what was charged, for example because a coupon or a discount was applied, or because the price was changed",
+    );
+    expect(en).not.toContain("lowered the price");
+  });
+
   test("in English too", () => {
     const html = staffRefundOwedEmail({ ...base, locale: "en" });
     expect(html).toContain(
