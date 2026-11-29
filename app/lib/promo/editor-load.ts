@@ -62,7 +62,7 @@ export function newWindowLoad(): PromoLoad {
 
 /**
  * The setting of a row the server could not read: the blank default under the
- * row's name, as `getPromoWindowOver` sends it. Its name may itself be one the
+ * row's name, as the server's read of one window sends it. Its name may itself be one the
  * schema refuses (a row written by hand), so it is taken as text and the form
  * says what is wrong with it when she saves.
  */
