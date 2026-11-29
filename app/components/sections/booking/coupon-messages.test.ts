@@ -75,8 +75,19 @@ describe("booking.couponStep", () => {
     expect(es.couponStep.prompt).toBe("¿Tienes un cupón?");
     expect(es.couponStep.apply).toBe("Aplicar");
     expect(es.couponStep.remove).toBe("Quitar");
-    expect(es.couponStep.removeNamed).toBe("Quitar cupón {code}");
-    expect(es.couponStep.beaten).toMatch(/Tu cupón no suma/);
+    expect(es.couponStep.removeNamed).toBe("Quitar el cupón {code}");
+    expect(es.couponStep.beaten).toBe(
+      "Ya tienes un descuento igual o mayor por pagar online, así que el cupón no se aplica.",
+    );
+    expect(en.couponStep.beaten).toBe(
+      "You already get an equal or bigger discount for paying online, so the coupon is not applied.",
+    );
+    // The button that closes the field says Close, not Cancel: it cancels nothing.
+    expect(es.couponStep.cancel).toBe("Cerrar");
+    expect(en.couponStep.cancel).toBe("Close");
+    expect(en.couponStep.errors.notOpen).toBe(
+      "We could not change the coupon on this booking. Check the summary and try again.",
+    );
     expect(es.couponStep.nothingCharged).toBe("No se ha cobrado nada.");
   });
 
@@ -86,12 +97,25 @@ describe("booking.couponStep", () => {
   });
 });
 
+describe("the percent beside the online discount", () => {
+  test("Spanish writes it with a (non-breaking) space, as the window does (10 %); English without", () => {
+    expect(es.confirmStep.discountPercent).toBe("(−{percent}\u00a0%)");
+    expect(en.confirmStep.discountPercent).toBe("(−{percent}%)");
+  });
+});
+
 describe("the sentences over the step that come from a payment that was not opened", () => {
   test("both exist in both languages, and both say that nothing was charged", () => {
     for (const messages of [es, en]) {
       expect(messages.confirmStep.priceChanged.trim()).not.toBe("");
       expect(messages.confirmStep.paymentTryAgain.trim()).not.toBe("");
     }
+    expect(es.confirmStep.couponNotApplied).toBe(
+      "No hemos podido aplicar el cupón. Revisa el resumen: no se ha cobrado nada.",
+    );
+    expect(en.confirmStep.couponNotApplied).toBe(
+      "We could not apply the coupon. Check the summary: nothing was charged.",
+    );
     expect(es.confirmStep.priceChanged).toMatch(/no se ha cobrado nada/);
     expect(es.confirmStep.paymentTryAgain).toMatch(/no se ha cobrado nada/);
     expect(en.confirmStep.priceChanged).toMatch(/nothing was charged/);

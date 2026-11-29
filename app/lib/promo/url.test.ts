@@ -1,5 +1,10 @@
-import { describe, expect, test } from "bun:test";
-import { isPromoUrl, promoUrlKind, PROMO_URL_MAX } from "./url";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  isPromoUrl,
+  promoInternalPath,
+  promoUrlKind,
+  PROMO_URL_MAX,
+} from "./url";
 
 /**
  * The address the welcome window's button may lead to: none, an address on this
@@ -223,5 +228,111 @@ describe("an address that parses as another site's, whatever it looks like", () 
     ]) {
       expect(promoUrlKind(value)).not.toBe("internal");
     }
+  });
+});
+
+describe("a full address of this site's own pages", () => {
+  const original = process.env.NEXT_PUBLIC_APP_URL;
+  afterEach(() => {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = original;
+  });
+
+  describe("with the site's address set (www or not)", () => {
+    for (const site of [
+      "https://essentia.example",
+      "https://www.essentia.example",
+      "https://essentia.example/",
+    ]) {
+      describe(site, () => {
+        beforeEach(() => {
+          process.env.NEXT_PUBLIC_APP_URL = site;
+        });
+
+        test.each([
+          "https://essentia.example/es/bienestar",
+          "https://www.essentia.example/es/bienestar",
+          "https://ESSENTIA.example/es/bienestar",
+        ])("%s is internal: the site's own page, written in full", (url) => {
+          expect(promoUrlKind(url)).toBe("internal");
+          expect(promoInternalPath(url)).toBe("/es/bienestar");
+        });
+
+        test("its path, query and fragment are all kept; the bare host is the home page", () => {
+          expect(
+            promoInternalPath("https://essentia.example/wellness?x=1#top"),
+          ).toBe("/wellness?x=1#top");
+          expect(promoInternalPath("https://essentia.example")).toBe("/");
+          expect(promoInternalPath("https://essentia.example/#a")).toBe("/#a");
+        });
+
+        test("another host is external, and so is a lookalike of ours", () => {
+          for (const url of [
+            "https://example.com/es/bienestar",
+            "https://essentia.example.evil.com/x",
+            "https://notessentia.example/x",
+            "https://wwwessentia.example/x",
+            "https://essentia.example:8443/x",
+          ]) {
+            expect(promoUrlKind(url)).toBe("external");
+            expect(promoInternalPath(url)).toBeNull();
+          }
+        });
+
+        test("what is refused stays refused, own host or not", () => {
+          for (const url of [
+            "http://essentia.example/x",
+            "https://user:pass@essentia.example/x",
+            "https://essentia.example@evil.com/x",
+            "https://essentia.example/a b",
+          ]) {
+            expect(promoUrlKind(url)).toBeNull();
+            expect(isPromoUrl(url)).toBe(false);
+          }
+        });
+
+        test("the paths of this site are the paths they were", () => {
+          expect(promoUrlKind("/es/reserva")).toBe("internal");
+          expect(promoInternalPath("/es/reserva?x=1#a")).toBe(
+            "/es/reserva?x=1#a",
+          );
+        });
+      });
+    }
+  });
+
+  describe("with the site's address unset or unreadable", () => {
+    for (const site of [undefined, "", "not a url", "essentia.example"]) {
+      test(`${JSON.stringify(site)}: every https address is another site's`, () => {
+        if (site === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+        else process.env.NEXT_PUBLIC_APP_URL = site;
+        for (const url of [
+          "https://essentia.example/es/bienestar",
+          "https://www.essentia.example/",
+          "https://example.com",
+        ]) {
+          expect(promoUrlKind(url)).toBe("external");
+          expect(promoInternalPath(url)).toBeNull();
+        }
+        // paths still are the site's
+        expect(promoUrlKind("/es/reserva")).toBe("internal");
+      });
+    }
+  });
+
+  test("what isPromoUrl accepts does not depend on the site's address", () => {
+    const urls = [
+      "",
+      "/es/reserva",
+      "https://essentia.example/x",
+      "https://example.com",
+      "http://example.com",
+      "javascript:x",
+    ];
+    const answers = () => urls.map((u) => isPromoUrl(u));
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    const without = answers();
+    process.env.NEXT_PUBLIC_APP_URL = "https://essentia.example";
+    expect(answers()).toEqual(without);
   });
 });

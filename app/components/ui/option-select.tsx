@@ -82,6 +82,14 @@ type Props<T extends string> = {
   ariaLabel?: string;
   /** Shown on the trigger when nothing is selected yet. */
   placeholder?: string;
+  /**
+   * The words of the filter box and of an empty result. They default to the
+   * English the component has always had; a screen in another language passes
+   * its own (as `MultiOptionSelect` does).
+   */
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
   /** The id of a line (an error, a help) that describes the field, read after its name. */
   ariaDescribedBy?: string;
   /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
@@ -121,6 +129,9 @@ export function OptionSelect<T extends string>({
   ariaDescribedBy,
   invalid = false,
   searchableFrom = 8,
+  searchLabel = "Search",
+  searchPlaceholder = "Search…",
+  emptyText = "No matches.",
   commitOnArrows = true,
   defaultOpen = false,
   placement = "bottom",
@@ -264,7 +275,7 @@ export function OptionSelect<T extends string>({
           if (commitOnArrows) moveSelection(offset);
           else moveFocus(offset);
         }}
-        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60"
+        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
       >
         <span
           className={anyIcon ? "flex min-w-0 items-center gap-3" : "min-w-0"}
@@ -326,15 +337,15 @@ export function OptionSelect<T extends string>({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                aria-label="Search"
+                placeholder={searchPlaceholder}
+                aria-label={searchLabel}
                 className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 w-full rounded-xl border px-3 py-2 text-sm outline-none"
               />
             </li>
           )}
           {visible.length === 0 && (
             <li className="text-petroleum-300 px-4 py-3 text-sm">
-              No matches.
+              {emptyText}
             </li>
           )}
           {visible.map((option) => {

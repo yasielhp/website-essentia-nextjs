@@ -1,4 +1,4 @@
-import { isPromoUrl } from "./url";
+import { promoInternalPath, promoUrlKind } from "./url";
 
 /**
  * What the picture of the window says about where its button LEADS, decided
@@ -8,7 +8,10 @@ import { isPromoUrl } from "./url";
  *
  *  - no address: the button leads to the booking page of the language (the
  *    default);
- *  - an address that passes `isPromoUrl`: it leads there, said as typed;
+ *  - an address that passes `isPromoUrl`: it leads there. An address on this
+ *    site is said as the path it goes to (a full one of this site's own host
+ *    is said as its path, as the dialog will use it); another site's is said
+ *    as typed and marked as opening in a new tab;
  *  - an address that does not: the picture says so and does not repeat it as a
  *    destination (it cannot be saved, and it is never a link).
  *
@@ -19,7 +22,13 @@ import { isPromoUrl } from "./url";
 
 export type TargetCaption =
   | { kind: "booking"; keepsCode: string | null }
-  | { kind: "address"; address: string; keepsCode: string | null }
+  | {
+      kind: "address";
+      address: string;
+      /** It opens in a new tab: the address is another site's. */
+      newTab: boolean;
+      keepsCode: string | null;
+    }
   | { kind: "invalid"; keepsCode: string | null };
 
 export function targetCaption(
@@ -30,6 +39,15 @@ export function targetCaption(
   const keepsCode =
     couponCode === null || couponCode === "" ? null : couponCode;
   if (address === "") return { kind: "booking", keepsCode };
-  if (!isPromoUrl(address)) return { kind: "invalid", keepsCode };
-  return { kind: "address", address, keepsCode };
+  const kind = promoUrlKind(address);
+  if (kind === null) return { kind: "invalid", keepsCode };
+  if (kind === "internal") {
+    return {
+      kind: "address",
+      address: promoInternalPath(address) ?? address,
+      newTab: false,
+      keepsCode,
+    };
+  }
+  return { kind: "address", address, newTab: true, keepsCode };
 }

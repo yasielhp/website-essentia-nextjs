@@ -227,7 +227,7 @@ describe("the list of coupons", () => {
         coupons={[coupon({ eligibility: null, eligibilityKey: "unreadable" })]}
       />,
     );
-    expect(html).toContain("Condiciones ilegibles");
+    expect(html).toContain("Condiciones dañadas: nadie puede usarlo");
     expect(cellsOf(html)[5]).toContain("No se puede leer");
     expect(cellsOf(html)[5]).not.toContain("Todo el mundo");
   });
@@ -264,7 +264,7 @@ describe("switching a coupon off", () => {
     expect(html).toContain('role="alertdialog"');
     expect(html).toContain("¿Desactivar el cupón BIENVENIDA10?");
     expect(html).toContain("Dejará de funcionar en las reservas nuevas");
-    expect(html).toContain("conserva solo hasta el cobro");
+    expect(html).toContain("al ir a pagar se le avisa de que ya no vale");
     expect(html).toContain(">Desactivar<");
     expect(html).toContain(">Mantenerlo activo<");
   });
@@ -354,5 +354,131 @@ describe("no coupons yet", () => {
     expect(html).toContain("Todavía no hay cupones");
     expect(html).toContain('href="/dashboard/coupons/new"');
     expect(html).toContain("Nuevo cupón");
+  });
+});
+
+describe("the dates of a coupon in the list", () => {
+  const validity = (extra: Partial<CouponView>) =>
+    cellsOf(render(<CouponTable coupons={[coupon(extra)]} />))[7];
+
+  test("one whose end has passed says 'Caducado' beside its dates", () => {
+    const html = render(
+      <CouponTable
+        coupons={[coupon({ endsAt: "2020-12-31T23:59:59.999Z" })]}
+      />,
+    );
+    expect(validity({ endsAt: "2020-12-31T23:59:59.999Z" })).toBe(
+      "Hasta 31 dic 2020 Caducado",
+    );
+    expect(html).toContain("bg-yellow-100");
+    expect(
+      render(
+        <CouponTable
+          coupons={[coupon({ endsAt: "2020-12-31T23:59:59.999Z" })]}
+        />,
+        "en",
+      ),
+    ).toContain("Expired");
+  });
+
+  test("one that starts later says 'Aún no empieza'", () => {
+    expect(validity({ startsAt: "2099-01-01T00:00:00.000Z" })).toBe(
+      "Desde 1 ene 2099 Aún no empieza",
+    );
+    expect(
+      render(
+        <CouponTable
+          coupons={[coupon({ startsAt: "2099-01-01T00:00:00.000Z" })]}
+        />,
+        "en",
+      ),
+    ).toContain("Not started");
+  });
+
+  test("one inside its dates, or with none, says nothing more", () => {
+    expect(validity({})).toBe("Sin fechas");
+    const html = render(
+      <CouponTable
+        coupons={[
+          coupon({
+            startsAt: "2020-01-01T00:00:00.000Z",
+            endsAt: "2099-12-31T23:59:59.999Z",
+          }),
+        ]}
+      />,
+    );
+    expect(html).not.toContain("Caducado");
+    expect(html).not.toContain("Aún no empieza");
+  });
+
+  test("the cards carry the chip too", () => {
+    const html = render(
+      <CouponTable
+        coupons={[coupon({ endsAt: "2020-12-31T23:59:59.999Z" })]}
+      />,
+    );
+    const cards = html.slice(html.indexOf('<ul class="divide-sand-100'));
+    expect(cards).toContain("Caducado");
+  });
+
+  test("all the rows are judged by one clock (read once)", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-table.tsx"),
+      "utf8",
+    );
+    expect(source.match(/new Date\(\)/g)).toHaveLength(1);
+  });
+});
+
+describe("who a coupon is for, in the list", () => {
+  const SEGMENT = "0a1b2c3d-1111-4222-8333-444455556666";
+  const forSegment = coupon({
+    eligibility: { kind: "segment", segmentId: SEGMENT },
+    eligibilityKey: "segment",
+  });
+
+  test("a saved segment is said by its NAME when the names were read", () => {
+    const html = render(
+      <CouponTable
+        coupons={[forSegment]}
+        segmentNames={{ [SEGMENT]: "VIP" }}
+      />,
+    );
+    expect(cellsOf(html)[5]).toBe("Segmento «VIP»");
+    expect(
+      render(
+        <CouponTable
+          coupons={[forSegment]}
+          segmentNames={{ [SEGMENT]: "VIP" }}
+        />,
+        "en",
+      ),
+    ).toContain("Segment “VIP”");
+  });
+
+  test("with no name known (not read yet, failed, or the segment is gone) it says what it always said", () => {
+    expect(cellsOf(render(<CouponTable coupons={[forSegment]} />))[5]).toBe(
+      "Un segmento guardado",
+    );
+    expect(
+      cellsOf(
+        render(
+          <CouponTable
+            coupons={[forSegment]}
+            segmentNames={{ other: "VIP" }}
+          />,
+        ),
+      )[5],
+    ).toBe("Un segmento guardado");
+  });
+
+  test("the names are read only when a coupon of the list is for a segment", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-list.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('c.eligibility?.kind === "segment"');
+    expect(source).toContain("if (!wantsNames) return;");
+    expect(source).toContain("KNOWN COST");
   });
 });

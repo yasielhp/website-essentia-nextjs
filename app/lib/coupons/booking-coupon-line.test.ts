@@ -268,9 +268,14 @@ describe("the words", () => {
     expect(strings(en).line).toContain("discount −{discount}");
   });
 
-  test("the cancelled note says the use is free, in both", () => {
-    expect(strings(es).cancelled).toContain("el uso queda libre");
-    expect(strings(en).cancelled).toContain("the use is freed");
+  test("the cancelled note says the use no longer counts, in both", () => {
+    expect(strings(es).cancelled).toContain("este uso ya no cuenta");
+    expect(strings(en).cancelled).toContain("this use no longer counts");
+  });
+
+  test("the line says 'price without coupon', not 'list price', in both", () => {
+    expect(strings(es).line).toContain("precio sin cupón {list}");
+    expect(strings(en).line).toContain("price without coupon {list}");
   });
 
   test("the re-priced note takes the price now, in both", () => {

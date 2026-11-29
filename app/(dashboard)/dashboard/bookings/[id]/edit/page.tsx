@@ -46,6 +46,7 @@ import { useLocationOptions } from "../../_shared/location-options";
 import { PaymentFields } from "../../_shared/payment-fields";
 import { RefundOnCancel } from "./refund-on-cancel";
 import { BonusOnCancel } from "./bonus-on-cancel";
+import { CouponNote } from "./coupon-note";
 import { bonusChoiceOnSave } from "@/lib/bonuses/cancellation";
 
 // ─── Helpers ──────────────────────────────────────────────────
@@ -290,6 +291,10 @@ export default function EditBookingPage() {
         />
 
         <div className="space-y-3">
+          {/* A booking that took a coupon loses its discount if its session
+              type or its place changes: said before, not found out after. */}
+          <CouponNote bookingId={id} />
+
           {/* ── 1. Status ── */}
           <StatusSection
             status={status}

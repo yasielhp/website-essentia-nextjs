@@ -139,16 +139,31 @@ describe("the coupon is spent once the booking is paid", () => {
     "utf8",
   );
 
-  test("the confirmation page forgets the code, on arrival, in an effect, whichever way it was reached", () => {
+  test("the confirmation page forgets the coupon the booking USED, on arrival, in an effect, whichever way it was reached", () => {
     expect(CONFIRMATION).toContain(
-      'import { clearAppliedCode } from "@/lib/coupons/applied-code"',
+      'import { settleUsedCode } from "@/lib/coupons/applied-code"',
     );
     expect(CONFIRMATION).toMatch(
-      /useEffect\(\(\) => \{\s*clearAppliedCode\(\);\s*\}, \[\]\);/,
+      /useEffect\(\(\) => \{\s*settleUsedCode\(\);\s*\}, \[\]\);/,
     );
     // Before the `already` branch reads anything: both ways mean paid.
-    expect(CONFIRMATION.indexOf("clearAppliedCode();")).toBeGreaterThan(
+    expect(CONFIRMATION.indexOf("settleUsedCode();")).toBeGreaterThan(
       CONFIRMATION.indexOf('searchParams.get("already")'),
+    );
+  });
+
+  test("it no longer wipes whatever code she holds: that was how a coupon she never used was lost", () => {
+    expect(CONFIRMATION).not.toMatch(/clearAppliedCode/);
+  });
+
+  test("the form notes the coupon as used when the booking goes to the bank with it applied, from the view she pressed the button on", () => {
+    expect(CONTENT).toMatch(
+      /const used = usedCouponCode\(coupon\.view, fx\.next\);/,
+    );
+    expect(CONTENT).toMatch(/if \(used\) rememberUsedCode\(used\);/);
+    // The view is read after the answer, from the render she pressed on.
+    expect(CONTENT.indexOf("const fx = effectsOfConfirm(result)")).toBeLessThan(
+      CONTENT.indexOf("usedCouponCode("),
     );
   });
 });

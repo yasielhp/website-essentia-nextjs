@@ -104,12 +104,12 @@ describe("one option per treatment", () => {
     expect(pulse!.desc).toBe("Manual Therapies · 30 min");
   });
 
-  test("a treatment whose length is unknown says only its service; one that is off carries 'Apagado'", () => {
+  test("a treatment whose length is unknown says only its service; one that is off carries 'Inactivo'", () => {
     const aurum = tierOptions(SERVICES, [], WORDS).find(
       (o) => o.value === "aurum",
     )!;
     expect(aurum.desc).toBe("Therapeutic Facials");
-    expect(aurum.badge).toBe("Apagado");
+    expect(aurum.badge).toBe("Inactivo");
     expect(aurum.disabled).toBeUndefined();
   });
 
@@ -119,7 +119,7 @@ describe("one option per treatment", () => {
     expect(by("soma")).toMatchObject({ disabled: true, badge: "Incluido" });
     expect(by("pulse")).toMatchObject({ disabled: true, badge: "Incluido" });
     expect(by("aurum").disabled).toBeUndefined();
-    expect(by("aurum").badge).toBe("Apagado");
+    expect(by("aurum").badge).toBe("Inactivo");
   });
 
   test("'included' wins over 'switched off' on a treatment of a picked service", () => {

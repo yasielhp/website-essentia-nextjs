@@ -103,9 +103,12 @@ describe("the uses of a coupon", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).not.toContain("opacity-60");
     expect(rows[2]).toContain("opacity-60");
-    expect(rows[2]).toContain("Cancelada");
-    expect(rows[2]).toContain("Cancelada: no cuenta");
-    expect(rows[0]).not.toContain("no cuenta");
+    // It says once that it no longer counts as a use, and does not also say
+    // "Cancelada".
+    expect(rows[2]).toContain("No cuenta como uso");
+    expect(rows[2]).not.toContain("Cancelada");
+    expect(rows[0]).not.toContain("No cuenta como uso");
+    expect(rows[0]).toContain("Confirmada");
   });
 
   test("with no truncation there is no note", () => {

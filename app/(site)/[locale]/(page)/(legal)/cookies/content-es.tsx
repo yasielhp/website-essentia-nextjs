@@ -149,9 +149,99 @@ export function CookiesES() {
               <td>1 año</td>
               <td>Funcional</td>
             </tr>
+            <tr>
+              <td>
+                <code>essentia_promo:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Recuerda qué versiones de nuestra ventana promocional ha cerrado
+                o utilizado, para no volver a mostrársela (almacenamiento local
+                de su navegador, no es una cookie)
+              </td>
+              <td>
+                Sin caducidad: se conserva hasta que borre los datos del
+                navegador
+              </td>
+              <td>Funcional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_coupon:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Guarda el código del cupón de descuento que ha aplicado, para
+                llevarlo al paso de pago de su reserva (almacenamiento local de
+                su navegador, no es una cookie)
+              </td>
+              <td>
+                Sin caducidad: se conserva hasta que borre los datos del
+                navegador
+              </td>
+              <td>Funcional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_coupon_used:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Recuerda el código del cupón usado en su último pago hasta la
+                página de confirmación, donde se borra (almacenamiento local de
+                su navegador, no es una cookie)
+              </td>
+              <td>
+                Sin caducidad: se conserva hasta que borre los datos del
+                navegador
+              </td>
+              <td>Funcional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_booking:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Guarda la reserva que está haciendo (tratamiento, fecha y hora,
+                profesional y los datos que ha escrito, como nombre, correo y
+                teléfono) para que no se pierda si recarga la página
+                (almacenamiento local de su navegador, no es una cookie)
+              </td>
+              <td>
+                Se elimina en cuanto se hace la reserva; si no, se conserva
+                hasta que borre los datos del navegador
+              </td>
+              <td>Funcional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_bonus_buyer:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Recuerda el nombre, el correo y el teléfono que ha escrito al
+                comprar un bono de sesiones, para que no tenga que volver a
+                escribirlos al recargar la página o al volver del banco; no se
+                guarda nada del precio, de la aceptación de los términos ni del
+                pago (almacenamiento local de su navegador, no es una cookie)
+              </td>
+              <td>
+                Se elimina al confirmarse la compra del bono; si no, se conserva
+                hasta que borre los datos del navegador
+              </td>
+              <td>Funcional</td>
+            </tr>
           </tbody>
         </table>
       </div>
+
+      <p>
+        Las cinco entradas cuyo nombre empieza por <code>essentia_</code> no son
+        cookies: se guardan en el almacenamiento local de su navegador, solo las
+        utiliza nuestro propio sitio web y se eliminan al borrar los datos del
+        navegador.
+      </p>
 
       <h2>4. Gestión de sus preferencias de cookies</h2>
       <p>

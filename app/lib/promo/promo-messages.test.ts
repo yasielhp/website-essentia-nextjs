@@ -141,10 +141,10 @@ describe("what the copy promises, which the public side has to keep", () => {
 
   test("a coupon that has not started yet is not announced, and the help says so beside the others", () => {
     expect(flat.es["settings.welcomeWindow.coupon.help"]).toContain(
-      "que aún no ha empezado",
+      "aún no ha empezado",
     );
     expect(flat.en["settings.welcomeWindow.coupon.help"]).toContain(
-      "not started yet",
+      "has not started",
     );
   });
 
@@ -205,7 +205,6 @@ describe("every key the code builds has a text", () => {
         "couponUnknown",
         "languageIncomplete",
         "nothingToShow",
-        "noCoupon",
         "notStarted",
         "ended",
       ],

@@ -3,9 +3,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   APPLIED_CODE_KEY,
+  USED_CODE_KEY,
   clearAppliedCode,
   codeFromSearch,
   readAppliedCode,
+  readUsedCode,
+  rememberUsedCode,
+  settleUsedCode,
   writeAppliedCode,
   type CodeStorage,
 } from "./applied-code";
@@ -208,5 +212,89 @@ describe("the module is safe for the browser's side", () => {
       ...rules.matchAll(/^import\s+(?!type\b)[^;]*from\s+["']([^"']+)["']/gm),
     ];
     expect(real).toEqual([]);
+  });
+});
+
+describe("the code a booking went to the bank with", () => {
+  test("it is kept under its own key, apart from the code she holds, and in the form the server stores it", () => {
+    expect(USED_CODE_KEY).toBe("essentia_coupon_used:v1");
+    expect(USED_CODE_KEY).not.toBe(APPLIED_CODE_KEY);
+    const { storage, data } = memory({ [APPLIED_CODE_KEY]: "OTHER12" });
+    expect(rememberUsedCode("bienvenida10", storage)).toBe(true);
+    expect(data.get(USED_CODE_KEY)).toBe("BIENVENIDA10");
+    expect(readUsedCode(storage)).toBe("BIENVENIDA10");
+    // The code she holds is not touched by noting another as used.
+    expect(readAppliedCode(storage)).toBe("OTHER12");
+  });
+
+  test("what is not a code is not noted; what is found is checked", () => {
+    const { storage, data } = memory();
+    for (const bad of ["", "AB", "A B C", "x".repeat(33), "<b>HI</b>"]) {
+      expect(rememberUsedCode(bad, storage)).toBe(false);
+    }
+    expect(data.size).toBe(0);
+    expect(
+      readUsedCode(memory({ [USED_CODE_KEY]: "garbage value" }).storage),
+    ).toBeNull();
+  });
+
+  test("a storage that cannot be used never breaks the form", () => {
+    expect(rememberUsedCode("BIENVENIDA10", throwing)).toBe(false);
+    expect(readUsedCode(throwing)).toBeNull();
+    expect(() => settleUsedCode(throwing)).not.toThrow();
+    expect(settleUsedCode(throwing)).toBe("none");
+    expect(rememberUsedCode("BIENVENIDA10", null)).toBe(false);
+    expect(readUsedCode(null)).toBeNull();
+    expect(settleUsedCode(null)).toBe("none");
+    // The defaults (no `localStorage` in Bun) are "none", not a crash.
+    expect(rememberUsedCode("BIENVENIDA10")).toBe(false);
+    expect(readUsedCode()).toBeNull();
+    expect(settleUsedCode()).toBe("none");
+  });
+});
+
+describe("paying a booking forgets the coupon it used, and only that one", () => {
+  test("she holds the code the booking used: it is forgotten, and so is the note of it", () => {
+    const { storage, data } = memory({
+      [APPLIED_CODE_KEY]: "BIENVENIDA10",
+      [USED_CODE_KEY]: "BIENVENIDA10",
+    });
+    expect(settleUsedCode(storage)).toBe("cleared");
+    expect(data.has(APPLIED_CODE_KEY)).toBe(false);
+    expect(data.has(USED_CODE_KEY)).toBe(false);
+  });
+
+  test("she holds ANOTHER code (one refused for this treatment, one the online discount beat): it stays hers, and the note of the used one goes", () => {
+    const { storage, data } = memory({
+      [APPLIED_CODE_KEY]: "KEPT-FOR-LATER",
+      [USED_CODE_KEY]: "BIENVENIDA10",
+    });
+    expect(settleUsedCode(storage)).toBe("kept");
+    expect(data.get(APPLIED_CODE_KEY)).toBe("KEPT-FOR-LATER");
+    expect(data.has(USED_CODE_KEY)).toBe(false);
+  });
+
+  test("nothing noted as used: nothing is forgotten, however it came to be held", () => {
+    const { storage, data } = memory({ [APPLIED_CODE_KEY]: "BIENVENIDA10" });
+    expect(settleUsedCode(storage)).toBe("none");
+    expect(data.get(APPLIED_CODE_KEY)).toBe("BIENVENIDA10");
+  });
+
+  test("a code used and no longer held leaves nothing behind", () => {
+    const { storage, data } = memory({ [USED_CODE_KEY]: "BIENVENIDA10" });
+    expect(settleUsedCode(storage)).toBe("kept");
+    expect(data.size).toBe(0);
+  });
+
+  test("a second visit to the confirmation page forgets nothing more", () => {
+    const { storage, data } = memory({
+      [APPLIED_CODE_KEY]: "BIENVENIDA10",
+      [USED_CODE_KEY]: "BIENVENIDA10",
+    });
+    settleUsedCode(storage);
+    // A new code applied later survives a reload of the old confirmation page.
+    data.set(APPLIED_CODE_KEY, "NEXT-ONE");
+    expect(settleUsedCode(storage)).toBe("none");
+    expect(data.get(APPLIED_CODE_KEY)).toBe("NEXT-ONE");
   });
 });

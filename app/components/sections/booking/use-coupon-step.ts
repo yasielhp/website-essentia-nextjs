@@ -42,8 +42,9 @@ import type { PublicCouponReason } from "@/lib/coupons/types";
  *
  * KNOWN, AND A PRODUCT DECISION (not fixed here): a visitor who abandons at the
  * bank and starts a NEW booking within ~30 minutes is refused a
- * one-use-per-client coupon (`client_limit`, said to her as "not valid")
- * because her pending booking holds the use. The form does not resume the
+ * one-use-per-client coupon (`client_limit`, which the public hears as
+ * `not_for_booking`: «No está disponible para esta reserva») because her
+ * pending booking holds the use. The form does not resume the
  * booking from the bank's cancel URL (`?payment=cancel&bookingId=`) nor
  * supersede the earlier one.
  */

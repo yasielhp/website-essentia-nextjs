@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { targetCaption } from "./target-caption";
 
 /**
@@ -19,18 +19,50 @@ describe("where the button leads", () => {
     });
   });
 
-  test.each(["/es/reserva", "/wellness?x=1#top", "https://example.com/oferta"])(
-    "%s is said as typed",
+  test.each(["/es/reserva", "/wellness?x=1#top"])(
+    "%s, an address on this site, is said as typed and stays in the tab",
     (address) => {
       expect(targetCaption(address, null)).toEqual({
         kind: "address",
         address,
+        newTab: false,
         keepsCode: null,
       });
       // Space around it is not part of it.
       expect(targetCaption(`  ${address}  `, null)).toMatchObject({ address });
     },
   );
+
+  test("another site's full address is said as typed and says it opens a new tab", () => {
+    expect(targetCaption("https://example.com/oferta", null)).toEqual({
+      kind: "address",
+      address: "https://example.com/oferta",
+      newTab: true,
+      keepsCode: null,
+    });
+  });
+
+  describe("a full address of this site's own host", () => {
+    const original = process.env.NEXT_PUBLIC_APP_URL;
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_APP_URL = "https://www.essentia.example";
+    });
+    afterEach(() => {
+      if (original === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+      else process.env.NEXT_PUBLIC_APP_URL = original;
+    });
+
+    test("is said as the path it goes to, in the same tab (not as a new-tab link)", () => {
+      expect(
+        targetCaption("https://essentia.example/es/bienestar?x=1#a", null),
+      ).toEqual({
+        kind: "address",
+        address: "/es/bienestar?x=1#a",
+        newTab: false,
+        keepsCode: null,
+      });
+    });
+  });
 
   test.each([
     "http://example.com",
@@ -58,6 +90,7 @@ describe("the coupon it keeps", () => {
     expect(targetCaption("/es/reserva", "BIENVENIDA10")).toEqual({
       kind: "address",
       address: "/es/reserva",
+      newTab: false,
       keepsCode: "BIENVENIDA10",
     });
     expect(targetCaption("https://example.com", "BIENVENIDA10")).toMatchObject({

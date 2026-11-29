@@ -51,9 +51,11 @@ export function PriceSummary({
           {block.onlineDiscountEur > 0 && (
             <div className="flex items-baseline justify-between text-sm">
               <span className="text-petroleum-400">{t("discountLabel")}</span>
-              <span className="text-red-600">
+              <span className="text-petroleum-700">
                 −{money(block.onlineDiscountEur)}
-                {onlinePercent > 0 && <> (−{onlinePercent}%)</>}
+                {onlinePercent > 0 && (
+                  <> {t("discountPercent", { percent: onlinePercent })}</>
+                )}
               </span>
             </div>
           )}

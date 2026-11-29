@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDrawableTarget, promoTarget } from "./target";
@@ -160,4 +160,55 @@ test("the module imports only the rule of an address and the booking link, and n
     (m) => m[1],
   );
   expect(imports).toEqual(["@/lib/promo/url", "./booking-href"]);
+});
+
+describe("a full address of this site's own host", () => {
+  const original = process.env.NEXT_PUBLIC_APP_URL;
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://essentia.example";
+  });
+  afterEach(() => {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = original;
+  });
+
+  test.each([
+    ["https://essentia.example/es/bienestar", "/es/bienestar"],
+    ["https://www.essentia.example/es/bienestar?x=1#a", "/es/bienestar?x=1#a"],
+    ["https://essentia.example", "/"],
+  ])("%s goes to its path, in the same tab", (href, path) => {
+    const target = promoTarget({ href, code: null, locale: "es" });
+    expect(target).toEqual({ href: path, external: false });
+    expect(isDrawableTarget(target!)).toBe(true);
+  });
+
+  test("another site's address still goes to a new tab, as typed", () => {
+    expect(
+      promoTarget({ href: "https://example.com/x", code: null, locale: "es" }),
+    ).toEqual({ href: "https://example.com/x", external: true });
+  });
+
+  test("with the site's address unset, the same address is another site's", () => {
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    expect(
+      promoTarget({
+        href: "https://essentia.example/es/bienestar",
+        code: null,
+        locale: "es",
+      }),
+    ).toEqual({
+      href: "https://essentia.example/es/bienestar",
+      external: true,
+    });
+  });
+
+  test("the coupon is still not part of the decision", () => {
+    expect(
+      promoTarget({
+        href: "https://essentia.example/es/bienestar",
+        code: "BIENVENIDA10",
+        locale: "es",
+      }),
+    ).toEqual({ href: "/es/bienestar", external: false });
+  });
 });

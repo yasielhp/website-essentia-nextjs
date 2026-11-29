@@ -1,4 +1,5 @@
 import type { DetailsState } from "@/types";
+import type { CouponView } from "@/lib/coupons/step-state";
 import type { PublicCouponReason } from "@/lib/coupons/types";
 import type { ConfirmResult } from "./booking-submit";
 import type { RedsysFormData } from "./steps/payment-overlay";
@@ -44,7 +45,16 @@ export type ConfirmNext =
 
 /** A sentence over the step, besides the coupon's own notice. */
 export type ConfirmProblem =
-  "failed" | "busy" | "priceChanged" | "paymentTryAgain";
+  | "failed"
+  | "busy"
+  | "priceChanged"
+  | "paymentTryAgain"
+  /**
+   * The coupon was not applied and nothing was charged (a refusal at the last
+   * step, or at the bank's door). It is said in the coupon row too, inside the
+   * summary; this is the line next to the button, where she is looking.
+   */
+  | "couponNotApplied";
 
 export type ConfirmEffects = {
   clearVisit: boolean;
@@ -55,6 +65,11 @@ export type ConfirmEffects = {
   /** The hour was taken: the calendar's own message, not the step's. */
   slotTaken: boolean;
   problem: ConfirmProblem | null;
+  /**
+   * The coupon row is brought into view: its notice is about to appear there,
+   * and the button she pressed is below the summary card.
+   */
+  scrollToCoupon: boolean;
   coupon:
     | { kind: "none" }
     | {
@@ -73,6 +88,7 @@ const NOTHING: ConfirmEffects = {
   next: { to: "stay" },
   slotTaken: false,
   problem: null,
+  scrollToCoupon: false,
   coupon: { kind: "none" },
 };
 
@@ -83,7 +99,25 @@ const MADE: ConfirmEffects = {
   settled: "promoted",
 };
 
-export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
+/**
+ * What the form was doing when it got the answer, which changes what some
+ * answers mean to her.
+ */
+export type ConfirmContext = {
+  /**
+   * A coupon was in play: one was sent to the last step and the checkout was
+   * told the total on screen (`expectedChargeCents`). Without one, the form
+   * sent no expectation, and a `changed` from the checkout is only "the booking
+   * moved under the request", which says nothing about a price she was shown.
+   * Defaults to true, the meaning every answer had before.
+   */
+  couponInPlay?: boolean;
+};
+
+export function effectsOfConfirm(
+  result: ConfirmResult,
+  { couponInPlay = true }: ConfirmContext = {},
+): ConfirmEffects {
   switch (result.kind) {
     // Nothing was written: her details are not in order, the terms box most of
     // all. Back to the details step, with each error under its field.
@@ -107,6 +141,8 @@ export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
     case "couponRefused":
       return {
         ...NOTHING,
+        problem: "couponNotApplied",
+        scrollToCoupon: true,
         coupon: {
           kind: "refused",
           reason: result.reason,
@@ -137,6 +173,8 @@ export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
       return {
         ...MADE,
         bookingId: result.bookingId,
+        problem: "couponNotApplied",
+        scrollToCoupon: true,
         coupon: {
           kind: "refused",
           reason: result.reason,
@@ -145,11 +183,23 @@ export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
       };
 
     // The booking waits for its payment but its price is not the one she saw.
+    // With NO coupon in play nothing was shown that could have changed (the
+    // form sent no expected total): "the price has changed" would be a claim
+    // about a price she was never told apart from the ordinary one, so the
+    // neutral line is said, and there is no coupon to ask about again.
     case "priceChanged":
+      if (!couponInPlay) {
+        return {
+          ...MADE,
+          bookingId: result.bookingId,
+          problem: "failed",
+        };
+      }
       return {
         ...MADE,
         bookingId: result.bookingId,
         problem: "priceChanged",
+        scrollToCoupon: true,
         coupon: { kind: "recheck" },
       };
 
@@ -166,4 +216,23 @@ export function effectsOfConfirm(result: ConfirmResult): ConfirmEffects {
     case "notOpen":
       return { ...NOTHING, settled: "reset", problem: "failed" };
   }
+}
+
+/**
+ * The coupon to note as USED: the one that was applied on screen when the
+ * booking goes to the bank, or turns out to be paid already. The confirmation
+ * page forgets a stored code only if it is this one (`settleUsedCode`). A code
+ * the online discount beat, or one refused for this treatment, was not used by
+ * the booking, so it is not noted and stays hers after paying.
+ *
+ * `view` is the one on screen when she pressed the button, not a later one.
+ */
+export function usedCouponCode(
+  view: Pick<CouponView, "line" | "codeToSend">,
+  next: ConfirmNext,
+): string | null {
+  if (view.line !== "applied" || !view.codeToSend) return null;
+  return next.to === "redsys" || next.to === "alreadyPaid"
+    ? view.codeToSend
+    : null;
 }

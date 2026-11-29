@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfirmResult } from "./booking-submit";
-import { effectsOfConfirm } from "./confirm-effects";
+import { effectsOfConfirm, usedCouponCode } from "./confirm-effects";
 import type { RedsysFormData } from "./steps/payment-overlay";
 
 /**
@@ -31,7 +31,10 @@ describe("an answer that made no booking leaves her saved visit and her beliefs 
     expect(fx.settled).toBe("unchanged");
     expect(fx.bookingId).toBeNull();
     expect(fx.next).toEqual({ to: "stay" });
-    expect(fx.problem).toBeNull();
+    // Said next to the button too, and the coupon row is brought into view:
+    // the notice is inside the summary card, above the button she pressed.
+    expect(fx.problem).toBe("couponNotApplied");
+    expect(fx.scrollToCoupon).toBe(true);
     expect(fx.coupon).toEqual({
       kind: "refused",
       reason: "invalid",
@@ -128,6 +131,8 @@ describe("the checkout's answers, after the booking was made", () => {
       settled: "promoted",
       bookingId: BOOKING,
       next: { to: "stay" },
+      problem: "couponNotApplied",
+      scrollToCoupon: true,
       coupon: { kind: "refused", reason: "invalid", nothingCharged: true },
     });
   });
@@ -139,9 +144,27 @@ describe("the checkout's answers, after the booking was made", () => {
       settled: "promoted",
       bookingId: BOOKING,
       problem: "priceChanged",
+      scrollToCoupon: true,
       coupon: { kind: "recheck" },
       next: { to: "stay" },
     });
+  });
+
+  test("nothing else brings the coupon row into view", () => {
+    for (const result of [
+      { kind: "failed" },
+      { kind: "busy" },
+      { kind: "slotTaken" },
+      { kind: "alreadyConfirmed" },
+      { kind: "unpaid" },
+      { kind: "alreadyPaid" },
+      { kind: "redsys", formData: FORM },
+      { kind: "paymentTryAgain", bookingId: BOOKING },
+      { kind: "notOpen" },
+      { kind: "incomplete", errors: {} },
+    ] as ConfirmResult[]) {
+      expect(effectsOfConfirm(result).scrollToCoupon).toBe(false);
+    }
   });
 
   test("a busy checkout: the booking waits, she may press again", () => {
@@ -187,9 +210,9 @@ describe("the form applies them in the right order", () => {
   test("what the visit loses is decided by `effectsOfConfirm` and by nothing else: `clearStorage()` is called once, under its flag", () => {
     expect(BODY.match(/clearStorage\(\)/g)).toHaveLength(1);
     expect(BODY).toMatch(/if \(fx\.clearVisit\) clearStorage\(\);/);
-    expect(BODY).toContain("effectsOfConfirm(result)");
+    expect(BODY).toContain("effectsOfConfirm(result, {");
     // The decision is made before the one thing it guards.
-    expect(BODY.indexOf("effectsOfConfirm(result)")).toBeLessThan(
+    expect(BODY.indexOf("effectsOfConfirm(result, {")).toBeLessThan(
       BODY.indexOf("clearStorage()"),
     );
   });
@@ -264,5 +287,136 @@ describe("the last step's own source", () => {
     ]) {
       expect(SUBMIT).toContain(`"${code}"`);
     }
+  });
+});
+
+describe("the coupon noted as used when the booking goes to the bank", () => {
+  const applied = { line: "applied", codeToSend: "BIENVENIDA10" } as const;
+
+  test("a coupon applied on screen when she pressed the button, and the bank (or a booking already paid) next: that code", () => {
+    expect(usedCouponCode(applied, { to: "redsys", formData: FORM })).toBe(
+      "BIENVENIDA10",
+    );
+    expect(usedCouponCode(applied, { to: "alreadyPaid" })).toBe("BIENVENIDA10");
+  });
+
+  test("a coupon the online discount beat was not used by the booking: nothing is noted, and it stays hers after paying", () => {
+    expect(
+      usedCouponCode(
+        { line: "beaten", codeToSend: "BIENVENIDA10" },
+        { to: "redsys", formData: FORM },
+      ),
+    ).toBeNull();
+  });
+
+  test("no coupon applied (none held, checking, a refusal): nothing is noted", () => {
+    for (const line of ["prompt", "checking", "error"] as const) {
+      expect(
+        usedCouponCode(
+          { line, codeToSend: null },
+          { to: "redsys", formData: FORM },
+        ),
+      ).toBeNull();
+    }
+    expect(
+      usedCouponCode(
+        { line: "applied", codeToSend: null },
+        { to: "redsys", formData: FORM },
+      ),
+    ).toBeNull();
+  });
+
+  test("an answer that goes nowhere near the bank notes nothing: a refused coupon, a changed price, an unpaid booking", () => {
+    for (const next of [
+      { to: "stay" },
+      { to: "details", errors: {} },
+      { to: "datetime" },
+      { to: "unpaid" },
+    ] as const) {
+      expect(usedCouponCode(applied, next)).toBeNull();
+    }
+  });
+});
+
+describe("a refusal is said next to the button, and the row is shown", () => {
+  const CONTENT = readFileSync(
+    join(import.meta.dir, "booking-content.tsx"),
+    "utf8",
+  );
+
+  test("the line over the buttons is an alert with the sentence of the coupon", () => {
+    expect(CONTENT).toMatch(
+      /confirmProblem === "couponNotApplied"\s*\?\s*tConfirmStep\("couponNotApplied"\)/,
+    );
+    expect(CONTENT).toMatch(
+      /\{confirmProblem && currentStepId === "confirm" && \(\s*<p\s+role="alert"/,
+    );
+  });
+
+  test("bringing the row into view is guarded: a missing row, a browser without the method, reduced motion, an error", () => {
+    const start = CONTENT.indexOf("function showCouponRow()");
+    const body = CONTENT.slice(
+      start,
+      CONTENT.indexOf("function BookingContentInner", start),
+    );
+    expect(body).toContain("document.getElementById(COUPON_ROW_ID)");
+    expect(body).toMatch(/typeof row\.scrollIntoView !== "function"/);
+    expect(body).toContain("prefers-reduced-motion: reduce");
+    expect(body).toMatch(/catch \{\}/);
+    expect(CONTENT).toMatch(/if \(fx\.scrollToCoupon\) showCouponRow\(\);/);
+  });
+});
+
+describe("`changed` with no coupon in play is not a price she was shown", () => {
+  const changed = { kind: "priceChanged", bookingId: BOOKING } as const;
+
+  test("without a coupon the neutral line is said, not «the price has changed»; the booking still waits and nothing is asked again", () => {
+    const fx = effectsOfConfirm(changed, { couponInPlay: false });
+    expect(fx).toMatchObject({
+      clearVisit: true,
+      settled: "promoted",
+      bookingId: BOOKING,
+      problem: "failed",
+      scrollToCoupon: false,
+      coupon: { kind: "none" },
+      next: { to: "stay" },
+    });
+  });
+
+  test("with a coupon in play it is the price that changed under her, as before", () => {
+    for (const context of [{ couponInPlay: true }, {}, undefined]) {
+      expect(effectsOfConfirm(changed, context)).toMatchObject({
+        problem: "priceChanged",
+        scrollToCoupon: true,
+        coupon: { kind: "recheck" },
+      });
+    }
+  });
+
+  test("nothing else in the answers depends on it", () => {
+    for (const result of [
+      { kind: "failed" },
+      { kind: "busy" },
+      { kind: "couponRefused", reason: "invalid" },
+      { kind: "couponUnavailable", reason: "invalid", bookingId: BOOKING },
+      { kind: "paymentTryAgain", bookingId: BOOKING },
+      { kind: "notOpen" },
+      { kind: "unpaid" },
+    ] as ConfirmResult[]) {
+      expect(effectsOfConfirm(result, { couponInPlay: false })).toEqual(
+        effectsOfConfirm(result, { couponInPlay: true }),
+      );
+    }
+  });
+
+  test("the form says whether a coupon was in play from what it sent, not from what it holds", () => {
+    const CONTENT = readFileSync(
+      join(import.meta.dir, "booking-content.tsx"),
+      "utf8",
+    );
+    expect(CONTENT).toMatch(
+      /effectsOfConfirm\(result, \{\s*couponInPlay: couponInPlay !== null,\s*\}\)/,
+    );
+    expect(CONTENT).toMatch(/coupon: couponInPlay,/);
   });
 });

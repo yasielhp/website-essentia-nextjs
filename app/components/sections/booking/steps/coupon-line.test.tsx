@@ -83,7 +83,7 @@ describe("a coupon in force: «Cupón BIENVENIDA10 · −7,00 € · Quitar»", 
 
   test("Quitar is a button named after the coupon it removes", () => {
     expect(html).toMatch(
-      /<button[^>]*type="button"[^>]*aria-label="Quitar cupón BIENVENIDA10"[^>]*>Quitar<\/button>/,
+      /<button[^>]*type="button"[^>]*aria-label="Quitar el cupón BIENVENIDA10"[^>]*>Quitar<\/button>/,
     );
   });
 
@@ -123,10 +123,10 @@ describe("a coupon the online discount beats", () => {
 
   test("it says the coupon does not add, in a line that is read out and shown, and keeps a Quitar", () => {
     expect(html).toMatch(
-      /<p aria-live="polite" class="[^"]*text-sm[^"]*">Tu cupón no suma: ya tienes un descuento igual o mayor\.<\/p>/,
+      /<p aria-live="polite" class="[^"]*text-sm[^"]*">Ya tienes un descuento igual o mayor por pagar online, así que el cupón no se aplica\.<\/p>/,
     );
     expect(html).not.toContain('class="sr-only"');
-    expect(html).toContain('aria-label="Quitar cupón BIENVENIDA10"');
+    expect(html).toContain('aria-label="Quitar el cupón BIENVENIDA10"');
   });
 
   test("it takes no amount off: there is none to show", () => {
@@ -188,7 +188,7 @@ describe("a refusal brings the field back with the code that failed", () => {
   });
 
   test("she can close it", () => {
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Cancelar<\/button>/);
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Cerrar<\/button>/);
   });
 
   test("every reason has its own words, in both languages", () => {
@@ -246,7 +246,7 @@ describe("the field while a check runs", () => {
     expect(checking).toContain("animate-spin");
   });
 
-  test("Apply and Cancelar are off, so nothing is asked twice", () => {
+  test("Apply and Cerrar are off, so nothing is asked twice", () => {
     const buttons = [...checking.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     expect(buttons).toHaveLength(2);
     for (const button of buttons) expect(button).toContain("disabled");
@@ -270,11 +270,11 @@ describe("while the confirmation is in flight the coupon cannot be changed", () 
       codeToSend: "BIENVENIDA10",
     });
     expect(html).toMatch(
-      /<button[^>]*aria-label="Quitar cupón BIENVENIDA10"[^>]*disabled|<button[^>]*disabled[^>]*aria-label="Quitar cupón BIENVENIDA10"/,
+      /<button[^>]*aria-label="Quitar el cupón BIENVENIDA10"[^>]*disabled|<button[^>]*disabled[^>]*aria-label="Quitar el cupón BIENVENIDA10"/,
     );
   });
 
-  test("the field only reads, and Apply and Cancelar are off", () => {
+  test("the field only reads, and Apply and Cerrar are off", () => {
     const html = render(
       <CouponField
         view={{
@@ -323,7 +323,121 @@ describe("focus follows what she did", () => {
     );
   });
 
-  test("after Quitar or Cancelar the focus returns to the prompt", () => {
+  test("after Quitar or Cerrar the focus returns to the prompt", () => {
     expect(SOURCE.match(/focusPrompt\.current = true/g)).toHaveLength(2);
+  });
+});
+
+describe("a retry after a refusal never blanks the field", () => {
+  const field = (over: Partial<CouponView>) =>
+    render(
+      <CouponField
+        view={{ ...VIEW, ...over }}
+        autoFocus={false}
+        onApply={noop}
+        onClose={noop}
+      />,
+    );
+  const value = (html: string) => /<input[^>]*value="([^"]*)"/.exec(html)?.[1];
+
+  test("after a refusal it holds the code that failed", () => {
+    expect(
+      value(
+        field({
+          line: "error",
+          code: "NOPE12",
+          rejected: "NOPE12",
+          notice: "invalid",
+        }),
+      ),
+    ).toBe("NOPE12");
+  });
+
+  test("while the retry is checked (the refusal is cleared, the code is the one being asked about) it still holds that code", () => {
+    expect(
+      value(
+        field({ line: "checking", code: "NOPE12", rejected: null, busy: true }),
+      ),
+    ).toBe("NOPE12");
+  });
+
+  test("a field opened by her on nothing starts empty", () => {
+    expect(value(field({ line: "prompt" }))).toBe("");
+  });
+
+  test("the field is rebuilt when the line changes from a refusal to a check, and starts from the code, not from what was cleared", () => {
+    const SOURCE = readFileSync(
+      join(import.meta.dir, "coupon-line.tsx"),
+      "utf8",
+    );
+    expect(SOURCE).toMatch(
+      /useState\(view\.rejected \?\? view\.code \?\? ""\)/,
+    );
+  });
+});
+
+describe("the card does not jump while a coupon is checked", () => {
+  test("the words «Comprobando el cupón…» are for a screen reader only: the spinner is what is seen", () => {
+    const html = line({ line: "checking", code: "BIENVENIDA10", busy: true });
+    expect(html).toContain("animate-spin");
+    expect(html).toMatch(
+      /<p aria-live="polite" class="sr-only">Comprobando el cupón…<\/p>/,
+    );
+  });
+
+  test("a coupon in force is announced, not repeated on screen", () => {
+    const html = line(
+      { line: "applied", code: "BIENVENIDA10", codeToSend: "BIENVENIDA10" },
+      "7,00 €",
+    );
+    expect(html).toMatch(
+      /<p aria-live="polite" class="sr-only">Cupón BIENVENIDA10/,
+    );
+  });
+
+  test("only the coupon the online discount beats says something on screen", () => {
+    const html = line(
+      {
+        line: "beaten",
+        code: "BIENVENIDA10",
+        codeToSend: "BIENVENIDA10",
+        beaten: true,
+      },
+      null,
+    );
+    expect(html).toMatch(
+      /<p aria-live="polite" class="text-petroleum-500[^"]*">Ya tienes un descuento igual o mayor por pagar online, así que el cupón no se aplica\.<\/p>/,
+    );
+  });
+});
+
+describe("the discount is not drawn in red, which is for what is wrong", () => {
+  test("the amount of a coupon in force is petroleum", () => {
+    const html = line(
+      { line: "applied", code: "BIENVENIDA10", codeToSend: "BIENVENIDA10" },
+      "7,00 €",
+    );
+    expect(html).toMatch(
+      /<span class="[^"]*text-petroleum-700[^"]*[^>]*>−7,00 €<\/span>/,
+    );
+    expect(html).not.toContain("red");
+  });
+
+  test("an error still is red", () => {
+    const html = line({
+      line: "error",
+      code: "NOPE12",
+      rejected: "NOPE12",
+      notice: "invalid",
+    });
+    expect(html).toContain("text-red-600");
+  });
+});
+
+describe("the row has an address, so the form can bring it into view", () => {
+  test("a fixed id on its root, with room under a sticky header", () => {
+    const html = line({});
+    expect(html).toContain('id="booking-coupon-row"');
+    expect(html).toMatch(/id="booking-coupon-row" class="[^"]*scroll-mt-24/);
   });
 });

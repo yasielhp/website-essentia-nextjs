@@ -52,6 +52,7 @@ const ready = (
   couponCode: "BIENVENIDA10",
   couponChecked: true,
   warnings: [],
+  blocked: false,
   ...over,
 });
 const view = (status: WelcomeCardStatus | null, locale: "es" | "en" = "es") =>
@@ -130,7 +131,7 @@ describe("the status", () => {
   test("on: the switch, the languages with a title and a button, and the coupon", () => {
     const html = view(ready());
     expect(html).toContain("Encendida");
-    expect(html).toContain("Con título y botón en: Español, English");
+    expect(html).toContain("Con título y botón en: español, inglés");
     expect(html).toContain("Cupón: BIENVENIDA10");
     expect(html).not.toContain("Apagada");
     expect(html).not.toContain("No se pudo");
@@ -142,9 +143,37 @@ describe("the status", () => {
     expect(html).not.toContain("Encendida");
   });
 
+  test("on but nobody would see it now: an amber pill that says so, not the green 'On'", () => {
+    const html = view(ready({ blocked: true }));
+    expect(html).toContain("Encendida, pero no sale");
+    expect(html).toContain("bg-yellow-100 text-yellow-800");
+    expect(html).not.toContain("bg-green-100");
+    const english = view(ready({ blocked: true }), "en");
+    expect(english).toContain("On, but not showing");
+  });
+
+  test("on and working keeps the green pill, and off keeps the grey one", () => {
+    expect(view(ready())).toContain("bg-green-100 text-green-800");
+    const off = view(ready({ enabled: false, blocked: false }));
+    expect(off).toContain("bg-sand-100 text-petroleum-500");
+    expect(off).not.toContain("bg-yellow-100");
+  });
+
+  test("a window that is off says only that it is off: no word about its coupon", () => {
+    const html = view(
+      ready({
+        enabled: false,
+        couponChecked: true,
+        warnings: [],
+      }),
+    );
+    expect(html).not.toContain("bg-yellow-50");
+    expect(html).not.toContain("No se pudo comprobar");
+  });
+
   test("one language written, none, and no coupon", () => {
     expect(view(ready({ complete: ["en"] }))).toContain(
-      "Con título y botón en: English",
+      "Con título y botón en: inglés",
     );
     expect(view(ready({ complete: [] }))).toContain(
       "Ningún idioma tiene título y botón",
@@ -215,7 +244,7 @@ describe("the status", () => {
   test("in English", () => {
     expect(view(ready(), "en")).toContain("On");
     expect(view(ready(), "en")).toContain(
-      "With a title and a button in: Español, English",
+      "With a title and a button in: Spanish, English",
     );
     expect(view(ready(), "en")).toContain("Coupon: BIENVENIDA10");
     expect(view({ kind: "failed" }, "en")).toContain(

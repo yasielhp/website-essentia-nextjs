@@ -54,6 +54,8 @@ export type BookingNavigationProps = {
   loading: boolean;
   checking: boolean;
   canProceed: boolean;
+  /** The steps before are closed (the booking is made): no way back. */
+  backHidden?: boolean;
   onBack: () => void;
   onNext: () => void;
   onConfirm: () => void;
@@ -66,6 +68,7 @@ export function BookingNavigation({
   loading,
   checking,
   canProceed,
+  backHidden = false,
   onBack,
   onNext,
   onConfirm,
@@ -78,6 +81,7 @@ export function BookingNavigation({
       loading={loading}
       checking={checking}
       canProceed={canProceed}
+      backHidden={backHidden}
       onBack={onBack}
       onNext={onNext}
       onConfirm={onConfirm}

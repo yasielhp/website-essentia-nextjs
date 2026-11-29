@@ -73,6 +73,7 @@ export function PromoDialog({
   const id = useId();
   const titleId = `${id}-title`;
   const bodyId = `${id}-body`;
+  const chipId = `${id}-code`;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [backdrop] = useState(createBackdropGuard);
 
@@ -108,6 +109,12 @@ export function PromoDialog({
 
   const eyebrow = text.eyebrow.trim();
   const body = text.body.trim();
+  // What a screen reader reads after the title: the text, and the code with its
+  // discount (the chip), which is what the window is for.
+  const describedBy =
+    [body !== "" ? bodyId : null, code !== null ? chipId : null]
+      .filter((value): value is string => value !== null)
+      .join(" ") || undefined;
 
   // Never a link to an address nobody checked: the hooks above have run, and
   // nothing is drawn (the effect finds no dialog to open).
@@ -122,7 +129,7 @@ export function PromoDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      aria-describedby={body !== "" ? bodyId : undefined}
+      aria-describedby={describedBy}
       tabIndex={-1}
       // Escape fires `cancel`: the container decides what closing means.
       onCancel={(event) => {
@@ -174,9 +181,15 @@ export function PromoDialog({
           </p>
         )}
         {code !== null && (
-          <p className="border-petroleum-400 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm">
+          <p
+            id={chipId}
+            className="border-petroleum-400 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm"
+          >
             <span className="sr-only">{codeLabel}: </span>
-            <span translate="no" className="font-mono tracking-wide break-all">
+            <span
+              translate="no"
+              className="font-body tracking-[0.12em] break-all"
+            >
               {code}
             </span>
             {discountLine !== null && (

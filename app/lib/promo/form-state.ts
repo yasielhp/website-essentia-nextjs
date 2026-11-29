@@ -61,12 +61,15 @@ export type PromoFormState = {
 
 /**
  * What the button's address box shows as an example, by the language of the
- * TEXT being written (not the dashboard's): the booking page of that language.
- * They are addresses, not words, so they are not translated.
+ * TEXT being written (not the dashboard's): the wellness page of that language
+ * (`/bienestar` and `/wellness` in `i18n/routing.ts`; Spanish has its prefix,
+ * English, the default, has none). Not the booking page: an empty box already
+ * leads there, so it would be an example of nothing to type. They are
+ * addresses, not words, so they are not translated.
  */
 export const PROMO_URL_EXAMPLES: Record<PromoLocale, string> = {
-  es: "/es/reserva",
-  en: "/booking",
+  es: "/es/bienestar",
+  en: "/wellness",
 };
 
 /**

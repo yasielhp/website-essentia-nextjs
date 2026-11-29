@@ -74,6 +74,7 @@ export function ScopePicker({
     load.status === "ready" &&
     unknown.serviceIds.length + unknown.tierIds.length > 0;
   const tierLabels = load.status === "ready" ? load.tierLabels : {};
+  const serviceTitles = load.status === "ready" ? load.serviceTitles : {};
   const held = serviceIds.length + tierIds.length;
 
   // What the two selects are made of, from the same words as the rest.
@@ -114,6 +115,7 @@ export function ScopePicker({
           commitOnArrows={false}
           // Below unless there is no room there, and then above.
           placement="auto"
+          {...filterWords}
           ariaDescribedBy={error ? "coupon-scope-error" : undefined}
           invalid={Boolean(error)}
         />
@@ -196,16 +198,26 @@ export function ScopePicker({
           </p>
           <p className="text-xs text-yellow-800">{t("unknownHelp")}</p>
           <ul className="flex flex-wrap gap-2">
-            {unknown.serviceIds.map((id) => (
-              <li key={`s-${id}`}>
-                <UnknownChip
-                  label={t("unknownService", { id })}
-                  removeLabel={t("removeUnknown", { name: id })}
-                  disabled={disabled}
-                  onRemove={() => onRemoveUnknown("service", id)}
-                />
-              </li>
-            ))}
+            {unknown.serviceIds.map((id) => {
+              // Its title when the read knows it, else "withdrawn": never its id.
+              const title = serviceTitles[id];
+              return (
+                <li key={`s-${id}`}>
+                  <UnknownChip
+                    label={
+                      title
+                        ? t("unknownService", { name: title })
+                        : t("unknownServiceGone")
+                    }
+                    removeLabel={t("removeUnknown", {
+                      name: title ?? t("unknownServiceGone"),
+                    })}
+                    disabled={disabled}
+                    onRemove={() => onRemoveUnknown("service", id)}
+                  />
+                </li>
+              );
+            })}
             {unknown.tierIds.map((id) => {
               const label = tierLabels[id];
               return (

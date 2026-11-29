@@ -3,12 +3,14 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { routing } from "../../../i18n/routing";
 import type { PromoReply } from "@/lib/promo/response";
+import { formatPrice } from "@/utils/format";
 import {
   CONSENT_GRACE_MS,
   consentAnswered,
   consentGateOf,
   dismissedVersions,
   discountLine,
+  euroAmount,
   EXCLUDED_ROUTES,
   isPromoPath,
   isTextEntry,
@@ -80,6 +82,8 @@ describe("the pages where it never shows", () => {
     "/newsletter/unsubscribe",
     "/experiences/running-club/register",
     "/es/experiencias/running-club/inscripcion",
+    "/contact",
+    "/es/contacto",
     "/es/experiencias/programas-educativos/inscripcion",
     "/sign-in",
     "/es/sign-up",
@@ -108,7 +112,6 @@ describe("the pages where it never shows", () => {
     "/medicine/intravenous-therapy/nad",
     "/blog",
     "/blog/some-post",
-    "/contact",
     "/shop",
     "/reviews",
     "/privacy",
@@ -179,7 +182,7 @@ describe("the pages where it never shows", () => {
     expect(pages.length).toBeGreaterThan(30);
 
     const flow =
-      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account)(\/|$)|\/bonus\/|\/register$/;
+      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account|contact)(\/|$)|\/bonus\/|\/register$/;
     const flows = pages.filter((page) => flow.test(page));
     // The ones the brief names are among them.
     for (const page of [
@@ -573,19 +576,53 @@ describe("what the discount line says", () => {
       key: "discountPercent",
       values: { value: 10 },
     });
-    const es = discountLine({ type: "fixed", value: 700 }, "es");
-    const en = discountLine({ type: "fixed", value: 700 }, "en");
-    expect(es.key).toBe("discountFixed");
-    // 700 cents is 7 euros, not 700.
-    expect((es.values as { amount: string }).amount).toMatch(/^7,00\s€$/);
-    expect((en.values as { amount: string }).amount).toBe("€7.00");
-    expect(
+    const amount = (cents: number, locale: "es" | "en") =>
       (
-        discountLine({ type: "fixed", value: 12_550 }, "es").values as {
+        discountLine({ type: "fixed", value: cents }, locale).values as {
           amount: string;
         }
-      ).amount,
-    ).toMatch(/^125,50\s€$/);
+      ).amount;
+    expect(discountLine({ type: "fixed", value: 700 }, "es").key).toBe(
+      "discountFixed",
+    );
+    // 700 cents is 7 euros, not 700, and a whole number of euros has no cents.
+    expect(amount(700, "es")).toMatch(/^7\s€$/);
+    expect(amount(700, "en")).toBe("€7");
+    expect(amount(12_550, "es")).toMatch(/^125,50\s€$/);
+    expect(amount(12_550, "en")).toBe("€125.50");
+  });
+
+  test("a whole number of euros loses its cents («10 € de descuento», not «10,00 €»), in both languages; one that is not whole keeps them", () => {
+    expect(euroAmount(1000, "es")).toMatch(/^10\s€$/);
+    expect(euroAmount(1000, "en")).toBe("€10");
+    expect(euroAmount(2500, "es")).toMatch(/^25\s€$/);
+    expect(euroAmount(2500, "en")).toBe("€25");
+    expect(euroAmount(100, "es")).toMatch(/^1\s€$/);
+    expect(euroAmount(750, "es")).toMatch(/^7,50\s€$/);
+    expect(euroAmount(750, "en")).toBe("€7.50");
+    expect(euroAmount(1001, "es")).toMatch(/^10,01\s€$/);
+    expect(euroAmount(1001, "en")).toBe("€10.01");
+    // A tenth of a euro is a fraction: two decimals, not one.
+    expect(euroAmount(1010, "es")).toMatch(/^10,10\s€$/);
+    // Thousands.
+    expect(euroAmount(150_000, "es")).toMatch(/^1\.?500\s€$/);
+    expect(euroAmount(150_000, "en")).toBe("€1,500");
+  });
+
+  test("with cents it is exactly what the rest of the site prints (formatPrice), so the two cannot drift", () => {
+    for (const cents of [1, 99, 150, 750, 1001, 12_550, 1_234_567]) {
+      for (const locale of ["es", "en"] as const) {
+        expect({ cents, locale, text: euroAmount(cents, locale) }).toEqual({
+          cents,
+          locale,
+          text: formatPrice(cents / 100, locale),
+        });
+      }
+    }
+  });
+
+  test("an amount that is not a whole number of cents is never cut short", () => {
+    expect(euroAmount(1000.5, "en")).toBe(formatPrice(10.005, "en"));
   });
 
   test("the locale is Spanish when it says so and English for anything else", () => {

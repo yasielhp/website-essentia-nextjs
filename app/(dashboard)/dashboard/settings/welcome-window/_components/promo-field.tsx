@@ -2,6 +2,7 @@
 
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { INVALID_BORDER } from "@/constants/form-styles";
 import type { PromoValidationKey } from "@/lib/promo/form-state";
 
 /**
@@ -91,6 +92,7 @@ export function PromoField({
         isValidElement<{
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
+          className?: string;
         }>(child) &&
         (child.type === "input" ||
           child.type === "textarea" ||
@@ -98,6 +100,9 @@ export function PromoField({
           ? cloneElement(child, {
               "aria-describedby": described,
               "aria-invalid": error || over ? true : undefined,
+              // Red border for a field that was refused (or went over its cap).
+              className:
+                `${child.props.className ?? ""} ${INVALID_BORDER}`.trim(),
             })
           : child,
       )}

@@ -103,3 +103,26 @@ describe("who passes `checking`", () => {
     );
   });
 });
+
+describe("the way back can be closed", () => {
+  test("by default it is there from the second step on, as it always was", () => {
+    expect(buttons(render()).map((b) => b.text)).toEqual([
+      expect.stringContaining("Volver"),
+      expect.stringContaining("Confirmar"),
+    ]);
+  });
+
+  test("closed (the booking form, once the booking is made), it is not drawn, and the final action is", () => {
+    const row = buttons(render({ backHidden: true }));
+    expect(row).toHaveLength(1);
+    expect(row[0]!.text).toContain("Confirmar");
+    expect(row[0]!.disabled).toBe(false);
+    expect(render({ backHidden: true })).not.toContain("Volver");
+  });
+
+  test("on the first step there was no way back to close", () => {
+    expect(
+      buttons(render({ step: 0, isLastStep: false })).map((b) => b.text),
+    ).toEqual([expect.stringContaining("Siguiente")]);
+  });
+});

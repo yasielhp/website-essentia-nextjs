@@ -343,7 +343,7 @@ describe("the picker copy is all read, and nothing is left from the boxes", () =
     expect(flat.es["coupons.scope.serviceDesc"]).toBe(
       "Incluye todos sus tratamientos, ahora y en el futuro",
     );
-    expect(flat.es["coupons.scope.tierOff"]).toBe("Apagado");
+    expect(flat.es["coupons.scope.tierOff"]).toBe("Inactivo");
     expect(flat.es["coupons.scope.included"]).toBe("Incluido");
     expect(flat.es["coupons.whoPicker.conditionsLabel"]).toBe("Condiciones");
     expect(flat.es["coupons.whoPicker.conditionsPlaceholder"]).toBe(

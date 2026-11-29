@@ -30,7 +30,21 @@ import type { SetBookingCouponResult } from "./types";
 export type CouponTaskDeps = {
   previewCoupon: (input: unknown) => Promise<PreviewCouponResult>;
   setBookingCoupon: (input: unknown) => Promise<SetBookingCouponResult>;
+  /** The browser's own time limit on a whole task; the default is `COUPON_TASK_DEADLINE_MS`. */
+  deadlineMs?: number;
 };
+
+/**
+ * How long the browser waits for the server about a coupon, a whole task (a
+ * change to the booking and then the figures) at most. The two actions have
+ * limits of their own on the server, but a page's server actions run one at a
+ * time and the call can be held up before it even starts, or the connection can
+ * stall: the step would stay "checking", with the button to the bank off, for
+ * as long as the network chose. Past this, the answer is "could not check" (the
+ * normal price and a notice, the rule of doubt), and whatever the server says
+ * later is thrown away.
+ */
+export const COUPON_TASK_DEADLINE_MS = 8000;
 
 const COULD_NOT_CHECK: Extract<CouponOutcome, { kind: "refused" }> = {
   kind: "refused",
@@ -70,6 +84,33 @@ async function preview(
 }
 
 export async function runCouponTask(
+  deps: CouponTaskDeps,
+  task: CouponTask,
+  code: string | null,
+  inputs: CouponInputs,
+): Promise<CouponOutcome> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<CouponOutcome>((resolve) => {
+    timer = setTimeout(
+      () =>
+        // A removal that did not answer is unknown, and she asked for it to
+        // go: her copy is dropped, as for any other failure of a removal.
+        resolve(
+          task === "remove"
+            ? { ...COULD_NOT_CHECK, keepStored: false }
+            : COULD_NOT_CHECK,
+        ),
+      deps.deadlineMs ?? COUPON_TASK_DEADLINE_MS,
+    );
+  });
+  try {
+    return await Promise.race([runTask(deps, task, code, inputs), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runTask(
   deps: CouponTaskDeps,
   task: CouponTask,
   code: string | null,

@@ -143,8 +143,11 @@ describe("what the page opens as", () => {
   test("the two languages are a switch over the texts; the one that cannot be shown yet is marked", () => {
     const html = render();
     expect(html).toContain('role="radiogroup"');
+    // The tabs name the languages as the campaigns' own switch does.
     expect(html).toContain("Español");
-    expect(html).toContain("English");
+    expect(html).toContain("Inglés");
+    expect(render({ locale: "en" })).toContain("Spanish");
+    expect(render({ locale: "en" })).toContain("English");
     // Spanish is written, English is not.
     expect(html).toContain('data-incomplete="en"');
     expect(html).not.toContain('data-incomplete="es"');
@@ -248,12 +251,19 @@ describe("what the page warns of", () => {
   });
 
   test("a language that cannot be shown, when the other can", () => {
-    expect(render()).toContain("Falta el título o el botón en English");
+    // The language is a word in a sentence: "inglés", "English", in the
+    // dashboard's own language, never an endonym in capitals.
+    expect(render()).toContain("Falta el título o el botón en inglés");
+    expect(render({ locale: "en" })).toContain("missing in English");
   });
 
   test("on with no coupon: it announces and leads to booking", () => {
     const html = render({ setting: setting({ couponCode: null }) });
-    expect(html).toContain("Sin cupón, la ventana solo anuncia");
+    // It is said ONCE, by the coupon section, and not again as a warning.
+    expect(html).toContain(
+      "Sin cupón, la ventana solo anuncia: su botón lleva a la dirección que pongas o, si no pones ninguna, a reservar.",
+    );
+    expect(html.match(/Sin cupón, la ventana solo anuncia/g)).toHaveLength(1);
   });
 
   test("on with no text at all: nothing would show", () => {
@@ -491,7 +501,8 @@ describe("accessibility of the fields and the warnings", () => {
     // On the body alone: the fields that are one line already cannot take one.
     const body = form.indexOf("<textarea");
     expect(form.indexOf("onKeyDown", body)).toBeGreaterThan(body);
-    expect(form.match(/onKeyDown/g)).toHaveLength(1);
+    // The body's own, and the form's (Enter in a box never saves it).
+    expect(form.match(/onKeyDown/g)).toHaveLength(2);
   });
 
   test("a line break that is PASTED into the body is still refused on save, by its field", async () => {
@@ -753,15 +764,18 @@ describe("the address the button leads to", () => {
     const html = render({ setting: withUrls("") });
     expect(html).toContain("Dirección del botón (opcional)");
     expect(html).toContain(
-      "Una dirección de esta web (empieza por /) o una completa (https://…). Vacío: el botón lleva a reservar.",
+      "Vacío: el botón lleva a reservar. Para otra página de esta web, copia la dirección de la barra del navegador sin el dominio (por ejemplo /es/bienestar). Para otra web, la dirección completa (https://…), que se abre en una pestaña nueva.",
     );
     expect(html).toContain(
-      "Si hay un cupón enlazado, también se guarda para el paso de pago.",
+      "Si la ventana anuncia un cupón, el código se guarda igualmente para el paso de pago.",
     );
     const english = render({ setting: withUrls(""), locale: "en" });
     expect(english).toContain("Button address (optional)");
     expect(english).toContain(
-      "If a coupon is linked, it is also kept for the payment step.",
+      "For another page of this website, copy the address from the browser bar without the domain (for example /wellness).",
+    );
+    expect(english).toContain(
+      "If the window announces a coupon, the code is kept for the payment step either way.",
     );
   });
 
@@ -783,7 +797,12 @@ describe("the address the button leads to", () => {
     expect(box).toContain('inputMode="url"');
     expect(box).toContain('autoCapitalize="none"');
     expect(box).toContain('spellCheck="false"');
-    expect(box).toContain('placeholder="/es/reserva"');
+    expect(box).toContain('placeholder="/es/bienestar"');
+    expect(
+      render({ setting: withUrls(""), locale: "en" }).match(
+        /<input[^>]*id="promo-es-url"[^>]*>/,
+      )?.[0],
+    ).toContain('placeholder="/es/bienestar"');
     expect(box).toContain('name="content.es.url"');
   });
 
@@ -1004,6 +1023,7 @@ describe("what the modal says and offers", () => {
         "reload",
         "save",
         "saving",
+        "statusBlocked",
         "statusOff",
         "statusOn",
       ]);
@@ -1031,5 +1051,141 @@ describe("which question is asked, from the page's two ways of asking", () => {
       cancel: "promo-cancel-button",
       link: "message-title",
     });
+  });
+});
+
+describe("the pill of the window's state: amber when it is on and nobody would see it", () => {
+  const pill = (html: string) =>
+    html.match(
+      /<span class="inline-flex items-center rounded-full[^"]*">([^<]*)<\/span>/,
+    );
+
+  test("on and working: green 'Encendida'", () => {
+    const html = render();
+    expect(pill(html)?.[1]).toBe("Encendida");
+    expect(pill(html)?.[0]).toContain("bg-green-100");
+  });
+
+  test("on, naming a coupon that has expired: amber, and says it does not show", () => {
+    const html = render({
+      coupons: {
+        status: "ready",
+        coupons: [listed({ endsAt: "2020-01-01T00:00:00.000Z" })],
+      },
+    });
+    expect(pill(html)?.[1]).toBe("Encendida, pero no sale");
+    expect(pill(html)?.[0]).toContain("bg-yellow-100");
+    expect(pill(html)?.[0]).not.toContain("bg-green-100");
+    expect(
+      pill(
+        render({
+          locale: "en",
+          coupons: {
+            status: "ready",
+            coupons: [listed({ endsAt: "2020-01-01T00:00:00.000Z" })],
+          },
+        }),
+      )?.[1],
+    ).toBe("On, but not showing");
+  });
+
+  test("on, naming a coupon the list does not hold, or with no language complete: amber too", () => {
+    expect(
+      pill(
+        render({
+          coupons: { status: "ready", coupons: [listed({ code: "X" })] },
+        }),
+      )?.[1],
+    ).toBe("Encendida, pero no sale");
+    expect(
+      pill(
+        render({ setting: setting({ content: defaultPromoModal().content }) }),
+      )?.[1],
+    ).toBe("Encendida, pero no sale");
+  });
+
+  test("one language written and the other not is still working: green", () => {
+    expect(pill(render())?.[1]).toBe("Encendida");
+  });
+
+  test("off: the grey 'Apagada', whatever its coupon", () => {
+    const html = render({
+      setting: setting({ enabled: false }),
+      coupons: {
+        status: "ready",
+        coupons: [listed({ endsAt: "2020-01-01T00:00:00.000Z" })],
+      },
+    });
+    expect(pill(html)?.[1]).toBe("Apagada");
+    expect(pill(html)?.[0]).toContain("bg-sand-100");
+  });
+
+  test("the pill is the window as SAVED, not as typed (the source judges the baseline)", () => {
+    const form = sourceOf("promo-form.tsx");
+    expect(form).toContain("blocksShowing(warningsOf(initial,");
+  });
+});
+
+describe("a save that was refused says so where Save is", () => {
+  const form = sourceOf("promo-form.tsx");
+
+  test("a line under the header says there is something to fix, when fields were refused and the server gave no notice", () => {
+    expect(form).toContain("!notice && Object.keys(errors).length > 0");
+    expect(form).toContain('t("errors.fieldsToFix")');
+    expect(es.settings.welcomeWindow.errors.fieldsToFix).toBe(
+      "Hay datos por corregir: revisa los campos marcados en rojo.",
+    );
+    expect(en.settings.welcomeWindow.errors.fieldsToFix).toBe(
+      "Some data needs fixing: check the fields marked in red.",
+    );
+    // above the form, next to the buttons
+    expect(form.indexOf('t("errors.fieldsToFix")')).toBeLessThan(
+      form.indexOf("<form id="),
+    );
+  });
+
+  test("the fields that were refused have a red border (and the counter that went over its cap too)", () => {
+    const field = sourceOf("promo-field.tsx");
+    expect(field).toContain("INVALID_BORDER");
+    expect(field).toContain('"aria-invalid": error || over ? true : undefined');
+  });
+});
+
+describe("Enter in a box does not save the window", () => {
+  const form = sourceOf("promo-form.tsx");
+
+  test("the form stops it for every box; the body's own rule about a line break stays", () => {
+    expect(form).toContain(
+      "if (enterWouldSubmit(e.key, e.target as HTMLElement)) {",
+    );
+    const markup = form.slice(form.indexOf("<form id="));
+    expect(markup.indexOf("enterWouldSubmit")).toBeLessThan(
+      markup.indexOf("noValidate"),
+    );
+    expect(form).toContain("keyAddsLineBreak");
+  });
+
+  test("the comments no longer say Enter submits, and no bar is said to replace the buttons", () => {
+    expect(form).not.toContain("Enter in a text field still does");
+    expect(form).not.toContain("lets Enter in a text field go on submitting");
+    expect(form).not.toMatch(/question takes their place/);
+  });
+});
+
+describe("while the window's page loads", () => {
+  test("its skeleton draws the two buttons of the header (Cancel and Save), as the page will", async () => {
+    const { PromoEditor } = await import("./promo-editor");
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider
+        locale="es"
+        messages={{ dashboard: es }}
+        timeZone="Atlantic/Canary"
+      >
+        <PromoEditor />
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain('role="status"');
+    // The header skeleton: one title block and two button blocks.
+    expect(html.match(/h-10 w-24 rounded-xl/g)).toHaveLength(2);
   });
 });

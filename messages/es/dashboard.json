@@ -357,6 +357,7 @@
       "delete": "Eliminar",
       "save": "Guardar",
       "saving": "Guardando…",
+      "couponNote": "Esta reserva usó el cupón {code}: si cambias el tipo de sesión o el lugar, el precio pasa a ser el de la lista, sin el descuento.",
       "sections": {
         "status": "Estado"
       },
@@ -534,7 +535,10 @@
           "error": "No se ha podido registrar el cobro."
         },
         "removeBonus": "Quitar bono",
-        "useBonus": "Usar bono (quedan {n})"
+        "useBonus": "Usar bono (quedan {n})",
+        "bonusErrors": {
+          "has_coupon": "Esta reserva lleva un cupón: quítalo antes de pagarla con un bono."
+        }
       },
       "refund": {
         "title": "Pago online",
@@ -578,8 +582,8 @@
       "deposit_paid": "Depósito pagado"
     },
     "coupon": {
-      "line": "Cupón {code} · precio de lista {list} · descuento −{discount} · total con cupón {total} · {status}",
-      "cancelled": "(reserva cancelada: el uso queda libre)",
+      "line": "Cupón {code} · precio sin cupón {list} · descuento −{discount} · total con cupón {total} · {status}",
+      "cancelled": "(reserva cancelada: este uso ya no cuenta)",
       "repriced": "(el precio de la reserva es ahora {price})"
     }
   },
@@ -1591,6 +1595,7 @@
         "failed": "No se pudo cargar el estado",
         "retry": "Reintentar",
         "on": "Encendida",
+        "onBlocked": "Encendida, pero no sale",
         "off": "Apagada",
         "neverSaved": "Todavía no se ha configurado.",
         "unreadable": "Lo que había guardado no se puede leer: ahora mismo la ventana no sale.",
@@ -1600,8 +1605,9 @@
         "noCoupon": "Sin cupón",
         "couponUnchecked": "No se pudo comprobar el cupón {code}."
       },
-      "intro": "La ventana que sale a quien entra en la web. Anuncia un cupón y su botón lleva a reservar.",
+      "intro": "La ventana que sale a quien entra en la web. Puede anunciar un cupón, y su botón lleva a reservar o a la dirección que elijas.",
       "loading": "Cargando la ventana de bienvenida…",
+      "languageName": { "es": "español", "en": "inglés" },
       "unreadable": "Lo que había guardado no se puede leer, así que la página parte de una ventana en blanco. Si guardas, sustituyes lo anterior.",
       "sections": {
         "when": "Cuándo sale",
@@ -1611,6 +1617,7 @@
       "form": {
         "statusOn": "Encendida",
         "statusOff": "Apagada",
+        "statusBlocked": "Encendida, pero no sale",
         "save": "Guardar",
         "saving": "Guardando…",
         "reload": "Recargar la página",
@@ -1637,10 +1644,10 @@
       "coupon": {
         "description": "El cupón que anuncia, elegido entre los que ya existen.",
         "label": "Cupón que anuncia",
-        "help": "Solo se anuncia un cupón que funciona: uno desactivado, que aún no ha empezado, caducado o sin usos no se anuncia.",
+        "help": "Si el cupón está desactivado, aún no ha empezado, ha caducado o no le quedan usos, la ventana no sale.",
         "none": "Sin cupón",
-        "noneHelp": "Sin cupón, la ventana solo anuncia y su botón lleva a reservar.",
-        "conditionsHelp": "El botón guarda el código y lleva a reservar; el descuento se aplica al pagar. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban en el paso de pago, cuando ya hay correo.",
+        "noneHelp": "Sin cupón, la ventana solo anuncia: su botón lleva a la dirección que pongas o, si no pones ninguna, a reservar.",
+        "conditionsHelp": "El botón guarda el código para el paso de pago, lleve a donde lleve; el descuento se aplica al pagar. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban al pagar, cuando ya hay correo.",
         "loading": "Cargando los cupones…",
         "failed": "No se pudieron cargar los cupones. El cupón guardado se conserva tal como está.",
         "retry": "Reintentar",
@@ -1676,16 +1683,17 @@
         },
         "url": {
           "label": "Dirección del botón (opcional)",
-          "help": "Una dirección de esta web (empieza por /) o una completa (https://…). Vacío: el botón lleva a reservar. Si hay un cupón enlazado, también se guarda para el paso de pago."
+          "help": "Vacío: el botón lleva a reservar. Para otra página de esta web, copia la dirección de la barra del navegador sin el dominio (por ejemplo /es/bienestar). Para otra web, la dirección completa (https://…), que se abre en una pestaña nueva. Si la ventana anuncia un cupón, el código se guarda igualmente para el paso de pago."
         }
       },
       "preview": {
         "heading": "Vista previa",
-        "note": "Así se verá en la web, en el idioma elegido arriba. Es un dibujo: no se puede pulsar.",
+        "note": "Así se verá en la web, en el idioma elegido arriba. Es solo una vista previa: no se puede pulsar.",
         "delay": "{seconds, plural, =0 {Sale nada más entrar.} one {Sale 1 segundo después de entrar.} other {Sale # segundos después de entrar.}}",
         "emptyTitle": "Sin título",
         "emptyButton": "Botón",
         "leadsTo": "Lleva a: {address}",
+        "leadsToNewTab": "Lleva a: {address} (se abre en una pestaña nueva)",
         "leadsToBooking": "Lleva a: reservar (por defecto)",
         "leadsToInvalid": "La dirección no es válida: no se podrá guardar",
         "keepsCoupon": "Guarda el cupón {code} para el paso de pago"
@@ -1701,7 +1709,6 @@
         },
         "languageIncomplete": "Falta el título o el botón en {languages}: quien lea la web en ese idioma no verá la ventana.",
         "nothingToShow": "Está encendida, pero ningún idioma tiene título y botón: no saldría nada.",
-        "noCoupon": "Sin cupón, la ventana solo anuncia y su botón lleva a reservar.",
         "notStarted": "Está encendida, pero su fecha de inicio aún no ha llegado: no sale todavía.",
         "ended": "Está encendida, pero su fecha final ya ha pasado: ya no sale."
       },
@@ -1711,7 +1718,8 @@
         "stale": "La ventana ha cambiado desde que abriste la página: alguien la ha guardado. No se guardó nada. Recarga para ver la versión actual.",
         "failed": "No se pudo completar. Inténtalo de nuevo.",
         "timeout": "El servidor no contestó a tiempo. Puede que la ventana se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
-        "generic": "Algo ha fallado. Inténtalo de nuevo."
+        "generic": "Algo ha fallado. Inténtalo de nuevo.",
+        "fieldsToFix": "Hay datos por corregir: revisa los campos marcados en rojo."
       },
       "toasts": {
         "saved": "Ventana guardada"
@@ -1722,7 +1730,7 @@
         "dateInvalid": "Esa fecha no es válida.",
         "dateIncomplete": "La fecha está a medias: complétala o bórrala.",
         "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
-        "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
+        "endBeforeStart": "La fecha «Hasta» no puede ser anterior a «Desde».",
         "tooLong": "Es demasiado largo: admite {max} caracteres como máximo.",
         "plainText": "Escribe solo texto: sin etiquetas HTML, saltos de línea ni caracteres invisibles.",
         "urlInvalid": "No es una dirección válida: usa una de esta web que empiece por / (por ejemplo /es/reserva) o una completa que empiece por https://. Sin espacios ni comillas.",
@@ -2873,6 +2881,9 @@
       "usesOf": "{used} de {limit}",
       "usesUnlimited": "{used}",
       "usesExhausted": "Agotado",
+      "expired": "Caducado",
+      "notStarted": "Aún no empieza",
+      "whoSegment": "Segmento «{name}»",
       "validBetween": "{from} – {to}",
       "validFrom": "Desde {from}",
       "validUntil": "Hasta {to}",
@@ -2890,7 +2901,7 @@
     },
     "chips": {
       "segmentMissing": "Segmento eliminado",
-      "unreadable": "Condiciones ilegibles"
+      "unreadable": "Condiciones dañadas: nadie puede usarlo"
     },
     "empty": {
       "title": "Todavía no hay cupones",
@@ -2902,7 +2913,7 @@
       "turnedOn": "Cupón {code} activado",
       "turnedOff": "Cupón {code} desactivado",
       "offTitle": "¿Desactivar el cupón {code}?",
-      "offBody": "Dejará de funcionar en las reservas nuevas. Una reserva que ya espera el pago lo conserva solo hasta el cobro: allí se comprueba de nuevo y, si sigue desactivado, no se aplica.",
+      "offBody": "Dejará de funcionar en las reservas nuevas. Si alguien ya lo eligió y aún no ha pagado, al ir a pagar se le avisa de que ya no vale.",
       "offNote": "No se borra nada: puedes volver a activarlo cuando quieras.",
       "offYes": "Desactivar",
       "offWorking": "Desactivando…",
@@ -2935,7 +2946,7 @@
       "dateInvalid": "Esa fecha no es válida.",
       "dateIncomplete": "La fecha está a medias: complétala o bórrala.",
       "dateRange": "La fecha debe estar entre los años 2000 y 2099.",
-      "endBeforeStart": "La fecha final debe ser posterior a la inicial.",
+      "endBeforeStart": "La fecha «Hasta» no puede ser anterior a «Desde».",
       "invalidField": "Revisa este dato.",
       "codeTaken": "Ya hay un cupón con este código.",
       "codeLocked": "Este cupón ya se ha usado: su código no se puede cambiar.",
@@ -2944,13 +2955,18 @@
       "unknownConditionService": "Alguna de las condiciones nombra un servicio que ya no existe. Elige otras condiciones.",
       "unknownTier": "Algún tratamiento elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",
       "unknownSegment": "Ese segmento ya no existe. Elige otro.",
-      "neverApplies": "Con este descuento el cupón no se aplicaría a ningún tratamiento de los que cubre: en todos dejaría menos de 1 € por pagar (o ninguno tiene precio)."
+      "neverApplies": "El cupón no se aplicaría a nada: en los tratamientos que cubre dejaría menos de 1 € por pagar, o están desactivados o sin precio."
     },
     "form": {
       "newTitle": "Nuevo cupón",
       "editTitle": "Cupón {code}",
       "statusOn": "Activo",
       "statusOff": "Desactivado",
+      "statusBlocked": {
+        "not_started": "Activo, aún no empieza",
+        "expired": "Activo, caducado",
+        "exhausted": "Activo, sin usos"
+      },
       "reload": "Recargar la página",
       "openList": "Ver los cupones",
       "saving": "Guardando…",
@@ -2992,7 +3008,7 @@
       "neverSome": "En {blocked} de los {covered} tratamientos que cubre, este descuento dejaría menos de 1 € por pagar y no se aplicaría."
     },
     "scope": {
-      "description": "Sin nada elegido, el cupón vale para todo. Un servicio completo cubre todos sus tratamientos; un tratamiento se puede elegir solo.",
+      "description": "Un servicio completo incluye todos sus tratamientos, también los que añadas más adelante. También puedes elegir tratamientos sueltos.",
       "label": "A qué se aplica el cupón",
       "choice": {
         "all": "Todo",
@@ -3017,10 +3033,11 @@
       "noMatches": "Sin resultados.",
       "included": "Incluido",
       "minutes": "{count} min",
-      "tierOff": "Apagado",
+      "tierOff": "Inactivo",
       "unknownTitle": "Ya no se ofrecen; puedes quitarlos",
       "unknownHelp": "El cupón los nombra, pero ya no están entre los servicios y tratamientos que se pueden elegir. Quítalos para poder guardar.",
-      "unknownService": "Servicio {id}",
+      "unknownService": "Servicio {name}",
+      "unknownServiceGone": "Servicio retirado",
       "unknownTier": "Tratamiento {label}",
       "unknownTierGone": "Tratamiento retirado",
       "removeUnknown": "Quitar {name}"
@@ -3034,7 +3051,9 @@
       "startsOn": "Desde",
       "endsOn": "Hasta",
       "active": "Activo",
-      "activeHint": "Si está activo, funciona en las reservas nuevas. No se borra: para dejar de ofrecerlo, desactívalo. Una reserva que ya espera el pago lo conserva solo hasta el cobro."
+      "activeHint": "Si está activo, funciona en las reservas nuevas. No se borra: para dejar de ofrecerlo, desactívalo. Una reserva que ya espera el pago lo conserva solo hasta el cobro.",
+      "activeHintSaved": "Se guarda al momento, sin pulsar Guardar. Si está activo, funciona en las reservas nuevas; para dejar de ofrecerlo, desactívalo (no se borra).",
+      "endsPassed": "La fecha «Hasta» ya ha pasado: el cupón no funcionará."
     },
     "whoPicker": {
       "description": "Se comprueba por el correo de la reserva.",
@@ -3049,7 +3068,7 @@
       },
       "choiceHelp": {
         "everyone": "Cualquier persona con el código.",
-        "conditions": "Elige una o las dos.",
+        "conditions": "Solo clientas nuevas, solo suscritas a la newsletter, o las dos cosas.",
         "segment": "Las personas de un segmento que ya tienes en Campañas.",
         "custom": "Hechas fuera de este formulario: se mantienen tal cual."
       },
@@ -3062,7 +3081,10 @@
       "segmentsFailed": "No se pudieron cargar los segmentos.",
       "retry": "Reintentar",
       "segmentsLoading": "Cargando los segmentos",
-      "noSegments": "Todavía no hay segmentos en Campañas.",
+      "noSegments": "Todavía no hay segmentos. Puedes crearlos en <link>Campañas › Segmentos</link>.",
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Buscar…",
+      "noMatches": "Sin resultados.",
       "segmentLabel": "Segmento",
       "segmentPlaceholder": "Elige un segmento",
       "segmentGone": "Este segmento ya no existe: el cupón no lo puede usar nadie. Elige otro.",
@@ -3124,7 +3146,7 @@
         "status": "Estado de la reserva",
         "booking": "Abrir la reserva"
       },
-      "notCounted": "Cancelada: no cuenta",
+      "notCounted": "No cuenta como uso",
       "statuses": { "completed": "Completada", "paid": "Pagada" },
       "openBooking": "Abrir la reserva"
     }

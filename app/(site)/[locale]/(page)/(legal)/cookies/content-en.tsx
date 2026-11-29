@@ -144,9 +144,90 @@ export function CookiesEN() {
               <td>1 year</td>
               <td>Functional</td>
             </tr>
+            <tr>
+              <td>
+                <code>essentia_promo:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Remembers which versions of our promotional window you have
+                closed or used, so that it is not shown to you again (local
+                storage of your browser, not a cookie)
+              </td>
+              <td>No expiry: kept until you clear your browser data</td>
+              <td>Functional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_coupon:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Keeps the discount coupon code you applied, to carry it to the
+                payment step of your booking (local storage of your browser, not
+                a cookie)
+              </td>
+              <td>No expiry: kept until you clear your browser data</td>
+              <td>Functional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_coupon_used:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Remembers the coupon code used in your last payment until the
+                confirmation page, so that it is cleared there (local storage of
+                your browser, not a cookie)
+              </td>
+              <td>No expiry: kept until you clear your browser data</td>
+              <td>Functional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_booking:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Saves the booking you are making (treatment, date and time,
+                professional and the details you typed, such as name, email and
+                phone) so that it is not lost if you reload the page (local
+                storage of your browser, not a cookie)
+              </td>
+              <td>
+                Removed as soon as the booking is made; otherwise kept until you
+                clear your browser data
+              </td>
+              <td>Functional</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_bonus_buyer:v1</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Remembers the name, email and phone you typed when buying a
+                session voucher, so that you do not have to type them again
+                after reloading the page or returning from the bank; nothing
+                about the price, the acceptance of the terms or the payment is
+                kept (local storage of your browser, not a cookie)
+              </td>
+              <td>
+                Removed when the voucher purchase is confirmed; otherwise kept
+                until you clear your browser data
+              </td>
+              <td>Functional</td>
+            </tr>
           </tbody>
         </table>
       </div>
+
+      <p>
+        The five entries whose name starts with <code>essentia_</code> are not
+        cookies: they are kept in the local storage of your browser, are used
+        only by our own website, and are removed when you clear your browser
+        data.
+      </p>
 
       <h2>4. Managing Your Cookie Preferences</h2>
       <p>

@@ -17,6 +17,14 @@
  *    has NO credentials (`https://user:pass@host`, and the lookalike
  *    `https://this-site.com@evil.com`, whose "user" is the real host).
  *
+ * A full address whose host IS this site's (`NEXT_PUBLIC_APP_URL`'s host, with
+ * or without `www.`) is an address ON THIS SITE written in full, the way it
+ * is copied from the browser's bar: it counts as internal and its target is
+ * its path, query and fragment, in the same tab (`promoInternalPath`), so it
+ * is never sent to a new tab for being spelled out. With the site's address
+ * unset, or unreadable, no host is the site's and every `https://` address is
+ * another site's.
+ *
  * Anything else is refused: `http://` (the site is served over https and a
  * plain link is a downgrade), `javascript:`, `data:`, `mailto:` and every other
  * scheme, `//host`, `/\host` (browsers read a backslash as a slash), a bare
@@ -50,6 +58,32 @@ const PROBE = "https://probe.invalid";
 export type PromoUrlKind = "internal" | "external";
 
 /**
+ * This site's host, from its public address, or null when that is not set or
+ * not an address. Read where it is asked (not once at load) so a test can set
+ * it; `process.env.NEXT_PUBLIC_APP_URL` is written out in full because that is
+ * the form the build replaces in the browser.
+ */
+function siteHost(): string | null {
+  const raw = process.env.NEXT_PUBLIC_APP_URL;
+  if (!raw) return null;
+  try {
+    const host = new URL(raw).host.toLowerCase();
+    return host === "" ? null : host;
+  } catch {
+    return null;
+  }
+}
+
+/** A host with its `www.` taken off, so the bare name and its twin are one. */
+const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
+
+/** Whether a host is this site's, `www.` or not. */
+function isOwnHost(host: string): boolean {
+  const own = siteHost();
+  return own !== null && bare(host) === bare(own);
+}
+
+/**
  * What kind of address a text is, or null when it is none of the two (the empty
  * one included: "none" is not a kind of address, it is the absence of one).
  * Never throws.
@@ -79,13 +113,28 @@ export function promoUrlKind(value: unknown): PromoUrlKind | null {
       if (read.protocol !== "https:") return null;
       if (read.hostname === "") return null;
       if (read.username !== "" || read.password !== "") return null;
-      return "external";
+      return isOwnHost(read.host) ? "internal" : "external";
     } catch {
       return null;
     }
   }
 
   return null;
+}
+
+/**
+ * Where a button with this address goes WITHIN this site: the address itself
+ * when it is already a path, and the path, query and fragment of a full
+ * address of this site. For an address that is not internal (or is no
+ * address), `null`. This is the one place that turns a full own-site address
+ * into a target, so the dialog, the route and the preview agree.
+ */
+export function promoInternalPath(value: unknown): string | null {
+  if (promoUrlKind(value) !== "internal") return null;
+  const text = value as string;
+  if (text.startsWith("/")) return text;
+  const read = new URL(text);
+  return `${read.pathname}${read.search}${read.hash}`;
 }
 
 /**

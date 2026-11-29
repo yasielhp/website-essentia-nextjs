@@ -12,10 +12,12 @@ import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
+import { enterWouldSubmit } from "@/utils/enter-key";
 import { formatAmountInput } from "@/utils/parse-amount";
 import {
   blockedErrors,
   emptyForm,
+  endDatePassed,
   formFromView,
   inputFromForm,
   isDirty,
@@ -38,6 +40,7 @@ import {
   summarize,
 } from "@/lib/coupons/form-summary";
 import { submitCoupon } from "@/lib/coupons/form-submit";
+import { standingOf } from "@/lib/coupons/standing";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
 import type { CouponField } from "@/lib/coupons/input";
 import type { CouponView } from "@/lib/coupons/read";
@@ -52,15 +55,10 @@ import { WhoPicker } from "./who-picker";
 
 /**
  * The form's id: the header, which is outside the `<form>`, has its Save button
- * say which form it submits (`form=`). Such a button is still the form's
- * default button, so Enter in a text box submits as it always did.
+ * say which form it submits (`form=`). Pressing it is the only way to save:
+ * Enter in a box does not submit (`enterWouldSubmit`).
  */
 const FORM_ID = "coupon-form";
-
-/** The filter box of a select (`type="search"`): Enter there is not "save". */
-function isFilterBox(target: EventTarget): boolean {
-  return target instanceof HTMLInputElement && target.type === "search";
-}
 
 /** Moves the cursor to the first field that was refused, or brings the first message into view. */
 function focusFirstError(form: HTMLFormElement | null) {
@@ -144,6 +142,8 @@ export function CouponForm({
   );
   const { initial, state, errors, notice, submitting } = ui;
   const [asking, setAsking] = useState(false);
+  // One clock for what the page says about dates (a past end, the pill).
+  const [now] = useState(() => new Date());
   // The reload button leaves ON PURPOSE: the unsaved-changes guard has to stand
   // down first (its `beforeunload` question would otherwise stop it), and the
   // reload happens in an effect, after the guard has let go.
@@ -261,6 +261,9 @@ export function CouponForm({
     }
   }
 
+  // The coupon as saved: off, on, or on but not working now (the pill).
+  const standing = standingOf(initial, coupon?.uses ?? 0, now);
+
   const title = coupon
     ? t("form.editTitle", { code: initial.code })
     : t("form.newTitle");
@@ -271,9 +274,15 @@ export function CouponForm({
         title={title}
         status={
           coupon
-            ? initial.active
-              ? { text: t("form.statusOn"), tone: "custom" }
-              : { text: t("form.statusOff"), tone: "default" }
+            ? standing.kind === "off"
+              ? { text: t("form.statusOff"), tone: "default" }
+              : standing.kind === "blocked"
+                ? // On, but it cannot work now: amber, saying why.
+                  {
+                    text: t(`form.statusBlocked.${standing.reason}`),
+                    tone: "warning",
+                  }
+                : { text: t("form.statusOn"), tone: "custom" }
             : null
         }
         actions={
@@ -365,11 +374,13 @@ export function CouponForm({
         id={FORM_ID}
         ref={formRef}
         onSubmit={handleSubmit}
-        // Enter in a text box saves the form (Save, in the header, is its
-        // default submit button), except in the filter box of a select, where
-        // it is the end of a search and not a request to save.
+        // Enter in a box never saves the form: Save is in the header and is the
+        // only way (an Enter at the end of the name, or to end a search in a
+        // select's filter box, must not write the coupon).
         onKeyDown={(e) => {
-          if (e.key === "Enter" && isFilterBox(e.target)) e.preventDefault();
+          if (enterWouldSubmit(e.key, e.target as HTMLElement)) {
+            e.preventDefault();
+          }
         }}
         noValidate
         className="flex flex-col gap-6"
@@ -456,6 +467,9 @@ export function CouponForm({
                   disabled={submitting}
                   commitOnArrows={false}
                   placement="auto"
+                  searchLabel={t("scope.searchLabel")}
+                  searchPlaceholder={t("scope.searchPlaceholder")}
+                  emptyText={t("scope.noMatches")}
                 />
               </div>
               <Field
@@ -637,6 +651,13 @@ export function CouponForm({
                   />
                 </Field>
               </div>
+              {endDatePassed(state.endsOn, now) && (
+                // Information, not a refusal: an old coupon can be kept off
+                // with its dates as they are.
+                <p role="status" className="text-xs text-yellow-800">
+                  {t("limits.endsPassed")}
+                </p>
+              )}
               {coupon ? (
                 // An edit never writes the switch, so an existing coupon's
                 // is the real one, which saves at once.

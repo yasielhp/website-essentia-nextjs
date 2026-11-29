@@ -7,7 +7,7 @@
  * the shape's version: change the shape, bump it, and an old draft is simply
  * not found.
  */
-const STORAGE_KEY = "essentia_bonus_buyer:v1";
+export const STORAGE_KEY = "essentia_bonus_buyer:v1";
 
 export type BuyerDraft = {
   firstName: string;

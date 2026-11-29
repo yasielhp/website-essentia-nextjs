@@ -67,6 +67,7 @@ describe("the status of a window that was read", () => {
       couponCode: "BIENVENIDA10",
       couponChecked: true,
       warnings: [],
+      blocked: false,
     });
   });
 
@@ -324,5 +325,110 @@ describe("reading it", () => {
     });
     await status;
     expect(seen).toEqual(["setting", "now"]);
+  });
+});
+
+describe("a window that is off says only that it is off", () => {
+  const off = (over: Partial<PromoModal> = {}) =>
+    ready({ setting: setting({ enabled: false, ...over }) });
+
+  test("a coupon that would not work, or dates that have passed, change nothing for a window nobody sees: no warning, nothing 'unchecked'", () => {
+    const status = cardStatusOf(
+      off({ endsAt: "2026-12-09T23:59:59.999Z" }),
+      known(coupon({ endsAt: "2026-12-01T00:00:00.000Z" })),
+      NOW,
+    );
+    expect(status).toMatchObject({
+      enabled: false,
+      warnings: [],
+      couponChecked: true,
+      blocked: false,
+    });
+    for (const coupons of [
+      { status: "failed" },
+      { status: "loading" },
+      known(coupon({ code: "OTRO" })),
+    ] as CouponsKnown[]) {
+      expect(cardStatusOf(off(), coupons, NOW)).toMatchObject({
+        warnings: [],
+        couponChecked: true,
+        blocked: false,
+      });
+    }
+  });
+
+  test("the coupons are not even read for it", async () => {
+    let listed = 0;
+    const status = await loadWelcomeStatus({
+      readSetting: async () => ({
+        ok: true,
+        setting: setting({ enabled: false }),
+        updatedAt: V,
+        unreadable: false,
+      }),
+      listCoupons: async () => {
+        listed += 1;
+        return { ok: true, coupons: [] };
+      },
+      now: () => NOW,
+    });
+    expect(status).toMatchObject({ kind: "ready", enabled: false });
+    expect(listed).toBe(0);
+  });
+});
+
+describe("a window that is on but cannot be seen now is blocked (the amber pill)", () => {
+  test("a coupon that would not work, or one that does not exist", () => {
+    expect(
+      cardStatusOf(
+        ready(),
+        known(coupon({ endsAt: "2026-12-01T00:00:00.000Z" })),
+        NOW,
+      ),
+    ).toMatchObject({ enabled: true, blocked: true });
+    expect(
+      cardStatusOf(ready(), known(coupon({ code: "OTRO" })), NOW),
+    ).toMatchObject({ blocked: true });
+  });
+
+  test("dates that say it is not showing, or no language complete, or a row that is not a window", () => {
+    expect(
+      cardStatusOf(
+        ready({ setting: setting({ endsAt: "2026-12-09T23:59:59.999Z" }) }),
+        known(coupon()),
+        NOW,
+      ),
+    ).toMatchObject({ blocked: true });
+    expect(
+      cardStatusOf(
+        ready({ setting: setting({ content: defaultPromoModal().content }) }),
+        known(coupon()),
+        NOW,
+      ),
+    ).toMatchObject({ blocked: true });
+  });
+
+  test("one language missing is not blocked (the other still shows), and a window that works is not", () => {
+    const blank = String.fromCodePoint(0x200b);
+    expect(
+      cardStatusOf(
+        ready({
+          setting: setting({
+            content: { es: text("Hola", "Reservar"), en: text(blank, "Book") },
+          }),
+        }),
+        known(coupon()),
+        NOW,
+      ),
+    ).toMatchObject({ blocked: false });
+    expect(cardStatusOf(ready(), known(coupon()), NOW)).toMatchObject({
+      blocked: false,
+    });
+  });
+
+  test("coupons that could not be read do not make it blocked: nothing is known against it", () => {
+    expect(cardStatusOf(ready(), { status: "failed" }, NOW)).toMatchObject({
+      blocked: false,
+    });
   });
 });

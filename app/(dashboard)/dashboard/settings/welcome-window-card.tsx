@@ -30,9 +30,10 @@ export function WelcomeWindowStatusView({
   onRetry: () => void;
 }) {
   const t = useTranslations("dashboard.settings.welcomeWindow");
-  const tCommon = useTranslations("dashboard.common");
+  // The language as a word in a SENTENCE ("español", "Spanish"), not the
+  // capitalised name a tab carries.
   const localeName = (locale: PromoLocale) =>
-    locale === "es" ? tCommon("spanish") : tCommon("english");
+    locale === "es" ? t("languageName.es") : t("languageName.en");
 
   if (status === null) {
     // The shape of what replaces it, so nothing jumps.
@@ -68,12 +69,22 @@ export function WelcomeWindowStatusView({
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${
-            status.enabled
-              ? "bg-green-100 text-green-800"
-              : "bg-sand-100 text-petroleum-500"
+            !status.enabled
+              ? "bg-sand-100 text-petroleum-500"
+              : status.blocked
+                ? // On, but nobody would see it now: not the green of a
+                  // window that works.
+                  "bg-yellow-100 text-yellow-800"
+                : "bg-green-100 text-green-800"
           }`}
         >
-          {t(status.enabled ? "card.on" : "card.off")}
+          {t(
+            !status.enabled
+              ? "card.off"
+              : status.blocked
+                ? "card.onBlocked"
+                : "card.on",
+          )}
         </span>
         {status.neverSaved && (
           <span className="text-petroleum-400 text-xs">

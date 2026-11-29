@@ -129,9 +129,10 @@ export function PrivacyES() {
         <li>
           Para comprobar, cuando aplica un cupón de descuento, que cumple sus
           condiciones (por ejemplo, ser cliente nuevo o suscriptor del boletín),
-          a partir del correo de su reserva, de su historial de reservas y de su
-          preferencia sobre el boletín, y para registrar el cupón utilizado en
-          su reserva.
+          a partir del correo de su reserva, de su historial de reservas, de su
+          preferencia sobre el boletín, de su idioma preferido y de si figura en
+          una lista de clientes seleccionada para esa oferta, y para registrar
+          el cupón utilizado en su reserva.
         </li>
         <li>Para mejorar la experiencia en nuestro sitio web y servicios.</li>
         <li>Para cumplir con las obligaciones legales y reglamentarias.</li>

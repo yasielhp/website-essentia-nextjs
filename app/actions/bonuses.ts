@@ -260,6 +260,7 @@ type BookingForBonus = {
   bonus_id: string | null;
   payment_mode: string | null;
   amount_paid_eur: number | string | null;
+  coupon_id: string | null;
 };
 
 /** What drawing a session takes from the screen: the two ids. */
@@ -289,7 +290,9 @@ export async function assignBookingBonus(
   const db = getAdminClient().database;
   const { data } = await db
     .from("bookings")
-    .select("contact_id, tier_id, bonus_id, payment_mode, amount_paid_eur")
+    .select(
+      "contact_id, tier_id, bonus_id, payment_mode, amount_paid_eur, coupon_id",
+    )
     .eq("id", input.bookingId)
     .maybeSingle();
   const booking = data as BookingForBonus | null;
@@ -297,6 +300,14 @@ export async function assignBookingBonus(
   if (!booking.contact_id || !booking.tier_id) return { error: "no_contact" };
   if (booking.bonus_id) return { error: "already_assigned" };
   if (Number(booking.amount_paid_eur ?? 0) > 0) return { error: "has_payment" };
+  // A booking of the web form waiting for its payment can carry a coupon (and
+  // a live use of it). Paying it with a voucher would leave it `paid` with
+  // `coupon_id` and its use still on it: the coupon would be spent on a
+  // session that cost nothing, and the booking page would show a discount
+  // nobody gave. The coupon is not detached from here: taking a coupon off a
+  // booking is the client's choice (`setBookingCoupon`) or the checkout's, and
+  // the team removes it knowingly, then draws the session.
+  if (booking.coupon_id) return { error: "has_coupon" };
 
   const bonuses = await fetchContactBonuses(accessToken, booking.contact_id);
   const rows: BonusRow[] = bonuses.map((b) => ({

@@ -120,6 +120,22 @@ export function tierLabelsOf(tiers: TierRow[]): Record<string, string> {
   return labels;
 }
 
+/**
+ * The title of EVERY service read, on sale or not, by id: a coupon may name a
+ * service that is off sale (which `buildScopeOptions` leaves out), and the
+ * form can still say which it is by its title.
+ */
+export function serviceTitlesOf(
+  services: ServiceRow[],
+): Record<string, string> {
+  const titles: Record<string, string> = {};
+  for (const service of services) {
+    const title = service.title?.trim();
+    if (title) titles[service.id] = title;
+  }
+  return titles;
+}
+
 /** Every session type of every service, by id. */
 export function tiersById(services: ScopeService[]): Map<string, ScopeTier> {
   const map = new Map<string, ScopeTier>();

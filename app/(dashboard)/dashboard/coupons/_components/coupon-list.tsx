@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { TableSkeleton } from "@/components/dashboard/skeletons";
+import { listSegments } from "@/actions/campaigns";
 import { listCoupons } from "@/actions/coupons";
 import { getAccessToken } from "@/lib/client-session";
 import { readFailureKind } from "@/lib/coupons/list-view";
@@ -29,6 +30,15 @@ export function CouponList() {
   const t = useTranslations("dashboard.coupons");
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // The names of the saved segments, read only when a coupon in the list is
+  // for one (the column then says the segment's NAME, not "a saved segment").
+  // KNOWN COST: `listSegments` also counts every segment's audience; it is the
+  // only read of the names the dashboard has. A read that fails leaves the
+  // names out and the column says what it always said.
+  const [segmentNames, setSegmentNames] = useState<Record<string, string>>({});
+  const wantsNames =
+    loaded.kind === "ready" &&
+    loaded.coupons.some((c) => c.eligibility?.kind === "segment");
 
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +61,22 @@ export function CouponList() {
       cancelled = true;
     };
   }, [attempt]);
+
+  useEffect(() => {
+    if (!wantsNames) return;
+    let cancelled = false;
+    void listSegments(getAccessToken())
+      .then((list) => {
+        if (cancelled || list.failed) return;
+        setSegmentNames(
+          Object.fromEntries(list.segments.map((s) => [s.id, s.name])),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsNames]);
 
   return (
     <div>
@@ -96,7 +122,7 @@ export function CouponList() {
             <EmptyCoupons />
           </div>
         ) : (
-          <CouponTable coupons={loaded.coupons} />
+          <CouponTable coupons={loaded.coupons} segmentNames={segmentNames} />
         ))}
     </div>
   );

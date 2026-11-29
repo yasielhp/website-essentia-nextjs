@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { MultiOptionSelect } from "@/components/ui/multi-option-select";
 import { OptionSelect } from "@/components/ui/option-select";
 import type { ValidationKey, WhoChoice } from "@/lib/coupons/form-state";
+import { SEGMENTS_PATH } from "@/lib/coupons/routes";
 import {
   conditionChanges,
   conditionValue,
+  eligibilityErrorTarget,
   whoChoices,
   type ConditionKey,
   type WhoOption,
@@ -64,6 +67,17 @@ export function WhoPicker({
 }) {
   const t = useTranslations("dashboard.coupons.whoPicker");
   const choices = whoChoices(hasCustom, who);
+  // The error marks the select it is about, and only that one.
+  const aimed = eligibilityErrorTarget(error);
+  const aim = (target: "who" | "conditions" | "segment") => ({
+    ariaDescribedBy: aimed === target ? "coupon-who-error" : undefined,
+    invalid: aimed === target,
+  });
+  const filterWords = {
+    searchLabel: t("searchLabel"),
+    searchPlaceholder: t("searchPlaceholder"),
+    emptyText: t("noMatches"),
+  };
 
   const segmentList = segments.status === "ready" ? segments.segments : [];
   const segmentGone =
@@ -109,8 +123,8 @@ export function WhoPicker({
           // The last section of the form: a list opening downward would run
           // past the end of the page, so it opens above.
           placement="top"
-          ariaDescribedBy={error ? "coupon-who-error" : undefined}
-          invalid={Boolean(error)}
+          {...aim("who")}
+          {...filterWords}
         />
       </div>
 
@@ -139,6 +153,8 @@ export function WhoPicker({
             ]}
             placeholder={t("conditionsPlaceholder")}
             placement="top"
+            {...aim("conditions")}
+            {...filterWords}
             disabled={disabled}
             onChange={(next) => {
               // Only what changed is told to the form.
@@ -184,7 +200,20 @@ export function WhoPicker({
             />
           )}
           {segments.status === "ready" && segmentList.length === 0 && (
-            <p className="text-petroleum-500 text-sm">{t("noSegments")}</p>
+            <p className="text-petroleum-500 text-sm">
+              {t.rich("noSegments", {
+                // Where segments are made: the link leaves the form (the
+                // unsaved-changes question asks first if something was typed).
+                link: (chunks) => (
+                  <Link
+                    href={SEGMENTS_PATH}
+                    className="text-petroleum-700 font-medium underline underline-offset-2"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
           )}
           {segments.status === "ready" && segmentList.length > 0 && (
             <OptionSelect<string>
@@ -198,6 +227,8 @@ export function WhoPicker({
               disabled={disabled}
               placeholder={t("segmentPlaceholder")}
               placement="top"
+              {...aim("segment")}
+              {...filterWords}
             />
           )}
           {segmentGone && (

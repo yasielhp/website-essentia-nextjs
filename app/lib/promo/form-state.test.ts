@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { routing } from "../../../i18n/routing";
 import {
   blockedErrors,
   formFromSetting,
@@ -402,14 +403,21 @@ describe("the address the button leads to", () => {
     expect(localeToShow(errors!, "es")).toBe("en");
   });
 
-  test("each language shows an example of its own: the booking page of that language", () => {
+  test("each language shows an example of its own: the wellness page of that language, a page that exists", () => {
     expect(PROMO_URL_EXAMPLES).toEqual({
-      es: "/es/reserva",
-      en: "/booking",
+      es: "/es/bienestar",
+      en: "/wellness",
     });
     for (const example of Object.values(PROMO_URL_EXAMPLES)) {
       expect(isPromoUrl(example)).toBe(true);
     }
+    // Both are real pages of the site, in the router's own table.
+    const wellness = routing.pathnames["/wellness"] as {
+      en: string;
+      es: string;
+    };
+    expect(PROMO_URL_EXAMPLES.en).toBe(wellness.en);
+    expect(PROMO_URL_EXAMPLES.es).toBe(`/es${wellness.es}`);
   });
 });
 

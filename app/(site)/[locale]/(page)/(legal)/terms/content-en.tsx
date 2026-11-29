@@ -112,18 +112,18 @@ export function TermsEN() {
       <h3>3.5 Discount Coupons</h3>
       <p>
         From time to time Essentia may offer discount coupons for bookings paid
-        on the website. Only one coupon can be used per booking, and a coupon
-        cannot be combined with another coupon or with a session voucher. Where
-        the online payment discount also applies, the lower of the two prices
-        applies; they are not added together. A coupon has no cash value and
-        cannot be exchanged for money. It may be limited to certain treatments,
-        to a period of dates, to a number of uses, or to certain people (for
-        example new clients or newsletter subscribers). A coupon applies only if
-        it is shown on the payment step before you pay, and the price shown
-        there is the price you are charged. If a booking paid with a coupon is
-        cancelled and a refund applies under section 3.2, what is refunded is
-        the amount actually paid, that is, the discounted price, and the use of
-        the coupon is released.
+        on the website. Only one coupon can be used per booking. Coupons do not
+        apply to the purchase of session vouchers or to sessions booked against
+        a voucher. Where the online payment discount also applies, the lower of
+        the two prices applies; they are not added together. A coupon has no
+        cash value and cannot be exchanged for money. It may be limited to
+        certain treatments, to a validity period, to a number of uses, or to
+        certain people (for example new clients or newsletter subscribers). A
+        coupon applies only if it is shown on the payment step before you pay,
+        and the price shown there is the price you are charged. If a booking
+        paid with a coupon is cancelled, the use of the coupon is released; if a
+        refund also applies under section 3.2, what is refunded is the amount
+        actually paid, that is, the discounted price.
       </p>
 
       <h2>4. Health and Safety</h2>

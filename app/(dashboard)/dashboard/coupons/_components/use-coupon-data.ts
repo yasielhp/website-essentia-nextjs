@@ -15,6 +15,8 @@ export type ScopeLoad =
       services: ScopeService[];
       /** The name of every session type read, offered or not (see `tierLabelsOf`). */
       tierLabels: Record<string, string>;
+      /** The title of every service read, on sale or not (see `serviceTitlesOf`). */
+      serviceTitles: Record<string, string>;
     };
 
 /** The saved segments of Campaigns the "who" picker offers. Read only when it is asked for. */
@@ -43,6 +45,7 @@ export function useScopeLoad(): { load: ScopeLoad; retry: () => void } {
               status: "ready",
               services: result.services,
               tierLabels: result.tierLabels,
+              serviceTitles: result.serviceTitles,
             }
           : { status: "failed" },
       );

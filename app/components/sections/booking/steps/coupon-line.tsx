@@ -32,6 +32,13 @@ import { typedCodeInput, type CouponView } from "@/lib/coupons/step-state";
  * which is where the button she pressed used to be.
  */
 
+/**
+ * The id of the coupon row, so the form can bring it into view when the last
+ * step or the bank refuses the coupon (the notice is in this row, inside the
+ * summary, and the button she pressed is below it).
+ */
+export const COUPON_ROW_ID = "booking-coupon-row";
+
 export type CouponLineProps = {
   view: CouponView;
   /** The discount as the page writes money, without its sign: «7,00 €». */
@@ -63,8 +70,9 @@ export function CouponField({
   const t = useTranslations("booking.couponStep");
   const id = useId();
   const errorId = `${id}-error`;
-  // Written back after a refusal: the code she tried, to correct or to close.
-  const [text, setText] = useState(view.rejected ?? "");
+  // The code she tried (a refusal), or the one being checked (she pressed
+  // Apply again): never a blank field in the middle of her retry.
+  const [text, setText] = useState(view.rejected ?? view.code ?? "");
   const checking = view.line === "checking";
   // Nothing can be changed while a check runs or the confirmation is in
   // flight (`view.frozen`): the field only reads, the buttons are off.
@@ -195,7 +203,7 @@ export function CouponLine({
           : "";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div id={COUPON_ROW_ID} className="flex scroll-mt-24 flex-col gap-2">
       {holding && view.code ? (
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="text-petroleum-400 min-w-0 break-words">
@@ -218,7 +226,7 @@ export function CouponLine({
             </button>
           </span>
           {view.line === "applied" && amountText && (
-            <span className="shrink-0 text-red-600">−{amountText}</span>
+            <span className="text-petroleum-700 shrink-0">−{amountText}</span>
           )}
         </div>
       ) : showField ? (
@@ -269,9 +277,12 @@ export function CouponLine({
         // What is said when a coupon is applied is already on the row; it is
         // announced, not repeated on screen.
         className={
-          view.line === "applied" || status === ""
-            ? "sr-only"
-            : "text-petroleum-500 text-sm leading-relaxed"
+          // Only the coupon the online discount beats is said on screen: the
+          // spinner shows a check, and words appearing and going would make
+          // the card jump.
+          view.line === "beaten"
+            ? "text-petroleum-500 text-sm leading-relaxed"
+            : "sr-only"
         }
       >
         {status}

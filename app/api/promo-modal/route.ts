@@ -29,9 +29,10 @@ import { promoOff } from "@/lib/promo/response";
  * snapshot function THROWS when it cannot read, and a function that throws is
  * not stored by `unstable_cache`: so a blink of the database is one answer of
  * `{ show: false }` that the CDN may keep for fifteen seconds, never a "off"
- * held in the data cache. Today the coupon tables are not applied to the live
- * database: a window that names a coupon answers "off" this way until they
- * are, and one that names none works as it will.
+ * held in the data cache. The coupon tables are in the live database (applied
+ * 2026-11-28): a window that names a coupon reads it, and a table that went
+ * missing would still be one `{ show: false }` answer kept for fifteen seconds
+ * at the CDN, never an error and never a cached "off".
  *
  * THE CDN KEEPS THE ANSWER FOR A MINUTE (`s-maxage=60`) and nothing ties its
  * copy to the tag: that minute, and the snapshot's, are how long a change takes

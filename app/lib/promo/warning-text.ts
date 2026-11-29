@@ -32,8 +32,6 @@ export function warningText(
       });
     case "nothingToShow":
       return say("warnings.nothingToShow");
-    case "noCoupon":
-      return say("warnings.noCoupon");
     case "notStarted":
       return say("warnings.notStarted");
     case "ended":

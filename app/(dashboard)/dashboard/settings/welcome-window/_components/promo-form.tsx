@@ -14,6 +14,7 @@ import {
 import { savePromoModal } from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import { enterWouldSubmit } from "@/utils/enter-key";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { makeFormat } from "@/lib/coupons/form-summary";
@@ -36,6 +37,7 @@ import { submitPromo, submitRequest } from "@/lib/promo/form-submit";
 import { welcomeWindowCardHref } from "@/lib/promo/routes";
 import { warningText } from "@/lib/promo/warning-text";
 import {
+  blocksShowing,
   markedIncomplete,
   warningsOf,
   type CouponsKnown,
@@ -59,8 +61,8 @@ import { PromoPreview } from "./promo-preview";
 
 /**
  * The form's own address: Save is in the page's header, outside the `<form>`,
- * and submits it by this id (`<button type="submit" form=...>`), which is also
- * what lets Enter in a text field go on submitting.
+ * and submits it by this id (`<button type="submit" form=...>`). Pressing it is
+ * the only way to save: Enter in a box does not submit (`enterWouldSubmit`).
  */
 const PROMO_FORM_ID = "promo-form";
 
@@ -97,11 +99,12 @@ function secondsOf(text: string): number | null {
  * right (under the sections on a phone). CANCEL AND SAVE ARE IN THE HEADER, on
  * the right of the title (the owner's decision of 2026-11-28: they are always
  * where the eyes are, however long the form), in the header's `actions` slot,
- * and the "Discard the changes?" question takes their place while it is asked.
- * The header is outside the `<form>`, so the form has an id and Save is
+ * and they stay there: "Discard the changes?" is a MODAL (`ConfirmDialog`),
+ * asked for Cancel with changes and for a link the unsaved-changes guard
+ * stopped, never a bar that takes the buttons' place. The header is outside
+ * the `<form>`, so the form has an id and Save is
  * `<button type="submit" form=...>`: the browser's own association, so a click
- * submits the form and Enter in a text field still does (the form's default
- * button is the first submit button that belongs to it, wherever it stands).
+ * submits the form; Enter in a box does not.
  * The server's notice sits right under the header, above the sections, for the
  * same reason: the result of pressing Save is seen where the button is. Field
  * errors stay under their inputs. Cancel asks before throwing away what was
@@ -128,6 +131,8 @@ export function PromoForm({
   const t = useTranslations("dashboard.settings.welcomeWindow");
   const tList = useTranslations("dashboard.coupons.list");
   const tCommon = useTranslations("dashboard.common");
+  // The names a tab carries ("Español", "Spanish"): the campaigns' own words.
+  const tTabs = useTranslations("dashboard.campaigns.content");
   const locale = useDashboardLocale();
   const router = useRouter();
 
@@ -172,8 +177,12 @@ export function PromoForm({
   }
 
   const format = useMemo(() => makeFormat(locale), [locale]);
+  // A language as a tab and a heading name it ("Español", "Spanish")...
   const localeName = (l: PromoLocale) =>
-    l === "es" ? tCommon("spanish") : tCommon("english");
+    l === "es" ? tTabs("localeEs") : tTabs("localeEn");
+  // ...and as a word inside a sentence ("español", "Spanish").
+  const sentenceName = (l: PromoLocale) =>
+    l === "es" ? t("languageName.es") : t("languageName.en");
 
   const options = couponOptions(coupons, state.couponCode, now);
   const optionLabel = (option: CouponOption) => {
@@ -200,7 +209,13 @@ export function PromoForm({
   };
 
   const warnings = warningsOf(state, coupons, now, ui.serverWarning);
-  const textOf = (warning: PromoWarning) => warningText(warning, t, localeName);
+  // The window AS SAVED is on but nobody would see it now: the header's pill
+  // is amber, not the green of a window that works.
+  const savedBlocked =
+    initial.enabled &&
+    blocksShowing(warningsOf(initial, coupons, now, ui.serverWarning));
+  const textOf = (warning: PromoWarning) =>
+    warningText(warning, t, sentenceName);
 
   // Back to Settings, at the window's card (the page is a step out of it).
   const closeToSettings = () => router.push(welcomeWindowCardHref());
@@ -259,6 +274,11 @@ export function PromoForm({
   const text = state.content[language];
   const delay = secondsOf(state.delaySeconds);
   const shownCode = state.couponCode.trim() === "" ? null : state.couponCode;
+  // What the chosen coupon takes off, as the list knows it (the chip of the
+  // picture says it, as the window on the site does).
+  const shownDiscount =
+    options.find((o) => o.code === state.couponCode.trim().toUpperCase())
+      ?.discount ?? null;
   const textFields: {
     key: PromoTextKey;
     multiline?: boolean;
@@ -279,9 +299,11 @@ export function PromoForm({
       <MessagePageHeader
         title={t("title")}
         status={
-          initial.enabled
-            ? { text: t("form.statusOn"), tone: "custom" }
-            : { text: t("form.statusOff"), tone: "default" }
+          !initial.enabled
+            ? { text: t("form.statusOff"), tone: "default" }
+            : savedBlocked
+              ? { text: t("form.statusBlocked"), tone: "warning" }
+              : { text: t("form.statusOn"), tone: "custom" }
         }
         actions={
           <>
@@ -309,6 +331,16 @@ export function PromoForm({
           className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {t(`errors.${notice}`)}
+        </p>
+      )}
+      {/* Some fields were refused: they are marked in red below, and the first
+          one has the focus. Said here, where Save is. */}
+      {!notice && Object.keys(errors).length > 0 && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {t("errors.fieldsToFix")}
         </p>
       )}
 
@@ -366,6 +398,13 @@ export function PromoForm({
         id={PROMO_FORM_ID}
         ref={formRef}
         onSubmit={handleSubmit}
+        // Enter in a box never saves the form: Save is in the header and is
+        // the only way. (The body's own textarea has its own rule for Enter.)
+        onKeyDown={(e) => {
+          if (enterWouldSubmit(e.key, e.target as HTMLElement)) {
+            e.preventDefault();
+          }
+        }}
         noValidate
         className="flex flex-col gap-6"
       >
@@ -607,7 +646,12 @@ export function PromoForm({
             <p className="text-petroleum-500 text-xs font-medium">
               {t("preview.heading")} · {localeName(language)}
             </p>
-            <PromoPreview text={text} code={shownCode} />
+            <PromoPreview
+              text={text}
+              code={shownCode}
+              discount={shownDiscount}
+              language={language}
+            />
             <p className="text-petroleum-400 text-xs">
               {t("preview.note")}
               {delay !== null && <> {t("preview.delay", { seconds: delay })}</>}

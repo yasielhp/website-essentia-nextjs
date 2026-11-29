@@ -3,6 +3,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { ValidationKey } from "@/lib/coupons/form-state";
+import { INVALID_BORDER } from "@/constants/form-styles";
 
 /** The message under a field the form (or the server) refused, in the dashboard's words. */
 export function ErrorLine({ code, id }: { code: ValidationKey; id?: string }) {
@@ -51,11 +52,16 @@ export function Field({
           "aria-describedby"?: string;
           "aria-invalid"?: boolean;
           "aria-required"?: boolean;
+          className?: string;
         }>(child) && child.type === "input"
           ? cloneElement(child, {
               "aria-describedby": described,
               "aria-invalid": error ? true : undefined,
               "aria-required": required ? true : undefined,
+              // A field that was refused has a red border, so "check the
+              // fields marked in red" is true (DESIGN.md: red-400 for errors).
+              className:
+                `${child.props.className ?? ""} ${INVALID_BORDER}`.trim(),
             })
           : child,
       )}

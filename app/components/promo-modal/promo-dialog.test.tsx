@@ -37,14 +37,22 @@ const render = (over: Partial<Parameters<typeof PromoDialog>[0]> = {}) =>
 describe("the window's markup", () => {
   const html = render();
 
-  test("is a modal dialog named by its title and described by its text", () => {
+  test("is a modal dialog named by its title and described by its text AND its code, which is what a screen reader should hear", () => {
     expect(html).toContain("<dialog");
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     const labelled = /aria-labelledby="([^"]+)"/.exec(html)![1]!;
-    const described = /aria-describedby="([^"]+)"/.exec(html)![1]!;
+    const described = /aria-describedby="([^"]+)"/.exec(html)![1]!.split(" ");
     expect(html).toContain(`<h2 id="${labelled}"`);
-    expect(html).toContain(`<p id="${described}"`);
+    expect(described).toHaveLength(2);
+    const [body, chip] = described;
+    expect(html).toContain(`<p id="${body}"`);
+    // The chip is read: «Código: BIENVENIDA10 · 10 % de descuento».
+    expect(html).toMatch(
+      new RegExp(
+        `<p id="${chip}"[^>]*>.*Código: .*BIENVENIDA10.*10 % de descuento`,
+      ),
+    );
     // It can be given the focus itself, and nothing else holds it at first.
     expect(html).toContain('tabindex="-1"');
   });
@@ -143,11 +151,31 @@ describe("the window's markup", () => {
     expect(plain).toContain(">Reservar<");
   });
 
-  test("an empty eyebrow and body are not drawn, and the dialog is not described by nothing", () => {
+  test("an empty eyebrow and body are not drawn, and the dialog is not described by nothing: with a code it is described by the code alone, without one by nothing", () => {
     const bare = render({ text: { ...TEXT, eyebrow: "  ", body: "" } });
     expect(bare).not.toContain("uppercase");
-    expect(bare).not.toContain("aria-describedby");
+    const chip = /aria-describedby="([^"]+)"/.exec(bare)![1]!;
+    expect(chip.split(" ")).toHaveLength(1);
+    expect(bare).toContain(`<p id="${chip}"`);
     expect(bare).toContain(">10 % en tu primera sesión<");
+
+    const nothing = render({
+      text: { ...TEXT, eyebrow: "  ", body: "" },
+      code: null,
+      discountLine: null,
+    });
+    expect(nothing).not.toContain("aria-describedby");
+    // And a body without a code is described by the body alone.
+    const onlyBody = render({ code: null, discountLine: null });
+    expect(
+      /aria-describedby="([^"]+)"/.exec(onlyBody)![1]!.split(" "),
+    ).toHaveLength(1);
+  });
+
+  test("the code is in the body font with letter spacing: no monospace face outside the brand's two", () => {
+    expect(html).not.toContain("font-mono");
+    expect(html).toContain("font-body");
+    expect(html).toContain("tracking-[0.12em]");
   });
 
   test("the administrator's text is text: markup typed into it is shown as typed, never run", () => {

@@ -1,4 +1,4 @@
-import { promoUrlKind } from "@/lib/promo/url";
+import { promoInternalPath, promoUrlKind } from "@/lib/promo/url";
 import { promoBookingHref } from "./booking-href";
 
 /**
@@ -9,7 +9,11 @@ import { promoBookingHref } from "./booking-href";
  *    with the window's coupon as `?cupon=` when it names one
  *    (`promoBookingHref`).
  *  - AN ADDRESS ON THIS SITE (`/es/reserva`, one slash, with its query and
- *    fragment): exactly that path, in the same tab. It is NOT passed through
+ *    fragment): exactly that path, in the same tab. A full address of this
+ *    site's own host (`https://this-site.com/es/bienestar?x=1#a`, with or
+ *    without `www.`) is the same thing written in full: it goes to its path,
+ *    query and fragment, in the same tab, never to a new one
+ *    (`promoInternalPath`). It is NOT passed through
  *    the router's locale-aware helpers: those would prefix the language a
  *    second time to a path the administrator already wrote in full.
  *  - A FULL `https://` ADDRESS: that address, to be opened in a new tab (the
@@ -36,7 +40,10 @@ export function promoTarget(input: {
     return { href: promoBookingHref(locale, code), external: false };
   }
   const kind = promoUrlKind(href);
-  if (kind === "internal") return { href, external: false };
+  if (kind === "internal") {
+    const path = promoInternalPath(href);
+    return path === null ? null : { href: path, external: false };
+  }
   if (kind === "external") return { href, external: true };
   return null;
 }

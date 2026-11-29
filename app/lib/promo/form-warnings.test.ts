@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import es from "../../../messages/es/dashboard.json";
+import en from "../../../messages/en/dashboard.json";
 import { couponOptions } from "./coupon-options";
 import { couponsKnownFrom } from "./coupons-known";
 import { formFromSetting, type PromoFormState } from "./form-state";
@@ -177,16 +179,21 @@ describe("the texts", () => {
 });
 
 describe("with no coupon", () => {
-  test("on, it announces and leads to booking: said once", () => {
+  test("is not a warning, on or off: a window that only announces is how it is made, and the coupon section says what its button does", () => {
     expect(
       warningsOf(form({ couponCode: null }), ready(coupon()), NOW),
-    ).toEqual([{ kind: "noCoupon" }]);
-  });
-
-  test("off, it is not said", () => {
+    ).toEqual([]);
     expect(
       warningsOf(form({ couponCode: null, enabled: false }), ready(), NOW),
     ).toEqual([]);
+  });
+
+  test("the warning that used to say it is gone from the words, in both languages", () => {
+    for (const messages of [es, en]) {
+      expect("noCoupon" in messages.settings.welcomeWindow.warnings).toBe(
+        false,
+      );
+    }
   });
 });
 

@@ -28,8 +28,6 @@ import type { CouponView } from "@/lib/coupons/read";
  *    purpose: the warning only says so);
  *  - `nothingToShow`: it is switched on and no language is complete, so
  *    nobody would see anything;
- *  - `noCoupon`: it is switched on with a text and no coupon: it announces,
- *    and the button leads to booking, with no code to keep;
  *  - `notStarted` / `ended`: it is switched on and its dates say it is not
  *    showing now (not yet, or no more).
  */
@@ -39,7 +37,6 @@ export type PromoWarning =
   | { kind: "couponProblem"; code: string; reason: PromoCouponWarning }
   | { kind: "languageIncomplete"; locales: PromoLocale[] }
   | { kind: "nothingToShow" }
-  | { kind: "noCoupon" }
   | { kind: "notStarted" }
   | { kind: "ended" };
 
@@ -99,8 +96,9 @@ export function warningsOf(
   }
 
   if (state.enabled) {
+    // No coupon is not a warning: it is how a window that only announces is
+    // made, and the coupon section already says what its button does then.
     if (complete.length === 0) out.push({ kind: "nothingToShow" });
-    else if (code === "") out.push({ kind: "noCoupon" });
 
     // The dates it would be saved with; none to judge while the form is wrong.
     const built = inputFromForm(state);
@@ -117,6 +115,26 @@ export function warningsOf(
     }
   }
   return out;
+}
+
+/** The warnings that mean a window that is on does NOT show now. */
+const BLOCKING: ReadonlySet<PromoWarning["kind"]> = new Set([
+  "couponUnknown",
+  "couponProblem",
+  "nothingToShow",
+  "notStarted",
+  "ended",
+]);
+
+/**
+ * Whether the warnings say that a window which is switched on cannot be seen
+ * by anybody now: its coupon is not there or would not work, no language is
+ * complete, or its dates say it is not showing. One language missing is not
+ * that (the other still shows). It is what the amber "on, but not showing" pill
+ * says, so a green "On" is never drawn over a window nobody sees.
+ */
+export function blocksShowing(warnings: PromoWarning[]): boolean {
+  return warnings.some((warning) => BLOCKING.has(warning.kind));
 }
 
 /**

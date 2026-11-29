@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { PreviewCouponOk, PreviewCouponResult } from "./preview";
-import { launchDue, runCouponTask, type CouponTaskDeps } from "./step-run";
+import {
+  COUPON_TASK_DEADLINE_MS,
+  launchDue,
+  runCouponTask,
+  type CouponTaskDeps,
+} from "./step-run";
 import {
   INITIAL_COUPON_STATE,
   couponReducer,
@@ -576,5 +581,145 @@ describe("a booking that already waits for its payment, run against the real red
     h.onStep({}, null, true);
     expect(h.asked).toHaveLength(before);
     expect(h.view().busy).toBe(false);
+  });
+});
+
+describe("the browser's own time limit", () => {
+  const never = () => new Promise<never>(() => {});
+  const INPUTS_WITH_BOOKING = { ...INPUTS, bookingId: BOOKING };
+
+  test("a server that never answers is 'could not check' at the limit: the normal price and a notice, never a hang", async () => {
+    const deps: CouponTaskDeps = {
+      previewCoupon: never,
+      setBookingCoupon: never,
+      deadlineMs: 20,
+    };
+    const started = Date.now();
+    expect(
+      await runCouponTask(deps, "preview", "BIENVENIDA10", INPUTS),
+    ).toEqual({
+      kind: "refused",
+      notice: "couldNotCheck",
+      keepStored: true,
+      notOpen: false,
+    });
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  test("the same for a change to the booking that never answers, and for the figures after it", async () => {
+    const stuckSet: CouponTaskDeps = {
+      previewCoupon: async () => OK,
+      setBookingCoupon: never,
+      deadlineMs: 20,
+    };
+    expect(
+      await runCouponTask(
+        stuckSet,
+        "apply_then_preview",
+        "BIENVENIDA10",
+        INPUTS_WITH_BOOKING,
+      ),
+    ).toMatchObject({
+      kind: "refused",
+      notice: "couldNotCheck",
+      keepStored: true,
+    });
+    const stuckPreview: CouponTaskDeps = {
+      previewCoupon: never,
+      setBookingCoupon: async () => ({ ok: true, applied: true }),
+      deadlineMs: 20,
+    };
+    expect(
+      await runCouponTask(
+        stuckPreview,
+        "apply_then_preview",
+        "BIENVENIDA10",
+        INPUTS_WITH_BOOKING,
+      ),
+    ).toMatchObject({ kind: "refused", notice: "couldNotCheck" });
+  });
+
+  test("a removal that never answers is unknown, and her copy of the code is dropped: she asked for it to go", async () => {
+    const deps: CouponTaskDeps = {
+      previewCoupon: never,
+      setBookingCoupon: never,
+      deadlineMs: 20,
+    };
+    expect(
+      await runCouponTask(deps, "remove", "BIENVENIDA10", INPUTS_WITH_BOOKING),
+    ).toEqual({
+      kind: "refused",
+      notice: "couldNotCheck",
+      keepStored: false,
+      notOpen: false,
+    });
+  });
+
+  test("an answer inside the limit is the answer, and the timer does not outlive it", async () => {
+    const deps: CouponTaskDeps = {
+      previewCoupon: async () => OK,
+      setBookingCoupon: never,
+      deadlineMs: 5000,
+    };
+    const started = Date.now();
+    expect(
+      await runCouponTask(deps, "preview", "BIENVENIDA10", INPUTS),
+    ).toEqual({
+      kind: "applied",
+      preview: OK,
+    });
+    // It returned at once, not at the limit.
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  test("the default limit is seconds, not minutes", () => {
+    expect(COUPON_TASK_DEADLINE_MS).toBe(8000);
+  });
+
+  test("run in the step: the late answer is discarded, and the button comes back", async () => {
+    let state = INITIAL_COUPON_STATE;
+    const launched = { current: -1 };
+    const asked: ReturnType<typeof deferred<PreviewCouponResult>>[] = [];
+    const deps: CouponTaskDeps = {
+      previewCoupon: () => {
+        const answer = deferred<PreviewCouponResult>();
+        asked.push(answer);
+        return answer.promise;
+      },
+      setBookingCoupon: never,
+      deadlineMs: 20,
+    };
+    const inputs = INPUTS;
+    function dispatch(event: CouponEvent) {
+      state = couponReducer(state, event);
+      launchDue({
+        state,
+        inputs,
+        deps,
+        launched,
+        dispatch,
+        onNotOpen: () => {},
+      });
+    }
+    dispatch({
+      type: "SYNC",
+      key: inputsKey(inputs),
+      stored: "BIENVENIDA10",
+      bookingPending: false,
+    });
+    expect(couponView(state, inputsKey(inputs)).busy).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(couponView(state, inputsKey(inputs))).toMatchObject({
+      line: "error",
+      busy: false,
+      notice: "couldNotCheck",
+      codeToSend: null,
+      preview: null,
+    });
+    // The server answers at last: nothing changes.
+    const before = state;
+    asked[0]!.resolve(OK);
+    await flush();
+    expect(state).toBe(before);
   });
 });

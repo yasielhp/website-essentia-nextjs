@@ -59,7 +59,7 @@ describe("the sentence of the summary", () => {
       sentence(state, "en", {
         services: { "manual-therapies": "Manual Therapies" },
       }),
-    ).toBe("10 % off Manual Therapies, once per client, until 31 Dec 2026");
+    ).toBe("10% off Manual Therapies, once per client, until 31 Dec 2026");
   });
 
   test("a fixed amount is money in the language of the screen", () => {

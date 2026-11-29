@@ -23,7 +23,6 @@ const ALL: PromoWarning[] = [
   { kind: "couponProblem", code: "A", reason: "exhausted" },
   { kind: "languageIncomplete", locales: ["es", "en"] },
   { kind: "nothingToShow" },
-  { kind: "noCoupon" },
   { kind: "notStarted" },
   { kind: "ended" },
 ];
@@ -45,9 +44,6 @@ describe("the words of each warning", () => {
     }
     expect(warningText({ kind: "nothingToShow" }, spy, name)).toBe(
       "warnings.nothingToShow",
-    );
-    expect(warningText({ kind: "noCoupon" }, spy, name)).toBe(
-      "warnings.noCoupon",
     );
     expect(warningText({ kind: "notStarted" }, spy, name)).toBe(
       "warnings.notStarted",

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import es from "../../../../../messages/es/dashboard.json";
 import en from "../../../../../messages/en/dashboard.json";
+import { INVALID_BORDER } from "@/constants/form-styles";
 import { newClientConditions } from "@/lib/coupons/eligibility";
 import type { CouponView } from "@/lib/coupons/read";
 import { buildScopeOptions } from "@/lib/coupons/scope-options";
@@ -73,6 +74,12 @@ const READY: ScopeLoad = {
   tierLabels: {
     "aaaaaaaa-1111-4222-8333-444455556666": "Soma",
     "eeeeeeee-1111-4222-8333-444455556666": "Withdrawn drip",
+  },
+  // Every service read, on sale or not: one that is off sale has its title.
+  serviceTitles: {
+    "manual-therapies": "Manual Therapies",
+    "facial-therapies": "Therapeutic Facials",
+    "off-sale-service": "Breathing Sessions",
   },
 };
 
@@ -280,8 +287,10 @@ describe("the state of the coupon", () => {
   test("and says in words that nothing is deleted: to stop it, switch it off", () => {
     const html = render({ coupon: view() });
     expect(html).toContain(
-      "No se borra: para dejar de ofrecerlo, desactívalo.",
+      "para dejar de ofrecerlo, desactívalo (no se borra).",
     );
+    // and that it saves by itself, so nobody looks for the Save button
+    expect(html).toContain("Se guarda al momento, sin pulsar Guardar.");
     expect(html).not.toContain("Eliminar");
     expect(html).not.toContain("Borrar");
   });
@@ -449,13 +458,20 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
     expect(en.coupons.errors.fieldsToFix).toContain("fixing");
   });
 
-  test("Enter in a text box still saves (Save is the form's default submit button through form=), except in a select's filter box", () => {
-    // The default button of a form is its first submit button in tree order
-    // whose form owner it is, `form=` included: so Enter in a text field
-    // submits through it, and a disabled Save blocks it as before.
-    expect(source).toContain('e.key === "Enter" && isFilterBox(e.target)');
-    expect(source).toContain('target.type === "search"');
+  test("Enter in a box does NOT save the form: Save, in the header, is the only way", () => {
+    expect(source).toContain(
+      "if (enterWouldSubmit(e.key, e.target as HTMLElement)) {",
+    );
+    expect(source).toContain("e.preventDefault();");
+    expect(source).toContain(
+      'import { enterWouldSubmit } from "@/utils/enter-key"',
+    );
+    expect(source).not.toContain("isFilterBox");
     expect(source).toContain("onSubmit={handleSubmit}");
+    // the handler is on the form itself, so every box of it is covered
+    const form = source.slice(source.indexOf("<form\n"));
+    expect(form.indexOf("onKeyDown")).toBeGreaterThan(-1);
+    expect(form.indexOf("onKeyDown")).toBeLessThan(form.indexOf("noValidate"));
   });
 });
 
@@ -597,10 +613,10 @@ describe("what applies to", () => {
     expect(triggerOf(html, "coupon-scope-tiers")).toBe("Aurum");
   });
 
-  test("what the coupon names that is not offered is listed with a way to remove it, a session type by its name when the read knows it and never by a piece of its id", () => {
+  test("what the coupon names that is not offered is listed with a way to remove it: a service and a session type by their names when the read knows them, else 'withdrawn', never by an id", () => {
     const html = render({
       coupon: view({
-        serviceIds: ["gone-service"],
+        serviceIds: ["off-sale-service", "gone-service"],
         tierIds: [
           "eeeeeeee-1111-4222-8333-444455556666",
           "dddddddd-1111-4222-8333-444455556666",
@@ -608,15 +624,25 @@ describe("what applies to", () => {
       }),
     });
     expect(html).toContain("Ya no se ofrecen; puedes quitarlos");
-    expect(html).toContain("Servicio gone-service");
+    // a service known by its title, one that is not known at all
+    expect(html).toContain("Servicio Breathing Sessions");
+    expect(html).toContain("Servicio retirado");
+    expect(html).toContain('aria-label="Quitar Breathing Sessions"');
+    expect(html).toContain('aria-label="Quitar Servicio retirado"');
+    // the same for a session type
     expect(html).toContain("Tratamiento Withdrawn drip");
     expect(html).toContain("Tratamiento retirado");
-    expect(html).toContain('aria-label="Quitar gone-service"');
     expect(html).toContain('aria-label="Quitar Withdrawn drip"');
     expect(html).toContain('aria-label="Quitar Tratamiento retirado"');
-    // No uuid, whole or cut, reaches the screen as a name.
-    expect(html).not.toContain("dddddddd");
-    expect(html).not.toContain("eeeeeeee");
+    // No id, whole or cut, reaches the screen as a name.
+    for (const id of [
+      "gone-service",
+      "off-sale-service",
+      "dddddddd",
+      "eeeeeeee",
+    ]) {
+      expect(html).not.toContain(id);
+    }
   });
 
   test("the box is about a coupon limited to some services: with 'everything' it is not drawn", () => {
@@ -903,5 +929,158 @@ describe("the page asks before it loses what was typed: one modal, for Cancel an
     expect(en.coupons.form.discardYes).toBe("Discard");
     expect("discardConfirm" in es.coupons.form).toBe(false);
     expect("discardConfirm" in en.coupons.form).toBe(false);
+  });
+});
+
+describe("an 'Until' date that has passed", () => {
+  test("a coupon whose end is in the past says so under the dates, as information (the form still saves it)", () => {
+    const html = render({
+      coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
+    });
+    expect(html).toContain(
+      "La fecha «Hasta» ya ha pasado: el cupón no funcionará.",
+    );
+    // not an error: no alert, no red
+    const line = html.match(
+      /<p role="status"[^>]*>La fecha «Hasta»[^<]*<\/p>/,
+    )?.[0];
+    expect(line).toBeTruthy();
+    expect(line).not.toContain("text-red");
+    expect(
+      render({
+        coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
+        locale: "en",
+      }),
+    ).toContain("The “Until” date has passed: the coupon will not work.");
+  });
+
+  test("a coupon with a future end, or none, does not", () => {
+    expect(
+      render({ coupon: view({ endsAt: "2099-12-31T23:59:59.999Z" }) }),
+    ).not.toContain("ya ha pasado");
+    expect(render()).not.toContain("ya ha pasado");
+  });
+
+  test("it is drawn from the day typed, with the clock read once", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("endDatePassed(state.endsOn, now)");
+    expect(source).toContain("const [now] = useState(() => new Date());");
+  });
+});
+
+describe("the pill of a coupon's state: amber when it is on and cannot work now", () => {
+  const pill = (html: string) =>
+    html.match(
+      /<span class="inline-flex items-center rounded-full[^"]*">([^<]*)<\/span>/,
+    );
+
+  test("on and working: green 'Activo'", () => {
+    expect(pill(render({ coupon: view() }))?.[1]).toBe("Activo");
+    expect(pill(render({ coupon: view() }))?.[0]).toContain("bg-green-100");
+  });
+
+  test("on but expired, not started or used up: amber, and says which", () => {
+    const expired = render({
+      coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
+    });
+    expect(pill(expired)?.[1]).toBe("Activo, caducado");
+    expect(pill(expired)?.[0]).toContain("bg-yellow-100");
+    expect(
+      pill(
+        render({ coupon: view({ startsAt: "2099-01-01T00:00:00.000Z" }) }),
+      )?.[1],
+    ).toBe("Activo, aún no empieza");
+    expect(
+      pill(
+        render({ coupon: view({ maxRedemptions: 5, uses: 5, usesLeft: 0 }) }),
+      )?.[1],
+    ).toBe("Activo, sin usos");
+    expect(
+      pill(
+        render({
+          coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
+          locale: "en",
+        }),
+      )?.[1],
+    ).toBe("Active, expired");
+  });
+
+  test("off: grey 'Desactivado', whatever its dates", () => {
+    const html = render({
+      coupon: view({ active: false, endsAt: "2020-12-31T23:59:59.999Z" }),
+    });
+    expect(pill(html)?.[1]).toBe("Desactivado");
+    expect(pill(html)?.[0]).toContain("bg-sand-100");
+  });
+
+  test("a new coupon has no pill", () => {
+    expect(pill(render())).toBeNull();
+  });
+
+  test("the pill judges the coupon AS SAVED: the baseline, not what is typed", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("standingOf(initial, coupon?.uses ?? 0, now)");
+  });
+});
+
+describe("the fields that were refused have a red border", () => {
+  test("the coupon's field adds the red border to the control, kept while it has the focus", () => {
+    const source = readFileSync(join(import.meta.dir, "field.tsx"), "utf8");
+    expect(source).toContain("INVALID_BORDER");
+    expect(INVALID_BORDER).toContain("aria-[invalid=true]:border-red-400");
+    expect(INVALID_BORDER).toContain(
+      "aria-[invalid=true]:focus:border-red-400",
+    );
+  });
+
+  test("the selects carry the same, on their button, so a refused select is red too", () => {
+    for (const file of ["option-select.tsx", "multi-option-select.tsx"]) {
+      const source = readFileSync(
+        join(import.meta.dir, "../../../../components/ui", file),
+        "utf8",
+      );
+      expect(source).toContain("aria-[invalid=true]:border-red-400");
+    }
+  });
+
+  test("a refused field marks the control and puts the border class on it (the render the form shows)", async () => {
+    const { Field } = await import("./field");
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="es" messages={{ dashboard: es }}>
+        <Field id="x" label="X" error="nameRequired">
+          <input id="x" className="base" />
+        </Field>
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain("base aria-[invalid=true]:border-red-400");
+    const clean = renderToStaticMarkup(
+      <NextIntlClientProvider locale="es" messages={{ dashboard: es }}>
+        <Field id="x" label="X">
+          <input id="x" className="base" />
+        </Field>
+      </NextIntlClientProvider>,
+    );
+    expect(clean).not.toContain("aria-invalid");
+  });
+});
+
+describe("Enter in a box never saves the coupon", () => {
+  test("every input of the form is covered by the form's own handler, and the filter box of a select too", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    const markup = source.slice(source.indexOf("<form\n"));
+    expect(markup.indexOf("enterWouldSubmit(e.key")).toBeGreaterThan(-1);
+    expect(markup.indexOf("enterWouldSubmit(e.key")).toBeLessThan(
+      markup.indexOf("noValidate"),
+    );
   });
 });

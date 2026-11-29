@@ -32,6 +32,10 @@ type Props<T extends string> = {
   searchLabel?: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  /** The id of a line (an error, a help) that describes the field, read after its name. */
+  ariaDescribedBy?: string;
+  /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
+  invalid?: boolean;
   /** Starts with the list open. For a test of the list; nothing else needs it. */
   defaultOpen?: boolean;
   /**
@@ -67,6 +71,8 @@ export function MultiOptionSelect<T extends string>({
   searchLabel = "Search",
   searchPlaceholder = "Search…",
   emptyText = "No matches.",
+  ariaDescribedBy,
+  invalid = false,
   defaultOpen = false,
   placement = "bottom",
 }: Props<T>) {
@@ -120,7 +126,11 @@ export function MultiOptionSelect<T extends string>({
       if (!containerRef.current?.contains(e.target as Node)) close();
     }
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      close();
+      // Focus goes back to the button, as it does in `OptionSelect`: it was in
+      // the filter box or on an option that is about to leave the page.
+      triggerRef.current?.focus();
     }
 
     document.addEventListener("mousedown", handlePointerDown);
@@ -153,9 +163,11 @@ export function MultiOptionSelect<T extends string>({
         aria-controls={listboxId}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
         onClick={() => (open ? close() : openList())}
-        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60"
+        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
       >
         <span
           className={`min-w-0 text-sm font-medium ${

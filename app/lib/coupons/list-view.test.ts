@@ -4,6 +4,7 @@ import {
   discountLabel,
   scopeLabel,
   usesLabel,
+  validityState,
   readFailureKind,
   validityLabel,
 } from "./list-view";
@@ -122,5 +123,68 @@ describe("whether the code is locked", () => {
     expect(codeIsLocked({ uses: 0 }, [])).toBe(false);
     expect(codeIsLocked({ uses: 0 }, null)).toBe(false);
     expect(codeIsLocked(null, null)).toBe(false);
+  });
+});
+
+describe("whether the dates say a coupon does not work now", () => {
+  const now = new Date("2026-12-10T12:00:00.000Z");
+  const state = (startsAt: string | null, endsAt: string | null) =>
+    validityState({ startsAt, endsAt }, now);
+
+  test("no dates, or a window that is open now, is nothing", () => {
+    expect(state(null, null)).toBeNull();
+    expect(
+      state("2026-12-01T00:00:00.000Z", "2026-12-31T23:59:59.999Z"),
+    ).toBeNull();
+    expect(state(null, "2026-12-31T23:59:59.999Z")).toBeNull();
+    expect(state("2026-12-01T00:00:00.000Z", null)).toBeNull();
+  });
+
+  test("a start that has not come is 'not started'", () => {
+    expect(state("2027-01-01T00:00:00.000Z", null)).toBe("not_started");
+    expect(state("2027-01-01T00:00:00.000Z", "2027-02-01T00:00:00.000Z")).toBe(
+      "not_started",
+    );
+  });
+
+  test("an end that has passed is 'expired'", () => {
+    expect(state(null, "2026-12-09T23:59:59.999Z")).toBe("expired");
+    expect(state("2026-01-01T00:00:00.000Z", "2026-06-30T23:59:59.999Z")).toBe(
+      "expired",
+    );
+  });
+
+  test("both ends are inclusive, as the judge's are: at the very last millisecond it still works, one later it does not", () => {
+    const end = "2026-12-10T12:00:00.000Z";
+    expect(
+      validityState({ startsAt: null, endsAt: end }, new Date(end)),
+    ).toBeNull();
+    expect(
+      validityState(
+        { startsAt: null, endsAt: end },
+        new Date(Date.parse(end) + 1),
+      ),
+    ).toBe("expired");
+    const start = "2026-12-10T12:00:00.000Z";
+    expect(
+      validityState({ startsAt: start, endsAt: null }, new Date(start)),
+    ).toBeNull();
+    expect(
+      validityState(
+        { startsAt: start, endsAt: null },
+        new Date(Date.parse(start) - 1),
+      ),
+    ).toBe("not_started");
+  });
+
+  test("a date that cannot be read is never 'live', as in the judge", () => {
+    expect(state("not a date", null)).toBe("not_started");
+    expect(state(null, "not a date")).toBe("expired");
+  });
+
+  test("an end day typed in Canary time and written as its last millisecond is expired only once that day is over", () => {
+    // 2026-12-09 in the Canaries ends at 23:59:59.999 (UTC in winter).
+    expect(state(null, "2026-12-09T23:59:59.999Z")).toBe("expired");
+    expect(state(null, "2026-12-10T23:59:59.999Z")).toBeNull();
   });
 });

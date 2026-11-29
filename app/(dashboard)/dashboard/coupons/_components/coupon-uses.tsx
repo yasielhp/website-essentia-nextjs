@@ -166,12 +166,12 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                       {money(use.finalCents)}
                     </td>
                     <td className="text-petroleum-500 px-4 py-3">
-                      {statusText(use.bookingStatus)}
-                      {!use.live && (
-                        <span className="text-petroleum-400 block text-xs">
-                          {t("notCounted")}
-                        </span>
-                      )}
+                      {/* A cancelled booking says only that it no longer
+                          counts as a use: not "Cancelled" and then the same
+                          thing again. */}
+                      {use.live
+                        ? statusText(use.bookingStatus)
+                        : t("notCounted")}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
@@ -203,7 +203,7 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                     label: t("columns.status"),
                     value: use.live
                       ? statusText(use.bookingStatus)
-                      : `${statusText(use.bookingStatus)} · ${t("notCounted")}`,
+                      : t("notCounted"),
                   },
                 ]}
                 action={

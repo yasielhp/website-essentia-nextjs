@@ -158,3 +158,43 @@ describe("where the list opens", () => {
     );
   });
 });
+
+describe("a field that was refused", () => {
+  test("announces itself as invalid and points at the line that says why", () => {
+    const html = render(plain, {
+      id: "f",
+      invalid: true,
+      ariaDescribedBy: "f-error",
+    });
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-describedby="f-error"');
+    expect(html).toContain("aria-[invalid=true]:border-red-400");
+  });
+
+  test("one that was not refused carries neither attribute", () => {
+    const html = render(plain, { id: "f" });
+    expect(html).not.toContain('aria-invalid="true"');
+    expect(html).not.toContain("aria-describedby");
+  });
+});
+
+describe("Escape", () => {
+  test("closes the list and gives the focus back to the button, as the single select does", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "multi-option-select.tsx"),
+      "utf8",
+    );
+    const handler = source.slice(
+      source.indexOf("function handleKeyDown"),
+      source.indexOf(
+        "document.addEventListener",
+        source.indexOf("function handleKeyDown"),
+      ),
+    );
+    expect(handler).toContain('e.key !== "Escape"');
+    expect(handler).toContain("close();");
+    expect(handler).toContain("triggerRef.current?.focus();");
+    // the button is the one the ref holds
+    expect(source).toContain("ref={triggerRef}");
+  });
+});

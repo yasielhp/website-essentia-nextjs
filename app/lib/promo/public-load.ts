@@ -18,12 +18,13 @@ import { PROMO_LOCALES, isPromoTextComplete, type PromoModal } from "./schema";
  *
  * IT THROWS WHEN IT CANNOT READ, and that is the point: the route keeps what
  * this function returns for a minute and keeps nothing when it throws, so a
- * blink of the database is never "off" for a minute in the data cache. Every failure is one
- * of: the setting could not be read (`readPromoModalStrict`), the coupon could
- * not be read, its uses could not be read. A coupon table that does not exist
- * yet (the migration is applied by hand, after the deploy) is the second of
- * those, and costs the visitor nothing: the route answers "no window" without
- * keeping it.
+ * blink of the database is never "off" for a minute in the data cache. Every
+ * failure is one of: the setting could not be read (`readPromoModalStrict`),
+ * the coupon could not be read, its uses could not be read. A window that names
+ * a coupon reads it (the tables are in the live database, applied 2026-11-28);
+ * should one go missing, that read is the second of those, and costs the
+ * visitor nothing: the route answers "no window", kept fifteen seconds at the
+ * CDN and never in the data cache.
  *
  * WHEN THE TABLES OF COUPONS ARE TOUCHED AT ALL: only for a window that is
  * switched on, has some language written and names a coupon, WHATEVER ITS

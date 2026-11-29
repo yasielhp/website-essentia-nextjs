@@ -177,3 +177,20 @@ export function whoChoices(hasCustom: boolean, who: string): WhoOption[] {
     ...(hasCustom || who === "custom" ? (["custom"] as const) : []),
   ];
 }
+
+/**
+ * Which select of "who can use it" an error of the `eligibility` field is
+ * about, so that one is marked and not all three: nothing ticked under
+ * "conditions" is the conditions select's; a missing or vanished segment is
+ * the segment select's; anything else (conditions that cannot be read, a
+ * service the conditions name) is the main choice's.
+ */
+export function eligibilityErrorTarget(
+  error: string | undefined,
+): "who" | "conditions" | "segment" | null {
+  if (error === undefined) return null;
+  if (error === "conditionsEmpty") return "conditions";
+  if (error === "segmentRequired" || error === "unknownSegment")
+    return "segment";
+  return "who";
+}

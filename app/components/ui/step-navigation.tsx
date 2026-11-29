@@ -28,6 +28,7 @@ export function StepNavigation({
   loading,
   checking,
   canProceed,
+  backHidden = false,
   onBack,
   onNext,
   onConfirm,
@@ -38,6 +39,11 @@ export function StepNavigation({
   loading: boolean;
   checking: boolean;
   canProceed: boolean;
+  /**
+   * The way back is closed: the booking form, once the booking is made, may
+   * not change what the booking is. Default open, as every other caller.
+   */
+  backHidden?: boolean;
   onBack: () => void;
   onNext: () => void;
   onConfirm: () => void;
@@ -45,7 +51,7 @@ export function StepNavigation({
 }) {
   return (
     <div className="flex w-full items-center justify-center gap-3">
-      {step > 0 && (
+      {step > 0 && !backHidden && (
         <Button
           variant="outline"
           size="md"

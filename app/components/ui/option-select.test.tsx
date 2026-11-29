@@ -212,3 +212,43 @@ describe("where the list opens", () => {
     );
   });
 });
+
+describe("the words of the filter box and of an empty result", () => {
+  const many: SelectOption<string>[] = Array.from({ length: 9 }, (_, i) => ({
+    value: `v${i}`,
+    label: `V${i}`,
+  }));
+
+  test("default to the English the component has always had", () => {
+    const html = render(many, { defaultOpen: true });
+    expect(html).toContain('placeholder="Search…"');
+    expect(html).toContain('aria-label="Search"');
+  });
+
+  test("a screen in another language passes its own", () => {
+    const html = render(many, {
+      defaultOpen: true,
+      searchLabel: "Buscar",
+      searchPlaceholder: "Buscar…",
+      emptyText: "Sin resultados.",
+    });
+    expect(html).toContain('placeholder="Buscar…"');
+    expect(html).toContain('aria-label="Buscar"');
+    expect(html).not.toContain("Search");
+  });
+
+  test("the empty result is said in the words given", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "option-select.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("{emptyText}");
+    expect(source).not.toContain("No matches.\n");
+  });
+
+  test("a refused select has a red border on its button", () => {
+    const html = render(many, { invalid: true });
+    expect(html).toContain("aria-[invalid=true]:border-red-400");
+    expect(html).toContain('aria-invalid="true"');
+  });
+});

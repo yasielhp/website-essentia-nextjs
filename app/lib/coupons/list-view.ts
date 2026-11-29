@@ -1,5 +1,6 @@
 import { canaryDayOf } from "./form-state";
 import type { CouponUse, CouponView } from "./read";
+import { isCouponLive } from "./rules";
 
 /**
  * What the list and the uses panel show, decided apart from the markup: each
@@ -64,6 +65,37 @@ export function validityLabel(
     from: coupon.startsAt ? canaryDayOf(coupon.startsAt) || null : null,
     to: coupon.endsAt ? canaryDayOf(coupon.endsAt) || null : null,
   };
+}
+
+/**
+ * Whether a coupon's dates say it does not work NOW: it has not started, or it
+ * has ended (null when they let it work, or it has no dates). Asked of the
+ * rules' own `isCouponLive`, once with only the start and once with only the
+ * end, so the list says "expired" exactly when the judge would refuse it for
+ * the date, including a date that cannot be read (which is never "live"). The
+ * switch and the uses are other chips' business.
+ */
+export function validityState(
+  coupon: Pick<CouponView, "startsAt" | "endsAt">,
+  now: Date,
+): "not_started" | "expired" | null {
+  if (
+    !isCouponLive(
+      { active: true, starts_at: coupon.startsAt, ends_at: null },
+      now,
+    )
+  ) {
+    return "not_started";
+  }
+  if (
+    !isCouponLive(
+      { active: true, starts_at: null, ends_at: coupon.endsAt },
+      now,
+    )
+  ) {
+    return "expired";
+  }
+  return null;
 }
 
 // ── The uses of one coupon ──────────────────────────────────────────────

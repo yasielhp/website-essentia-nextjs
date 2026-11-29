@@ -22,6 +22,7 @@ import {
   scopeLabel,
   usesLabel,
   validityLabel,
+  validityState,
 } from "@/lib/coupons/list-view";
 import { couponHref, newCouponHref } from "@/lib/coupons/routes";
 import type { CouponView } from "@/lib/coupons/read";
@@ -76,7 +77,11 @@ const switchId = (id: string, layout: Layout) =>
  * The words of one row, written once for the table and the cards: the
  * discount, what it applies to, who may use it, the uses and the dates.
  */
-function useRowWords(locale: SupportedLocale) {
+function useRowWords(
+  locale: SupportedLocale,
+  segmentNames: Record<string, string>,
+  now: Date,
+) {
   const t = useTranslations("dashboard.coupons");
   const format = makeFormat(locale);
 
@@ -100,7 +105,16 @@ function useRowWords(locale: SupportedLocale) {
         .filter(Boolean)
         .join(" · ");
     },
-    who: (coupon: CouponView) => t(`eligibility.${coupon.eligibilityKey}`),
+    who: (coupon: CouponView) => {
+      // A saved segment is said by its NAME when the list could read it.
+      if (coupon.eligibility?.kind === "segment") {
+        const name = segmentNames[coupon.eligibility.segmentId];
+        if (name) return t("list.whoSegment", { name });
+      }
+      return t(`eligibility.${coupon.eligibilityKey}`);
+    },
+    /** Its dates say it does not work now: not yet, or no more. */
+    dateState: (coupon: CouponView) => validityState(coupon, now),
     uses: (coupon: CouponView) => {
       const label = usesLabel(coupon);
       return label.limit === null
@@ -119,6 +133,24 @@ function useRowWords(locale: SupportedLocale) {
       return t("list.validNone");
     },
   };
+}
+
+/**
+ * "Expired" / "Not started" under the dates of a coupon whose dates say it does
+ * not work now: seen in the list without opening it, as "Used up" is.
+ */
+function DateChip({ state }: { state: "not_started" | "expired" | null }) {
+  const t = useTranslations("dashboard.coupons.list");
+  if (state === null) return null;
+  return (
+    <span className="mt-1 block">
+      <span
+        className={`${PILL} bg-yellow-100 whitespace-nowrap text-yellow-800`}
+      >
+        {t(state === "expired" ? "expired" : "notStarted")}
+      </span>
+    </span>
+  );
 }
 
 /** The chips a row may carry: a segment that no longer exists, conditions nobody can read. */
@@ -277,9 +309,18 @@ export function EmptyCoupons() {
  * dates. A table on a wide screen and a list of cards on a phone, as the
  * other lists of the dashboard do; both are drawn from the same words.
  */
-export function CouponTable({ coupons }: { coupons: CouponView[] }) {
+export function CouponTable({
+  coupons,
+  segmentNames = {},
+}: {
+  coupons: CouponView[];
+  /** The names of the saved segments by id, to say a segment coupon's "who" by name. */
+  segmentNames?: Record<string, string>;
+}) {
   const locale = useDashboardLocale();
-  const w = useRowWords(locale);
+  // One clock for the whole list, so every row is judged at the same moment.
+  const [now] = useState(() => new Date());
+  const w = useRowWords(locale, segmentNames, now);
   const switches = useCouponSwitches();
   const { t } = w;
 
@@ -353,6 +394,7 @@ export function CouponTable({ coupons }: { coupons: CouponView[] }) {
                 </td>
                 <td className="text-petroleum-500 px-5 py-3.5 text-xs">
                   {w.validity(coupon)}
+                  <DateChip state={w.dateState(coupon)} />
                 </td>
               </tr>
             ))}
@@ -398,7 +440,15 @@ export function CouponTable({ coupons }: { coupons: CouponView[] }) {
                   ? `${w.uses(coupon)} · ${t("list.usesExhausted")}`
                   : w.uses(coupon),
               },
-              { label: t("table.validity"), value: w.validity(coupon) },
+              {
+                label: t("table.validity"),
+                value: (
+                  <>
+                    {w.validity(coupon)}
+                    <DateChip state={w.dateState(coupon)} />
+                  </>
+                ),
+              },
             ]}
           />
         ))}

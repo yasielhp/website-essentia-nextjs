@@ -86,7 +86,9 @@ export function CouponStateSwitch({
         <p className="text-petroleum-700 text-sm font-medium">
           {t("limits.active")}
         </p>
-        <p className="text-petroleum-400 text-xs">{t("limits.activeHint")}</p>
+        <p className="text-petroleum-400 text-xs">
+          {t("limits.activeHintSaved")}
+        </p>
         {ui.failure && !ui.asking && (
           <p role="alert" className="mt-1 text-xs text-red-600">
             {ui.failure}

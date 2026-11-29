@@ -6,6 +6,7 @@ import {
   canaryDayOf,
   canaryDayStart,
   discountFromText,
+  endDatePassed,
   halfTypedDates,
   emptyForm,
   formFromView,
@@ -691,5 +692,46 @@ describe("a date box the browser could not read", () => {
     expect(
       blockedErrors(filled(), { startsOn: false, endsOn: false }),
     ).toBeNull();
+  });
+});
+
+describe("an 'Until' day that has already passed (a line of information, never a refusal)", () => {
+  // 10 December 2026, midday in the Canaries (winter: UTC).
+  const now = new Date("2026-12-10T12:00:00.000Z");
+
+  test("a day before today is passed", () => {
+    expect(endDatePassed("2026-12-09", now)).toBe(true);
+    expect(endDatePassed("2025-01-01", now)).toBe(true);
+  });
+
+  test("today is not: the coupon works until the END of that day", () => {
+    expect(endDatePassed("2026-12-10", now)).toBe(false);
+    expect(
+      endDatePassed("2026-12-10", new Date("2026-12-10T23:59:59.999Z")),
+    ).toBe(false);
+    expect(
+      endDatePassed("2026-12-10", new Date("2026-12-11T00:00:00.000Z")),
+    ).toBe(true);
+  });
+
+  test("a later day is not", () => {
+    expect(endDatePassed("2026-12-11", now)).toBe(false);
+  });
+
+  test("today is read in Canary time, not UTC: in summer, 23:30 UTC is already tomorrow there", () => {
+    // 2026-07-14 23:30 UTC is 2026-07-15 00:30 in the Canaries (UTC+1).
+    const lateUtc = new Date("2026-07-14T23:30:00.000Z");
+    expect(endDatePassed("2026-07-14", lateUtc)).toBe(true);
+    expect(endDatePassed("2026-07-15", lateUtc)).toBe(false);
+  });
+
+  test("an empty box, a half-typed one or a day that does not exist have nothing to say here", () => {
+    for (const text of ["", "2026-02-30", "31/12/2026", "abc"]) {
+      expect(endDatePassed(text, now)).toBe(false);
+    }
+  });
+
+  test("a coupon with a past end can still be saved (it is how an old one is kept off)", () => {
+    expect(inputFromForm(filled({ endsOn: "2020-01-01" })).ok).toBe(true);
   });
 });

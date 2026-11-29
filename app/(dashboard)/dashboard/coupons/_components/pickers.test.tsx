@@ -12,6 +12,7 @@ import {
   tierOptions,
   whoChoices,
 } from "@/lib/coupons/select-options";
+import { SEGMENTS_PATH } from "@/lib/coupons/routes";
 import { ScopePicker } from "./scope-picker";
 import type { ScopeLoad } from "./use-coupon-data";
 import { WhoPicker } from "./who-picker";
@@ -122,15 +123,72 @@ describe("who can use a coupon is a select, with a visible label bound to it", (
     );
   });
 
-  test("a refusal is announced on the select: invalid, described by the error line", () => {
-    const html = picker({ error: "conditionsEmpty" });
-    const tag = tagOf(html, "coupon-who");
-    expect(tag).toContain('aria-invalid="true"');
-    expect(tag).toContain('aria-describedby="coupon-who-error"');
-    expect(html).toContain('id="coupon-who-error"');
-    const clean = tagOf(picker(), "coupon-who");
-    expect(clean).not.toContain("aria-invalid");
-    expect(clean).not.toContain("aria-describedby");
+  test("a refusal marks the select it is about, and only that one", () => {
+    const segs = {
+      status: "ready" as const,
+      segments: [{ id: "s1", name: "VIP" }],
+    };
+    // 'who' errors: the main choice
+    const main = picker({ error: "whoUnreadable", who: "unreadable" });
+    expect(tagOf(main, "coupon-who")).toContain('aria-invalid="true"');
+    expect(tagOf(main, "coupon-who")).toContain(
+      'aria-describedby="coupon-who-error"',
+    );
+    expect(main).toContain('id="coupon-who-error"');
+    // nothing ticked under 'conditions': the conditions select, not the main one
+    const conditions = picker({ error: "conditionsEmpty", who: "conditions" });
+    expect(tagOf(conditions, "coupon-who-conditions")).toContain(
+      'aria-invalid="true"',
+    );
+    expect(tagOf(conditions, "coupon-who-conditions")).toContain(
+      'aria-describedby="coupon-who-error"',
+    );
+    expect(tagOf(conditions, "coupon-who")).not.toContain("aria-invalid");
+    // a segment missing or gone: the segment select
+    for (const error of ["segmentRequired", "unknownSegment"] as const) {
+      const segment = picker({ error, who: "segment", segments: segs });
+      expect(tagOf(segment, "coupon-segment")).toContain('aria-invalid="true"');
+      expect(tagOf(segment, "coupon-segment")).toContain(
+        'aria-describedby="coupon-who-error"',
+      );
+      expect(tagOf(segment, "coupon-who")).not.toContain("aria-invalid");
+    }
+    // and with no error, none of them
+    const clean = picker({ who: "conditions" });
+    expect(tagOf(clean, "coupon-who")).not.toContain("aria-invalid");
+    expect(tagOf(clean, "coupon-who-conditions")).not.toContain(
+      "aria-describedby",
+    );
+  });
+
+  test("with no segments yet, it says where to make them and links there", () => {
+    const html = picker({
+      who: "segment",
+      segments: { status: "ready", segments: [] },
+    });
+    expect(html).toContain("Todavía no hay segmentos. Puedes crearlos en ");
+    expect(html).toMatch(
+      /<a [^>]*href="\/dashboard\/campaigns\/segments"[^>]*>Campañas › Segmentos<\/a>\./,
+    );
+    const english = picker(
+      { who: "segment", segments: { status: "ready", segments: [] } },
+      "en",
+    );
+    expect(english).toMatch(
+      /There are no segments yet\. You can create them in <a [^>]*href="\/dashboard\/campaigns\/segments"[^>]*>Campaigns › Segments<\/a>\./,
+    );
+    // the segment's page really is where the link goes
+    expect(SEGMENTS_PATH).toBe("/dashboard/campaigns/segments");
+  });
+
+  test("the filter box of the segment select speaks the dashboard's language", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "who-picker.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('searchLabel: t("searchLabel")');
+    expect(source).toContain('emptyText: t("noMatches")');
+    expect(source.match(/\{\.\.\.filterWords\}/g)).toHaveLength(3);
   });
 
   test("the conditions or the segment are drawn under the choice, and nothing else is", () => {
@@ -245,6 +303,7 @@ const READY: ScopeLoad = {
   status: "ready",
   services: SERVICES,
   tierLabels: { cccc: "Withdrawn" },
+  serviceTitles: { manual: "Manual Therapies", old: "Old Service" },
 };
 
 const scopePicker = (
@@ -357,9 +416,16 @@ describe("the scope: two selects instead of a tree of boxes", () => {
       tierIds: ["cccc", "dddd"],
     });
     expect(html).toContain("Ya no se ofrecen; puedes quitarlos");
-    expect(html).toContain('aria-label="Quitar gone"');
+    // `gone` is in no list: "withdrawn", never its id
+    expect(html).toContain("Servicio retirado");
+    expect(html).toContain('aria-label="Quitar Servicio retirado"');
+    expect(html).not.toContain(">gone<");
     expect(html).toContain('aria-label="Quitar Withdrawn"');
     expect(html).toContain('aria-label="Quitar Tratamiento retirado"');
+    // a service the read knows by its title is named by it
+    const known = scopePicker({ serviceIds: ["old"] });
+    expect(known).toContain("Servicio Old Service");
+    expect(known).toContain('aria-label="Quitar Old Service"');
   });
 
   test("the error line is under the selects", () => {
@@ -393,7 +459,7 @@ describe("the scope: two selects instead of a tree of boxes", () => {
 describe("the options the picker builds, as the select draws them", () => {
   const words = {
     serviceDesc: "Incluye todos sus tratamientos, ahora y en el futuro",
-    tierOff: "Apagado",
+    tierOff: "Inactivo",
     included: "Incluido",
     minutes: (count: number) => `${count} min`,
   };
@@ -421,10 +487,10 @@ describe("the options the picker builds, as the select draws them", () => {
     expect(html).not.toContain("aria-disabled");
   });
 
-  test("a treatment names its service and length, and one that is off is marked 'Apagado'", () => {
+  test("a treatment names its service and length, and one that is off is marked 'Inactivo'", () => {
     const html = drawn(tierOptions(SERVICES, [], words));
     expect(html).toContain("Manual Therapies · 60 min");
-    expect(html).toContain("Apagado");
+    expect(html).toContain("Inactivo");
     expect(html).not.toContain("aria-disabled");
   });
 
@@ -440,7 +506,7 @@ describe("the options the picker builds, as the select draws them", () => {
     expect(soma).toContain("disabled");
     expect(soma).toContain("Incluido");
     expect(aurum).not.toContain("aria-disabled");
-    expect(aurum).toContain("Apagado");
+    expect(aurum).toContain("Inactivo");
   });
 
   test("a long list of treatments gets a filter box with Spanish words", () => {
@@ -466,7 +532,7 @@ describe("the options the picker builds, as the select draws them", () => {
     expect(source).toContain('searchLabel: t("searchLabel")');
     expect(source).toContain('searchPlaceholder: t("searchPlaceholder")');
     expect(source).toContain('emptyText: t("noMatches")');
-    expect((source.match(/\{\.\.\.filterWords\}/g) ?? []).length).toBe(2);
+    expect((source.match(/\{\.\.\.filterWords\}/g) ?? []).length).toBe(3);
   });
 });
 

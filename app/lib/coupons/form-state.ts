@@ -418,6 +418,20 @@ export function inputFromForm(state: CouponFormState): BuiltInput {
   return { ok: false, errors: fromSchema };
 }
 
+/**
+ * Whether the "Until" day typed is already past, in Canary time: the coupon
+ * works until the END of that day, so today is not past, yesterday is. Only a
+ * real day is judged (an empty or half-typed box has nothing to say here: the
+ * errors have their own words). It is a line of information under the dates,
+ * never a refusal: a coupon with a past end can be saved (it is how an old one
+ * is kept off).
+ */
+export function endDatePassed(endsOn: string, now: Date): boolean {
+  if (!isRealDay(endsOn)) return false;
+  const today = canaryDayOf(now.toISOString());
+  return today !== "" && endsOn < today;
+}
+
 // ── What the browser knows and the state does not ───────────────────────
 
 /**

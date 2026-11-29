@@ -1,6 +1,6 @@
 import { routing } from "../../../i18n/routing";
 import type { PromoDiscount, PromoReply } from "@/lib/promo/response";
-import { formatPrice, type SupportedLocale } from "@/utils/format";
+import type { SupportedLocale } from "@/utils/format";
 
 /**
  * Every DECISION of the promotional window's component, as pure functions: the
@@ -15,7 +15,7 @@ import { formatPrice, type SupportedLocale } from "@/utils/format";
  *  1. On a page where a visitor is in the middle of something: the booking
  *     flow and its confirmation, requested and cancel pages; the bonus checkout
  *     and its confirmation; the page that signs a consent and the one that
- *     unsubscribes; the two registration forms (a run, a course); sign in,
+ *     unsubscribes; the two registration forms (a run, a course) and the contact form; sign in,
  *     sign up and the password pages; her account; the dashboard. (`isPromoPath`.) A 404 or an error screen is excluded by where
  *     the component is mounted (inside the page layout, which those screens
  *     replace), not here: a path cannot tell.
@@ -63,6 +63,7 @@ export const EXCLUDED_ROUTES = [
   "/wellness/manual-therapies/[slug]/bonus/checkout/[planId]",
   "/consent/[token]",
   "/newsletter/unsubscribe",
+  "/contact",
   "/experiences/running-club/register",
   "/experiences/education-programs/register",
   "/sign-in",
@@ -464,9 +465,34 @@ export function promoArmed(
 // ─── What it says ────────────────────────────────────────────
 
 /**
+ * The locale ids `formatPrice` (`app/utils/format.ts`) prints euros in: the
+ * Spanish way and the English way of the rest of the site. A test pins that an
+ * amount with cents comes out exactly as `formatPrice` prints it.
+ */
+const AMOUNT_LOCALE: Record<SupportedLocale, string> = {
+  es: "es-ES",
+  en: "en-GB",
+};
+
+/**
+ * An amount of euros for a sentence, from CENTS: "10 €" and not "10,00 €" when
+ * it is a whole number of euros ("€10" in English), and with its cents ("7,50 €")
+ * when it is not. A window that says "10,00 € de descuento" reads like a price
+ * list; the sentence is about a gift.
+ */
+export function euroAmount(cents: number, locale: SupportedLocale): string {
+  const whole = Number.isInteger(cents) && cents % 100 === 0;
+  return new Intl.NumberFormat(AMOUNT_LOCALE[locale], {
+    style: "currency",
+    currency: "EUR",
+    ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+  }).format(cents / 100);
+}
+
+/**
  * The line that tells the discount: the message key of `common.promoModal` and
- * its values. A percent is a number; a fixed discount is CENTS, printed as
- * euros (`formatPrice`, which takes euros) in the visitor's language.
+ * its values. A percent is a number; a fixed discount is CENTS, printed as euros
+ * (`euroAmount`) in the visitor's language.
  */
 export function discountLine(
   discount: PromoDiscount,
@@ -479,7 +505,7 @@ export function discountLine(
   }
   return {
     key: "discountFixed",
-    values: { amount: formatPrice(discount.value / 100, locale) },
+    values: { amount: euroAmount(discount.value, locale) },
   };
 }
 

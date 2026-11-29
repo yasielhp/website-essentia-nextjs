@@ -3,6 +3,7 @@
 import { insforge } from "@/lib/insforge";
 import {
   buildScopeOptions,
+  serviceTitlesOf,
   tierLabelsOf,
   type ScopeService,
   type ServiceRow,
@@ -20,15 +21,19 @@ import {
  * saved services as unknown. The caller says it and offers to try again.
  */
 export async function fetchCouponScope(): Promise<
-  | { ok: true; services: ScopeService[]; tierLabels: Record<string, string> }
+  | {
+      ok: true;
+      services: ScopeService[];
+      tierLabels: Record<string, string>;
+      serviceTitles: Record<string, string>;
+    }
   | { ok: false }
 > {
   try {
     const [services, tiers] = await Promise.all([
-      insforge.database
-        .from("service_settings")
-        .select("id, title, active")
-        .eq("active", true),
+      // All of them, on sale or not: the ones off sale are not offered, but a
+      // coupon may still name one and the form says its title.
+      insforge.database.from("service_settings").select("id, title, active"),
       insforge.database
         .from("service_tiers")
         .select(
@@ -46,6 +51,7 @@ export async function fetchCouponScope(): Promise<
         tiers.data as TierRow[],
       ),
       tierLabels: tierLabelsOf(tiers.data as TierRow[]),
+      serviceTitles: serviceTitlesOf(services.data as ServiceRow[]),
     };
   } catch {
     return { ok: false };

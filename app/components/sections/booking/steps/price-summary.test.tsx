@@ -122,7 +122,8 @@ describe("always three lines: Price, Coupon, Total", () => {
     const t = text(html);
     expect(t).toContain("Descuento");
     expect(t).toContain("−3,50");
-    expect(t).toContain("(−5%)");
+    // Spanish writes the percent with a space, a non-breaking one.
+    expect(t).toContain("(−5 %)");
     expect(t.indexOf("Descuento")).toBeLessThan(t.indexOf("¿Tienes un cupón?"));
     expect(t).toMatch(/Pagas ahora\|66,50/);
   });
@@ -140,11 +141,11 @@ describe("always three lines: Price, Coupon, Total", () => {
     );
     const t = text(html);
     expect(t).toContain("Descuento|−7,00");
-    expect(t).toContain("(−10%)");
+    expect(t).toContain("(−10 %)");
     expect(t).toContain(
-      "Tu cupón no suma: ya tienes un descuento igual o mayor.",
+      "Ya tienes un descuento igual o mayor por pagar online, así que el cupón no se aplica.",
     );
-    expect(html).toContain('aria-label="Quitar cupón BIENVENIDA10"');
+    expect(html).toContain('aria-label="Quitar el cupón BIENVENIDA10"');
     expect(t).toMatch(/Pagas ahora\|63,00/);
   });
 
@@ -205,5 +206,53 @@ describe("in English", () => {
     expect(t).toContain("Coupon BIENVENIDA10");
     expect(t).toContain("−€7.00");
     expect(t).toMatch(/You pay now\|€63\.00/);
+  });
+});
+
+describe("the percent beside the online discount is written as the language writes it", () => {
+  const withDiscount = (locale: "es" | "en") =>
+    text(
+      render(
+        {},
+        {
+          normal: { listEur: 70, chargeEur: 66.5 },
+          onlinePercent: 5,
+          locale,
+        },
+      ),
+    );
+
+  test("Spanish with a non-breaking space, so it never wraps between the number and the sign", () => {
+    expect(withDiscount("es")).toContain("(−5 %)");
+    expect(withDiscount("es")).not.toContain("(−5%)");
+  });
+
+  test("English without", () => {
+    expect(withDiscount("en")).toContain("(−5%)");
+  });
+
+  test("with no percent set, nothing is written after the amount", () => {
+    expect(
+      text(render({}, { normal: { listEur: 70, chargeEur: 66.5 } })),
+    ).not.toContain("(−");
+  });
+});
+
+describe("a discount is not drawn in red, which is for what is wrong", () => {
+  test("neither the online discount's line nor the coupon's", () => {
+    const online = render(
+      {},
+      { normal: { listEur: 70, chargeEur: 66.5 }, onlinePercent: 5 },
+    );
+    const coupon = render({
+      line: "applied",
+      code: "BIENVENIDA10",
+      codeToSend: "BIENVENIDA10",
+      preview: APPLIED,
+    });
+    for (const html of [online, coupon]) {
+      expect(html).not.toContain("red-");
+    }
+    expect(online).toContain("text-petroleum-700");
   });
 });

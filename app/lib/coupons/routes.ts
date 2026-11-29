@@ -22,6 +22,9 @@ export function couponHref(id: string): string {
   return `${COUPONS_PATH}/${encodeURIComponent(id)}`;
 }
 
+/** The saved segments of Campaigns, where a coupon's "who" can be made a segment. */
+export const SEGMENTS_PATH = "/dashboard/campaigns/segments";
+
 /** A booking's own page, where the dashboard shows it (the uses panel links there). */
 export function bookingHref(bookingId: string): string {
   return `/dashboard/bookings/${encodeURIComponent(bookingId)}`;

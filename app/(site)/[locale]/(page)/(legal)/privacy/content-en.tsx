@@ -118,9 +118,10 @@ export function PrivacyEN() {
         <li>
           To check, when you apply a discount coupon, that you meet its
           conditions (for example, being a new client or a newsletter
-          subscriber), using your booking email address, your booking history
-          and your newsletter preference, and to record the coupon used on your
-          booking.
+          subscriber), using your booking email address, your booking history,
+          your newsletter preference, your preferred language and whether you
+          are on a list of clients selected for that offer, and to record the
+          coupon used on your booking.
         </li>
         <li>To improve our website experience and services.</li>
         <li>To comply with legal and regulatory obligations.</li>

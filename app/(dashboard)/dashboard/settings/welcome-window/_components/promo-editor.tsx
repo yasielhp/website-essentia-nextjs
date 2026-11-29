@@ -65,7 +65,7 @@ export function PromoEditor() {
   if (loaded.kind === "loading") {
     return (
       <div role="status" aria-label={t("loading")}>
-        <HeaderSkeleton buttons={1} />
+        <HeaderSkeleton buttons={2} />
         <CardSkeleton lines={4} />
       </div>
     );
