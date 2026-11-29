@@ -37,10 +37,28 @@ const ready = (
   totals = { uses: 0, discountCents: 0, paidCents: 0 },
 ): UsesLoad => ({ status: "ready", uses, truncated, totals });
 
-/** The text of the three totals, in order. */
+/** The text of the three totals, in order (the tiles a phone sees). */
 const totalsOf = (html: string) =>
   [...html.matchAll(/<dd class="[^"]*font-display[^"]*">([^<]*)<\/dd>/g)].map(
     (m) => m[1]!.replace(/\s+/g, " "),
+  );
+
+/** The table of the totals: the first of the two tables of the panel. */
+const totalsTable = (html: string) =>
+  html.slice(html.indexOf("<table"), html.indexOf("</table>") + 8);
+
+/** The table of the uses: the second. */
+const usesTable = (html: string) =>
+  html.slice(html.lastIndexOf("<table"), html.lastIndexOf("</table>") + 8);
+
+/** The text of each cell of a piece of a table, in order. */
+const cellsOf = (html: string, tag: "th" | "td") =>
+  [...html.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g"))].map(
+    (m) =>
+      m[1]!
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
   );
 
 describe("the uses of a coupon", () => {
@@ -77,10 +95,9 @@ describe("the uses of a coupon", () => {
   });
 
   test("every use has its date, client, discount, final price and booking status", () => {
-    const row = html.slice(
-      html.indexOf("<tbody>"),
-      html.indexOf("</tr>", html.indexOf("<tbody>")),
-    );
+    const body = usesTable(html);
+    const start = body.indexOf("<tbody>");
+    const row = body.slice(start, body.indexOf("</tr>", start));
     const text = row.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toContain("29 nov 2026");
     expect(text).toContain("10:30");
@@ -90,32 +107,36 @@ describe("the uses of a coupon", () => {
     expect(text).toContain("Confirmada");
   });
 
-  test("the totals are the table's foot, each under what it is about and saying what it is", () => {
-    const foot = html.slice(html.indexOf("<tfoot>"), html.indexOf("</tfoot>"));
-    const cells = [
-      ...foot.matchAll(/<(?:th|td)[^>]*>([\s\S]*?)<\/(?:th|td)>/g),
-    ].map((m) =>
-      m[1]!
-        .replace(/<[^>]+>/g, "|")
-        .replace(/\|+/g, "|")
-        .replace(/^\||\|$/g, "")
-        .replace(/\s+/g, " "),
-    );
-    expect(cells).toEqual([
-      "Usos vigentes|2",
-      "Descuento dado|15,00 €",
-      "Cobrado de esas reservas|145,00 €",
+  test("the totals are a table of their own: three headers that say what each is and one row of values", () => {
+    const table = totalsTable(html);
+    expect(table).toContain("<caption");
+    expect(table).toContain("Totales de los usos vigentes");
+    expect(cellsOf(table, "th")).toEqual([
+      "Usos vigentes",
+      "Descuento dado",
+      "Cobrado de esas reservas",
     ]);
-    // The first spans date and client; the last, the price, the state and the link.
-    expect(foot).toContain('colSpan="2"');
-    expect(foot).toContain('colSpan="3"');
-    // The tiles are for a phone only: a table has its foot.
+    // One row of values (the headers' row is in the head).
+    const body = table.slice(table.indexOf("<tbody>"));
+    expect(body.split("<tr").length - 1).toBe(1);
+    expect(cellsOf(body, "td")).toEqual(["2", "15,00 €", "145,00 €"]);
+    // It is not the uses table's foot any more, and a phone has the tiles.
+    expect(usesTable(html)).not.toContain("<tfoot>");
+    expect(html).not.toContain("<tfoot>");
     expect(html).toMatch(/<dl class="[^"]*md:hidden/);
+  });
+
+  test("the totals table is above the uses table, and the uses table has none of the totals", () => {
+    expect(html.indexOf("Usos vigentes")).toBeLessThan(
+      html.lastIndexOf("<table"),
+    );
+    expect(usesTable(html)).not.toContain("Usos vigentes");
+    expect(usesTable(html)).not.toContain("Descuento dado");
   });
 
   test("the help on what 'paid' means stays, under the table", () => {
     expect(html.indexOf("menos lo que se ha devuelto")).toBeGreaterThan(
-      html.indexOf("</table>"),
+      html.lastIndexOf("</table>"),
     );
   });
 
@@ -127,8 +148,11 @@ describe("the uses of a coupon", () => {
   });
 
   test("a cancelled booking's row is dimmed and says it does not count", () => {
-    const table = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
-    const rows = table.split("<tr ").slice(1);
+    const table = usesTable(html);
+    const rows = table
+      .slice(table.indexOf("<tbody>"), table.indexOf("</tbody>"))
+      .split("<tr ")
+      .slice(1);
     expect(rows).toHaveLength(3);
     expect(rows[0]).not.toContain("opacity-60");
     expect(rows[2]).toContain("opacity-60");
@@ -175,7 +199,7 @@ describe("the other states", () => {
     expect(totalsOf(html)).toEqual(["0", "0,00 €", "0,00 €"]);
   });
 
-  test("with no uses it is still a table: the headers, one row that says nobody has used it, and the totals at its foot", () => {
+  test("with no uses it is still a table: the headers, one row that says nobody has used it, and the totals' own table above", () => {
     const html = render(ready([], false));
     expect(html).toContain("<table");
     expect(html).toContain("<thead>");
@@ -188,12 +212,17 @@ describe("the other states", () => {
     ]) {
       expect(html).toContain(`>${column}</th>`);
     }
-    const body = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
+    const table = usesTable(html);
+    const body = table.slice(
+      table.indexOf("<tbody>"),
+      table.indexOf("</tbody>"),
+    );
     // One row, as wide as the table, and it is the only one.
     expect(body.split("<tr").length - 1).toBe(1);
     expect(body).toContain('colSpan="6"');
     expect(body).toContain("Todavía nadie ha usado este cupón.");
-    expect(html).toContain("<tfoot>");
+    expect(html).not.toContain("<tfoot>");
+    expect(cellsOf(totalsTable(html), "td")).toEqual(["0", "0,00 €", "0,00 €"]);
   });
 
   test("a read that failed is said, with no totals that would read as zeros", () => {
