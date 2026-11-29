@@ -7,6 +7,7 @@ import es from "../../../../../../messages/es/dashboard.json";
 import en from "../../../../../../messages/en/dashboard.json";
 import type { CouponsKnown } from "@/lib/promo/form-warnings";
 import { DISCARD_RETURN_TO, discardAsk } from "@/lib/promo/discard";
+import { PROMO_DELETE_ERROR_KEYS } from "@/lib/promo/form-submit";
 import { defaultPromoModal, type PromoModal } from "@/lib/promo/schema";
 
 // The page asks before a link leaves it (`useUnsavedGuard`), which needs the
@@ -65,8 +66,12 @@ const listed = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** The window the page edits, unless a test draws the page of a new one (`windowId: null`). */
+const ID = "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34";
+
 function render(
   props: {
+    windowId?: string | null;
     setting?: PromoModal;
     updatedAt?: string | null;
     unreadable?: boolean;
@@ -82,6 +87,7 @@ function render(
       messages={{ dashboard: locale === "es" ? es : en }}
     >
       <PromoForm
+        windowId={props.windowId === undefined ? ID : props.windowId}
         setting={props.setting ?? setting()}
         updatedAt={
           props.updatedAt === undefined
@@ -103,13 +109,19 @@ const option = (html: string, value: string) =>
   )?.[0];
 
 describe("what the page opens as", () => {
-  test("in Spanish: the title, the switch, the wait, the three cards and the picture", () => {
+  test("in Spanish: the window's name as the title, the switch, the wait, the four cards and the picture", () => {
     const html = render();
-    expect(html).toContain("Ventana de bienvenida");
+    expect(html).toMatch(/<h1[^>]*>Bienvenida · apertura<\/h1>/);
     expect(html).toContain("Encendida");
     expect(html).toContain('role="switch"');
     expect(html).toMatch(/name="delaySeconds"[^>]*value="7"/);
-    for (const section of ["Cuándo sale", "Cupón", "Texto", "Vista previa"]) {
+    for (const section of [
+      "Nombre",
+      "Cuándo sale",
+      "Cupón",
+      "Texto",
+      "Vista previa",
+    ]) {
       expect(html).toContain(section);
     }
     // The text of the language on screen, in its fields.
@@ -119,7 +131,7 @@ describe("what the page opens as", () => {
 
   test("in English too", () => {
     const html = render({ locale: "en" });
-    expect(html).toContain("Welcome window");
+    expect(html).toContain("Window name");
     expect(html).toContain("When it shows");
     expect(html).toContain("Preview");
     expect(html).toContain("Save");
@@ -160,15 +172,24 @@ describe("what the page opens as", () => {
     expect(html).toMatch(/role="switch"[^>]*aria-checked="false"/);
   });
 
-  test("a never-saved window opens blank and off, with nothing flagged", () => {
+  test("a new window opens blank, unnamed and off, titled as new, with no state, no delete and nothing flagged", () => {
     const html = render({
+      windowId: null,
       setting: defaultPromoModal(),
       updatedAt: null,
       coupons: { status: "ready", coupons: [] },
     });
-    expect(html).toContain("Apagada");
+    expect(html).toMatch(/<h1[^>]*>Nueva ventana de bienvenida<\/h1>/);
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="false"/);
+    expect(html).toMatch(/<input[^>]*name="name"[^>]*value=""/);
+    // A window not made yet has no state to tell, and nothing to delete.
+    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("Eliminar");
     expect(html).not.toContain("data-incomplete");
     expect(html).not.toContain('role="status"');
+    expect(
+      render({ windowId: null, setting: defaultPromoModal(), locale: "en" }),
+    ).toMatch(/<h1[^>]*>New welcome window<\/h1>/);
   });
 
   test("a saved value that cannot be read says so", () => {
@@ -433,16 +454,29 @@ describe("the two date boxes and the question put to them are one contract", () 
 describe("the save is assembled in one place, with the token and the version", () => {
   const form = sourceOf("promo-form.tsx");
 
-  test("the page hands submitPromo what submitRequest builds, from the form as sent, the version it holds and the session's token", () => {
+  test("the page hands submitPromo what submitRequest builds, from the form as sent, the window and version it holds and the session's token, with the windows' own actions", () => {
     expect(form).toContain(
-      "submitPromo( submitRequest(submitted, ui.expectedAt, getAccessToken(), savePromoModal), )",
+      "submitPromo( submitRequest(submitted, ui, getAccessToken(), { create: createPromoWindow, update: updatePromoWindow, }), )",
     );
+    // The single window of before is not saved from here any more.
+    expect(form).not.toContain("savePromoModal");
   });
 
-  test("it does not spell the version or the token out anywhere else", () => {
+  test("it does not spell the version or the window out anywhere else; the token is taken once per call (the save's, and the delete's)", () => {
     expect(form).not.toContain("expectedUpdatedAt");
-    expect(form.match(/getAccessToken\(\)/g)).toHaveLength(1);
+    expect(form.match(/getAccessToken\(\)/g)).toHaveLength(2);
     expect(form.match(/submitPromo\(/g)).toHaveLength(1);
+    expect(form.match(/deletePromo\(/g)).toHaveLength(1);
+  });
+
+  test("a creation that landed moves to the new window's page, in the place of this one, once the page is left on purpose", () => {
+    expect(form).toContain(
+      'outcome.kind === "saved" && outcome.created) { notifySuccess(t("toasts.created")); setExit({ to: "window", id: outcome.id });',
+    );
+    expect(form).toContain("router.replace(welcomeWindowHref(exit.id))");
+    // The move waits for the reducer to say the page is being left.
+    expect(form).toContain("if (!exit || !ui.leaving) return;");
+    expect(form.match(/router\.replace\(/g)).toHaveLength(1);
   });
 });
 
@@ -471,7 +505,14 @@ describe("a refusal brings the language that has it on screen", () => {
 describe("accessibility of the fields and the warnings", () => {
   test("the title and the button have an asterisk and a hint that says what it means, and are not marked required: the page saves them empty", () => {
     const html = render();
-    expect(html).not.toContain("aria-required");
+    // Only the name is required to save; no text of the window is.
+    expect(html.match(/aria-required/g)).toHaveLength(1);
+    expect(html).toMatch(/<input[^>]*id="promo-name"[^>]*aria-required="true"/);
+    for (const key of ["title", "button"]) {
+      expect(html).not.toMatch(
+        new RegExp(`<input[^>]*id="promo-es-${key}"[^>]*aria-required`),
+      );
+    }
     expect(html).toContain("Necesario para que se muestre la ventana");
     // The asterisk is decoration: the hint carries its meaning.
     expect(html).toMatch(/<span aria-hidden="true"[^>]*> \*<\/span>/);
@@ -595,11 +636,33 @@ describe("the picture does not clip a long text", () => {
 describe("the page opens from the shared decision, never from the raw answer", () => {
   const editor = sourceOf("promo-editor.tsx");
 
-  test("what the read means is loadPromo's, called with the session's token inside the effect", () => {
+  test("what the read means is loadPromo's, called for the window of the address with the session's token inside the effect", () => {
     expect(editor).toContain(
-      "loadPromo(() => getPromoModal(getAccessToken()))",
+      "loadPromo(() => getPromoWindow(getAccessToken(), id), id)",
     );
     expect(editor).toContain("setLoaded(next)");
+    expect(editor).not.toContain("getPromoModal");
+  });
+
+  test("a new window opens at once on the shared blank, with nothing read", () => {
+    expect(editor).toContain(
+      'id === null ? newWindowLoad() : { kind: "loading" }',
+    );
+    expect(editor).toContain("if (id === null) return;");
+  });
+
+  test("a window that is not there says so, with the way back to Settings, never a blank form", () => {
+    expect(editor).toContain('loaded.kind === "not_found"');
+    expect(editor).toContain('t("notFound")');
+    expect(editor).toContain("href={welcomeWindowCardHref()}");
+    expect(editor.indexOf('loaded.kind === "not_found"')).toBeLessThan(
+      editor.indexOf("<PromoForm"),
+    );
+  });
+
+  test("the crumb is the window's name once it is read", () => {
+    expect(editor).toContain("useDynamicBreadcrumb(");
+    expect(editor).toContain("loaded.setting.name.trim() || null");
   });
 
   test("the editor never reads the answer itself or falls back to the blank default", () => {
@@ -630,13 +693,16 @@ describe("Cancel and Save are in the page's header, not at the bottom", () => {
   const form = html.match(/<form[\s\S]*<\/form>/)?.[0] ?? "";
   const src = codeOf("promo-form.tsx");
 
-  test("the header holds both, on the right of the title: Cancel (keeping the id focus returns to) and Save", () => {
-    expect(header).toContain("Ventana de bienvenida");
+  test("the header holds them, on the right of the title: Delete, Cancel (keeping the id focus returns to) and Save", () => {
+    expect(header).toContain("Bienvenida · apertura");
+    expect(header).toContain('id="promo-delete-button"');
     expect(header).toContain('id="promo-cancel-button"');
+    expect(header).toContain("Eliminar");
     expect(header).toContain("Cancelar");
     expect(header).toContain("Guardar");
     // Where MessagePageHeader draws its actions: after the title, in its own column.
-    expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("Cancelar"));
+    expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("Eliminar"));
+    expect(header.indexOf("Eliminar")).toBeLessThan(header.indexOf("Cancelar"));
     expect(header.indexOf("Cancelar")).toBeLessThan(header.indexOf("Guardar"));
     expect(header).toContain("shrink-0");
   });
@@ -714,7 +780,7 @@ describe("Cancel and Save are in the page's header, not at the bottom", () => {
       "useUnsavedGuard(dirty && !submitting && !ui.leaving)",
     );
     expect(src).toContain(
-      'ui.banner === "stale" ? "errors.stale" : "errors.timeout"',
+      'ui.banner === "stale" ? "errors.stale" : ui.createMaybe ? "errors.createTimeout" : "errors.timeout"',
     );
     expect(src).toContain('submitting ? t("form.saving") : t("form.save")');
     expect(src).toContain("disabled={submitting}");
@@ -818,7 +884,7 @@ describe("the address the button leads to", () => {
       html.match(/<label[^>]*for="promo-es-url"[^>]*>[\s\S]*?<\/label>/)?.[0] ??
       "";
     expect(label).not.toContain("*");
-    expect(html).not.toContain("aria-required");
+    expect(html).not.toMatch(/<input[^>]*id="promo-es-url"[^>]*aria-required/);
   });
 
   test("a value that is not an address is flagged on the page at once (it is over the cap), like the other texts", () => {
@@ -918,7 +984,8 @@ describe("'Discard your changes?' is a modal, one for both ways of asking it", (
     expect(src).toContain(
       'import { ConfirmDialog } from "../../messages/email/confirm-dialog"',
     );
-    expect(src.match(/<ConfirmDialog/g)).toHaveLength(1);
+    // Two questions in all: this one, and "Delete this window?" (below).
+    expect(src.match(/<ConfirmDialog/g)).toHaveLength(2);
     expect(src).toContain('title={t("form.discardTitle")}');
     expect(src).toContain('body={t("form.discardBody")}');
     expect(src).toContain('yesLabel={t("form.discardYes")}');
@@ -1017,10 +1084,12 @@ describe("what the modal says and offers", () => {
         string
       >;
       expect(Object.keys(form).sort()).toEqual([
+        "backToSettings",
         "discardBody",
         "discardKeep",
         "discardTitle",
         "discardYes",
+        "newTitle",
         "reload",
         "save",
         "saving",
@@ -1173,6 +1242,185 @@ describe("Enter in a box does not save the window", () => {
   });
 });
 
+describe("the window's name", () => {
+  test("is the first field, in a card of its own, required for real, with a counter and a help that says visitors never see it", () => {
+    const html = render();
+    const form = html.match(/<form[\s\S]*<\/form>/)?.[0] ?? "";
+    expect(form.indexOf('id="promo-name"')).toBeGreaterThan(-1);
+    expect(form.indexOf('id="promo-name"')).toBeLessThan(
+      form.indexOf("Cuándo sale"),
+    );
+    expect(html).toMatch(
+      /<input[^>]*name="name"[^>]*value="Bienvenida · apertura"/,
+    );
+    expect(html).toContain("Nombre de la ventana");
+    expect(html).toContain("las visitantes nunca lo ven");
+    expect(html).toContain(">21/80<");
+    // The asterisk is drawn beside its label.
+    const label =
+      html.match(/<label[^>]*for="promo-name"[^>]*>[\s\S]*?<\/label>/)?.[0] ??
+      "";
+    expect(label).toContain("*");
+    expect(render({ locale: "en" })).toContain("visitors never do");
+  });
+
+  test("counts characters as the server does, and goes red past its cap", () => {
+    const long = render({ setting: setting({ name: "😀".repeat(81) }) });
+    expect(long).toContain("81/80");
+    expect(long).toMatch(/<input[^>]*id="promo-name"[^>]*aria-invalid="true"/);
+  });
+
+  test("typing in it clears its own error, through the reducer", () => {
+    const src = sourceOf("promo-form.tsx");
+    expect(src).toContain(
+      'onChange={(e) => change({ name: e.target.value }, ["name"])}',
+    );
+    expect(src).toContain("error={errors.name}");
+    expect(src).toContain("codePointLength(state.name.trim())");
+  });
+});
+
+describe("a refusal for an overlap", () => {
+  const src = sourceOf("promo-form.tsx");
+
+  test("marks the dates (they carry their own error lines) and says the notice, naming the other window when the server did", () => {
+    expect(src).toContain("error={errors.startsAt}");
+    expect(src).toContain("error={errors.endsAt}");
+    expect(src).toContain(
+      'notice === "overlaps" && ui.clash ? t("errors.overlapsWith", { name: ui.clash.name }) : t(`errors.${notice}`)',
+    );
+  });
+
+  test("in the owner's words, in both languages, with and without the other's name", () => {
+    expect(es.settings.welcomeWindow.errors.overlapsWith).toBe(
+      "Las fechas chocan con la ventana “{name}”, que está encendida.",
+    );
+    expect(es.settings.welcomeWindow.errors.overlaps).toBe(
+      "Las fechas chocan con otra ventana que está encendida.",
+    );
+    expect(en.settings.welcomeWindow.errors.overlapsWith).toBe(
+      "The dates clash with the window “{name}”, which is on.",
+    );
+    expect(es.settings.welcomeWindow.validation.overlaps).toBeTruthy();
+    expect(en.settings.welcomeWindow.validation.overlaps).toBeTruthy();
+  });
+
+  test("switching the window off answers it as much as moving a date: the switch tells the reducer", () => {
+    expect(src).toContain(
+      'onToggle={() => change({ enabled: !state.enabled }, ["enabled"]) }',
+    );
+  });
+});
+
+describe("a creation that got no answer", () => {
+  test("sends her to the list to check, never to a reload of a blank form that would make another window", () => {
+    const src = sourceOf("promo-form.tsx");
+    expect(src).toContain(
+      'setExit({ to: ui.createMaybe ? "settings" : "reload" });',
+    );
+    expect(src).toContain(
+      't(ui.createMaybe ? "form.backToSettings" : "form.reload")',
+    );
+    expect(es.settings.welcomeWindow.errors.createTimeout).toContain(
+      "vuelve a Ajustes para comprobarlo",
+    );
+    expect(en.settings.welcomeWindow.errors.createTimeout).toContain(
+      "go back to Settings to check",
+    );
+  });
+});
+
+describe("«Eliminar», on the page of a window that exists", () => {
+  const src = codeOf("promo-form.tsx");
+
+  test("is in the header, before Cancel, in the danger outline, and only for a window that exists", () => {
+    const header = render().match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+    const button =
+      header.match(/<button[^>]*id="promo-delete-button"[^>]*>/)?.[0] ?? "";
+    expect(button).toContain("text-red-500");
+    expect(button).not.toMatch(/\sdisabled(=|\s|>)/);
+    expect(render({ windowId: null })).not.toContain("promo-delete-button");
+    expect(src).toContain("{windowId !== null && (");
+    expect(src).toContain("disabled={!canDelete(ui)}");
+  });
+
+  test("asks first, in the panel's ConfirmDialog, which exists only while it is asked and gives the focus back to the button", () => {
+    expect(src).toContain("{ui.deletion.asked && ( <ConfirmDialog");
+    expect(src).toContain('onClick={() => dispatch({ type: "deleteAsk" })}');
+    expect(src).toContain("returnTo={PROMO_DELETE_ID}");
+    expect(src).toContain('const PROMO_DELETE_ID = "promo-delete-button"');
+    expect(src).toContain("busy={ui.deletion.busy}");
+    expect(src).toContain(
+      'onCancel={() => dispatch({ type: "deleteCancel" })}',
+    );
+    expect(src).toContain("onConfirm={() => void handleDelete()}");
+    expect(render()).not.toContain("¿Eliminar esta ventana?");
+  });
+
+  test("deletes through the windows' own action, then goes back to the Settings card; a failure stays inside the question", () => {
+    expect(src).toContain(
+      "deletePromo({ id: ui.windowId, token: getAccessToken(), remove: deletePromoWindow, })",
+    );
+    expect(src).toContain(
+      'if (outcome.kind === "deleted") { notifySuccess(t("toasts.deleted")); setExit({ to: "settings" }); }',
+    );
+    expect(src).toContain(
+      "ui.deletion.problem ? t(`delete.errors.${ui.deletion.problem}`) : null",
+    );
+    expect(src).toContain(
+      'else if (exit.to === "settings") router.push(welcomeWindowCardHref());',
+    );
+  });
+
+  test("the question names the window, warns when it is on, and says it cannot be undone, in both languages", () => {
+    const ask = (locale: "es" | "en", on: boolean) => {
+      const d = (locale === "es" ? es : en).settings.welcomeWindow.delete;
+      return renderToStaticMarkup(
+        <ConfirmDialog
+          title={d.title}
+          body={d.body.replace("{name}", "Navidad")}
+          note={on ? d.noteOn : undefined}
+          yesLabel={d.yes}
+          workingLabel={d.working}
+          noLabel={d.no}
+          returnTo="promo-delete-button"
+          busy={false}
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        />,
+      );
+    };
+    const html = ask("es", true);
+    expect(html).toContain('role="alertdialog"');
+    expect(html).toContain(">¿Eliminar esta ventana?<");
+    expect(html).toContain("Se elimina “Navidad” y no se puede deshacer.");
+    expect(html).toContain("deja de salir en la web");
+    // The safe answer is the one focused.
+    expect(html.indexOf("data-autofocus")).toBeLessThan(
+      html.indexOf("Cancelar"),
+    );
+    expect(ask("es", false)).not.toContain("deja de salir");
+    expect(ask("en", true)).toContain(
+      "“Navidad” is deleted, and this cannot be undone.",
+    );
+    expect(src).toContain(
+      'note={initial.enabled ? t("delete.noteOn") : undefined}',
+    );
+  });
+
+  test("every reason a delete can fail has its words, in both languages", () => {
+    for (const messages of [es, en]) {
+      const errors = messages.settings.welcomeWindow.delete.errors as Record<
+        string,
+        string
+      >;
+      expect(Object.keys(errors).sort()).toEqual(
+        [...PROMO_DELETE_ERROR_KEYS].sort(),
+      );
+    }
+  });
+});
+
 describe("while the window's page loads", () => {
   test("its skeleton draws the two buttons of the header (Cancel and Save), as the page will", async () => {
     const { PromoEditor } = await import("./promo-editor");
@@ -1182,11 +1430,27 @@ describe("while the window's page loads", () => {
         messages={{ dashboard: es }}
         timeZone="Atlantic/Canary"
       >
-        <PromoEditor />
+        <PromoEditor id={ID} />
       </NextIntlClientProvider>,
     );
     expect(html).toContain('role="status"');
     // The header skeleton: one title block and two button blocks.
     expect(html.match(/h-10 w-24 rounded-xl/g)).toHaveLength(2);
+  });
+
+  test("a new window has nothing to wait for: the form is drawn at once", async () => {
+    const { PromoEditor } = await import("./promo-editor");
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider
+        locale="es"
+        messages={{ dashboard: es }}
+        timeZone="Atlantic/Canary"
+      >
+        <PromoEditor id={null} />
+      </NextIntlClientProvider>,
+    );
+    expect(html).not.toContain("Cargando la ventana de bienvenida");
+    expect(html).toMatch(/<h1[^>]*>Nueva ventana de bienvenida<\/h1>/);
+    expect(html).toContain('id="promo-form"');
   });
 });

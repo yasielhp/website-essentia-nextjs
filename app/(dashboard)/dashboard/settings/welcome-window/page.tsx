@@ -1,21 +1,12 @@
 import { redirect } from "next/navigation";
-import { getSessionUser } from "@/actions/auth";
-import { PromoEditor } from "./_components/promo-editor";
+import { welcomeWindowCardHref } from "@/lib/promo/routes";
 
 /**
- * The promotional window (the modal visitors see on entering the website): its
- * switch, its coupon, its texts. Administrators only, decided here on the
- * server (as the coupon pages do) rather than in the browser: a member of staff
- * or a partner who types the address never sees the screen. The actions behind
- * it ask again.
+ * The bare address of the welcome windows. Since there are several of them it
+ * is no page: their list is the table in the Settings card, so this sends
+ * there (an old bookmark, a crumb typed by hand). The Settings page decides on
+ * the server who may see it, so nobody sees more by coming this way.
  */
-export default async function PromoModalPage() {
-  const { role } = await getSessionUser();
-  if (role !== "admin") redirect("/dashboard");
-
-  return (
-    <div className="px-6 py-8 lg:px-10">
-      <PromoEditor />
-    </div>
-  );
+export default function WelcomeWindowsPage() {
+  redirect(welcomeWindowCardHref());
 }

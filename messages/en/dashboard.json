@@ -39,6 +39,8 @@
       "new": "New",
       "newWhatsAppTemplate": "New WhatsApp template",
       "newCoupon": "New coupon",
+      "newWelcomeWindow": "New",
+      "editWelcomeWindow": "Edit window",
       "welcomeWindow": "Welcome window",
       "partner": "Partner Booking",
       "edit": "Edit",
@@ -1590,26 +1592,70 @@
       "card": {
         "heading": "Welcome window",
         "intro": "The window visitors see when they enter the website, with a coupon if you like. Changes can take about a minute to show.",
-        "configure": "Configure",
         "loading": "Loading the status…",
         "failed": "The status could not be loaded",
         "retry": "Try again",
-        "on": "On",
-        "onBlocked": "On, but not showing",
-        "off": "Off",
-        "neverSaved": "Not set up yet.",
-        "unreadable": "What was saved cannot be read: right now the window does not show.",
         "couponUnchecked": "The coupon {code} could not be checked.",
-        "previewLanguage": "Language"
+        "previewLanguage": "Language",
+        "overlapRule": "You can have several ready, but two that are on cannot share any date.",
+        "create": "Create new",
+        "empty": "There is no window yet. Create the first one.",
+        "table": {
+          "name": "Name",
+          "state": "State",
+          "dates": "Dates",
+          "coupon": "Coupon",
+          "switch": "On"
+        },
+        "state": {
+          "showing": "Showing now",
+          "scheduled": "Scheduled",
+          "ended": "Ended",
+          "blocked": "On, but not showing",
+          "off": "Off",
+          "unreadable": "Cannot be read"
+        },
+        "dates": {
+          "between": "{from} – {to}",
+          "from": "From {from}",
+          "until": "Until {to}",
+          "none": "No dates"
+        },
+        "noValue": "—",
+        "openRow": "Open the window {name}",
+        "switchLabel": "Switch the window {name} on or off",
+        "switch": {
+          "turnedOn": "Window “{name}” switched on",
+          "turnedOff": "Window “{name}” switched off"
+        },
+        "switchErrors": {
+          "overlaps": "“{name}” cannot be switched on: its dates clash with another window that is on.",
+          "overlapsWith": "“{name}” cannot be switched on: its dates clash with the window “{other}”, which is on.",
+          "unknownCoupon": "“{name}” cannot be switched on: the coupon it announces no longer exists. Open it and choose another.",
+          "notFound": "The window “{name}” no longer exists: someone may have deleted it.",
+          "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
+          "failed": "“{name}” could not be changed. Try again.",
+          "timeout": "The server did not answer in time: “{name}” may or may not have changed. The list is loading again so you can check.",
+          "generic": "Something went wrong. Try again."
+        },
+        "couponsUnchecked": "The coupons could not be checked: the state of the windows that are on and announce one may not be exact.",
+        "nowHeading": "On the website now",
+        "nothingShowing": "No window is showing right now."
       },
       "intro": "The window shown to people who enter the website. It can announce a coupon, and its button leads to booking or to the address you choose.",
       "loading": "Loading the welcome window…",
       "languageName": { "es": "Spanish", "en": "English" },
       "unreadable": "What was saved cannot be read, so the page starts from a blank window. Saving replaces what was there.",
+      "notFound": "This window does not exist: someone may have deleted it.",
       "sections": {
         "when": "When it shows",
         "coupon": "Coupon",
-        "text": "Text"
+        "text": "Text",
+        "name": "Name"
+      },
+      "name": {
+        "label": "Window name",
+        "help": "To tell it apart in the list in Settings. Only the team sees it: visitors never do."
       },
       "form": {
         "statusOn": "On",
@@ -1621,7 +1667,24 @@
         "discardTitle": "Discard your changes?",
         "discardBody": "You have unsaved changes. If you leave now, they will be lost.",
         "discardKeep": "Keep editing",
-        "discardYes": "Discard"
+        "discardYes": "Discard",
+        "newTitle": "New welcome window",
+        "backToSettings": "Back to Settings"
+      },
+      "delete": {
+        "button": "Delete",
+        "title": "Delete this window?",
+        "body": "“{name}” is deleted, and this cannot be undone.",
+        "noteOn": "It is on: it stops showing on the website as soon as you delete it (this can take a minute).",
+        "yes": "Delete",
+        "working": "Deleting…",
+        "no": "Cancel",
+        "errors": {
+          "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
+          "failed": "It could not be deleted. Try again.",
+          "maybe": "The server did not answer in time: the window may or may not have been deleted. Try again or check the list in Settings.",
+          "generic": "Something went wrong. Try again."
+        }
       },
       "when": {
         "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back. Changes can take up to a minute to show on the website."
@@ -1716,10 +1779,16 @@
         "failed": "It could not be completed. Try again.",
         "timeout": "The server did not answer in time. The window may or may not have been saved: reload to check before saving again.",
         "generic": "Something went wrong. Try again.",
-        "fieldsToFix": "Some data needs fixing: check the fields marked in red."
+        "fieldsToFix": "Some data needs fixing: check the fields marked in red.",
+        "notFound": "This window no longer exists: someone may have deleted it. Nothing was saved.",
+        "overlaps": "The dates clash with another window that is on.",
+        "overlapsWith": "The dates clash with the window “{name}”, which is on.",
+        "createTimeout": "The server did not answer in time. The window may or may not have been created: go back to Settings to check before creating it again."
       },
       "toasts": {
-        "saved": "Window saved"
+        "saved": "Window saved",
+        "created": "Window created",
+        "deleted": "Window deleted"
       },
       "validation": {
         "codeInvalid": "That code is not valid. Choose a coupon from the list.",
@@ -1732,7 +1801,9 @@
         "plainText": "Write plain text only: no HTML tags, no line breaks and no invisible characters.",
         "urlInvalid": "That is not a valid address: use one on this website that starts with / (for example /booking) or a full one that starts with https://. No spaces and no quotes.",
         "invalidField": "Check this value.",
-        "unknownCoupon": "That coupon no longer exists. Choose another."
+        "unknownCoupon": "That coupon no longer exists. Choose another.",
+        "nameRequired": "Give it a name: it is how you tell it apart in the list in Settings.",
+        "overlaps": "Clashes with another window that is on."
       }
     },
     "calendar": {

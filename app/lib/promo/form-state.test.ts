@@ -320,14 +320,42 @@ describe("a text that is not text is refused on its field, and nothing is cleane
     expect(built.ok).toBe(true);
   });
 
-  test("but it does on a name: a window without one is refused on its field", () => {
-    for (const name of ["", "   "]) {
+  test("but it does on a name: a window without one is refused on its field, in its own words", () => {
+    for (const name of ["", "   ", "⠀"]) {
       const built = inputFromForm({
         ...formFromSetting(defaultPromoModal()),
         name,
       });
-      expect(built).toEqual({ ok: false, errors: { name: "invalidField" } });
+      expect(built).toEqual({ ok: false, errors: { name: "nameRequired" } });
     }
+  });
+
+  test("a name is plain text within its cap, as every other text", () => {
+    const named = (name: string) =>
+      inputFromForm({ ...formFromSetting(defaultPromoModal()), name });
+    expect(named("<b>Enero</b>")).toEqual({
+      ok: false,
+      errors: { name: "plainText" },
+    });
+    expect(named("x".repeat(PROMO_LIMITS.name + 1))).toEqual({
+      ok: false,
+      errors: { name: "tooLong" },
+    });
+    // Trimmed before it is counted, and sent trimmed.
+    const fits = named(` ${"x".repeat(PROMO_LIMITS.name)} `);
+    expect(fits.ok && fits.input.name).toBe("x".repeat(PROMO_LIMITS.name));
+  });
+
+  test("a blank name is said in the same press as every other mistake", () => {
+    const built = inputFromForm({
+      ...formFromSetting(defaultPromoModal()),
+      name: "",
+      delaySeconds: "x",
+    });
+    expect(!built.ok && Object.keys(built.errors).sort()).toEqual([
+      "delaySeconds",
+      "name",
+    ]);
   });
 });
 

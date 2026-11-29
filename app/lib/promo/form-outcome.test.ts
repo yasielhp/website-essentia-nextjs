@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  canDelete,
   canSave,
   initialUi,
   reduce,
@@ -7,24 +8,39 @@ import {
   type PromoUi,
 } from "./form-outcome";
 import { formFromSetting, type PromoFormState } from "./form-state";
+import type { PromoSubmitOutcome } from "./form-submit";
 import { defaultPromoModal } from "./schema";
 
 /**
  * The page's state as a pure reducer: what a save's answer does to the errors,
- * the banner, the baseline and the version the next save names. These are the
- * decisions the screen would otherwise make in handlers over stale closures.
+ * the banner, the baseline, the window and the version the next save names,
+ * and how a delete is asked, run and answered. These are the decisions the
+ * screen would otherwise make in handlers over stale closures.
  */
 
+const ID = "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34";
+const NEW_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const BASE = formFromSetting({
   ...defaultPromoModal(),
+  name: "Bienvenida",
   couponCode: "BIENVENIDA10",
 });
 const V1 = "2026-12-01T09:00:00.000Z";
 const V2 = "2026-12-02T09:00:00.000Z";
 
-const start = (expectedAt: string | null = V1) => initialUi(BASE, expectedAt);
+/** The page of window ID, shown version V1 (or a new page: `windowId` null). */
+const start = (expectedAt: string | null = V1, windowId: string | null = ID) =>
+  initialUi(BASE, expectedAt, windowId);
+const fresh = () => initialUi(BASE, null, null);
 const apply = (ui: PromoUi, ...events: PromoEvent[]) =>
   events.reduce(reduce, ui);
+
+const outcome = (o: PromoSubmitOutcome, submitted = BASE): PromoEvent => ({
+  type: "outcome",
+  outcome: o,
+  submitted,
+  bounds: { startsAt: null, endsAt: null },
+});
 
 const saved = (
   submitted: PromoFormState,
@@ -34,9 +50,10 @@ const saved = (
     startsAt: null,
     endsAt: null,
   },
+  { created = false, id = ID }: { created?: boolean; id?: string } = {},
 ): PromoEvent => ({
   type: "outcome",
-  outcome: { kind: "saved", updatedAt, couponWarning },
+  outcome: { kind: "saved", created, id, updatedAt, couponWarning },
   submitted,
   bounds,
 });
@@ -61,9 +78,80 @@ describe("typing", () => {
     expect(next.notice).toBeNull();
     expect(next.initial.delaySeconds).toBe("5");
   });
+
+  test("the name is a field like the others: typing clears its own error", () => {
+    const ui = { ...start(), errors: { name: "nameRequired" } as const };
+    const next = reduce(ui, {
+      type: "edit",
+      patch: { name: "Enero" },
+      clears: ["name"],
+    });
+    expect(next.state.name).toBe("Enero");
+    expect(next.errors).toEqual({});
+  });
 });
 
-describe("a save", () => {
+describe("an overlap refusal", () => {
+  const clashed = () =>
+    apply(
+      start(),
+      { type: "submit" },
+      outcome({
+        kind: "refused",
+        errors: { startsAt: "overlaps", endsAt: "overlaps" },
+        notice: "overlaps",
+        clash: { id: NEW_ID, name: "Navidad" },
+      }),
+    );
+
+  test("marks both dates, says the notice and keeps the window it named", () => {
+    const ui = clashed();
+    expect(ui.errors).toEqual({ startsAt: "overlaps", endsAt: "overlaps" });
+    expect(ui.notice).toBe("overlaps");
+    expect(ui.clash).toEqual({ id: NEW_ID, name: "Navidad" });
+    expect(ui.submitting).toBe(false);
+    expect(canSave(ui)).toBe(true);
+  });
+
+  test.each([
+    ["the switch", { enabled: false }],
+    ["the start", { startsOn: "2027-01-01" }],
+    ["the end", { endsOn: "2027-01-31" }],
+  ] as const)(
+    "changing %s answers it: the marks, the notice and the name go",
+    (_what, patch) => {
+      const next = reduce(clashed(), { type: "edit", patch });
+      expect(next.errors).toEqual({});
+      expect(next.notice).toBeNull();
+      expect(next.clash).toBeNull();
+    },
+  );
+
+  test("changing anything else leaves the dates marked (only the notice goes, as for every edit)", () => {
+    const next = reduce(clashed(), {
+      type: "edit",
+      patch: { delaySeconds: "9" },
+    });
+    expect(next.errors).toEqual({ startsAt: "overlaps", endsAt: "overlaps" });
+    expect(next.notice).toBeNull();
+  });
+
+  test("a date that is wrong for another reason keeps its own error when the switch moves", () => {
+    const ui = {
+      ...clashed(),
+      errors: { startsAt: "dateInvalid", endsAt: "overlaps" } as const,
+    };
+    expect(
+      reduce(ui, { type: "edit", patch: { enabled: false } }).errors,
+    ).toEqual({ startsAt: "dateInvalid" });
+  });
+
+  test("a new save forgets the name it said", () => {
+    expect(reduce(clashed(), { type: "submit" }).clash).toBeNull();
+  });
+});
+
+describe("a save of a window that exists", () => {
   test("starting clears the notice and the banner and marks it busy; a second start while busy is ignored", () => {
     const ui = {
       ...start(),
@@ -91,6 +179,8 @@ describe("a save", () => {
       }),
     );
     expect(ui.submitting).toBe(false);
+    expect(ui.leaving).toBe(false);
+    expect(ui.windowId).toBe(ID);
     expect(ui.expectedAt).toBe(V2);
     expect(ui.serverWarning).toBe("inactive");
     expect(ui.initial.enabled).toBe(true);
@@ -117,25 +207,16 @@ describe("a save", () => {
     expect(ui.expectedAt).toBe(V2);
   });
 
-  test("a first save moves the page from 'no row' to a version", () => {
-    const ui = apply(start(null), saved(BASE, V2));
-    expect(ui.expectedAt).toBe(V2);
-  });
-
   test("refused: the errors go under their fields, the notice is said, and the page stays editable", () => {
     const ui = apply(
       start(),
       { type: "submit" },
-      {
-        type: "outcome",
-        outcome: {
-          kind: "refused",
-          errors: { couponCode: "unknownCoupon" },
-          notice: "failed",
-        },
-        submitted: BASE,
-        bounds: { startsAt: null, endsAt: null },
-      },
+      outcome({
+        kind: "refused",
+        errors: { couponCode: "unknownCoupon" },
+        notice: "failed",
+        clash: null,
+      }),
     );
     expect(ui.errors).toEqual({ couponCode: "unknownCoupon" });
     expect(ui.notice).toBe("failed");
@@ -144,38 +225,155 @@ describe("a save", () => {
   });
 
   test("blocked: the errors show, nothing was busy", () => {
-    const ui = reduce(start(), {
-      type: "outcome",
-      outcome: { kind: "blocked", errors: { endsAt: "dateIncomplete" } },
-      submitted: BASE,
-      bounds: { startsAt: null, endsAt: null },
-    });
+    const ui = reduce(
+      start(),
+      outcome({ kind: "blocked", errors: { endsAt: "dateIncomplete" } }),
+    );
     expect(ui.errors).toEqual({ endsAt: "dateIncomplete" });
     expect(ui.submitting).toBe(false);
   });
-});
-
-describe("a save that did not say how it ended, or came too late", () => {
-  const outcome = (kind: "maybe" | "stale"): PromoEvent => ({
-    type: "outcome",
-    outcome: { kind },
-    submitted: BASE,
-    bounds: { startsAt: null, endsAt: null },
-  });
 
   test("maybe: a banner, and saving again stays possible (the version it names is refused if the first landed)", () => {
-    const ui = apply(start(), { type: "submit" }, outcome("maybe"));
+    const ui = apply(start(), { type: "submit" }, outcome({ kind: "maybe" }));
     expect(ui.banner).toBe("maybe");
+    expect(ui.createMaybe).toBe(false);
     expect(ui.submitting).toBe(false);
     expect(canSave(ui)).toBe(true);
     expect(ui.expectedAt).toBe(V1);
   });
 
   test("stale: a banner, and Save stays off until the page is reloaded", () => {
-    const ui = apply(start(), { type: "submit" }, outcome("stale"));
+    const ui = apply(start(), { type: "submit" }, outcome({ kind: "stale" }));
     expect(ui.banner).toBe("stale");
     expect(canSave(ui)).toBe(false);
     expect(reduce(ui, { type: "submit" })).toBe(ui);
+  });
+});
+
+describe("a creation", () => {
+  test("a new page holds no window and no version", () => {
+    expect(fresh()).toMatchObject({ windowId: null, expectedAt: null });
+    expect(canDelete(fresh())).toBe(false);
+  });
+
+  test("landing: the page holds the new window and its version, leaves for it, and Save stays busy until it is gone", () => {
+    const ui = apply(
+      fresh(),
+      { type: "submit" },
+      saved(BASE, V2, null, undefined, { created: true, id: NEW_ID }),
+    );
+    expect(ui.windowId).toBe(NEW_ID);
+    expect(ui.expectedAt).toBe(V2);
+    expect(ui.leaving).toBe(true);
+    expect(ui.submitting).toBe(true);
+    // No second press: the first one is still "running" until the page goes.
+    expect(canSave(ui)).toBe(false);
+    expect(reduce(ui, { type: "submit" })).toBe(ui);
+  });
+
+  test("what was sent is the baseline, so nothing is unsaved while it leaves", () => {
+    const named = { ...BASE, name: "Enero" };
+    const ui = apply(
+      fresh(),
+      { type: "edit", patch: { name: "Enero" } },
+      { type: "submit" },
+      saved(named, V2, null, undefined, { created: true, id: NEW_ID }),
+    );
+    expect(ui.initial.name).toBe("Enero");
+    expect(ui.state.name).toBe("Enero");
+  });
+
+  test("one that got no answer is not tried again from this form: Save stays off and the banner sends her to the list", () => {
+    const ui = apply(fresh(), { type: "submit" }, outcome({ kind: "maybe" }));
+    expect(ui.banner).toBe("maybe");
+    expect(ui.createMaybe).toBe(true);
+    expect(canSave(ui)).toBe(false);
+    expect(reduce(ui, { type: "submit" })).toBe(ui);
+    // Typing does not lift it: the window may already exist.
+    expect(
+      canSave(reduce(ui, { type: "edit", patch: { delaySeconds: "6" } })),
+    ).toBe(false);
+  });
+
+  test("a refusal (the form, a coupon, an overlap) leaves it a new page that can be saved again", () => {
+    const ui = apply(
+      fresh(),
+      { type: "submit" },
+      outcome({
+        kind: "refused",
+        errors: { startsAt: "overlaps", endsAt: "overlaps" },
+        notice: "overlaps",
+        clash: null,
+      }),
+    );
+    expect(ui.windowId).toBeNull();
+    expect(canSave(ui)).toBe(true);
+  });
+});
+
+describe("a delete", () => {
+  test("is asked first, and only for a window that exists", () => {
+    expect(reduce(fresh(), { type: "deleteAsk" }).deletion.asked).toBe(false);
+    const asked = reduce(start(), { type: "deleteAsk" });
+    expect(asked.deletion).toEqual({ asked: true, busy: false, problem: null });
+  });
+
+  test("'no' closes the question and changes nothing else", () => {
+    const ui = apply(start(), { type: "deleteAsk" }, { type: "deleteCancel" });
+    expect(ui.deletion.asked).toBe(false);
+    expect(ui.state).toEqual(start().state);
+  });
+
+  test("while it runs, the question cannot be dismissed and Save is off; nor can it start while a save runs", () => {
+    const running = apply(
+      start(),
+      { type: "deleteAsk" },
+      { type: "deleteStart" },
+    );
+    expect(running.deletion.busy).toBe(true);
+    expect(canSave(running)).toBe(false);
+    expect(canDelete(running)).toBe(false);
+    expect(reduce(running, { type: "deleteCancel" })).toBe(running);
+    expect(reduce(running, { type: "submit" })).toBe(running);
+
+    const saving = apply(start(), { type: "deleteAsk" }, { type: "submit" });
+    expect(reduce(saving, { type: "deleteStart" })).toBe(saving);
+    expect(canDelete(saving)).toBe(false);
+  });
+
+  test("it cannot start without the question", () => {
+    expect(reduce(start(), { type: "deleteStart" })).toEqual(start());
+  });
+
+  test("done: the page leaves for the list, the question still busy until it is gone", () => {
+    const ui = apply(
+      start(),
+      { type: "deleteAsk" },
+      { type: "deleteStart" },
+      { type: "deleteOutcome", outcome: { kind: "deleted" } },
+    );
+    expect(ui.leaving).toBe(true);
+    expect(ui.deletion).toEqual({ asked: true, busy: true, problem: null });
+  });
+
+  test("refused: the question stays open with the reason, ready to try again", () => {
+    const ui = apply(
+      start(),
+      { type: "deleteAsk" },
+      { type: "deleteStart" },
+      {
+        type: "deleteOutcome",
+        outcome: { kind: "refused", problem: "maybe" },
+      },
+    );
+    expect(ui.leaving).toBe(false);
+    expect(ui.deletion).toEqual({
+      asked: true,
+      busy: false,
+      problem: "maybe",
+    });
+    const again = reduce(ui, { type: "deleteStart" });
+    expect(again.deletion).toEqual({ asked: true, busy: true, problem: null });
   });
 });
 
