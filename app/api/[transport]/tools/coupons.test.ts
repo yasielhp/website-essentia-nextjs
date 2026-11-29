@@ -22,16 +22,18 @@ import { TOOL_ACCESS } from "@/lib/mcp/access";
 import type { ToolResult, ToolServer } from "@/lib/mcp/tool";
 
 /**
- * The four tools of coupons and the welcome window, run for real through the
- * role gate (`defineTool`) over the in-memory database the coupon code is
+ * The five tools of coupons and the welcome windows, run for real through
+ * the role gate (`defineTool`) over the in-memory database the coupon code is
  * tested with. What is under test: who may use them (administrators only, and
  * nothing is read before the role is checked: the uses carry customers'
  * addresses), the exact answer of each (keys and figures), the paging, the
- * ways a call can be wrong or fail, and that a read that fails is an error and
- * never a list or a window that looks complete.
+ * ways a call can be wrong or fail, that a read that fails is an error and
+ * never a list or a window that looks complete, and that what a window shows
+ * is what the public route's own loader and decision answer for that row.
  *
  * `coupons` and `coupon_redemptions` are fakes of tables that the live database
- * has (the migration is applied) but this suite cannot see: see
+ * has (the migration is applied) but this suite cannot see, and so is
+ * `promo_windows` (its migration is not applied yet): see
  * `fake-coupon-admin-db.ts` for what a fake cannot show (the embed through the
  * foreign key, PostgREST's own parsing of a filter). The clock is pinned.
  * Modules are put back afterwards.
@@ -112,6 +114,7 @@ beforeEach(() => {
       service_tiers: [],
       campaign_segments: [],
       app_settings: [],
+      promo_windows: [],
     },
     { answer: (table, kind) => answer(table, kind) },
   );
@@ -199,17 +202,19 @@ const NAMES = [
   "list_coupons",
   "get_coupon",
   "list_coupon_uses",
+  "list_welcome_windows",
   "get_welcome_window",
 ] as const;
 const ARGS: Record<(typeof NAMES)[number], Record<string, unknown>> = {
   list_coupons: {},
   get_coupon: { id: C1 },
   list_coupon_uses: { id: C1 },
+  list_welcome_windows: {},
   get_welcome_window: {},
 };
 
 describe("who may use them", () => {
-  test("the four are registered, and by the role table they are the administrator's alone", () => {
+  test("the five are registered, and by the role table they are the administrator's alone", () => {
     expect([...tools.keys()].sort()).toEqual([...NAMES].sort());
     for (const name of NAMES) expect(TOOL_ACCESS[name]).toEqual(["admin"]);
   });
@@ -879,52 +884,289 @@ describe("list_coupon_uses", () => {
   });
 });
 
-describe("get_welcome_window", () => {
-  // The old key's value reads under the name its copy in the table has.
-  const window = (over: Record<string, unknown> = {}) => ({
-    name: "Bienvenida · apertura",
-    enabled: true,
-    couponCode: "WELCOME10",
-    delaySeconds: 7,
-    startsAt: null,
-    endsAt: null,
-    content: {
-      es: {
-        eyebrow: "Bienvenida",
-        title: "10 % menos",
-        body: "Solo para ti",
-        button: "Reservar",
-        url: "",
-      },
-      en: { eyebrow: "", title: "", body: "", button: "", url: "" },
-    },
-    ...over,
-  });
-  const save = (value: unknown, updated_at = "2026-12-01T10:00:00+00:00") => {
-    store.tables.app_settings!.push({ key: "promo_modal", value, updated_at });
-  };
+// ── The welcome windows (`promo_windows`) ───────────────────────────────
 
-  test("never saved says so", async () => {
-    const got = body(await call("get_welcome_window"));
-    expect(got).toEqual({
-      saved: false,
-      unreadable: false,
-      updated_at: null,
-      note: expect.stringContaining("never been saved"),
+const W1 = "d0000001-0000-4000-8000-000000000001";
+const W2 = "d0000002-0000-4000-8000-000000000002";
+const W3 = "d0000003-0000-4000-8000-000000000003";
+const W4 = "d0000004-0000-4000-8000-000000000004";
+const W5 = "d0000005-0000-4000-8000-000000000005";
+
+const spanish = () => ({
+  eyebrow: "Bienvenida",
+  title: "10 % menos",
+  body: "Solo para ti",
+  button: "Reservar",
+  url: "",
+});
+const blank = () => ({ eyebrow: "", title: "", body: "", button: "", url: "" });
+
+/** A row of `promo_windows` as PostgREST answers it. */
+const windowRow = (over: Row = {}): Row => ({
+  id: W1,
+  name: "Bienvenida · diciembre",
+  enabled: true,
+  coupon_code: "WELCOME10",
+  delay_seconds: 7,
+  starts_at: "2026-12-01T00:00:00+00:00",
+  ends_at: "2026-12-31T23:59:59.999+00:00",
+  content: { es: spanish(), en: blank() },
+  created_by: ADMIN,
+  created_at: "2026-11-29T10:00:00+00:00",
+  updated_by: ADMIN,
+  updated_at: "2026-12-01T10:00:00+00:00",
+  ...over,
+});
+const putWindow = (...rows: Row[]) => store.tables.promo_windows!.push(...rows);
+
+/** Five windows that keep the table's rule (two that are on never overlap). */
+function seedWindows() {
+  put(coupon());
+  putWindow(
+    // On now: December, with the coupon.
+    windowRow({ id: W1, created_at: "2026-11-29T10:00:00+00:00" }),
+    // On, from January, with no coupon.
+    windowRow({
+      id: W2,
+      name: "Año nuevo",
+      coupon_code: null,
+      starts_at: "2027-01-01T00:00:00+00:00",
+      ends_at: "2027-01-31T23:59:59.999+00:00",
+      created_at: "2026-12-05T10:00:00+00:00",
+    }),
+    // On, but November is over.
+    windowRow({
+      id: W3,
+      name: "Apertura",
+      starts_at: "2026-11-01T00:00:00+00:00",
+      ends_at: "2026-11-30T23:59:59.999+00:00",
+      created_at: "2026-10-20T10:00:00+00:00",
+    }),
+    // Off, with no dates.
+    windowRow({
+      id: W4,
+      name: "Verano",
+      enabled: false,
+      starts_at: null,
+      ends_at: null,
+      created_at: "2026-12-10T10:00:00+00:00",
+    }),
+    // Stored, but not a window the schema accepts.
+    windowRow({
+      id: W5,
+      name: "Rota",
+      enabled: false,
+      content: { es: "not a text" },
+      created_at: "2026-12-12T10:00:00+00:00",
+    }),
+  );
+}
+
+describe("list_welcome_windows", () => {
+  test("every window, newest first, each with its state, and the exact keys", async () => {
+    seedWindows();
+    const got = body(await call("list_welcome_windows"));
+    expect(Object.keys(got).sort()).toEqual([
+      "as_of",
+      "limit",
+      "offset",
+      "total",
+      "windows",
+    ]);
+    expect(got).toMatchObject({
+      total: 5,
+      offset: 0,
+      limit: 20,
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
+    expect(
+      got.windows.map((w: Shaped) => [w.id, w.state, w.shows_now]),
+    ).toEqual([
+      [W5, "unreadable", false],
+      [W4, "off", false],
+      [W2, "scheduled", false],
+      [W1, "showing", true],
+      [W3, "ended", false],
+    ]);
+    const showing = got.windows.find((w: Shaped) => w.id === W1);
+    expect(showing).toEqual({
+      id: W1,
+      name: "Bienvenida · diciembre",
+      enabled: true,
+      starts_at: "2026-12-01T00:00:00.000Z",
+      ends_at: "2026-12-31T23:59:59.999Z",
+      starts_on: "2026-12-01",
+      ends_on: "2026-12-31",
+      dates_state: "open",
+      complete_languages: ["es"],
+      coupon_code: "WELCOME10",
+      coupon: {
+        code: "WELCOME10",
+        found: true,
+        id: C1,
+        name: "Welcome",
+        discount: { type: "percent", percent: 10 },
+        state: "active",
+        uses_left: null,
+        warning: null,
+      },
+      state: "showing",
+      shows_now: true,
+      updated_at: "2026-12-01T10:00:00.000Z",
+    });
+    // The unreadable row keeps its name and says nothing more.
+    expect(got.windows[0]).toMatchObject({
+      name: "Rota",
+      enabled: null,
+      coupon_code: null,
+      coupon: null,
+      complete_languages: [],
+    });
+    // The window of January names no coupon, and November's ended.
+    expect(got.windows[2]).toMatchObject({
+      coupon_code: null,
+      coupon: null,
+      dates_state: "not_started",
+      starts_on: "2027-01-01",
+    });
+    expect(got.windows[4].dates_state).toBe("ended");
+  });
+
+  test("a window that is on and inside its dates but shows nowhere is blocked: its coupon does not work, or no language is written", async () => {
+    put(coupon({ active: false }));
+    putWindow(windowRow());
+    let got = body(await call("list_welcome_windows")).windows[0];
+    expect(got).toMatchObject({
+      state: "blocked",
+      shows_now: false,
+      coupon: { warning: "inactive" },
+    });
+
+    store.tables.coupons!.length = 0;
+    got = body(await call("list_welcome_windows")).windows[0];
+    expect(got).toMatchObject({
+      state: "blocked",
+      coupon: { found: false, warning: "missing" },
+    });
+
+    store.tables.promo_windows![0]!.coupon_code = null;
+    store.tables.promo_windows![0]!.content = { es: blank(), en: blank() };
+    got = body(await call("list_welcome_windows")).windows[0];
+    expect(got).toMatchObject({
+      state: "blocked",
+      complete_languages: [],
+      coupon: null,
     });
   });
 
-  test("a row that is not a window is unreadable, not an empty window", async () => {
-    save({ enabled: "yes", surprise: true });
-    const got = body(await call("get_welcome_window"));
-    expect(got).toMatchObject({ saved: true, unreadable: true });
-    expect(got.languages).toBeUndefined();
-    expect(got.enabled).toBeUndefined();
+  test("search is a part of the name, whatever the case or the accents", async () => {
+    seedWindows();
+    const ids = async (search: string) =>
+      body(await call("list_welcome_windows", { search })).windows.map(
+        (w: Shaped) => w.id,
+      );
+    expect(await ids("ANO NUEVO")).toEqual([W2]);
+    expect(await ids("bienvenida")).toEqual([W1]);
+    expect(await ids("rota")).toEqual([W5]);
+    expect(await ids("navidad")).toEqual([]);
+    expect(
+      body(await call("list_welcome_windows", { search: "a" })).total,
+    ).toBe(5);
   });
 
-  test("a window that works: the exact answer, with its coupon", async () => {
-    put(coupon());
-    save(window());
+  test("the paging is the others': limit and offset slice the matches, and total says how many there are", async () => {
+    seedWindows();
+    const first = body(await call("list_welcome_windows", { limit: 2 }));
+    expect(first.total).toBe(5);
+    expect(first.windows.map((w: Shaped) => w.id)).toEqual([W5, W4]);
+    const next = body(
+      await call("list_welcome_windows", { limit: 2, offset: 2 }),
+    );
+    expect(next.windows.map((w: Shaped) => w.id)).toEqual([W2, W1]);
+    const past = body(await call("list_welcome_windows", { offset: 10 }));
+    expect([past.total, past.windows]).toEqual([5, []]);
+    const schema = z.object(
+      tools.get("list_welcome_windows")!.config.inputSchema,
+    );
+    expect(schema.safeParse({ limit: 51 }).success).toBe(false);
+    expect(schema.safeParse({ offset: -1 }).success).toBe(false);
+    expect(schema.safeParse({ search: "x".repeat(81) }).success).toBe(false);
+  });
+
+  test("the coupons are read only for the windows on the page, each code once", async () => {
+    seedWindows();
+    putWindow(
+      windowRow({
+        id: "d0000006-0000-4000-8000-000000000006",
+        name: "Otra con el mismo cupón",
+        enabled: false,
+        created_at: "2026-12-14T10:00:00+00:00",
+      }),
+    );
+    // The page holds the newest two: the copy and the unreadable row.
+    await call("list_welcome_windows", { limit: 2 });
+    expect(touched().filter((table) => table === "coupons")).toHaveLength(1);
+    store.log.length = 0;
+    // The newest three: still one code, read once.
+    await call("list_welcome_windows", { limit: 3 });
+    expect(touched().filter((table) => table === "coupons")).toHaveLength(1);
+    store.log.length = 0;
+    // None of these names a coupon: the coupons are not touched at all (the
+    // windows are read a page at a time, to an empty page).
+    await call("list_welcome_windows", { limit: 1, offset: 1 });
+    expect(new Set(touched())).toEqual(new Set(["promo_windows"]));
+  });
+
+  test("no windows is an empty page, not an error", async () => {
+    expect(body(await call("list_welcome_windows"))).toMatchObject({
+      total: 0,
+      windows: [],
+    });
+  });
+
+  test("a read that fails is an error, never a list that looks complete, and the database's text is not repeated", async () => {
+    const loud = quiet();
+    seedWindows();
+    answer = (table) =>
+      table === "promo_windows"
+        ? { data: null, error: { message: "relation promo_windows boom" } }
+        : undefined;
+    let text = failure(await call("list_welcome_windows"));
+    expect(text).toBe("Could not read the welcome windows.");
+    answer = (table) =>
+      table === "coupons"
+        ? { data: null, error: { code: "42P01", message: "no such table" } }
+        : undefined;
+    text = failure(await call("list_welcome_windows"));
+    expect(text).toBe("Could not read the welcome windows.");
+    loud.mockRestore();
+  });
+
+  test("it only ever reads, and never the old key of `app_settings`", async () => {
+    seedWindows();
+    store.tables.app_settings!.push({
+      key: "promo_modal",
+      value: {},
+      updated_at: "2026-12-01T10:00:00+00:00",
+    });
+    await call("list_welcome_windows");
+    expect(store.log.every((q) => kindOf(q.chain) === "select")).toBe(true);
+    expect(touched()).not.toContain("app_settings");
+  });
+});
+
+describe("get_welcome_window", () => {
+  test("with no window at all, and no id, it says so and nothing else", async () => {
+    const got = body(await call("get_welcome_window"));
+    expect(got).toEqual({
+      shows_now: false,
+      note: expect.stringContaining("There is no welcome window"),
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
+  });
+
+  test("with no id: the window the site shows now, with the exact answer", async () => {
+    seedWindows();
     const got = body(await call("get_welcome_window"));
     expect(Object.keys(got).sort()).toEqual([
       "as_of",
@@ -934,23 +1176,29 @@ describe("get_welcome_window", () => {
       "enabled",
       "ends_at",
       "ends_on",
+      "id",
       "languages",
-      "saved",
+      "name",
+      "shows_now",
       "starts_at",
       "starts_on",
+      "state",
       "unreadable",
       "updated_at",
     ]);
     expect(got).toMatchObject({
-      saved: true,
+      id: W1,
+      name: "Bienvenida · diciembre",
       unreadable: false,
       updated_at: "2026-12-01T10:00:00.000Z",
       enabled: true,
       delay_seconds: 7,
+      starts_on: "2026-12-01",
+      ends_on: "2026-12-31",
       dates_state: "open",
+      state: "showing",
+      shows_now: true,
       as_of: "2026-12-15T12:00:00.000Z",
-      starts_at: null,
-      ends_on: null,
     });
     expect(got.coupon).toEqual({
       code: "WELCOME10",
@@ -979,42 +1227,131 @@ describe("get_welcome_window", () => {
     });
   });
 
-  test("the version is the one the public route sends: the same function over the same facts", async () => {
-    put(coupon());
-    save(window());
-    const { decidePromoWindow } = await import("@/lib/promo/public");
-    const { parsePromoModal } = await import("@/lib/promo/schema");
-    const reply = decidePromoWindow(
-      {
-        // The window of `app_settings` goes by its key (`promoSnapshotOf`).
-        id: "promo_modal",
-        setting: parsePromoModal(window())!,
-        coupon: {
-          kind: "found",
-          facts: {
-            code: "WELCOME10",
-            active: true,
-            starts_at: null,
-            ends_at: null,
-            discount_type: "percent",
-            discount_value: 10,
-            max_redemptions: null,
-            liveUses: 0,
-          },
-        },
-      },
-      "es",
-      NOW,
+  test("with no id and windows that do not show now, it says none shows; the coupons of windows that cannot show are not read", async () => {
+    seedWindows();
+    store.tables.promo_windows = store.tables.promo_windows!.filter(
+      (row) => row.id !== W1,
     );
-    expect(reply.show && reply.version).toBeTruthy();
+    const got = body(await call("get_welcome_window"));
+    expect(got).toEqual({
+      shows_now: false,
+      note: expect.stringContaining("list_welcome_windows"),
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
+    expect(new Set(touched())).toEqual(new Set(["promo_windows"]));
+  });
+
+  test("with no id, a window that is open but whose coupon does not work is not the one showing", async () => {
+    put(coupon({ max_redemptions: 1 }));
+    redeem(C1, "confirmed");
+    putWindow(windowRow());
+    expect(body(await call("get_welcome_window")).shows_now).toBe(false);
+    // The cancelled booking frees the use, and the window shows again.
+    store.tables.bookings![0]!.status = "cancelled";
+    expect(body(await call("get_welcome_window")).id).toBe(W1);
+  });
+
+  test("by id: that window, whether or not it shows, with its coupon judged even while it is off", async () => {
+    seedWindows();
+    store.tables.coupons![0]!.active = false;
+    const off = body(await call("get_welcome_window", { id: W4 }));
+    expect(off).toMatchObject({
+      id: W4,
+      name: "Verano",
+      enabled: false,
+      state: "off",
+      shows_now: false,
+      starts_at: null,
+      ends_on: null,
+      coupon: { warning: "inactive" },
+    });
+    expect(off.languages.es).toMatchObject({ shows_now: false, version: null });
+    const later = body(await call("get_welcome_window", { id: W2 }));
+    expect(later).toMatchObject({
+      id: W2,
+      state: "scheduled",
+      dates_state: "not_started",
+      coupon: null,
+    });
+    // An id in capitals names the same row.
+    expect(
+      body(await call("get_welcome_window", { id: W2.toUpperCase() })).id,
+    ).toBe(W2);
+  });
+
+  test("by id: a window that is not there is said so, and an id that can name no row never reaches the database", async () => {
+    seedWindows();
+    expect(
+      failure(
+        await call("get_welcome_window", {
+          id: "d0000009-0000-4000-8000-000000000009",
+        }),
+      ),
+    ).toBe("No welcome window has that id.");
+    store.log.length = 0;
+    expect(
+      failure(
+        await call("get_welcome_window", {
+          id: "00000000-0000-0000-0000-000000000000",
+        }),
+      ),
+    ).toBe("No welcome window has that id.");
+    expect(touched()).toEqual([]);
+    const schema = z.object(
+      tools.get("get_welcome_window")!.config.inputSchema,
+    );
+    expect(schema.safeParse({ id: "W1" }).success).toBe(false);
+    expect(schema.safeParse({}).success).toBe(true);
+  });
+
+  test("by id: a row that is not a window is unreadable, by its name, and its texts are not made up", async () => {
+    seedWindows();
+    const got = body(await call("get_welcome_window", { id: W5 }));
+    expect(got).toEqual({
+      id: W5,
+      name: "Rota",
+      unreadable: true,
+      updated_at: "2026-12-01T10:00:00.000Z",
+      state: "unreadable",
+      shows_now: false,
+      note: expect.stringContaining("not a window this site can read"),
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
+  });
+
+  test("by id: a window whose version cannot be read is an error, as the page treats it", async () => {
+    const loud = quiet();
+    putWindow(windowRow({ updated_at: "not a date" }));
+    expect(failure(await call("get_welcome_window", { id: W1 }))).toBe(
+      "Could not read the welcome window.",
+    );
+    loud.mockRestore();
+  });
+
+  test("the version is the one the public route sends for that row: its own loader and decision over the same database", async () => {
+    seedWindows();
+    const { loadPromoSnapshot } = await import("@/lib/promo/public-load");
+    const { decidePublicPromo } = await import("@/lib/promo/public");
+    const snapshot = await loadPromoSnapshot({ db: store.db, now: () => NOW });
+    const reply = decidePublicPromo(snapshot, "es", NOW);
+    expect(reply.show).toBe(true);
+    const route = reply.show ? reply.version : null;
+    expect(
+      body(await call("get_welcome_window", { id: W1 })).languages.es.version,
+    ).toBe(route);
     expect(body(await call("get_welcome_window")).languages.es.version).toBe(
-      reply.show ? reply.version : null,
+      route,
     );
+    // English is not written: the route shows nothing, and the tool says so.
+    expect(decidePublicPromo(snapshot, "en", NOW).show).toBe(false);
+    expect(
+      body(await call("get_welcome_window", { id: W1 })).languages.en.version,
+    ).toBeNull();
   });
 
   test("a coupon that does not work stops the window, and the warning says why: used up, off, over and gone", async () => {
-    save(window());
-    const run = async () => body(await call("get_welcome_window"));
+    putWindow(windowRow());
+    const run = async () => body(await call("get_welcome_window", { id: W1 }));
 
     put(coupon({ max_redemptions: 1 }));
     redeem(C1, "confirmed");
@@ -1024,8 +1361,7 @@ describe("get_welcome_window", () => {
       warning: "exhausted",
       uses_left: 0,
     });
-    expect(got.languages.es.shows_now).toBe(false);
-    // The cancelled booking frees the use, and the window shows again.
+    expect([got.languages.es.shows_now, got.state]).toEqual([false, "blocked"]);
     store.tables.bookings![0]!.status = "cancelled";
     got = await run();
     expect(got.coupon).toMatchObject({
@@ -1033,7 +1369,7 @@ describe("get_welcome_window", () => {
       warning: null,
       uses_left: 1,
     });
-    expect(got.languages.es.shows_now).toBe(true);
+    expect([got.languages.es.shows_now, got.state]).toEqual([true, "showing"]);
 
     store.tables.coupons![0]!.active = false;
     got = await run();
@@ -1060,60 +1396,56 @@ describe("get_welcome_window", () => {
     expect(got.languages.es.shows_now).toBe(false);
   });
 
-  test("a window that is switched off still reports its coupon, and shows nowhere", async () => {
-    put(coupon({ active: false }));
-    save(window({ enabled: false }));
-    const got = body(await call("get_welcome_window"));
-    expect(got.enabled).toBe(false);
-    expect(got.coupon.warning).toBe("inactive");
-    expect(got.languages.es).toMatchObject({ shows_now: false, version: null });
-  });
-
-  test("a window with no coupon announces on its own", async () => {
-    save(window({ couponCode: null }));
-    const got = body(await call("get_welcome_window"));
+  test("a window with no coupon announces on its own, and the coupons are never asked for", async () => {
+    putWindow(windowRow({ coupon_code: null }));
+    const got = body(await call("get_welcome_window", { id: W1 }));
     expect(got.coupon).toBeNull();
     expect(got.languages.es.shows_now).toBe(true);
-    // The coupons were never asked for.
-    expect(touched()).toEqual(["app_settings"]);
+    expect(touched()).toEqual(["promo_windows"]);
   });
 
-  test("its dates are inclusive, in Canary days, and decide whether it shows", async () => {
+  test("its dates are inclusive: AT the last instant it shows, a millisecond later it has ended", async () => {
     put(coupon());
-    save(
-      window({
-        startsAt: "2026-12-20T00:00:00.000Z",
-        endsAt: "2026-12-31T23:59:59.999Z",
-      }),
-    );
-    const got = body(await call("get_welcome_window"));
-    expect([got.starts_on, got.ends_on, got.dates_state]).toEqual([
-      "2026-12-20",
-      "2026-12-31",
-      "not_started",
-    ]);
-    expect(got.languages.es.shows_now).toBe(false);
+    putWindow(windowRow());
+    setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+    try {
+      let got = body(await call("get_welcome_window", { id: W1 }));
+      expect([got.languages.es.shows_now, got.state]).toEqual([
+        true,
+        "showing",
+      ]);
+      setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
+      got = body(await call("get_welcome_window", { id: W1 }));
+      expect([got.dates_state, got.state, got.shows_now]).toEqual([
+        "ended",
+        "ended",
+        false,
+      ]);
+    } finally {
+      setSystemTime(NOW);
+    }
   });
 
   test("a button address is reported as saved", async () => {
     put(coupon());
-    const value = window();
-    value.content.es.url = "/es/reserva";
-    save(value);
-    expect(body(await call("get_welcome_window")).languages.es.url).toBe(
-      "/es/reserva",
-    );
+    const content = { es: { ...spanish(), url: "/es/reserva" }, en: blank() };
+    putWindow(windowRow({ content }));
+    expect(
+      body(await call("get_welcome_window", { id: W1 })).languages.es.url,
+    ).toBe("/es/reserva");
   });
 
-  test("a failed read is an error, never 'off': the setting, and the coupon it names", async () => {
+  test("a failed read is an error, never 'off': the windows, the window, and the coupon it names", async () => {
     const loud = quiet();
-    save(window());
-    put(coupon());
+    seedWindows();
     answer = (table) =>
-      table === "app_settings"
+      table === "promo_windows"
         ? { data: null, error: { message: "boom" } }
         : undefined;
     expect(failure(await call("get_welcome_window"))).toBe(
+      "Could not read the welcome window.",
+    );
+    expect(failure(await call("get_welcome_window", { id: W1 }))).toBe(
       "Could not read the welcome window.",
     );
     answer = (table) =>
@@ -1123,29 +1455,38 @@ describe("get_welcome_window", () => {
     expect(failure(await call("get_welcome_window"))).toBe(
       "Could not read the welcome window.",
     );
-    loud.mockRestore();
-  });
-
-  test("a setting whose version cannot be read is an error, as the page treats it", async () => {
-    const loud = quiet();
-    save(window(), "not a date");
-    expect(failure(await call("get_welcome_window"))).toBe(
+    expect(failure(await call("get_welcome_window", { id: W1 }))).toBe(
       "Could not read the welcome window.",
     );
     loud.mockRestore();
   });
 
-  test("it only ever reads", async () => {
+  test("it only ever reads, and the old key of `app_settings` is not a window any more", async () => {
     put(coupon());
-    save(window());
+    store.tables.app_settings!.push({
+      key: "promo_modal",
+      value: {
+        enabled: true,
+        couponCode: "WELCOME10",
+        delaySeconds: 7,
+        startsAt: null,
+        endsAt: null,
+        content: { es: spanish(), en: blank() },
+      },
+      updated_at: "2026-12-01T10:00:00+00:00",
+    });
+    expect(body(await call("get_welcome_window")).shows_now).toBe(false);
+    putWindow(windowRow());
     await call("get_welcome_window");
+    await call("get_welcome_window", { id: W1 });
     expect(store.log.every((q) => kindOf(q.chain) === "select")).toBe(true);
+    expect(touched()).not.toContain("app_settings");
   });
 });
 
 describe("what the tools never do", () => {
   test("no tool writes whatever it is asked, whatever the arguments", async () => {
-    put(coupon());
+    seedWindows();
     redeem(C1, "confirmed");
     store.tables.app_settings!.push({
       key: "promo_modal",
@@ -1157,7 +1498,11 @@ describe("what the tools never do", () => {
     await call("get_coupon", { id: C1 });
     await call("get_coupon", { code: "WELCOME10" });
     await call("list_coupon_uses", { id: C1 });
+    await call("list_welcome_windows", {
+      search: "x'; drop table promo_windows; --",
+    });
     await call("get_welcome_window");
+    await call("get_welcome_window", { id: W1 });
     expect(JSON.stringify(store.tables)).toBe(before);
     expect(store.log.every((q) => kindOf(q.chain) === "select")).toBe(true);
     expect(store.log.length).toBeGreaterThan(0);

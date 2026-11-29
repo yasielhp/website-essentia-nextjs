@@ -67,7 +67,7 @@ describe("the tools only read", () => {
     }
   });
 
-  test("the tools file holds the four readers and nothing that asks for the write scope", () => {
+  test("the tools file holds the five readers and nothing that asks for the write scope", () => {
     const source = read(TOOLS);
     const names = [...source.matchAll(/defineTool\(\s*server,\s*"(\w+)"/g)].map(
       (m) => m[1],
@@ -76,6 +76,7 @@ describe("the tools only read", () => {
       "list_coupons",
       "get_coupon",
       "list_coupon_uses",
+      "list_welcome_windows",
       "get_welcome_window",
     ]);
     expect(/needsWrite/.test(source)).toBe(false);
@@ -95,7 +96,7 @@ describe("the tools only read", () => {
 
 describe("who reaches the reads that take a handle", () => {
   const HANDLE_READS =
-    /\b(readCouponList|readCouponById|readCouponByCode|readCouponUses|readCouponUsesPage|readCouponTotals|readCouponCreator|readScopeNames|readSegmentNames|readPromoModalOver)\b/;
+    /\b(readCouponList|readCouponById|readCouponByCode|readCouponUses|readCouponUsesPage|readCouponTotals|readCouponCreator|readScopeNames|readSegmentNames|readPromoModalOver|listPromoWindowsOver|getPromoWindowOver)\b/;
 
   test("only the two read modules and the assistants' tools name them", () => {
     expect(all.filter((path) => HANDLE_READS.test(read(path))).sort()).toEqual(
@@ -147,6 +148,7 @@ describe("the tools are registered", () => {
         "list_coupons",
         "get_coupon",
         "list_coupon_uses",
+        "list_welcome_windows",
         "get_welcome_window",
       ]) {
         expect({ path, name, found: source.includes(name) }).toEqual({

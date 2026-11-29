@@ -5,32 +5,41 @@ import {
 } from "@/lib/coupons/eligibility";
 import { isCouponLive } from "@/lib/coupons/rules";
 import type { CouponView } from "@/lib/coupons/read";
+import { decidePromoWindow, decidePublicPromo } from "@/lib/promo/public";
 import { defaultPromoModal, type PromoModal } from "@/lib/promo/schema";
+import { promoVersionOf } from "@/lib/promo/version";
 import {
   COUPON_STATES,
   NO_NAMES,
+  WINDOW_STATES,
   couponState,
   eurosOf,
   filterCoupons,
-  promoSnapshotOf,
+  filterWindows,
   shapeAppliesTo,
   shapeCoupon,
   shapeCouponDetail,
   shapeDiscount,
+  shapeNoWindowShowing,
   shapeTotals,
   shapeUse,
   shapeWelcomeWindow,
+  shapeWindowListItem,
+  windowEntryOf,
+  windowOpenNow,
+  windowShowingNow,
+  windowStateOf,
   type CouponLookups,
   type WindowCoupon,
   type WindowRead,
 } from "./coupon-shape";
 
 /**
- * The words an assistant is told about coupons and the welcome window, over
+ * The words an assistant is told about coupons and the welcome windows, over
  * plain values and a clock handed over. What these tests pin is that nothing
- * is re-derived: the state of a coupon IS `isCouponLive` plus the uses, and
- * what a language of the window shows IS what the public route's own decision
- * answers.
+ * is re-derived: the state of a coupon IS `isCouponLive` plus the uses, what a
+ * language of a window shows IS what the public route's own decision answers
+ * for that row, and the window said to be showing IS the route's own choice.
  */
 
 /** What a shape answers, read by key; the assertions that pin its keys are the typing. */
@@ -459,12 +468,17 @@ describe("filterCoupons", () => {
   });
 });
 
-// ── The welcome window ──────────────────────────────────────────────────
+// ── The welcome windows ─────────────────────────────────────────────────
+
+const W1 = "d0000001-0000-4000-8000-000000000001";
+const W2 = "d0000002-0000-4000-8000-000000000002";
+const W3 = "d0000003-0000-4000-8000-000000000003";
 
 const setting = (over: Partial<PromoModal> = {}): PromoModal => {
   const base = defaultPromoModal();
   return {
     ...base,
+    name: "Bienvenida",
     enabled: true,
     couponCode: "WELCOME10",
     delaySeconds: 7,
@@ -481,27 +495,43 @@ const setting = (over: Partial<PromoModal> = {}): PromoModal => {
     ...over,
   };
 };
-const saved = (s: PromoModal): WindowRead => ({
-  setting: s,
+/** A window as the reads hand it over; `null` is a row the schema refuses. */
+const saved = (
+  s: PromoModal | null,
+  over: Partial<WindowRead> = {},
+): WindowRead => ({
+  id: W1,
+  name: s?.name ?? "Rota",
   updatedAt: "2026-12-01T10:00:00.000Z",
-  unreadable: false,
+  window: s,
+  ...over,
 });
 const found = (over: Partial<CouponView> = {}): WindowCoupon => ({
   kind: "found",
   coupon: view(over),
 });
+const english = {
+  eyebrow: "Welcome",
+  title: "10 % off",
+  body: "Just for you",
+  button: "Book",
+  url: "",
+};
 
-describe("promoSnapshotOf", () => {
-  test("a window with no coupon reads none, a missing one is missing, a found one hands over the facts the public loader reads", () => {
+describe("windowEntryOf", () => {
+  test("it carries the row's id, and a window with no coupon reads none, a missing one is missing, a found one hands over the facts the public loader reads", () => {
     const s = setting();
-    expect(promoSnapshotOf(s, { kind: "none" }).coupon).toEqual({
-      kind: "unread",
+    expect(windowEntryOf(W1, s, { kind: "none" })).toEqual({
+      id: W1,
+      setting: s,
+      coupon: { kind: "unread" },
     });
     expect(
-      promoSnapshotOf(s, { kind: "missing", code: "WELCOME10" }).coupon,
-    ).toEqual({ kind: "missing" });
+      windowEntryOf(W2, s, { kind: "missing", code: "WELCOME10" }),
+    ).toEqual({ id: W2, setting: s, coupon: { kind: "missing" } });
     expect(
-      promoSnapshotOf(
+      windowEntryOf(
+        W1,
         s,
         found({
           discountType: "fixed",
@@ -529,42 +559,185 @@ describe("promoSnapshotOf", () => {
   });
 });
 
+describe("windowStateOf", () => {
+  test("the first that applies: unreadable, off, scheduled, ended, then showing or blocked", () => {
+    expect(windowStateOf(null, false, NOW)).toBe("unreadable");
+    expect(windowStateOf(setting({ enabled: false }), false, NOW)).toBe("off");
+    expect(
+      windowStateOf(
+        setting({ startsAt: "2026-12-20T00:00:00.000Z" }),
+        false,
+        NOW,
+      ),
+    ).toBe("scheduled");
+    expect(
+      windowStateOf(
+        setting({ endsAt: "2026-12-01T00:00:00.000Z" }),
+        false,
+        NOW,
+      ),
+    ).toBe("ended");
+    expect(windowStateOf(setting(), true, NOW)).toBe("showing");
+    expect(windowStateOf(setting(), false, NOW)).toBe("blocked");
+  });
+
+  test("switched off wins over dates that have passed or not come", () => {
+    for (const over of [
+      { endsAt: "2026-12-01T00:00:00.000Z" },
+      { startsAt: "2026-12-20T00:00:00.000Z" },
+    ]) {
+      expect(
+        windowStateOf(setting({ enabled: false, ...over }), false, NOW),
+      ).toBe("off");
+    }
+  });
+
+  test("the dates are promoDatesState's, both ends inclusive: AT the end it is still inside, a millisecond later it has ended", () => {
+    const s = setting({
+      startsAt: "2026-12-01T00:00:00.000Z",
+      endsAt: "2026-12-31T23:59:59.999Z",
+    });
+    expect(windowStateOf(s, true, new Date("2026-12-01T00:00:00.000Z"))).toBe(
+      "showing",
+    );
+    expect(windowStateOf(s, true, new Date("2026-12-31T23:59:59.999Z"))).toBe(
+      "showing",
+    );
+    expect(windowStateOf(s, false, new Date("2027-01-01T00:00:00.000Z"))).toBe(
+      "ended",
+    );
+    expect(windowStateOf(s, false, new Date("2026-11-30T23:59:59.999Z"))).toBe(
+      "scheduled",
+    );
+  });
+
+  test("every state is one of the list", () => {
+    expect([...WINDOW_STATES].sort() as string[]).toEqual([
+      "blocked",
+      "ended",
+      "off",
+      "scheduled",
+      "showing",
+      "unreadable",
+    ]);
+  });
+});
+
+describe("windowOpenNow", () => {
+  test("on, inside its dates and some language written; its coupon is not asked", () => {
+    expect(windowOpenNow(setting(), NOW)).toBe(true);
+    // A window whose coupon is gone may still be the one asked about.
+    expect(windowOpenNow(setting({ couponCode: "GONE1" }), NOW)).toBe(true);
+    expect(windowOpenNow(null, NOW)).toBe(false);
+    expect(windowOpenNow(setting({ enabled: false }), NOW)).toBe(false);
+    expect(
+      windowOpenNow(setting({ startsAt: "2026-12-20T00:00:00.000Z" }), NOW),
+    ).toBe(false);
+    expect(
+      windowOpenNow(setting({ endsAt: "2026-12-01T00:00:00.000Z" }), NOW),
+    ).toBe(false);
+    const blank = setting();
+    blank.content.es = { ...blank.content.es, title: "", button: "" };
+    expect(windowOpenNow(blank, NOW)).toBe(false);
+    // English alone is enough.
+    blank.content.en = { ...english };
+    expect(windowOpenNow(blank, NOW)).toBe(true);
+  });
+});
+
+describe("windowShowingNow", () => {
+  const entry = (id: string, s: PromoModal, coupon: WindowCoupon = found()) =>
+    windowEntryOf(id, s, coupon);
+
+  test("none, or none that can show, is null", () => {
+    expect(windowShowingNow([], NOW)).toBeNull();
+    expect(
+      windowShowingNow(
+        [
+          entry(W1, setting({ enabled: false })),
+          entry(W2, setting({ startsAt: "2026-12-20T00:00:00.000Z" })),
+          entry(W3, setting(), found({ active: false })),
+        ],
+        NOW,
+      ),
+    ).toBeNull();
+  });
+
+  test("the one open among windows to come and windows gone", () => {
+    const shown = windowShowingNow(
+      [
+        entry(
+          W1,
+          setting({
+            startsAt: "2026-11-01T00:00:00.000Z",
+            endsAt: "2026-11-30T23:59:59.999Z",
+          }),
+        ),
+        entry(
+          W2,
+          setting({
+            startsAt: "2026-12-01T00:00:00.000Z",
+            endsAt: "2026-12-31T23:59:59.999Z",
+          }),
+        ),
+        entry(W3, setting({ startsAt: "2027-01-01T00:00:00.000Z" })),
+      ],
+      NOW,
+    );
+    expect(shown?.id).toBe(W2);
+  });
+
+  test("it is the route's own choice: of two open at once (the table forbids it), the later start, and the earlier when the later's coupon does not work", () => {
+    const early = setting({ startsAt: "2026-12-01T00:00:00.000Z" });
+    const late = setting({ startsAt: "2026-12-10T00:00:00.000Z" });
+    const both = [entry(W1, early), entry(W2, late)];
+    expect(windowShowingNow(both, NOW)?.id).toBe(W2);
+    const reply = decidePublicPromo({ windows: both }, "es", NOW);
+    const own = decidePromoWindow(both[1]!, "es", NOW);
+    expect(reply.show && own.show && reply.version === own.version).toBe(true);
+    expect(
+      windowShowingNow(
+        [entry(W1, early), entry(W2, late, found({ active: false }))],
+        NOW,
+      )?.id,
+    ).toBe(W1);
+  });
+
+  test("a window written only in English is found through English", () => {
+    const s = setting();
+    s.content = {
+      es: { eyebrow: "", title: "", body: "", button: "", url: "" },
+      en: { ...english },
+    };
+    expect(windowShowingNow([entry(W3, s)], NOW)?.id).toBe(W3);
+  });
+});
+
 describe("shapeWelcomeWindow", () => {
   const shape = (read: WindowRead, coupon: WindowCoupon, now = NOW) =>
-    shapeWelcomeWindow(read, coupon, NO_NAMES, now) as Shaped;
+    shapeWelcomeWindow(read, coupon, now) as Shaped;
 
-  test("never saved says so, and nothing else", () => {
-    const shaped = shape(
-      { setting: defaultPromoModal(), updatedAt: null, unreadable: false },
-      { kind: "none" },
-    );
+  test("a row that is not a window is told apart, and its texts are not made up", () => {
+    const shaped = shape(saved(null, { name: "Navidad" }), { kind: "none" });
     expect(shaped).toEqual({
-      saved: false,
-      unreadable: false,
-      updated_at: null,
-      note: expect.stringContaining("never been saved"),
-    });
-  });
-
-  test("a stored value that is not a window is told apart, and its texts are not made up", () => {
-    const shaped = shape(
-      {
-        setting: defaultPromoModal(),
-        updatedAt: "2026-12-01T10:00:00.000Z",
-        unreadable: true,
-      },
-      { kind: "none" },
-    );
-    expect(shaped).toEqual({
-      saved: true,
+      id: W1,
+      name: "Navidad",
       unreadable: true,
       updated_at: "2026-12-01T10:00:00.000Z",
-      note: expect.stringContaining("not a window"),
+      state: "unreadable",
+      shows_now: false,
+      note: expect.stringContaining("not a window this site can read"),
+      as_of: "2026-12-15T12:00:00.000Z",
     });
     expect(shaped.languages).toBeUndefined();
+    expect(shaped.enabled).toBeUndefined();
+    // A version that could not be read is none, not an empty string.
+    expect(
+      shape(saved(null, { updatedAt: "" }), { kind: "none" }).updated_at,
+    ).toBeNull();
   });
 
-  test("a window that works: the exact keys, each language by itself", () => {
+  test("a window that works: the exact keys, its id and name, each language by itself", () => {
     const shaped = shape(saved(setting()), found());
     expect(Object.keys(shaped).sort()).toEqual([
       "as_of",
@@ -574,17 +747,28 @@ describe("shapeWelcomeWindow", () => {
       "enabled",
       "ends_at",
       "ends_on",
+      "id",
       "languages",
-      "saved",
+      "name",
+      "shows_now",
       "starts_at",
       "starts_on",
+      "state",
       "unreadable",
       "updated_at",
     ]);
-    expect(shaped.enabled).toBe(true);
-    expect(shaped.delay_seconds).toBe(7);
-    expect(shaped.dates_state).toBe("open");
-    expect(shaped.as_of).toBe("2026-12-15T12:00:00.000Z");
+    expect(shaped).toMatchObject({
+      id: W1,
+      name: "Bienvenida",
+      unreadable: false,
+      updated_at: "2026-12-01T10:00:00.000Z",
+      enabled: true,
+      delay_seconds: 7,
+      dates_state: "open",
+      state: "showing",
+      shows_now: true,
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
     const es = shaped.languages.es;
     expect(Object.keys(es).sort()).toEqual([
       "body",
@@ -612,6 +796,18 @@ describe("shapeWelcomeWindow", () => {
       url: null,
     });
     expect(Object.keys(shaped.languages).sort()).toEqual(["en", "es"]);
+  });
+
+  test("the version is the route's for THIS row: it hashes the row's id, so the same texts under another window are another version", () => {
+    const s = setting();
+    const one = shape(saved(s), found()).languages.es.version;
+    const two = shape(saved(s, { id: W2 }), found()).languages.es.version;
+    expect(one).not.toBe(two);
+    expect(one).toBe(
+      promoVersionOf(W1, s, "es", { type: "percent", value: 10 }),
+    );
+    const reply = decidePromoWindow(windowEntryOf(W2, s, found()), "es", NOW);
+    expect(reply.show ? reply.version : null).toBe(two);
   });
 
   test("a button address is passed on as written", () => {
@@ -664,43 +860,57 @@ describe("shapeWelcomeWindow", () => {
   });
 
   test("shows_now is the public route's decision: a coupon that does not work shows no window, and neither does a window that is off or outside its dates", () => {
-    const es = (s: PromoModal, coupon: WindowCoupon, at = NOW) =>
-      shape(saved(s), coupon, at).languages.es;
-    expect(es(setting(), found()).shows_now).toBe(true);
-    // The coupon it announces is off, over, used up or not there.
-    for (const over of [
-      { active: false },
-      { endsAt: "2026-12-01T00:00:00.000Z" },
-      { startsAt: "2027-01-01T00:00:00.000Z" },
-      { maxRedemptions: 1, uses: 1, usesLeft: 0 },
+    const at = (s: PromoModal, coupon: WindowCoupon, now = NOW) =>
+      shape(saved(s), coupon, now);
+    expect(at(setting(), found()).languages.es.shows_now).toBe(true);
+    // The coupon it announces is off, over, not started, used up or not there:
+    // the window is on and inside its dates, but blocked.
+    for (const coupon of [
+      found({ active: false }),
+      found({ endsAt: "2026-12-01T00:00:00.000Z" }),
+      found({ startsAt: "2027-01-01T00:00:00.000Z" }),
+      found({ maxRedemptions: 1, uses: 1, usesLeft: 0 }),
+      { kind: "missing", code: "WELCOME10" } as WindowCoupon,
     ]) {
-      expect({ over, shows: es(setting(), found(over)).shows_now }).toEqual({
-        over,
-        shows: false,
-      });
+      const shaped = at(setting(), coupon);
+      expect({
+        coupon,
+        shows: shaped.languages.es.shows_now,
+        window: shaped.shows_now,
+        state: shaped.state,
+      }).toEqual({ coupon, shows: false, window: false, state: "blocked" });
     }
-    expect(
-      es(setting(), { kind: "missing", code: "WELCOME10" }).shows_now,
-    ).toBe(false);
     // The window itself.
-    expect(es(setting({ enabled: false }), found()).shows_now).toBe(false);
+    const off = at(setting({ enabled: false }), found());
+    expect([off.languages.es.shows_now, off.state]).toEqual([false, "off"]);
     const dated = setting({
       startsAt: "2026-12-20T00:00:00.000Z",
       endsAt: "2026-12-31T23:59:59.999Z",
     });
-    expect(es(dated, found()).shows_now).toBe(false);
-    expect(shape(saved(dated), found()).dates_state).toBe("not_started");
+    const early = at(dated, found());
+    expect([
+      early.languages.es.shows_now,
+      early.dates_state,
+      early.state,
+    ]).toEqual([false, "not_started", "scheduled"]);
     expect(
-      es(dated, found(), new Date("2026-12-25T10:00:00.000Z")).shows_now,
+      at(dated, found(), new Date("2026-12-25T10:00:00.000Z")).languages.es
+        .shows_now,
     ).toBe(true);
-    expect(
-      shape(saved(dated), found(), new Date("2027-01-01T00:00:00.000Z"))
-        .dates_state,
-    ).toBe("ended");
+    const late = at(dated, found(), new Date("2027-01-01T00:00:00.000Z"));
+    expect([late.dates_state, late.state]).toEqual(["ended", "ended"]);
     // A window with no coupon shows its text alone.
-    expect(es(setting({ couponCode: null }), { kind: "none" }).shows_now).toBe(
-      true,
-    );
+    expect(
+      at(setting({ couponCode: null }), { kind: "none" }).languages.es
+        .shows_now,
+    ).toBe(true);
+  });
+
+  test("a window that is on with neither language written is blocked", () => {
+    const s = setting();
+    s.content.es = { ...s.content.es, title: "" };
+    const shaped = shape(saved(s), found());
+    expect([shaped.state, shaped.shows_now]).toEqual(["blocked", false]);
   });
 
   test("a switched-off window still reports the coupon it names and its warning", () => {
@@ -734,5 +944,140 @@ describe("shapeWelcomeWindow", () => {
       shape(saved(setting({ endsAt: "2026-12-31T23:59:59.999Z" })), found(), at)
         .languages.es.shows_now,
     ).toBe(true);
+  });
+});
+
+describe("shapeWindowListItem", () => {
+  const item = (read: WindowRead, coupon: WindowCoupon, now = NOW) =>
+    shapeWindowListItem(read, coupon, now) as Shaped;
+  const KEYS = [
+    "complete_languages",
+    "coupon",
+    "coupon_code",
+    "dates_state",
+    "enabled",
+    "ends_at",
+    "ends_on",
+    "id",
+    "name",
+    "shows_now",
+    "starts_at",
+    "starts_on",
+    "state",
+    "updated_at",
+  ];
+
+  test("the exact keys of a window, with no texts", () => {
+    const got = item(
+      saved(
+        setting({
+          startsAt: "2026-12-01T00:00:00.000Z",
+          endsAt: "2026-12-31T23:59:59.999Z",
+        }),
+      ),
+      found(),
+    );
+    expect(Object.keys(got).sort()).toEqual(KEYS);
+    expect(got).toEqual({
+      id: W1,
+      name: "Bienvenida",
+      enabled: true,
+      starts_at: "2026-12-01T00:00:00.000Z",
+      ends_at: "2026-12-31T23:59:59.999Z",
+      starts_on: "2026-12-01",
+      ends_on: "2026-12-31",
+      dates_state: "open",
+      complete_languages: ["es"],
+      coupon_code: "WELCOME10",
+      coupon: (shapeWelcomeWindow(saved(setting()), found(), NOW) as Shaped)
+        .coupon,
+      state: "showing",
+      shows_now: true,
+      updated_at: "2026-12-01T10:00:00.000Z",
+    });
+  });
+
+  test("a row that is not a window has the same keys, empty, and says so by its state", () => {
+    const got = item(saved(null, { name: "Rota", updatedAt: "" }), {
+      kind: "none",
+    });
+    expect(Object.keys(got).sort()).toEqual(KEYS);
+    expect(got).toEqual({
+      id: W1,
+      name: "Rota",
+      enabled: null,
+      starts_at: null,
+      ends_at: null,
+      starts_on: null,
+      ends_on: null,
+      dates_state: null,
+      complete_languages: [],
+      coupon_code: null,
+      coupon: null,
+      state: "unreadable",
+      shows_now: false,
+      updated_at: null,
+    });
+  });
+
+  test("its state and shows_now are the single window's, case by case", () => {
+    const cases: [PromoModal | null, WindowCoupon, string][] = [
+      [setting(), found(), "showing"],
+      [setting({ couponCode: null }), { kind: "none" }, "showing"],
+      [setting(), found({ active: false }), "blocked"],
+      [setting(), { kind: "missing", code: "WELCOME10" }, "blocked"],
+      [setting({ enabled: false }), found(), "off"],
+      [setting({ startsAt: "2026-12-20T00:00:00.000Z" }), found(), "scheduled"],
+      [setting({ endsAt: "2026-12-01T00:00:00.000Z" }), found(), "ended"],
+      [null, { kind: "none" }, "unreadable"],
+    ];
+    for (const [s, coupon, state] of cases) {
+      const listed = item(saved(s), coupon);
+      const single = shapeWelcomeWindow(saved(s), coupon, NOW) as Shaped;
+      expect({
+        state: listed.state,
+        shows: listed.shows_now,
+      }).toEqual({ state, shows: single.shows_now });
+      expect(single.state).toBe(state);
+      expect(listed.shows_now).toBe(state === "showing");
+    }
+  });
+});
+
+describe("filterWindows", () => {
+  const reads = [
+    saved(setting({ name: "Navidad" }), { id: W1 }),
+    saved(setting({ name: "Bienvenida · apertura" }), { id: W2 }),
+    saved(null, { id: W3, name: "Campaña rota" }),
+  ];
+
+  test("no search is every window, in the order given", () => {
+    expect(filterWindows(reads, undefined).map((r) => r.id)).toEqual([
+      W1,
+      W2,
+      W3,
+    ]);
+    expect(filterWindows(reads, "  ").map((r) => r.id)).toEqual([W1, W2, W3]);
+  });
+
+  test("a part of the name, case and accents ignored, unreadable rows included", () => {
+    expect(filterWindows(reads, "NAVI").map((r) => r.id)).toEqual([W1]);
+    expect(filterWindows(reads, "apertura").map((r) => r.id)).toEqual([W2]);
+    expect(filterWindows(reads, "campana").map((r) => r.id)).toEqual([W3]);
+    expect(filterWindows(reads, "verano")).toEqual([]);
+  });
+});
+
+describe("shapeNoWindowShowing", () => {
+  test("says nothing shows, and nothing else; the sentence says whether any window exists", () => {
+    const none = shapeNoWindowShowing(0, NOW);
+    expect(none).toEqual({
+      shows_now: false,
+      note: expect.stringContaining("There is no welcome window"),
+      as_of: "2026-12-15T12:00:00.000Z",
+    });
+    const some = shapeNoWindowShowing(3, NOW);
+    expect(Object.keys(some).sort()).toEqual(["as_of", "note", "shows_now"]);
+    expect(some.note).toContain("list_welcome_windows");
   });
 });

@@ -17,14 +17,20 @@ import { couponIdSchema } from "@/lib/coupons/input";
 import {
   COUPON_STATUS_FILTERS,
   filterCoupons,
+  filterWindows,
   shapeCoupon,
   shapeCouponDetail,
+  shapeNoWindowShowing,
   shapeTotals,
   shapeUse,
   shapeWelcomeWindow,
-  NO_NAMES,
+  shapeWindowListItem,
+  windowEntryOf,
+  windowOpenNow,
+  windowShowingNow,
   type CouponLookups,
   type WindowCoupon,
+  type WindowRead,
 } from "@/lib/mcp/coupon-shape";
 import { pagingShape } from "@/lib/mcp/paging";
 import { readHandleOf } from "@/lib/mcp/read-handle";
@@ -35,22 +41,26 @@ import {
   type ToolResult,
   type ToolServer,
 } from "@/lib/mcp/tool";
-import { readPromoModalOver } from "@/lib/promo/read";
+import { getPromoWindowOver, listPromoWindowsOver } from "@/lib/promo/read";
+import type { PromoModal } from "@/lib/promo/schema";
 
 const handle = (): ReadHandle => readHandleOf(getAdminClient().database);
 
 /**
- * Coupons and the welcome window, for the centre's own assistants. READ ONLY,
- * and for administrators only (`TOOL_ACCESS`): the rules of a discount are the
- * administrator's, and the uses of a coupon carry customers' e-mail addresses.
- * Creating, changing and switching a coupon, and saving the window, stay in the
- * dashboard; there is no tool for them (`coupons-mcp.test.ts` keeps it so).
+ * Coupons and the welcome windows, for the centre's own assistants. READ
+ * ONLY, and for administrators only (`TOOL_ACCESS`): the rules of a discount
+ * are the administrator's, the uses of a coupon carry customers' e-mail
+ * addresses, and a window's name is the team's. Creating, changing and
+ * switching a coupon or a window stay in the dashboard; there is no tool for
+ * them (`coupons-mcp.test.ts` keeps it so).
  *
  * Every read is the dashboard's own function over a handle (`read.ts` of the
- * coupons and of the window), so a use counts here exactly as it counts on the
- * screen and at the checkout, and the state of a coupon is the one rule the
- * page and the public route share. A read that fails fails the tool with a
- * plain sentence: never a list that looks complete and is not, never "off".
+ * coupons and of the windows, `promo_windows`), so a use counts here exactly
+ * as it counts on the screen and at the checkout, the state of a coupon is the
+ * one rule the page and the public route share, and what a window shows is
+ * the public route's own decision over the same row. A read that fails fails
+ * the tool with a plain sentence: never a list that looks complete and is
+ * not, never "off".
  * What the database says about itself is logged and never reaches the
  * assistant.
  */
@@ -94,6 +104,45 @@ async function lookupsFor(
     readSegmentNames(call, unique(segmentIds)),
   ]);
   return { scope, segments };
+}
+
+/**
+ * The coupon each of these windows names, every code read once and the way
+ * the window's page reads it (`readCouponByCode`: the coupon and its live
+ * uses). A code no coupon has is `missing`; any other answer is a read that
+ * failed, and fails the tool, never "the coupon is fine".
+ */
+async function couponsNamedBy(
+  call: ReadHandle,
+  windows: (PromoModal | null)[],
+): Promise<Map<string, WindowCoupon>> {
+  const codes = unique(
+    windows.flatMap((window) =>
+      window?.couponCode ? [window.couponCode] : [],
+    ),
+  );
+  const read = await Promise.all(
+    codes.map(async (code): Promise<[string, WindowCoupon]> => {
+      const found = await readCouponByCode(call, code);
+      if (found.ok) return [code, { kind: "found", coupon: found.coupon }];
+      if (found.error === "not_found") return [code, { kind: "missing", code }];
+      throw new Error("could not read the coupon a window names");
+    }),
+  );
+  return new Map(read);
+}
+
+/** The coupon one window names, from what `couponsNamedBy` read for it. */
+function couponOf(
+  window: PromoModal | null,
+  coupons: Map<string, WindowCoupon>,
+): WindowCoupon {
+  if (window === null || window.couponCode === null) return { kind: "none" };
+  const coupon = coupons.get(window.couponCode);
+  // Every code of the windows answered was read: one that was not would be
+  // a coupon said to work without being asked.
+  if (coupon === undefined) throw new Error("a window's coupon was not read");
+  return coupon;
 }
 
 /** What a failed lookup of one coupon says to the assistant. */
@@ -214,41 +263,108 @@ export function registerCouponTools(server: ToolServer): void {
 
   defineTool(
     server,
+    "list_welcome_windows",
+    {
+      title: "List Welcome Windows",
+      description:
+        "List the welcome windows (the promotional modals visitors see on entering the site), newest first: id, name (internal, never shown to visitors), enabled, its dates (starts_at and ends_at as UTC instants, starts_on and ends_on as Canary Islands days, both ends inclusive, null when open) and dates_state (open, not_started or ended), complete_languages (es, en: those with a title and a button), coupon_code and coupon (the coupon it announces: code, found, and the coupon's own state and warning: missing, inactive, not_started, expired or exhausted, null when it works), state, shows_now (whether the public route would show it to a visitor of some language right now) and updated_at. state is the first that applies: unreadable (stored but not a window the site can read: it never shows), off, scheduled (on, not started yet), ended (on, its end has passed), showing, blocked (on and inside its dates but it shows in no language: none is written, or its coupon would not work). Two windows that are on never share a moment, so at most one is showing. Filter by search (a part of the name, accents and case ignored). Returns total (how many match), offset, limit, as_of and the page of windows. The public site caches its answer for about a minute. Read only: windows are created and changed in Settings, Welcome window.",
+      inputSchema: {
+        search: z.string().max(80).optional(),
+        ...pagingShape,
+      },
+    },
+    ({ search, limit, offset }) =>
+      guarded("Could not read the welcome windows.", async () => {
+        const call = handle();
+        const now = new Date();
+        const list = await listPromoWindowsOver(call);
+        if (!list.ok) return fail("Could not read the welcome windows.");
+        const matching = filterWindows(list.windows, search);
+        const page = matching.slice(offset, offset + limit);
+        // The coupons of the windows on the page only, each code once.
+        const coupons = await couponsNamedBy(
+          call,
+          page.map((read) => read.window),
+        );
+        return json({
+          total: matching.length,
+          offset,
+          limit,
+          as_of: now.toISOString(),
+          windows: page.map((read) =>
+            shapeWindowListItem(read, couponOf(read.window, coupons), now),
+          ),
+        });
+      }),
+  );
+
+  defineTool(
+    server,
     "get_welcome_window",
     {
       title: "Get Welcome Window",
       description:
-        "The welcome window (the promotional modal visitors see on entering the site), as saved: enabled, delay_seconds, its dates (starts_at and ends_at as UTC instants, starts_on and ends_on as Canary Islands days, both ends inclusive) and dates_state (open, not_started or ended), the coupon it announces (code, found, and the coupon's own state and warning: missing, inactive, not_started, expired or exhausted, null when it works), and for each language (es, en): complete (it has a title and a button), the texts (eyebrow, title, body, button), url (the button's address; null is the booking page), shows_now (whether the public route would show it to a visitor of that language right now) and version (what the public reply carries, null while it is not showing). The coupon is judged even while the window is switched off. The public site caches its answer for about a minute, so a change just made may take that long to show. If it was never saved the answer is saved: false; if it is stored but unreadable the site shows none and the answer says so. Read only: the window is edited in Settings, Welcome window.",
+        "One welcome window (the promotional modal visitors see on entering the site): by its id (from list_welcome_windows), or with no id the one the site shows right now. The answer: id, name (internal, never shown to visitors), enabled, delay_seconds, its dates (starts_at and ends_at as UTC instants, starts_on and ends_on as Canary Islands days, both ends inclusive) and dates_state (open, not_started or ended), state and shows_now (as list_welcome_windows says them), the coupon it announces (code, found, and the coupon's own state and warning: missing, inactive, not_started, expired or exhausted, null when it works), and for each language (es, en): complete (it has a title and a button), the texts (eyebrow, title, body, button), url (the button's address; null is the booking page), shows_now (whether the public route would show it to a visitor of that language right now) and version (what the public reply carries, null while it is not showing). The coupon is judged even while the window is switched off. With no id and no window showing, the answer is shows_now: false with a note, and nothing else. A window stored in a shape the site cannot read says unreadable: true, and its texts are not given. The public site caches its answer for about a minute, so a change just made may take that long to show. Read only: windows are edited in Settings, Welcome window.",
+      inputSchema: { id: z.string().uuid().optional() },
     },
-    () =>
+    ({ id }) =>
       guarded("Could not read the welcome window.", async () => {
         const call = handle();
-        const read = await readPromoModalOver(call);
-        if (!read.ok) return fail("Could not read the welcome window.");
-        const code =
-          read.updatedAt !== null && !read.unreadable
-            ? read.setting.couponCode
-            : null;
-        let coupon: WindowCoupon = { kind: "none" };
-        if (code !== null) {
-          const found = await readCouponByCode(call, code);
-          if (found.ok) coupon = { kind: "found", coupon: found.coupon };
-          else if (found.error === "not_found")
-            coupon = { kind: "missing", code };
-          else return fail("Could not read the coupon the window names.");
+        const now = new Date();
+        if (id !== undefined) {
+          const got = await getPromoWindowOver(call, id);
+          if (!got.ok) {
+            return fail(
+              got.error === "not_found"
+                ? "No welcome window has that id."
+                : "Could not read the welcome window.",
+            );
+          }
+          const read: WindowRead = {
+            id: got.id,
+            name: got.setting.name,
+            updatedAt: got.updatedAt,
+            // A row the schema refuses is never described from the default
+            // the page would open on.
+            window: got.unreadable ? null : got.setting,
+          };
+          const coupons = await couponsNamedBy(call, [read.window]);
+          return json(
+            shapeWelcomeWindow(read, couponOf(read.window, coupons), now),
+          );
         }
-        // The window's coupon is printed by its own state and discount, not by
-        // what it applies to or who it is for, so no name is looked up.
+
+        // The one showing now: the public route's own choice among the windows
+        // that can show at this instant (only their coupons are read).
+        const list = await listPromoWindowsOver(call);
+        if (!list.ok) return fail("Could not read the welcome window.");
+        const open = list.windows.flatMap((read) =>
+          read.window !== null && windowOpenNow(read.window, now)
+            ? [{ read, setting: read.window }]
+            : [],
+        );
+        const coupons = await couponsNamedBy(
+          call,
+          open.map(({ setting }) => setting),
+        );
+        const shown = windowShowingNow(
+          open.map(({ read, setting }) =>
+            windowEntryOf(read.id, setting, couponOf(setting, coupons)),
+          ),
+          now,
+        );
+        const chosen =
+          shown === null
+            ? undefined
+            : open.find(({ read }) => read.id === shown.id);
+        if (chosen === undefined) {
+          return json(shapeNoWindowShowing(list.windows.length, now));
+        }
         return json(
           shapeWelcomeWindow(
-            {
-              setting: read.setting,
-              updatedAt: read.updatedAt,
-              unreadable: read.unreadable,
-            },
-            coupon,
-            NO_NAMES,
-            new Date(),
+            chosen.read,
+            couponOf(chosen.setting, coupons),
+            now,
           ),
         );
       }),
