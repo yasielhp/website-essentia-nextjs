@@ -90,6 +90,35 @@ describe("the uses of a coupon", () => {
     expect(text).toContain("Confirmada");
   });
 
+  test("the totals are the table's foot, each under what it is about and saying what it is", () => {
+    const foot = html.slice(html.indexOf("<tfoot>"), html.indexOf("</tfoot>"));
+    const cells = [
+      ...foot.matchAll(/<(?:th|td)[^>]*>([\s\S]*?)<\/(?:th|td)>/g),
+    ].map((m) =>
+      m[1]!
+        .replace(/<[^>]+>/g, "|")
+        .replace(/\|+/g, "|")
+        .replace(/^\||\|$/g, "")
+        .replace(/\s+/g, " "),
+    );
+    expect(cells).toEqual([
+      "Usos vigentes|2",
+      "Descuento dado|15,00 €",
+      "Cobrado de esas reservas|145,00 €",
+    ]);
+    // The first spans date and client; the last, the price, the state and the link.
+    expect(foot).toContain('colSpan="2"');
+    expect(foot).toContain('colSpan="3"');
+    // The tiles are for a phone only: a table has its foot.
+    expect(html).toMatch(/<dl class="[^"]*md:hidden/);
+  });
+
+  test("the help on what 'paid' means stays, under the table", () => {
+    expect(html.indexOf("menos lo que se ha devuelto")).toBeGreaterThan(
+      html.indexOf("</table>"),
+    );
+  });
+
   test("each links to the booking's page", () => {
     for (const id of ["b-1", "b-2", "b-3"]) {
       expect(html).toContain(`href="/dashboard/bookings/${id}"`);
@@ -144,6 +173,27 @@ describe("the other states", () => {
     const html = render(ready([], false));
     expect(html).toContain("Todavía nadie ha usado este cupón.");
     expect(totalsOf(html)).toEqual(["0", "0,00 €", "0,00 €"]);
+  });
+
+  test("with no uses it is still a table: the headers, one row that says nobody has used it, and the totals at its foot", () => {
+    const html = render(ready([], false));
+    expect(html).toContain("<table");
+    expect(html).toContain("<thead>");
+    for (const column of [
+      "Fecha",
+      "Correo",
+      "Descuento",
+      "Precio final",
+      "Estado de la reserva",
+    ]) {
+      expect(html).toContain(`>${column}</th>`);
+    }
+    const body = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
+    // One row, as wide as the table, and it is the only one.
+    expect(body.split("<tr").length - 1).toBe(1);
+    expect(body).toContain('colSpan="6"');
+    expect(body).toContain("Todavía nadie ha usado este cupón.");
+    expect(html).toContain("<tfoot>");
   });
 
   test("a read that failed is said, with no totals that would read as zeros", () => {
