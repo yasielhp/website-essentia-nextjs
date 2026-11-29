@@ -4,27 +4,24 @@ import { dropPromoModalCache } from "@/lib/promo/refresh";
 import {
   getPromoWindowForAdmin,
   listPromoWindowsForAdmin,
-  readPromoModalForAdmin,
-  type PromoAdminReply,
   type PromoWindowListReply,
   type PromoWindowReply,
 } from "@/lib/promo/read";
 import {
   createPromoWindowCore,
   deletePromoWindowCore,
-  savePromoModalCore,
   setPromoWindowEnabledCore,
   updatePromoWindowCore,
-  type PromoSaveReply,
   type PromoWindowDeleteReply,
   type PromoWindowSaveReply,
 } from "@/lib/promo/save";
 
 /**
  * The administrator's side of the welcome windows (the modal shown to
- * visitors): the windows of `promo_windows` (list, read one, create, edit,
- * switch, delete) and, until every screen has moved to them, the single window
- * of before (`getPromoModal`, `savePromoModal`).
+ * visitors): the windows of `promo_windows`, one row per window (list, read
+ * one, create, edit, switch, delete). The single window of before (one value
+ * in `app_settings`, key `promo_modal`) is neither read nor written here: the
+ * migration copied it into the table.
  *
  * Administrators only, and the rules are in `app/lib/promo/` (who may ask,
  * which fields, plain text only, the coupon must exist, an answer within eight
@@ -42,35 +39,6 @@ import {
  * cache under the tag `promo-modal`, dropped here. A refusal never drops it.
  * Never throws and never returns the database's text.
  */
-
-/** The window as the page edits it, with the version a save must name. */
-export async function getPromoModal(
-  accessToken: string | null,
-): Promise<PromoAdminReply> {
-  return readPromoModalForAdmin(accessToken);
-}
-
-/**
- * Saves the window with the whole form. The input MUST carry
- * `expectedUpdatedAt`, the `updatedAt` the page was opened with (or the one the
- * last save answered), or `null` when it saw no setting yet: the write then
- * only lands on that version, else the answer is `stale`. An input without the
- * key is `invalid`: a caller does not get to skip the guard by omitting it.
- */
-export async function savePromoModal(
-  accessToken: string | null,
-  input: unknown,
-): Promise<PromoSaveReply> {
-  // `requireVersion`: this door is the browser's, and the browser may not
-  // choose to be unguarded by leaving the key out.
-  const { reply, written } = await savePromoModalCore(accessToken, input, {
-    requireVersion: true,
-  });
-  if (written) dropPromoModalCache();
-  return reply;
-}
-
-// ── The windows of `promo_windows` ──────────────────────────────────────
 
 /** Every window, newest first; one the schema cannot read is listed with `window: null`. */
 export async function listPromoWindows(

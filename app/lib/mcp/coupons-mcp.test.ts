@@ -96,7 +96,7 @@ describe("the tools only read", () => {
 
 describe("who reaches the reads that take a handle", () => {
   const HANDLE_READS =
-    /\b(readCouponList|readCouponById|readCouponByCode|readCouponUses|readCouponUsesPage|readCouponTotals|readCouponCreator|readScopeNames|readSegmentNames|readPromoModalOver|listPromoWindowsOver|getPromoWindowOver)\b/;
+    /\b(readCouponList|readCouponById|readCouponByCode|readCouponUses|readCouponUsesPage|readCouponTotals|readCouponCreator|readScopeNames|readSegmentNames|listPromoWindowsOver|getPromoWindowOver)\b/;
 
   test("only the two read modules and the assistants' tools name them", () => {
     expect(all.filter((path) => HANDLE_READS.test(read(path))).sort()).toEqual(

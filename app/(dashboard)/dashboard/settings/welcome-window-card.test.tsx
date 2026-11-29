@@ -191,8 +191,6 @@ describe("the card", () => {
     // Only through `loadWelcomeData`, which asks for them only when a window names one.
     expect(source).toContain("loadWelcomeData({");
     expect(source).toContain("useKeepAnchorInView(WELCOME_WINDOW_ANCHOR)");
-    // The single window of before is not read any more.
-    expect(source).not.toContain("getPromoModal");
   });
 
   test("there are no tabs and no page header of its own in the card", () => {

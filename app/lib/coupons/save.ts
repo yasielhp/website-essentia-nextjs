@@ -84,9 +84,10 @@ export type CouponSaveError =
   /** The code cannot change once the coupon has been used (even by a booking since cancelled). */
   | "code_locked"
   /**
-   * The promotional window names this coupon by its code, so the code cannot
-   * change until the window stops naming it (the window would silently stop
-   * showing). The administrator changes the window first.
+   * A welcome window (any row of `promo_windows`, on or off) names this coupon
+   * by its code, so the code cannot change until no window names it (that
+   * window would silently stop showing). The administrator changes the window
+   * first.
    */
   | "code_in_window"
   | "unknown_service"

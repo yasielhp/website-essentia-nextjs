@@ -15,14 +15,11 @@ import { isPromoUrl, PROMO_URL_MAX } from "./url";
  * file's imports and fails if one ever leads to a server-only module.
  *
  * WHAT IS STORED is one row of `promo_windows` per window (its columns are
- * these fields: `windows.ts` maps one onto the other). Until the code that
- * reads that table is everywhere, the single window of before is still one
- * JSON value in `app_settings` under `promo_modal` (`constants.ts`), in the
- * shape before `name` existed: its readers give it the name its copy in the
- * table has (`PROMO_FIRST_WINDOW_NAME`). The coupon is named by its CODE and not by its id: the
- * public route and the checkout both look a coupon up by code, and the page
- * shows it. A coupon's code can still change until its first use, so the code
- * saved here can come to name nothing; the reader of the setting treats an
+ * these fields: `windows.ts` maps one onto the other). The coupon is named by
+ * its CODE and not by its id: the public route and the checkout both look a
+ * coupon up by code, and the page shows it. A coupon's code can still change
+ * until its first use (and not while a window names it: `code_in_window`), so
+ * the code saved here can come to name nothing; the public route treats an
  * unknown code as "no window" (`save.ts` refuses to save one, and the page
  * warns when it finds one that stopped existing).
  *

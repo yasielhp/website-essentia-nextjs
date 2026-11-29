@@ -203,7 +203,7 @@ describe("the file", () => {
     expect(sent).not.toMatch(/^(BEGIN|COMMIT);$/m);
   });
 
-  test("copies under the name the readers of the old key give it", () => {
+  test("copies under the name the code gives the copied window (`PROMO_FIRST_WINDOW_NAME`)", () => {
     expect(PROMO_FIRST_WINDOW_NAME).toBe("Bienvenida · apertura");
     expect(sent).toContain(`'${PROMO_FIRST_WINDOW_NAME}'`);
   });
@@ -663,7 +663,7 @@ describe("the copy of the old key's window", () => {
     expect((row.updated_at as Date).toISOString()).toBe(SAVED_AT);
   });
 
-  test("reads back, through the code that reads the table, as the window the old key's readers read", async () => {
+  test("reads back, through the code that reads the table, as the old key's value under its new name", async () => {
     await applyOver(liveValue());
     const [row] = await copied();
     // `row_to_json` writes the instants as PostgREST does (ISO 8601 with the zone).

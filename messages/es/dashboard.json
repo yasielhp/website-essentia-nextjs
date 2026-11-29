@@ -3018,7 +3018,7 @@
       "invalidField": "Revisa este dato.",
       "codeTaken": "Ya hay un cupón con este código.",
       "codeLocked": "Este cupón ya se ha usado: su código no se puede cambiar.",
-      "codeInWindow": "Este cupón está en la ventana de bienvenida (Ajustes › Ventana de bienvenida). Cambia o quita el cupón de la ventana antes de cambiar su código.",
+      "codeInWindow": "Este cupón está en una ventana de bienvenida (Ajustes › Ventana de bienvenida). Cambia o quita el cupón de esa ventana antes de cambiar su código.",
       "unknownService": "Algún servicio elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",
       "unknownConditionService": "Alguna de las condiciones nombra un servicio que ya no existe. Elige otras condiciones.",
       "unknownTier": "Algún tratamiento elegido ya no existe. Quítalo en el aviso de «Se aplica a» o actualiza la página.",

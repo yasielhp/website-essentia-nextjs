@@ -6,10 +6,8 @@ import {
   type CouponTables,
   type Row,
 } from "@/lib/coupons/fake-coupon-db";
-import { PROMO_SETTING_KEY } from "./constants";
 import type { PromoCouponFacts } from "./public";
 import { loadPromoSnapshot } from "./public-load";
-import { readPromoModalStrict } from "./read";
 import { defaultPromoModal } from "./schema";
 
 /**
@@ -526,83 +524,6 @@ describe("every failure throws, so nothing keeps it", () => {
       fail: (table) => table === "coupon_redemptions",
     });
     await expect(load(db)).resolves.toBeDefined();
-  });
-});
-
-// ── The old key of `app_settings` ───────────────────────────────────────
-//
-// The public route no longer reads it (above: `app_settings` is never asked),
-// but its strict reader stays until the cleanup removes it, and so do its
-// tests.
-
-// The old key's value reads under the name its copy in the table has.
-const windowValue = (over: Record<string, unknown> = {}) => ({
-  ...defaultPromoModal(),
-  name: "Bienvenida · apertura",
-  enabled: true,
-  couponCode: "BIENVENIDA10",
-  delaySeconds: 5,
-  content: content(),
-  ...over,
-});
-
-const settingRow = (
-  value: unknown,
-  updatedAt = "2026-12-01T10:00:00Z",
-): Row => ({
-  key: PROMO_SETTING_KEY,
-  value,
-  updated_at: updatedAt,
-  updated_by: null,
-});
-
-const settingTables = (rows: Row[] = [settingRow(windowValue())]) =>
-  tables({ app_settings: rows });
-
-describe("the strict reader of the setting", () => {
-  test("a row is its window; no row is the default; an unreadable value is the default", async () => {
-    expect(
-      await readPromoModalStrict(fakeCouponDb(settingTables()).db),
-    ).toEqual({
-      ok: true,
-      setting: windowValue(),
-    });
-    expect(
-      await readPromoModalStrict(fakeCouponDb(settingTables([])).db),
-    ).toEqual({ ok: true, setting: defaultPromoModal() });
-    expect(
-      await readPromoModalStrict(
-        fakeCouponDb(settingTables([settingRow("garbage")])).db,
-      ),
-    ).toEqual({ ok: true, setting: defaultPromoModal() });
-  });
-
-  test("a database ERROR and a throw are `ok: false`, which is not the same as off", async () => {
-    expect(
-      await readPromoModalStrict(
-        fakeCouponDb(settingTables(), { fail: (t) => t === "app_settings" }).db,
-      ),
-    ).toEqual({ ok: false });
-    expect(
-      await readPromoModalStrict(
-        fakeCouponDb(settingTables(), { throws: (t) => t === "app_settings" })
-          .db,
-      ),
-    ).toEqual({ ok: false });
-  });
-
-  test("the row's updated_at plays no part: another save time is the same window", async () => {
-    const a = await readPromoModalStrict(
-      fakeCouponDb(
-        settingTables([settingRow(windowValue(), "2026-12-01T10:00:00Z")]),
-      ).db,
-    );
-    const b = await readPromoModalStrict(
-      fakeCouponDb(
-        settingTables([settingRow(windowValue(), "2026-12-09T08:30:00Z")]),
-      ).db,
-    );
-    expect(a).toEqual(b);
   });
 });
 

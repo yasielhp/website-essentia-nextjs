@@ -164,9 +164,12 @@ describe("what the copy promises, which the public side has to keep", () => {
     }
   });
 
-  test("a code the window names cannot change: the coupon form says why, in both languages", () => {
+  test("a code a window names cannot change: the coupon form says why, in both languages, of any window", () => {
     expect(flat.es["coupons.validation.codeInWindow"]).toBe(
-      "Este cupón está en la ventana de bienvenida (Ajustes › Ventana de bienvenida). Cambia o quita el cupón de la ventana antes de cambiar su código.",
+      "Este cupón está en una ventana de bienvenida (Ajustes › Ventana de bienvenida). Cambia o quita el cupón de esa ventana antes de cambiar su código.",
+    );
+    expect(flat.en["coupons.validation.codeInWindow"]).toContain(
+      "in a welcome window",
     );
     expect(flat.en["coupons.validation.codeInWindow"]).toContain(
       "Settings › Welcome window",

@@ -458,8 +458,6 @@ describe("the save is assembled in one place, with the token and the version", (
     expect(form).toContain(
       "submitPromo( submitRequest(submitted, ui, getAccessToken(), { create: createPromoWindow, update: updatePromoWindow, }), )",
     );
-    // The single window of before is not saved from here any more.
-    expect(form).not.toContain("savePromoModal");
   });
 
   test("it does not spell the version or the window out anywhere else; the token is taken once per call (the save's, and the delete's)", () => {
@@ -641,7 +639,6 @@ describe("the page opens from the shared decision, never from the raw answer", (
       "loadPromo(() => getPromoWindow(getAccessToken(), id), id)",
     );
     expect(editor).toContain("setLoaded(next)");
-    expect(editor).not.toContain("getPromoModal");
   });
 
   test("a new window opens at once on the shared blank, with nothing read", () => {

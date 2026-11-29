@@ -3018,7 +3018,7 @@
       "invalidField": "Check this value.",
       "codeTaken": "Another coupon already has this code.",
       "codeLocked": "This coupon has been used: its code cannot be changed.",
-      "codeInWindow": "This coupon is in the welcome window (Settings › Welcome window). Change or remove the coupon of the window before changing its code.",
+      "codeInWindow": "This coupon is in a welcome window (Settings › Welcome window). Change or remove the coupon of that window before changing its code.",
       "unknownService": "A service you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",
       "unknownConditionService": "One of the conditions names a service that no longer exists. Choose other conditions.",
       "unknownTier": "A treatment you chose no longer exists. Remove it in the “Applies to” warning or reload the page.",

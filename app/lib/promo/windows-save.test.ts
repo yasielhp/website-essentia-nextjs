@@ -34,7 +34,8 @@ import {
  * only on the version shown, that a switch writes only the switch, that every
  * read that fails is a failure and never an empty list, and that the site's
  * cache tag is dropped after a write that may have landed and never after a
- * refusal.
+ * refusal, and that none of it touches `app_settings`, where the single window
+ * of before is left for a rollback.
  *
  * The table does not exist on the live database (its migration is not
  * applied), and a test never touches it anyway: everything stands on
@@ -544,16 +545,111 @@ describe("creating a window", () => {
     expect(dropped).toEqual([]);
   });
 
-  test("a coupon that would not work is saved, and the answer says why", async () => {
-    Object.assign(store.tables.coupons![0]!, { active: false });
-    const reply = await actions.createPromoWindow("token", form());
-    expect(reply).toMatchObject({ ok: true, couponWarning: "inactive" });
-    expect(windows()).toHaveLength(1);
+  test("a coupon is looked up in capitals, however it was typed", async () => {
+    const reply = await actions.createPromoWindow(
+      "token",
+      form({ couponCode: "  bienvenida10" }),
+    );
+    expect(reply.ok).toBe(true);
+    const query = store.log.find((q) => q.table === "coupons")!;
+    expect(query.chain.find((s) => s.name === "eq")!.args).toEqual([
+      "code",
+      "BIENVENIDA10",
+    ]);
+  });
+
+  test("a coupon that works carries no warning, and with no limit its uses are not even read", async () => {
+    const { reply } = await save.createPromoWindowCore("token", form(), {
+      now: () => NOW,
+    });
+    expect(reply).toMatchObject({ ok: true, couponWarning: null });
+    expect(store.log.some((q) => q.table === "coupon_redemptions")).toBe(false);
+  });
+
+  test.each([
+    ["switched off", { active: false }, "inactive"],
+    ["not started", { starts_at: "2027-01-01T00:00:00.000Z" }, "not_started"],
+    ["expired", { ends_at: "2026-12-01T00:00:00.000Z" }, "expired"],
+  ] as const)(
+    "a coupon %s is allowed, saved, and the answer says why",
+    async (_name, patch, warning) => {
+      Object.assign(store.tables.coupons![0]!, patch);
+      const { reply, written } = await save.createPromoWindowCore(
+        "token",
+        form(),
+        { now: () => NOW },
+      );
+      expect(reply).toMatchObject({
+        ok: true,
+        updatedAt: NOW_ISO,
+        couponWarning: warning,
+      });
+      expect(written).toBe(true);
+      expect(windows()).toHaveLength(1);
+    },
+  );
+
+  test("a coupon used up is warned about, counting only the uses of bookings that are not cancelled", async () => {
+    Object.assign(store.tables.coupons![0]!, { max_redemptions: 2 });
+    store.tables.bookings!.push(
+      { id: "b1", status: "confirmed" },
+      { id: "b2", status: "pending" },
+      { id: "b3", status: "cancelled" },
+    );
+    store.tables.coupon_redemptions!.push(
+      { id: "r1", coupon_id: COUPON, booking_id: "b1" },
+      { id: "r2", coupon_id: COUPON, booking_id: "b2" },
+      { id: "r3", coupon_id: COUPON, booking_id: "b3" },
+    );
+    const first = await save.createPromoWindowCore(
+      "token",
+      form({ enabled: false }),
+      { now: () => NOW },
+    );
+    expect(first.reply).toMatchObject({ ok: true, couponWarning: "exhausted" });
+
+    // Free one of the two: the coupon works again.
+    store.tables.bookings![1]!.status = "cancelled";
+    const again = await save.createPromoWindowCore(
+      "token",
+      form({ enabled: false }),
+      { now: () => NOW },
+    );
+    expect(again.reply).toMatchObject({ ok: true, couponWarning: null });
+  });
+
+  test("the uses of another coupon are not this one's", async () => {
+    Object.assign(store.tables.coupons![0]!, { max_redemptions: 1 });
+    store.tables.bookings!.push({ id: "b1", status: "confirmed" });
+    store.tables.coupon_redemptions!.push({
+      id: "r1",
+      coupon_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      booking_id: "b1",
+    });
+    const { reply } = await save.createPromoWindowCore("token", form(), {
+      now: () => NOW,
+    });
+    expect(reply).toMatchObject({ ok: true, couponWarning: null });
   });
 
   test("no coupon reads no coupon", async () => {
     await actions.createPromoWindow("token", form({ couponCode: null }));
     expect(store.log.some((q) => q.table === "coupons")).toBe(false);
+  });
+
+  test("a window may be created half written, switched off, with no coupon", async () => {
+    const empty = { eyebrow: "", title: "", body: "", button: "" };
+    const { reply } = await save.createPromoWindowCore(
+      "token",
+      form({
+        enabled: false,
+        couponCode: null,
+        content: { es: empty, en: empty },
+      }),
+      { now: () => NOW },
+    );
+    expect(reply.ok).toBe(true);
+    expect(windows()).toHaveLength(1);
   });
 });
 
@@ -717,6 +813,17 @@ describe("when a write does not answer cleanly", () => {
       await save.createPromoWindowCore("token", form(), { deadlineMs: 40 }),
     ).toEqual({ reply: { ok: false, error: "timeout" }, written: true });
     loud.mockRestore();
+  });
+
+  test("a coupon read that never answers is a timeout that wrote nothing", async () => {
+    const loud = quiet();
+    answer = (table) =>
+      table === "coupons" ? new Promise<Answer>(() => {}) : undefined;
+    expect(
+      await save.createPromoWindowCore("token", form(), { deadlineMs: 40 }),
+    ).toEqual({ reply: { ok: false, error: "timeout" }, written: false });
+    loud.mockRestore();
+    expect(windows()).toEqual([]);
   });
 
   test("the database's text never reaches the answer", async () => {
@@ -1056,5 +1163,50 @@ describe("deleting a window", () => {
       });
     }
     expect(windows()).toHaveLength(1);
+  });
+});
+
+describe("the single window of before", () => {
+  test("no read or write of a window touches `app_settings`: the payments row and the old window's stay as they were", async () => {
+    const before: Row[] = [
+      {
+        key: "payments",
+        value: { fullPaymentDiscountPercent: 0 },
+        updated_at: "2026-11-03T08:21:35.290Z",
+        updated_by: null,
+      },
+      {
+        key: "promo_modal",
+        value: { ...defaultPromoModal(), enabled: true },
+        updated_at: SEEN,
+        updated_by: null,
+      },
+    ];
+    store.tables.app_settings!.push(...structuredClone(before));
+    put(saved(W1, { enabled: false }));
+    await read.readPromoWindowsStrict();
+    await actions.listPromoWindows("token");
+    await actions.getPromoWindow("token", W1);
+    expect(
+      (await actions.createPromoWindow("token", form({ enabled: false }))).ok,
+    ).toBe(true);
+    expect(
+      (
+        await actions.updatePromoWindow("token", {
+          id: W1,
+          expectedUpdatedAt: SEEN,
+          ...form({ enabled: false }),
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (await actions.setPromoWindowEnabled("token", { id: W1, enabled: false }))
+        .ok,
+    ).toBe(true);
+    expect((await actions.deletePromoWindow("token", { id: W1 })).ok).toBe(
+      true,
+    );
+    expect(store.log.filter((q) => q.table === "app_settings")).toEqual([]);
+    expect(store.tables.app_settings).toEqual(before);
   });
 });
