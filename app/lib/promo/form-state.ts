@@ -45,6 +45,8 @@ import { isPromoUrl } from "./url";
  */
 
 export type PromoFormState = {
+  /** The window's name, for the team (never shown to a visitor); as typed. */
+  name: string;
   enabled: boolean;
   /** The coupon's code in capitals; empty is "no coupon". */
   couponCode: string;
@@ -101,6 +103,7 @@ export function keyAddsLineBreak(press: {
 /** The form a stored setting opens as. */
 export function formFromSetting(setting: PromoModal): PromoFormState {
   return {
+    name: setting.name,
     enabled: setting.enabled,
     couponCode: setting.couponCode ?? "",
     delaySeconds: String(setting.delaySeconds),
@@ -208,6 +211,7 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const input: PromoModalInput = {
+    name: state.name.trim(),
     enabled: state.enabled,
     couponCode,
     delaySeconds: delay!,
@@ -286,6 +290,7 @@ function comparable(state: PromoFormState) {
   }
   return {
     ...rest,
+    name: rest.name.trim(),
     couponCode: rest.couponCode.trim().toUpperCase(),
     delaySeconds: rest.delaySeconds.trim(),
     content: trimmed,

@@ -60,12 +60,12 @@ export type { CouponField, CouponInput, CouponUpdateInput } from "./input";
  * nobody knows how it ended), and the door (`app/actions/coupons.ts`) drops the
  * promotional window's tag (`promo-modal`, `app/lib/promo/refresh.ts`) on it.
  *
- * A CODE THE WINDOW NAMES CANNOT CHANGE. The promotional window announces a
- * coupon by its code, so renaming that coupon would turn the window off without
- * a word (it would name nothing). A code change is refused with `code_in_window`
- * while the saved window names the old code (`windowNamesCoupon`, the window
- * switched on or not); the administrator changes the window first. A read of
- * the window that fails never blocks the edit.
+ * A CODE A WINDOW NAMES CANNOT CHANGE. A welcome window announces a coupon by
+ * its code, so renaming that coupon would turn the window off without a word
+ * (it would name nothing). A code change is refused with `code_in_window` while
+ * any saved window names the old code (`windowNamesCoupon`, every row of
+ * `promo_windows`, switched on or not); the administrator changes the window
+ * first. A read of the windows that fails never blocks the edit.
  */
 
 export type CouponSaveError =
@@ -443,9 +443,9 @@ export async function saveCouponCore(
             ),
           );
           if (uses.length > 0) return refused("code_locked", "code");
-          // The window announces a coupon by its code: renaming that coupon
-          // would switch the window off without a word. Asked of the saved
-          // setting, switched on or not; a read that fails never blocks.
+          // A window announces a coupon by its code: renaming that coupon
+          // would switch the window off without a word. Asked of every saved
+          // window, switched on or not; a read that fails never blocks.
           if (await windowNamesCoupon(call, current.code)) {
             return refused("code_in_window", "code");
           }

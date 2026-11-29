@@ -941,6 +941,7 @@ const PAYMENT_SETTINGS = "app/lib/settings/app-settings.ts";
 /** Everything of the window's own that has to be safe to bundle for the browser. */
 const PROMO_PURE = [
   "schema",
+  "windows",
   "window",
   "coupon-warning",
   "coupon-options",
@@ -992,16 +993,27 @@ describe("the promotional window's setting", () => {
       door: makesClient(read(PROMO_DOOR)),
     }).toEqual({ save: false, read: true, door: false });
     expect(/\basAdmin\(\s*accessToken\b/.test(read(PROMO_SAVE))).toBe(true);
-    expect(read(PROMO_SAVE).match(/\basAdmin\(/g)).toHaveLength(1);
-    // The one read that hands data to a screen asks who is calling, and the
-    // public read is the only function of the module that does not.
-    expect(read(PROMO_READ).match(/\basAdmin\(/g)).toHaveLength(1);
-    expect(read(PROMO_READ)).toMatch(
-      /export async function readPromoModalForAdmin\(\s*accessToken: string \| null/,
-    );
+    // The old key's save, and the four writes of the windows (create, edit,
+    // switch, delete): each asks once.
+    expect(read(PROMO_SAVE).match(/\basAdmin\(/g)).toHaveLength(5);
+    // The reads that hand data to a screen ask who is calling (the old key's
+    // page, the windows' list, one window), and the two public reads are the
+    // only functions of the module that do not.
+    expect(read(PROMO_READ).match(/\basAdmin\(/g)).toHaveLength(3);
+    for (const name of [
+      "readPromoModalForAdmin",
+      "listPromoWindowsForAdmin",
+      "getPromoWindowForAdmin",
+    ]) {
+      expect(read(PROMO_READ)).toMatch(
+        new RegExp(
+          `export async function ${name}\\(\\s*accessToken: string \\| null`,
+        ),
+      );
+    }
   });
 
-  test("the door is a module of actions: it opens with 'use server' and exports the two async functions, and only them", () => {
+  test("the door is a module of actions: it opens with 'use server' and exports its async functions, and only them", () => {
     const source = read(PROMO_DOOR);
     expect(source.trimStart().startsWith('"use server"')).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.*)$/gm)].map(
@@ -1012,10 +1024,31 @@ describe("the promotional window's setting", () => {
     }
     expect(
       exported.map((line) => /^async function (\w+)/.exec(line)![1]),
-    ).toEqual(["getPromoModal", "savePromoModal"]);
-    // Both go through their core, with the token first.
+    ).toEqual([
+      "getPromoModal",
+      "savePromoModal",
+      "listPromoWindows",
+      "getPromoWindow",
+      "createPromoWindow",
+      "updatePromoWindow",
+      "setPromoWindowEnabled",
+      "deletePromoWindow",
+    ]);
+    // Each goes through its core, with the token first.
     expect(source).toContain("readPromoModalForAdmin(accessToken)");
     expect(source).toContain("savePromoModalCore(accessToken, input, {");
+    expect(source).toContain("listPromoWindowsForAdmin(accessToken)");
+    expect(source).toContain("getPromoWindowForAdmin(accessToken, id)");
+    for (const core of [
+      "createPromoWindowCore",
+      "updatePromoWindowCore",
+      "setPromoWindowEnabledCore",
+      "deletePromoWindowCore",
+    ]) {
+      expect(source).toMatch(
+        new RegExp(`${core}\\(\\s*accessToken,\\s*input,?\\s*\\)`),
+      );
+    }
     // The browser's door cannot be talked out of the version guard: the Core's
     // unguarded path (a script, a test) is not one a Server Action offers.
     expect(source.match(/requireVersion: true/g)).toHaveLength(1);
@@ -1027,9 +1060,10 @@ describe("the promotional window's setting", () => {
     expect(
       all.filter((path) => calls(path) > 0 && path !== PROMO_REFRESH).sort(),
     ).toEqual(["app/actions/coupons.ts", PROMO_DOOR].sort());
-    // Every coupon write (create, edit, switch) and the window's own save.
+    // Every coupon write (create, edit, switch), the old key's save and the
+    // four writes of the windows (create, edit, switch, delete).
     expect(calls("app/actions/coupons.ts")).toBe(3);
-    expect(calls(PROMO_DOOR)).toBe(1);
+    expect(calls(PROMO_DOOR)).toBe(5);
     // Only after the outcome says a write may have landed.
     for (const path of ["app/actions/coupons.ts", PROMO_DOOR]) {
       expect(
@@ -1042,7 +1076,7 @@ describe("the promotional window's setting", () => {
     ).toEqual([PROMO_REFRESH]);
   });
 
-  test("the coupon's save asks whether the window names a code it is about to change, through the call it was handed, and only it does", () => {
+  test("the coupon's save asks whether a window names a code it is about to change, through the call it was handed, and only it does", () => {
     const NAMES = "app/lib/promo/names-coupon.ts";
     expect(all).toContain(NAMES);
     // One importer: the coupon's save, on the update path.
@@ -1058,12 +1092,14 @@ describe("the promotional window's setting", () => {
     expect(save.indexOf("windowNamesCoupon(call, current.code)")).toBeLessThan(
       save.indexOf("call.wrote = true"),
     );
-    // It is handed the call and never makes a client; it only reads.
+    // It is handed the call and never makes a client; it only reads, and it
+    // reads the windows' table (every row), not the old key.
     const helper = read(NAMES);
     expect(/insforge-admin|getAdminClient/.test(helper)).toBe(false);
-    expect(notARead("app_settings").test(helper)).toBe(false);
+    expect(touches("promo_windows").test(helper)).toBe(true);
+    expect(notARead("promo_windows").test(helper)).toBe(false);
+    expect(touches("app_settings").test(helper)).toBe(false);
     expect(helper).toContain("call.db");
-    expect(helper).toContain("PROMO_SETTING_KEY");
     expect(browser.has(NAMES)).toBe(false);
   });
 
@@ -1113,5 +1149,74 @@ describe("the promotional window's setting", () => {
       expect(notARead("app_settings").test(read(path))).toBe(false);
       expect(BROWSER_CLIENT.test(read(path))).toBe(false);
     }
+  });
+});
+
+// ── The welcome windows' table ──────────────────────────────────────────
+//
+// `promo_windows` holds one row per welcome window
+// (`insforge/migrations/20261129_promo_windows.sql`): the text the site shows
+// every visitor and the coupon it announces. It is internal (row level
+// security with no policy, the browser roles' writes revoked), and the code
+// holds it to one writer and three server readers, the same way the coupons
+// are held above.
+
+const PROMO_NAMES = "app/lib/promo/names-coupon.ts";
+/** The only module that writes `promo_windows`: create, edit, switch, delete. */
+const WINDOW_WRITERS = [PROMO_SAVE];
+/**
+ * The modules that query `promo_windows` at all, all on the server: the
+ * readers (the public snapshot, the dashboard's list and page), the writer
+ * (its overlap check reads the windows that are on) and the coupon's save's
+ * question of whether a window names a code.
+ */
+const WINDOW_READERS = [PROMO_NAMES, PROMO_READ, PROMO_SAVE];
+
+describe("the welcome windows' table", () => {
+  test("`promo_windows` is written by the windows' save and by nothing else", () => {
+    expect(
+      all.filter((path) => notARead("promo_windows").test(read(path))),
+    ).toEqual(WINDOW_WRITERS);
+  });
+
+  test("it is queried by the server modules on its list and by nothing else", () => {
+    expect(
+      all.filter((path) => touches("promo_windows").test(read(path))).sort(),
+    ).toEqual([...WINDOW_READERS].sort());
+    for (const path of WINDOW_READERS) {
+      expect({ path, browser: browser.has(path) }).toEqual({
+        path,
+        browser: false,
+      });
+    }
+  });
+
+  test("its name is never kept in a variable or a property, in any module that touches a database client", () => {
+    expect(
+      all.filter((path) => aliasedInDbModule("promo_windows", read(path))),
+    ).toEqual([]);
+  });
+
+  test("nothing that runs in the browser touches it, reads included", () => {
+    expect(
+      [...browser].filter(
+        (path) =>
+          touches("promo_windows").test(read(path)) ||
+          aliasedInDbModule("promo_windows", read(path)),
+      ),
+    ).toEqual([]);
+  });
+
+  test("the delete is the windows' own, in the save, and only there", () => {
+    expect(
+      all.filter((path) => deletes("promo_windows").test(read(path))),
+    ).toEqual([PROMO_SAVE]);
+    expect(read(PROMO_SAVE).match(/\.delete\s*\(/g)).toHaveLength(1);
+  });
+
+  test("the pure module of rows is safe to bundle and holds no query", () => {
+    const rows = "app/lib/promo/windows.ts";
+    expect(PROMO_PURE).toContain(rows);
+    expect(usesDatabase(read(rows))).toBe(false);
   });
 });

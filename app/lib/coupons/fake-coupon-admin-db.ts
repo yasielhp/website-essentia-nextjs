@@ -17,8 +17,8 @@
  *            with the booking's columns asked for),
  *            eq, neq, in, is, order (with `ascending`), range, limit,
  *            maybeSingle, single
- *   writes   insert and update (each with `.select()` to read the row back),
- *            delete, and upsert (`onConflict` a column of the table; the row
+ *   writes   insert, update and delete (each with `.select()` to read the
+ *            rows back), and upsert (`onConflict` a column of the table; the row
  *            that has it is replaced, else one is added); `coupons.code`,
  *            `coupon_redemptions.booking_id` and `app_settings.key` are UNIQUE
  *            and a second insert answers Postgres' own `23505`
@@ -75,6 +75,9 @@ const UNIQUE: Record<string, { column: string; constraint: string }> = {
   },
   // The settings are keyed by their name: no id of their own.
   app_settings: { column: "key", constraint: "app_settings_pkey" },
+  // `promo_windows` has no unique column but its id; its exclusion
+  // constraint (two windows that are on never overlap) is NOT simulated: a
+  // test that needs the database's refusal answers it through `answer`.
 };
 
 /** Tables whose rows have no `id` or `created_at` to make up on an insert. */
@@ -256,7 +259,9 @@ export function fakeAdminDb(
     const limit = chain.find((step) => step.name === "limit")?.args[0];
     if (typeof limit === "number") touched = touched.slice(0, limit);
 
-    if (kind === "delete" || !chain.some((step) => step.name === "select")) {
+    // A write with no `.select()` answers no rows, as PostgREST does; with
+    // one (a delete included) it answers the rows it touched.
+    if (!chain.some((step) => step.name === "select")) {
       return { data: null, error: null };
     }
 

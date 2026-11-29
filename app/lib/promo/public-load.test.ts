@@ -37,8 +37,10 @@ const text = (over: Record<string, string> = {}) => ({
   ...over,
 });
 
+// The old key's value reads under the name its copy in the table has.
 const windowValue = (over: Record<string, unknown> = {}) => ({
   ...defaultPromoModal(),
+  name: "Bienvenida · apertura",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 5,

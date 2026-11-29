@@ -168,8 +168,10 @@ const tables = (): Tables => ({
   coupons: [],
   coupon_redemptions: [],
   bookings: [],
-  // The settings row of the promotional window (a coupon's code cannot change
-  // while it names it); none, until a test saves one.
+  // The welcome windows (a coupon's code cannot change while one names it);
+  // none, until a test saves one. And the old key of the single window,
+  // which nothing here reads any more.
+  promo_windows: [],
   app_settings: [],
 });
 
@@ -910,15 +912,22 @@ describe("updateCoupon", () => {
     expect(reply).toMatchObject({ ok: true, code: "SPRING26" });
   });
 
-  describe("a coupon the promotional window names keeps its code", () => {
-    // The window announces a coupon by its CODE: renaming that coupon would
-    // turn the window off without a word.
+  describe("a coupon a welcome window names keeps its code", () => {
+    // A window announces a coupon by its CODE: renaming that coupon would
+    // turn the window off without a word. Every window counts.
+    let serial = 0;
     const windowNames = (couponCode: string | null, over: Row = {}) =>
-      store.tables.app_settings!.push({
-        key: "promo_modal",
-        value: { ...defaultPromoModal(), couponCode, ...over },
+      store.tables.promo_windows!.push({
+        id: `eeeeeeee-eeee-4eee-8eee-${String(++serial).padStart(12, "0")}`,
+        name: `Ventana ${serial}`,
+        enabled: false,
+        coupon_code: couponCode,
+        delay_seconds: 5,
+        starts_at: null,
+        ends_at: null,
+        content: defaultPromoModal().content,
         updated_at: "2026-12-01T09:00:00.000Z",
-        updated_by: null,
+        ...over,
       });
     const rename = () =>
       updateCoupon("token", COUPON, edit({ code: "SPRING26" }));
@@ -928,17 +937,21 @@ describe("updateCoupon", () => {
       field: "code" as const,
     };
 
-    test("the window names it: the code does not change, nothing is written, and the answer names the field", async () => {
+    test("a window names it: the code does not change, nothing is written, and the answer names the field", async () => {
       stored().push(existing());
       windowNames("WELCOME10", { enabled: true });
       expect(await rename()).toEqual(refusedInWindow);
       expect(on("coupons", "update")).toHaveLength(0);
       expect(stored()[0]!.code).toBe("WELCOME10");
-      // The coupon is asked about by its CURRENT code, from the window's row.
-      const read = on("app_settings")[0]!;
-      expect(read.chain.find((s) => s.name === "eq")!.args).toEqual([
-        "key",
-        "promo_modal",
+      // The windows are asked about the CURRENT code, in one read of one row.
+      const reads = on("promo_windows");
+      expect(reads).toHaveLength(1);
+      expect(reads[0]!.chain.find((s) => s.name === "eq")!.args).toEqual([
+        "coupon_code",
+        "WELCOME10",
+      ]);
+      expect(reads[0]!.chain.find((s) => s.name === "limit")!.args).toEqual([
+        1,
       ]);
     });
 
@@ -949,52 +962,57 @@ describe("updateCoupon", () => {
       expect(stored()[0]!.code).toBe("WELCOME10");
     });
 
-    test("it is the OLD code that matters: once the window names another coupon (or none), the rename goes through", async () => {
+    test("ANY window counts, not only the first: one of several naming it is enough", async () => {
+      stored().push(existing());
+      windowNames("OTHERCODE", { enabled: true });
+      windowNames(null);
+      windowNames("WELCOME10", { ends_at: "2026-01-31T22:59:59.999Z" });
+      expect(await rename()).toEqual(refusedInWindow);
+    });
+
+    test("it is the OLD code that matters: once no window names it (another coupon, or none), the rename goes through", async () => {
       stored().push(existing());
       windowNames("OTHERCODE");
-      expect(await rename()).toMatchObject({ ok: true, code: "SPRING26" });
-      expect(stored()[0]!.code).toBe("SPRING26");
-
-      stored()[0]!.code = "WELCOME10";
-      store.tables.app_settings!.length = 0;
       windowNames(null, { enabled: true });
       expect(await rename()).toMatchObject({ ok: true, code: "SPRING26" });
+      expect(stored()[0]!.code).toBe("SPRING26");
     });
 
-    test("no saved window at all is a window that names nothing", async () => {
+    test("no window at all names nothing", async () => {
       stored().push(existing());
       expect(await rename()).toMatchObject({ ok: true, code: "SPRING26" });
     });
 
-    test("the payments row beside it is not the window", async () => {
+    test("the old key of the setting is not read any more: a value there naming it does not lock it", async () => {
       stored().push(existing());
       store.tables.app_settings!.push({
-        key: "payments",
-        value: { couponCode: "WELCOME10" },
-        updated_at: "2026-11-03T08:21:35.290Z",
+        key: "promo_modal",
+        value: { ...defaultPromoModal(), couponCode: "WELCOME10" },
+        updated_at: "2026-12-01T09:00:00.000Z",
         updated_by: null,
       });
       expect(await rename()).toMatchObject({ ok: true });
+      expect(on("app_settings")).toHaveLength(0);
     });
 
-    test("every other edit of that coupon is free, and the window is not even read", async () => {
+    test("every other edit of that coupon is free, and the windows are not even read", async () => {
       stored().push(existing());
       windowNames("WELCOME10", { enabled: true });
       const reply = await updateCoupon("token", COUPON, edit());
       expect(reply).toMatchObject({ ok: true, code: "WELCOME10" });
       expect(stored()[0]!.discount_value).toBe(15);
-      expect(on("app_settings")).toHaveLength(0);
+      expect(on("promo_windows")).toHaveLength(0);
     });
 
-    test("a creation never asks: a code nobody has used cannot be in the window by being new", async () => {
+    test("a creation never asks: a code nobody has used cannot be in a window by being new", async () => {
       windowNames("SPRING26");
       expect(
         await createCoupon("token", form({ code: "spring26" })),
       ).toMatchObject({ ok: true, code: "SPRING26" });
-      expect(on("app_settings")).toHaveLength(0);
+      expect(on("promo_windows")).toHaveLength(0);
     });
 
-    test("a coupon that has been used says code_locked first, and the window is not asked", async () => {
+    test("a coupon that has been used says code_locked first, and the windows are not asked", async () => {
       stored().push(existing());
       windowNames("WELCOME10");
       store.tables.coupon_redemptions!.push({
@@ -1008,27 +1026,7 @@ describe("updateCoupon", () => {
         error: "code_locked",
         field: "code",
       });
-      expect(on("app_settings")).toHaveLength(0);
-    });
-
-    test("a window that is not a window (a hand-edited row, an older shape) reads as off, as it does on the site: the rename goes through", async () => {
-      for (const value of [
-        "nonsense",
-        { couponCode: "WELCOME10" },
-        { ...defaultPromoModal(), couponCode: "WELCOME10", extra: 1 },
-        null,
-      ]) {
-        stored().length = 0;
-        stored().push(existing());
-        store.tables.app_settings!.length = 0;
-        store.tables.app_settings!.push({
-          key: "promo_modal",
-          value,
-          updated_at: "2026-12-01T09:00:00.000Z",
-          updated_by: null,
-        });
-        expect(await rename()).toMatchObject({ ok: true, code: "SPRING26" });
-      }
+      expect(on("promo_windows")).toHaveLength(0);
     });
 
     test("a read the database answered with an error never blocks the edit, and is logged", async () => {
@@ -1036,7 +1034,7 @@ describe("updateCoupon", () => {
       windowNames("WELCOME10");
       const loud = quiet();
       answer = (table) =>
-        table === "app_settings"
+        table === "promo_windows"
           ? { data: null, error: { message: "boom" } }
           : undefined;
       const reply = await rename();
@@ -1051,7 +1049,7 @@ describe("updateCoupon", () => {
       windowNames("WELCOME10");
       const loud = quiet();
       answer = (table) => {
-        if (table === "app_settings") throw new Error("password=hunter2");
+        if (table === "promo_windows") throw new Error("password=hunter2");
         return undefined;
       };
       const reply = await rename();
@@ -1065,7 +1063,7 @@ describe("updateCoupon", () => {
       windowNames("WELCOME10");
       const loud = quiet();
       answer = (table) =>
-        table === "app_settings" ? new Promise<Answer>(() => {}) : undefined;
+        table === "promo_windows" ? new Promise<Answer>(() => {}) : undefined;
       const result = await saveCouponCore(
         "token",
         { mode: "update", id: COUPON },

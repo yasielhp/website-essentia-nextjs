@@ -14,8 +14,12 @@ import { isPromoUrl, PROMO_URL_MAX } from "./url";
  * (the promotional window's block of `coupons-writes.test.ts`) follows this
  * file's imports and fails if one ever leads to a server-only module.
  *
- * WHAT IS STORED is one JSON value in `app_settings` under `promo_modal`
- * (`constants.ts`). The coupon is named by its CODE and not by its id: the
+ * WHAT IS STORED is one row of `promo_windows` per window (its columns are
+ * these fields: `windows.ts` maps one onto the other). Until the code that
+ * reads that table is everywhere, the single window of before is still one
+ * JSON value in `app_settings` under `promo_modal` (`constants.ts`), in the
+ * shape before `name` existed: its readers give it the name its copy in the
+ * table has (`PROMO_FIRST_WINDOW_NAME`). The coupon is named by its CODE and not by its id: the
  * public route and the checkout both look a coupon up by code, and the page
  * shows it. A coupon's code can still change until its first use, so the code
  * saved here can come to name nothing; the reader of the setting treats an
@@ -55,6 +59,8 @@ export type PromoLocale = (typeof PROMO_LOCALES)[number];
  * longest wait.
  */
 export const PROMO_LIMITS = {
+  /** The window's own name, for the team (the table's `name` CHECK: 1 to 80). */
+  name: 80,
   eyebrow: 60,
   title: 80,
   body: 400,
@@ -129,6 +135,23 @@ const buttonUrl = z
   .refine(isPromoUrl, "urlInvalid")
   .default("");
 
+/**
+ * What reads as a character on a screen: a letter, a number, punctuation, a
+ * symbol or an emoji. Spaces, the format characters and the like are not.
+ */
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}\p{Extended_Pictographic}]/u;
+
+/**
+ * Characters that are letters or symbols to Unicode and draw NOTHING: the
+ * braille blank U+2800 (a symbol, so `\p{S}` would accept it) and the Hangul
+ * fillers (letters). A title made of them looks empty.
+ */
+const BLANK_LOOKALIKES = /[\u{2800}\u{115F}\u{1160}\u{3164}\u{FFA0}]/gu;
+
+/** Whether a text has at least one character a visitor can see. */
+const hasVisibleCharacter = (text: string): boolean =>
+  VISIBLE.test(text.trim().replace(BLANK_LOOKALIKES, ""));
+
 /** One language of the window. Any of them may be empty while it is being written. */
 export const promoTextSchema = z.strictObject({
   /** The small line above the title; optional. */
@@ -152,6 +175,18 @@ export const PROMO_TEXT_KEYS = [
 
 export const promoModalSchema = z
   .strictObject({
+    /**
+     * The window's name, for the team only (the list in Settings, the
+     * assistants' tools): a visitor never sees it. Plain text like the rest,
+     * and never blank: a name of spaces, or of characters that draw nothing,
+     * would leave a row of the list with no way to tell it apart
+     * (`nameRequired`). The table's CHECK is the floor (1 to 80 once
+     * trimmed); this is stricter.
+     */
+    name: plainText(PROMO_LIMITS.name).refine(
+      hasVisibleCharacter,
+      "nameRequired",
+    ),
     enabled: z.boolean(),
     /** The coupon the window announces, in capitals; null announces without one. */
     couponCode: z
@@ -192,6 +227,7 @@ export type PromoModal = z.output<typeof promoModalSchema>;
 
 /** A field of the form, for the screen to mark when a save names one. */
 export type PromoField =
+  | "name"
   | "enabled"
   | "couponCode"
   | "delaySeconds"
@@ -200,6 +236,7 @@ export type PromoField =
   | `content.${PromoLocale}.${PromoTextKey}`;
 
 const TOP_FIELDS: ReadonlySet<string> = new Set([
+  "name",
   "enabled",
   "couponCode",
   "delaySeconds",
@@ -234,11 +271,12 @@ export function fieldOf(error: z.ZodError): PromoField | undefined {
 }
 
 /**
- * The window as a never-saved setting reads: switched off, no coupon, no
+ * The window a new one opens as: no name yet, switched off, no coupon, no
  * dates, empty texts in both languages. A FUNCTION, so a caller that keeps or
- * edits what it got can never change what the next reader gets. It must pass
- * `promoModalSchema` (a test pins it): a draft saved as it stands has to read
- * back the same.
+ * edits what it got can never change what the next reader gets. With a name
+ * filled in it passes `promoModalSchema` (a test pins it): a draft saved as it
+ * stands, named, has to read back the same. Without one it does not: a window
+ * is saved with a name.
  */
 export function defaultPromoModal(): PromoModal {
   const empty = (): PromoText => ({
@@ -249,6 +287,7 @@ export function defaultPromoModal(): PromoModal {
     url: "",
   });
   return {
+    name: "",
     enabled: false,
     couponCode: null,
     delaySeconds: 5,
@@ -266,23 +305,6 @@ export function parsePromoModal(value: unknown): PromoModal | null {
   const parsed = promoModalSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
-
-/**
- * What reads as a character on a screen: a letter, a number, punctuation, a
- * symbol or an emoji. Spaces, the format characters and the like are not.
- */
-const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}\p{Extended_Pictographic}]/u;
-
-/**
- * Characters that are letters or symbols to Unicode and draw NOTHING: the
- * braille blank U+2800 (a symbol, so `\p{S}` would accept it) and the Hangul
- * fillers (letters). A title made of them looks empty.
- */
-const BLANK_LOOKALIKES = /[\u{2800}\u{115F}\u{1160}\u{3164}\u{FFA0}]/gu;
-
-/** Whether a text has at least one character a visitor can see. */
-const hasVisibleCharacter = (text: string): boolean =>
-  VISIBLE.test(text.trim().replace(BLANK_LOOKALIKES, ""));
 
 /**
  * Whether a language can be SHOWN: it has a title and a button, each with at

@@ -136,7 +136,10 @@ const text = (over: Record<string, string> = {}) => ({
   url: "",
   ...over,
 });
+// The old key keeps no name (the value is in the shape before names), and
+// reads back under the name its copy in the table has: the same one.
 const form = (over: Partial<PromoModalInput> = {}): PromoModalInput => ({
+  name: "Bienvenida · apertura",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 5,
@@ -816,7 +819,7 @@ describe("what the page reads", () => {
   test("no row: the default, no version, and a first save is the one that expects none", async () => {
     expect(await getPromoModal("token")).toEqual({
       ok: true,
-      setting: defaultPromoModal(),
+      setting: { ...defaultPromoModal(), name: "Bienvenida · apertura" },
       updatedAt: null,
       unreadable: false,
     });
@@ -837,7 +840,7 @@ describe("what the page reads", () => {
     put({ nonsense: true });
     expect(await getPromoModal("token")).toEqual({
       ok: true,
-      setting: defaultPromoModal(),
+      setting: { ...defaultPromoModal(), name: "Bienvenida · apertura" },
       updatedAt: "2026-12-01T09:00:00.000Z",
       unreadable: true,
     });

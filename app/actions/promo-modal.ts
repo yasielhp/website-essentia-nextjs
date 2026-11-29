@@ -1,12 +1,30 @@
 "use server";
 
 import { dropPromoModalCache } from "@/lib/promo/refresh";
-import { readPromoModalForAdmin, type PromoAdminReply } from "@/lib/promo/read";
-import { savePromoModalCore, type PromoSaveReply } from "@/lib/promo/save";
+import {
+  getPromoWindowForAdmin,
+  listPromoWindowsForAdmin,
+  readPromoModalForAdmin,
+  type PromoAdminReply,
+  type PromoWindowListReply,
+  type PromoWindowReply,
+} from "@/lib/promo/read";
+import {
+  createPromoWindowCore,
+  deletePromoWindowCore,
+  savePromoModalCore,
+  setPromoWindowEnabledCore,
+  updatePromoWindowCore,
+  type PromoSaveReply,
+  type PromoWindowDeleteReply,
+  type PromoWindowSaveReply,
+} from "@/lib/promo/save";
 
 /**
- * The administrator's side of the promotional window (the modal shown to
- * visitors): read what the page edits, and save it.
+ * The administrator's side of the welcome windows (the modal shown to
+ * visitors): the windows of `promo_windows` (list, read one, create, edit,
+ * switch, delete) and, until every screen has moved to them, the single window
+ * of before (`getPromoModal`, `savePromoModal`).
  *
  * Administrators only, and the rules are in `app/lib/promo/` (who may ask,
  * which fields, plain text only, the coupon must exist, an answer within eight
@@ -48,6 +66,69 @@ export async function savePromoModal(
   const { reply, written } = await savePromoModalCore(accessToken, input, {
     requireVersion: true,
   });
+  if (written) dropPromoModalCache();
+  return reply;
+}
+
+// ── The windows of `promo_windows` ──────────────────────────────────────
+
+/** Every window, newest first; one the schema cannot read is listed with `window: null`. */
+export async function listPromoWindows(
+  accessToken: string | null,
+): Promise<PromoWindowListReply> {
+  return listPromoWindowsForAdmin(accessToken);
+}
+
+/** One window, with the version a save of it must name; an unknown id is `not_found`. */
+export async function getPromoWindow(
+  accessToken: string | null,
+  id: unknown,
+): Promise<PromoWindowReply> {
+  return getPromoWindowForAdmin(accessToken, id);
+}
+
+/** Creates a window from the whole form; the answer carries its new id and version. */
+export async function createPromoWindow(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromoWindowSaveReply> {
+  const { reply, written } = await createPromoWindowCore(accessToken, input);
+  if (written) dropPromoModalCache();
+  return reply;
+}
+
+/**
+ * Edits a window with the whole form, `{ id, expectedUpdatedAt, ...form }`:
+ * the write lands only on the version the page was shown, else `stale`.
+ */
+export async function updatePromoWindow(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromoWindowSaveReply> {
+  const { reply, written } = await updatePromoWindowCore(accessToken, input);
+  if (written) dropPromoModalCache();
+  return reply;
+}
+
+/** Switches a window on or off, `{ id, enabled }`; switching on is refused when it would overlap another. */
+export async function setPromoWindowEnabled(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromoWindowSaveReply> {
+  const { reply, written } = await setPromoWindowEnabledCore(
+    accessToken,
+    input,
+  );
+  if (written) dropPromoModalCache();
+  return reply;
+}
+
+/** Deletes a window, `{ id }`. */
+export async function deletePromoWindow(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromoWindowDeleteReply> {
+  const { reply, written } = await deletePromoWindowCore(accessToken, input);
   if (written) dropPromoModalCache();
   return reply;
 }

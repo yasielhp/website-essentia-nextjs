@@ -27,6 +27,7 @@ import { isPromoUrl } from "./url";
  */
 
 const written = (): PromoModal => ({
+  name: "Bienvenida",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 8,
@@ -58,6 +59,7 @@ const form = (over: Partial<PromoFormState> = {}): PromoFormState => ({
 describe("a stored setting opens as a form", () => {
   test("every field is the setting's, the wait as typed", () => {
     expect(formFromSetting(written())).toEqual({
+      name: "Bienvenida",
       enabled: true,
       couponCode: "BIENVENIDA10",
       delaySeconds: "8",
@@ -108,6 +110,7 @@ describe("what the form sends", () => {
     expect(built.ok).toBe(true);
     if (!built.ok) return;
     expect(built.input).toEqual({
+      name: "Bienvenida",
       enabled: true,
       couponCode: "BIENVENIDA10",
       delaySeconds: 8,
@@ -259,6 +262,7 @@ describe("a text that is not text is refused on its field, and nothing is cleane
       expect({ n, form: built.ok }).toEqual({
         n,
         form: promoModalSchema.safeParse({
+          name: "Bienvenida",
           enabled: true,
           couponCode: null,
           delaySeconds: 5,
@@ -311,9 +315,19 @@ describe("a text that is not text is refused on its field, and nothing is cleane
   });
 
   test("a half written window is fine: the form does not insist on texts", () => {
-    const blank = formFromSetting(defaultPromoModal());
+    const blank = formFromSetting({ ...defaultPromoModal(), name: "Enero" });
     const built = inputFromForm(blank);
     expect(built.ok).toBe(true);
+  });
+
+  test("but it does on a name: a window without one is refused on its field", () => {
+    for (const name of ["", "   "]) {
+      const built = inputFromForm({
+        ...formFromSetting(defaultPromoModal()),
+        name,
+      });
+      expect(built).toEqual({ ok: false, errors: { name: "invalidField" } });
+    }
   });
 });
 

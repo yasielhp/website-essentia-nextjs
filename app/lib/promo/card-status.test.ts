@@ -27,6 +27,7 @@ const text = (title: string, button: string) => ({
 });
 const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   ...defaultPromoModal(),
+  name: "Bienvenida",
   enabled: true,
   couponCode: "BIENVENIDA10",
   content: { es: text("Hola", "Reservar"), en: text("Hello", "Book") },

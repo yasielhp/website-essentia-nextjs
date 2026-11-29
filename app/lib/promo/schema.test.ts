@@ -16,8 +16,8 @@ import {
 /**
  * What the promotional window may hold: plain text only (refused, never
  * stripped), a cap on each text, a coupon code in capitals, a bounded wait,
- * dates that say what they mean, no key the form does not have. And that the
- * setting of a page nobody has saved is a value this very schema accepts.
+ * dates that say what they mean, no key the form does not have, a name. And
+ * that a new window, once named, is a value this very schema accepts.
  */
 
 const text = (over: Partial<PromoModalInput["content"]["es"]> = {}) => ({
@@ -29,6 +29,7 @@ const text = (over: Partial<PromoModalInput["content"]["es"]> = {}) => ({
 });
 
 const input = (over: Partial<PromoModalInput> = {}): PromoModalInput => ({
+  name: "Bienvenida · apertura",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 5,
@@ -346,6 +347,7 @@ describe("the address the button leads to", () => {
 
   test("a window saved before the field existed, with no address anywhere, still reads: the address is none", () => {
     const old = {
+      name: "Bienvenida · apertura",
       enabled: true,
       couponCode: null,
       delaySeconds: 5,
@@ -460,6 +462,7 @@ describe("the caps", () => {
 
   test("the caps are the ones the brief set", () => {
     expect(PROMO_LIMITS).toEqual({
+      name: 80,
       eyebrow: 60,
       title: 80,
       body: 400,
@@ -605,9 +608,58 @@ describe("strict: no key the form does not have", () => {
   });
 });
 
-describe("the setting of a window nobody has saved", () => {
-  test("is switched off, with no coupon, no dates and empty texts in both languages", () => {
+describe("the window's name", () => {
+  test("is kept trimmed, and a name of 80 characters (emoji counted as one) is fine", () => {
+    const parsed = promoModalSchema.safeParse(input({ name: "  Enero  " }));
+    expect(parsed.success && parsed.data.name).toBe("Enero");
+    expect(
+      promoModalSchema.safeParse(input({ name: "a".repeat(PROMO_LIMITS.name) }))
+        .success,
+    ).toBe(true);
+    expect(
+      promoModalSchema.safeParse(
+        input({ name: "🌴".repeat(PROMO_LIMITS.name) }),
+      ).success,
+    ).toBe(true);
+  });
+
+  test("past 80 it is too long, on its field", () => {
+    const parsed = promoModalSchema.safeParse(
+      input({ name: "a".repeat(PROMO_LIMITS.name + 1) }),
+    );
+    expect(!parsed.success && fieldOf(parsed.error)).toBe("name");
+    expect(
+      !parsed.success && parsed.error.issues.map((issue) => issue.message),
+    ).toEqual(["tooLong"]);
+  });
+
+  test("blank, spaces only or characters that draw nothing is `nameRequired`, on its field", () => {
+    for (const blank of ["", "   ", "\u2800", "\u3164 "]) {
+      const parsed = promoModalSchema.safeParse(input({ name: blank }));
+      expect(!parsed.success && fieldOf(parsed.error)).toBe("name");
+      expect(
+        !parsed.success && parsed.error.issues.map((issue) => issue.message),
+      ).toEqual(["nameRequired"]);
+    }
+  });
+
+  test("plain text like every other text: markup and a line break are refused", () => {
+    for (const bad of ["Enero <b>", "uno\ndos", "a\u200Bb"]) {
+      expect(refusedAt(input({ name: bad }))).toBe("name");
+    }
+  });
+
+  test("it is required: a window without the key is refused on it", () => {
+    const { name, ...rest } = input();
+    void name;
+    expect(refusedAt(rest)).toBe("name");
+  });
+});
+
+describe("a new window", () => {
+  test("is switched off, unnamed, with no coupon, no dates and empty texts in both languages", () => {
     const d = defaultPromoModal();
+    expect(d.name).toBe("");
     expect(d.enabled).toBe(false);
     expect(d.couponCode).toBeNull();
     expect(d.startsAt).toBeNull();
@@ -623,11 +675,15 @@ describe("the setting of a window nobody has saved", () => {
     }
   });
 
-  test("passes the very schema the setting is parsed with, so a draft saved as it stands reads back", () => {
-    const d = defaultPromoModal();
+  test("with a name filled in, passes the very schema a window is parsed with, so a draft saved as it stands reads back", () => {
+    const d = { ...defaultPromoModal(), name: "Enero" };
     const parsed = promoModalSchema.safeParse(d);
     expect(parsed.success).toBe(true);
     expect(parsed.success && parsed.data).toEqual(d);
+  });
+
+  test("without one it does not: a window is saved with a name", () => {
+    expect(refusedAt(defaultPromoModal())).toBe("name");
   });
 
   test("is a new object every time: what one caller edits is not what the next gets", () => {
@@ -643,7 +699,9 @@ describe("the setting of a window nobody has saved", () => {
 
 describe("what a stored value is", () => {
   test("a window reads back; anything else is null, never a throw", () => {
-    expect(parsePromoModal(defaultPromoModal())).toEqual(defaultPromoModal());
+    const named = { ...defaultPromoModal(), name: "Enero" };
+    expect(parsePromoModal(named)).toEqual(named);
+    expect(parsePromoModal(defaultPromoModal())).toBeNull();
     for (const bad of [
       undefined,
       null,

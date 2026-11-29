@@ -880,7 +880,9 @@ describe("list_coupon_uses", () => {
 });
 
 describe("get_welcome_window", () => {
+  // The old key's value reads under the name its copy in the table has.
   const window = (over: Record<string, unknown> = {}) => ({
+    name: "Bienvenida · apertura",
     enabled: true,
     couponCode: "WELCOME10",
     delaySeconds: 7,

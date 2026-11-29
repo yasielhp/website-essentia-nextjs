@@ -19,6 +19,7 @@ import type { PromoSaveReply } from "./save";
 const state = (over: Partial<PromoFormState> = {}): PromoFormState => ({
   ...formFromSetting({
     ...defaultPromoModal(),
+    name: "Bienvenida",
     enabled: true,
     couponCode: "BIENVENIDA10",
     content: {

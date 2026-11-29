@@ -37,6 +37,7 @@ const { ConfirmDialog } = await import("../../messages/email/confirm-dialog");
 
 const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   ...defaultPromoModal(),
+  name: "Bienvenida · apertura",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 7,

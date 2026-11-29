@@ -21,6 +21,7 @@ const NOW = new Date("2026-12-10T12:00:00.000Z");
 
 const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   ...defaultPromoModal(),
+  name: "Bienvenida",
   enabled: true,
   couponCode: "BIENVENIDA10",
   content: {

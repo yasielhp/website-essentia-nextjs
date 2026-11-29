@@ -11,6 +11,7 @@ import { defaultPromoModal, type PromoModal } from "./schema";
 
 const saved = (): PromoModal => ({
   ...defaultPromoModal(),
+  name: "Bienvenida",
   enabled: true,
   couponCode: "BIENVENIDA10",
   content: {
@@ -37,21 +38,34 @@ describe("an answer that worked", () => {
     });
   });
 
+  // The server's blank default always comes named (`firstWindowDefault`):
+  // a window without a name is not one the schema accepts.
+  const blank = () => ({
+    ...defaultPromoModal(),
+    name: "Bienvenida · apertura",
+  });
+
   test("no row yet is a page with no version (null), a first save", () => {
-    expect(
-      loadFrom(ok({ setting: defaultPromoModal(), updatedAt: null })),
-    ).toEqual({
+    expect(loadFrom(ok({ setting: blank(), updatedAt: null }))).toEqual({
       kind: "ready",
-      setting: defaultPromoModal(),
+      setting: blank(),
       updatedAt: null,
       unreadable: false,
     });
   });
 
   test("a row that was not a window comes as the blank default WITH its version and the flag, so the page can say so", () => {
-    expect(
-      loadFrom(ok({ setting: defaultPromoModal(), unreadable: true })),
-    ).toMatchObject({ kind: "ready", unreadable: true, updatedAt: V });
+    expect(loadFrom(ok({ setting: blank(), unreadable: true }))).toMatchObject({
+      kind: "ready",
+      unreadable: true,
+      updatedAt: V,
+    });
+  });
+
+  test("an unnamed window is not an answer the server sends: a failure", () => {
+    expect(loadFrom(ok({ setting: defaultPromoModal() }))).toEqual({
+      kind: "failed",
+    });
   });
 });
 
