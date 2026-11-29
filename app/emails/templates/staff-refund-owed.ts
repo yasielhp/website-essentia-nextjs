@@ -18,7 +18,13 @@ export type RefundOwedSource =
    * Not a cancellation: the payment arrived for an hour another booking of the
    * professional already held, so the booking could not be confirmed.
    */
-  | "slot_taken";
+  | "slot_taken"
+  /**
+   * Not a cancellation: the first payment was for MORE than the booking costs
+   * (a bank page opened at an older price). It stays paid; only the excess is
+   * owed.
+   */
+  | "overpaid";
 
 const esc = (value: string) =>
   value
@@ -51,6 +57,15 @@ const COPY = {
       assistant: "por el equipo, desde un asistente",
       duplicate: "no se ha cancelado: es un segundo pago de la misma reserva",
       slot_taken: "no se ha cancelado: la hora ya la tiene otra reserva",
+      overpaid: "no se ha cancelado: sigue pagada y confirmada",
+    },
+    overpaid: {
+      kicker: "Reembolso pendiente: pagó de más",
+      title: (amount: string, client: string) =>
+        `Hay que devolver ${amount} a ${client}: pagó de más`,
+      body: "Se cobró más de lo que cuesta la reserva ahora: el precio de la reserva es ahora menor que lo cobrado, por ejemplo porque se aplicó un cupón o un descuento, o porque se cambió el precio. La reserva SIGUE pagada y confirmada: la sesión es suya y no hay que cancelarla. Devuelve solo lo que sobra (el importe de abajo) desde el portal de Redsys, con este número de pedido (devolución parcial), y márcalo como reembolsado en la reserva.",
+      paid: "Cobrado",
+      price: "Precio de la reserva",
     },
     slotTaken: {
       kicker: "Pago recibido para una hora ya ocupada",
@@ -98,6 +113,15 @@ const COPY = {
       assistant: "by the team, from an assistant",
       duplicate: "not cancelled: a second payment for the same booking",
       slot_taken: "not cancelled: another booking holds the hour",
+      overpaid: "not cancelled: it stays paid and confirmed",
+    },
+    overpaid: {
+      kicker: "Refund pending: paid too much",
+      title: (amount: string, client: string) =>
+        `${amount} must be returned to ${client} (paid too much)`,
+      body: "More was charged than the booking costs now: the booking's price is now lower than what was charged, for example because a coupon or a discount was applied, or because the price was changed. The booking STAYS paid and confirmed: the session is hers and does not need cancelling. Return only the excess (the amount below) from the Redsys portal, with this order number (a partial refund), and mark it as refunded on the booking.",
+      paid: "Charged",
+      price: "Booking price",
     },
     slotTaken: {
       kicker: "Payment received for a taken hour",
@@ -137,6 +161,7 @@ export function staffRefundOwedEmail({
   late,
   unverified = false,
   duplicateOf,
+  overpaid,
   bookingUrl,
 }: {
   locale?: "es" | "en";
@@ -161,36 +186,54 @@ export function staffRefundOwedEmail({
    * was first paid with, or null when it was paid at the desk.
    */
   duplicateOf?: string | null;
+  /**
+   * For an overpayment (`source: "overpaid"`): what the bank charged and the
+   * price of the booking, already formatted. `amount` is then the excess.
+   */
+  overpaid?: { paid: string; price: string } | null;
   bookingUrl: string;
 }): string {
   const c = COPY[locale];
   const duplicate = source === "duplicate";
   const slotTaken = source === "slot_taken";
+  const excess = source === "overpaid";
   const kicker = unverified
     ? c.check.kicker
     : slotTaken
       ? c.slotTaken.kicker
-      : c.kicker;
+      : excess
+        ? c.overpaid.kicker
+        : c.kicker;
   const title = unverified
     ? c.check.title
     : duplicate
       ? c.duplicateTitle
       : slotTaken
         ? c.slotTaken.title
-        : c.title;
+        : excess
+          ? c.overpaid.title
+          : c.title;
   const body = unverified
     ? c.check.body
     : duplicate
       ? c.duplicate(duplicateOf ?? null)
       : slotTaken
         ? c.slotTaken.body
-        : c.body;
+        : excess
+          ? c.overpaid.body
+          : c.body;
   const rows: [string, string][] = [
     [c.rows.client, clientName],
     ...(clientEmail ? [[c.rows.email, clientEmail] as [string, string]] : []),
     [c.rows.service, service],
     [c.rows.session, session],
     [unverified ? c.check.amount : c.rows.amount, amount],
+    ...(excess && overpaid
+      ? ([
+          [c.overpaid.paid, overpaid.paid],
+          [c.overpaid.price, overpaid.price],
+        ] as [string, string][])
+      : []),
     [c.rows.order, orderId ?? c.noOrder],
     [c.rows.by, c.by[source]],
   ];
@@ -207,7 +250,7 @@ export function staffRefundOwedEmail({
   return emailBase({
     locale,
     preheader: esc(
-      unverified || slotTaken
+      unverified || slotTaken || excess
         ? title(amount, clientName)
         : c.preheader(amount, clientName),
     ),

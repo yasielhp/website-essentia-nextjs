@@ -99,4 +99,47 @@ describe("isExpiredUnpaid, counted from the last time the payment was opened", (
     expect(isExpiredUnpaid(base, now, null)).toBe(true);
     expect(isExpiredUnpaid(base, now, "not a date")).toBe(true);
   });
+
+  it("counts from the moment the last step made it a booking, when that is later than the draft it was made of", () => {
+    // A draft started 40 minutes ago, made a booking 5 minutes ago: no order
+    // was ever opened (a coupon died on the way to the bank, say).
+    const old = { ...base, created_at: minutesAgo(40) };
+    expect(isExpiredUnpaid(old, now, null, minutesAgo(5))).toBe(false);
+    // Made a booking 35 minutes ago: the window has run out.
+    expect(isExpiredUnpaid(old, now, null, minutesAgo(35))).toBe(true);
+  });
+
+  it("counts from the latest of its creation, its last payment opened and its promotion", () => {
+    const old = { ...base, created_at: minutesAgo(90) };
+    // The promotion is the latest.
+    expect(isExpiredUnpaid(old, now, minutesAgo(60), minutesAgo(5))).toBe(
+      false,
+    );
+    // The payment opened is the latest.
+    expect(isExpiredUnpaid(old, now, minutesAgo(5), minutesAgo(60))).toBe(
+      false,
+    );
+    // Neither is later than the window.
+    expect(isExpiredUnpaid(old, now, minutesAgo(60), minutesAgo(45))).toBe(
+      true,
+    );
+  });
+
+  it("ignores a promotion time that cannot be read, and without one it is as before", () => {
+    const old = { ...base, created_at: minutesAgo(40) };
+    expect(isExpiredUnpaid(old, now, null, "not a date")).toBe(true);
+    expect(isExpiredUnpaid(old, now, null, null)).toBe(true);
+    expect(isExpiredUnpaid(old, now)).toBe(true);
+  });
+
+  it("a promotion cannot make a booking that is no longer waiting for its payment expire", () => {
+    expect(
+      isExpiredUnpaid(
+        { ...base, status: "confirmed", created_at: minutesAgo(90) },
+        now,
+        null,
+        minutesAgo(60),
+      ),
+    ).toBe(false);
+  });
 });

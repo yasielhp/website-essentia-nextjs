@@ -4,7 +4,10 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { notifySuccess } from "@/lib/feedback";
-import type { BookingRefundView } from "@/lib/bookings/refund-rules";
+import {
+  markDialogFigures,
+  type BookingRefundView,
+} from "@/lib/bookings/refund-rules";
 import { formatPrice, type SupportedLocale } from "@/utils/format";
 import { MarkRefundedDialog } from "./mark-refunded-dialog";
 
@@ -12,7 +15,8 @@ import { MarkRefundedDialog } from "./mark-refunded-dialog";
  * The money this booking took through Redsys: the order number the Redsys
  * portal asks for (it was on no screen before), what was paid online, and
  * where its refund stands: "Reembolso pendiente: 100,00 €" until an
- * administrator marks it as returned.
+ * administrator marks it as returned. On a booking that stays paid it can also
+ * be the excess of a payment above the price ("pagó de más").
  */
 export function RefundCard({
   bookingId,
@@ -34,6 +38,7 @@ export function RefundCard({
   );
   const price = (eur: number) => formatPrice(eur, locale);
   const { state } = view;
+  const markDialog = markDialogFigures(view);
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -44,9 +49,13 @@ export function RefundCard({
       {state.kind === "owed" && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
           <p className="text-sm font-semibold text-amber-900">
-            {t("owed", { amount: price(state.amountEur) })}
+            {t(state.overpaid ? "owedOverpaid" : "owed", {
+              amount: price(state.amountEur),
+            })}
           </p>
-          <p className="mt-1 text-xs text-amber-800">{t("owedHelp")}</p>
+          <p className="mt-1 text-xs text-amber-800">
+            {t(state.overpaid ? "owedOverpaidHelp" : "owedHelp")}
+          </p>
         </div>
       )}
       {/* Looks paid online but no Redsys charge is on record: a doubt to
@@ -122,10 +131,8 @@ export function RefundCard({
       {open && (
         <MarkRefundedDialog
           bookingId={bookingId}
-          amountEur={
-            state.kind === "owed" ? state.amountEur : view.refundableEur
-          }
-          maxEur={view.refundableEur}
+          amountEur={markDialog.amountEur}
+          maxEur={markDialog.maxEur}
           orderId={view.orderId}
           locale={locale}
           onClose={() => setOpen(false)}

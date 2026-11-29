@@ -165,6 +165,8 @@ describe("booking.confirmStep messages", () => {
  */
 const CONFIRM = [
   readFileSync(join(import.meta.dir, "steps", "confirm-step.tsx"), "utf8"),
+  // The price block, with Price, Coupon and Total, is its own component.
+  readFileSync(join(import.meta.dir, "steps", "price-summary.tsx"), "utf8"),
   readFileSync(join(import.meta.dir, "booking-content.tsx"), "utf8"),
 ].join("\n");
 const confirmUsed = new Set(

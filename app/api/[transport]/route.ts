@@ -5,6 +5,7 @@ import { registerBlogTools } from "./tools/blog";
 import { registerBookingTools } from "./tools/bookings";
 import { registerBusinessTools } from "./tools/business";
 import { registerContactTools } from "./tools/contacts";
+import { registerCouponTools } from "./tools/coupons";
 import { registerFinanceTools } from "./tools/finance";
 import { registerServiceTools } from "./tools/services";
 
@@ -27,6 +28,7 @@ const handler = createMcpHandler(
     registerContactTools(tools);
     registerFinanceTools(tools);
     registerBusinessTools(tools);
+    registerCouponTools(tools);
   },
   {
     // `basePath` and `maxDuration` were dropped in mcp-handler 2: the handler

@@ -58,5 +58,11 @@
   "emailField": {
     "invalid": "Check the address — something is missing or mistyped.",
     "didYouMean": "Did you mean"
+  },
+  "promoModal": {
+    "code": "Code",
+    "discountPercent": "{value}% off",
+    "discountFixed": "{amount} off",
+    "newTab": "opens in a new tab"
   }
 }

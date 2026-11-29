@@ -58,5 +58,11 @@
   "emailField": {
     "invalid": "Revisa el correo: falta algo o hay un carácter de más.",
     "didYouMean": "¿Quisiste decir"
+  },
+  "promoModal": {
+    "code": "Código",
+    "discountPercent": "{value} % de descuento",
+    "discountFixed": "{amount} de descuento",
+    "newTab": "se abre en una pestaña nueva"
   }
 }

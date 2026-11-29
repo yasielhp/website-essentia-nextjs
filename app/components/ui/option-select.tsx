@@ -9,6 +9,12 @@ import {
   type ReactNode,
 } from "react";
 import { IconChevronDown, IconCheckmark } from "@/components/ui/icons";
+import {
+  LIST_CLASS,
+  placeList,
+  type Placement,
+  type Side,
+} from "@/components/ui/list-placement";
 
 /**
  * Dropdown for choices that need a label *and* an explanation.
@@ -77,6 +83,18 @@ type Props<T extends string> = {
   /** Shown on the trigger when nothing is selected yet. */
   placeholder?: string;
   /**
+   * The words of the filter box and of an empty result. They default to the
+   * English the component has always had; a screen in another language passes
+   * its own (as `MultiOptionSelect` does).
+   */
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  /** The id of a line (an error, a help) that describes the field, read after its name. */
+  ariaDescribedBy?: string;
+  /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
+  invalid?: boolean;
+  /**
    * Adds a filter box once the list passes this length. A dropdown of dozens of
    * people is unusable without one.
    */
@@ -90,6 +108,14 @@ type Props<T extends string> = {
   commitOnArrows?: boolean;
   /** Starts with the list open. For a test of the list; nothing else needs it. */
   defaultOpen?: boolean;
+  /**
+   * Where the list opens: `"bottom"` (the default, below the button, as it
+   * always was), `"top"` (above it, for a select at the end of a long form,
+   * where a list opening downward would run past the page) or `"auto"` (below
+   * unless it does not fit there and fits better above, decided when it
+   * opens; see `list-placement.ts`).
+   */
+  placement?: Placement;
 };
 
 export function OptionSelect<T extends string>({
@@ -100,11 +126,21 @@ export function OptionSelect<T extends string>({
   disabled = false,
   ariaLabel,
   placeholder,
+  ariaDescribedBy,
+  invalid = false,
   searchableFrom = 8,
+  searchLabel = "Search",
+  searchPlaceholder = "Search…",
+  emptyText = "No matches.",
   commitOnArrows = true,
   defaultOpen = false,
+  placement = "bottom",
 }: Props<T>) {
   const [open, setOpen] = useState(defaultOpen);
+  // Where an "auto" list opens, decided in the handler that opens it.
+  const [auto, setAuto] = useState<{ side: Side; maxHeight?: number }>({
+    side: "bottom",
+  });
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -118,6 +154,17 @@ export function OptionSelect<T extends string>({
   const searchable = options.length >= searchableFrom;
   // Some options have a picture: the others keep an empty slot so names line up.
   const anyIcon = options.some((o) => o.icon);
+
+  const side: Side =
+    placement === "top" ? "top" : placement === "auto" ? auto.side : "bottom";
+
+  /** Opens the list; an "auto" one first measures the room around the button. */
+  function openList() {
+    if (placement === "auto") {
+      setAuto(placeList(options, searchable, triggerRef.current));
+    }
+    setOpen(true);
+  }
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -212,21 +259,23 @@ export function OptionSelect<T extends string>({
         aria-controls={listboxId}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : openList())}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
           e.preventDefault();
           if (!open) {
             focusOnOpen.current = !commitOnArrows;
-            setOpen(true);
+            openList();
             return;
           }
           const offset = e.key === "ArrowDown" ? 1 : -1;
           if (commitOnArrows) moveSelection(offset);
           else moveFocus(offset);
         }}
-        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60"
+        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
       >
         <span
           className={anyIcon ? "flex min-w-0 items-center gap-3" : "min-w-0"}
@@ -272,7 +321,14 @@ export function OptionSelect<T extends string>({
             e.preventDefault();
             moveFocus(e.key === "ArrowDown" ? 1 : -1);
           }}
-          className="border-sand-200 absolute top-full right-0 left-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border bg-white shadow-lg"
+          className={LIST_CLASS[side]}
+          // An "auto" list that did not fit anywhere is shortened to the room
+          // it has and scrolls inside itself.
+          style={
+            placement === "auto" && auto.maxHeight
+              ? { maxHeight: auto.maxHeight }
+              : undefined
+          }
         >
           {searchable && (
             <li className="border-sand-100 sticky top-0 border-b bg-white p-2">
@@ -281,15 +337,15 @@ export function OptionSelect<T extends string>({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                aria-label="Search"
+                placeholder={searchPlaceholder}
+                aria-label={searchLabel}
                 className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 w-full rounded-xl border px-3 py-2 text-sm outline-none"
               />
             </li>
           )}
           {visible.length === 0 && (
             <li className="text-petroleum-300 px-4 py-3 text-sm">
-              No matches.
+              {emptyText}
             </li>
           )}
           {visible.map((option) => {

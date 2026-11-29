@@ -8,6 +8,16 @@ import { ALREADY_PAID, holdsMoney } from "@/lib/payments/checkout-order";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { formatPrice } from "@/utils/format";
 import { CLAIM_COOKIE, holdsClaim } from "@/lib/bookings/draft-claim";
+import {
+  couponHistory,
+  forwardedIp,
+  guardCoupon,
+  invalidExpectation,
+  lostWrite,
+  parseExpectedCharge,
+  scheduleStaleUseRelease,
+  resolveCheckoutCoupon,
+} from "@/lib/coupons/checkout-coupon";
 
 type CheckoutBody = {
   bookingId: string;
@@ -27,6 +37,13 @@ type CheckoutBody = {
    * for the amount: whatever it says, the whole price is charged.
    */
   paymentMode?: unknown;
+  /**
+   * What the payment step says it showed, in whole cents; sent only when a
+   * coupon is in play. Absent means no check. Never a price: it is compared
+   * with the one the server computes, and a difference opens nothing
+   * (`checkout-coupon.ts`, "THE PRICE SHE WAS SHOWN").
+   */
+  expectedChargeCents?: unknown;
 };
 
 /**
@@ -50,6 +67,14 @@ type CheckoutBody = {
  * not refused, it is charged the whole price like everybody else, and the bank
  * page shows that amount before the client pays anything. No request can open
  * a partial charge.
+ *
+ * The coupon is the BOOKING's too (the one its payment step put on the
+ * booking), never a code in the body: `resolveCheckoutCoupon`
+ * (`app/lib/coupons/checkout-coupon.ts`) judges it again, takes its use with
+ * the database function and hands back the charge, or says why no payment
+ * opens. Everything about coupons lives there; this route only prices, writes
+ * the order and the price, and records it. It never names the column, the use
+ * table or the function itself.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The answer to a browser that did not write this booking. */
@@ -80,6 +105,15 @@ export async function POST(req: NextRequest) {
       { error: "bookingId is required" },
       { status: 400 },
     );
+  }
+
+  // What she says she was shown: absent, or a positive whole number of cents.
+  // Anything else is refused now, before anything is read: a malformed
+  // expectation must not read as "no expectation" and drop the guard.
+  const expectation = parseExpectedCharge(body.expectedChargeCents);
+  if (expectation.kind === "invalid") {
+    const refused = invalidExpectation();
+    return NextResponse.json(refused.body, { status: refused.status });
   }
 
   // Only the browser that wrote this booking may open its payment.
@@ -178,16 +212,61 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const settings = await readPaymentSettings();
-  const { chargeEur, finalPriceEur } = fullPaymentCharge(
-    listPriceEur,
-    settings,
-  );
+  // The ordinary charge (the online price, no coupon), read ONCE: the figure
+  // the expectation is compared with and the one charged when no coupon is
+  // taken are the same read, so a setting edited between the two cannot make
+  // the guard compare one number and the order open for another. Asked lazily:
+  // an order that takes a coupon never reads the settings, as before.
+  let ordinaryRead: Promise<{
+    chargeEur: number;
+    finalPriceEur: number;
+  }> | null = null;
+  const ordinaryCharge = () =>
+    (ordinaryRead ??= readPaymentSettings().then((settings) =>
+      fullPaymentCharge(listPriceEur, settings),
+    ));
+
+  // The booking's coupon, if it carries one. The claim was verified at the top
+  // of this route (`holdsClaim`), so the booking is this browser's own and the
+  // judge may leave its own use out of its counts. A coupon that no longer
+  // works, a use somebody else took, anything that could not be read: no
+  // payment is opened and the answer says why (see the module).
+  const plan = await resolveCheckoutCoupon({
+    db,
+    bookingId,
+    tierId: booking.tier_id,
+    serviceId: tier.service_id ?? booking.service_id,
+    priceEur: tier.price_eur ?? tier.price_center_eur,
+    // Who is asking, for the brake on taking a coupon's use (never the
+    // address of the booking): the head of `x-forwarded-for`.
+    ip: forwardedIp(req.headers.get("x-forwarded-for")),
+    ...(expectation.kind === "cents"
+      ? {
+          expect: {
+            chargeCents: expectation.cents,
+            ordinaryChargeCents: async () =>
+              Math.round((await ordinaryCharge()).chargeEur * 100),
+          },
+        }
+      : {}),
+  });
+  if (plan.kind === "stop") {
+    return NextResponse.json(plan.body, { status: plan.status });
+  }
+  const { coupon, guard } = plan;
+
+  // The judge's charge for a coupon, in whole cents, else the ordinary price.
+  const { chargeEur, finalPriceEur } = coupon
+    ? {
+        chargeEur: coupon.chargeCents / 100,
+        finalPriceEur: coupon.chargeCents / 100,
+      }
+    : await ordinaryCharge();
 
   const appUrl = getAppUrl();
   // A NEW order every time (see `checkout-order.ts`).
   const formData = provider.buildFormData({
-    amount: Math.round(chargeEur * 100), // Redsys expects cents
+    amount: coupon ? coupon.chargeCents : Math.round(chargeEur * 100), // Redsys expects cents
     currency: "978", // EUR
     description: description || "Booking",
     successUrl:
@@ -206,38 +285,69 @@ export async function POST(req: NextRequest) {
   // The column is still called `stripe_session_id` for historical reasons;
   // renaming it needs a migration, so it stays as-is for now.
   // Conditioned on the booking still holding no money: a payment notified
-  // between the read above and this write keeps its order and its price.
-  const { data: opened } = await db
-    .from("bookings")
-    .update({
-      stripe_session_id: formData.orderId,
-      // Always "full": a draft written by an old form may say "deposit", and
-      // this is the write that decides what the booking is.
-      payment_mode: "full",
-      price_eur: finalPriceEur,
-    })
-    .eq("id", bookingId)
-    .eq("status", "pending")
-    .in("payment_status", ["pending", "failed"])
-    .select("id");
+  // between the read above and this write keeps its order and its price. And,
+  // once the database has coupons, on the booking still carrying the coupon
+  // this price was made for (or none): an apply, a swap or a removal in
+  // another tab matches no row, so the price written is never one for a
+  // coupon the booking no longer holds.
+  const { data: opened, error: openError } = await guardCoupon(
+    db
+      .from("bookings")
+      .update({
+        stripe_session_id: formData.orderId,
+        // Always "full": a draft written by an old form may say "deposit", and
+        // this is the write that decides what the booking is.
+        payment_mode: "full",
+        price_eur: finalPriceEur,
+      })
+      .eq("id", bookingId)
+      .eq("status", "pending")
+      .in("payment_status", ["pending", "failed"]),
+    guard,
+  ).select("id");
   if (((opened ?? []) as unknown[]).length === 0) {
-    return NextResponse.json(
-      { error: "Booking is already paid", code: ALREADY_PAID },
-      { status: 409 },
-    );
+    // Without the coupons' column nothing changed here: no row means paid.
+    if (guard.kind === "none") {
+      return NextResponse.json(
+        { error: "Booking is already paid", code: ALREADY_PAID },
+        { status: 409 },
+      );
+    }
+    // With it, no row is also a booking that changed under this call, and a
+    // write the database refused is not "paid": the step is told which.
+    if (openError) {
+      return NextResponse.json(
+        { error: "try_again", code: "try_again" },
+        { status: 503 },
+      );
+    }
+    const lost = await lostWrite(db, bookingId);
+    return NextResponse.json(lost.body, { status: lost.status });
   }
+  // The booking is priced without a coupon now: a use left by an earlier
+  // order's coupon stops counting. After the write, never before: while the
+  // price was still the discounted one, the use had to keep counting. And off
+  // her path: it is handed to `after()` and nothing below waits for it.
+  scheduleStaleUseRelease(db, bookingId, guard);
 
   // Every order opened, in the history: `stripe_session_id` keeps only the
   // last, and a payment that arrives on an earlier one (a second tab) must
-  // still find its booking.
+  // still find its booking. With a coupon, the line says which and how much,
+  // and the payload carries the numbers the use was reserved with (never the
+  // coupon's name, who it is for or its limits).
+  const history = couponHistory(coupon);
   await recordBookingEvent({
     bookingId,
     channel: "payment",
     event: "checkout",
     actorRole: "anonymous",
-    summary: `Pago iniciado · ${formatPrice(chargeEur, "es")} · pedido ${formData.orderId}`,
+    summary: `Pago iniciado · ${formatPrice(chargeEur, "es")} · pedido ${formData.orderId}${history.summary}`,
     providerId: formData.orderId,
-    payload: { orderId: formData.orderId, amountEur: chargeEur },
+    payload: {
+      orderId: formData.orderId,
+      amountEur: chargeEur,
+      ...history.payload,
+    },
   });
 
   return NextResponse.json(formData);

@@ -1,0 +1,283 @@
+import { laterOf } from "@/lib/coupons/form-outcome";
+import type { PromoCouponWarning } from "./coupon-warning";
+import type {
+  PromoClash,
+  PromoDeleteErrorKey,
+  PromoDeleteOutcome,
+  PromoErrorKey,
+  PromoSubmitOutcome,
+} from "./form-submit";
+import type { PromoFormErrors, PromoFormState } from "./form-state";
+import type { PromoField } from "./schema";
+
+/**
+ * What the page of a welcome window SHOWS and how each thing that happens
+ * changes it, as a pure reducer (the coupon form's `form-outcome.ts`, for a
+ * page that creates a window, edits one and deletes one): the page presses
+ * buttons and dispatches events, and every decision (what a save's answer does
+ * to the errors, the banner, the baseline, the window and the version the next
+ * save will name) is here, where a test can run it.
+ *
+ * The rules that matter:
+ *
+ *  - STATE IS UPDATED FROM THE STATE THAT IS THERE, never from the one the
+ *    handler captured when the save began: a save lands on the instants that
+ *    were kept and on the baseline, and nothing else of what is on screen.
+ *  - THE VERSION ONLY MOVES FORWARD. `expectedAt` is what the next save tells
+ *    the server it was shown; an answer older than the one held never sets it
+ *    back.
+ *  - A CREATION IS MADE ONCE. Once it lands, the page holds the new window's
+ *    id (`windowId`) and leaves for its address with Save still busy, so a
+ *    second press cannot create a second window, and if it somehow could it
+ *    would be an EDIT of the one just made. A creation that got NO answer is
+ *    not tried again from this form (`createMaybe`): it may have written the
+ *    window, and a second try could write another, so Save stays off and the
+ *    banner sends her to the list.
+ *  - AN EDIT THAT GOT NO ANSWER MAY BE TRIED AGAIN: the version it names is
+ *    refused as `stale` if the first try landed, and the page then reloads.
+ *  - AFTER A STALE ANSWER THERE IS NOTHING TO SAVE: the window changed under
+ *    the form, saving again would only be refused again, so Save stays off
+ *    until the page is reloaded.
+ *  - A SAVE AND A DELETE NEVER OVERLAP: each is off while the other runs.
+ */
+
+/** Why a banner asks for the page, or the list, to be looked at again. */
+export type PromoBanner = "maybe" | "stale";
+
+/** The question "delete this window?": whether it is asked, running, and why it failed. */
+export type PromoDeletion = {
+  asked: boolean;
+  busy: boolean;
+  problem: PromoDeleteErrorKey | null;
+};
+
+export type PromoUi = {
+  /** The baseline: what "unsaved" is measured from. */
+  initial: PromoFormState;
+  /** What is on screen. */
+  state: PromoFormState;
+  errors: PromoFormErrors;
+  notice: PromoErrorKey | null;
+  /** The window an overlap refusal named, said in the notice. */
+  clash: PromoClash | null;
+  banner: PromoBanner | null;
+  /** A creation of this form got no answer: it may exist, so nothing more is created from here. */
+  createMaybe: boolean;
+  submitting: boolean;
+  /** The page is being left or reloaded on purpose: nothing unsaved is worth asking about. */
+  leaving: boolean;
+  /** The window this page edits; null until it has been created. */
+  windowId: string | null;
+  /** The `updatedAt` of the window as this form was last shown it; null when it has none. */
+  expectedAt: string | null;
+  /** What the server found wrong with the coupon the last time it saved. */
+  serverWarning: PromoCouponWarning | null;
+  deletion: PromoDeletion;
+};
+
+const NO_DELETION: PromoDeletion = { asked: false, busy: false, problem: null };
+
+export function initialUi(
+  initial: PromoFormState,
+  expectedAt: string | null,
+  windowId: string | null = null,
+): PromoUi {
+  return {
+    initial,
+    state: initial,
+    errors: {},
+    notice: null,
+    clash: null,
+    banner: null,
+    createMaybe: false,
+    submitting: false,
+    leaving: false,
+    windowId,
+    expectedAt,
+    serverWarning: null,
+    deletion: NO_DELETION,
+  };
+}
+
+export type PromoEvent =
+  /** Something was typed or picked; its own errors go. */
+  | {
+      type: "edit";
+      patch: Partial<PromoFormState>;
+      clears?: PromoField[];
+    }
+  | { type: "submit" }
+  | {
+      type: "outcome";
+      outcome: PromoSubmitOutcome;
+      /** The form as it was sent: the baseline when the save lands. */
+      submitted: PromoFormState;
+      /** The instants that were sent, which are the ones written. */
+      bounds: { startsAt: string | null; endsAt: string | null };
+    }
+  /** «Eliminar» was pressed: the question opens. */
+  | { type: "deleteAsk" }
+  /** The question was answered "no" (or dismissed). */
+  | { type: "deleteCancel" }
+  /** The question was answered "yes": the delete runs. */
+  | { type: "deleteStart" }
+  | { type: "deleteOutcome"; outcome: PromoDeleteOutcome }
+  /** The page is about to be left or reloaded on purpose. */
+  | { type: "leave" };
+
+/**
+ * Whether Save may be pressed: not while a save or a delete runs, not after
+ * the window changed under the form, and not after a creation whose answer is
+ * unknown.
+ */
+export function canSave(ui: PromoUi): boolean {
+  return (
+    !ui.submitting &&
+    !ui.deletion.busy &&
+    ui.banner !== "stale" &&
+    !ui.createMaybe
+  );
+}
+
+/** Whether «Eliminar» may be pressed: only a window that exists, and not while a save or a delete runs. */
+export function canDelete(ui: PromoUi): boolean {
+  return (
+    ui.windowId !== null && !ui.submitting && !ui.deletion.busy && !ui.leaving
+  );
+}
+
+/** What moves the window's span or its switch: an overlap refusal was about them. */
+const CLASH_FIELDS = ["enabled", "startsOn", "endsOn"] as const;
+
+export function reduce(ui: PromoUi, event: PromoEvent): PromoUi {
+  switch (event.type) {
+    case "edit": {
+      const errors = { ...ui.errors };
+      for (const field of event.clears ?? []) delete errors[field];
+      // An overlap is about the dates AND the switch: changing either is
+      // answering it, so its marks go (a date that is wrong for another
+      // reason keeps its own).
+      if (CLASH_FIELDS.some((key) => key in event.patch)) {
+        for (const field of ["startsAt", "endsAt"] as const) {
+          if (errors[field] === "overlaps") delete errors[field];
+        }
+      }
+      return {
+        ...ui,
+        state: { ...ui.state, ...event.patch },
+        errors,
+        notice: null,
+        clash: null,
+        // The server's word was about the coupon that was saved: a different
+        // one (or none) is no longer what it spoke of.
+        serverWarning:
+          event.patch.couponCode !== undefined &&
+          event.patch.couponCode !== ui.initial.couponCode
+            ? null
+            : ui.serverWarning,
+      };
+    }
+
+    case "submit":
+      if (!canSave(ui)) return ui;
+      return {
+        ...ui,
+        notice: null,
+        clash: null,
+        banner: null,
+        submitting: true,
+      };
+
+    case "leave":
+      return { ...ui, leaving: true };
+
+    case "deleteAsk":
+      if (!canDelete(ui)) return ui;
+      return { ...ui, deletion: { asked: true, busy: false, problem: null } };
+
+    case "deleteCancel":
+      // A delete in flight cannot be dismissed halfway.
+      if (ui.deletion.busy) return ui;
+      return { ...ui, deletion: NO_DELETION };
+
+    case "deleteStart":
+      if (!ui.deletion.asked || ui.deletion.busy || ui.submitting) return ui;
+      return { ...ui, deletion: { asked: true, busy: true, problem: null } };
+
+    case "deleteOutcome":
+      if (event.outcome.kind === "deleted") {
+        // Leaving for the list: nothing is unsaved any more, and the question
+        // stays busy until the page is gone.
+        return {
+          ...ui,
+          leaving: true,
+          deletion: { asked: true, busy: true, problem: null },
+        };
+      }
+      return {
+        ...ui,
+        deletion: { asked: true, busy: false, problem: event.outcome.problem },
+      };
+
+    case "outcome": {
+      const { outcome } = event;
+      switch (outcome.kind) {
+        case "blocked":
+          return { ...ui, errors: outcome.errors, submitting: false };
+
+        case "refused":
+          return {
+            ...ui,
+            errors: outcome.errors,
+            notice: outcome.notice,
+            clash: outcome.clash,
+            submitting: false,
+          };
+
+        case "maybe":
+          return {
+            ...ui,
+            banner: "maybe",
+            // A creation is told by the page having no window yet.
+            createMaybe: ui.createMaybe || ui.windowId === null,
+            submitting: false,
+          };
+
+        case "stale":
+          return { ...ui, banner: "stale", submitting: false };
+
+        case "saved": {
+          // What was sent is the new baseline, and the instants kept are the
+          // ones written; the live state is taken from what is there NOW and
+          // gets only those instants.
+          const written = {
+            originalStartsAt: event.bounds.startsAt,
+            originalEndsAt: event.bounds.endsAt,
+          };
+          const landed: PromoUi = {
+            ...ui,
+            errors: {},
+            notice: null,
+            clash: null,
+            banner: null,
+            state: { ...ui.state, ...written },
+            initial: { ...event.submitted, ...written },
+            windowId: outcome.id,
+            expectedAt:
+              ui.windowId === null
+                ? outcome.updatedAt
+                : laterOf(ui.expectedAt, outcome.updatedAt),
+            serverWarning: outcome.couponWarning,
+            submitting: false,
+          };
+          // A creation leaves for the new window's own page, Save still busy
+          // until it is gone: what is left of this one can only be an edit of
+          // that window, never a second creation.
+          return outcome.created
+            ? { ...landed, submitting: true, leaving: true }
+            : landed;
+        }
+      }
+    }
+  }
+}

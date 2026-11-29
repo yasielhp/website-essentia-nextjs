@@ -34,6 +34,14 @@ function latest(...values: (string | null | undefined)[]): number | null {
  * over the calendar and then went to the bank must not lose the hour while
  * she is typing her card.
  *
+ * And from the moment the last step MADE the booking (`promotedAt`, the
+ * newest system `created` entry of its history) when that is later than the
+ * draft it was made of: a draft can sit twenty minutes on the calendar, and the
+ * answers that leave her on the payment step with no order opened (a coupon
+ * that died on the way to the bank, a price that changed) have no `checkout`
+ * entry either, so without this the hour she has just confirmed would be
+ * counted from when she began.
+ *
  * Requiring `payment_mode` keeps this away from bookings made before deposits,
  * which waited unpaid for the centre to confirm them and are not abandoned.
  * Bookings from the dashboard are never touched: they are `confirmed` and made
@@ -43,6 +51,7 @@ export function isExpiredUnpaid(
   booking: ExpirableBooking,
   now: Date,
   lastCheckoutAt: string | null = null,
+  promotedAt: string | null = null,
 ): boolean {
   if (booking.status !== "pending") return false;
   if (
@@ -61,7 +70,7 @@ export function isExpiredUnpaid(
     return false;
   }
   if (!booking.created_at) return false;
-  const since = latest(booking.created_at, lastCheckoutAt);
+  const since = latest(booking.created_at, lastCheckoutAt, promotedAt);
   if (since === null) return false;
   return now.getTime() - since > UNPAID_EXPIRY_MS;
 }

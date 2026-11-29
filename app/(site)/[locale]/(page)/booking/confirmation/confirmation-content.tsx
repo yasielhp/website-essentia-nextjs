@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { settleUsedCode } from "@/lib/coupons/applied-code";
 import { formatBookingDate, type SupportedLocale } from "@/utils/format";
 
 export function ConfirmationContent() {
@@ -18,6 +20,15 @@ export function ConfirmationContent() {
   // Reached from the form when the booking turned out to be paid already: no
   // new charge was made, and the page says so instead of "processed".
   const alreadyPaid = searchParams.get("already") === "paid";
+
+  // The booking is paid: the coupon it used is spent, and must not come back
+  // on the next booking from this browser. Only THAT coupon: another code she
+  // holds (one refused for this treatment, one the online discount beat) was
+  // not used by this booking and stays hers. Both ways here (the bank's return
+  // and "already paid") mean the same.
+  useEffect(() => {
+    settleUsedCode();
+  }, []);
 
   // Only the date portion, so the day never shifts with the UTC offset.
   const dateIso = dateStr?.split("T")[0];

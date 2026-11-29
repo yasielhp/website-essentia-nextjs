@@ -31,8 +31,11 @@ export function MessagePageHeader({
   actions,
 }: {
   title: string;
-  /** "Custom" or "Default", already in words; absent while unknown. */
-  status?: { text: string; tone: "custom" | "default" } | null;
+  /**
+   * "Custom" or "Default", already in words; absent while unknown. `warning`
+   * is the amber of a state that is on but cannot work now.
+   */
+  status?: { text: string; tone: "custom" | "default" | "warning" } | null;
   /** A second state beside it, such as "Switched off". */
   extraStatus?: string;
   describedBy?: string;
@@ -60,7 +63,9 @@ export function MessagePageHeader({
               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${
                 status.tone === "custom"
                   ? "bg-green-100 text-green-800"
-                  : "bg-sand-100 text-petroleum-500"
+                  : status.tone === "warning"
+                    ? "bg-yellow-100 text-yellow-800"
+                    : "bg-sand-100 text-petroleum-500"
               }`}
             >
               {status.text}

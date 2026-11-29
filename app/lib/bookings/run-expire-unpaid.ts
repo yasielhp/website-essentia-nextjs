@@ -33,34 +33,49 @@ export async function expireUnpaidBookings(
   const rows = (data ?? []) as (ExpirableBooking & { id: string })[];
   if (rows.length === 0) return { expired: [] };
 
-  // When each one's payment was last opened: the window runs from there.
+  // When each one's payment was last opened, and when the last step made it a
+  // booking: the window runs from the later of those and its own creation.
   // Unreadable, nothing is released this time (a client may be at the bank);
   // the next run decides.
   const { data: opened, error: openedError } = await db
     .from("booking_events")
-    .select("booking_id, created_at")
+    .select("booking_id, channel, event, created_at")
     .in(
       "booking_id",
       rows.map((r) => r.id),
     )
-    .eq("channel", "payment")
-    .eq("event", "checkout");
+    .in("channel", ["payment", "system"])
+    .in("event", ["checkout", "created"]);
   if (openedError) {
     console.error("[expire-unpaid] checkout history unreadable:", openedError);
     return { expired: [] };
   }
   const lastCheckout = new Map<string, string>();
+  const lastPromoted = new Map<string, string>();
   for (const e of (opened ?? []) as {
     booking_id: string;
+    channel: string;
+    event: string;
     created_at: string;
   }[]) {
-    const seen = lastCheckout.get(e.booking_id);
-    if (!seen || e.created_at > seen)
-      lastCheckout.set(e.booking_id, e.created_at);
+    const into =
+      e.channel === "payment" && e.event === "checkout"
+        ? lastCheckout
+        : e.channel === "system" && e.event === "created"
+          ? lastPromoted
+          : null;
+    if (!into) continue;
+    const seen = into.get(e.booking_id);
+    if (!seen || e.created_at > seen) into.set(e.booking_id, e.created_at);
   }
 
   const candidates = rows.filter((row) =>
-    isExpiredUnpaid(row, now, lastCheckout.get(row.id) ?? null),
+    isExpiredUnpaid(
+      row,
+      now,
+      lastCheckout.get(row.id) ?? null,
+      lastPromoted.get(row.id) ?? null,
+    ),
   );
 
   const expired: string[] = [];

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   OptionSelect,
@@ -129,5 +131,124 @@ describe("nextEnabledIndex: the arrows skip what cannot be picked", () => {
   test("from nothing (-1) it goes to the first or the last enabled", () => {
     expect(nextEnabledIndex(list, -1, 1)).toBe(0);
     expect(nextEnabledIndex(list, -1, -1)).toBe(2);
+  });
+});
+
+describe("a field that was refused", () => {
+  test("announces itself as invalid and points at the line that says why", () => {
+    const html = render(plain, {
+      id: "f",
+      invalid: true,
+      ariaDescribedBy: "f-error",
+    });
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-describedby="f-error"');
+  });
+
+  test("one that was not refused carries neither", () => {
+    const html = render(plain, { id: "f" });
+    expect(html).not.toContain("aria-invalid");
+    expect(html).not.toContain("aria-describedby");
+  });
+});
+
+describe("where the list opens", () => {
+  const many: SelectOption<string>[] = [
+    { value: "a", label: "Uno" },
+    { value: "b", label: "Dos" },
+  ];
+
+  test("by default below the button, exactly as it always was: no other class, no style", () => {
+    const html = render(many, { defaultOpen: true });
+    expect(html).toContain(
+      'class="border-sand-200 absolute top-full right-0 left-0 z-30 mt-2 max-h-80 overflow-auto rounded-2xl border bg-white shadow-lg"',
+    );
+    expect(html).not.toContain("bottom-full");
+    expect(html).not.toContain("style=");
+    expect(render(many, { defaultOpen: true, placement: "bottom" })).toBe(html);
+  });
+
+  test("'top' opens it above the button, the same list on the other side", () => {
+    const html = render(many, { defaultOpen: true, placement: "top" });
+    expect(html).toContain("absolute right-0 bottom-full left-0 z-30 mb-2");
+    expect(html).not.toContain("top-full");
+    expect(html).not.toContain("mt-2");
+    expect(html).toContain("max-h-80 overflow-auto");
+    // the same options and the same trigger
+    expect(html).toContain('role="listbox"');
+    expect(html.match(/role="option"/g)).toHaveLength(2);
+    expect(html).toContain('role="combobox"');
+  });
+
+  test("'auto' draws below until it is opened and measured: before that it is the default, with no style", () => {
+    const html = render(many, { defaultOpen: true, placement: "auto" });
+    expect(html).toContain("top-full");
+    expect(html).not.toContain("bottom-full");
+    expect(html).not.toContain("style=");
+  });
+
+  test("a closed select draws the same whatever the placement", () => {
+    const closed = render(many);
+    expect(render(many, { placement: "top" })).toBe(closed);
+    expect(render(many, { placement: "auto" })).toBe(closed);
+  });
+
+  test("the list's keyboard handling does not depend on the side (arrows, Escape, the filter box)", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "option-select.tsx"),
+      "utf8",
+    );
+    // the handlers read nothing of `placement` or `side`
+    const handlers = source.slice(
+      source.indexOf("function handleKeyDown"),
+      source.indexOf("function enabledOptionButtons"),
+    );
+    expect(handlers).not.toContain("placement");
+    expect(handlers).not.toContain("side");
+    // and the side is decided where the list is opened, not in an effect
+    expect(source).toContain("function openList()");
+    expect(source).toContain(
+      "setAuto(placeList(options, searchable, triggerRef.current))",
+    );
+  });
+});
+
+describe("the words of the filter box and of an empty result", () => {
+  const many: SelectOption<string>[] = Array.from({ length: 9 }, (_, i) => ({
+    value: `v${i}`,
+    label: `V${i}`,
+  }));
+
+  test("default to the English the component has always had", () => {
+    const html = render(many, { defaultOpen: true });
+    expect(html).toContain('placeholder="Search…"');
+    expect(html).toContain('aria-label="Search"');
+  });
+
+  test("a screen in another language passes its own", () => {
+    const html = render(many, {
+      defaultOpen: true,
+      searchLabel: "Buscar",
+      searchPlaceholder: "Buscar…",
+      emptyText: "Sin resultados.",
+    });
+    expect(html).toContain('placeholder="Buscar…"');
+    expect(html).toContain('aria-label="Buscar"');
+    expect(html).not.toContain("Search");
+  });
+
+  test("the empty result is said in the words given", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "option-select.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("{emptyText}");
+    expect(source).not.toContain("No matches.\n");
+  });
+
+  test("a refused select has a red border on its button", () => {
+    const html = render(many, { invalid: true });
+    expect(html).toContain("aria-[invalid=true]:border-red-400");
+    expect(html).toContain('aria-invalid="true"');
   });
 });

@@ -160,7 +160,37 @@
     "slotTaken": "That slot has just been taken. Please choose another time.",
     "confirmFailed": "We could not confirm the booking and nothing was charged. Please try again.",
     "tooManyAttempts": "There are too many attempts or bookings awaiting payment with these details. Please wait a few minutes and try again, or contact us.",
-    "payNowLabel": "You pay now"
+    "payNowLabel": "You pay now",
+    "alreadyMade": "This booking is already made: to change it, start a new one.",
+    "startAgain": "Start again",
+    "discountPercent": "(−{percent}%)",
+    "couponNotApplied": "We could not apply the coupon. Check the summary: nothing was charged.",
+    "priceChanged": "The price has changed. Review the summary and confirm again: nothing was charged.",
+    "paymentTryAgain": "We could not open the payment right now and nothing was charged. Please try again in a few seconds."
+  },
+  "couponStep": {
+    "label": "Coupon",
+    "prompt": "Have a coupon?",
+    "fieldLabel": "Coupon code",
+    "apply": "Apply",
+    "cancel": "Close",
+    "remove": "Remove",
+    "removeNamed": "Remove coupon {code}",
+    "applied": "Coupon {code}",
+    "checking": "Checking the coupon…",
+    "announceApplied": "Coupon {code} applied: {amount} off.",
+    "beaten": "You already get an equal or bigger discount for paying online, so the coupon is not applied.",
+    "nothingCharged": "Nothing was charged.",
+    "errors": {
+      "invalid": "This coupon is not valid.",
+      "notForTreatment": "It does not apply to this treatment.",
+      "notForBooking": "It is not available for this booking.",
+      "couldNotCheck": "We could not check it right now. You can pay the normal price or try again.",
+      "rateLimited": "Too many attempts. Please wait a few minutes.",
+      "invalidRequest": "We could not apply the coupon. Please try again.",
+      "empty": "Enter the coupon code.",
+      "notOpen": "We could not change the coupon on this booking. Check the summary and try again."
+    }
   },
   "paymentOverlay": {
     "redirecting": "Redirecting to secure payment…",

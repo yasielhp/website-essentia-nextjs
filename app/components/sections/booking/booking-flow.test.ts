@@ -282,6 +282,17 @@ describe("the public form, end to end, with the browser writing no booking", () 
     // booking's own, read by the checkout.
     expect(checkout.args[1]).toMatchObject({ bookingId: fakeId(1) });
     expect(checkout.args[1]).not.toHaveProperty("tierId");
+    // An ordinary booking asks the checkout with exactly the keys it always
+    // has: no coupon, and no expectation of a price.
+    expect(Object.keys(checkout.args[1] as object).sort()).toEqual([
+      "bookingId",
+      "date",
+      "description",
+      "email",
+      "name",
+      "phone",
+      "time",
+    ]);
     // And this browser holds the claim the checkout will ask for.
     expect(String(jar)).toContain(fakeId(1));
     expect(calls.filter((c) => c.name === "history")).toHaveLength(1);
@@ -349,5 +360,51 @@ describe("the public form, end to end, with the browser writing no booking", () 
     expect(
       tables.bookings.filter((r) => r.status === "pending").map((r) => r.time),
     ).toEqual(["10:30", "11:20"]);
+  });
+});
+
+describe("the coupon, end to end through the real server actions", () => {
+  test("a coupon the server cannot vouch for refuses the confirmation: no payment opens, the draft stays a draft, her visit is untouched", async () => {
+    const draft = draftOf(person("Ana", "ana@example.com"));
+    const saved = await submit.saveDetailsStep({
+      user: null,
+      locale: "es",
+      draft,
+      contactId: null,
+      bookingId: null,
+    });
+    if (saved.kind !== "saved") throw new Error("not saved");
+    await submit.saveDatetimeStep(saved.bookingId, draft.date, draft.time);
+    calls = [];
+    const result = await submit.confirmBooking({
+      locale: "es",
+      draft,
+      contactId: saved.contactId,
+      bookingId: saved.bookingId,
+      paymentDescription: "Terapias manuales",
+      coupon: { code: "NOSUCH10", beaten: false, chargeCents: 6300 },
+    });
+    expect(result.kind).toBe("couponRefused");
+    // Nothing was charged, promoted or told to anybody.
+    expect(calls.map((c) => c.name)).not.toContain("checkout");
+    expect(calls.map((c) => c.name)).not.toContain("notifyBooking");
+    expect(calls.map((c) => c.name)).not.toContain(
+      "rpc:promote_contact_to_client",
+    );
+    expect(tables.bookings.find((r) => r.id === saved.bookingId)).toMatchObject(
+      { status: "draft" },
+    );
+    // The same draft goes through once she confirms again without the code.
+    const again = await submit.confirmBooking({
+      locale: "es",
+      draft,
+      contactId: saved.contactId,
+      bookingId: saved.bookingId,
+      paymentDescription: "Terapias manuales",
+    });
+    expect(again.kind).toBe("redsys");
+    expect(tables.bookings.find((r) => r.id === saved.bookingId)).toMatchObject(
+      { status: "pending" },
+    );
   });
 });

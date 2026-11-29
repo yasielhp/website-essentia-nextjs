@@ -73,6 +73,27 @@ export function amountOwed(
 }
 
 /**
+ * What a booking holds ABOVE its price, in euros (0 when it holds no more than
+ * the price, and 0 for a row with no price: an old booking never recorded one,
+ * and "everything is too much" is not a thing to refund).
+ *
+ * The figure the webhook compares: with coupons the checkout rewrites
+ * `price_eur` at every opening, so a client who pays a bank page opened at
+ * the old price lands here with more than the booking now costs. In whole
+ * cents: `64.10 - 63` is `1.0999999999999943` in floats, and an amount that
+ * goes into a refund entry, an email and the history must be 1,10 €.
+ */
+export function amountOverpaid(
+  priceEur: number | null,
+  paidEur: number | null,
+): number {
+  const price = toCents(priceEur ?? 0);
+  if (price <= 0) return 0;
+  const over = toCents(paidEur ?? 0) - price;
+  return over > 0 ? fromCents(over) : 0;
+}
+
+/**
  * What a booking's payment looks like to the people reading it.
  *
  * Rows with a `payment_mode` were booked after deposits existed: the columns

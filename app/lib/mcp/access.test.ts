@@ -66,6 +66,57 @@ describe("TOOL_ACCESS", () => {
     expect(writers).toEqual([]);
   });
 
+  it("keeps coupons and the welcome windows for administrators, and gives them readers only", () => {
+    // The discount rules are the administrator's, the uses of a coupon carry
+    // customers' e-mail addresses, and a window's name is the team's.
+    // Changing a coupon or a window is done in the dashboard; a tool added
+    // for them must be a reader.
+    const readers = [
+      "list_coupons",
+      "get_coupon",
+      "list_coupon_uses",
+      "list_welcome_windows",
+      "get_welcome_window",
+    ] as const;
+    for (const name of readers) expect(TOOL_ACCESS[name]).toEqual(["admin"]);
+    const writers = Object.keys(TOOL_ACCESS).filter(
+      (name) =>
+        /coupon|welcome|promo|window/.test(name) &&
+        !name.startsWith("list_") &&
+        !name.startsWith("get_"),
+    );
+    expect(writers).toEqual([]);
+    // Every tool of theirs is one of those readers: none is added unseen.
+    expect(
+      Object.keys(TOOL_ACCESS)
+        .filter((name) => /coupon|welcome|promo|window/.test(name))
+        .sort(),
+    ).toEqual([...readers].sort());
+  });
+
+  it("turns away staff, a partner, a client and nobody from every coupon and window tool", () => {
+    for (const name of [
+      "list_coupons",
+      "get_coupon",
+      "list_coupon_uses",
+      "list_welcome_windows",
+      "get_welcome_window",
+    ] as const) {
+      for (const extra of [
+        as("staff"),
+        as("partner"),
+        as("client"),
+        as(undefined),
+        {},
+      ]) {
+        const denied = denyUnless(extra, TOOL_ACCESS[name]);
+        expect(denied?.isError).toBe(true);
+        expect(denied?.content[0]?.text).toContain("Forbidden");
+      }
+      expect(denyUnless(as("admin"), TOOL_ACCESS[name])).toBeNull();
+    }
+  });
+
   it("gives staff the day-to-day: bookings, services, contacts and the blog", () => {
     for (const name of [
       "list_services",

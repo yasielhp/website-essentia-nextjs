@@ -114,4 +114,90 @@ describe("expireUnpaidBookings", () => {
     expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
     expect(tables.bookings.every((b) => b.status === "pending")).toBe(true);
   });
+
+  test("a booking the last step made 5 minutes ago keeps its hour though its draft is 40 minutes old and no payment was ever opened", async () => {
+    tables.bookings = [web("just-promoted", 40), web("promoted-long-ago", 40)];
+    tables.booking_events = [
+      {
+        booking_id: "just-promoted",
+        channel: "system",
+        event: "created",
+        created_at: minutesAgo(5),
+      },
+      {
+        booking_id: "promoted-long-ago",
+        channel: "system",
+        event: "created",
+        created_at: minutesAgo(35),
+      },
+    ];
+    expect(await expireUnpaidBookings(NOW)).toEqual({
+      expired: ["promoted-long-ago"],
+    });
+    expect(tables.bookings.map((b) => b.status)).toEqual([
+      "pending",
+      "cancelled",
+    ]);
+  });
+
+  test("the later of the promotion and the last payment opened decides", async () => {
+    tables.bookings = [web("a", 90), web("b", 90)];
+    tables.booking_events = [
+      // a: promoted 5 minutes ago, payment opened 60 minutes ago.
+      {
+        booking_id: "a",
+        channel: "system",
+        event: "created",
+        created_at: minutesAgo(5),
+      },
+      {
+        booking_id: "a",
+        channel: "payment",
+        event: "checkout",
+        created_at: minutesAgo(60),
+      },
+      // b: promoted 60 minutes ago, payment opened 5 minutes ago.
+      {
+        booking_id: "b",
+        channel: "system",
+        event: "created",
+        created_at: minutesAgo(60),
+      },
+      {
+        booking_id: "b",
+        channel: "payment",
+        event: "checkout",
+        created_at: minutesAgo(5),
+      },
+    ];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual([]);
+  });
+
+  test("only the system's `created` entry counts as a promotion: other entries of the history do not keep a booking alive", async () => {
+    tables.bookings = [web("c", 40)];
+    tables.booking_events = [
+      // A `created` entry in another channel, and another event of the
+      // system's, both recent: neither is the booking being made.
+      {
+        booking_id: "c",
+        channel: "email",
+        event: "created",
+        created_at: minutesAgo(2),
+      },
+      {
+        booking_id: "c",
+        channel: "system",
+        event: "edited",
+        created_at: minutesAgo(2),
+      },
+      // And one of ANOTHER booking.
+      {
+        booking_id: "other",
+        channel: "system",
+        event: "created",
+        created_at: minutesAgo(1),
+      },
+    ];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual(["c"]);
+  });
 });

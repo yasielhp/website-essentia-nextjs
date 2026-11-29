@@ -125,6 +125,9 @@ export function MetaStrip({
 }) {
   const [settleOpen, setSettleOpen] = useState(false);
   const [bonusBusy, setBonusBusy] = useState(false);
+  // Why the last try to draw a session was refused, when the screen has words
+  // for it (`bonusErrors` in the messages).
+  const [bonusError, setBonusError] = useState<string | null>(null);
   const tPay = useTranslations("dashboard.bookings.detail.payment");
   const tBonuses = useTranslations("dashboard.bonuses");
   const t = useTranslations("dashboard.bookings.detail");
@@ -167,9 +170,14 @@ export function MetaStrip({
 
   async function changeBonus(action: () => Promise<{ error: string | null }>) {
     setBonusBusy(true);
+    setBonusError(null);
     const result = await action();
     setBonusBusy(false);
-    if (!result.error) onPaymentRecorded();
+    if (result.error) {
+      setBonusError(result.error);
+      return;
+    }
+    onPaymentRecorded();
   }
 
   return (
@@ -229,6 +237,11 @@ export function MetaStrip({
               {tPay("removeBonus")}
             </button>
           </>
+        )}
+        {bonusError && tPay.has(`bonusErrors.${bonusError}`) && (
+          <p role="alert" className="text-xs text-red-600">
+            {tPay(`bonusErrors.${bonusError}`)}
+          </p>
         )}
         {offeredDetail && (
           <button

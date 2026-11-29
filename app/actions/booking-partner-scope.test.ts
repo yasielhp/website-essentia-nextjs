@@ -270,6 +270,116 @@ describe("the bonus of a booking", () => {
   });
 });
 
+describe("a voucher session for a booking that carries a coupon", () => {
+  const CONTACT = "cccccccc-0000-4000-8000-000000000001";
+  const TIER = "11111111-1111-4111-8111-111111111111";
+  const COUPON = "c0000000-0000-4000-8000-00000000000a";
+  const web = (over: Row = {}): Row =>
+    booking({
+      status: "pending",
+      payment_status: "pending",
+      payment_mode: "full",
+      contact_id: CONTACT,
+      tier_id: TIER,
+      coupon_id: COUPON,
+      price_eur: 117,
+      ...over,
+    });
+
+  test("it is refused, with a clear error, and the booking is not touched: still pending, still carrying its coupon", async () => {
+    tables.bookings = [web()];
+    role = "admin";
+    sent = [];
+    expect(
+      await bonuses.assignBookingBonus("token", {
+        bookingId: MINE,
+        bonusId: BONUS,
+      }),
+    ).toEqual({ error: "has_coupon" });
+    expect(tables.bookings[0]).toMatchObject({
+      status: "pending",
+      payment_status: "pending",
+      payment_mode: "full",
+      bonus_id: null,
+      coupon_id: COUPON,
+      price_eur: 117,
+    });
+    // Nothing was recorded either: no session was drawn.
+    expect(sent).toEqual([]);
+  });
+
+  test("for staff and for a partner on her own booking alike", async () => {
+    for (const r of ["staff", "partner"]) {
+      role = r;
+      tables.bookings = [web()];
+      expect(
+        await bonuses.assignBookingBonus("token", {
+          bookingId: MINE,
+          bonusId: BONUS,
+        }),
+      ).toEqual({ error: "has_coupon" });
+    }
+  });
+
+  test("it is not detached from here: the coupon is the client's or the checkout's to take off", async () => {
+    tables.bookings = [web()];
+    role = "admin";
+    await bonuses.assignBookingBonus("token", {
+      bookingId: MINE,
+      bonusId: BONUS,
+    });
+    expect(tables.bookings[0]!.coupon_id).toBe(COUPON);
+  });
+
+  test("a booking with none goes on to the checks after it (here it stops: the client has no such voucher)", async () => {
+    tables.bookings = [web({ coupon_id: null })];
+    role = "admin";
+    const answer = await bonuses.assignBookingBonus("token", {
+      bookingId: MINE,
+      bonusId: BONUS,
+    });
+    expect(answer.error).not.toBe("has_coupon");
+    expect(answer.error).not.toBeNull();
+    expect(tables.bookings[0]!.bonus_id).toBeNull();
+  });
+
+  test("the screen has words for it, in both languages, and shows them", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = join(import.meta.dir, "..", "..");
+    for (const [lang, text] of [
+      [
+        "es",
+        "Esta reserva lleva un cupón: quítalo antes de pagarla con un bono.",
+      ],
+      [
+        "en",
+        "This booking carries a coupon: remove it before paying it with a voucher.",
+      ],
+    ] as const) {
+      const messages = JSON.parse(
+        readFileSync(join(root, "messages", lang, "dashboard.json"), "utf8"),
+      ) as {
+        bookings: {
+          detail: { payment: { bonusErrors: Record<string, string> } };
+        };
+      };
+      expect(messages.bookings.detail.payment.bonusErrors.has_coupon).toBe(
+        text,
+      );
+    }
+    const screen = readFileSync(
+      join(
+        root,
+        "app/(dashboard)/dashboard/bookings/[id]/booking-detail-sections.tsx",
+      ),
+      "utf8",
+    );
+    expect(screen).toMatch(/tPay\.has\(`bonusErrors\.\$\{bonusError\}`\)/);
+    expect(screen).toMatch(/<p role="alert"/);
+  });
+});
+
 const confirmation = (bookingId: string) => ({
   bookingId,
   event: "confirmed" as const,

@@ -1,0 +1,120 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { writeAppliedCode } from "@/lib/coupons/applied-code";
+import type { PromoReply } from "@/lib/promo/response";
+import {
+  discountLine,
+  promoLocale,
+  type ConsentGate,
+  type PromoDismissal,
+} from "./decide";
+import { pageDismissals } from "./dismissals";
+import { PromoDialog } from "./promo-dialog";
+import { browserScheduleEnv, startPromoScheduler } from "./schedule";
+import { promoTarget } from "./target";
+
+/**
+ * The promotional window of the public site, drawn once there is one to show.
+ * It is loaded by `loader.tsx`, which asked the route and found a reply that
+ * says show, with a version she has not closed, on a page that may show it,
+ * with the cookie notice answered: that reply is handed in as a prop, so there
+ * is no second request. What is left to decide is WHEN, and `schedule.ts` does
+ * it (the delay since the page loaded, the moment after the cookie notice, a
+ * hidden tab, her typing, once per page view) with `decide.ts`'s rules; this
+ * component starts it, stops it, and draws the window when it says so.
+ *
+ * WHAT CLOSING IS. The close button, Escape and the backdrop remember the
+ * version as `closed`; the button of the window remembers it as `applied` when
+ * it carries a coupon (and as `closed` when it does not), after keeping the
+ * coupon's code for the payment step (`writeAppliedCode`), WHEREVER the button
+ * leads: the booking page of her language by default (where the code also
+ * travels in the address, `?cupon=`, which the booking page already reads, so
+ * a browser that will not keep anything, a private window, does not lose it),
+ * or the address the administrator typed for her language (`target.ts`), an
+ * address of this site in the same tab or a full `https://` one in a new tab.
+ * With an address of her own the code is kept in storage only: the address is
+ * exactly what was typed. A storage that fails
+ * costs only the memory of the choice across visits (this visit keeps its own,
+ * `dismissals.ts`), never the page.
+ */
+
+export default function PromoModal({
+  locale,
+  reply,
+  consent,
+}: {
+  locale: string;
+  reply: Extract<PromoReply, { show: true }>;
+  consent: ConsentGate;
+}) {
+  const lang = promoLocale(locale);
+  const pathname = usePathname();
+  const t = useTranslations("common.promoModal");
+  const tCommon = useTranslations("common");
+  const [open, setOpen] = useState(false);
+
+  // Looks again whenever something that can change the answer changes: the
+  // cookie notice is answered (`answered`, `answeredAtMs`: leaving them out
+  // would keep the window waiting for ever on a notice she already answered),
+  // she moves to another page, a new reply. Nothing is started while the
+  // window is open: it was shown, and the page view remembers it.
+  const { answered, answeredAtMs } = consent;
+  useEffect(() => {
+    if (open) return;
+    const scheduler = startPromoScheduler(
+      browserScheduleEnv(),
+      { pathname, reply, consent: { answered, answeredAtMs } },
+      () => setOpen(true),
+    );
+    return scheduler.stop;
+  }, [reply, answered, answeredAtMs, pathname, open]);
+
+  if (!open) return null;
+
+  // Where the button goes: the booking page by default, or the address the
+  // administrator typed for this language. A reply that got here with an
+  // address that is not one (`parsePromoReply` refuses them first) is not drawn.
+  const target = promoTarget({
+    href: reply.href,
+    code: reply.code,
+    locale: lang,
+  });
+  if (target === null) return null;
+
+  const remember = (state: PromoDismissal) => {
+    pageDismissals.add(reply.version, state);
+    setOpen(false);
+  };
+
+  const line = reply.discount ? discountLine(reply.discount, lang) : null;
+  const discountText =
+    line === null
+      ? null
+      : line.key === "discountPercent"
+        ? t("discountPercent", line.values)
+        : t("discountFixed", line.values);
+
+  return (
+    <PromoDialog
+      text={reply.text}
+      code={reply.code}
+      discountLine={discountText}
+      codeLabel={t("code")}
+      closeLabel={tCommon("close")}
+      newTabLabel={t("newTab")}
+      target={target}
+      onClose={() => remember("closed")}
+      onApply={() => {
+        if (reply.code === null) {
+          remember("closed");
+          return;
+        }
+        writeAppliedCode(reply.code);
+        remember("applied");
+      }}
+    />
+  );
+}

@@ -9,7 +9,7 @@ import { DRAFT_HOLD_MS } from "@/lib/bookings/holds-slot";
  * instead of coming back as the new type and resuming on a step that no longer
  * means what it did.
  */
-const STORAGE_KEY = "essentia_booking:v1";
+export const STORAGE_KEY = "essentia_booking:v1";
 
 export type BookingStorage = {
   step: number;

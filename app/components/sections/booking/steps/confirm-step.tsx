@@ -17,11 +17,10 @@ import {
   fullPaymentCharge,
   type PaymentSettings,
 } from "@/lib/payments/amounts";
-import {
-  formatCalendarDay,
-  formatPrice,
-  type SupportedLocale,
-} from "@/utils/format";
+import { priceBlock } from "@/lib/coupons/step-price";
+import type { CouponView } from "@/lib/coupons/step-state";
+import { formatCalendarDay, type SupportedLocale } from "@/utils/format";
+import { PriceSummary } from "./price-summary";
 
 /**
  * Finds the treatment behind the chosen tier.
@@ -48,6 +47,7 @@ export function ConfirmStep({
   time,
   details,
   staffName,
+  coupon,
 }: {
   service: BookableService;
   tierLabel: string | null;
@@ -61,6 +61,17 @@ export function ConfirmStep({
   time: string | null;
   details: DetailsState;
   staffName?: string | null;
+  /**
+   * The coupon row: what it shows (`couponView`) and what she can do. The
+   * state lives in the form, not here: the button to the bank and the last
+   * step need it, and this step is gone from the page when she goes back.
+   */
+  coupon: {
+    view: CouponView;
+    onApply: (text: string) => void;
+    onRemove: () => void;
+    onDismiss: () => void;
+  };
 }) {
   const t = useTranslations("booking.confirmStep");
   const tt = useTranslations("booking.durationStep");
@@ -133,10 +144,15 @@ export function ConfirmStep({
     listPrice != null && listPrice > 0
       ? fullPaymentCharge(listPrice, settings)
       : null;
-  const fullDiscount =
-    full && listPrice != null
-      ? Math.round((listPrice - full.chargeEur) * 100) / 100
-      : 0;
+  // With the server's answer about a coupon the lines are ITS cents; without
+  // one they are the figures above, as they have always been.
+  const block = priceBlock({
+    normal:
+      listPrice != null && full
+        ? { listEur: listPrice, chargeEur: full.chargeEur }
+        : null,
+    preview: coupon.view.preview,
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -220,45 +236,13 @@ export function ConfirmStep({
           </dl>
         ))}
 
-        {/* What it costs */}
-        <div className="border-sand-100 flex flex-col gap-2 border-t pt-4">
-          {duration && (
-            <div className="flex items-baseline justify-between text-sm">
-              <span className="text-petroleum-400">{t("durationLabel")}</span>
-              <span className="text-petroleum-700">{duration}</span>
-            </div>
-          )}
-          {listPrice != null && full && (
-            <>
-              <div className="flex items-baseline justify-between text-sm">
-                <span className="text-petroleum-400">{t("priceLabel")}</span>
-                <span className="text-petroleum-700">
-                  {formatPrice(listPrice, locale as SupportedLocale)}
-                </span>
-              </div>
-              {/* Only when the settings give a discount for paying online */}
-              {fullDiscount > 0 && (
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="text-petroleum-400">
-                    {t("discountLabel")}
-                  </span>
-                  <span className="text-red-600">
-                    −{formatPrice(fullDiscount, locale as SupportedLocale)} (−
-                    {settings.fullPaymentDiscountPercent}%)
-                  </span>
-                </div>
-              )}
-              <div className="border-sand-100 flex items-baseline justify-between border-t pt-2">
-                <span className="text-petroleum-700 font-medium">
-                  {t("payNowLabel")}
-                </span>
-                <span className="font-display text-petroleum-700 text-xl">
-                  {formatPrice(full.chargeEur, locale as SupportedLocale)}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
+        {/* What it costs: Price, Coupon, Total */}
+        <PriceSummary
+          duration={duration}
+          block={block}
+          onlinePercent={settings.fullPaymentDiscountPercent}
+          coupon={coupon}
+        />
       </div>
 
       {/* How she pays: one way, the whole price now, already shown above as

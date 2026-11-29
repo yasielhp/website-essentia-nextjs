@@ -93,9 +93,27 @@ const WRITERS = [
   "app/lib/bookings/desk-create.ts",
   "app/lib/bookings/for-staff.ts",
   "app/lib/bookings/public-booking.ts",
+  // A client who came back from the bank without paying lets go of her booking
+  // (`releaseAbandonedBooking`): by CLAIM, like the public form's own writes,
+  // not by `bookingAccess` (a guest has no account). One update, of the
+  // status alone, conditioned on the booking still waiting for its payment.
+  "app/lib/bookings/release-abandoned.ts",
   "app/lib/bookings/run-expire-unpaid.ts",
   "app/lib/calendar-propagate.ts",
   "app/lib/calendar-sync.ts",
+  // The coupon of a booking waiting for its payment (`setBookingCoupon`): by
+  // CLAIM, like the public form's own writes, not by `bookingAccess` (a guest
+  // has no account). It writes the one column `coupon_id`, as a compare-and-set
+  // conditioned on the booking still being open and on the value it read.
+  "app/lib/coupons/booking-coupon.ts",
+  // The checkout's coupon module (`resolveCheckoutCoupon`): the ONE write it
+  // makes to `bookings` is taking a coupon that stopped working off a booking
+  // (`coupon_id` back to null), as a compare-and-set on the coupon it read, for
+  // a booking that is still waiting for its payment and whose browser holds
+  // the claim (the route verifies it before it calls this). It also supplies
+  // the condition on `coupon_id` that the route's own conditional write adds
+  // (`guardCoupon`), so the route never names the column.
+  "app/lib/coupons/checkout-coupon.ts",
   "app/services/booking-payments.service.ts",
 ];
 
@@ -208,6 +226,192 @@ describe("the doors that write instead of the browser", () => {
     });
   });
 
+  test("the coupon of a booking: a server action over a strict schema, by the claim this browser holds and never by an id", () => {
+    const door = read("app/actions/booking-coupon.ts");
+    const core = read("app/lib/coupons/booking-coupon.ts");
+    expect({
+      server: /^\s*["']use server["']/m.test(door),
+      onlyAsyncFunctions: !/export\s+(const|type|let|class|\{)/.test(door),
+      strict: (core.match(/z\.strictObject\(/g) ?? []).length,
+      serviceKey: core.includes("getAdminClient()"),
+      // Its claim, never a bare id; and not a dashboard action, so no account
+      // check of the team's kind.
+      byClaim: core.includes("holdsClaim("),
+      byBookingAccess: core.includes("bookingAccess("),
+      browserClient: runsInBrowser(core),
+      // The booking, conditioned on its still being open (a payment landing
+      // between the read and the write matches nothing)...
+      conditioned:
+        /\.update\(\{ coupon_id: next \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)/.test(
+          core,
+        ),
+      // ...and on the coupon it read, so a call that lost a race to another
+      // tab matches nothing instead of overwriting it...
+      compareAndSet:
+        core.includes('open.is("coupon_id", null)') &&
+        core.includes('open.eq("coupon_id", previous)'),
+      // ...the one column, never a price, a status or a payment...
+      updates: (core.match(/\.update\(/g) ?? []).length,
+      // ...and never a use of a coupon: the checkout owns that table (an
+      // order open at the bank was priced with it), so this module does not
+      // even name it in a query.
+      touchesUses: /from\(\s*["'`]coupon_redemptions["'`]/.test(core),
+      deletes: /\.delete\s*\(/.test(core),
+    }).toEqual({
+      server: true,
+      onlyAsyncFunctions: true,
+      strict: 1,
+      serviceKey: true,
+      byClaim: true,
+      byBookingAccess: false,
+      browserClient: false,
+      conditioned: true,
+      compareAndSet: true,
+      updates: 1,
+      touchesUses: false,
+      deletes: false,
+    });
+  });
+
+  test("the release of an abandoned booking: a server action over a strict schema, by the claim this browser holds, one conditional update of the status alone", () => {
+    const door = read("app/actions/booking-release.ts");
+    const core = read("app/lib/bookings/release-abandoned.ts");
+    const code = core
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .join("\n");
+    expect({
+      server: /^\s*["']use server["']/m.test(door),
+      onlyAsyncFunctions: !/export\s+(const|type|let|class|\{)/.test(door),
+      strict: (core.match(/z\.strictObject\(/g) ?? []).length,
+      serviceKey: core.includes("getAdminClient()"),
+      // Its claim, never a bare id; not a dashboard action.
+      byClaim: core.includes("holdsClaim("),
+      byBookingAccess: core.includes("bookingAccess("),
+      browserClient: runsInBrowser(core),
+      // The booking, conditioned on its still waiting for its payment (a
+      // payment landing between the read and the write matches nothing)...
+      conditioned:
+        /\.update\(\{ status: "cancelled" \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)/.test(
+          code,
+        ),
+      // ...the one update, and never a coupon, a price or a delete.
+      updates: (code.match(/\.update\(/g) ?? []).length,
+      touchesCoupons: /coupon_id|coupon_redemptions/.test(code),
+      deletes: /\.delete\s*\(/.test(code),
+    }).toEqual({
+      server: true,
+      onlyAsyncFunctions: true,
+      strict: 1,
+      serviceKey: true,
+      byClaim: true,
+      byBookingAccess: false,
+      browserClient: false,
+      conditioned: true,
+      updates: 1,
+      touchesCoupons: false,
+      deletes: false,
+    });
+  });
+
+  test("`coupon_id` of a booking is named by four writers and no other: the voucher draw, which only READS it, the form's last step, which attaches it only when a coupon is attached, the coupon's own action, and the checkout's coupon module (never the route itself)", () => {
+    // The key is in a payload only when a coupon is attached (a booking with
+    // none must work on a database without the coupons migration, applied to
+    // the live one on 2026-11-28: the test of the last step checks that the
+    // stored row has no such key at all). The
+    // checkout names it in ONE module, `checkout-coupon.ts`: the read of the
+    // booking's coupon, the detach of a coupon that stopped working and the
+    // condition its conditional write carries. The route imports those and
+    // never writes the column's name, so code running on a database without
+    // the migration has a single place to look at for "no query names it".
+    expect(WRITERS.filter((path) => /\bcoupon_id\b/.test(read(path)))).toEqual([
+      // `assignBookingBonus` reads it to refuse a booking that carries a
+      // coupon (a voucher session would leave it paid with its coupon and its
+      // use); it never writes it (pinned below).
+      "app/actions/bonuses.ts",
+      "app/lib/bookings/public-booking.ts",
+      "app/lib/coupons/booking-coupon.ts",
+      "app/lib/coupons/checkout-coupon.ts",
+    ]);
+    expect(read("app/api/checkout/booking-session/route.ts")).not.toMatch(
+      /\bcoupon_id\b/,
+    );
+    // The voucher draw only reads the column: no payload of its writes has it.
+    const bonuses = read("app/actions/bonuses.ts");
+    expect(bonuses).toMatch(/\.select\(\s*"[^"]*\bcoupon_id\b/);
+    expect(bonuses).not.toMatch(/\.update\(\{[^}]*\bcoupon_id\b/);
+    expect(bonuses).toMatch(
+      /if \(booking\.coupon_id\) return \{ error: "has_coupon" \}/,
+    );
+    const form = read("app/lib/bookings/public-booking.ts");
+    // Written only through the conditional spread, never as a key of its own
+    // (the lines of code that name it, comments aside).
+    const code = form
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .filter((line) => /\bcoupon_id\b/.test(line));
+    expect(code.map((line) => line.trim())).toEqual([
+      "const coupon = couponId ? { coupon_id: couponId } : {};",
+    ]);
+    expect(form).not.toMatch(/coupon_id:\s*(undefined|null)/);
+    // And no read of the booking asks for it.
+    expect(form).not.toMatch(/select\([^)]*coupon_id/);
+  });
+
+  test("the checkout's coupon module writes `coupon_id` in one way only: to null, for the coupon it read, on a booking still waiting for its payment, and it never writes a price or a status", () => {
+    const core = read("app/lib/coupons/checkout-coupon.ts");
+    const route = read("app/api/checkout/booking-session/route.ts");
+    // The code, comments aside.
+    const code = core
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\/?\*)/.test(line))
+      .join("\n");
+    expect({
+      serviceKey: core.includes("getAdminClient"),
+      byClaim:
+        route.indexOf("holdsClaim(") < route.indexOf("resolveCheckoutCoupon("),
+      browserClient: runsInBrowser(core),
+      byBookingAccess: core.includes("bookingAccess("),
+      // The one update, and its shape: a null, the booking, the coupon it
+      // read, still pending, still unpaid.
+      updates: (code.match(/\.update\(/g) ?? []).length,
+      detach:
+        /\.update\(\{ coupon_id: null \}\)\s*\.eq\("id", bookingId\)\s*\.eq\("coupon_id", couponId\)\s*\.eq\("status", "pending"\)\s*\.in\("payment_status", OPEN_PAYMENT\)\s*\.select\("id"\)/.test(
+          code,
+        ),
+      // Never a price, a status, an order or a payment.
+      writesMore:
+        /\.update\(\{[^}]*\b(price_eur|status|payment_status|stripe_session_id|payment_mode|amount_paid_eur)\b/.test(
+          code,
+        ),
+      // The condition the route's write carries: null, or the coupon priced.
+      guards:
+        code.includes('query.is("coupon_id", null)') &&
+        code.includes('query.eq("coupon_id", guard.couponId)'),
+      // Nothing about the booking is deleted or inserted here.
+      deletesBookings:
+        /from\(\s*["'`]bookings["'`]\s*\)\s*\.(delete|insert|upsert)\b/.test(
+          code,
+        ),
+      // `bookings` is read in two places (the coupon and the lost write) and
+      // written in one.
+      bookingReads: (
+        code.match(/from\(\s*["'`]bookings["'`]\s*\)\s*\.select\(/g) ?? []
+      ).length,
+    }).toEqual({
+      serviceKey: true,
+      byClaim: true,
+      browserClient: false,
+      byBookingAccess: false,
+      updates: 1,
+      detach: true,
+      writesMore: false,
+      guards: true,
+      deletesBookings: false,
+      bookingReads: 2,
+    });
+  });
+
   test("the desk's: the team only, over a strict schema", () => {
     const door = read("app/actions/desk-booking.ts");
     const core = read("app/lib/bookings/desk-create.ts");
@@ -251,6 +455,12 @@ describe("the doors that write instead of the browser", () => {
       ["app/actions/staff-whatsapp.ts", 1],
       ["app/actions/calendar-propagate.ts", 2],
       ["app/actions/booking-events.ts", 1],
+      // A READ of one booking's coupon (`fetchBookingCoupon`): it writes
+      // nothing, but it hands out the price a client was given and the code
+      // she used, so a partner must not read it on somebody else's booking.
+      // `app/actions/booking-coupon-view.test.ts` runs it and pins the order
+      // (the check before the read).
+      ["app/actions/booking-coupon-view.ts", 1],
     ] as const) {
       const found = (read(path).match(/bookingAccess\(/g) ?? []).length;
       expect({ path, calls: found }).toEqual({ path, calls });

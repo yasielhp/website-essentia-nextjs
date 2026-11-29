@@ -39,5 +39,11 @@ export const config = {
   // `monitoring` is the Sentry tunnel (`tunnelRoute` in next.config.ts). It has
   // no entry in `routing.pathnames`, so next-intl would answer 404 and every
   // client-side error report would be lost.
-  matcher: ["/((?!_next|monitoring|opengraph-image|twitter-image|.*\\..*).*)"],
+  //
+  // `api/promo-modal` is the public, CDN-cacheable answer of the promotional
+  // window: the session refresh below would put a `Set-Cookie` on a response
+  // the CDN may keep and hand to the next visitor. It reads no session.
+  matcher: [
+    "/((?!_next|monitoring|opengraph-image|twitter-image|api/promo-modal(?:/|$)|.*\\..*).*)",
+  ],
 };

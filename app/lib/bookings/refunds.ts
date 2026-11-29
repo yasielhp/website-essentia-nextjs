@@ -15,6 +15,7 @@ import { formatLongDate } from "@/lib/format-date";
 import { formatPrice } from "@/utils/format";
 import { hoursUntilSession } from "@/lib/bookings/cancellation-window";
 import {
+  OVERPAID_REASON,
   REFUND_OWED,
   REFUND_WAIVED,
   SLOT_TAKEN_REASON,
@@ -62,7 +63,7 @@ export type RefundContext = {
 };
 
 const SELECT =
-  "id, status, payment_status, payment_mode, amount_paid_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_title, date, time, service_tiers(label)";
+  "id, status, payment_status, payment_mode, amount_paid_eur, price_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_title, date, time, service_tiers(label)";
 
 /**
  * The booking and its payment history; null only when the booking itself
@@ -396,6 +397,119 @@ export async function recordDuplicatePayment(input: {
 }
 
 /**
+ * What an overpayment writes to the history: the words (`payment/overpaid`:
+ * "Pago de 70,00 € sobre un precio de 63,00 €: sobran 7,00 €") and the debt
+ * for the excess alone, a `refund_owed` with reason `overpaid` (NOT
+ * `duplicate`: it belongs to the booking's own order).
+ *
+ * Returned, not written: `handleBookingPaid` records them in ONE batch with
+ * the `payment/paid` entry (`recordBookingEvents`, a single insert), so there
+ * is never a booking whose payment is on record and whose excess is not. Were
+ * they separate writes, a failure between them would leave exactly that, and
+ * nothing repairs it: Redsys is always answered 200, so it never repeats the
+ * notification, and `judgeArrival` would call a repeat a `retry` and write
+ * nothing. What the batch itself leaves when the insert fails is all or
+ * nothing: no `payment/paid` entry either, so the booking page shows the
+ * booking as paid under an order with no Redsys payment on record (the
+ * "figura pagada" doubt card, `suspectedOnline`), never as a clean booking
+ * that kept an excess. To repair it by hand: compare `amount_paid_eur` with
+ * `price_eur` on the booking, return the difference in the Redsys portal
+ * under that order and lower `amount_paid_eur` to the price on the edit
+ * screen.
+ *
+ * The caller asks `hasOverpaidDebt` first: one debt per Redsys order, ever.
+ */
+export function overpaidEvents(input: {
+  bookingId: string;
+  orderId: string | null;
+  /** What the booking holds after this payment. */
+  paidEur: number;
+  /** The price it is judged against, at the moment of the write. */
+  priceEur: number;
+  /** `paidEur` less `priceEur`, in whole cents (`amountOverpaid`). */
+  overpaidEur: number;
+}): BookingEventInput[] {
+  const { bookingId, orderId, paidEur, priceEur, overpaidEur } = input;
+  const paid = formatPrice(paidEur, "es");
+  const price = formatPrice(priceEur, "es");
+  const excess = formatPrice(overpaidEur, "es");
+  return [
+    {
+      bookingId,
+      channel: "payment",
+      event: "overpaid",
+      actorRole: "system",
+      summary:
+        `Pago de ${paid} sobre un precio de ${price}: sobran ${excess}` +
+        (orderId ? ` · pedido ${orderId}` : "") +
+        " · la reserva sigue pagada y confirmada; solo se debe devolver lo que sobra",
+      providerId: orderId,
+      payload: { orderId, paidEur, priceEur, overpaidEur },
+    },
+    {
+      bookingId,
+      channel: "payment",
+      event: REFUND_OWED,
+      actorRole: "system",
+      summary:
+        `Reembolso pendiente · ${excess}` +
+        (orderId ? ` · pedido ${orderId}` : "") +
+        " · pagó de más",
+      providerId: orderId,
+      payload: {
+        amountEur: overpaidEur,
+        orderId,
+        reason: OVERPAID_REASON,
+        paidEur,
+        priceEur,
+      },
+    },
+  ];
+}
+
+/**
+ * The office's email for an overpayment: the excess to return, the order to
+ * return it under, what was charged and the price, and that the booking stays.
+ * Awaited by the webhook after its entries are written. Never throws.
+ */
+export async function tellOfficeOfOverpayment(input: {
+  bookingId: string;
+  orderId: string | null;
+  paidEur: number;
+  priceEur: number;
+  overpaidEur: number;
+}): Promise<void> {
+  const { bookingId, orderId, paidEur, priceEur, overpaidEur } = input;
+  try {
+    const ctx = await readRefundContext(bookingId);
+    if (!ctx) {
+      console.error("[refunds] overpaid payment, booking unreadable:", {
+        bookingId,
+        orderId,
+      });
+      return;
+    }
+    await tellTheOffice(ctx, {
+      amount: formatPrice(overpaidEur, "es"),
+      orderId,
+      source: "overpaid",
+      late: false,
+      overpaid: {
+        paid: formatPrice(paidEur, "es"),
+        price: formatPrice(priceEur, "es"),
+      },
+      actorRole: "system",
+      actorId: null,
+    });
+  } catch (err) {
+    console.error(
+      "[refunds] could not tell the office of the overpayment:",
+      err,
+    );
+  }
+}
+
+/**
  * Money that arrived for an hour another booking of the professional already
  * held (`handleBookingPaid` recorded it on the booking, unconfirmed): it is
  * owed back unless the team finds the client another hour. A `refund_owed`
@@ -508,6 +622,8 @@ async function tellTheOffice(
     unverified?: boolean;
     /** A duplicate payment: the order the booking was first paid with. */
     duplicateOf?: string | null;
+    /** An overpayment: what was charged and the price, already formatted. */
+    overpaid?: { paid: string; price: string };
     actorRole: BookingEventActorRole;
     actorId: string | null;
   },
@@ -522,7 +638,7 @@ async function tellTheOffice(
   const subject =
     notice.source === "slot_taken" && !notice.unverified
       ? `Pago recibido para una hora ya ocupada: reembolsar o recolocar — ${notice.amount} · ${clientName}`
-      : `${notice.unverified ? "Revisar reembolso" : notice.source === "duplicate" ? "Reembolso pendiente (pago duplicado)" : "Reembolso pendiente"} — ${notice.amount} · ${clientName}`;
+      : `${notice.unverified ? "Revisar reembolso" : notice.source === "duplicate" ? "Reembolso pendiente (pago duplicado)" : notice.source === "overpaid" ? "Reembolso pendiente (pagó de más)" : "Reembolso pendiente"} — ${notice.amount} · ${clientName}`;
   const entry: BookingEventInput = {
     bookingId: b.id,
     channel: "email",
@@ -552,6 +668,7 @@ async function tellTheOffice(
         late: notice.late,
         unverified: notice.unverified === true,
         duplicateOf: notice.duplicateOf ?? null,
+        overpaid: notice.overpaid ?? null,
         bookingUrl: `${getAppUrl()}/dashboard/bookings/${b.id}`,
       }),
     });
@@ -591,7 +708,9 @@ export async function withdrawRefundOnReactivation(input: {
       ctx.entries,
       online,
     );
-    if (pending.kind !== "owed") return;
+    // The excess of an overpayment (`overpaid`) is not what the cancellation
+    // owed: bringing the booking back leaves it owed.
+    if (pending.kind !== "owed" || pending.overpaid) return;
     await recordBookingEvent({
       bookingId: input.bookingId,
       channel: "payment",

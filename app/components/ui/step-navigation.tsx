@@ -6,7 +6,7 @@ export type StepNavigationLabels = {
   back: string;
   /** The text of the "next" button, already composed ("Next: Your details"). */
   next: string;
-  /** Shown on "next" while the step is being checked. */
+  /** Shown on "next", and on the final action, while the step is being checked. */
   checking: string;
   /** The final action: "Confirm", "Pay". */
   confirm: string;
@@ -28,6 +28,7 @@ export function StepNavigation({
   loading,
   checking,
   canProceed,
+  backHidden = false,
   onBack,
   onNext,
   onConfirm,
@@ -38,6 +39,11 @@ export function StepNavigation({
   loading: boolean;
   checking: boolean;
   canProceed: boolean;
+  /**
+   * The way back is closed: the booking form, once the booking is made, may
+   * not change what the booking is. Default open, as every other caller.
+   */
+  backHidden?: boolean;
   onBack: () => void;
   onNext: () => void;
   onConfirm: () => void;
@@ -45,7 +51,7 @@ export function StepNavigation({
 }) {
   return (
     <div className="flex w-full items-center justify-center gap-3">
-      {step > 0 && (
+      {step > 0 && !backHidden && (
         <Button
           variant="outline"
           size="md"
@@ -71,10 +77,18 @@ export function StepNavigation({
           variant="solid"
           size="md"
           onClick={onConfirm}
-          disabled={loading}
+          // `checking` holds the final action too: the booking form's payment
+          // step is asking the server about a coupon, and a press in that time
+          // would send a code nobody has checked. (The bonus checkout passes
+          // `checking={false}`.)
+          disabled={loading || checking}
           className="flex-1 sm:flex-none"
         >
-          {loading ? labels.confirming : labels.confirm}
+          {loading
+            ? labels.confirming
+            : checking
+              ? labels.checking
+              : labels.confirm}
         </Button>
       )}
     </div>

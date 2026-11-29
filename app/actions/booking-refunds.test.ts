@@ -154,6 +154,7 @@ describe("fetchBookingRefund", () => {
       state: { kind: "owed", amountEur: 100 },
       unverifiedEur: 0,
       refundableEur: 100,
+      markableNowEur: 100,
       canMark: true,
       duplicates: [],
       canMarkDuplicates: true,

@@ -1,6 +1,7 @@
 "use client";
 
 import { partnerMayEdit } from "@/lib/bookings/partner-window";
+import { paymentSeedPrice } from "@/lib/bookings/edit-price";
 import { useState, useEffect, useReducer } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -45,6 +46,7 @@ import { useLocationOptions } from "../../_shared/location-options";
 import { PaymentFields } from "../../_shared/payment-fields";
 import { RefundOnCancel } from "./refund-on-cancel";
 import { BonusOnCancel } from "./bonus-on-cancel";
+import { CouponNote } from "./coupon-note";
 import { bonusChoiceOnSave } from "@/lib/bonuses/cancellation";
 
 // ─── Helpers ──────────────────────────────────────────────────
@@ -128,6 +130,7 @@ export default function EditBookingPage() {
     origStatus,
     origPaymentMode,
     origPartlyPaid,
+    origPricing,
   } = useBookingEditData({
     id,
     serviceId,
@@ -288,6 +291,10 @@ export default function EditBookingPage() {
         />
 
         <div className="space-y-3">
+          {/* A booking that took a coupon loses its discount if its session
+              type or its place changes: said before, not found out after. */}
+          <CouponNote bookingId={id} />
+
           {/* ── 1. Status ── */}
           <StatusSection
             status={status}
@@ -413,9 +420,13 @@ export default function EditBookingPage() {
           {/* ── 7. Payment ── */}
           <PaymentFields
             value={payment}
-            priceEur={
-              selectedTier ? resolvePrice(selectedTier, location) : null
-            }
+            priceEur={paymentSeedPrice({
+              original: origPricing,
+              now: { tierId, location },
+              listPrice: selectedTier
+                ? resolvePrice(selectedTier, location)
+                : null,
+            })}
             onChange={(value) => dispatchForm({ type: "SET_PAYMENT", value })}
             disabled={submitting}
             keepPartial={origPartlyPaid}

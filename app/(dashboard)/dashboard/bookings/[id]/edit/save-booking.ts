@@ -8,6 +8,7 @@ import {
   syncBookingToCalendars,
 } from "@/actions/calendar-propagate";
 import type { UpdateBookingPayload } from "@/types/booking";
+import { repricedOnEdit } from "@/lib/bookings/edit-price";
 import { localDateStr } from "@/utils/format";
 import {
   amountPaidOf,
@@ -183,11 +184,9 @@ export async function updateBooking(
 ): Promise<{ error: string | null }> {
   // The price is worked out again only when the session type or the place
   // changed. Otherwise the stored one stands: a booking paid on the web may
-  // carry a discount that the centre price would silently undo.
-  const repriced =
-    !original ||
-    draft.tierId !== original.tierId ||
-    draft.location !== original.location;
+  // carry a discount that the centre price would silently undo. The screen asks
+  // the same function what to prefill "Paid" with, so the two cannot disagree.
+  const repriced = repricedOnEdit(original, draft);
 
   const { error } = await updateBookingByAdmin(
     token,
