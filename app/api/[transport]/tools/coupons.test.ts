@@ -33,7 +33,7 @@ import type { ToolResult, ToolServer } from "@/lib/mcp/tool";
  *
  * `coupons` and `coupon_redemptions` are fakes of tables that the live database
  * has (the migration is applied) but this suite cannot see, and so is
- * `promo_windows` (its migration is not applied yet): see
+ * `promo_windows` (its migration is applied since 2026-11-29): see
  * `fake-coupon-admin-db.ts` for what a fake cannot show (the embed through the
  * foreign key, PostgREST's own parsing of a filter). The clock is pinned.
  * Modules are put back afterwards.

@@ -193,8 +193,15 @@ beforeEach(async () => {
 });
 
 describe("the file", () => {
-  test("says on its first line that it is not applied", () => {
-    expect(source.split("\n")[0]).toStartWith("-- NOT APPLIED.");
+  // The first line says when the file was applied to the live database (the
+  // sibling migrations' tests pin theirs the same way).
+  test("says when it was applied", () => {
+    expect(source.split("\n")[0]).toStartWith(
+      "-- APPLIED to the live database on 20",
+    );
+    expect(source.split("\n")[0]).toBe(
+      '-- APPLIED to the live database on 2026-11-29, and verified (see "Verify afterwards" below). (Was: NOT APPLIED.)',
+    );
   });
 
   test("every comment is a whole line, so the command's filter takes them all and the string opens with SQL", () => {

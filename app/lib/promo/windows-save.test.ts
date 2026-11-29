@@ -37,8 +37,8 @@ import {
  * refusal, and that none of it touches `app_settings`, where the single window
  * of before is left for a rollback.
  *
- * The table does not exist on the live database (its migration is not
- * applied), and a test never touches it anyway: everything stands on
+ * The table exists on the live database (its migration is applied since
+ * 2026-11-29), and a test never touches it anyway: everything stands on
  * `fake-coupon-admin-db.ts`, which does NOT simulate the exclusion constraint
  * (its refusal is answered through `answer` where a test needs it; the
  * constraint itself is tested on a real Postgres in

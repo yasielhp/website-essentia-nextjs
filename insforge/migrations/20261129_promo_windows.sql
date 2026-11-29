@@ -1,4 +1,4 @@
--- NOT APPLIED. Apply right before the deploy that uses it (see "ORDER"), with the owner's approval.
+-- APPLIED to the live database on 2026-11-29, and verified (see "Verify afterwards" below). (Was: NOT APPLIED.)
 --
 -- Several welcome windows (docs/plans/2026-11-29-promo-windows-list-design.md,
 -- the owner's decisions of 2026-11-29; contracts in

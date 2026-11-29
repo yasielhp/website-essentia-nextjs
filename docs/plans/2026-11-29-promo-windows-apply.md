@@ -2,6 +2,14 @@
 
 Para la dueña y para Xela. Está escrita con lo que hay en el código de la rama `feat/promo-windows`, que sale de `feat/coupons`. Para escribirla no se ha leído ni escrito nada en la base de datos viva. Decisiones: `docs/plans/2026-11-29-promo-windows-list-design.md`. Plan: `docs/plans/2026-11-29-promo-windows-plan.md`. Detalle técnico: `CLAUDE.md`, apartado «Coupons», punto «The promotional windows».
 
+**Estado a 2026-11-29 (tarde).** Con el visto bueno de la dueña se han hecho los pasos B, C, D y E, antes de lo previsto, porque quería crear las ventanas ya:
+
+- La migración está **aplicada y verificada** (RLS activada, sin políticas, la clave pública no puede escribir, las dos restricciones, la copia y una lectura por el SDK).
+- Se acortó la copia «Bienvenida · apertura» (del 30 de noviembre al 15 de diciembre) y se crearon **«Navidad»** (16 a 31 de diciembre, `NEWSLETTER10`) y **«Año nuevo»** (1 a 31 de enero, `BIENVENIDA10`), las tres encendidas. Leídas con el cargador y la decisión de la web, salen justo en sus días y no el 29 de noviembre ni desde el 1 de febrero.
+- El paso G ya está hecho en el repositorio.
+- **Falta A y F**: `feat/coupons` fusionada y desplegada, y después esta rama. **Mientras tanto, la ventana no se edita en el panel de la rama `feat/coupons`**: guarda en `app_settings`, que el código nuevo no lee, y ese cambio se perdería. Edítalas solo en el panel nuevo.
+- Los cupones siguen con inicio el 29 de noviembre (decisión pendiente de la dueña); las ventanas empiezan el 30.
+
 **Lo esencial.**
 
 1. El código está hecho y probado con tests. La migración se ha probado en una base Postgres en memoria (PGlite), no en la base viva. La migración (`insforge/migrations/20261129_promo_windows.sql`) está **escrita y NO aplicada**. El código **no está publicado**.
