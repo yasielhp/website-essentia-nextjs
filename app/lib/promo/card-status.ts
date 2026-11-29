@@ -1,152 +1,266 @@
+import { canaryDayOf } from "@/lib/coupons/form-state";
 import { discountLabel, type DiscountLabel } from "@/lib/coupons/list-view";
 import type { CouponListReply } from "@/lib/coupons/read";
 import { couponsKnownFrom } from "./coupons-known";
-import { loadPromo, type PromoLoad } from "./editor-load";
+import type { PromoClash } from "./form-submit";
 import { formFromSetting } from "./form-state";
-import {
-  blocksShowing,
-  warningsOf,
-  type CouponsKnown,
-  type PromoWarning,
-} from "./form-warnings";
+import { warningsOf, type CouponsKnown } from "./form-warnings";
 import {
   isPromoTextComplete,
+  parsePromoModal,
   PROMO_LOCALES,
   type PromoLocale,
   type PromoModal,
 } from "./schema";
+import { promoDatesState } from "./window";
+import { parsePromoWindowId, type PromoWindowSummary } from "./windows";
 
 /**
- * What the window's CARD in Settings says about it, decided apart from the
- * component that draws it: whether it is on, in which languages it can be shown,
- * which coupon it announces and whether that coupon would work, or that the
- * status could not be read.
+ * What the windows' CARD in Settings says about them, decided apart from the
+ * component that draws it: one row per window with its state, its Canary
+ * dates and its coupon, which one is showing on the website now (the card
+ * draws its preview), what a press of a row's switch means, or that the list
+ * could not be read.
  *
- * It reuses what the window's own page uses and derives nothing a second time:
- * the read and its failure rule (`loadPromo`: a read that did not work is a
- * FAILURE, never an empty "off", which a person would take for the real
- * state), the completeness of a language (`isPromoTextComplete`), and the
- * page's warnings (`warningsOf`, which asks `couponWarningOf` and
- * `promoDatesState`).
+ * It reuses what each window's own page uses and derives nothing a second
+ * time: the completeness of a language (`isPromoTextComplete`), the dates
+ * (`promoDatesState`, the public route's own question) and the coupon's
+ * warnings (`warningsOf`, which asks `couponWarningOf`).
  *
- * A window that is OFF says only that it is off: a coupon that would not work,
- * or dates that have passed, change nothing for a window nobody sees, so none
- * of that is said (and the coupons are not even read). A window that is ON but
- * cannot be seen now (no language is complete, its coupon would not work, its
- * dates say so) is `blocked`, and the card draws an amber pill, not a green one.
+ * The state of a row, the first that applies:
  *
- * Only the warnings that a person cannot read off the card's own preview are
- * kept: a coupon that does not exist or would not work, and dates that say
- * the window is not showing. "A language is missing" and "nothing would show"
- * are the preview's language switch (a marked language, a placeholder title),
- * and "no coupon" is a preview with no chip.
+ *  - `unreadable`: the row is not a window the schema accepts (the site skips
+ *    it); there is nothing to judge, and no switch to press;
+ *  - `off`: switched off. Nothing else is said of it: a coupon that would not
+ *    work, or dates that have passed, change nothing for a window nobody sees;
+ *  - `scheduled` / `ended`: on, but its dates say not yet, or no more;
+ *  - `blocked`: on and inside its dates, but nobody would see it: no language
+ *    has a title and a button, or its coupon does not exist or would not work
+ *    (the amber "on, but not showing");
+ *  - `showing`: on, inside its dates, a language to show it in and a coupon
+ *    (if it names one) that works: what a visitor sees now (green).
  *
- * The card draws the window as a visitor will see it (the page's own preview),
- * so the status carries the saved texts, the delay and what the coupon takes
- * off. The coupons are read whenever the window names one, on or off: without
- * them the chip of the preview could not say the discount. A window that is
- * off still says nothing ABOUT the coupon (no warning, nothing unchecked).
+ * The coupons are read only when some window names one (one read of every
+ * coupon and its uses, which a list of windows without coupons should not pay
+ * for). A list of coupons that could not be read is "could not be checked",
+ * never "the coupon is fine" nor "it is not": the row's state is then judged
+ * without the coupon and says so (`couponChecked`), as the card did when it
+ * held one window.
+ *
+ * A list that could not be read is a FAILURE, never an empty table: "no
+ * windows" would read as the website showing none.
  */
 
-/** The warnings the card repeats; the page says all of them. */
-const CARD_WARNINGS: ReadonlySet<PromoWarning["kind"]> = new Set([
-  "couponUnknown",
-  "couponProblem",
-  "notStarted",
-  "ended",
-]);
+export type WelcomeRowState =
+  "showing" | "scheduled" | "ended" | "blocked" | "off" | "unreadable";
 
-export type WelcomeCardStatus =
-  | { kind: "failed" }
-  | {
-      kind: "ready";
-      enabled: boolean;
-      /** There is no row yet: the window was never set up. */
-      neverSaved: boolean;
-      /** A row exists but is not a window: the site shows none. */
-      unreadable: boolean;
-      /** The languages that have a title and a button, so can be shown. */
-      complete: PromoLocale[];
-      couponCode: string | null;
-      /** False when the window names a coupon and the coupons could not be read: nothing is said of it. */
-      couponChecked: boolean;
-      warnings: PromoWarning[];
-      /** On, but nobody would see it now. */
-      blocked: boolean;
-      /** The saved texts of each language, as the preview draws them. */
-      content: PromoModal["content"];
-      delaySeconds: number;
-      /** What the coupon takes off, when the coupons were read and hold it; else null. */
-      discount: DiscountLabel | null;
-    };
+/** One window as the card's table shows it. */
+export type WelcomeRow = {
+  id: string;
+  name: string;
+  state: WelcomeRowState;
+  /** Its switch as saved; null for a row that cannot be read (no switch to press). */
+  enabled: boolean | null;
+  /** Its first and last Canary days (`YYYY-MM-DD`); null on a side it has none. */
+  startsOn: string | null;
+  endsOn: string | null;
+  couponCode: string | null;
+  /**
+   * False when a window that is on names a coupon and the coupons could not be
+   * read: its state then says nothing about the coupon, and the card says so.
+   */
+  couponChecked: boolean;
+  /** The window as saved, for the preview; null for a row that cannot be read. */
+  window: PromoModal | null;
+  /** The languages that have a title and a button, so can be shown. */
+  complete: PromoLocale[];
+  /** What the coupon takes off, when the coupons were read and hold it; else null. */
+  discount: DiscountLabel | null;
+};
 
-export function cardStatusOf(
-  load: PromoLoad,
+/** What the card read: the windows, the coupons they name, and when. */
+export type WelcomeCardData = {
+  windows: PromoWindowSummary[];
+  coupons: CouponsKnown;
+  /** The moment the answers arrived: every row is judged at it. */
+  at: Date;
+};
+
+export type WelcomeCardList = {
+  rows: WelcomeRow[];
+  /** The window a visitor sees now (its preview is drawn under the table); null when none. */
+  showing: WelcomeRow | null;
+  /** Some window that is on names a coupon that could not be checked. */
+  couponsUnchecked: boolean;
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The list the server answered (`listPromoWindows`), checked rather than
+ * trusted, or null when it is not one: an answer that failed, or is not the
+ * shape the server sends, is a failure, never an empty list. A window the
+ * schema refuses is listed as unreadable (`window: null`), as the server
+ * lists it.
+ */
+export function windowsFrom(reply: unknown): PromoWindowSummary[] | null {
+  if (!isObject(reply) || reply.ok !== true) return null;
+  if (!Array.isArray(reply.windows)) return null;
+  const out: PromoWindowSummary[] = [];
+  for (const item of reply.windows as unknown[]) {
+    if (!isObject(item)) return null;
+    const id = parsePromoWindowId(item.id);
+    if (id === null) return null;
+    if (typeof item.name !== "string" || typeof item.updatedAt !== "string") {
+      return null;
+    }
+    out.push({
+      id,
+      name: item.name,
+      updatedAt: item.updatedAt,
+      window: item.window === null ? null : parsePromoModal(item.window),
+    });
+  }
+  return out;
+}
+
+function stateOf(
+  window: PromoModal,
+  complete: PromoLocale[],
   coupons: CouponsKnown,
   now: Date,
-): WelcomeCardStatus {
-  if (load.kind === "failed") return { kind: "failed" };
-  const { setting } = load;
-  const complete = PROMO_LOCALES.filter((locale) =>
-    isPromoTextComplete(setting.content[locale]),
+): WelcomeRowState {
+  if (!window.enabled) return "off";
+  const dates = promoDatesState(window, now);
+  if (dates === "not_started") return "scheduled";
+  if (dates === "ended") return "ended";
+  if (complete.length === 0) return "blocked";
+  const coupon = warningsOf(formFromSetting(window), coupons, now).some(
+    (warning) =>
+      warning.kind === "couponUnknown" || warning.kind === "couponProblem",
   );
-  // A window that is off says only that it is off.
-  const warnings = setting.enabled
-    ? warningsOf(formFromSetting(setting), coupons, now).filter((warning) =>
-        CARD_WARNINGS.has(warning.kind),
-      )
-    : [];
+  return coupon ? "blocked" : "showing";
+}
+
+/** One row of the table, judged at `now`. */
+export function rowOf(
+  summary: PromoWindowSummary,
+  coupons: CouponsKnown,
+  now: Date,
+): WelcomeRow {
+  const { window } = summary;
+  const name = summary.name.trim();
+  if (window === null) {
+    return {
+      id: summary.id,
+      name,
+      state: "unreadable",
+      enabled: null,
+      startsOn: null,
+      endsOn: null,
+      couponCode: null,
+      couponChecked: true,
+      window: null,
+      complete: [],
+      discount: null,
+    };
+  }
+  const complete = PROMO_LOCALES.filter((locale) =>
+    isPromoTextComplete(window.content[locale]),
+  );
   const named =
-    setting.couponCode === null || coupons.status !== "ready"
+    window.couponCode === null || coupons.status !== "ready"
       ? undefined
-      : coupons.coupons.find((c) => c.code === setting.couponCode);
+      : coupons.coupons.find((c) => c.code === window.couponCode);
   return {
-    kind: "ready",
-    enabled: setting.enabled,
-    neverSaved: load.updatedAt === null,
-    unreadable: load.unreadable,
-    complete,
-    couponCode: setting.couponCode,
+    id: summary.id,
+    name: window.name.trim() || name,
+    state: stateOf(window, complete, coupons, now),
+    enabled: window.enabled,
+    startsOn: canaryDayOf(window.startsAt) || null,
+    endsOn: canaryDayOf(window.endsAt) || null,
+    couponCode: window.couponCode,
     couponChecked:
-      !setting.enabled ||
-      setting.couponCode === null ||
+      !window.enabled ||
+      window.couponCode === null ||
       coupons.status === "ready",
-    warnings,
-    blocked:
-      setting.enabled &&
-      (complete.length === 0 || load.unreadable || blocksShowing(warnings)),
-    content: setting.content,
-    delaySeconds: setting.delaySeconds,
+    window,
+    complete,
     discount: named === undefined ? null : discountLabel(named),
+  };
+}
+
+/** A start as milliseconds; an open one is the earliest. */
+const startOf = (row: WelcomeRow): number => {
+  const at = row.window?.startsAt ? Date.parse(row.window.startsAt) : NaN;
+  return Number.isNaN(at) ? -Infinity : at;
+};
+
+/**
+ * The table and the window showing now. Two windows that are on can never
+ * share a moment (the save refuses it, and so does the database), so at most
+ * one row is `showing`; if a hand-edited table ever held two, the one with the
+ * latest start is the one the public route serves first, and so the one drawn.
+ */
+export function cardListOf(data: WelcomeCardData): WelcomeCardList {
+  const rows = data.windows.map((summary) =>
+    rowOf(summary, data.coupons, data.at),
+  );
+  const showing =
+    rows
+      .filter((row) => row.state === "showing")
+      .sort((a, b) => startOf(b) - startOf(a))[0] ?? null;
+  return {
+    rows,
+    showing,
+    couponsUnchecked: rows.some((row) => !row.couponChecked),
+  };
+}
+
+/**
+ * The data with one window's switch moved, after a switch that LANDED: the
+ * table says so at once, while the list is read again behind it.
+ */
+export function withEnabled(
+  data: WelcomeCardData,
+  id: string,
+  enabled: boolean,
+): WelcomeCardData {
+  return {
+    ...data,
+    windows: data.windows.map((summary) =>
+      summary.id === id && summary.window !== null
+        ? { ...summary, window: { ...summary.window, enabled } }
+        : summary,
+    ),
   };
 }
 
 /** What the card asks of the server; both are the administrator's own actions. */
 export type WelcomeCardDeps = {
-  /** `getPromoModal(token)`. */
-  readSetting: () => Promise<unknown>;
+  /** `listPromoWindows(token)`. */
+  listWindows: () => Promise<unknown>;
   /** `listCoupons(token)`. */
   listCoupons: () => Promise<unknown>;
   now: () => Date;
 };
 
 /**
- * Reads the setting and, ONLY when it names a coupon, the coupons (one read of
- * every coupon and its uses: not paid for by a window that names none; read
- * for a window that is off too, for the discount its preview shows), and
- * decides what the card says. Never rejects: whatever goes wrong with the
- * setting is `failed`, and whatever goes wrong with the coupons is "could not
- * be checked", never "the coupon is fine".
+ * Reads the windows and, ONLY when one of them names a coupon, the coupons.
+ * Never rejects: whatever goes wrong with the windows is a failure (null),
+ * and whatever goes wrong with the coupons is "could not be checked", never
+ * "the coupon is fine". The clock is asked at the end, so the rows are judged
+ * at the moment the answers arrived.
  */
-export async function loadWelcomeStatus(
+export async function loadWelcomeData(
   deps: WelcomeCardDeps,
-): Promise<WelcomeCardStatus> {
+): Promise<WelcomeCardData | null> {
   try {
-    const load = await loadPromo(deps.readSetting);
-    if (load.kind === "failed") return { kind: "failed" };
+    const windows = windowsFrom(await deps.listWindows());
+    if (windows === null) return null;
     let coupons: CouponsKnown = { status: "ready", coupons: [] };
-    // The coupons are read only for a window that names one.
-    if (load.setting.couponCode !== null) {
+    if (windows.some((summary) => summary.window?.couponCode != null)) {
       try {
         coupons = couponsKnownFrom(
           (await deps.listCoupons()) as CouponListReply,
@@ -155,8 +269,81 @@ export async function loadWelcomeStatus(
         coupons = { status: "failed" };
       }
     }
-    return cardStatusOf(load, coupons, deps.now());
+    const at = deps.now();
+    if (!(at instanceof Date) || Number.isNaN(at.getTime())) return null;
+    return { windows, coupons, at };
   } catch {
-    return { kind: "failed" };
+    return null;
+  }
+}
+
+/**
+ * The keys of `dashboard.settings.welcomeWindow.card.switchErrors`: why a
+ * row's switch did not move, said next to the table with the row's name (and
+ * the other window's, for an overlap the server could name).
+ */
+export const WELCOME_SWITCH_ERROR_KEYS = [
+  "overlaps",
+  "overlapsWith",
+  "unknownCoupon",
+  "notFound",
+  "forbidden",
+  "failed",
+  "timeout",
+  "generic",
+] as const;
+export type WelcomeSwitchErrorKey = (typeof WELCOME_SWITCH_ERROR_KEYS)[number];
+
+export type WelcomeSwitchOutcome =
+  /** It landed: the table shows it at once and the list is read again. */
+  | { kind: "done" }
+  /**
+   * It did not move (or may not have): the switch stays where it was, the
+   * reason is said, and `reread` says whether the list must be read again (a
+   * window that is gone, an answer that never came).
+   */
+  | {
+      kind: "refused";
+      problem: WelcomeSwitchErrorKey;
+      clash: PromoClash | null;
+      reread: boolean;
+    };
+
+/**
+ * What the answer of `setPromoWindowEnabled` means for the card. `undefined`
+ * is a call that threw (the network, a session that lapsed): like a timeout,
+ * the switch may or may not have moved, so the list is read again.
+ */
+export function switchOutcome(reply: unknown): WelcomeSwitchOutcome {
+  if (isObject(reply) && reply.ok === true) return { kind: "done" };
+  const refused = (
+    problem: WelcomeSwitchErrorKey,
+    reread = false,
+    clash: PromoClash | null = null,
+  ): WelcomeSwitchOutcome => ({ kind: "refused", problem, clash, reread });
+  if (!isObject(reply)) return refused("timeout", true);
+  switch (reply.error) {
+    case "overlaps": {
+      const other = reply.overlapsWith as Partial<PromoClash> | undefined;
+      return typeof other?.id === "string" &&
+        typeof other.name === "string" &&
+        other.name.trim() !== ""
+        ? refused("overlapsWith", false, {
+            id: other.id,
+            name: other.name.trim(),
+          })
+        : refused("overlaps");
+    }
+    case "unknown_coupon":
+      return refused("unknownCoupon");
+    case "not_found":
+      return refused("notFound", true);
+    case "timeout":
+      return refused("timeout", true);
+    case "forbidden":
+    case "failed":
+      return refused(reply.error);
+    default:
+      return refused("generic");
   }
 }

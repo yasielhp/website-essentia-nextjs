@@ -135,6 +135,8 @@ export const PROMO_VALIDATION_KEYS = [
   "urlInvalid",
   "invalidField",
   "unknownCoupon",
+  "nameRequired",
+  "overlaps",
 ] as const;
 export type PromoValidationKey = (typeof PROMO_VALIDATION_KEYS)[number];
 
@@ -146,6 +148,7 @@ const SCHEMA_MESSAGES: Record<string, PromoValidationKey> = {
   invalidCode: "codeInvalid",
   tooLong: "tooLong",
   plainTextOnly: "plainText",
+  nameRequired: "nameRequired",
   urlInvalid: "urlInvalid",
   endBeforeStart: "endBeforeStart",
   unreadableDate: "dateInvalid",
@@ -174,6 +177,15 @@ export type BuiltInput =
  */
 export function inputFromForm(state: PromoFormState): BuiltInput {
   const errors: PromoFormErrors = {};
+
+  // The name is the schema's own rule, asked of its field alone so that a
+  // blank name is said in the same press as every other mistake: not blank
+  // (a character that can be seen), plain text, at most its cap.
+  const name = promoModalSchema.shape.name.safeParse(state.name);
+  if (!name.success) {
+    errors.name =
+      SCHEMA_MESSAGES[name.error.issues[0]?.message ?? ""] ?? "invalidField";
+  }
 
   let couponCode: string | null = null;
   if (state.couponCode.trim() !== "") {

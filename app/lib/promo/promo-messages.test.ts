@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import es from "../../../messages/es/dashboard.json";
 import en from "../../../messages/en/dashboard.json";
-import { PROMO_ERROR_KEYS } from "./form-submit";
+import { WELCOME_SWITCH_ERROR_KEYS } from "./card-status";
+import { PROMO_DELETE_ERROR_KEYS, PROMO_ERROR_KEYS } from "./form-submit";
 import { PROMO_VALIDATION_KEYS } from "./form-state";
 import { PROMO_TEXT_KEYS } from "./schema";
 
@@ -19,6 +20,10 @@ const ROOT = join(import.meta.dir, "..", "..", "..");
 const SCREENS = join(
   ROOT,
   "app/(dashboard)/dashboard/settings/welcome-window/_components",
+);
+const CARD = join(
+  ROOT,
+  "app/(dashboard)/dashboard/settings/welcome-window-card.tsx",
 );
 
 type Tree = { [key: string]: string | Tree };
@@ -213,6 +218,20 @@ describe("every key the code builds has a text", () => {
       (key) =>
         [`settings.welcomeWindow.text.${key}`, ["label", "help"]] as const,
     ),
+    ["settings.welcomeWindow.delete.errors", PROMO_DELETE_ERROR_KEYS],
+    ["settings.welcomeWindow.card.switchErrors", WELCOME_SWITCH_ERROR_KEYS],
+    // `t(state)` of the row's pill, every state `card-status.ts` can give.
+    [
+      "settings.welcomeWindow.card.state",
+      ["showing", "scheduled", "ended", "blocked", "off", "unreadable"],
+    ],
+    // The columns of the table's head, built from their names.
+    [
+      "settings.welcomeWindow.card.table",
+      ["name", "state", "dates", "coupon", "switch"],
+    ],
+    // The crumbs of a new window's page and of a window's, while it is read.
+    ["breadcrumbs.leaves", ["newWelcomeWindow", "editWelcomeWindow"]],
   ];
 
   for (const [section, wanted] of sections) {
@@ -245,9 +264,34 @@ describe("every key the code builds has a text", () => {
       "promo-preview.tsx": ["settings.welcomeWindow.preview."],
     };
     let asked = 0;
-    for (const [name, prefixes] of Object.entries(namespaces)) {
-      const source = readFileSync(join(SCREENS, name), "utf8");
-      for (const m of source.matchAll(/(?<![\w.])t\(\s*"([\w.]+)"/g)) {
+    // [the screen, its file, the translator's name, the namespaces it opens]
+    const files: [string, string, string, string[]][] = [
+      ...Object.entries(namespaces).map(
+        ([name, prefixes]) =>
+          [name, join(SCREENS, name), "t", prefixes] as [
+            string,
+            string,
+            string,
+            string[],
+          ],
+      ),
+      // The card in Settings: its table (`t`), and the preview of the window
+      // showing now, in the page's own words (`tWindow`).
+      [
+        "welcome-window-card.tsx",
+        CARD,
+        "t",
+        ["settings.welcomeWindow.card.", "settings.welcomeWindow.card.state."],
+      ],
+      ["welcome-window-card.tsx", CARD, "tWindow", ["settings.welcomeWindow."]],
+    ];
+    for (const [name, file, translator, prefixes] of files) {
+      const source = readFileSync(file, "utf8");
+      const calls = new RegExp(
+        `(?<![\\w.])${translator}\\(\\s*"([\\w.]+)"`,
+        "g",
+      );
+      for (const m of source.matchAll(calls)) {
         asked++;
         for (const locale of ["es", "en"] as const) {
           const found = prefixes.some(

@@ -1,22 +1,31 @@
 import { describe, expect, test } from "bun:test";
 import {
-  cardStatusOf,
-  loadWelcomeStatus,
+  cardListOf,
+  loadWelcomeData,
+  rowOf,
+  switchOutcome,
+  WELCOME_SWITCH_ERROR_KEYS,
+  windowsFrom,
+  withEnabled,
+  type WelcomeCardData,
   type WelcomeCardDeps,
 } from "./card-status";
-import type { PromoLoad } from "./editor-load";
 import type { CouponsKnown } from "./form-warnings";
 import { defaultPromoModal, type PromoModal } from "./schema";
+import type { PromoWindowSummary } from "./windows";
 
 /**
- * What the window's card in Settings says. It reuses the page's rules, so these
- * tests hold the card to what the page would say, and above all to the rule
- * that matters most: a status that could not be read is a FAILURE, never an
- * empty "off".
+ * What the windows' card in Settings says. It reuses each window's page's
+ * rules, so these tests hold the card to what the page would say, and above
+ * all to the rule that matters most: a list that could not be read is a
+ * FAILURE, never an empty table.
  */
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 const V = "2026-12-01T09:00:00.000Z";
+const A = "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34";
+const B = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+const C = "1b2c3d4e-5f60-4a71-8b92-a3b4c5d6e7f8";
 
 const text = (title: string, button: string) => ({
   eyebrow: "",
@@ -33,14 +42,14 @@ const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   content: { es: text("Hola", "Reservar"), en: text("Hello", "Book") },
   ...over,
 });
-const ready = (
-  over: Partial<Extract<PromoLoad, { kind: "ready" }>> = {},
-): PromoLoad => ({
-  kind: "ready",
-  setting: setting(),
+const summary = (
+  over: Partial<PromoModal> | null = {},
+  id = A,
+): PromoWindowSummary => ({
+  id,
+  name: over === null ? "Rota" : (over.name ?? "Bienvenida"),
   updatedAt: V,
-  unreadable: false,
-  ...over,
+  window: over === null ? null : setting(over),
 });
 const coupon = (over: Record<string, unknown> = {}) => ({
   code: "BIENVENIDA10",
@@ -56,441 +65,443 @@ const known = (...coupons: ReturnType<typeof coupon>[]): CouponsKnown => ({
   status: "ready",
   coupons,
 });
+const row = (
+  over: Partial<PromoModal> | null = {},
+  coupons: CouponsKnown = known(coupon()),
+) => rowOf(summary(over), coupons, NOW);
 
-describe("the status of a window that was read", () => {
-  test("on, complete in both languages, naming a coupon that works", () => {
-    expect(cardStatusOf(ready(), known(coupon()), NOW)).toEqual({
-      kind: "ready",
+describe("the state of a row", () => {
+  test("on, inside its dates, a language to show and a coupon that works: showing now", () => {
+    expect(row()).toEqual({
+      id: A,
+      name: "Bienvenida",
+      state: "showing",
       enabled: true,
-      neverSaved: false,
-      unreadable: false,
-      complete: ["es", "en"],
+      startsOn: null,
+      endsOn: null,
       couponCode: "BIENVENIDA10",
       couponChecked: true,
-      warnings: [],
-      blocked: false,
-      content: { es: text("Hola", "Reservar"), en: text("Hello", "Book") },
-      delaySeconds: defaultPromoModal().delaySeconds,
+      window: setting(),
+      complete: ["es", "en"],
       discount: { kind: "percent", value: 10 },
     });
   });
 
-  test("the preview's discount is the named coupon's, said as the list says it; unknown, or not read, is none", () => {
+  test("off is off, and nothing else is said of it: not its dates, not its coupon", () => {
+    expect(row({ enabled: false }).state).toBe("off");
     expect(
-      cardStatusOf(
-        ready(),
-        known(coupon({ discountType: "fixed", discountValue: 1500 })),
-        NOW,
-      ),
-    ).toMatchObject({ discount: { kind: "fixed", cents: 1500 } });
+      row(
+        { enabled: false, endsAt: "2026-11-30T22:59:59.999Z" },
+        known(coupon({ active: false })),
+      ).state,
+    ).toBe("off");
+    expect(row({ enabled: false }, { status: "failed" }).couponChecked).toBe(
+      true,
+    );
+  });
+
+  test("on but not started yet: scheduled; on and over: ended (the dates come before what is missing)", () => {
+    expect(row({ startsAt: "2026-12-31T23:00:00.000Z" }).state).toBe(
+      "scheduled",
+    );
+    expect(row({ endsAt: "2026-12-09T22:59:59.999Z" }).state).toBe("ended");
     expect(
-      cardStatusOf(ready(), known(coupon({ code: "OTRO" })), NOW),
-    ).toMatchObject({ discount: null });
+      row({
+        startsAt: "2026-12-31T23:00:00.000Z",
+        content: { es: text("", ""), en: text("", "") },
+      }).state,
+    ).toBe("scheduled");
+  });
+
+  test("both ends are inclusive, as on the site", () => {
+    expect(row({ startsAt: NOW.toISOString() }).state).toBe("showing");
+    expect(row({ endsAt: NOW.toISOString() }).state).toBe("showing");
+  });
+
+  test("on and inside its dates but nobody would see it: blocked", () => {
+    expect(row({ content: { es: text("", ""), en: text("", "") } }).state).toBe(
+      "blocked",
+    );
+    // A title of invisible characters is no title, by the page's own rule.
+    expect(
+      row({ content: { es: text("⠀", "X"), en: text("", "") } }).state,
+    ).toBe("blocked");
+    for (const reason of [
+      { active: false },
+      { startsAt: "2027-01-01T00:00:00.000Z" },
+      { endsAt: "2026-12-01T00:00:00.000Z" },
+      { usesLeft: 0 },
+    ]) {
+      expect(row({}, known(coupon(reason))).state).toBe("blocked");
+    }
+    expect(row({}, known(coupon({ code: "OTRO" }))).state).toBe("blocked");
+  });
+
+  test("one language is enough to show it; no coupon is no coupon to check", () => {
+    expect(
+      row({ content: { es: text("Hola", "Reservar"), en: text("", "") } }),
+    ).toMatchObject({ state: "showing", complete: ["es"] });
+    expect(row({ couponCode: null }, known())).toMatchObject({
+      state: "showing",
+      couponChecked: true,
+      discount: null,
+    });
+  });
+
+  test("coupons that could not be read say nothing against it: judged without the coupon, and said as unchecked", () => {
     for (const coupons of [
       { status: "failed" },
       { status: "loading" },
     ] as CouponsKnown[]) {
-      expect(cardStatusOf(ready(), coupons, NOW)).toMatchObject({
+      expect(row({}, coupons)).toMatchObject({
+        state: "showing",
+        couponChecked: false,
         discount: null,
       });
     }
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ couponCode: null }) }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ discount: null });
   });
 
-  test("the texts and the delay are the saved ones, for the preview", () => {
-    const status = cardStatusOf(
-      ready({
-        setting: setting({
-          delaySeconds: 12,
-          content: {
-            es: { ...text("Hola", "Reservar"), body: "Texto", url: "/es/x" },
-            en: text("", ""),
-          },
-        }),
-      }),
-      known(coupon()),
-      NOW,
-    );
-    expect(status).toMatchObject({
-      delaySeconds: 12,
-      content: {
-        es: { title: "Hola", body: "Texto", button: "Reservar", url: "/es/x" },
-        en: { title: "", button: "" },
-      },
-    });
-  });
-
-  test("off is off, and says so; the languages and the coupon are still told", () => {
-    const status = cardStatusOf(
-      ready({ setting: setting({ enabled: false }) }),
-      known(coupon()),
-      NOW,
-    );
-    expect(status).toMatchObject({
-      kind: "ready",
-      enabled: false,
-      complete: ["es", "en"],
-      couponCode: "BIENVENIDA10",
-    });
-  });
-
-  test("the languages that can be shown are the complete ones, by the page's rule (a title and a button that can be SEEN)", () => {
-    const blank = String.fromCodePoint(0x200b);
-    const status = cardStatusOf(
-      ready({
-        setting: setting({
-          content: { es: text("Hola", "Reservar"), en: text(blank, "Book") },
-        }),
-      }),
-      known(coupon()),
-      NOW,
-    );
-    expect(status).toMatchObject({
-      kind: "ready",
-      complete: ["es"],
-    });
-    const none = cardStatusOf(
-      ready({ setting: setting({ content: defaultPromoModal().content }) }),
-      known(coupon()),
-      NOW,
-    );
-    expect(none).toMatchObject({ kind: "ready", complete: [] });
-  });
-
-  test("no coupon is no coupon, and there is nothing to check", () => {
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ couponCode: null }) }),
-        { status: "loading" },
-        NOW,
-      ),
-    ).toMatchObject({
+  test("a row that is not a window cannot be read: no switch, nothing to judge", () => {
+    expect(row(null)).toEqual({
+      id: A,
+      name: "Rota",
+      state: "unreadable",
+      enabled: null,
+      startsOn: null,
+      endsOn: null,
       couponCode: null,
       couponChecked: true,
-      warnings: [],
+      window: null,
+      complete: [],
+      discount: null,
     });
   });
 
-  test("never saved, and a row that is not a window, are told apart from a window that is off", () => {
+  test("the dates are Canary days, the first and the last", () => {
+    // In summer the Canaries are an hour ahead of UTC: 23:30 UTC is the next day there.
     expect(
-      cardStatusOf(
-        ready({
-          setting: defaultPromoModal(),
-          updatedAt: null,
-        }),
-        { status: "ready", coupons: [] },
-        NOW,
-      ),
-    ).toMatchObject({ enabled: false, neverSaved: true, unreadable: false });
-    expect(
-      cardStatusOf(
-        ready({ setting: defaultPromoModal(), unreadable: true }),
-        { status: "ready", coupons: [] },
-        NOW,
-      ),
-    ).toMatchObject({ enabled: false, neverSaved: false, unreadable: true });
-  });
-
-  test.each([
-    ["inactive", { active: false }],
-    ["not_started", { startsAt: "2027-01-01T00:00:00.000Z" }],
-    ["expired", { endsAt: "2026-12-01T00:00:00.000Z" }],
-    ["exhausted", { usesLeft: 0 }],
-  ] as const)(
-    "a coupon that is %s is a warning, from the same rule as the page's",
-    (reason, over) => {
-      expect(cardStatusOf(ready(), known(coupon(over)), NOW)).toMatchObject({
-        warnings: [{ kind: "couponProblem", code: "BIENVENIDA10", reason }],
-      });
-    },
-  );
-
-  test("a coupon the list does not hold is unknown", () => {
-    expect(
-      cardStatusOf(ready(), known(coupon({ code: "OTRO" })), NOW),
-    ).toMatchObject({
-      warnings: [{ kind: "couponUnknown", code: "BIENVENIDA10" }],
-    });
-  });
-
-  test("coupons that could not be read say nothing of the coupon, and the card says it was not checked", () => {
-    for (const coupons of [
-      { status: "failed" },
-      { status: "loading" },
-    ] as CouponsKnown[]) {
-      expect(cardStatusOf(ready(), coupons, NOW)).toMatchObject({
-        couponCode: "BIENVENIDA10",
-        couponChecked: false,
-        warnings: [],
-      });
-    }
-  });
-
-  test("a window that is on but whose dates say it is not showing is told", () => {
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ endsAt: "2026-12-09T23:59:59.999Z" }) }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ warnings: [{ kind: "ended" }] });
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ startsAt: "2027-01-01T00:00:00.000Z" }) }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ warnings: [{ kind: "notStarted" }] });
-  });
-
-  test("what the card's own lines already say is not said twice: no 'language missing', no 'nothing would show', no 'no coupon'", () => {
-    const status = cardStatusOf(
-      ready({
-        setting: setting({
-          couponCode: null,
-          content: defaultPromoModal().content,
-        }),
+      row({
+        enabled: false,
+        startsAt: "2026-06-30T23:30:00.000Z",
+        endsAt: "2026-12-31T23:59:59.999Z",
       }),
-      known(),
-      NOW,
-    );
-    expect(status).toMatchObject({ complete: [], warnings: [] });
+    ).toMatchObject({ startsOn: "2026-07-01", endsOn: "2026-12-31" });
+  });
+
+  test("the discount is the named coupon's, said as the coupon list says it", () => {
+    expect(
+      row({}, known(coupon({ discountType: "fixed", discountValue: 1500 })))
+        .discount,
+    ).toEqual({ kind: "fixed", cents: 1500 });
   });
 });
 
-describe("a status that could not be read is a failure, never 'off'", () => {
-  test("the page's own failure is the card's", () => {
-    expect(cardStatusOf({ kind: "failed" }, known(), NOW)).toEqual({
-      kind: "failed",
-    });
+describe("the table and the window showing now", () => {
+  const data = (
+    windows: PromoWindowSummary[],
+    coupons: CouponsKnown = known(coupon()),
+  ): WelcomeCardData => ({ windows, coupons, at: NOW });
+
+  test("one row per window, in the server's order (newest first), and the one showing now", () => {
+    const list = cardListOf(
+      data([
+        summary({ name: "Enero", startsAt: "2027-01-01T00:00:00.000Z" }, B),
+        summary({ name: "Bienvenida" }, A),
+        summary({ name: "Vieja", enabled: false }, C),
+      ]),
+    );
+    expect(list.rows.map((r) => [r.name, r.state])).toEqual([
+      ["Enero", "scheduled"],
+      ["Bienvenida", "showing"],
+      ["Vieja", "off"],
+    ]);
+    expect(list.showing?.id).toBe(A);
+    expect(list.couponsUnchecked).toBe(false);
+  });
+
+  test("none showing is none", () => {
+    expect(cardListOf(data([summary({ enabled: false })])).showing).toBeNull();
+    expect(cardListOf(data([])).showing).toBeNull();
+    expect(cardListOf(data([])).rows).toEqual([]);
+  });
+
+  test("if two ever showed (a table edited by hand), the one with the latest start is drawn, as the site serves it", () => {
+    const list = cardListOf(
+      data([
+        summary({ startsAt: "2026-12-01T00:00:00.000Z" }, A),
+        summary({ startsAt: "2026-12-05T00:00:00.000Z" }, B),
+        summary({ startsAt: null }, C),
+      ]),
+    );
+    expect(list.showing?.id).toBe(B);
+  });
+
+  test("a window that is on with a coupon that could not be checked is said once, above the table", () => {
+    expect(
+      cardListOf(data([summary()], { status: "failed" })).couponsUnchecked,
+    ).toBe(true);
+    expect(
+      cardListOf(data([summary({ enabled: false })], { status: "failed" }))
+        .couponsUnchecked,
+    ).toBe(false);
+  });
+
+  test("a switch that landed shows at once: only that window moves", () => {
+    const before = data([summary({}, A), summary({ enabled: false }, B)]);
+    const after = withEnabled(before, B, true);
+    expect(after.windows[1]!.window?.enabled).toBe(true);
+    expect(after.windows[0]).toBe(before.windows[0]);
+    expect(before.windows[1]!.window?.enabled).toBe(false);
+    // A row that cannot be read has no switch to move.
+    const broken = data([summary(null, C)]);
+    expect(withEnabled(broken, C, true)).toEqual(broken);
+  });
+});
+
+describe("the answer of the list is checked, not trusted", () => {
+  const item = (over: Record<string, unknown> = {}) => ({
+    id: A,
+    name: "Bienvenida",
+    updatedAt: V,
+    window: setting(),
+    ...over,
+  });
+
+  test("a list that worked is the windows", () => {
+    expect(windowsFrom({ ok: true, windows: [item()] })).toEqual([
+      { id: A, name: "Bienvenida", updatedAt: V, window: setting() },
+    ]);
+    expect(windowsFrom({ ok: true, windows: [] })).toEqual([]);
+  });
+
+  test("a window the schema refuses is listed as one that cannot be read", () => {
+    expect(
+      windowsFrom({ ok: true, windows: [item({ window: { enabled: 1 } })] }),
+    ).toEqual([{ id: A, name: "Bienvenida", updatedAt: V, window: null }]);
+  });
+
+  test.each([
+    ["it failed", { ok: false, error: "failed" }],
+    ["it timed out", { ok: false, error: "timeout" }],
+    ["nothing", undefined],
+    ["null", null],
+    ["a page of HTML", "<html>"],
+    ["no list", { ok: true }],
+    ["a list that is not one", { ok: true, windows: {} }],
+    ["an item that is not an object", { ok: true, windows: [1] }],
+    ["an item with no id", { ok: true, windows: [item({ id: undefined })] }],
+    [
+      "an id that is not a window's",
+      { ok: true, windows: [item({ id: "x" })] },
+    ],
+    ["a name that is not text", { ok: true, windows: [item({ name: 3 })] }],
+    ["no version", { ok: true, windows: [item({ updatedAt: null })] }],
+  ] as const)("%s is a failure, never an empty table", (_name, reply) => {
+    expect(windowsFrom(reply)).toBeNull();
   });
 });
 
 describe("reading it", () => {
-  const V1 = "2026-12-01T09:00:00.000Z";
-  const reply = (over: Record<string, unknown> = {}) => ({
-    ok: true,
-    setting: setting(),
-    updatedAt: V1,
-    unreadable: false,
-    ...over,
-  });
-  const run = (over: Partial<WelcomeCardDeps> = {}) => {
-    const calls = { coupons: 0, setting: 0 };
-    const deps: WelcomeCardDeps = {
-      readSetting: async () => {
-        calls.setting++;
-        return reply();
-      },
+  const deps = (
+    over: Partial<WelcomeCardDeps> = {},
+  ): WelcomeCardDeps & { couponCalls: number } => {
+    const out = {
+      couponCalls: 0,
+      listWindows: async () => ({
+        ok: true,
+        windows: [
+          {
+            id: A,
+            name: "Bienvenida",
+            updatedAt: V,
+            window: setting({ enabled: false }),
+          },
+        ],
+      }),
       listCoupons: async () => {
-        calls.coupons++;
+        out.couponCalls++;
         return { ok: true, coupons: [coupon()] };
       },
       now: () => NOW,
       ...over,
     };
-    return { calls, status: loadWelcomeStatus(deps) };
+    return out;
   };
 
-  test("a window that names a coupon reads the coupons, once, and judges it", async () => {
-    const { calls, status } = run({
-      listCoupons: async () => {
-        return { ok: true, coupons: [coupon({ active: false })] };
-      },
-    });
-    expect(await status).toMatchObject({
-      kind: "ready",
-      warnings: [
-        { kind: "couponProblem", code: "BIENVENIDA10", reason: "inactive" },
-      ],
-    });
-    expect(calls.setting).toBe(1);
+  test("windows that name a coupon read the coupons, once, whether they are on or off (the preview shows the discount)", async () => {
+    const d = deps();
+    const data = await loadWelcomeData(d);
+    expect(d.couponCalls).toBe(1);
+    expect(data?.coupons).toEqual(known(coupon()));
+    expect(data?.at).toBe(NOW);
   });
 
-  test("one that names none does not pay for the coupons", async () => {
-    const { calls, status } = run({
-      readSetting: async () =>
-        reply({ setting: setting({ couponCode: null }) }),
+  test("windows that name none do not pay for the coupons", async () => {
+    const d = deps({
+      listWindows: async () => ({
+        ok: true,
+        windows: [
+          {
+            id: A,
+            name: "Solo anuncio",
+            updatedAt: V,
+            window: setting({ couponCode: null }),
+          },
+          { id: B, name: "Rota", updatedAt: V, window: null },
+        ],
+      }),
     });
-    expect(await status).toMatchObject({ kind: "ready", couponCode: null });
-    expect(calls.coupons).toBe(0);
+    await loadWelcomeData(d);
+    expect(d.couponCalls).toBe(0);
   });
 
-  test("a setting that cannot be read is a failure, and the coupons are not asked for", async () => {
-    for (const readSetting of [
+  test("a list that cannot be read is a failure, and the coupons are not asked for", async () => {
+    for (const listWindows of [
       async () => ({ ok: false, error: "failed" }),
-      async () => ({ ok: false, error: "forbidden" }),
-      async () => {
-        throw new Error("fetch failed");
-      },
-      async () => undefined,
-      async () => "<html>502</html>",
-      async () => ({ ok: true }),
-    ]) {
-      const { calls, status } = run({ readSetting });
-      expect(await status).toEqual({ kind: "failed" });
-      expect(calls.coupons).toBe(0);
-    }
-  });
-
-  test("coupons that cannot be read leave the status standing, said as unchecked, never as fine", async () => {
-    for (const listCoupons of [
-      async () => ({ ok: false, error: "timeout" }),
       async () => {
         throw new Error("network");
       },
-      async () => undefined,
     ]) {
-      const { status } = run({ listCoupons });
-      expect(await status).toMatchObject({
-        kind: "ready",
-        couponCode: "BIENVENIDA10",
-        couponChecked: false,
-        warnings: [],
-      });
+      const d = deps({ listWindows });
+      expect(await loadWelcomeData(d)).toBeNull();
+      expect(d.couponCalls).toBe(0);
+    }
+  });
+
+  test("coupons that cannot be read leave the list standing, said as unchecked, never as fine", async () => {
+    for (const listCoupons of [
+      async () => ({ ok: false, error: "failed" }),
+      async () => {
+        throw new Error("network");
+      },
+    ]) {
+      const data = await loadWelcomeData(deps({ listCoupons }));
+      expect(data?.coupons).toEqual({ status: "failed" });
     }
   });
 
   test("it never rejects, whatever the clock does", async () => {
-    const { status } = run({
-      now: () => {
-        throw new Error("no clock");
-      },
-    });
-    expect(await status).toEqual({ kind: "failed" });
+    expect(
+      await loadWelcomeData(
+        deps({
+          now: () => {
+            throw new Error("clock");
+          },
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      await loadWelcomeData(deps({ now: () => new Date("nope") })),
+    ).toBeNull();
   });
 
-  test("it asks the clock at the end: a window judged at the moment the answers arrived", async () => {
-    const seen: string[] = [];
-    const { status } = run({
-      now: () => {
-        seen.push("now");
-        return NOW;
-      },
-      readSetting: async () => {
-        seen.push("setting");
-        return reply();
-      },
-    });
-    await status;
-    expect(seen).toEqual(["setting", "now"]);
+  test("it asks the clock at the end: the rows are judged at the moment the answers arrived", async () => {
+    const order: string[] = [];
+    await loadWelcomeData(
+      deps({
+        listWindows: async () => {
+          order.push("windows");
+          return {
+            ok: true,
+            windows: [{ id: A, name: "B", updatedAt: V, window: setting() }],
+          };
+        },
+        listCoupons: async () => {
+          order.push("coupons");
+          return { ok: true, coupons: [] };
+        },
+        now: () => {
+          order.push("now");
+          return NOW;
+        },
+      }),
+    );
+    expect(order).toEqual(["windows", "coupons", "now"]);
   });
 });
 
-describe("a window that is off says only that it is off", () => {
-  const off = (over: Partial<PromoModal> = {}) =>
-    ready({ setting: setting({ enabled: false, ...over }) });
+describe("what a press of a row's switch means", () => {
+  test("it landed", () => {
+    expect(
+      switchOutcome({ ok: true, id: A, updatedAt: V, couponWarning: null }),
+    ).toEqual({ kind: "done" });
+  });
 
-  test("a coupon that would not work, or dates that have passed, change nothing for a window nobody sees: no warning, nothing 'unchecked'", () => {
-    const status = cardStatusOf(
-      off({ endsAt: "2026-12-09T23:59:59.999Z" }),
-      known(coupon({ endsAt: "2026-12-01T00:00:00.000Z" })),
-      NOW,
-    );
-    expect(status).toMatchObject({
-      enabled: false,
-      warnings: [],
-      couponChecked: true,
-      blocked: false,
+  test("an overlap names the other window when the server did, and the list is not read again (nothing moved)", () => {
+    expect(
+      switchOutcome({
+        ok: false,
+        error: "overlaps",
+        field: "startsAt",
+        overlapsWith: { id: B, name: " Navidad " },
+      }),
+    ).toEqual({
+      kind: "refused",
+      problem: "overlapsWith",
+      clash: { id: B, name: "Navidad" },
+      reread: false,
     });
-    for (const coupons of [
-      { status: "failed" },
-      { status: "loading" },
-      known(coupon({ code: "OTRO" })),
-    ] as CouponsKnown[]) {
-      expect(cardStatusOf(off(), coupons, NOW)).toMatchObject({
-        warnings: [],
-        couponChecked: true,
-        blocked: false,
+    expect(switchOutcome({ ok: false, error: "overlaps" })).toEqual({
+      kind: "refused",
+      problem: "overlaps",
+      clash: null,
+      reread: false,
+    });
+  });
+
+  test("a window that is gone, or an answer that never came, reads the list again", () => {
+    expect(switchOutcome({ ok: false, error: "not_found" })).toMatchObject({
+      problem: "notFound",
+      reread: true,
+    });
+    expect(switchOutcome({ ok: false, error: "timeout" })).toMatchObject({
+      problem: "timeout",
+      reread: true,
+    });
+    // A call that threw (the network): it may have moved.
+    expect(switchOutcome(undefined)).toMatchObject({
+      problem: "timeout",
+      reread: true,
+    });
+  });
+
+  test("the other refusals are said by their reason, and nothing moves", () => {
+    expect(switchOutcome({ ok: false, error: "unknown_coupon" })).toEqual({
+      kind: "refused",
+      problem: "unknownCoupon",
+      clash: null,
+      reread: false,
+    });
+    for (const error of ["forbidden", "failed"] as const) {
+      expect(switchOutcome({ ok: false, error })).toMatchObject({
+        problem: error,
+        reread: false,
       });
+    }
+    for (const reply of [
+      { ok: false, error: "invalid" },
+      { ok: false, error: "teapot" },
+      { ok: "true" },
+    ]) {
+      expect(switchOutcome(reply)).toMatchObject({ problem: "generic" });
     }
   });
 
-  test("its coupons are read for the preview's discount, and still nothing is said about the coupon", async () => {
-    let listed = 0;
-    const status = await loadWelcomeStatus({
-      readSetting: async () => ({
-        ok: true,
-        setting: setting({ enabled: false }),
-        updatedAt: V,
-        unreadable: false,
-      }),
-      listCoupons: async () => {
-        listed += 1;
-        return { ok: true, coupons: [coupon({ active: false })] };
-      },
-      now: () => NOW,
-    });
-    expect(status).toMatchObject({
-      kind: "ready",
-      enabled: false,
-      warnings: [],
-      couponChecked: true,
-      blocked: false,
-      discount: { kind: "percent", value: 10 },
-    });
-    expect(listed).toBe(1);
-  });
-});
-
-describe("a window that is on but cannot be seen now is blocked (the amber pill)", () => {
-  test("a coupon that would not work, or one that does not exist", () => {
-    expect(
-      cardStatusOf(
-        ready(),
-        known(coupon({ endsAt: "2026-12-01T00:00:00.000Z" })),
-        NOW,
-      ),
-    ).toMatchObject({ enabled: true, blocked: true });
-    expect(
-      cardStatusOf(ready(), known(coupon({ code: "OTRO" })), NOW),
-    ).toMatchObject({ blocked: true });
-  });
-
-  test("dates that say it is not showing, or no language complete, or a row that is not a window", () => {
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ endsAt: "2026-12-09T23:59:59.999Z" }) }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ blocked: true });
-    expect(
-      cardStatusOf(
-        ready({ setting: setting({ content: defaultPromoModal().content }) }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ blocked: true });
-  });
-
-  test("one language missing is not blocked (the other still shows), and a window that works is not", () => {
-    const blank = String.fromCodePoint(0x200b);
-    expect(
-      cardStatusOf(
-        ready({
-          setting: setting({
-            content: { es: text("Hola", "Reservar"), en: text(blank, "Book") },
-          }),
-        }),
-        known(coupon()),
-        NOW,
-      ),
-    ).toMatchObject({ blocked: false });
-    expect(cardStatusOf(ready(), known(coupon()), NOW)).toMatchObject({
-      blocked: false,
-    });
-  });
-
-  test("coupons that could not be read do not make it blocked: nothing is known against it", () => {
-    expect(cardStatusOf(ready(), { status: "failed" }, NOW)).toMatchObject({
-      blocked: false,
-    });
+  test("every problem it can say has a key", () => {
+    const said = new Set<string>();
+    for (const reply of [
+      { ok: false, error: "overlaps" },
+      { ok: false, error: "overlaps", overlapsWith: { id: B, name: "X" } },
+      { ok: false, error: "unknown_coupon" },
+      { ok: false, error: "not_found" },
+      { ok: false, error: "forbidden" },
+      { ok: false, error: "failed" },
+      { ok: false, error: "timeout" },
+      { ok: false, error: "x" },
+    ]) {
+      const outcome = switchOutcome(reply);
+      if (outcome.kind === "refused") said.add(outcome.problem);
+    }
+    expect([...said].sort()).toEqual([...WELCOME_SWITCH_ERROR_KEYS].sort());
   });
 });

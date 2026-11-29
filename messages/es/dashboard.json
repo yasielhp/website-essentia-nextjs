@@ -39,6 +39,8 @@
       "new": "Nuevo",
       "newWhatsAppTemplate": "Nueva plantilla de WhatsApp",
       "newCoupon": "Nuevo cupón",
+      "newWelcomeWindow": "Nueva",
+      "editWelcomeWindow": "Editar ventana",
       "welcomeWindow": "Ventana de bienvenida",
       "partner": "Reserva de partner",
       "edit": "Editar",
@@ -1590,26 +1592,70 @@
       "card": {
         "heading": "Ventana de bienvenida",
         "intro": "La ventana que ven las visitantes al entrar en la web, con un cupón si quieres. Los cambios pueden tardar un minuto en verse.",
-        "configure": "Configurar",
         "loading": "Cargando el estado…",
         "failed": "No se pudo cargar el estado",
         "retry": "Reintentar",
-        "on": "Encendida",
-        "onBlocked": "Encendida, pero no sale",
-        "off": "Apagada",
-        "neverSaved": "Todavía no se ha configurado.",
-        "unreadable": "Lo que había guardado no se puede leer: ahora mismo la ventana no sale.",
         "couponUnchecked": "No se pudo comprobar el cupón {code}.",
-        "previewLanguage": "Idioma"
+        "previewLanguage": "Idioma",
+        "overlapRule": "Puedes tener varias preparadas, pero dos encendidas no pueden coincidir en ninguna fecha.",
+        "create": "Crear nueva",
+        "empty": "Todavía no hay ninguna ventana. Crea la primera.",
+        "table": {
+          "name": "Nombre",
+          "state": "Estado",
+          "dates": "Fechas",
+          "coupon": "Cupón",
+          "switch": "Encendida"
+        },
+        "state": {
+          "showing": "Sale ahora",
+          "scheduled": "Programada",
+          "ended": "Terminada",
+          "blocked": "Encendida, pero no sale",
+          "off": "Apagada",
+          "unreadable": "No se puede leer"
+        },
+        "dates": {
+          "between": "{from} – {to}",
+          "from": "Desde {from}",
+          "until": "Hasta {to}",
+          "none": "Sin fechas"
+        },
+        "noValue": "—",
+        "openRow": "Abrir la ventana {name}",
+        "switchLabel": "Encender o apagar la ventana {name}",
+        "switch": {
+          "turnedOn": "Ventana “{name}” encendida",
+          "turnedOff": "Ventana “{name}” apagada"
+        },
+        "switchErrors": {
+          "overlaps": "No se puede encender “{name}”: sus fechas chocan con otra ventana que está encendida.",
+          "overlapsWith": "No se puede encender “{name}”: sus fechas chocan con la ventana “{other}”, que está encendida.",
+          "unknownCoupon": "No se puede encender “{name}”: el cupón que anuncia ya no existe. Ábrela y elige otro.",
+          "notFound": "La ventana “{name}” ya no existe: puede que alguien la haya eliminado.",
+          "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
+          "failed": "No se pudo cambiar “{name}”. Inténtalo de nuevo.",
+          "timeout": "El servidor no contestó a tiempo: puede que “{name}” haya cambiado o no. La lista se vuelve a cargar para que lo compruebes.",
+          "generic": "Algo ha fallado. Inténtalo de nuevo."
+        },
+        "couponsUnchecked": "No se pudieron comprobar los cupones: el estado de las ventanas encendidas que anuncian uno puede no ser exacto.",
+        "nowHeading": "Ahora en la web",
+        "nothingShowing": "Ahora no sale ninguna ventana."
       },
       "intro": "La ventana que sale a quien entra en la web. Puede anunciar un cupón, y su botón lleva a reservar o a la dirección que elijas.",
       "loading": "Cargando la ventana de bienvenida…",
       "languageName": { "es": "español", "en": "inglés" },
       "unreadable": "Lo que había guardado no se puede leer, así que la página parte de una ventana en blanco. Si guardas, sustituyes lo anterior.",
+      "notFound": "Esta ventana no existe: puede que alguien la haya eliminado.",
       "sections": {
         "when": "Cuándo sale",
         "coupon": "Cupón",
-        "text": "Texto"
+        "text": "Texto",
+        "name": "Nombre"
+      },
+      "name": {
+        "label": "Nombre de la ventana",
+        "help": "Para reconocerla en la lista de Ajustes. Solo lo ve el equipo: las visitantes nunca lo ven."
       },
       "form": {
         "statusOn": "Encendida",
@@ -1621,7 +1667,24 @@
         "discardTitle": "¿Descartar los cambios?",
         "discardBody": "Tienes cambios sin guardar. Si sales ahora, se perderán.",
         "discardKeep": "Seguir editando",
-        "discardYes": "Descartar"
+        "discardYes": "Descartar",
+        "newTitle": "Nueva ventana de bienvenida",
+        "backToSettings": "Volver a Ajustes"
+      },
+      "delete": {
+        "button": "Eliminar",
+        "title": "¿Eliminar esta ventana?",
+        "body": "Se elimina “{name}” y no se puede deshacer.",
+        "noteOn": "Está encendida: deja de salir en la web en cuanto la elimines (puede tardar un minuto).",
+        "yes": "Eliminar",
+        "working": "Eliminando…",
+        "no": "Cancelar",
+        "errors": {
+          "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
+          "failed": "No se pudo eliminar. Inténtalo de nuevo.",
+          "maybe": "El servidor no contestó a tiempo: puede que la ventana se haya eliminado o no. Vuelve a intentarlo o mira la lista en Ajustes.",
+          "generic": "Algo ha fallado. Inténtalo de nuevo."
+        }
       },
       "when": {
         "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva. Los cambios pueden tardar hasta un minuto en verse en la web."
@@ -1716,10 +1779,16 @@
         "failed": "No se pudo completar. Inténtalo de nuevo.",
         "timeout": "El servidor no contestó a tiempo. Puede que la ventana se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
         "generic": "Algo ha fallado. Inténtalo de nuevo.",
-        "fieldsToFix": "Hay datos por corregir: revisa los campos marcados en rojo."
+        "fieldsToFix": "Hay datos por corregir: revisa los campos marcados en rojo.",
+        "notFound": "Esta ventana ya no existe: puede que alguien la haya eliminado. No se guardó nada.",
+        "overlaps": "Las fechas chocan con otra ventana que está encendida.",
+        "overlapsWith": "Las fechas chocan con la ventana “{name}”, que está encendida.",
+        "createTimeout": "El servidor no contestó a tiempo. Puede que la ventana se haya creado o no: vuelve a Ajustes para comprobarlo antes de crearla otra vez."
       },
       "toasts": {
-        "saved": "Ventana guardada"
+        "saved": "Ventana guardada",
+        "created": "Ventana creada",
+        "deleted": "Ventana eliminada"
       },
       "validation": {
         "codeInvalid": "Ese código no es válido. Elige un cupón de la lista.",
@@ -1732,7 +1801,9 @@
         "plainText": "Escribe solo texto: sin etiquetas HTML, saltos de línea ni caracteres invisibles.",
         "urlInvalid": "No es una dirección válida: usa una de esta web que empiece por / (por ejemplo /es/reserva) o una completa que empiece por https://. Sin espacios ni comillas.",
         "invalidField": "Revisa este dato.",
-        "unknownCoupon": "Ese cupón ya no existe. Elige otro."
+        "unknownCoupon": "Ese cupón ya no existe. Elige otro.",
+        "nameRequired": "Ponle un nombre: es como la reconoces en la lista de Ajustes.",
+        "overlaps": "Choca con otra ventana encendida."
       }
     },
     "calendar": {

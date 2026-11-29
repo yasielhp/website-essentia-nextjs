@@ -11,7 +11,11 @@ import {
   SELECT_CLASS,
   TEXTAREA_CLASS,
 } from "@/constants/form-styles";
-import { savePromoModal } from "@/actions/promo-modal";
+import {
+  createPromoWindow,
+  deletePromoWindow,
+  updatePromoWindow,
+} from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { enterWouldSubmit } from "@/utils/enter-key";
@@ -21,7 +25,12 @@ import { makeFormat } from "@/lib/coupons/form-summary";
 import { couponOptions, type CouponOption } from "@/lib/promo/coupon-options";
 import { readBadDates } from "@/lib/promo/bad-dates";
 import { DISCARD_RETURN_TO, discardAsk } from "@/lib/promo/discard";
-import { canSave, initialUi, reduce } from "@/lib/promo/form-outcome";
+import {
+  canDelete,
+  canSave,
+  initialUi,
+  reduce,
+} from "@/lib/promo/form-outcome";
 import {
   blockedErrors,
   DATE_INPUT_NAMES,
@@ -33,8 +42,12 @@ import {
   PROMO_URL_EXAMPLES,
   type PromoFormState,
 } from "@/lib/promo/form-state";
-import { submitPromo, submitRequest } from "@/lib/promo/form-submit";
-import { welcomeWindowCardHref } from "@/lib/promo/routes";
+import {
+  deletePromo,
+  submitPromo,
+  submitRequest,
+} from "@/lib/promo/form-submit";
+import { welcomeWindowCardHref, welcomeWindowHref } from "@/lib/promo/routes";
 import { warningText } from "@/lib/promo/warning-text";
 import {
   blocksShowing,
@@ -69,6 +82,9 @@ const PROMO_FORM_ID = "promo-form";
 /** The server's notice, under the header where the buttons are. */
 const PROMO_NOTICE_ID = "promo-notice";
 
+/** «Eliminar», in the header: where the focus goes back when its question closes. */
+const PROMO_DELETE_ID = "promo-delete-button";
+
 /** Moves the cursor to the first field that was refused, or brings the first message into view. */
 function focusFirstError(form: HTMLFormElement | null) {
   // The errors render on the next frame; look for the flagged field then.
@@ -94,34 +110,45 @@ function secondsOf(text: string): number | null {
 }
 
 /**
- * The page of the promotional window: the modal a visitor sees on entering the
- * website. Sections in white cards on the left, a picture of the window on the
- * right (under the sections on a phone). CANCEL AND SAVE ARE IN THE HEADER, on
- * the right of the title (the owner's decision of 2026-11-28: they are always
- * where the eyes are, however long the form), in the header's `actions` slot,
- * and they stay there: "Discard the changes?" is a MODAL (`ConfirmDialog`),
- * asked for Cancel with changes and for a link the unsaved-changes guard
- * stopped, never a bar that takes the buttons' place. The header is outside
- * the `<form>`, so the form has an id and Save is
- * `<button type="submit" form=...>`: the browser's own association, so a click
- * submits the form; Enter in a box does not.
+ * The page of one welcome window (the modal a visitor sees on entering the
+ * website), or of a new one. Sections in white cards on the left, its name
+ * first (for the team only), a picture of the window on the right (under the
+ * sections on a phone). CANCEL AND SAVE ARE IN THE HEADER, on the right of the
+ * title (the owner's decision of 2026-11-28: they are always where the eyes
+ * are, however long the form), in the header's `actions` slot, and they stay
+ * there, with «Eliminar» before them for a window that exists: "Discard the
+ * changes?" is a MODAL (`ConfirmDialog`), asked for Cancel with changes and for
+ * a link the unsaved-changes guard stopped, never a bar that takes the
+ * buttons' place, and so is "Delete this window?". The header is outside the
+ * `<form>`, so the form has an id and Save is `<button type="submit" form=...>`:
+ * the browser's own association, so a click submits the form; Enter in a box
+ * does not.
  * The server's notice sits right under the header, above the sections, for the
  * same reason: the result of pressing Save is seen where the button is. Field
  * errors stay under their inputs. Cancel asks before throwing away what was
  * typed, and so does a link that leaves the page (`useUnsavedGuard`).
  *
+ * Save CREATES the window on a new page and then moves to the new window's own
+ * address (the address is replaced, so Back does not lead to a blank form
+ * again), or EDITS the one the page holds, guarded by its version. Two windows
+ * that are on cannot share a moment: a save refused for that marks the dates
+ * and names the other window.
+ *
  * All the deciding is in `app/lib/promo/` (what each field means, what is sent,
  * what each answer of the server becomes, what to warn of): this file only
- * draws it and presses the buttons. The switch saves with the form (unlike a
- * coupon's, which saves at once): one setting, one Save.
+ * draws it and presses the buttons. The switch saves with the form (the list's
+ * switch in Settings saves at once): one window, one Save.
  */
 export function PromoForm({
+  windowId,
   setting,
   updatedAt,
   unreadable,
   coupons,
   onRetryCoupons,
 }: {
+  /** The window this page edits; null for a new one. */
+  windowId: string | null;
   setting: PromoModal;
   updatedAt: string | null;
   unreadable: boolean;
@@ -137,15 +164,19 @@ export function PromoForm({
   const router = useRouter();
 
   const [ui, dispatch] = useReducer(reduce, undefined, () =>
-    initialUi(formFromSetting(setting), updatedAt),
+    initialUi(formFromSetting(setting), updatedAt, windowId),
   );
   const { initial, state, errors, notice, submitting } = ui;
   const [language, setLanguage] = useState<PromoLocale>("es");
   const [asking, setAsking] = useState(false);
-  // The reload button leaves ON PURPOSE: the unsaved-changes guard has to stand
-  // down first (its `beforeunload` question would otherwise stop it), and the
-  // reload happens in an effect, after the guard has let go.
-  const [reloadAsked, setReloadAsked] = useState(false);
+  // Where the page goes when it is left ON PURPOSE (the banner's reload or its
+  // way back to Settings, a delete that landed, a creation that landed): the
+  // unsaved-changes guard has to stand down first (its `beforeunload` question
+  // would otherwise stop a reload), and the move happens in an effect, after
+  // the guard has let go.
+  const [exit, setExit] = useState<
+    { to: "reload" } | { to: "settings" } | { to: "window"; id: string } | null
+  >(null);
   const [now] = useState(() => new Date());
   const inFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -154,8 +185,13 @@ export function PromoForm({
   const guard = useUnsavedGuard(dirty && !submitting && !ui.leaving);
 
   useEffect(() => {
-    if (reloadAsked && ui.leaving) window.location.reload();
-  }, [reloadAsked, ui.leaving]);
+    if (!exit || !ui.leaving) return;
+    if (exit.to === "reload") window.location.reload();
+    else if (exit.to === "settings") router.push(welcomeWindowCardHref());
+    // A new window's own page, in the place of the page that made it: Back
+    // does not lead to a blank form that would make another one.
+    else router.replace(welcomeWindowHref(exit.id));
+  }, [exit, ui.leaving, router]);
 
   function change(
     patch: Partial<PromoFormState>,
@@ -258,7 +294,10 @@ export function PromoForm({
     inFlight.current = true;
     dispatch({ type: "submit" });
     const outcome = await submitPromo(
-      submitRequest(submitted, ui.expectedAt, getAccessToken(), savePromoModal),
+      submitRequest(submitted, ui, getAccessToken(), {
+        create: createPromoWindow,
+        update: updatePromoWindow,
+      }),
     );
     inFlight.current = false;
     dispatch({ type: "outcome", outcome, submitted, bounds });
@@ -266,8 +305,26 @@ export function PromoForm({
     if (outcome.kind === "blocked" || outcome.kind === "refused") {
       setLanguage((current) => localeToShow(outcome.errors, current));
       focusFirstError(formRef.current);
+    } else if (outcome.kind === "saved" && outcome.created) {
+      notifySuccess(t("toasts.created"));
+      setExit({ to: "window", id: outcome.id });
     } else if (outcome.kind === "saved") {
       notifySuccess(t("toasts.saved"));
+    }
+  }
+
+  async function handleDelete() {
+    if (ui.windowId === null || ui.deletion.busy) return;
+    dispatch({ type: "deleteStart" });
+    const outcome = await deletePromo({
+      id: ui.windowId,
+      token: getAccessToken(),
+      remove: deletePromoWindow,
+    });
+    dispatch({ type: "deleteOutcome", outcome });
+    if (outcome.kind === "deleted") {
+      notifySuccess(t("toasts.deleted"));
+      setExit({ to: "settings" });
     }
   }
 
@@ -294,19 +351,39 @@ export function PromoForm({
     { key: "url", address: true },
   ];
 
+  // The page of a window that exists is titled with its name as saved (what the
+  // list in Settings calls it); a new one says it is new.
+  const title =
+    ui.windowId === null
+      ? t("form.newTitle")
+      : initial.name.trim() || t("title");
+
   return (
     <div className="flex flex-col gap-6">
       <MessagePageHeader
-        title={t("title")}
+        title={title}
         status={
-          !initial.enabled
-            ? { text: t("form.statusOff"), tone: "default" }
-            : savedBlocked
-              ? { text: t("form.statusBlocked"), tone: "warning" }
-              : { text: t("form.statusOn"), tone: "custom" }
+          // A window not made yet has no state to tell.
+          ui.windowId === null
+            ? null
+            : !initial.enabled
+              ? { text: t("form.statusOff"), tone: "default" }
+              : savedBlocked
+                ? { text: t("form.statusBlocked"), tone: "warning" }
+                : { text: t("form.statusOn"), tone: "custom" }
         }
         actions={
           <>
+            {windowId !== null && (
+              <Button
+                id={PROMO_DELETE_ID}
+                variant="outline-danger"
+                onClick={() => dispatch({ type: "deleteAsk" })}
+                disabled={!canDelete(ui)}
+              >
+                {t("delete.button")}
+              </Button>
+            )}
             <Button
               id="promo-cancel-button"
               variant="ghost"
@@ -330,7 +407,9 @@ export function PromoForm({
           role="alert"
           className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
         >
-          {t(`errors.${notice}`)}
+          {notice === "overlaps" && ui.clash
+            ? t("errors.overlapsWith", { name: ui.clash.name })
+            : t(`errors.${notice}`)}
         </p>
       )}
       {/* Some fields were refused: they are marked in red below, and the first
@@ -364,22 +443,53 @@ export function PromoForm({
         />
       )}
 
+      {/* "Delete this window?", only while it is asked. It says which window,
+          that a window that is on stops showing, and that it cannot be undone;
+          a failure stays inside, with the button ready to try again. */}
+      {ui.deletion.asked && (
+        <ConfirmDialog
+          title={t("delete.title")}
+          body={t("delete.body", { name: initial.name.trim() || t("title") })}
+          note={initial.enabled ? t("delete.noteOn") : undefined}
+          error={
+            ui.deletion.problem
+              ? t(`delete.errors.${ui.deletion.problem}`)
+              : null
+          }
+          yesLabel={t("delete.yes")}
+          workingLabel={t("delete.working")}
+          noLabel={t("delete.no")}
+          returnTo={PROMO_DELETE_ID}
+          busy={ui.deletion.busy}
+          onCancel={() => dispatch({ type: "deleteCancel" })}
+          onConfirm={() => void handleDelete()}
+        />
+      )}
+
       {ui.banner && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-yellow-50 px-4 py-3"
         >
           <p className="text-sm text-yellow-800">
-            {t(ui.banner === "stale" ? "errors.stale" : "errors.timeout")}
+            {t(
+              ui.banner === "stale"
+                ? "errors.stale"
+                : ui.createMaybe
+                  ? "errors.createTimeout"
+                  : "errors.timeout",
+            )}
           </p>
           <Button
             variant="outline"
             onClick={() => {
               dispatch({ type: "leave" });
-              setReloadAsked(true);
+              // A creation that got no answer is checked in the list, never
+              // by reloading a blank form that would make another one.
+              setExit({ to: ui.createMaybe ? "settings" : "reload" });
             }}
           >
-            {t("form.reload")}
+            {t(ui.createMaybe ? "form.backToSettings" : "form.reload")}
           </Button>
         </div>
       )}
@@ -410,6 +520,35 @@ export function PromoForm({
       >
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex flex-col gap-6">
+            {/* The window's name, for the team: first, because it is how the
+                list in Settings tells the windows apart. Needed to save (the
+                only field that is), so it is marked required for real. */}
+            <Section title={t("sections.name")}>
+              <PromoField
+                id="promo-name"
+                label={t("name.label")}
+                help={t("name.help")}
+                error={errors.name}
+                required
+                counter={{
+                  used: codePointLength(state.name.trim()),
+                  max: PROMO_LIMITS.name,
+                }}
+              >
+                <input
+                  id="promo-name"
+                  name="name"
+                  type="text"
+                  value={state.name}
+                  onChange={(e) => change({ name: e.target.value }, ["name"])}
+                  disabled={submitting}
+                  autoComplete="off"
+                  aria-required="true"
+                  className={INPUT_CLASS}
+                />
+              </PromoField>
+            </Section>
+
             {warnings.length > 0 && (
               // A plain group, not a live region: the warnings change as the
               // fields are typed in, and a live region would read each one
@@ -436,7 +575,9 @@ export function PromoForm({
             >
               <ToggleRow
                 checked={state.enabled}
-                onToggle={() => change({ enabled: !state.enabled })}
+                onToggle={() =>
+                  change({ enabled: !state.enabled }, ["enabled"])
+                }
                 label={t("enabled.label")}
                 hint={t("enabled.hint")}
                 disabled={submitting}

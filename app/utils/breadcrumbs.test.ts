@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { getBreadcrumbs } from "./breadcrumbs";
 
 // "Settings" leads back to the card the page came from.
@@ -141,7 +143,51 @@ describe("the coupon screens", () => {
   });
 });
 
-describe("the welcome window's page", () => {
+describe("the welcome windows' pages", () => {
+  const ID = "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34";
+
+  test("a new window reads Settings › Welcome window (back to the card, where the table is) › New", () => {
+    expect(getBreadcrumbs("/dashboard/settings/welcome-window/new")).toEqual([
+      { key: "sections.settings", href: "/dashboard/settings" },
+      {
+        key: "leaves.welcomeWindow",
+        href: "/dashboard/settings#settings-welcome-window",
+      },
+      { key: "leaves.newWelcomeWindow" },
+    ]);
+    expect(getBreadcrumbs("/dashboard/settings/welcome-window/new/")).toEqual(
+      getBreadcrumbs("/dashboard/settings/welcome-window/new"),
+    );
+  });
+
+  test("a window's page has the same parents and, while it is read, a generic leaf: the shell swaps in its name (a dynamic label)", () => {
+    expect(getBreadcrumbs(`/dashboard/settings/welcome-window/${ID}`)).toEqual([
+      { key: "sections.settings", href: "/dashboard/settings" },
+      {
+        key: "leaves.welcomeWindow",
+        href: "/dashboard/settings#settings-welcome-window",
+      },
+      { key: "leaves.editWelcomeWindow" },
+    ]);
+  });
+
+  test("the shell keeps every crumb but the last when it swaps in the name, so the trail stays Settings › Welcome window › the name", () => {
+    const shell = readFileSync(
+      join(import.meta.dir, "../(dashboard)/dashboard-shell.tsx"),
+      "utf8",
+    );
+    expect(shell).toContain("const parents = rawCrumbs.slice(0, -1);");
+    expect(shell).toContain("[...parents, { label: dynamicLabel }]");
+    const editor = readFileSync(
+      join(
+        import.meta.dir,
+        "../(dashboard)/dashboard/settings/welcome-window/_components/promo-editor.tsx",
+      ),
+      "utf8",
+    );
+    expect(editor).toContain("useDynamicBreadcrumb(");
+  });
+
   test("reads Settings (back to the window's card) › Welcome window, not the raw segment", () => {
     expect(getBreadcrumbs("/dashboard/settings/welcome-window")).toEqual([
       {
@@ -163,11 +209,20 @@ describe("the welcome window's page", () => {
     ).toBe(false);
   });
 
-  test("a segment of that name somewhere deeper is not the window's page", () => {
-    expect(
-      getBreadcrumbs("/dashboard/settings/welcome-window/extra").some(
-        (c) => c.key === "leaves.welcomeWindow",
-      ),
-    ).toBe(false);
+  test("a segment there that is neither 'new' nor a window's id is not a window's page, nor is anything deeper", () => {
+    for (const path of [
+      "/dashboard/settings/welcome-window/extra",
+      `/dashboard/settings/welcome-window/${ID}/extra`,
+      "/dashboard/settings/welcome-window/new/extra",
+    ]) {
+      const crumbs = getBreadcrumbs(path);
+      expect(crumbs.some((c) => c.key === "leaves.welcomeWindow")).toBe(false);
+      expect(crumbs.some((c) => c.key === "leaves.newWelcomeWindow")).toBe(
+        false,
+      );
+      expect(crumbs.some((c) => c.key === "leaves.editWelcomeWindow")).toBe(
+        false,
+      );
+    }
   });
 });

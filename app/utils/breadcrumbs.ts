@@ -4,7 +4,10 @@ import {
   whatsappTemplatesHref,
 } from "@/lib/messages/message-route";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
-import { welcomeWindowCardHref } from "@/lib/promo/routes";
+import {
+  NEW_WELCOME_WINDOW_SEGMENT,
+  welcomeWindowCardHref,
+} from "@/lib/promo/routes";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -116,9 +119,11 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     ];
   }
 
-  // The welcome window is configured under Settings (the owner's decision of
-  // 2026-11-28): Settings (back to the window's card) › Welcome window. A fixed
-  // word, so without this the generic leaf would print it as it is.
+  // The welcome windows are configured under Settings (the owner's decision of
+  // 2026-11-28), as a table in their card with a page for each one. The bare
+  // address only sends to the card: Settings (back to the card) › Welcome
+  // window. A fixed word, so without this the generic leaf would print it as
+  // it is.
   if (
     section === "settings" &&
     rest[0] === "welcome-window" &&
@@ -127,6 +132,28 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     return [
       { key: "sections.settings", href: welcomeWindowCardHref() },
       { key: "leaves.welcomeWindow" },
+    ];
+  }
+
+  // A window's own page, and a new one's: Settings › Welcome window (back to
+  // the card, where the table is) › New, or the window. A window's leaf is
+  // generic while it is read; the shell then swaps in its name (the page sets
+  // it as the dynamic label, as a coupon's page sets its code).
+  if (
+    section === "settings" &&
+    rest[0] === "welcome-window" &&
+    rest.length === 2 &&
+    (rest[1] === NEW_WELCOME_WINDOW_SEGMENT || UUID_RE.test(rest[1]))
+  ) {
+    return [
+      { key: "sections.settings", href: "/dashboard/settings" },
+      { key: "leaves.welcomeWindow", href: welcomeWindowCardHref() },
+      {
+        key:
+          rest[1] === NEW_WELCOME_WINDOW_SEGMENT
+            ? "leaves.newWelcomeWindow"
+            : "leaves.editWelcomeWindow",
+      },
     ];
   }
 
