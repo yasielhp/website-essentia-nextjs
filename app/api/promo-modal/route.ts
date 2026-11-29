@@ -23,9 +23,12 @@ import { promoOff } from "@/lib/promo/response";
  * (`app/lib/promo/response.ts` says exactly which keys). Whether to show, and
  * what makes it show or not, is `app/lib/promo/public.ts`.
  *
- * WHAT IS KEPT, AND WHAT IS NOT. The setting and the coupon's facts are kept
- * a minute in the data cache under the tag `promo-modal`, which saving the
- * window and every change of a coupon drop (`dropPromoModalCache`). The
+ * WHAT IS KEPT, AND WHAT IS NOT. The windows that are on and their coupons'
+ * facts are kept a minute in the data cache under the tag `promo-modal`, which
+ * saving a window and every change of a coupon drop (`dropPromoModalCache`).
+ * The key names the shape (`windows`): the snapshot of one window an older
+ * build kept under `snapshot` is never read as a list of them, and that build,
+ * rolled back to, never reads this one. The
  * snapshot function THROWS when it cannot read, and a function that throws is
  * not stored by `unstable_cache`: so a blink of the database is one answer of
  * `{ show: false }` that the CDN may keep for fifteen seconds, never a "off"
@@ -42,7 +45,7 @@ import { promoOff } from "@/lib/promo/response";
  */
 const cachedSnapshot = unstable_cache(
   () => loadPromoSnapshot(),
-  ["promo-modal", "snapshot"],
+  ["promo-modal", "windows"],
   { revalidate: PROMO_REVALIDATE_SECONDS, tags: [PROMO_MODAL_TAG] },
 );
 

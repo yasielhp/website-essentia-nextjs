@@ -7,6 +7,7 @@ import {
   type Row,
 } from "@/lib/coupons/fake-coupon-db";
 import { PROMO_SETTING_KEY } from "./constants";
+import type { PromoCouponFacts } from "./public";
 import { loadPromoSnapshot } from "./public-load";
 import { readPromoModalStrict } from "./read";
 import { defaultPromoModal } from "./schema";
@@ -14,13 +15,18 @@ import { defaultPromoModal } from "./schema";
 /**
  * What the route keeps, read from fakes (the coupon tables are in the live
  * database since 2026-11-28, but a test never touches it, so
- * `fake-coupon-db.ts` is what answers). What matters: the
- * coupon tables are touched only when a window could show; every failure
- * THROWS (so nothing keeps it); the uses are counted as the judge counts them;
- * and nothing in this call tree can write.
+ * `fake-coupon-db.ts` is what answers). What matters: the windows kept are
+ * those that may still show; the coupon tables are touched only for those;
+ * every failure THROWS (so nothing keeps it); the uses are counted as the
+ * judge counts them; and nothing in this call tree can write.
  */
 
 const COUPON_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const W1 = "11111111-1111-4111-8111-111111111111";
+const W2 = "22222222-2222-4222-8222-222222222222";
+const W3 = "33333333-3333-4333-8333-333333333333";
+/** The clock the snapshot is read at. */
+const NOW = new Date("2026-12-10T12:00:00.000Z");
 
 let errors: ReturnType<typeof spyOn>;
 beforeEach(() => {
@@ -37,28 +43,39 @@ const text = (over: Record<string, string> = {}) => ({
   ...over,
 });
 
-// The old key's value reads under the name its copy in the table has.
-const windowValue = (over: Record<string, unknown> = {}) => ({
-  ...defaultPromoModal(),
-  name: "Bienvenida · apertura",
+const content = () => ({
+  es: text(),
+  en: text({ title: "10% off", button: "Book" }),
+});
+
+/** A row of `promo_windows` as PostgREST answers it. */
+const windowRow = (id: string, over: Row = {}): Row => ({
+  id,
+  name: "Bienvenida · diciembre",
   enabled: true,
-  couponCode: "BIENVENIDA10",
-  delaySeconds: 5,
-  content: {
-    es: text(),
-    en: text({ title: "10% off", button: "Book" }),
-  },
+  coupon_code: "BIENVENIDA10",
+  delay_seconds: 5,
+  starts_at: null,
+  ends_at: null,
+  content: content(),
+  created_by: null,
+  created_at: "2026-11-29T10:00:00.000Z",
+  updated_by: null,
+  updated_at: "2026-11-29T10:00:00.000Z",
   ...over,
 });
 
-const settingRow = (
-  value: unknown,
-  updatedAt = "2026-12-01T10:00:00Z",
-): Row => ({
-  key: PROMO_SETTING_KEY,
-  value,
-  updated_at: updatedAt,
-  updated_by: null,
+/** The window that row reads as (`windowFromRow`). */
+const windowOf = (over: Record<string, unknown> = {}) => ({
+  ...defaultPromoModal(),
+  name: "Bienvenida · diciembre",
+  enabled: true,
+  couponCode: "BIENVENIDA10",
+  delaySeconds: 5,
+  startsAt: null,
+  endsAt: null,
+  content: content(),
+  ...over,
 });
 
 const coupon = (over: Row = {}): Row => ({
@@ -82,6 +99,17 @@ const coupon = (over: Row = {}): Row => ({
   ...over,
 });
 
+const FACTS: PromoCouponFacts = {
+  code: "BIENVENIDA10",
+  active: true,
+  starts_at: null,
+  ends_at: null,
+  discount_type: "percent",
+  discount_value: 10,
+  max_redemptions: null,
+  liveUses: 0,
+};
+
 const use = (n: number, over: Row = {}): Row => ({
   id: `use-${String(n).padStart(5, "0")}`,
   coupon_id: COUPON_ID,
@@ -96,34 +124,46 @@ const use = (n: number, over: Row = {}): Row => ({
   ...over,
 });
 
-const tables = (extra: CouponTables = {}): CouponTables => ({
-  app_settings: [settingRow(windowValue())],
+/** The coupon fake's tables, plus the windows' (which it answers without a column list). */
+type Tables = CouponTables & { promo_windows?: Row[] };
+
+const tables = (extra: Tables = {}): Tables => ({
+  promo_windows: [windowRow(W1)],
   coupons: [coupon()],
   coupon_redemptions: [],
   bookings: [],
   ...extra,
 });
 
+const load = (db: ReturnType<typeof fakeCouponDb>["db"]) =>
+  loadPromoSnapshot({ db, now: () => NOW });
+
+/** The coupon read for the one window a case keeps. */
+const onlyCoupon = async (db: ReturnType<typeof fakeCouponDb>["db"]) => {
+  const { windows } = await load(db);
+  expect(windows).toHaveLength(1);
+  return windows[0]!.coupon;
+};
+
 const asked = (log: { table: string }[], table: string) =>
   log.filter((query) => query.table === table).length;
 
+const couponTablesThrow = {
+  throws: (table: string) => table.startsWith("coupon"),
+};
+
 describe("what is read", () => {
-  test("a window that names a coupon: the setting and the coupon's facts, nothing of its internals", async () => {
+  test("a window that names a coupon: its id, the window and the coupon's facts, nothing of its internals", async () => {
     const { db, log } = fakeCouponDb(tables());
-    const snapshot = await loadPromoSnapshot({ db });
-    expect(snapshot.setting).toEqual(windowValue());
-    expect(snapshot.coupon).toEqual({
-      kind: "found",
-      facts: {
-        code: "BIENVENIDA10",
-        active: true,
-        starts_at: null,
-        ends_at: null,
-        discount_type: "percent",
-        discount_value: 10,
-        max_redemptions: null,
-        liveUses: 0,
-      },
+    const snapshot = await load(db);
+    expect(snapshot).toEqual({
+      windows: [
+        {
+          id: W1,
+          setting: windowOf(),
+          coupon: { kind: "found", facts: FACTS },
+        },
+      ],
     });
     // The id (needed to count) and the internals are not in what is kept.
     const kept = JSON.stringify(snapshot);
@@ -139,20 +179,23 @@ describe("what is read", () => {
     // A coupon with no limit has no uses to count: that table is not read.
     expect(asked(log, "coupon_redemptions")).toBe(0);
     expect(asked(log, "coupons")).toBe(1);
+    // The windows are read through the strict reader: the ones that are on.
+    const windowsQuery = log.find((q) => q.table === "promo_windows")!;
+    expect(windowsQuery.chain.find((s) => s.name === "eq")!.args).toEqual([
+      "enabled",
+      true,
+    ]);
+    // And the old key of `app_settings` is not read at all.
+    expect(asked(log, "app_settings")).toBe(0);
   });
 
   test("a window that names no coupon reads no coupon table at all", async () => {
     const { db, log } = fakeCouponDb(
-      tables({ app_settings: [settingRow(windowValue({ couponCode: null }))] }),
-      {
-        throws: (table) =>
-          table === "coupons" || table === "coupon_redemptions",
-      },
+      tables({ promo_windows: [windowRow(W1, { coupon_code: null })] }),
+      couponTablesThrow,
     );
-    const snapshot = await loadPromoSnapshot({ db });
-    expect(snapshot.coupon).toEqual({ kind: "unread" });
-    expect(asked(log, "coupons")).toBe(0);
-    expect(asked(log, "coupon_redemptions")).toBe(0);
+    expect(await onlyCoupon(db)).toEqual({ kind: "unread" });
+    expect(log.filter((q) => q.table.startsWith("coupon"))).toEqual([]);
   });
 
   test.each([
@@ -161,76 +204,204 @@ describe("what is read", () => {
       "written in no language",
       { content: { es: text({ title: "" }), en: text({ button: "" }) } },
     ],
+    [
+      "over before the snapshot is read",
+      {
+        starts_at: "2026-12-01T00:00:00.000Z",
+        ends_at: "2026-12-10T11:59:59.999Z",
+      },
+    ],
+    ["not a window (a hand-edited row)", { content: "garbage" }],
   ])(
-    "a window that is %s never touches the coupon tables, so a missing table cannot hurt it",
+    "a window that is %s is not kept, and never touches the coupon tables",
     async (_why, over) => {
       const { db, log } = fakeCouponDb(
-        tables({ app_settings: [settingRow(windowValue(over))] }),
-        { throws: (table) => table.startsWith("coupon") },
+        tables({ promo_windows: [windowRow(W1, over)] }),
+        couponTablesThrow,
       );
-      const snapshot = await loadPromoSnapshot({ db });
-      expect(snapshot.coupon).toEqual({ kind: "unread" });
+      expect(await load(db)).toEqual({ windows: [] });
       expect(log.filter((q) => q.table.startsWith("coupon"))).toEqual([]);
     },
   );
 
-  test.each([
-    [
-      "not started yet (it must be ready at its start)",
-      { startsAt: "2026-12-20T00:00:00.000Z" },
-    ],
-    [
-      "over (the clock's question, asked per request, not the snapshot's)",
-      {
-        endsAt: "2026-12-09T23:59:59.999Z",
-        startsAt: "2026-12-01T00:00:00.000Z",
-      },
-    ],
-  ])(
-    "a window that is %s still has its coupon read, whatever its dates",
-    async (_why, over) => {
-      const { db, log } = fakeCouponDb(
-        tables({ app_settings: [settingRow(windowValue(over))] }),
-      );
-      const snapshot = await loadPromoSnapshot({ db });
-      expect(snapshot.coupon.kind).toBe("found");
-      expect(asked(log, "coupons")).toBe(1);
-    },
-  );
+  test("a window that ends AT the instant it is read is still kept (both ends inclusive)", async () => {
+    const { db } = fakeCouponDb(
+      tables({
+        promo_windows: [
+          windowRow(W1, {
+            starts_at: "2026-12-01T00:00:00.000Z",
+            ends_at: NOW.toISOString(),
+          }),
+        ],
+      }),
+    );
+    expect((await onlyCoupon(db)).kind).toBe("found");
+  });
+
+  test("a window that has not started yet is kept and has its coupon read (it must be ready at its start)", async () => {
+    const { db, log } = fakeCouponDb(
+      tables({
+        promo_windows: [
+          windowRow(W1, { starts_at: "2026-12-20T00:00:00.000Z" }),
+        ],
+      }),
+    );
+    expect((await onlyCoupon(db)).kind).toBe("found");
+    expect(asked(log, "coupons")).toBe(1);
+  });
 
   test("a window written in ONE language still reads the coupon (the other language is the visitor's to miss)", async () => {
     const { db } = fakeCouponDb(
       tables({
-        app_settings: [
-          settingRow(
-            windowValue({ content: { es: text(), en: text({ title: "" }) } }),
-          ),
+        promo_windows: [
+          windowRow(W1, { content: { es: text(), en: text({ title: "" }) } }),
         ],
       }),
     );
-    expect((await loadPromoSnapshot({ db })).coupon.kind).toBe("found");
+    expect((await onlyCoupon(db)).kind).toBe("found");
   });
 
   test("a coupon that does not exist is `missing`, an answer that may be kept", async () => {
     const { db } = fakeCouponDb(tables({ coupons: [] }));
-    expect((await loadPromoSnapshot({ db })).coupon).toEqual({
-      kind: "missing",
-    });
+    expect(await onlyCoupon(db)).toEqual({ kind: "missing" });
   });
 
-  test("no row at all is the default window, off, and no failure", async () => {
-    const { db } = fakeCouponDb(tables({ app_settings: [] }));
-    const snapshot = await loadPromoSnapshot({ db });
-    expect(snapshot.setting).toEqual(defaultPromoModal());
-    expect(snapshot.coupon).toEqual({ kind: "unread" });
-  });
-
-  test("a row that is not a window is the default window, off (a stable state, not a failure)", async () => {
-    const { db } = fakeCouponDb(
-      tables({ app_settings: [settingRow({ enabled: "yes", extra: 1 })] }),
+  test("no window at all is no window, and no failure", async () => {
+    const { db, log } = fakeCouponDb(
+      tables({ promo_windows: [] }),
+      couponTablesThrow,
     );
-    const snapshot = await loadPromoSnapshot({ db });
-    expect(snapshot.setting).toEqual(defaultPromoModal());
+    expect(await load(db)).toEqual({ windows: [] });
+    expect(log.filter((q) => q.table.startsWith("coupon"))).toEqual([]);
+  });
+
+  test("the clock is the one handed over: the same rows read later keep less", async () => {
+    const { db } = fakeCouponDb(
+      tables({
+        promo_windows: [
+          windowRow(W1, {
+            starts_at: "2026-12-01T00:00:00.000Z",
+            ends_at: "2026-12-31T23:59:59.999Z",
+          }),
+        ],
+      }),
+    );
+    expect(
+      (await loadPromoSnapshot({ db, now: () => NOW })).windows,
+    ).toHaveLength(1);
+    expect(
+      (
+        await loadPromoSnapshot({
+          db,
+          now: () => new Date("2027-01-01T00:00:00.000Z"),
+        })
+      ).windows,
+    ).toEqual([]);
+  });
+});
+
+describe("several windows", () => {
+  const OTHER_COUPON_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const november = windowRow(W3, {
+    name: "Noviembre",
+    starts_at: "2026-11-01T00:00:00.000Z",
+    ends_at: "2026-11-30T23:59:59.999Z",
+    coupon_code: "NOVIEMBRE",
+  });
+  const december = windowRow(W1, {
+    name: "Diciembre",
+    starts_at: "2026-12-01T00:00:00.000Z",
+    ends_at: "2026-12-31T23:59:59.999Z",
+  });
+  const january = windowRow(W2, {
+    name: "Enero",
+    starts_at: "2027-01-01T00:00:00.000Z",
+    ends_at: null,
+    coupon_code: "ENERO15",
+  });
+
+  test("the ones that may still show are kept, by start, each with its own coupon; the ended one is not even loaded", async () => {
+    const { db, log } = fakeCouponDb(
+      tables({
+        promo_windows: [january, november, december],
+        coupons: [
+          coupon(),
+          coupon({
+            id: OTHER_COUPON_ID,
+            code: "ENERO15",
+            discount_value: 15,
+          }),
+          coupon({
+            id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            code: "NOVIEMBRE",
+          }),
+        ],
+      }),
+    );
+    const { windows } = await load(db);
+    expect(windows.map((w) => [w.id, w.setting.name])).toEqual([
+      [W1, "Diciembre"],
+      [W2, "Enero"],
+    ]);
+    expect(windows[0]!.coupon).toEqual({ kind: "found", facts: FACTS });
+    expect(windows[1]!.coupon).toEqual({
+      kind: "found",
+      facts: { ...FACTS, code: "ENERO15", discount_value: 15 },
+    });
+    // November's coupon was never asked for.
+    const codes = log
+      .filter((q) => q.table === "coupons")
+      .map((q) => q.chain.find((s) => s.name === "eq")!.args[1]);
+    expect(codes.sort()).toEqual(["BIENVENIDA10", "ENERO15"]);
+  });
+
+  test("two windows that name the same code read it once", async () => {
+    const uses = [use(1)];
+    const withWindows = (rows: Row[]) =>
+      fakeCouponDb(
+        tables({
+          promo_windows: rows,
+          coupons: [coupon({ max_redemptions: 10 })],
+          coupon_redemptions: uses,
+          bookings: [{ id: "b-1", status: "confirmed" }],
+        }),
+      );
+    const two = withWindows([
+      december,
+      { ...january, coupon_code: "BIENVENIDA10" },
+    ]);
+    const { windows } = await load(two.db);
+    expect(windows).toHaveLength(2);
+    expect(windows[0]!.coupon).toEqual(windows[1]!.coupon);
+    expect(windows[0]!.coupon).toMatchObject({ facts: { liveUses: 1 } });
+    expect(asked(two.log, "coupons")).toBe(1);
+    // The uses are read a page at a time to an empty one: as many reads as
+    // for one window naming it, not twice as many.
+    const one = withWindows([december]);
+    await load(one.db);
+    expect(asked(two.log, "coupon_redemptions")).toBe(
+      asked(one.log, "coupon_redemptions"),
+    );
+  });
+
+  test("a window whose coupon is gone is kept as `missing`, and the others keep theirs", async () => {
+    const { db } = fakeCouponDb(
+      tables({ promo_windows: [december, january], coupons: [coupon()] }),
+    );
+    const { windows } = await load(db);
+    expect(windows.map((w) => w.coupon.kind)).toEqual(["found", "missing"]);
+  });
+
+  test("a row the schema refuses costs only itself", async () => {
+    const { db } = fakeCouponDb(
+      tables({
+        promo_windows: [
+          december,
+          { ...january, content: { es: text({ title: "<b>" }), en: text() } },
+        ],
+      }),
+    );
+    expect((await load(db)).windows.map((w) => w.id)).toEqual([W1]);
   });
 });
 
@@ -256,8 +427,7 @@ describe("the uses", () => {
         ],
       ),
     );
-    const snapshot = await loadPromoSnapshot({ db });
-    expect(snapshot.coupon).toMatchObject({
+    expect(await onlyCoupon(db)).toMatchObject({
       kind: "found",
       facts: { max_redemptions: 10, liveUses: 4 },
     });
@@ -271,7 +441,7 @@ describe("the uses", () => {
         use(3, { bookings: [] }),
       ]),
     );
-    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
+    expect(await onlyCoupon(db)).toMatchObject({
       facts: { liveUses: 2 },
     });
   });
@@ -285,7 +455,7 @@ describe("the uses", () => {
         uses.map((u) => ({ id: u.booking_id, status: "confirmed" })),
       ),
     );
-    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
+    expect(await onlyCoupon(db)).toMatchObject({
       facts: { liveUses: 1500 },
     });
   });
@@ -301,20 +471,20 @@ describe("the uses", () => {
         ],
       ),
     );
-    expect((await loadPromoSnapshot({ db })).coupon).toMatchObject({
+    expect(await onlyCoupon(db)).toMatchObject({
       facts: { liveUses: 1 },
     });
   });
 });
 
 describe("every failure throws, so nothing keeps it", () => {
-  test("the setting cannot be read (an error, or a throw)", async () => {
+  test("the windows cannot be read (an error, or a throw)", async () => {
     for (const options of [
-      { fail: (table: string) => table === "app_settings" },
-      { throws: (table: string) => table === "app_settings" },
+      { fail: (table: string) => table === "promo_windows" },
+      { throws: (table: string) => table === "promo_windows" },
     ]) {
       const { db } = fakeCouponDb(tables(), options);
-      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
+      await expect(load(db)).rejects.toThrow();
     }
   });
 
@@ -324,8 +494,21 @@ describe("every failure throws, so nothing keeps it", () => {
       { throws: (table: string) => table === "coupons" },
     ]) {
       const { db } = fakeCouponDb(tables(), options);
-      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
+      await expect(load(db)).rejects.toThrow();
     }
+  });
+
+  test("the coupon of ANY kept window cannot be read: the whole snapshot fails, not just that window", async () => {
+    const { db } = fakeCouponDb(
+      tables({
+        promo_windows: [
+          windowRow(W1, { coupon_code: null }),
+          windowRow(W2, { starts_at: "2027-01-01T00:00:00.000Z" }),
+        ],
+      }),
+      { fail: (table) => table === "coupons" },
+    );
+    await expect(load(db)).rejects.toThrow();
   });
 
   test("the uses cannot be read, and a coupon with no limit does not need them", async () => {
@@ -337,27 +520,59 @@ describe("every failure throws, so nothing keeps it", () => {
       { throws: (table: string) => table === "coupon_redemptions" },
     ]) {
       const { db } = fakeCouponDb(limitedTables, options);
-      await expect(loadPromoSnapshot({ db })).rejects.toThrow();
+      await expect(load(db)).rejects.toThrow();
     }
     const { db } = fakeCouponDb(tables(), {
       fail: (table) => table === "coupon_redemptions",
     });
-    await expect(loadPromoSnapshot({ db })).resolves.toBeDefined();
+    await expect(load(db)).resolves.toBeDefined();
   });
 });
 
+// ── The old key of `app_settings` ───────────────────────────────────────
+//
+// The public route no longer reads it (above: `app_settings` is never asked),
+// but its strict reader stays until the cleanup removes it, and so do its
+// tests.
+
+// The old key's value reads under the name its copy in the table has.
+const windowValue = (over: Record<string, unknown> = {}) => ({
+  ...defaultPromoModal(),
+  name: "Bienvenida · apertura",
+  enabled: true,
+  couponCode: "BIENVENIDA10",
+  delaySeconds: 5,
+  content: content(),
+  ...over,
+});
+
+const settingRow = (
+  value: unknown,
+  updatedAt = "2026-12-01T10:00:00Z",
+): Row => ({
+  key: PROMO_SETTING_KEY,
+  value,
+  updated_at: updatedAt,
+  updated_by: null,
+});
+
+const settingTables = (rows: Row[] = [settingRow(windowValue())]) =>
+  tables({ app_settings: rows });
+
 describe("the strict reader of the setting", () => {
   test("a row is its window; no row is the default; an unreadable value is the default", async () => {
-    expect(await readPromoModalStrict(fakeCouponDb(tables()).db)).toEqual({
+    expect(
+      await readPromoModalStrict(fakeCouponDb(settingTables()).db),
+    ).toEqual({
       ok: true,
       setting: windowValue(),
     });
     expect(
-      await readPromoModalStrict(fakeCouponDb(tables({ app_settings: [] })).db),
+      await readPromoModalStrict(fakeCouponDb(settingTables([])).db),
     ).toEqual({ ok: true, setting: defaultPromoModal() });
     expect(
       await readPromoModalStrict(
-        fakeCouponDb(tables({ app_settings: [settingRow("garbage")] })).db,
+        fakeCouponDb(settingTables([settingRow("garbage")])).db,
       ),
     ).toEqual({ ok: true, setting: defaultPromoModal() });
   });
@@ -365,12 +580,13 @@ describe("the strict reader of the setting", () => {
   test("a database ERROR and a throw are `ok: false`, which is not the same as off", async () => {
     expect(
       await readPromoModalStrict(
-        fakeCouponDb(tables(), { fail: (t) => t === "app_settings" }).db,
+        fakeCouponDb(settingTables(), { fail: (t) => t === "app_settings" }).db,
       ),
     ).toEqual({ ok: false });
     expect(
       await readPromoModalStrict(
-        fakeCouponDb(tables(), { throws: (t) => t === "app_settings" }).db,
+        fakeCouponDb(settingTables(), { throws: (t) => t === "app_settings" })
+          .db,
       ),
     ).toEqual({ ok: false });
   });
@@ -378,16 +594,12 @@ describe("the strict reader of the setting", () => {
   test("the row's updated_at plays no part: another save time is the same window", async () => {
     const a = await readPromoModalStrict(
       fakeCouponDb(
-        tables({
-          app_settings: [settingRow(windowValue(), "2026-12-01T10:00:00Z")],
-        }),
+        settingTables([settingRow(windowValue(), "2026-12-01T10:00:00Z")]),
       ).db,
     );
     const b = await readPromoModalStrict(
       fakeCouponDb(
-        tables({
-          app_settings: [settingRow(windowValue(), "2026-12-09T08:30:00Z")],
-        }),
+        settingTables([settingRow(windowValue(), "2026-12-09T08:30:00Z")]),
       ).db,
     );
     expect(a).toEqual(b);
@@ -465,6 +677,8 @@ describe("nothing in the call tree writes", () => {
       "app/lib/promo/read.ts",
       "app/lib/promo/response.ts",
       "app/lib/promo/version.ts",
+      "app/lib/promo/window.ts",
+      "app/lib/promo/windows.ts",
       "app/lib/coupons/rules.ts",
       "app/lib/coupons/live-use.ts",
       "app/lib/campaigns/paged-read.ts",

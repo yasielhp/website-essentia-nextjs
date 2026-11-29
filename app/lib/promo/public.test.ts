@@ -1,26 +1,34 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   answerPromoRequest,
+  decidePromoWindow,
   decidePublicPromo,
+  isPromoSnapshot,
   parsePromoLocale,
   PROMO_CACHE_CONTROL,
   PROMO_CACHE_CONTROL_FAILED,
   PROMO_REVALIDATE_SECONDS,
   withoutCookies,
   type PromoCouponFacts,
+  type PromoCouponReading,
   type PromoSnapshot,
+  type PromoWindowEntry,
 } from "./public";
 import { parsePromoReply } from "./response";
 import { defaultPromoModal, type PromoModal } from "./schema";
 import { promoVersionOf } from "./version";
 
 /**
- * The decision of the public route, over snapshots: WHEN the window shows, WHAT
- * it carries, and that nothing else reaches the browser. The clock is always
- * handed in.
+ * The decision of the public route, over snapshots: WHICH window shows, WHEN,
+ * WHAT it carries, and that nothing else reaches the browser. The clock is
+ * always handed in.
  */
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");
+/** The window's row id (`promo_windows.id`), which the version hashes. */
+const ID = "11111111-1111-4111-8111-111111111111";
+/** The team's name for it: never in a reply. */
+const NAME = "Interno · campaña VIP de diciembre";
 
 let errors: ReturnType<typeof spyOn>;
 beforeEach(() => {
@@ -30,6 +38,7 @@ afterEach(() => errors.mockRestore());
 
 const setting = (over: Partial<PromoModal> = {}): PromoModal => ({
   ...defaultPromoModal(),
+  name: NAME,
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 7,
@@ -64,15 +73,28 @@ const facts = (over: Partial<PromoCouponFacts> = {}): PromoCouponFacts => ({
   ...over,
 });
 
-const snapshot = (
+const entry = (
   over: {
+    id?: string;
     setting?: Partial<PromoModal>;
-    coupon?: PromoSnapshot["coupon"];
+    coupon?: PromoCouponReading;
   } = {},
-): PromoSnapshot => ({
+): PromoWindowEntry => ({
+  id: over.id ?? ID,
   setting: setting(over.setting),
   coupon: over.coupon ?? { kind: "found", facts: facts() },
 });
+
+/** A snapshot of ONE window, as most of these cases need. */
+const snapshot = (over: Parameters<typeof entry>[0] = {}): PromoSnapshot => ({
+  windows: [entry(over)],
+});
+
+/** One window as it stands, with its coupon. */
+const only = (
+  value: PromoModal,
+  coupon: PromoCouponReading = { kind: "found", facts: facts() },
+): PromoSnapshot => ({ windows: [{ id: ID, setting: value, coupon }] });
 
 const off = { show: false } as const;
 
@@ -80,7 +102,10 @@ describe("when the window shows", () => {
   test("switched on, in dates, written, with a coupon that works: the window of her language", () => {
     expect(decidePublicPromo(snapshot(), "es", NOW)).toEqual({
       show: true,
-      version: promoVersionOf(setting(), "es", { type: "percent", value: 10 }),
+      version: promoVersionOf(ID, setting(), "es", {
+        type: "percent",
+        value: 10,
+      }),
       delayMs: 7000,
       code: "BIENVENIDA10",
       discount: { type: "percent", value: 10 },
@@ -107,11 +132,7 @@ describe("when the window shows", () => {
       });
     };
     const answer = (value: PromoModal, locale: "es" | "en" = "es") =>
-      decidePublicPromo(
-        { setting: value, coupon: { kind: "found", facts: facts() } },
-        locale,
-        NOW,
-      );
+      decidePublicPromo(only(value), locale, NOW);
 
     test("none is null: the booking page", () => {
       expect(answer(withUrls(""))).toMatchObject({ show: true, href: null });
@@ -159,7 +180,7 @@ describe("when the window shows", () => {
       expect(answer(old as unknown as PromoModal)).toMatchObject({
         show: true,
         href: null,
-        version: promoVersionOf(base, "es", { type: "percent", value: 10 }),
+        version: promoVersionOf(ID, base, "es", { type: "percent", value: 10 }),
       });
     });
 
@@ -184,7 +205,7 @@ describe("when the window shows", () => {
 
   test("a window with no coupon shows its text alone: no code, no discount", () => {
     const plain = decidePublicPromo(
-      { setting: setting({ couponCode: null }), coupon: { kind: "unread" } },
+      only(setting({ couponCode: null }), { kind: "unread" }),
       "es",
       NOW,
     );
@@ -404,10 +425,7 @@ describe("when it does not", () => {
   });
 
   test("a window that names no coupon ignores whatever the coupon reading says", () => {
-    const s: PromoSnapshot = {
-      setting: setting({ couponCode: null }),
-      coupon: { kind: "missing" },
-    };
+    const s = only(setting({ couponCode: null }), { kind: "missing" });
     expect(decidePublicPromo(s, "es", NOW)).toMatchObject({ show: true });
   });
 });
@@ -465,21 +483,295 @@ describe("what leaves the server", () => {
   });
 
   test("a field added to the setting later does not reach the browser", () => {
-    const base = snapshot();
+    const base = setting();
     const grown = {
-      ...base,
-      setting: {
-        ...base.setting,
-        internalNote: "do not show",
-        content: {
-          ...base.setting.content,
-          es: { ...base.setting.content.es, secret: "x" },
+      windows: [
+        {
+          id: ID,
+          coupon: { kind: "found", facts: facts() },
+          internalEntryNote: "do not show either",
+          setting: {
+            ...base,
+            internalNote: "do not show",
+            content: {
+              ...base.content,
+              es: { ...base.content.es, secret: "x" },
+            },
+          },
         },
-      },
+      ],
     } as unknown as PromoSnapshot;
-    const wire = JSON.stringify(decidePublicPromo(grown, "es", NOW));
+    const answer = decidePublicPromo(grown, "es", NOW);
+    expect(answer).toMatchObject({ show: true });
+    const wire = JSON.stringify(answer);
     expect(wire).not.toContain("internalNote");
+    expect(wire).not.toContain("internalEntryNote");
     expect(wire).not.toContain("secret");
+  });
+
+  test("the window's name, the team's, is in no reply: of either language, of any window, shown or not", () => {
+    const others = [
+      entry({
+        id: "22222222-2222-4222-8222-222222222222",
+        setting: {
+          name: "Otra ventana interna",
+          startsAt: "2027-01-01T00:00:00.000Z",
+        },
+      }),
+      entry({
+        id: "33333333-3333-4333-8333-333333333333",
+        setting: {
+          name: "Una ventana terminada",
+          startsAt: "2026-11-01T00:00:00.000Z",
+          endsAt: "2026-11-30T23:59:59.999Z",
+          couponCode: null,
+        },
+        coupon: { kind: "unread" },
+      }),
+    ];
+    const snapshots: PromoSnapshot[] = [
+      snapshot(),
+      snapshot({ setting: { couponCode: null }, coupon: { kind: "unread" } }),
+      { windows: [entry(), ...others] },
+      { windows: others },
+    ];
+    let shown = 0;
+    for (const s of snapshots) {
+      for (const locale of ["es", "en"] as const) {
+        for (const at of [NOW, new Date("2027-01-02T00:00:00.000Z")]) {
+          const reply = decidePublicPromo(s, locale, at);
+          if (reply.show) shown++;
+          const wire = JSON.stringify(reply);
+          for (const name of [NAME, "Otra ventana", "terminada", "name"]) {
+            expect(wire).not.toContain(name);
+          }
+        }
+      }
+    }
+    // Not a scan of empty answers only.
+    expect(shown).toBeGreaterThan(4);
+    // And the decision of one window says no name either.
+    expect(JSON.stringify(decidePromoWindow(entry(), "es", NOW))).not.toContain(
+      NAME,
+    );
+  });
+});
+
+describe("which window, when there are several", () => {
+  const DECEMBER = "11111111-1111-4111-8111-111111111111";
+  const JANUARY = "22222222-2222-4222-8222-222222222222";
+  const NOVEMBER = "33333333-3333-4333-8333-333333333333";
+  const texts = (es: string, en: string): PromoModal["content"] => {
+    const base = setting().content;
+    return {
+      es: { ...base.es, title: es },
+      en: { ...base.en, title: en },
+    };
+  };
+  const november = entry({
+    id: NOVEMBER,
+    setting: {
+      startsAt: "2026-11-01T00:00:00.000Z",
+      endsAt: "2026-11-30T23:59:59.999Z",
+      content: texts("Noviembre", "November"),
+    },
+  });
+  const december = entry({
+    id: DECEMBER,
+    setting: {
+      startsAt: "2026-12-01T00:00:00.000Z",
+      endsAt: "2026-12-31T23:59:59.999Z",
+      content: texts("Diciembre", "December"),
+    },
+  });
+  const january = entry({
+    id: JANUARY,
+    setting: {
+      startsAt: "2027-01-01T00:00:00.000Z",
+      endsAt: null,
+      couponCode: null,
+      content: texts("Enero", "January"),
+    },
+    coupon: { kind: "unread" },
+  });
+  const all: PromoSnapshot = { windows: [november, december, january] };
+
+  test("only one is open now: that one is the answer, with its own text and version", () => {
+    const reply = decidePublicPromo(all, "es", NOW);
+    expect(reply).toEqual(decidePromoWindow(december, "es", NOW));
+    expect(reply).toMatchObject({
+      show: true,
+      code: "BIENVENIDA10",
+      text: { title: "Diciembre" },
+      version: promoVersionOf(DECEMBER, december.setting, "es", {
+        type: "percent",
+        value: 10,
+      }),
+    });
+    expect(decidePublicPromo(all, "en", NOW)).toMatchObject({
+      text: { title: "December" },
+    });
+  });
+
+  test("the order they come in does not matter", () => {
+    const shuffled: PromoSnapshot = { windows: [january, december, november] };
+    expect(decidePublicPromo(shuffled, "es", NOW)).toEqual(
+      decidePublicPromo(all, "es", NOW),
+    );
+  });
+
+  test("each window shows at its own dates, from the same snapshot, and the next starts at its first instant", () => {
+    const at = (iso: string) => decidePublicPromo(all, "es", new Date(iso));
+    expect(at("2026-11-15T10:00:00.000Z")).toMatchObject({
+      text: { title: "Noviembre" },
+    });
+    expect(at("2026-11-30T23:59:59.999Z")).toMatchObject({
+      text: { title: "Noviembre" },
+    });
+    expect(at("2026-12-01T00:00:00.000Z")).toMatchObject({
+      text: { title: "Diciembre" },
+    });
+    expect(at("2026-12-31T23:59:59.999Z")).toMatchObject({
+      text: { title: "Diciembre" },
+    });
+    expect(at("2027-01-01T00:00:00.000Z")).toMatchObject({
+      text: { title: "Enero" },
+      code: null,
+      discount: null,
+    });
+  });
+
+  test("none open now (one over, one not started yet), and no windows at all: nothing", () => {
+    expect(
+      decidePublicPromo({ windows: [november, january] }, "es", NOW),
+    ).toEqual(off);
+    expect(decidePublicPromo({ windows: [] }, "es", NOW)).toEqual(off);
+    expect(
+      decidePublicPromo(all, "es", new Date("2026-10-31T23:59:59.999Z")),
+    ).toEqual(off);
+  });
+
+  test("the window open now whose coupon no longer works shows NOTHING: not its text, and not another window's", () => {
+    for (const coupon of [
+      { kind: "missing" },
+      { kind: "found", facts: facts({ active: false }) },
+      { kind: "found", facts: facts({ max_redemptions: 3, liveUses: 3 }) },
+      { kind: "found", facts: facts({ ends_at: "2026-12-09T23:59:59Z" }) },
+    ] as PromoCouponReading[]) {
+      const dead = { ...december, coupon };
+      expect(
+        decidePublicPromo({ windows: [november, dead, january] }, "es", NOW),
+      ).toEqual(off);
+      expect(decidePromoWindow(dead, "es", NOW)).toEqual(off);
+    }
+  });
+
+  test("the same words in another window are another version: whoever closed one is shown the next", () => {
+    const same = { ...december, id: JANUARY };
+    const a = decidePublicPromo({ windows: [december] }, "es", NOW);
+    const b = decidePublicPromo({ windows: [same] }, "es", NOW);
+    if (!a.show || !b.show) throw new Error("expected two windows");
+    expect({ ...a, version: "" }).toEqual({ ...b, version: "" });
+    expect(a.version).not.toBe(b.version);
+  });
+
+  describe("should two ever be open at once (the table refuses it while both are on)", () => {
+    const early = entry({
+      id: NOVEMBER,
+      setting: {
+        startsAt: null,
+        endsAt: null,
+        content: texts("Sin fechas", "No dates"),
+      },
+    });
+    const late = entry({
+      id: DECEMBER,
+      setting: {
+        startsAt: "2026-12-05T00:00:00.000Z",
+        content: texts("Última", "Latest"),
+      },
+    });
+
+    test("the one that started last is the answer, and no start is the earliest", () => {
+      expect(
+        decidePublicPromo({ windows: [early, late] }, "es", NOW),
+      ).toMatchObject({ text: { title: "Última" } });
+      expect(
+        decidePublicPromo({ windows: [late, early] }, "es", NOW),
+      ).toMatchObject({ text: { title: "Última" } });
+    });
+
+    test("the latest whose coupon is dead gives way to the next one that shows", () => {
+      const deadLate = { ...late, coupon: { kind: "missing" } as const };
+      expect(
+        decidePublicPromo({ windows: [deadLate, early] }, "es", NOW),
+      ).toMatchObject({ text: { title: "Sin fechas" } });
+    });
+
+    test("the latest not written in her language gives way too", () => {
+      const spanishOnly = entry({
+        id: DECEMBER,
+        setting: {
+          startsAt: "2026-12-05T00:00:00.000Z",
+          content: {
+            ...texts("Última", ""),
+            en: { ...setting().content.en, title: "", button: "" },
+          },
+        },
+      });
+      const both = { windows: [spanishOnly, early] };
+      expect(decidePublicPromo(both, "es", NOW)).toMatchObject({
+        text: { title: "Última" },
+      });
+      expect(decidePublicPromo(both, "en", NOW)).toMatchObject({
+        text: { title: "No dates" },
+      });
+    });
+
+    test("the same start: the lower id, whatever the order", () => {
+      const twin = {
+        ...late,
+        id: NOVEMBER,
+        setting: { ...late.setting, content: texts("Gemela", "Twin") },
+      };
+      for (const windows of [
+        [late, twin],
+        [twin, late],
+      ]) {
+        expect(decidePublicPromo({ windows }, "es", NOW)).toMatchObject({
+          text: { title: "Última" },
+        });
+      }
+    });
+  });
+});
+
+describe("what is a snapshot", () => {
+  test("a list of windows is; the one window an older build kept is not, nor anything else", () => {
+    expect(isPromoSnapshot({ windows: [] })).toBe(true);
+    expect(isPromoSnapshot(snapshot())).toBe(true);
+    for (const odd of [
+      null,
+      undefined,
+      "x",
+      [],
+      {},
+      { windows: {} },
+      { setting: setting(), coupon: { kind: "unread" } },
+    ]) {
+      expect(isPromoSnapshot(odd)).toBe(false);
+      // The decision says nothing for it, and does not throw.
+      expect(decidePublicPromo(odd as PromoSnapshot, "es", NOW)).toEqual(off);
+    }
+  });
+
+  test("a damaged entry in the list is skipped, and the window beside it still shows", () => {
+    const damaged = {
+      windows: [null, { id: "x" }, { id: "y", setting: "x" }, entry()],
+    } as unknown as PromoSnapshot;
+    expect(decidePublicPromo(damaged, "es", NOW)).toEqual(
+      decidePromoWindow(entry(), "es", NOW),
+    );
   });
 });
 
@@ -595,5 +887,30 @@ describe("the route's answer", () => {
       body: off,
       cacheControl: PROMO_CACHE_CONTROL_FAILED,
     });
+  });
+
+  test("the one window an older build kept (no list) is a failure too, never a kept 'off' nor its window", async () => {
+    const old = {
+      setting: setting(),
+      coupon: { kind: "found", facts: facts() },
+    };
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: async () => old as unknown as PromoSnapshot,
+      now: () => NOW,
+    });
+    expect(answer).toEqual({
+      body: off,
+      cacheControl: PROMO_CACHE_CONTROL_FAILED,
+    });
+  });
+
+  test("no window on at all is a stable 'off', kept like any other answer", async () => {
+    const answer = await answerPromoRequest({
+      locale: "es",
+      load: async () => ({ windows: [] }),
+      now: () => NOW,
+    });
+    expect(answer).toEqual({ body: off, cacheControl: PROMO_CACHE_CONTROL });
   });
 });

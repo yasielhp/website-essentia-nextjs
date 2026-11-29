@@ -982,10 +982,12 @@ describe("get_welcome_window", () => {
   test("the version is the one the public route sends: the same function over the same facts", async () => {
     put(coupon());
     save(window());
-    const { decidePublicPromo } = await import("@/lib/promo/public");
+    const { decidePromoWindow } = await import("@/lib/promo/public");
     const { parsePromoModal } = await import("@/lib/promo/schema");
-    const reply = decidePublicPromo(
+    const reply = decidePromoWindow(
       {
+        // The window of `app_settings` goes by its key (`promoSnapshotOf`).
+        id: "promo_modal",
         setting: parsePromoModal(window())!,
         coupon: {
           kind: "found",

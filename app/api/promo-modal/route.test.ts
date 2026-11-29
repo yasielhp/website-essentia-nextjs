@@ -11,8 +11,8 @@ import {
 } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PromoSnapshot } from "@/lib/promo/public";
-import { defaultPromoModal } from "@/lib/promo/schema";
+import type { PromoSnapshot, PromoWindowEntry } from "@/lib/promo/public";
+import { defaultPromoModal, type PromoText } from "@/lib/promo/schema";
 
 /**
  * The real route, with the database's read replaced and Next's cache replaced
@@ -21,7 +21,7 @@ import { defaultPromoModal } from "@/lib/promo/schema";
  * function THROWS. What is under test is what the route does with that:
  * a failure is `{ show: false }` with a quarter minute of CDN cache and is not held against the
  * next visitor; a success is held and served with the cached headers; the
- * options the real cache is given are the tag and the five minutes.
+ * options the real cache is given are the tag and the minute.
  */
 
 const real = {
@@ -29,19 +29,48 @@ const real = {
   load: { ...(await import("@/lib/promo/public-load")) },
 };
 
-const snapshot = (over: Partial<PromoSnapshot> = {}): PromoSnapshot => ({
+const W1 = "11111111-1111-4111-8111-111111111111";
+const W2 = "22222222-2222-4222-8222-222222222222";
+/** The team's name for a window: never in an answer. */
+const NAME = "Interno · bienvenida";
+
+const words = (title: string, button: string, url = ""): PromoText => ({
+  eyebrow: "",
+  title,
+  body: "",
+  button,
+  url,
+});
+
+/** One window, open with no dates and no coupon unless told otherwise. */
+const windowEntry = (
+  over: {
+    id?: string;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    es?: PromoText;
+    en?: PromoText;
+  } = {},
+): PromoWindowEntry => ({
+  id: over.id ?? W1,
   setting: {
     ...defaultPromoModal(),
+    name: NAME,
     enabled: true,
     couponCode: null,
+    startsAt: over.startsAt ?? null,
+    endsAt: over.endsAt ?? null,
     content: {
-      es: { eyebrow: "", title: "Hola", body: "", button: "Reservar", url: "" },
-      en: { eyebrow: "", title: "Hello", body: "", button: "Book", url: "" },
+      es: over.es ?? words("Hola", "Reservar"),
+      en: over.en ?? words("Hello", "Book"),
     },
   },
   coupon: { kind: "unread" },
-  ...over,
 });
+
+const snapshot = (
+  windows: PromoWindowEntry[] = [windowEntry()],
+): PromoSnapshot => ({ windows });
 
 let loads = 0;
 const resets: (() => void)[] = [];
@@ -99,13 +128,61 @@ const ask = (query = "?locale=es") =>
   GET(new Request(`https://essentia.test/api/promo-modal${query}`));
 
 describe("GET /api/promo-modal", () => {
-  test("hands the real cache the tag and the five minutes, under a key of its own", () => {
+  test("hands the real cache the tag and the minute, under a key of its own", () => {
     expect(cacheCalls).toHaveLength(1);
     expect(cacheCalls[0]!.options).toEqual({
       revalidate: 60,
       tags: ["promo-modal"],
     });
-    expect(cacheCalls[0]!.keyParts).toEqual(["promo-modal", "snapshot"]);
+    // Not the key of the one-window snapshot (`snapshot`), which an older
+    // build may still have kept: that shape is never read as a list.
+    expect(cacheCalls[0]!.keyParts).toEqual(["promo-modal", "windows"]);
+  });
+
+  test("of several windows, the one open now is the answer, and the team's name for it is not in it", async () => {
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    next = async () =>
+      snapshot([
+        windowEntry({
+          id: W2,
+          startsAt: future,
+          es: words("Mañana", "Reservar"),
+        }),
+        windowEntry({ id: W1, startsAt: past, endsAt: future }),
+      ]);
+    const response = await ask("?locale=es");
+    const raw = await response.text();
+    expect(JSON.parse(raw)).toMatchObject({
+      show: true,
+      text: { title: "Hola" },
+    });
+    expect(raw).not.toContain(NAME);
+    expect(raw).not.toContain("name");
+    expect(raw).not.toContain(W1);
+  });
+
+  test("no window open now is { show: false }, kept like any successful read", async () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    next = async () => snapshot([windowEntry({ startsAt: future })]);
+    const response = await ask();
+    expect(response.headers.get("cache-control")).toBe(
+      "public, max-age=0, s-maxage=60, stale-while-revalidate=0",
+    );
+    expect(await response.json()).toEqual({ show: false });
+  });
+
+  test("a snapshot of the shape an older build kept is a failure: { show: false } for a quarter minute, and read again next time", async () => {
+    next = async () =>
+      ({
+        setting: windowEntry().setting,
+        coupon: { kind: "unread" },
+      }) as unknown as PromoSnapshot;
+    const failed = await ask();
+    expect(failed.headers.get("cache-control")).toBe(
+      "public, max-age=0, s-maxage=15",
+    );
+    expect(await failed.json()).toEqual({ show: false });
   });
 
   test("a failure answers { show: false } with a quarter minute of CDN cache, and is NOT kept in the data cache: the next read asks again", async () => {
@@ -154,19 +231,13 @@ describe("GET /api/promo-modal", () => {
   });
 
   test("the address of the button is the one of the language asked for, and null when there is none", async () => {
-    next = async () => {
-      const base = snapshot();
-      return {
-        ...base,
-        setting: {
-          ...base.setting,
-          content: {
-            es: { ...base.setting.content.es, url: "/es/reserva" },
-            en: { ...base.setting.content.en, url: "" },
-          },
-        },
-      };
-    };
+    next = async () =>
+      snapshot([
+        windowEntry({
+          es: words("Hola", "Reservar", "/es/reserva"),
+          en: words("Hello", "Book", ""),
+        }),
+      ]);
     expect(await (await ask("?locale=es")).json()).toMatchObject({
       show: true,
       href: "/es/reserva",
@@ -178,19 +249,10 @@ describe("GET /api/promo-modal", () => {
   });
 
   test("an address that is not one answers nothing: no window, and no link to it", async () => {
-    next = async () => {
-      const base = snapshot();
-      return {
-        ...base,
-        setting: {
-          ...base.setting,
-          content: {
-            ...base.setting.content,
-            es: { ...base.setting.content.es, url: "javascript:alert(1)" },
-          },
-        },
-      };
-    };
+    next = async () =>
+      snapshot([
+        windowEntry({ es: words("Hola", "Reservar", "javascript:alert(1)") }),
+      ]);
     const response = await ask("?locale=es");
     expect(await response.json()).toEqual({ show: false });
   });

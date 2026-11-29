@@ -13,13 +13,22 @@ import { promoShowsIn } from "./window";
  * and answers). Nothing here reads, writes or throws.
  *
  * THE SNAPSHOT IS WHAT IS KEPT, THE DECISION IS NOT. The route keeps the
- * setting and the coupon's own fields for a minute
- * (`PROMO_REVALIDATE_SECONDS`) under one cache tag, which saving the window and
+ * windows that are on and the facts of the coupon each names for a minute
+ * (`PROMO_REVALIDATE_SECONDS`) under one cache tag, which saving a window and
  * creating, editing or switching a coupon all drop. The questions that depend
- * on the CLOCK and on the visitor's LANGUAGE (is it inside its dates, is that
- * language written, is the coupon in its dates) are asked of the snapshot on
- * every request, so a window that ends at midnight stops at midnight and not
- * when the cache next turns over, and both languages share one entry.
+ * on the CLOCK and on the visitor's LANGUAGE (which window is inside its dates,
+ * is that language written, is the coupon in its dates) are asked of the
+ * snapshot on every request, so a window that ends at midnight stops at
+ * midnight and the next one starts at its first instant, not when the cache
+ * next turns over, and both languages share one entry.
+ *
+ * WHICH WINDOW. There are several windows (rows of the table), and two that
+ * are on never share a moment (the table's exclusion constraint), so at most
+ * one is open at any instant. `decidePublicPromo` still does not rely on it:
+ * of the windows open now, the one that started LAST is asked first (a window
+ * with no start counts as the earliest), and the first that shows is the
+ * answer. `decidePromoWindow` is the decision for ONE window, which the
+ * assistants' tools ask too, so what they report is what the site does.
  *
  * WHAT MAKES A WINDOW SHOW, all of it:
  *
@@ -105,11 +114,37 @@ export type PromoCouponReading =
   | { kind: "missing" }
   | { kind: "found"; facts: PromoCouponFacts };
 
-/** What is kept: JSON-safe, with no clock and no language in it. */
-export type PromoSnapshot = {
+/**
+ * One window as the snapshot keeps it: its row's id (which the version
+ * hashes), the window, and what was read of the coupon it names. `setting`
+ * carries the window's `name`, which is the team's: it is kept on the server
+ * and never copied into a reply.
+ */
+export type PromoWindowEntry = {
+  id: string;
   setting: PromoModal;
   coupon: PromoCouponReading;
 };
+
+/**
+ * What is kept: JSON-safe, with no clock and no language in it. The windows
+ * that are on, have some language written and had not ended when it was read
+ * (`public-load.ts`), each with its coupon.
+ */
+export type PromoSnapshot = { windows: PromoWindowEntry[] };
+
+/**
+ * Whether a value is a snapshot of this shape. What the cache hands back is
+ * data: one of the older shape (one window, no list), should it ever be
+ * handed back, is not one, and is answered as a read that failed.
+ */
+export function isPromoSnapshot(value: unknown): value is PromoSnapshot {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { windows?: unknown }).windows)
+  );
+}
 
 /** Spanish when asked for, English for anything else (a missing or odd value too). */
 export function parsePromoLocale(raw: string | null | undefined): PromoLocale {
@@ -129,16 +164,18 @@ function hasUsesLeft(facts: PromoCouponFacts): boolean {
 }
 
 /**
- * The answer for one visitor, at one instant. Fields are copied by name (never
- * spread) so nothing added to the setting or the coupon later can reach the
- * browser by accident.
+ * The answer ONE window gives one visitor, at one instant: the rules above,
+ * with the version of that window (`promoVersionOf`, which hashes its id).
+ * Fields are copied by name (never spread) so nothing added to the setting or
+ * the coupon later, and not the window's `name`, can reach the browser by
+ * accident.
  */
-export function decidePublicPromo(
-  snapshot: PromoSnapshot,
+export function decidePromoWindow(
+  entry: PromoWindowEntry,
   locale: PromoLocale,
   now: Date,
 ): PromoReply {
-  const { setting, coupon } = snapshot;
+  const { id, setting, coupon } = entry;
   if (!promoShowsIn(setting, locale, now)) return promoOff();
 
   let code: string | null = null;
@@ -168,7 +205,7 @@ export function decidePublicPromo(
   if (!isPromoUrl(url)) return promoOff();
   return {
     show: true,
-    version: promoVersionOf(setting, locale, discount),
+    version: promoVersionOf(id, setting, locale, discount),
     delayMs: setting.delaySeconds * 1000,
     code,
     discount,
@@ -180,6 +217,45 @@ export function decidePublicPromo(
       button: text.button,
     },
   };
+}
+
+/** A window's start as milliseconds; no start is the earliest of all. */
+const startOf = (entry: PromoWindowEntry): number =>
+  entry.setting.startsAt === null
+    ? -Infinity
+    : Date.parse(entry.setting.startsAt);
+
+/**
+ * The answer for one visitor, at one instant, over every window kept: of those
+ * open now in her language (`promoShowsIn`), the one that started last first,
+ * and the first that shows (its coupon may not, see `decidePromoWindow`);
+ * otherwise nothing. Ties (two windows with the same start, which the table
+ * does not allow while both are on) go to the lower id, so the answer never
+ * depends on the order the rows came in. Something that is not a snapshot is
+ * nothing too: this never throws.
+ */
+export function decidePublicPromo(
+  snapshot: PromoSnapshot,
+  locale: PromoLocale,
+  now: Date,
+): PromoReply {
+  if (!isPromoSnapshot(snapshot)) return promoOff();
+  const open = snapshot.windows
+    .filter(
+      (entry) =>
+        typeof entry?.setting === "object" &&
+        entry.setting !== null &&
+        promoShowsIn(entry.setting, locale, now),
+    )
+    .sort(
+      (a, b) =>
+        startOf(b) - startOf(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  for (const entry of open) {
+    const reply = decidePromoWindow(entry, locale, now);
+    if (reply.show) return reply;
+  }
+  return promoOff();
 }
 
 /** What the route sends back: the body and the `Cache-Control` that goes with it. */
@@ -233,6 +309,11 @@ export async function answerPromoRequest(input: {
         throw new Error("the promotional window took too long to read");
       },
     );
+    // Not a snapshot (an older build's shape, a damaged entry) is a read that
+    // failed, said with the failure's quarter minute, never a kept "off".
+    if (!isPromoSnapshot(snapshot)) {
+      throw new Error("the promotional window's snapshot is not one");
+    }
     const body = decidePublicPromo(snapshot, locale, (input.now ?? newDate)());
     return { body, cacheControl: PROMO_CACHE_CONTROL };
   } catch (error) {

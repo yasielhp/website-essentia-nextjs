@@ -8,7 +8,8 @@ import type {
   ScopeNames,
 } from "@/lib/coupons/read";
 import { couponWarningOf } from "@/lib/promo/coupon-warning";
-import { decidePublicPromo, type PromoSnapshot } from "@/lib/promo/public";
+import { PROMO_SETTING_KEY } from "@/lib/promo/constants";
+import { decidePromoWindow, type PromoWindowEntry } from "@/lib/promo/public";
 import {
   isPromoTextComplete,
   PROMO_LOCALES,
@@ -26,12 +27,12 @@ import { promoDatesState } from "@/lib/promo/window";
  * The rules are NEVER re-derived here. Whether a coupon is on is the one
  * `couponWarningOf` (the dashboard's own, through `isCouponLive`: switched on,
  * inside its dates, both ends inclusive, then uses left); what a language of
- * the window shows is `decidePublicPromo`, the very function the public route
- * answers with; the labels of who and what come from `describeEligibilityKey`
- * and `scopeLabel`. What is new is only the SHAPE: snake_case keys, money in
- * euros (the rules and the database hold cents; the conversion is made here,
- * once, on the way out), the Canary calendar day beside each instant, and
- * names beside ids.
+ * the window shows is `decidePromoWindow`, the very function the public route
+ * answers with for each window; the labels of who and what come from
+ * `describeEligibilityKey` and `scopeLabel`. What is new is only the SHAPE:
+ * snake_case keys, money in euros (the rules and the database hold cents; the
+ * conversion is made here, once, on the way out), the Canary calendar day
+ * beside each instant, and names beside ids.
  *
  * Read only, like the tools. The uses carry customers' e-mail addresses and
  * so are only ever handed over by a tool the role table keeps for
@@ -232,17 +233,26 @@ export type WindowCoupon =
   | { kind: "missing"; code: string }
   | { kind: "found"; coupon: CouponView };
 
-/** What a window needs of its coupon to be judged the way the public route judges it. */
+/**
+ * What a window needs of its coupon to be judged the way the public route
+ * judges it (`decidePromoWindow`). `id` is the window's, which its version
+ * hashes; the window of `app_settings` this tool still reads has no row id,
+ * so it goes by its key until the tool reads the table's windows.
+ */
 export function promoSnapshotOf(
   setting: PromoModal,
   coupon: WindowCoupon,
-): PromoSnapshot {
-  if (coupon.kind === "none") return { setting, coupon: { kind: "unread" } };
+  id: string = PROMO_SETTING_KEY,
+): PromoWindowEntry {
+  if (coupon.kind === "none") {
+    return { id, setting, coupon: { kind: "unread" } };
+  }
   if (coupon.kind === "missing") {
-    return { setting, coupon: { kind: "missing" } };
+    return { id, setting, coupon: { kind: "missing" } };
   }
   const c = coupon.coupon;
   return {
+    id,
     setting,
     coupon: {
       kind: "found",
@@ -282,7 +292,7 @@ export type WindowRead = {
  *
  * Three cases: never saved (`saved: false`), saved but unreadable (the site
  * shows none, and the texts are not guessed at), and the window itself. For
- * the last, `shows_now` and `version` are what `decidePublicPromo` answers for
+ * the last, `shows_now` and `version` are what `decidePromoWindow` answers for
  * each language at `now` (the same function the route uses, over the same
  * snapshot): the window is on, inside its dates, the language is written and
  * the coupon it names, if any, works. `version` is null while the language is
@@ -317,7 +327,7 @@ export function shapeWelcomeWindow(
   const languages = Object.fromEntries(
     PROMO_LOCALES.map((locale: PromoLocale) => {
       const text = setting.content[locale];
-      const reply = decidePublicPromo(snapshot, locale, now);
+      const reply = decidePromoWindow(snapshot, locale, now);
       return [
         locale,
         {

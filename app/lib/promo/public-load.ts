@@ -5,9 +5,11 @@ import type {
   PromoCouponFacts,
   PromoCouponReading,
   PromoSnapshot,
+  PromoWindowEntry,
 } from "./public";
-import { readPromoModalStrict } from "./read";
+import { readPromoWindowsStrict } from "./read";
 import { PROMO_LOCALES, isPromoTextComplete, type PromoModal } from "./schema";
+import { promoDatesState } from "./window";
 
 /**
  * Reads what the public route of the promotional window keeps
@@ -19,20 +21,28 @@ import { PROMO_LOCALES, isPromoTextComplete, type PromoModal } from "./schema";
  * IT THROWS WHEN IT CANNOT READ, and that is the point: the route keeps what
  * this function returns for a minute and keeps nothing when it throws, so a
  * blink of the database is never "off" for a minute in the data cache. Every
- * failure is one of: the setting could not be read (`readPromoModalStrict`),
- * the coupon could not be read, its uses could not be read. A window that names
+ * failure is one of: the windows could not be read (`readPromoWindowsStrict`),
+ * a coupon could not be read, its uses could not be read. A window that names
  * a coupon reads it (the tables are in the live database, applied 2026-11-28);
  * should one go missing, that read is the second of those, and costs the
  * visitor nothing: the route answers "no window", kept fifteen seconds at the
  * CDN and never in the data cache.
  *
- * WHEN THE TABLES OF COUPONS ARE TOUCHED AT ALL: only for a window that is
- * switched on, has some language written and names a coupon, WHATEVER ITS
- * DATES. The dates are the clock's question and are asked of the snapshot on
- * every request (`decidePublicPromo`); a window that starts in ten minutes must
- * show at its start from the snapshot it was kept in, so its coupon is read
- * ahead of time. A window that is switched off, has neither language written
- * or names no coupon never reads them, so a missing table cannot hurt it.
+ * WHICH WINDOWS ARE KEPT: those switched on (the reader asks only for them)
+ * that have some language written and had NOT ENDED when this ran, both ends
+ * inclusive as everywhere (`promoDatesState`). A window that has ended can
+ * never show again from this snapshot, so it is not kept, and its coupon is
+ * not read. Which of the kept ones is open NOW is the route's question, asked
+ * per request.
+ *
+ * WHEN THE TABLES OF COUPONS ARE TOUCHED AT ALL: only for a kept window that
+ * names a coupon, WHETHER OR NOT IT HAS STARTED. The start is the clock's
+ * question and is asked of the snapshot on every request
+ * (`decidePublicPromo`); a window that starts in ten minutes must show at its
+ * start from the snapshot it was kept in, so its coupon is read ahead of time.
+ * A window that is switched off, has neither language written, has ended or
+ * names no coupon never reads them, so a missing table cannot hurt it. Two
+ * windows that name the same code read it once.
  *
  * THE COUPON IS READ BY ITS CODE, with the columns the public answer needs and
  * its id (used to count and not kept). The USES are counted as the dashboard,
@@ -58,14 +68,18 @@ type UseRow = {
 };
 
 /**
- * Whether this window is one that may show some day soon: switched on, with
- * some language written. Its dates are NOT asked here: the snapshot is kept
- * for a minute and a window that begins in that minute has to be ready.
+ * Whether this window is one that may still show: switched on, with some
+ * language written, and not ended at `now`. Its START is NOT asked here: the
+ * snapshot is kept for a minute and a window that begins in that minute has
+ * to be ready.
  */
-function isLive(setting: PromoModal): boolean {
+function mayStillShow(setting: PromoModal, now: Date): boolean {
   return (
     setting.enabled === true &&
-    PROMO_LOCALES.some((locale) => isPromoTextComplete(setting.content[locale]))
+    PROMO_LOCALES.some((locale) =>
+      isPromoTextComplete(setting.content[locale]),
+    ) &&
+    promoDatesState(setting, now) !== "ended"
   );
 }
 
@@ -122,15 +136,28 @@ async function readCouponReading(
 }
 
 export async function loadPromoSnapshot(
-  deps: { db?: Db } = {},
+  deps: { db?: Db; now?: () => Date } = {},
 ): Promise<PromoSnapshot> {
-  const read = await readPromoModalStrict(deps.db);
+  const read = await readPromoWindowsStrict(deps.db);
   if (!read.ok)
-    throw new Error("[promo] the promotional window could not be read");
-  const { setting } = read;
-  if (setting.couponCode === null || !isLive(setting)) {
-    return { setting, coupon: { kind: "unread" } };
+    throw new Error("[promo] the welcome windows could not be read");
+  const now = (deps.now ?? (() => new Date()))();
+  const kept = read.windows.filter(({ setting }) => mayStillShow(setting, now));
+
+  // One read per code, in order, however many windows name it; a read that
+  // fails throws out of here, as every failure must.
+  let db: Db | undefined = deps.db;
+  const readings = new Map<string, PromoCouponReading>();
+  const windows: PromoWindowEntry[] = [];
+  for (const { id, setting } of kept) {
+    const code = setting.couponCode;
+    let coupon: PromoCouponReading = { kind: "unread" };
+    if (code !== null) {
+      db ??= getAdminClient().database;
+      coupon = readings.get(code) ?? (await readCouponReading(db, code));
+      readings.set(code, coupon);
+    }
+    windows.push({ id, setting, coupon });
   }
-  const db = deps.db ?? getAdminClient().database;
-  return { setting, coupon: await readCouponReading(db, setting.couponCode) };
+  return { windows };
 }

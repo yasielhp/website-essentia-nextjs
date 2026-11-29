@@ -3,13 +3,19 @@ import { defaultPromoModal, type PromoModal } from "./schema";
 import { hash64, promoVersionOf } from "./version";
 
 /**
- * The version a visitor's "closed" is stored under: a hash of what the window
- * SAYS in her language. It must move when the words, the code or the discount
- * move, and stand still for every change a visitor cannot see.
+ * The version a visitor's "closed" is stored under: a hash of WHICH window it
+ * is and what it SAYS in her language. It must move with the window, the
+ * words, the code or the discount, and stand still for every change a visitor
+ * cannot see.
  */
+
+/** The window's row id (`promo_windows.id`). */
+const ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_ID = "22222222-2222-4222-8222-222222222222";
 
 const promo = (over: Partial<PromoModal> = {}): PromoModal => ({
   ...defaultPromoModal(),
+  name: "Bienvenida · diciembre",
   enabled: true,
   couponCode: "BIENVENIDA10",
   delaySeconds: 5,
@@ -38,18 +44,60 @@ const TEN = { type: "percent", value: 10 } as const;
 
 describe("the version of what a visitor is shown", () => {
   test("is 16 hex digits, and the same for the same visible content, run after run", () => {
-    const first = promoVersionOf(promo(), "es", TEN);
+    const first = promoVersionOf(ID, promo(), "es", TEN);
     expect(first).toMatch(/^[0-9a-f]{16}$/);
-    expect(promoVersionOf(promo(), "es", TEN)).toBe(first);
-    expect(promoVersionOf(structuredClone(promo()), "es", { ...TEN })).toBe(
+    expect(promoVersionOf(ID, promo(), "es", TEN)).toBe(first);
+    expect(promoVersionOf(ID, structuredClone(promo()), "es", { ...TEN })).toBe(
       first,
     );
   });
 
+  test("another window is another version, even saying exactly the same: whoever closed December's is shown January's", () => {
+    const december = promoVersionOf(ID, promo(), "es", TEN);
+    const january = promoVersionOf(OTHER_ID, promo(), "es", TEN);
+    expect(january).toMatch(/^[0-9a-f]{16}$/);
+    expect(january).not.toBe(december);
+    // Both languages, with or without a coupon.
+    expect(promoVersionOf(OTHER_ID, promo(), "en", TEN)).not.toBe(
+      promoVersionOf(ID, promo(), "en", TEN),
+    );
+    const plain = promo({ couponCode: null });
+    expect(promoVersionOf(OTHER_ID, plain, "es", null)).not.toBe(
+      promoVersionOf(ID, plain, "es", null),
+    );
+  });
+
+  test("the same window saying the same is the same version, whatever its name (the team's, never shown)", () => {
+    expect(promoVersionOf(ID, promo({ name: "Otro nombre" }), "es", TEN)).toBe(
+      promoVersionOf(ID, promo(), "es", TEN),
+    );
+  });
+
+  test("the id cannot be taken for a text: an id and a title never spell another window's input", () => {
+    const base = promo();
+    const a = promoVersionOf(
+      "a",
+      promo({
+        content: { ...base.content, es: { ...base.content.es, eyebrow: "b" } },
+      }),
+      "es",
+      TEN,
+    );
+    const b = promoVersionOf(
+      "ab",
+      promo({
+        content: { ...base.content, es: { ...base.content.es, eyebrow: "" } },
+      }),
+      "es",
+      TEN,
+    );
+    expect(a).not.toBe(b);
+  });
+
   test("is pinned: changing the algorithm shows the window again to everybody who closed it", () => {
     expect(hash64("")).toMatch(/^[0-9a-f]{16}$/);
-    expect(promoVersionOf(promo(), "es", TEN)).toBe(PINNED_ES);
-    expect(promoVersionOf(promo(), "en", TEN)).toBe(PINNED_EN);
+    expect(promoVersionOf(ID, promo(), "es", TEN)).toBe(PINNED_ES);
+    expect(promoVersionOf(ID, promo(), "en", TEN)).toBe(PINNED_EN);
   });
 
   test.each([
@@ -64,8 +112,8 @@ describe("the version of what a visitor is shown", () => {
     const edited = promo({
       content: { ...base.content, es: { ...base.content.es, ...edit } },
     });
-    expect(promoVersionOf(edited, "es", TEN)).not.toBe(
-      promoVersionOf(base, "es", TEN),
+    expect(promoVersionOf(ID, edited, "es", TEN)).not.toBe(
+      promoVersionOf(ID, base, "es", TEN),
     );
   });
 
@@ -76,10 +124,10 @@ describe("the version of what a visitor is shown", () => {
         content: { ...base.content, es: { ...base.content.es, url } },
       });
     };
-    const none = promoVersionOf(withUrl(""), "es", TEN);
-    const a = promoVersionOf(withUrl("/es/reserva"), "es", TEN);
-    const b = promoVersionOf(withUrl("/es/reserva?x=1"), "es", TEN);
-    const c = promoVersionOf(withUrl("https://example.com/"), "es", TEN);
+    const none = promoVersionOf(ID, withUrl(""), "es", TEN);
+    const a = promoVersionOf(ID, withUrl("/es/reserva"), "es", TEN);
+    const b = promoVersionOf(ID, withUrl("/es/reserva?x=1"), "es", TEN);
+    const c = promoVersionOf(ID, withUrl("https://example.com/"), "es", TEN);
     expect(new Set([none, a, b, c]).size).toBe(4);
   });
 
@@ -91,11 +139,11 @@ describe("the version of what a visitor is shown", () => {
         en: { ...base.content.en, url: "https://example.com/" },
       },
     });
-    expect(promoVersionOf(englishWithUrl, "es", TEN)).toBe(
-      promoVersionOf(base, "es", TEN),
+    expect(promoVersionOf(ID, englishWithUrl, "es", TEN)).toBe(
+      promoVersionOf(ID, base, "es", TEN),
     );
-    expect(promoVersionOf(englishWithUrl, "en", TEN)).not.toBe(
-      promoVersionOf(base, "en", TEN),
+    expect(promoVersionOf(ID, englishWithUrl, "en", TEN)).not.toBe(
+      promoVersionOf(ID, base, "en", TEN),
     );
   });
 
@@ -105,34 +153,37 @@ describe("the version of what a visitor is shown", () => {
       content: { es: Record<string, unknown> };
     };
     delete old.content.es.url;
-    expect(promoVersionOf(old as unknown as PromoModal, "es", TEN)).toBe(
-      promoVersionOf(base, "es", TEN),
+    expect(promoVersionOf(ID, old as unknown as PromoModal, "es", TEN)).toBe(
+      promoVersionOf(ID, base, "es", TEN),
     );
   });
 
   test("changes when the code, or the type or the value of the discount, changes", () => {
-    const base = promoVersionOf(promo(), "es", TEN);
+    const base = promoVersionOf(ID, promo(), "es", TEN);
     expect(
-      promoVersionOf(promo({ couponCode: "OTROCODIGO" }), "es", TEN),
+      promoVersionOf(ID, promo({ couponCode: "OTROCODIGO" }), "es", TEN),
     ).not.toBe(base);
     expect(
-      promoVersionOf(promo(), "es", { type: "percent", value: 15 }),
+      promoVersionOf(ID, promo(), "es", { type: "percent", value: 15 }),
     ).not.toBe(base);
     expect(
-      promoVersionOf(promo(), "es", { type: "fixed", value: 10 }),
+      promoVersionOf(ID, promo(), "es", { type: "fixed", value: 10 }),
     ).not.toBe(base);
     // And a window with no coupon at all is another window than one with a coupon.
-    expect(promoVersionOf(promo({ couponCode: null }), "es", null)).not.toBe(
-      base,
-    );
+    expect(
+      promoVersionOf(ID, promo({ couponCode: null }), "es", null),
+    ).not.toBe(base);
   });
 
   test("does NOT change with the switch, the delay or the dates: nothing the visitor sees moved", () => {
-    const base = promoVersionOf(promo(), "es", TEN);
-    expect(promoVersionOf(promo({ enabled: false }), "es", TEN)).toBe(base);
-    expect(promoVersionOf(promo({ delaySeconds: 40 }), "es", TEN)).toBe(base);
+    const base = promoVersionOf(ID, promo(), "es", TEN);
+    expect(promoVersionOf(ID, promo({ enabled: false }), "es", TEN)).toBe(base);
+    expect(promoVersionOf(ID, promo({ delaySeconds: 40 }), "es", TEN)).toBe(
+      base,
+    );
     expect(
       promoVersionOf(
+        ID,
         promo({ startsAt: null, endsAt: "2027-02-01T00:00:00.000Z" }),
         "es",
         TEN,
@@ -145,14 +196,14 @@ describe("the version of what a visitor is shown", () => {
     const englishEdited = promo({
       content: { ...base.content, en: { ...base.content.en, title: "New" } },
     });
-    expect(promoVersionOf(englishEdited, "es", TEN)).toBe(
-      promoVersionOf(base, "es", TEN),
+    expect(promoVersionOf(ID, englishEdited, "es", TEN)).toBe(
+      promoVersionOf(ID, base, "es", TEN),
     );
-    expect(promoVersionOf(englishEdited, "en", TEN)).not.toBe(
-      promoVersionOf(base, "en", TEN),
+    expect(promoVersionOf(ID, englishEdited, "en", TEN)).not.toBe(
+      promoVersionOf(ID, base, "en", TEN),
     );
-    expect(promoVersionOf(base, "es", TEN)).not.toBe(
-      promoVersionOf(base, "en", TEN),
+    expect(promoVersionOf(ID, base, "es", TEN)).not.toBe(
+      promoVersionOf(ID, base, "en", TEN),
     );
   });
 
@@ -176,7 +227,7 @@ describe("the version of what a visitor is shown", () => {
         es: { eyebrow: 'a","b', title: "", body: "", button: "c", url: "" },
       },
     });
-    const versions = [a, b, c].map((w) => promoVersionOf(w, "es", TEN));
+    const versions = [a, b, c].map((w) => promoVersionOf(ID, w, "es", TEN));
     expect(new Set(versions).size).toBe(3);
   });
 
@@ -192,6 +243,9 @@ describe("the version of what a visitor is shown", () => {
 // Computed once from the fixture above; see "is pinned". Updated ON PURPOSE when
 // the button's address went into the hash (it was "9cf0b4a2d78a419c" and
 // "c46290593d980903" before): a stored dismissal of any window deployed with the
-// earlier hash would show it once more. Nothing was deployed with it.
-const PINNED_ES = "21e68dbae03e45cc";
-const PINNED_EN = "13b156e3503e6bda";
+// earlier hash would show it once more. Nothing was deployed with it. Updated ON
+// PURPOSE again when the window's id went into it (it was "21e68dbae03e45cc" and
+// "13b156e3503e6bda"): the window of `app_settings`, copied into the table, is
+// shown once more to whoever had closed it.
+const PINNED_ES = "74e8e25a5bb3919f";
+const PINNED_EN = "f134a292b9804aac";
