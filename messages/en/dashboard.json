@@ -3200,6 +3200,7 @@
       "tooLarge": "There are too many uses to load at once. Trying again will not fix it: tell whoever maintains the website.",
       "incomeHelp": "Collected is what those bookings hold paid today, less what was returned. The totals count every live use.",
       "totals": {
+        "caption": "Totals of the live uses",
         "live": "Live uses",
         "discount": "Discount given",
         "income": "Collected on those bookings"

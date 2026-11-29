@@ -3200,6 +3200,7 @@
       "tooLarge": "Hay demasiados usos para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web.",
       "incomeHelp": "Cobrado es lo que esas reservas tienen pagado hoy, menos lo que se ha devuelto. Los totales cuentan todos los usos vigentes.",
       "totals": {
+        "caption": "Totales de los usos vigentes",
         "live": "Usos vigentes",
         "discount": "Descuento dado",
         "income": "Cobrado de esas reservas"

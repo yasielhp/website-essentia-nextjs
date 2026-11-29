@@ -29,6 +29,8 @@ export type UsesLoad =
 
 const TH =
   "text-petroleum-400 px-4 py-3 text-left text-xs font-medium whitespace-nowrap";
+const TOTAL_VALUE =
+  "font-display text-petroleum-700 px-4 py-3 text-left text-xl tabular-nums";
 
 /**
  * The booking's own status in words: the ones this panel names itself
@@ -51,7 +53,11 @@ function when(iso: string, locale: SupportedLocale) {
 }
 
 /**
- * The uses of one coupon: the totals above, then one row per use. A use counts
+ * The uses of one coupon, as TWO TABLES: the totals (a table of their own, one
+ * row under three headers) and, below it, a row per use, with an "nobody has
+ * used it yet" row when there is none (the headers are always there, so the
+ * panel reads as a table before the first use too). On a phone, where a table
+ * does not fit, the totals are three tiles and each use is a card. A use counts
  * while its booking is not cancelled (the same rule that limits the coupon), so
  * a cancelled booking's row is dimmed and says it does not count, and the
  * totals leave it out. Money is in cents on the way in and formatted here once.
@@ -92,7 +98,32 @@ export function CouponUses({ load }: { load: UsesLoad }) {
         <p className="text-petroleum-400 mt-1 text-sm">{t("description")}</p>
       </div>
 
-      <dl className="grid gap-3 sm:grid-cols-3">
+      {/* The totals are the server's, over every live use; each says what it
+          is, since the money of "income" is not the sum of the final prices.
+          A table of their own from a tablet up, tiles on a phone. */}
+      <div className="border-sand-200 hidden overflow-hidden rounded-xl border md:block">
+        <table className="w-full text-sm">
+          <caption className="sr-only">{t("totals.caption")}</caption>
+          <thead>
+            <tr className="border-sand-100 border-b">
+              {(["live", "discount", "income"] as const).map((key) => (
+                <th key={key} scope="col" className={TH}>
+                  {t(`totals.${key}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className={TOTAL_VALUE}>{totals.uses}</td>
+              <td className={TOTAL_VALUE}>{money(totals.discountCents)}</td>
+              <td className={TOTAL_VALUE}>{money(totals.paidCents)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <dl className="grid gap-3 sm:grid-cols-3 md:hidden">
         {(
           [
             ["live", String(totals.uses)],
@@ -112,8 +143,6 @@ export function CouponUses({ load }: { load: UsesLoad }) {
         ))}
       </dl>
 
-      <p className="text-petroleum-400 -mt-2 text-xs">{t("incomeHelp")}</p>
-
       {truncated && (
         <p
           role="status"
@@ -123,30 +152,36 @@ export function CouponUses({ load }: { load: UsesLoad }) {
         </p>
       )}
 
-      {uses.length === 0 ? (
-        <p className="text-petroleum-400 py-6 text-center text-sm">
-          {t("empty")}
-        </p>
-      ) : (
-        <div className="border-sand-200 overflow-hidden rounded-xl border">
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-sand-100 border-b">
-                  {(
-                    ["date", "client", "discount", "final", "status"] as const
-                  ).map((column) => (
-                    <th key={column} scope="col" className={TH}>
-                      {t(`columns.${column}`)}
-                    </th>
-                  ))}
-                  <th scope="col" className={TH}>
-                    <span className="sr-only">{t("columns.booking")}</span>
+      <div className="border-sand-200 overflow-hidden rounded-xl border">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full text-sm">
+            <caption className="sr-only">{t("title")}</caption>
+            <thead>
+              <tr className="border-sand-100 border-b">
+                {(
+                  ["date", "client", "discount", "final", "status"] as const
+                ).map((column) => (
+                  <th key={column} scope="col" className={TH}>
+                    {t(`columns.${column}`)}
                   </th>
+                ))}
+                <th scope="col" className={TH}>
+                  <span className="sr-only">{t("columns.booking")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {uses.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="text-petroleum-400 px-4 py-8 text-center text-sm"
+                  >
+                    {t("empty")}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {uses.map((use) => (
+              ) : (
+                uses.map((use) => (
                   <tr
                     key={use.id}
                     className={`border-sand-100 border-b last:border-0 ${
@@ -182,11 +217,17 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                       </Link>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
+        {uses.length === 0 ? (
+          <p className="text-petroleum-400 px-4 py-6 text-center text-sm md:hidden">
+            {t("empty")}
+          </p>
+        ) : (
           <ul className="divide-sand-100 divide-y md:hidden">
             {uses.map((use) => (
               <MobileRowCard
@@ -217,8 +258,10 @@ export function CouponUses({ load }: { load: UsesLoad }) {
               />
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
+
+      <p className="text-petroleum-400 text-xs">{t("incomeHelp")}</p>
     </section>
   );
 }
