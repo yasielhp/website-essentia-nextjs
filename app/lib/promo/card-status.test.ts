@@ -68,6 +68,60 @@ describe("the status of a window that was read", () => {
       couponChecked: true,
       warnings: [],
       blocked: false,
+      content: { es: text("Hola", "Reservar"), en: text("Hello", "Book") },
+      delaySeconds: defaultPromoModal().delaySeconds,
+      discount: { kind: "percent", value: 10 },
+    });
+  });
+
+  test("the preview's discount is the named coupon's, said as the list says it; unknown, or not read, is none", () => {
+    expect(
+      cardStatusOf(
+        ready(),
+        known(coupon({ discountType: "fixed", discountValue: 1500 })),
+        NOW,
+      ),
+    ).toMatchObject({ discount: { kind: "fixed", cents: 1500 } });
+    expect(
+      cardStatusOf(ready(), known(coupon({ code: "OTRO" })), NOW),
+    ).toMatchObject({ discount: null });
+    for (const coupons of [
+      { status: "failed" },
+      { status: "loading" },
+    ] as CouponsKnown[]) {
+      expect(cardStatusOf(ready(), coupons, NOW)).toMatchObject({
+        discount: null,
+      });
+    }
+    expect(
+      cardStatusOf(
+        ready({ setting: setting({ couponCode: null }) }),
+        known(coupon()),
+        NOW,
+      ),
+    ).toMatchObject({ discount: null });
+  });
+
+  test("the texts and the delay are the saved ones, for the preview", () => {
+    const status = cardStatusOf(
+      ready({
+        setting: setting({
+          delaySeconds: 12,
+          content: {
+            es: { ...text("Hola", "Reservar"), body: "Texto", url: "/es/x" },
+            en: text("", ""),
+          },
+        }),
+      }),
+      known(coupon()),
+      NOW,
+    );
+    expect(status).toMatchObject({
+      delaySeconds: 12,
+      content: {
+        es: { title: "Hola", body: "Texto", button: "Reservar", url: "/es/x" },
+        en: { title: "", button: "" },
+      },
     });
   });
 
@@ -357,7 +411,7 @@ describe("a window that is off says only that it is off", () => {
     }
   });
 
-  test("the coupons are not even read for it", async () => {
+  test("its coupons are read for the preview's discount, and still nothing is said about the coupon", async () => {
     let listed = 0;
     const status = await loadWelcomeStatus({
       readSetting: async () => ({
@@ -368,12 +422,19 @@ describe("a window that is off says only that it is off", () => {
       }),
       listCoupons: async () => {
         listed += 1;
-        return { ok: true, coupons: [] };
+        return { ok: true, coupons: [coupon({ active: false })] };
       },
       now: () => NOW,
     });
-    expect(status).toMatchObject({ kind: "ready", enabled: false });
-    expect(listed).toBe(0);
+    expect(status).toMatchObject({
+      kind: "ready",
+      enabled: false,
+      warnings: [],
+      couponChecked: true,
+      blocked: false,
+      discount: { kind: "percent", value: 10 },
+    });
+    expect(listed).toBe(1);
   });
 });
 

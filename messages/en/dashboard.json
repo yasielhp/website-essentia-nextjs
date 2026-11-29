@@ -1599,11 +1599,8 @@
         "off": "Off",
         "neverSaved": "Not set up yet.",
         "unreadable": "What was saved cannot be read: right now the window does not show.",
-        "languages": "With a title and a button in: {languages}",
-        "languagesNone": "No language has a title and a button.",
-        "coupon": "Coupon: {code}",
-        "noCoupon": "No coupon",
-        "couponUnchecked": "The coupon {code} could not be checked."
+        "couponUnchecked": "The coupon {code} could not be checked.",
+        "previewLanguage": "Language"
       },
       "intro": "The window shown to people who enter the website. It can announce a coupon, and its button leads to booking or to the address you choose.",
       "loading": "Loading the welcome window…",

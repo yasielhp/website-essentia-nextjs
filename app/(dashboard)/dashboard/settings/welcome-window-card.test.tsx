@@ -53,6 +53,24 @@ const ready = (
   couponChecked: true,
   warnings: [],
   blocked: false,
+  content: {
+    es: {
+      eyebrow: "Nuevo espacio en Santa Cruz",
+      title: "Bienvenida a Essentia",
+      body: "Si es tu primera visita, tienes un 10 % de descuento.",
+      button: "Reservar con un 10 %",
+      url: "",
+    },
+    en: {
+      eyebrow: "Our new space",
+      title: "Welcome to Essentia",
+      body: "Enjoy 10% off your first visit.",
+      button: "Book with 10% off",
+      url: "",
+    },
+  },
+  delaySeconds: 6,
+  discount: { kind: "percent", value: 10 },
   ...over,
 });
 const view = (status: WelcomeCardStatus | null, locale: "es" | "en" = "es") =>
@@ -128,13 +146,62 @@ describe("the card", () => {
 });
 
 describe("the status", () => {
-  test("on: the switch, the languages with a title and a button, and the coupon", () => {
+  test("on: the switch and a preview of the window as a visitor sees it, no lines of languages or coupon", () => {
     const html = view(ready());
     expect(html).toContain("Encendida");
-    expect(html).toContain("Con título y botón en: español, inglés");
-    expect(html).toContain("Cupón: BIENVENIDA10");
+    expect(html).not.toContain("Con título y botón");
+    expect(html).not.toContain("Cupón: BIENVENIDA10");
     expect(html).not.toContain("Apagada");
     expect(html).not.toContain("No se pudo");
+    // The page's own preview, in the first language that can be shown.
+    expect(html).toContain("Vista previa · Español");
+    expect(html).toContain("Bienvenida a Essentia");
+    expect(html).toContain("Reservar con un 10 %");
+    // The chip: the code and what it takes off, as on the site.
+    expect(html).toMatch(
+      /BIENVENIDA10<\/span><span aria-hidden="true">·<\/span><span>[^<]*10[^<]*<\/span>/,
+    );
+    expect(html).toContain("Lleva a: reservar (por defecto)");
+    expect(html).toContain("Sale 6 segundos después de entrar.");
+    expect(html).not.toContain("Welcome to Essentia");
+  });
+
+  test("the preview has a switch of language, with the one that cannot be shown marked", () => {
+    const html = view(ready());
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('id="welcome-card-language-es"');
+    expect(html).toContain('id="welcome-card-language-en"');
+    const one = view(ready({ complete: ["en"] }));
+    // The first language that can be shown comes first.
+    expect(one).toContain("Vista previa · Inglés");
+    expect(one).toContain("Welcome to Essentia");
+    expect(one).toContain("(incompleto)");
+  });
+
+  test("the picture is hidden from screen readers, so its words are said once more, out of sight", () => {
+    const html = view(ready());
+    expect(html).toMatch(
+      /<div class="sr-only"><p>Nuevo espacio en Santa Cruz<\/p><p>Bienvenida a Essentia<\/p>/,
+    );
+    expect(html).toContain('aria-hidden="true"');
+  });
+
+  test("a window off still shows its preview; one never set up, or unreadable, has nothing to draw", () => {
+    expect(view(ready({ enabled: false }))).toContain("Bienvenida a Essentia");
+    expect(view(ready({ enabled: false, neverSaved: true }))).not.toContain(
+      "Vista previa",
+    );
+    expect(view(ready({ enabled: false, unreadable: true }))).not.toContain(
+      "Vista previa",
+    );
+  });
+
+  test("no coupon: no chip, and no discount when it is not known", () => {
+    const none = view(ready({ couponCode: null, discount: null }));
+    expect(none).not.toContain("BIENVENIDA10");
+    const unknown = view(ready({ discount: null }));
+    expect(unknown).toContain("BIENVENIDA10");
+    expect(unknown).not.toContain('<span aria-hidden="true">·</span>');
   });
 
   test("off", () => {
@@ -171,17 +238,6 @@ describe("the status", () => {
     expect(html).not.toContain("No se pudo comprobar");
   });
 
-  test("one language written, none, and no coupon", () => {
-    expect(view(ready({ complete: ["en"] }))).toContain(
-      "Con título y botón en: inglés",
-    );
-    expect(view(ready({ complete: [] }))).toContain(
-      "Ningún idioma tiene título y botón",
-    );
-    expect(view(ready({ couponCode: null }))).toContain("Sin cupón");
-    expect(view(ready({ couponCode: null }))).not.toContain("Cupón:");
-  });
-
   test("a window that was never set up says so, and one that cannot be read says it does not show", () => {
     expect(view(ready({ enabled: false, neverSaved: true }))).toContain(
       "Todavía no se ha configurado",
@@ -215,7 +271,6 @@ describe("the status", () => {
   test("a coupon that could not be checked says so, and does not claim a warning", () => {
     const html = view(ready({ couponChecked: false }));
     expect(html).toContain("No se pudo comprobar el cupón BIENVENIDA10");
-    expect(html).toContain("Cupón: BIENVENIDA10");
   });
 
   test("the warnings are a plain block, never a live region", () => {
@@ -231,7 +286,7 @@ describe("the status", () => {
     expect(html).toContain("Reintentar");
     expect(html).not.toContain("Apagada");
     expect(html).not.toContain("Encendida");
-    expect(html).not.toContain("Sin cupón");
+    expect(html).not.toContain("Vista previa");
   });
 
   test("while it reads it shows a loading shape, not a state", () => {
@@ -243,10 +298,8 @@ describe("the status", () => {
 
   test("in English", () => {
     expect(view(ready(), "en")).toContain("On");
-    expect(view(ready(), "en")).toContain(
-      "With a title and a button in: Spanish, English",
-    );
-    expect(view(ready(), "en")).toContain("Coupon: BIENVENIDA10");
+    expect(view(ready(), "en")).toContain("Preview · Spanish");
+    expect(view(ready(), "en")).toContain("Language");
     expect(view({ kind: "failed" }, "en")).toContain(
       "The status could not be loaded",
     );

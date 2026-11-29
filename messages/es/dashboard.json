@@ -1599,11 +1599,8 @@
         "off": "Apagada",
         "neverSaved": "Todavía no se ha configurado.",
         "unreadable": "Lo que había guardado no se puede leer: ahora mismo la ventana no sale.",
-        "languages": "Con título y botón en: {languages}",
-        "languagesNone": "Ningún idioma tiene título y botón.",
-        "coupon": "Cupón: {code}",
-        "noCoupon": "Sin cupón",
-        "couponUnchecked": "No se pudo comprobar el cupón {code}."
+        "couponUnchecked": "No se pudo comprobar el cupón {code}.",
+        "previewLanguage": "Idioma"
       },
       "intro": "La ventana que sale a quien entra en la web. Puede anunciar un cupón, y su botón lleva a reservar o a la dirección que elijas.",
       "loading": "Cargando la ventana de bienvenida…",
