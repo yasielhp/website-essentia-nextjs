@@ -89,8 +89,8 @@ function readBadDates(form: HTMLFormElement | null): BadDates {
 
 /**
  * The page of a coupon: new, or an existing one prefilled. Sections in white
- * cards on the left, the summary of what is being written on the right (under
- * the sections on a phone). Cancel and Save are in the HEADER, with the title,
+ * cards in ONE column, with the summary of what is being written at the foot
+ * of it, after the last section. Cancel and Save are in the HEADER, with the title,
  * so they are in reach however far down the form is; the header is outside the
  * `<form>`, which is why the form has an id and Save is a submit button of it
  * (`form=`). What a press of Save answers (a notice, or a line saying there is
@@ -385,333 +385,328 @@ export function CouponForm({
         noValidate
         className="flex flex-col gap-6"
       >
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex flex-col gap-6">
-            <Section title={t("sections.identity")}>
-              <Field
-                id="coupon-code"
-                required
-                label={t("code.label")}
-                help={codeLocked ? t("code.locked") : t("code.help")}
-                error={errors.code}
-              >
-                <input
-                  id="coupon-code"
-                  name="code"
-                  type="text"
-                  value={state.code}
-                  onChange={(e) =>
-                    change({ code: typedCode(e.target.value) }, ["code"])
-                  }
-                  readOnly={codeLocked}
-                  aria-readonly={codeLocked || undefined}
-                  disabled={submitting}
-                  maxLength={32}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  placeholder="BIENVENIDA10"
-                  className={`${INPUT_CLASS} font-mono tracking-wide ${
-                    codeLocked ? "bg-sand-50" : ""
-                  }`}
-                />
-              </Field>
-              <Field
-                id="coupon-name"
-                required
-                label={t("name.label")}
-                help={t("name.help")}
-                error={errors.name}
-              >
-                <input
-                  id="coupon-name"
-                  name="name"
-                  type="text"
-                  value={state.name}
-                  onChange={(e) => change({ name: e.target.value }, ["name"])}
-                  disabled={submitting}
-                  maxLength={80}
-                  autoComplete="off"
-                  className={INPUT_CLASS}
-                />
-              </Field>
-            </Section>
-
-            <Section
-              title={t("sections.discount")}
-              description={t("discount.description")}
+        <div className="flex flex-col gap-6">
+          <Section title={t("sections.identity")}>
+            <Field
+              id="coupon-code"
+              required
+              label={t("code.label")}
+              help={codeLocked ? t("code.locked") : t("code.help")}
+              error={errors.code}
             >
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="coupon-discount-type"
-                  className="text-petroleum-500 text-xs font-medium"
-                >
-                  {t("discount.typeLabel")}
-                </label>
-                <OptionSelect<DiscountType>
-                  id="coupon-discount-type"
-                  value={state.discountType}
-                  options={(["percent", "fixed"] as const).map((type) => ({
-                    value: type,
-                    label: t(`discount.type.${type}`),
-                  }))}
-                  // Switching the type clears the figure typed for the other
-                  // one (10 is a percent, not 10 euros): arrows only move
-                  // through the list, and a choice is made by activating an
-                  // option.
-                  onChange={(type) =>
-                    change({ discountType: type, discountValue: "" }, [
-                      "discountValue",
+              <input
+                id="coupon-code"
+                name="code"
+                type="text"
+                value={state.code}
+                onChange={(e) =>
+                  change({ code: typedCode(e.target.value) }, ["code"])
+                }
+                readOnly={codeLocked}
+                aria-readonly={codeLocked || undefined}
+                disabled={submitting}
+                maxLength={32}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder="BIENVENIDA10"
+                className={`${INPUT_CLASS} font-mono tracking-wide ${
+                  codeLocked ? "bg-sand-50" : ""
+                }`}
+              />
+            </Field>
+            <Field
+              id="coupon-name"
+              required
+              label={t("name.label")}
+              help={t("name.help")}
+              error={errors.name}
+            >
+              <input
+                id="coupon-name"
+                name="name"
+                type="text"
+                value={state.name}
+                onChange={(e) => change({ name: e.target.value }, ["name"])}
+                disabled={submitting}
+                maxLength={80}
+                autoComplete="off"
+                className={INPUT_CLASS}
+              />
+            </Field>
+          </Section>
+
+          <Section
+            title={t("sections.discount")}
+            description={t("discount.description")}
+          >
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="coupon-discount-type"
+                className="text-petroleum-500 text-xs font-medium"
+              >
+                {t("discount.typeLabel")}
+              </label>
+              <OptionSelect<DiscountType>
+                id="coupon-discount-type"
+                value={state.discountType}
+                options={(["percent", "fixed"] as const).map((type) => ({
+                  value: type,
+                  label: t(`discount.type.${type}`),
+                }))}
+                // Switching the type clears the figure typed for the other
+                // one (10 is a percent, not 10 euros): arrows only move
+                // through the list, and a choice is made by activating an
+                // option.
+                onChange={(type) =>
+                  change({ discountType: type, discountValue: "" }, [
+                    "discountValue",
+                  ])
+                }
+                disabled={submitting}
+                commitOnArrows={false}
+                placement="auto"
+                searchLabel={t("scope.searchLabel")}
+                searchPlaceholder={t("scope.searchPlaceholder")}
+                emptyText={t("scope.noMatches")}
+              />
+            </div>
+            <Field
+              id="coupon-discount"
+              required
+              label={t(
+                state.discountType === "percent"
+                  ? "discount.percentLabel"
+                  : "discount.fixedLabel",
+              )}
+              help={t(
+                state.discountType === "percent"
+                  ? "discount.percentHelp"
+                  : "discount.fixedHelp",
+              )}
+              error={errors.discountValue}
+            >
+              <input
+                id="coupon-discount"
+                name="discountValue"
+                type="text"
+                inputMode={
+                  state.discountType === "percent" ? "numeric" : "decimal"
+                }
+                value={state.discountValue}
+                onChange={(e) =>
+                  change({ discountValue: e.target.value }, ["discountValue"])
+                }
+                disabled={submitting}
+                autoComplete="off"
+                placeholder={
+                  state.discountType === "percent"
+                    ? "10"
+                    : formatAmountInput(7, locale)
+                }
+                className={INPUT_CLASS}
+              />
+            </Field>
+            <p className="text-petroleum-400 text-xs">
+              {t("discount.minimum")}
+            </p>
+            {never && never.blocked > 0 && (
+              <p
+                role="status"
+                className="rounded-xl bg-yellow-50 px-4 py-3 text-xs text-yellow-800"
+              >
+                {never.blocked === never.covered
+                  ? t("discount.neverAll")
+                  : t("discount.neverSome", {
+                      blocked: never.blocked,
+                      covered: never.covered,
+                    })}
+              </p>
+            )}
+          </Section>
+
+          <Section
+            title={t("sections.scope")}
+            description={t("scope.description")}
+          >
+            <ScopePicker
+              scope={state.scope}
+              serviceIds={state.serviceIds}
+              tierIds={state.tierIds}
+              load={scope}
+              error={errors.serviceIds ?? errors.tierIds}
+              disabled={submitting}
+              onScope={(choice) =>
+                change({ scope: choice }, ["serviceIds", "tierIds"])
+              }
+              onToggleService={(id) =>
+                change(
+                  toggleService(
+                    state,
+                    id,
+                    scope.status === "ready" ? scope.services : [],
+                  ),
+                  ["serviceIds", "tierIds"],
+                )
+              }
+              onToggleTier={(id) =>
+                change({ tierIds: toggleId(state.tierIds, id) }, [
+                  "serviceIds",
+                  "tierIds",
+                ])
+              }
+              onRemoveUnknown={(kind, id) =>
+                change(
+                  kind === "service"
+                    ? { serviceIds: state.serviceIds.filter((x) => x !== id) }
+                    : { tierIds: state.tierIds.filter((x) => x !== id) },
+                  ["serviceIds", "tierIds"],
+                )
+              }
+              onRetry={onRetryScope}
+            />
+          </Section>
+
+          <Section title={t("sections.limits")}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                id="coupon-max-redemptions"
+                label={t("limits.maxRedemptions")}
+                help={t("limits.maxRedemptionsHelp")}
+                error={errors.maxRedemptions}
+              >
+                <input
+                  id="coupon-max-redemptions"
+                  name="maxRedemptions"
+                  type="text"
+                  inputMode="numeric"
+                  value={state.maxRedemptions}
+                  onChange={(e) =>
+                    change({ maxRedemptions: e.target.value }, [
+                      "maxRedemptions",
                     ])
                   }
                   disabled={submitting}
-                  commitOnArrows={false}
-                  placement="auto"
-                  searchLabel={t("scope.searchLabel")}
-                  searchPlaceholder={t("scope.searchPlaceholder")}
-                  emptyText={t("scope.noMatches")}
-                />
-              </div>
-              <Field
-                id="coupon-discount"
-                required
-                label={t(
-                  state.discountType === "percent"
-                    ? "discount.percentLabel"
-                    : "discount.fixedLabel",
-                )}
-                help={t(
-                  state.discountType === "percent"
-                    ? "discount.percentHelp"
-                    : "discount.fixedHelp",
-                )}
-                error={errors.discountValue}
-              >
-                <input
-                  id="coupon-discount"
-                  name="discountValue"
-                  type="text"
-                  inputMode={
-                    state.discountType === "percent" ? "numeric" : "decimal"
-                  }
-                  value={state.discountValue}
-                  onChange={(e) =>
-                    change({ discountValue: e.target.value }, ["discountValue"])
-                  }
-                  disabled={submitting}
                   autoComplete="off"
-                  placeholder={
-                    state.discountType === "percent"
-                      ? "10"
-                      : formatAmountInput(7, locale)
-                  }
+                  placeholder={t("limits.noLimit")}
                   className={INPUT_CLASS}
                 />
               </Field>
-              <p className="text-petroleum-400 text-xs">
-                {t("discount.minimum")}
-              </p>
-              {never && never.blocked > 0 && (
-                <p
-                  role="status"
-                  className="rounded-xl bg-yellow-50 px-4 py-3 text-xs text-yellow-800"
-                >
-                  {never.blocked === never.covered
-                    ? t("discount.neverAll")
-                    : t("discount.neverSome", {
-                        blocked: never.blocked,
-                        covered: never.covered,
-                      })}
-                </p>
-              )}
-            </Section>
-
-            <Section
-              title={t("sections.scope")}
-              description={t("scope.description")}
-            >
-              <ScopePicker
-                scope={state.scope}
-                serviceIds={state.serviceIds}
-                tierIds={state.tierIds}
-                load={scope}
-                error={errors.serviceIds ?? errors.tierIds}
-                disabled={submitting}
-                onScope={(choice) =>
-                  change({ scope: choice }, ["serviceIds", "tierIds"])
-                }
-                onToggleService={(id) =>
-                  change(
-                    toggleService(
-                      state,
-                      id,
-                      scope.status === "ready" ? scope.services : [],
-                    ),
-                    ["serviceIds", "tierIds"],
-                  )
-                }
-                onToggleTier={(id) =>
-                  change({ tierIds: toggleId(state.tierIds, id) }, [
-                    "serviceIds",
-                    "tierIds",
-                  ])
-                }
-                onRemoveUnknown={(kind, id) =>
-                  change(
-                    kind === "service"
-                      ? { serviceIds: state.serviceIds.filter((x) => x !== id) }
-                      : { tierIds: state.tierIds.filter((x) => x !== id) },
-                    ["serviceIds", "tierIds"],
-                  )
-                }
-                onRetry={onRetryScope}
-              />
-            </Section>
-
-            <Section title={t("sections.limits")}>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  id="coupon-max-redemptions"
-                  label={t("limits.maxRedemptions")}
-                  help={t("limits.maxRedemptionsHelp")}
-                  error={errors.maxRedemptions}
-                >
-                  <input
-                    id="coupon-max-redemptions"
-                    name="maxRedemptions"
-                    type="text"
-                    inputMode="numeric"
-                    value={state.maxRedemptions}
-                    onChange={(e) =>
-                      change({ maxRedemptions: e.target.value }, [
-                        "maxRedemptions",
-                      ])
-                    }
-                    disabled={submitting}
-                    autoComplete="off"
-                    placeholder={t("limits.noLimit")}
-                    className={INPUT_CLASS}
-                  />
-                </Field>
-                <Field
+              <Field
+                id="coupon-max-per-client"
+                label={t("limits.maxPerClient")}
+                help={t("limits.maxPerClientHelp")}
+                error={errors.maxPerClient}
+              >
+                <input
                   id="coupon-max-per-client"
-                  label={t("limits.maxPerClient")}
-                  help={t("limits.maxPerClientHelp")}
-                  error={errors.maxPerClient}
-                >
-                  <input
-                    id="coupon-max-per-client"
-                    name="maxPerClient"
-                    type="text"
-                    inputMode="numeric"
-                    value={state.maxPerClient}
-                    onChange={(e) =>
-                      change({ maxPerClient: e.target.value }, ["maxPerClient"])
-                    }
-                    disabled={submitting}
-                    autoComplete="off"
-                    className={INPUT_CLASS}
-                  />
-                </Field>
-                <Field
-                  id="coupon-starts-on"
-                  label={t("limits.startsOn")}
-                  error={errors.startsAt}
-                >
-                  <input
-                    id="coupon-starts-on"
-                    name="startsOn"
-                    type="date"
-                    value={state.startsOn}
-                    onChange={(e) =>
-                      change({ startsOn: e.target.value }, [
-                        "startsAt",
-                        "endsAt",
-                      ])
-                    }
-                    disabled={submitting}
-                    className={INPUT_CLASS}
-                  />
-                </Field>
-                <Field
-                  id="coupon-ends-on"
-                  label={t("limits.endsOn")}
-                  error={errors.endsAt}
-                >
-                  <input
-                    id="coupon-ends-on"
-                    name="endsOn"
-                    type="date"
-                    value={state.endsOn}
-                    onChange={(e) =>
-                      change({ endsOn: e.target.value }, ["startsAt", "endsAt"])
-                    }
-                    disabled={submitting}
-                    className={INPUT_CLASS}
-                  />
-                </Field>
-              </div>
-              {endDatePassed(state.endsOn, now) && (
-                // Information, not a refusal: an old coupon can be kept off
-                // with its dates as they are.
-                <p role="status" className="text-xs text-yellow-800">
-                  {t("limits.endsPassed")}
-                </p>
-              )}
-              {coupon ? (
-                // An edit never writes the switch, so an existing coupon's
-                // is the real one, which saves at once.
-                <CouponStateSwitch
-                  couponId={coupon.id}
-                  // The code as last saved: after a save that changed it, the
-                  // switch is named for the new one (the crumb above keeps
-                  // the old until the page is reloaded).
-                  code={initial.code}
-                  active={state.active}
-                  disabled={submitting}
-                  onBusy={(busy) => dispatch({ type: "switching", busy })}
-                  onChanged={(active, updatedAt) =>
-                    dispatch({ type: "switched", active, updatedAt })
+                  name="maxPerClient"
+                  type="text"
+                  inputMode="numeric"
+                  value={state.maxPerClient}
+                  onChange={(e) =>
+                    change({ maxPerClient: e.target.value }, ["maxPerClient"])
                   }
-                />
-              ) : (
-                <ToggleRow
-                  checked={state.active}
-                  onToggle={() => change({ active: !state.active })}
-                  label={t("limits.active")}
-                  hint={t("limits.activeHint")}
                   disabled={submitting}
+                  autoComplete="off"
+                  className={INPUT_CLASS}
                 />
-              )}
-            </Section>
-
-            <Section
-              title={t("sections.who")}
-              description={t("whoPicker.description")}
-            >
-              <WhoPicker
-                who={state.who}
-                hasCustom={state.customEligibility !== null}
-                newClients={state.newClients}
-                newsletterOnly={state.newsletterOnly}
-                segmentId={state.segmentId}
-                segments={segments}
-                error={errors.eligibility}
+              </Field>
+              <Field
+                id="coupon-starts-on"
+                label={t("limits.startsOn")}
+                error={errors.startsAt}
+              >
+                <input
+                  id="coupon-starts-on"
+                  name="startsOn"
+                  type="date"
+                  value={state.startsOn}
+                  onChange={(e) =>
+                    change({ startsOn: e.target.value }, ["startsAt", "endsAt"])
+                  }
+                  disabled={submitting}
+                  className={INPUT_CLASS}
+                />
+              </Field>
+              <Field
+                id="coupon-ends-on"
+                label={t("limits.endsOn")}
+                error={errors.endsAt}
+              >
+                <input
+                  id="coupon-ends-on"
+                  name="endsOn"
+                  type="date"
+                  value={state.endsOn}
+                  onChange={(e) =>
+                    change({ endsOn: e.target.value }, ["startsAt", "endsAt"])
+                  }
+                  disabled={submitting}
+                  className={INPUT_CLASS}
+                />
+              </Field>
+            </div>
+            {endDatePassed(state.endsOn, now) && (
+              // Information, not a refusal: an old coupon can be kept off
+              // with its dates as they are.
+              <p role="status" className="text-xs text-yellow-800">
+                {t("limits.endsPassed")}
+              </p>
+            )}
+            {coupon ? (
+              // An edit never writes the switch, so an existing coupon's
+              // is the real one, which saves at once.
+              <CouponStateSwitch
+                couponId={coupon.id}
+                // The code as last saved: after a save that changed it, the
+                // switch is named for the new one (the crumb above keeps
+                // the old until the page is reloaded).
+                code={initial.code}
+                active={state.active}
                 disabled={submitting}
-                onWho={(choice) => change({ who: choice }, ["eligibility"])}
-                onNewClients={(value) =>
-                  change({ newClients: value }, ["eligibility"])
+                onBusy={(busy) => dispatch({ type: "switching", busy })}
+                onChanged={(active, updatedAt) =>
+                  dispatch({ type: "switched", active, updatedAt })
                 }
-                onNewsletterOnly={(value) =>
-                  change({ newsletterOnly: value }, ["eligibility"])
-                }
-                onSegment={(id) => change({ segmentId: id }, ["eligibility"])}
-                onRetrySegments={onRetrySegments}
               />
-            </Section>
-          </div>
+            ) : (
+              <ToggleRow
+                checked={state.active}
+                onToggle={() => change({ active: !state.active })}
+                label={t("limits.active")}
+                hint={t("limits.activeHint")}
+                disabled={submitting}
+              />
+            )}
+          </Section>
 
-          <aside className="flex flex-col gap-3 lg:sticky lg:top-6">
+          <Section
+            title={t("sections.who")}
+            description={t("whoPicker.description")}
+          >
+            <WhoPicker
+              who={state.who}
+              hasCustom={state.customEligibility !== null}
+              newClients={state.newClients}
+              newsletterOnly={state.newsletterOnly}
+              segmentId={state.segmentId}
+              segments={segments}
+              error={errors.eligibility}
+              disabled={submitting}
+              onWho={(choice) => change({ who: choice }, ["eligibility"])}
+              onNewClients={(value) =>
+                change({ newClients: value }, ["eligibility"])
+              }
+              onNewsletterOnly={(value) =>
+                change({ newsletterOnly: value }, ["eligibility"])
+              }
+              onSegment={(id) => change({ segmentId: id }, ["eligibility"])}
+              onRetrySegments={onRetrySegments}
+            />
+          </Section>
+
+          <aside className="flex flex-col gap-3">
             <p className="text-petroleum-500 text-xs font-medium">
               {t("summary.heading")}
             </p>

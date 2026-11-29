@@ -193,6 +193,26 @@ describe("a new coupon", () => {
     expect(html).toContain('aria-checked="true"');
   });
 
+  test("it is ONE column: no side column, and the summary closes the page after the last section", () => {
+    expect(html).not.toContain("lg:grid-cols-");
+    expect(html).not.toContain("lg:sticky");
+    const summary = html.indexOf(">Resumen<");
+    expect(summary).toBeGreaterThan(-1);
+    for (const section of [
+      "Código y nombre",
+      "Descuento",
+      "Se aplica a",
+      "Límites",
+      "Quién puede usarlo",
+    ]) {
+      expect(html.indexOf(`>${section}<`)).toBeLessThan(summary);
+    }
+    // The note on the online discount stays with it, below it.
+    expect(
+      html.indexOf("no se suma al descuento por pago online"),
+    ).toBeGreaterThan(summary);
+  });
+
   test("the summary waits for a discount", () => {
     expect(html).toContain("Indica el descuento para ver el resumen.");
   });
