@@ -1,4 +1,4 @@
--- NOT APPLIED. Can be applied AT ONCE: it does not depend on any deploy.
+-- APPLIED to the live database on 2026-11-24, and verified (re-checked 2026-11-29: none of the three is executable by anon or authenticated). (Was: NOT APPLIED. Can be applied AT ONCE: it does not depend on any deploy.)
 --
 -- Three SECURITY DEFINER functions change accounts in `auth.users` and check
 -- NOTHING about who calls them, and EXECUTE on each is granted to PUBLIC

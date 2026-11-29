@@ -16,8 +16,13 @@ import { dirname, join, normalize, relative } from "node:path";
  *    one.
  *  - `coupon_redemptions` is written by NOTHING that queries it: no module of
  *    the application inserts, updates, upserts or deletes a row through the
- *    client, and none even selects it except the judge's own reads for its
- *    counts. The rows are written and freed by two functions of the database,
+ *    client. Six server modules SELECT it, and only they (`REDEMPTION_READERS`
+ *    below, pinned because the rows hold customers' e-mails): the dashboard's
+ *    reads (`read.ts`), the judge's counts (`validate.ts`), the booking page's
+ *    line (`booking-coupon-view.ts`), the save's "has this code been used"
+ *    (`save.ts`), and the welcome window's uses left, for the public route
+ *    (`promo/public-load.ts`) and for the warning of its save
+ *    (`promo/save.ts`). The rows are written and freed by two functions of the database,
  *    and `app/lib/coupons/checkout-coupon.ts`, the CHECKOUT's coupon module, is
  *    the only caller of both:
  *      - `reserve_coupon` writes a use (and replaces the row of a booking it
@@ -61,6 +66,9 @@ import { dirname, join, normalize, relative } from "node:path";
  *      the browser's side applies here too).
  *   4. A write of `bookings.coupon_id` is `bookings-writes.test.ts`'s business
  *      (by claim, not by `bookingAccess`), not this file's.
+ *   5. A new READER of `coupon_redemptions` (a server module, never the
+ *      browser's side) adds its path to `REDEMPTION_READERS` on purpose: the
+ *      rows hold customers' e-mails.
  *
  * WHAT IT CATCHES, in the modules that touch a database client (they import
  * it, make it with `getAdminClient`, call `.from(`, or query a table by name
@@ -91,9 +99,11 @@ import { dirname, join, normalize, relative } from "node:path";
  * THIS IS A REMINDER, NOT THE BARRIER. The barrier is
  * `insforge/migrations/20261128_coupons.sql`: row level security with no
  * policy and the writes revoked from the browser's roles on both tables, and
- * EXECUTE on `reserve_coupon` revoked from PUBLIC, `anon` and `authenticated`.
- * That migration is NOT applied to the live database yet, so until it is, the
- * barrier is this reminder and the fact that the tables do not exist.
+ * EXECUTE on `reserve_coupon` and `release_coupon_use` revoked from PUBLIC,
+ * `anon` and `authenticated`. That migration was applied to the live database
+ * on 2026-11-28 and verified there (row level security on with no policy,
+ * nothing writable or executable by the browser's roles:
+ * `docs/plans/2026-11-28-coupons-apply.md`, section C).
  */
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -146,6 +156,22 @@ const WRITERS: Record<string, string[]> = {
   coupon_redemptions: [],
 };
 const TABLES = Object.keys(WRITERS);
+/**
+ * The modules that READ `coupon_redemptions` (a `from("coupon_redemptions")`
+ * that goes on to `.select(`), all on the server. Each row holds a customer's
+ * e-mail, so a new reader is added here on purpose, never found by accident.
+ * Read on 2026-11-29: the dashboard's reads, the judge's counts, the booking
+ * page's line, the save's "has this code been used", and the welcome window's
+ * uses left (its public snapshot and its save's warning).
+ */
+const REDEMPTION_READERS: string[] = [
+  "app/lib/coupons/booking-coupon-view.ts",
+  READ,
+  SAVE,
+  "app/lib/coupons/validate.ts",
+  "app/lib/promo/public-load.ts",
+  "app/lib/promo/save.ts",
+];
 /** The modules that call `reserve_coupon`: the checkout's coupon module, and only it. */
 const RESERVE_CALLERS: string[] = [CHECKOUT];
 /** The modules that call `release_coupon_use`: the same one, and only it. */
@@ -491,11 +517,33 @@ describe("nothing else writes a coupon", () => {
     expect(directive(door, "client")).toBe(false);
   });
 
-  test("every read of coupons goes through the same door: administrators only", () => {
+  test("the dashboard's reads and writes of coupons ask the administrators' door: three calls in read.ts, two in save.ts", () => {
     expect(/\basAdmin\(\s*accessToken\b/.test(read(READ))).toBe(true);
-    // The three reads and the three writes, once each.
+    // Each of the three reads (the list, one coupon, its uses) asks once; the
+    // writes ask twice: the save (create and edit) and the switch.
     expect(read(READ).match(/\basAdmin\(/g)).toHaveLength(3);
     expect(read(SAVE).match(/\basAdmin\(/g)).toHaveLength(2);
+  });
+
+  test("`coupon_redemptions` is read by the server modules on its list and by nothing else (it holds customers' e-mails)", () => {
+    const readers = all.filter((path) =>
+      touches("coupon_redemptions").test(read(path)),
+    );
+    expect(readers).toEqual([...REDEMPTION_READERS].sort());
+    // Every one of them only reads it: the writes are held above.
+    for (const path of REDEMPTION_READERS) {
+      expect({
+        path,
+        write: notARead("coupon_redemptions").test(read(path)),
+      }).toEqual({
+        path,
+        write: false,
+      });
+      expect({ path, browser: browser.has(path) }).toEqual({
+        path,
+        browser: false,
+      });
+    }
   });
 
   test("nothing that runs in the browser touches either table, reads included", () => {

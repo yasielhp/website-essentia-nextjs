@@ -7,10 +7,11 @@
 
 /**
  * The row of `app_settings` that holds the window. NO MIGRATION creates it:
- * the table exists (one row today, `payments`) and the app writes this row on
- * the first save (an upsert on `key`), the way `writePaymentSettings` writes
- * its own. Until then there is no row, and a missing row reads as the default:
- * a window that is switched off.
+ * the table exists (next to the row `payments`) and the page's first save
+ * writes this row (an INSERT; the upsert is only the no-version path tests
+ * use). Until then there is no row, and a missing row reads as the default: a
+ * window that is switched off. On the live database the row exists since
+ * 2026-11-29.
  */
 export const PROMO_SETTING_KEY = "promo_modal";
 

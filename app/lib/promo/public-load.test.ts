@@ -12,8 +12,9 @@ import { readPromoModalStrict } from "./read";
 import { defaultPromoModal } from "./schema";
 
 /**
- * What the route keeps, read from fakes (the coupon tables are NOT in the live
- * database yet, so `fake-coupon-db.ts` is what answers). What matters: the
+ * What the route keeps, read from fakes (the coupon tables are in the live
+ * database since 2026-11-28, but a test never touches it, so
+ * `fake-coupon-db.ts` is what answers). What matters: the
  * coupon tables are touched only when a window could show; every failure
  * THROWS (so nothing keeps it); the uses are counted as the judge counts them;
  * and nothing in this call tree can write.

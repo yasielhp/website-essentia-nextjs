@@ -15,8 +15,9 @@ import { readBookingCoupon } from "@/lib/coupons/booking-coupon-view";
  * any booking, a partner only her own, anybody else none. A booking she may not
  * see answers the same `null` as one with no coupon, so the answer says nothing
  * about which of the two it was. Any failure is `null` too: the page then is
- * the one it always was (the core never throws, and the migration of coupons
- * may not be applied yet).
+ * the one it always was (the core never throws, and answers `null` on a
+ * database without the coupons migration, which the live one has had since
+ * 2026-11-28).
  */
 export async function fetchBookingCoupon(
   accessToken: string | null,

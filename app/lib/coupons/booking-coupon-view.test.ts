@@ -11,8 +11,8 @@ import { isLiveBookingStatus } from "./live-use";
 
 /**
  * The coupon of one booking, read for the booking page. Run for real over a
- * fake database (the real tables are not there yet: the migration is not
- * applied). Who may ask is the door's business, tested in
+ * fake database (a test never touches the live one, which has the tables since
+ * 2026-11-28). Who may ask is the door's business, tested in
  * `app/actions/booking-coupon-view.test.ts`.
  *
  * What is held here: the use is read BY THE BOOKING (the table), not from
@@ -181,7 +181,7 @@ describe("a row that cannot be trusted shows nothing", () => {
 describe("it never throws, whatever the database does", () => {
   const quiet = () => spyOn(console, "error").mockImplementation(() => {});
 
-  test("the table does not exist (the migration is not applied): null, and nothing is logged", async () => {
+  test("the table does not exist (a database without the migration): null, and nothing is logged", async () => {
     const log = quiet();
     try {
       for (const error of [

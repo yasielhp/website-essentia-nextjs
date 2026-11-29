@@ -88,7 +88,7 @@
 -- What it does NOT close. `staff_tiers` already has RLS and only an
 -- administrator's session may write it. Six more tables are as open as these
 -- two were (RLS off, every grant to the browser roles): `booking_events`
--- (migration `20261117m`, also not applied), `account_locks`, `auth_events`,
+-- (migration `20261117m`, applied 2026-11-25), `account_locks`, `auth_events`,
 -- `booking_calendar_mirrors`, `membership_plans` and `memberships`; and
 -- `bookings` has RLS but lets the public key INSERT a booking with any
 -- status and price. They are listed, for a decision, in

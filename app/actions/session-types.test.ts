@@ -681,7 +681,8 @@ describe("nothing else writes a session type", () => {
     // Read in `pg_proc` on 2026-11-28, right after `20261128_coupons.sql` was
     // applied: the md5 of the whitespace-normalised `prosrc`
     // (`md5(btrim(regexp_replace(prosrc, '\s+', ' ', 'g')))`) equals the
-    // migration file's, `9f8e47cb6aeae95363e46b0fa68a4ef7`, and it is not
+    // migration file's, `9f8e47cb6aeae95363e46b0fa68a4ef7` (re-checked
+    // 2026-11-29), and it is not
     // SECURITY DEFINER. `release_coupon_use` frees a booking's use when the
     // booking carries no coupon, in one transaction: it reads `bookings` and
     // deletes from `coupon_redemptions`, and touches none of the three tables
@@ -690,7 +691,8 @@ describe("nothing else writes a session type", () => {
     "release_coupon_use",
     // Read in `pg_proc` on 2026-11-28, right after `20261128_coupons.sql` was
     // applied: the md5 of the whitespace-normalised `prosrc` equals the
-    // migration file's, `783073258d08ff81eec4091025dd965d`, and it is not
+    // migration file's, `783073258d08ff81eec4091025dd965d` (re-checked
+    // 2026-11-29), and it is not
     // SECURITY DEFINER. It reads `coupons`, `bookings` and
     // `coupon_redemptions` and writes only `coupon_redemptions`, not any of the
     // three tables this test watches. Its one caller is the checkout's coupon

@@ -37,11 +37,11 @@ import type { JudgeInput } from "./validate";
  * test needs a verdict it would not give; nothing here mocks a module, every
  * dependency is handed in (which is also how the code is built).
  *
- * What the fake cannot show, because the coupons migration is not applied to
- * the live database: that the conditional update really returns the rows it
- * matched, that the service key may delete from `coupon_redemptions`, that
- * `bookings.coupon_id` exists and its foreign key, and the `bookings(status)`
- * embed through the real relation.
+ * The coupons migration was applied to the live database on 2026-11-28, and
+ * read back there: `bookings.coupon_id` exists with its foreign key, and the
+ * `bookings(status)` embed resolves through the real relation. What the fake
+ * still cannot show, because nothing there has been written by a test: that
+ * the conditional update really returns the rows it matched.
  */
 
 // The claim cookie is signed with a server secret; the tests have no keys.

@@ -34,18 +34,20 @@ import {
  * website is paid in full: whatever a page still open on the old form asks for,
  * the bank is sent the whole price and the booking is written as `full`.
  *
- * Two databases stand in, because the coupons migration is NOT applied to the
- * live one and the checkout must work on both sides of it:
+ * Two databases stand in, because the checkout must work on both sides of the
+ * coupons migration (applied to the live one on 2026-11-28; a rolled-back or
+ * another database may lack it):
  *  - the first half of this file runs on a database WITHOUT `bookings.coupon_id`
- *    (it answers `42703`, exactly as the live one does today: a plain object,
- *    read on 2026-11-28), which is how the code behaves if it is deployed
- *    before the migration is applied. Those tests are the ones that existed
- *    before coupons and they are unchanged: nothing about them moves;
+ *    (it answers `42703`, exactly as the live one did before the migration: a
+ *    plain object, read on 2026-11-28), which is how the code behaves on a
+ *    database that lacks it. Those tests are the ones that existed before
+ *    coupons and they are unchanged: nothing about them moves;
  *  - the second half runs on a stateful one WITH the column, the coupons, their
  *    uses and a stand-in for `reserve_coupon` (the SQL of the committed
  *    migration), with the real judge.
- * What neither can show is what only the real database does after the
- * migration is applied (see the final report of the task).
+ * What neither can show is what only a write on the real database does (the
+ * conditional update's rows, the lock on the last use): see the apply guide,
+ * `docs/plans/2026-11-28-coupons-apply.md`, step G.
  */
 
 // The claim cookie is signed with a server secret; the tests have no keys.

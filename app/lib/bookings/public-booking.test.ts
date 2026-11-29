@@ -1212,7 +1212,8 @@ describe("the last step: the coupon", () => {
   });
 
   describe("a booking with no coupon never mentions the column", () => {
-    // Deploying this code before the coupons migration is a mistake, but it
+    // Running this code on a database without the coupons migration (the live
+    // one has it since 2026-11-28; a rollback of it, or another database)
     // must leave every ordinary booking working: no payload and no read of
     // the booking carries `coupon_id`, and no coupon table is read.
     const none: [string, Record<string, unknown>][] = [

@@ -40,13 +40,15 @@ import type { PublicCouponReason } from "@/lib/coupons/types";
  *  - A coupon link (`urlCode`) is written to the browser's copy at once, so
  *    the step asks about it like a code typed.
  *
- * KNOWN, AND A PRODUCT DECISION (not fixed here): a visitor who abandons at the
- * bank and starts a NEW booking within ~30 minutes is refused a
- * one-use-per-client coupon (`client_limit`, which the public hears as
- * `not_for_booking`: «No está disponible para esta reserva») because her
- * pending booking holds the use. The form does not resume the
- * booking from the bank's cancel URL (`?payment=cancel&bookingId=`) nor
- * supersede the earlier one.
+ * A visitor who comes back through the bank's cancel URL
+ * (`?payment=cancel&bookingId=`) has that booking released at once by the
+ * booking form (`releaseAbandonedBooking`), its use with it, so starting again
+ * does not run into her own use. KNOWN, AND A PRODUCT DECISION (not fixed
+ * here): one who leaves the bank some other way (closes the tab) and starts a
+ * NEW booking within ~30 minutes is refused a one-use-per-client coupon
+ * (`client_limit`, which the public hears as `not_for_booking`: «No está
+ * disponible para esta reserva») because her pending booking still holds the
+ * use. The form does not resume the pending booking nor supersede it.
  */
 
 type Options = {

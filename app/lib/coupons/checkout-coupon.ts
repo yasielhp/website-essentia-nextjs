@@ -41,8 +41,9 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * one WITHOUT the discount (`releaseStaleUse`, the booking carries no coupon);
  * a checkout that refuses (a coupon that no longer works) detaches the coupon
  * and frees nothing, because it opens no order and `price_eur` is untouched.
- * The row keeps counting until the booking is cancelled (the 30 minutes of an
- * unpaid one) or the next order replaces or frees it: it can only make a
+ * The row keeps counting until the booking is cancelled (her return from the
+ * bank without paying, or the 30 minutes of an unpaid one) or the next order
+ * replaces or frees it: it can only make a
  * coupon look used for a moment, never give one away.
  *
  * Once the price is the coupon-free one, an order that is STILL open at the
@@ -83,9 +84,10 @@ import type { CouponRejection, PublicCouponReason } from "./types";
  * price):
  *  1. Read the booking's coupon in a read of its own (`coupon_id`, `email`).
  *     The route's existing `select` of `bookings` never names the column, so
- *     the code works unchanged when it is deployed before the migration is
- *     applied: a database that answers "no such column" is `none` (no coupon
- *     feature, no `coupon_id` in any query), any other failure of the read is
+ *     the code works unchanged on a database without the migration (the live
+ *     one has it since 2026-11-28; this is for a rolled-back or another one): a
+ *     database that answers "no such column" is `none` (no coupon feature, no
+ *     `coupon_id` in any query), any other failure of the read is
  *     `try_again` and no payment (never charge a price she was not shown).
  *  2. No coupon: the ordinary price (`guard: no_coupon`). The route conditions
  *     its write on the booking still carrying none and, after it matched,
@@ -186,8 +188,9 @@ export type CheckoutStop = {
 
 /**
  * What the route's conditional write must also say about `coupon_id`:
- *  - `none`: the database has no such column (the migration is not applied),
- *    so NO query names it and the write is exactly what it always was;
+ *  - `none`: the database has no such column (a database without the
+ *    migration; the live one has it since 2026-11-28), so NO query names it
+ *    and the write is exactly what it always was;
  *  - `no_coupon`: the booking carries none, and must still carry none;
  *  - `coupon`: the booking carries this coupon, and must still carry it.
  */
@@ -333,15 +336,16 @@ export const invalidExpectation = (): CheckoutStop =>
   });
 
 /**
- * Whether a database error says `bookings.coupon_id` is not there (the
- * migration has not been applied). Postgres answers a select of a column that
- * does not exist with SQLSTATE `42703`, and PostgREST passes it through as a
- * plain object `{ code: "42703", message: "column bookings.coupon_id does not
- * exist", details, hint }` (read from the live database on 2026-11-28 with a
- * select of exactly that column; also `relation "public.coupon_redemptions"
- * does not exist`, `42P01`, for the table). The cost of missing it is that
- * EVERY payment answers `try_again` until the migration is applied, so the
- * test is wide, and the code is not trusted to be the only way it shows:
+ * Whether a database error says `bookings.coupon_id` is not there (a database
+ * without the migration: the live one has it since 2026-11-28, so this is for
+ * a rolled-back or another database). Postgres answers a select of a column
+ * that does not exist with SQLSTATE `42703`, and PostgREST passes it through
+ * as a plain object `{ code: "42703", message: "column bookings.coupon_id does
+ * not exist", details, hint }` (read from the live database on 2026-11-28,
+ * before the migration was applied, with a select of exactly that column; also
+ * `relation "public.coupon_redemptions" does not exist`, `42P01`, for the
+ * table). The cost of missing it is that EVERY payment answers `try_again` on
+ * such a database, so the test is wide, and the code is not trusted to be the only way it shows:
  *  - `42703` (and the schema cache's own `PGRST204`), whatever the text: the
  *    read this is asked about selects `coupon_id` and `email`, and `email` has
  *    always been there, so it can only be the new column;
@@ -601,8 +605,9 @@ async function resolve(
   const { db, bookingId } = input;
 
   const read = await readBookingCoupon(db, bookingId);
-  // The migration is not applied: nothing about coupons exists, and the
-  // checkout is exactly what it was before them.
+  // A database without the migration (not the live one, which has it since
+  // 2026-11-28): nothing about coupons exists, and the checkout is exactly
+  // what it was before them.
   if (read.kind === "absent") {
     if (!(await ordinaryAsShown(input))) return priceChanged();
     return { kind: "go", guard: { kind: "none" }, coupon: null };

@@ -316,13 +316,14 @@ describe("the doors that write instead of the browser", () => {
 
   test("`coupon_id` of a booking is named by four writers and no other: the voucher draw, which only READS it, the form's last step, which attaches it only when a coupon is attached, the coupon's own action, and the checkout's coupon module (never the route itself)", () => {
     // The key is in a payload only when a coupon is attached (a booking with
-    // none must work before the coupons migration is applied: the test of the
-    // last step checks that the stored row has no such key at all). The
+    // none must work on a database without the coupons migration, applied to
+    // the live one on 2026-11-28: the test of the last step checks that the
+    // stored row has no such key at all). The
     // checkout names it in ONE module, `checkout-coupon.ts`: the read of the
     // booking's coupon, the detach of a coupon that stopped working and the
     // condition its conditional write carries. The route imports those and
-    // never writes the column's name, so a code deployed before the migration
-    // is applied has a single place to look at for "no query names it".
+    // never writes the column's name, so code running on a database without
+    // the migration has a single place to look at for "no query names it".
     expect(WRITERS.filter((path) => /\bcoupon_id\b/.test(read(path)))).toEqual([
       // `assignBookingBonus` reads it to refuse a booking that carries a
       // coupon (a voucher session would leave it paid with its coupon and its

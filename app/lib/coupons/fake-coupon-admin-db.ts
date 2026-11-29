@@ -23,10 +23,14 @@
  *            `coupon_redemptions.booking_id` and `app_settings.key` are UNIQUE
  *            and a second insert answers Postgres' own `23505`
  *
- * What it cannot show, because the migration is not applied to the live
- * database: the real column types, the CHECK constraints, that the embed
- * resolves through the foreign key, the exact text of the SDK's errors and
- * PostgREST's own parsing of the filters.
+ * What it cannot show, because the tests never touch the live database: the
+ * real column types, the CHECK constraints refusing a row, the exact text of
+ * the SDK's errors and PostgREST's own parsing of the filters. The migration
+ * was applied there on 2026-11-28 and read back (`bookings.coupon_id`, the
+ * constraints by name, the foreign keys, the embed through the foreign key
+ * resolving, a `reserve_coupon` answering a bare `"not_found"`:
+ * `docs/plans/2026-11-28-coupons-apply.md`, sections C and D), but nothing
+ * there has been written by a test.
  */
 
 import { chainDb, type Query, type Step } from "@/lib/campaigns/fake-db";

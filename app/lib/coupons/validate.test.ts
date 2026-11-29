@@ -21,9 +21,9 @@ import type {
 /**
  * Runs against `fakeCouponDb` and, for the personal conditions, a stand-in
  * for `loadBuyerFacts` (one test at the end runs the real one over the fake).
- * The `coupons` and `coupon_redemptions` tables do not exist in the live
- * database yet, so nothing here has touched them: see `fake-coupon-db.ts` for
- * what the fake answers and what only the applied migration can prove.
+ * The `coupons` and `coupon_redemptions` tables are in the live database
+ * (applied 2026-11-28), but nothing here touches them: see `fake-coupon-db.ts`
+ * for what the fake answers and what only the real database can prove.
  */
 
 const NOW = new Date("2026-12-01T10:00:00Z");

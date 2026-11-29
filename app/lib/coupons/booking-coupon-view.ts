@@ -23,12 +23,13 @@ import { isLiveBookingStatus } from "./live-use";
  * see counts too, as in the judge and in the lock.
  *
  * NEVER AN ERROR ON THE PAGE. Anything that goes wrong answers `null`, and the
- * page is then the one it always was: the migration not applied yet (the table
- * does not exist, which is the state today), a database error, a client that
+ * page is then the one it always was: a database without the coupons migration
+ * (the table does not exist; the live one has it since 2026-11-28, so that is
+ * only a rolled-back or another database), a database error, a client that
  * throws, no answer within the deadline, a row whose amounts the database's own
  * CHECK would never have allowed. The missing table is said nowhere (it would
- * be a line in the log on every visit to a booking until the migration is
- * applied); every other failure is logged.
+ * be a line in the log on every visit to a booking of such a database); every
+ * other failure is logged.
  *
  * The deadline matters because Next runs a page's server actions one at a
  * time: a read that hung would hold up the history and the refund card that

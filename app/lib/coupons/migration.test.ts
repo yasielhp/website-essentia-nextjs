@@ -13,8 +13,9 @@ import {
  * file DOES is tested on a local Postgres in `reserve-coupon.test.ts`; this
  * file reads what it SAYS, which a run cannot show: the tables and the
  * function are closed to the browser's roles, the function is not a definer,
- * the lock comes before the counts and in the order that cannot deadlock, the
- * lock timeout is the first statement, and the numbers agree with
+ * the lock comes before the counts and in the order that cannot deadlock, no
+ * session setting is sent (the CLI refuses `SET LOCAL lock_timeout`), and the
+ * numbers agree with
  * `rules.ts`. Every assertion reads what the CLI is SENT, not the file,
  * because the comments in it name the very things the file must not do
  * (SECURITY DEFINER, CREATE POLICY, GRANT).

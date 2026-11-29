@@ -4,8 +4,8 @@ import { loadBuyerFacts } from "./facts";
 import { fakeCouponDb, type CouponTables, type Row } from "./fake-coupon-db";
 
 /**
- * Runs against `fakeCouponDb`, not the live database: the tables do not exist
- * there yet. The fake answers `eq`, `in`, `ilike` (real LIKE semantics, `_`
+ * Runs against `fakeCouponDb`, never the live database (which has the coupon
+ * tables since 2026-11-28). The fake answers `eq`, `in`, `ilike` (real LIKE semantics, `_`
  * and `%` wildcards, backslash escapes), `order`, `range` and `maybeSingle`,
  * and refuses any other step, so a read built from something it does not
  * understand fails here.

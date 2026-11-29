@@ -33,6 +33,8 @@
 --                        schema, which is where it can change without DDL.
 --                        `updated_at` has no trigger (the house has none for
 --                        `campaigns` either): the administrators' action sets it.
+--                        `created_by` points at auth.users (SET NULL), as
+--                        `campaigns.created_by` does.
 --
 --   coupon_redemptions   one USE of a coupon: a photo, at the moment the
 --                        checkout opened, of the code, the list price, the
@@ -43,9 +45,7 @@
 --                        ON DELETE RESTRICT: a coupon that has been used is
 --                        switched off, never deleted. `email` is stored lower
 --                        case and trimmed and the table refuses anything
---                        else. `contact_id` is SET NULL when the contact goes,
---                        and `created_by` points at auth.users (SET NULL), as
---                        `campaigns.created_by` does.
+--                        else. `contact_id` is SET NULL when the contact goes.
 --                        The amounts are integer cents, the final price is at
 --                        least 100 (the bank does not charge 0 EUR and the
 --                        design allows no free session), and
@@ -276,6 +276,8 @@
 --   2. Deploy the code that uses it (this branch).
 --   3. Change the first line of this file to say when it was applied.
 --
+--   Steps 1 and 3 were done on 2026-11-28; step 2 is still to do.
+--
 -- Can be run again: the tables, the column and the indexes are created if
 -- missing and the function is replaced. A table that already exists is NOT
 -- altered by a second run (CREATE TABLE IF NOT EXISTS), so change a
@@ -374,8 +376,14 @@
 -- bookings that are deleted afterwards. It writes rows, so it waits for the
 -- owner's approval (design, section 12).
 --
--- ROLLING THE CODE BACK is safe with this applied: the old code does not know
--- these objects and the column is nullable. Rolling THIS back with the coupon
+-- ROLLING THE CODE BACK is safe with this applied while no coupon has been
+-- used: the old code does not know these objects and the column is nullable.
+-- After a first use, the old checkout charges the full price on a pending
+-- booking that carries a coupon (a use already reserved keeps counting until
+-- its booking is cancelled), and an overpayment debt (`refund_owed`, reason
+-- `overpaid`) on a booking that stays paid is no longer shown nor markable:
+-- run step H of docs/plans/2026-11-28-coupons-apply.md after a rollback.
+-- Rolling THIS back with the coupon
 -- code deployed switches coupons off in the booking form and the checkout
 -- (they would error on the missing objects): roll the code back first. The
 -- rollback is the last block of this file.

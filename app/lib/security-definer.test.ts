@@ -19,8 +19,10 @@ describe("the account functions are the service key's alone", () => {
     .filter((line) => !line.startsWith("--") && !/^(BEGIN|COMMIT);$/.test(line))
     .join("\n");
 
-  test("the file says it is not applied, and what is sent does not open with a comment", () => {
-    expect(text.startsWith("-- NOT APPLIED.")).toBe(true);
+  test("the file says when it was applied, and what is sent does not open with a comment", () => {
+    expect(
+      text.startsWith("-- APPLIED to the live database on 2026-11-24"),
+    ).toBe(true);
     expect(sent.trimStart().startsWith("--")).toBe(false);
   });
 

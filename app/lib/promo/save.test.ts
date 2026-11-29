@@ -33,9 +33,9 @@ import {
  * failure and not an empty window, and that the site's cache tag is dropped
  * once after a write and never after a refusal.
  *
- * `coupons` is NOT in the live database yet (the migration is written and not
- * applied) so everything stands on `fake-coupon-admin-db.ts`; `app_settings`
- * is live (one row, `payments`) but the fake is what answers here.
+ * `coupons` is in the live database (the migration was applied on 2026-11-28)
+ * and `app_settings` too (rows `payments` and, since 2026-11-29, `promo_modal`),
+ * but a test never touches it: everything stands on `fake-coupon-admin-db.ts`.
  *
  * Modules are put back afterwards: `mock.module` is process-wide.
  */
@@ -64,7 +64,7 @@ let answer: (
 let getPromoModal: typeof import("@/actions/promo-modal").getPromoModal;
 let savePromoModal: typeof import("@/actions/promo-modal").savePromoModal;
 let savePromoModalCore: typeof import("./save").savePromoModalCore;
-let readPromoModal: typeof import("./read").readPromoModal;
+let readPromoModalStrict: typeof import("./read").readPromoModalStrict;
 let readPromoModalForAdmin: typeof import("./read").readPromoModalForAdmin;
 
 beforeAll(async () => {
@@ -94,7 +94,7 @@ beforeAll(async () => {
   }));
   ({ getPromoModal, savePromoModal } = await import("@/actions/promo-modal"));
   ({ savePromoModalCore } = await import("./save"));
-  ({ readPromoModal, readPromoModalForAdmin } = await import("./read"));
+  ({ readPromoModalStrict, readPromoModalForAdmin } = await import("./read"));
 });
 
 afterAll(() => {
@@ -723,24 +723,38 @@ describe("what the site reads", () => {
       updated_by: null,
     });
 
+  // The site reads through `readPromoModalStrict` (the public route's reader),
+  // with no handle of its own: the service key's client, replaced here.
+  const settingOf = async () => {
+    const reply = await readPromoModalStrict();
+    if (!reply.ok) throw new Error("the setting was expected to be readable");
+    return reply.setting;
+  };
+
   test("no row is the default: switched off", async () => {
-    expect(await readPromoModal()).toEqual(defaultPromoModal());
+    expect(await readPromoModalStrict()).toEqual({
+      ok: true,
+      setting: defaultPromoModal(),
+    });
   });
 
   test("a saved window reads back as saved", async () => {
     put(stored());
     // What is read has every field: an address that was never typed is "".
-    expect(await readPromoModal()).toEqual({
-      ...stored(),
-      couponCode: "BIENVENIDA10",
-    } as PromoModal);
+    expect(await readPromoModalStrict()).toEqual({
+      ok: true,
+      setting: { ...stored(), couponCode: "BIENVENIDA10" } as PromoModal,
+    });
   });
 
   test("a value that is not a window is the default, never a throw", async () => {
     for (const bad of ["x", 7, [], {}, { ...stored(), enabled: "yes" }]) {
       store.tables.app_settings!.length = 0;
       put(bad);
-      expect(await readPromoModal()).toEqual(defaultPromoModal());
+      expect(await readPromoModalStrict()).toEqual({
+        ok: true,
+        setting: defaultPromoModal(),
+      });
     }
   });
 
@@ -752,26 +766,29 @@ describe("what the site reads", () => {
         en: text(),
       },
     });
-    expect(await readPromoModal()).toEqual(defaultPromoModal());
+    expect(await readPromoModalStrict()).toEqual({
+      ok: true,
+      setting: defaultPromoModal(),
+    });
   });
 
-  test("a read the database refused, and one that threw, are the default", async () => {
+  test("a read the database refused, and one that threw, are `ok: false`, never the default", async () => {
     put(stored());
     answer = (table) =>
       table === "app_settings"
         ? { data: null, error: { message: "boom" } }
         : undefined;
-    expect(await readPromoModal()).toEqual(defaultPromoModal());
+    expect(await readPromoModalStrict()).toEqual({ ok: false });
     answer = () => {
       throw new Error("down");
     };
-    expect(await readPromoModal()).toEqual(defaultPromoModal());
+    expect(await readPromoModalStrict()).toEqual({ ok: false });
   });
 
   test("the default it hands back is its own object each time", async () => {
-    const a = await readPromoModal();
+    const a = await settingOf();
     a.enabled = true;
-    expect((await readPromoModal()).enabled).toBe(false);
+    expect((await settingOf()).enabled).toBe(false);
   });
 });
 

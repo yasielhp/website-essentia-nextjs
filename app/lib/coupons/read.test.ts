@@ -32,9 +32,10 @@ import { judgeCoupon } from "./validate";
  * never negative, that a segment that is gone is flagged and one that could not
  * be looked up is NOT, and that every call answers within its limit.
  *
- * `coupons` and `coupon_redemptions` are not in the live database yet: see
- * `fake-coupon-admin-db.ts` for what the fake stands for and what only the
- * applied migration can show. Modules are put back afterwards.
+ * `coupons` and `coupon_redemptions` are in the live database (applied
+ * 2026-11-28), but a test never touches it: see `fake-coupon-admin-db.ts` for
+ * what the fake stands for and what only the real database shows. Modules are
+ * put back afterwards.
  */
 
 const ADMIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

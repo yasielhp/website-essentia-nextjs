@@ -5,8 +5,9 @@ import { fakeCouponDb, TABLE_COLUMNS } from "./fake-coupon-db";
 
 /**
  * The fake database is what every coupon test of the judge, the facts and the
- * preview stands on, and the coupon tables are not in the live database yet.
- * This file is what keeps the fake honest: its column lists against the
+ * preview stands on (the coupon tables are in the live database since
+ * 2026-11-28, and a test never touches it). This file is what keeps the fake
+ * honest: its column lists against the
  * migration's text, and its refusal of a column that does not exist.
  */
 

@@ -32,12 +32,11 @@ import {
  * fixed discount that could never apply, the code that cannot change once used,
  * and that every call answers within its limit.
  *
- * `coupons` and `coupon_redemptions` are NOT in the live database yet (the
- * migration is written and not applied), so everything stands on
- * `fake-coupon-admin-db.ts`. What it cannot show is for the day it is applied:
- * the real SDK's text for a duplicate key (the code accepts the SQLSTATE
- * `23505` and the constraint's name), the column types and the CHECKs
- * themselves.
+ * `coupons` and `coupon_redemptions` are in the live database (the migration
+ * was applied on 2026-11-28), but a test never writes there, so everything
+ * stands on `fake-coupon-admin-db.ts`. What it cannot show: the real SDK's text
+ * for a duplicate key (the code accepts the SQLSTATE `23505` and the
+ * constraint's name), the column types and the CHECKs refusing a row.
  *
  * Modules are put back afterwards: `mock.module` is process-wide.
  */

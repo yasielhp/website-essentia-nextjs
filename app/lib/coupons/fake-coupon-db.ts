@@ -28,11 +28,14 @@
  * itself: an object, an ARRAY (`[{ status }]`, or `[]` for none) or `null`,
  * and that is what comes back.
  *
- * Tables are NOT created or checked: the migration is not applied to the live
- * database, so this fake is the only thing the tests stand on. What it cannot
- * show (the real column types, that the embed resolves through the foreign
- * key, PostgREST's own parsing of the filters) is for the day the migration is
- * applied.
+ * Tables are NOT created or checked: the tests never touch the live database
+ * (there is only one), so this fake is the only thing they stand on. The
+ * migration was applied there on 2026-11-28, and what a fake cannot show was
+ * checked against it with reads only: `bookings.coupon_id` and its type, the
+ * constraints and the foreign keys, that the embed `bookings(status)` resolves
+ * through the real server (`docs/plans/2026-11-28-coupons-apply.md`, sections
+ * C and D). The other column types and PostgREST's own parsing of the filters
+ * are still only seen when the code runs there.
  */
 
 import { chainDb, type Query, type Step } from "@/lib/campaigns/fake-db";
@@ -169,7 +172,7 @@ export const TABLE_COLUMNS: Record<string, readonly string[]> = {
     "balance_settled_method",
     "bonus_id",
     "whatsapp_reminder_sent_at",
-    // Added by the coupons migration, which is not applied yet.
+    // Added by the coupons migration (applied to the live database 2026-11-28).
     "coupon_id",
   ],
   campaign_segments: [

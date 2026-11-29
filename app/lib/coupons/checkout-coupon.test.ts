@@ -41,13 +41,15 @@ import {
  * committed migration reads), with the real judge. Nothing mocks a module:
  * every dependency is handed in, which is also how the code is built.
  *
- * What the fakes cannot show, because the coupons migration is NOT applied to
- * the live database: that the conditional update returns the rows it matched
- * through the real PostgREST, that `bookings.coupon_id` exists and its foreign
- * key, what the SDK hands back for a text-returning function (a bare string is
- * assumed, as `check_email_role`'s caller reads it), the lock that serialises
- * the last use, and the exact text of the SDK's errors (the "no such column"
- * shape below is the one read from the live database on 2026-11-28).
+ * The coupons migration was applied to the live database on 2026-11-28, and
+ * read back there: `bookings.coupon_id` exists with its foreign key, and the
+ * SDK hands back a bare string for a text-returning function (an inert
+ * `reserve_coupon` answered `{"data":"not_found"}`, as assumed here). What the
+ * fakes still cannot show, because nothing there has been written by a test:
+ * that the conditional update returns the rows it matched through the real
+ * PostgREST, the lock that serialises the last use, and the exact text of the
+ * SDK's errors (the "no such column" shape below is the one read from the
+ * live database on 2026-11-28, before the migration was applied).
  */
 
 const NOW = new Date("2026-12-01T10:00:00Z");
