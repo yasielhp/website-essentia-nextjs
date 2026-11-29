@@ -102,7 +102,7 @@ npx -y @insforge/cli@latest db query "SELECT conname, contype FROM pg_constraint
 # Esperado, entre las de cada columna: promo_windows_dates (c) y promo_windows_no_overlap (x)
 
 # 5. La copia de la ventana de hoy
-npx -y @insforge/cli@latest db query "SELECT w.name, w.enabled, w.coupon_code, w.delay_seconds, w.starts_at, w.ends_at, w.content = s.value -> 'content' AS same_content, w.updated_at = s.updated_at AS same_version FROM promo_windows w, app_settings s WHERE s.key = 'promo_modal';"
+npx -y @insforge/cli@latest db query "SELECT w.name, w.enabled, w.coupon_code, w.delay_seconds, w.starts_at, w.ends_at, w.content = s.value -> 'content' AS same_content, w.updated_at = date_trunc('milliseconds', s.updated_at) AS same_version FROM promo_windows w, app_settings s WHERE s.key = 'promo_modal';"
 # Esperado: una fila, «Bienvenida · apertura», con el interruptor, el código, la espera y las fechas
 # que apuntaste en B, y same_content y same_version a true
 ```

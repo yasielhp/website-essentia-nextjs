@@ -673,6 +673,27 @@ describe("the copy of the old key's window", () => {
     expect(windowFromRow(row!.json)).not.toBeNull();
   });
 
+  test("cuts the copied instant to whole milliseconds, the version the dashboard reads and an edit is held to", async () => {
+    await db.exec(
+      "DROP TABLE IF EXISTS promo_windows; DELETE FROM app_settings",
+    );
+    // A row written by hand or by `now()` holds microseconds; the dashboard's
+    // version is `toISOString` (milliseconds), and an edit lands only on that
+    // exact `updated_at`: uncut, the window could never be edited.
+    await q(
+      `INSERT INTO app_settings (key, value, updated_at, updated_by)
+       VALUES ('promo_modal', $1::jsonb, '2026-11-29T02:50:28.552987Z', $2)`,
+      [JSON.stringify(liveValue()), ADMIN],
+    );
+    await db.exec(sent);
+    const [row] = await q<{ exact_updated: boolean; exact_created: boolean }>(
+      `SELECT updated_at = '2026-11-29T02:50:28.552Z'::timestamptz AS exact_updated,
+              created_at = '2026-11-29T02:50:28.552Z'::timestamptz AS exact_created
+       FROM promo_windows`,
+    );
+    expect(row).toEqual({ exact_updated: true, exact_created: true });
+  });
+
   test("leaves the old key's row as it was", async () => {
     await applyOver(liveValue());
     const settings = await q<{ value: unknown; updated_at: Date }>(

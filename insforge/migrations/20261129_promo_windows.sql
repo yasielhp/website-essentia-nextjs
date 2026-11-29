@@ -64,7 +64,10 @@
 -- THE COPY OF TODAY'S WINDOW. The current value of `app_settings.promo_modal`
 -- becomes the first row, named `Bienvenida · apertura`, with that row's
 -- `updated_by` / `updated_at` as both its creation and its last change (the
--- version the dashboard shows). Only when the value is an object with an
+-- version the dashboard shows), cut to whole MILLISECONDS: the dashboard reads
+-- a version as `toISOString` (milliseconds) and an edit lands only on that
+-- exact `updated_at`, so a value with microseconds (a row written by hand or by
+-- `now()`) would make the window refuse every edit as stale. Only when the value is an object with an
 -- object `content` (a missing row, or a value that is not a window, copies
 -- nothing: there was no window to keep), and only into an EMPTY table, so a
 -- second run never adds a second copy. A value the table refuses (a delay out
@@ -109,7 +112,9 @@
 -- Can be run again: the table is created if missing (a table that already
 -- exists is NOT altered: change a definition with a new migration), the
 -- revoke and the switch of row level security are idempotent, and the copy
--- only lands in an empty table.
+-- only lands in an empty table. "Empty", not "never copied": if every window
+-- was deleted and this is run again, the old `app_settings` window comes back
+-- as «Bienvenida · apertura». Do not run it again once it is applied.
 --
 -- Apply with the command in CLAUDE.md (comments and BEGIN/COMMIT stripped;
 -- every comment is at the start of its line so the filter takes them all):
@@ -155,7 +160,7 @@
 --
 --   SELECT w.name, w.enabled, w.coupon_code, w.delay_seconds, w.starts_at,
 --          w.ends_at, w.content = s.value -> 'content' AS same_content,
---          w.updated_at = s.updated_at AS same_version
+--          w.updated_at = date_trunc('milliseconds', s.updated_at) AS same_version
 --   FROM promo_windows w, app_settings s WHERE s.key = 'promo_modal';
 --   -- expected: one row, `Bienvenida · apertura`, the switch, the code, the
 --   -- delay and the dates of the setting, same_content and same_version true
@@ -211,9 +216,9 @@ SELECT
   (s.value ->> 'endsAt')::timestamptz,
   s.value -> 'content',
   s.updated_by,
-  s.updated_at,
+  date_trunc('milliseconds', s.updated_at),
   s.updated_by,
-  s.updated_at
+  date_trunc('milliseconds', s.updated_at)
 FROM public.app_settings s
 WHERE s.key = 'promo_modal'
   AND jsonb_typeof(s.value) = 'object'
