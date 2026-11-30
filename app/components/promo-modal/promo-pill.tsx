@@ -16,10 +16,13 @@ import { Gift, X } from "lucide-react";
  *    discount (`context`, a hidden prefix, so the visible words are still part
  *    of its name); «Ver la oferta» says it already.
  *  - Under the overlays of the site (`z-50`: a picker, a review) and over the
- *    page; the window itself is a modal dialog in the top layer, so the pill
- *    is behind its backdrop while it is open, and the focus goes back to it
- *    when the window closes.
- *  - Clear of a phone's home bar (`safe-area-inset-bottom`), never wider than
+ *    page. While the window is open the pill is HIDDEN (`concealed`: the
+ *    `hidden` attribute, so it is off the screen and out of the tab order),
+ *    but it stays in the page, so the focus goes back to it when the window
+ *    closes, and it comes back with its entrance (`starting:` runs again when
+ *    it leaves `display: none`).
+ *  - 2 rem above the bottom edge, and 1 rem above a phone's home bar when that
+ *    is higher (`safe-area-inset-bottom`), never wider than
  *    the screen less 16 px a side, its words cut with an ellipsis rather than
  *    wrapped; the entrance is a short fade and rise that
  *    `prefers-reduced-motion` turns off (`motion-safe:`), declared in CSS
@@ -29,6 +32,7 @@ export function PromoPill({
   label,
   context,
   hideLabel,
+  concealed,
   onOpen,
   onHide,
 }: {
@@ -38,6 +42,8 @@ export function PromoPill({
   context: string | null;
   /** «No mostrar más»: the name of the ✕. */
   hideLabel: string;
+  /** The window is open: the pill is hidden, and kept for the focus to come back to. */
+  concealed: boolean;
   onOpen: () => void;
   onHide: () => void;
 }) {
@@ -46,7 +52,8 @@ export function PromoPill({
   return (
     <div
       data-promo-pill
-      className="bg-petroleum-700 fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center rounded-full text-white shadow-lg motion-safe:transition-[opacity,translate] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0"
+      hidden={concealed}
+      className="bg-petroleum-700 fixed bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] left-1/2 z-40 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center rounded-full text-white shadow-lg motion-safe:transition-[opacity,translate] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0"
     >
       <button
         type="button"

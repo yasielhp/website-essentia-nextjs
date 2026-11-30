@@ -47,8 +47,9 @@ import { promoTarget } from "./target";
  * on this page and the next ones (the loader keeps this component mounted for
  * it), until she uses the window or presses the pill's ✕, which remembers the
  * version as `hidden`. Opening it from the pill is the same window, with the
- * same buttons and the same memory; the pill stays mounted behind it, so the
- * focus goes back to it when the window closes.
+ * same buttons and the same memory; the pill is hidden while it is open (it
+ * stays in the page, hidden, so the focus goes back to it when the window
+ * closes).
  */
 
 export default function PromoModal({
@@ -123,6 +124,7 @@ export default function PromoModal({
           label={discountText ?? t("reopen.offer")}
           context={discountText === null ? null : t("reopen.context")}
           hideLabel={t("reopen.hide")}
+          concealed={open}
           onOpen={() => setOpen(true)}
           onHide={() => {
             pageDismissals.add(reply.version, "hidden");

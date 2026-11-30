@@ -14,6 +14,7 @@ const render = (over: Partial<Parameters<typeof PromoPill>[0]> = {}) =>
       label="10 % de descuento"
       context="Volver a abrir la oferta"
       hideLabel="No mostrar más"
+      concealed={false}
       onOpen={() => {}}
       onHide={() => {}}
       {...over}
@@ -27,13 +28,13 @@ const boxClass = (html: string) =>
 describe("the button that opens the window again", () => {
   const html = render();
 
-  test("sits at the bottom of the screen, in the centre, clear of a phone's home bar and never wider than the screen", () => {
+  test("sits at the bottom of the screen, in the centre, 2 rem up (1 rem over a phone's home bar when that is higher), and never wider than the screen", () => {
     const box = boxClass(html).split(" ");
     for (const name of [
       "fixed",
       "left-1/2",
       "-translate-x-1/2",
-      "bottom-[max(1rem,env(safe-area-inset-bottom))]",
+      "bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))]",
       "max-w-[calc(100%-2rem)]",
       "rounded-full",
     ]) {
@@ -46,6 +47,13 @@ describe("the button that opens the window again", () => {
     expect(box).toContain("z-40");
     expect(box).toContain("motion-safe:starting:opacity-0");
     expect(box).not.toMatch(/(^| )starting:/);
+  });
+
+  test("while the window is open it is hidden (off the screen and the tab order) but still in the page, for the focus to come back to", () => {
+    expect(html).not.toMatch(/<div data-promo-pill="true" hidden/);
+    const open = render({ concealed: true });
+    expect(open).toMatch(/<div data-promo-pill="true" hidden=""/);
+    expect(open).toContain("10 % de descuento");
   });
 
   test("is two buttons and no link: one opens the window, the other hides the pill", () => {
