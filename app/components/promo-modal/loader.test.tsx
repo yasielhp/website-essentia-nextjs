@@ -113,12 +113,15 @@ describe("the loader", () => {
     expect(source).not.toContain("useSearchParams");
   });
 
-  test("mounts the window only for a reply that says show, a path that may, an answered notice and a version not closed", () => {
+  test("mounts the window only for a reply that says show, a path that may, an answered notice and a version not closed, or for the button that opens a closed one again", () => {
     const source = code("components/promo-modal/loader.tsx");
     expect(source).toContain("reply.show !== true");
-    expect(source).toContain("!promoArmed({");
+    expect(source).toMatch(
+      /!\(\s*promoArmed\(\{[\s\S]*?\}\)\s*\|\|\s*promoPillShows\(\{[\s\S]*?\}\)\s*\)/,
+    );
     expect(source).toContain("consentAnswered: consent.answered");
     expect(source).toContain("dismissed: pageDismissals.all()");
+    expect(source).toContain("stateOf: pageDismissals.stateOf");
     // And hands it the reply and the consent, so it does not ask again.
     expect(source).toContain(
       "<PromoModal locale={locale} reply={reply} consent={consent} />",
@@ -311,10 +314,28 @@ describe("the window's container", () => {
     expect(apply).not.toMatch(/target|href/);
   });
 
+  test("the button that opens it again: drawn when promoPillShows says, from this visit's memory; it opens the same window, and its ✕ remembers the version as hidden", () => {
+    expect(source).toMatch(
+      /promoPillShows\(\{\s*pathname,\s*reply,\s*consentAnswered: answered,\s*stateOf: pageDismissals\.stateOf,?\s*\}\)/,
+    );
+    expect(source).toContain("if (!open && !pill) return null;");
+    expect(source).toContain("onOpen={() => setOpen(true)}");
+    expect(source).toContain('pageDismissals.add(reply.version, "hidden");');
+    // Its words: the discount when there is one, else «Ver la oferta», and
+    // what a screen reader hears before a discount.
+    expect(source).toContain('label={discountText ?? t("reopen.offer")}');
+    expect(source).toContain(
+      'context={discountText === null ? null : t("reopen.context")}',
+    );
+    // It stays mounted while the window is open, so the focus goes back to it.
+    expect(source).toMatch(/\{pill && \([\s\S]*<PromoPill[\s\S]*\{open && \(/);
+  });
+
   test("nothing in the folder builds markup from the setting", () => {
     for (const file of [
       "promo-modal.tsx",
       "promo-dialog.tsx",
+      "promo-pill.tsx",
       "loader.tsx",
       "promo-boundary.tsx",
     ]) {

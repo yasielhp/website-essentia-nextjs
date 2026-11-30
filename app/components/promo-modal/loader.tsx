@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { PromoReply } from "@/lib/promo/response";
-import { isPromoPath, promoArmed, promoLocale } from "./decide";
+import { isPromoPath, promoArmed, promoLocale, promoPillShows } from "./decide";
 import { pageDismissals } from "./dismissals";
 import { whenPageIdle } from "./idle";
 import { PromoBoundary } from "./promo-boundary";
@@ -26,7 +26,9 @@ import { useConsentGate } from "./use-consent-answered";
  * the reply as a prop. The chunk is mounted when the reply says show, she has
  * not closed this version, the path may show it and the cookie notice is
  * answered (`promoArmed`); the delay, a hidden tab and her typing are the
- * chunk's own business (`schedule.ts`).
+ * chunk's own business (`schedule.ts`). It is mounted too when she CLOSED this
+ * version, for the small button that opens it again (`promoPillShows`), and
+ * for nothing else: a version she used or whose button she hid loads nothing.
  *
  * WHAT CAN GO WRONG, AND WHERE IT STOPS. The window is an extra, and nothing it
  * does may reach the site's error screen: the import of its chunk is caught
@@ -93,12 +95,20 @@ function PromoModalLoaderBody({ locale }: { locale: string }) {
   if (
     reply === null ||
     reply.show !== true ||
-    !promoArmed({
-      pathname,
-      reply,
-      consentAnswered: consent.answered,
-      dismissed: pageDismissals.all(),
-    })
+    !(
+      promoArmed({
+        pathname,
+        reply,
+        consentAnswered: consent.answered,
+        dismissed: pageDismissals.all(),
+      }) ||
+      promoPillShows({
+        pathname,
+        reply,
+        consentAnswered: consent.answered,
+        stateOf: pageDismissals.stateOf,
+      })
+    )
   ) {
     return null;
   }

@@ -8,11 +8,13 @@ import type { PromoReply } from "@/lib/promo/response";
 import {
   discountLine,
   promoLocale,
+  promoPillShows,
   type ConsentGate,
   type PromoDismissal,
 } from "./decide";
 import { pageDismissals } from "./dismissals";
 import { PromoDialog } from "./promo-dialog";
+import { PromoPill } from "./promo-pill";
 import { browserScheduleEnv, startPromoScheduler } from "./schedule";
 import { promoTarget } from "./target";
 
@@ -39,6 +41,14 @@ import { promoTarget } from "./target";
  * exactly what was typed. A storage that fails
  * costs only the memory of the choice across visits (this visit keeps its own,
  * `dismissals.ts`), never the page.
+ *
+ * THE BUTTON TO OPEN IT AGAIN. Once she has CLOSED it, a small pill at the
+ * bottom of the screen opens it again (`PromoPill`, shown by `promoPillShows`),
+ * on this page and the next ones (the loader keeps this component mounted for
+ * it), until she uses the window or presses the pill's ✕, which remembers the
+ * version as `hidden`. Opening it from the pill is the same window, with the
+ * same buttons and the same memory; the pill stays mounted behind it, so the
+ * focus goes back to it when the window closes.
  */
 
 export default function PromoModal({
@@ -55,6 +65,9 @@ export default function PromoModal({
   const t = useTranslations("common.promoModal");
   const tCommon = useTranslations("common");
   const [open, setOpen] = useState(false);
+  // What the pill reads is not React state (`pageDismissals`): hiding it draws
+  // again through this.
+  const [, redraw] = useState(0);
 
   // Looks again whenever something that can change the answer changes: the
   // cookie notice is answered (`answered`, `answeredAtMs`: leaving them out
@@ -72,7 +85,13 @@ export default function PromoModal({
     return scheduler.stop;
   }, [reply, answered, answeredAtMs, pathname, open]);
 
-  if (!open) return null;
+  const pill = promoPillShows({
+    pathname,
+    reply,
+    consentAnswered: answered,
+    stateOf: pageDismissals.stateOf,
+  });
+  if (!open && !pill) return null;
 
   // Where the button goes: the booking page by default, or the address the
   // administrator typed for this language. A reply that got here with an
@@ -98,23 +117,39 @@ export default function PromoModal({
         : t("discountFixed", line.values);
 
   return (
-    <PromoDialog
-      text={reply.text}
-      code={reply.code}
-      discountLine={discountText}
-      codeLabel={t("code")}
-      closeLabel={tCommon("close")}
-      newTabLabel={t("newTab")}
-      target={target}
-      onClose={() => remember("closed")}
-      onApply={() => {
-        if (reply.code === null) {
-          remember("closed");
-          return;
-        }
-        writeAppliedCode(reply.code);
-        remember("applied");
-      }}
-    />
+    <>
+      {pill && (
+        <PromoPill
+          label={discountText ?? t("reopen.offer")}
+          context={discountText === null ? null : t("reopen.context")}
+          hideLabel={t("reopen.hide")}
+          onOpen={() => setOpen(true)}
+          onHide={() => {
+            pageDismissals.add(reply.version, "hidden");
+            redraw((n) => n + 1);
+          }}
+        />
+      )}
+      {open && (
+        <PromoDialog
+          text={reply.text}
+          code={reply.code}
+          discountLine={discountText}
+          codeLabel={t("code")}
+          closeLabel={tCommon("close")}
+          newTabLabel={t("newTab")}
+          target={target}
+          onClose={() => remember("closed")}
+          onApply={() => {
+            if (reply.code === null) {
+              remember("closed");
+              return;
+            }
+            writeAppliedCode(reply.code);
+            remember("applied");
+          }}
+        />
+      )}
+    </>
   );
 }

@@ -20,9 +20,11 @@ import {
   PROMO_STATE_KEY,
   promoArmed,
   promoLocale,
+  promoPillShows,
   promoVerdict,
   readStoredPromo,
   remainingDelayMs,
+  storedStateOf,
   TYPING_RECHECK_MS,
   writeStoredPromo,
   type PromoGate,
@@ -274,12 +276,18 @@ describe("what is remembered", () => {
     expect(JSON.parse(storage.value()!)).toEqual({
       closed: ["abc"],
       applied: [],
+      hidden: [],
     });
-    expect(readStoredPromo(storage)).toEqual({ closed: ["abc"], applied: [] });
+    expect(readStoredPromo(storage)).toEqual({
+      closed: ["abc"],
+      applied: [],
+      hidden: [],
+    });
     writeStoredPromo("def", "applied", storage);
     expect(readStoredPromo(storage)).toEqual({
       closed: ["abc"],
       applied: ["def"],
+      hidden: [],
     });
     expect(dismissedVersions(readStoredPromo(storage)).sort()).toEqual([
       "abc",
@@ -310,6 +318,7 @@ describe("what is remembered", () => {
     expect(readStoredPromo(storage)).toEqual({
       closed: ["v4", "v5", "v6", "v3"],
       applied: ["a1"],
+      hidden: [],
     });
   });
 
@@ -317,26 +326,31 @@ describe("what is remembered", () => {
     const storage = memory();
     writeStoredPromo("abc", "closed", storage);
     writeStoredPromo("abc", "applied", storage);
-    expect(readStoredPromo(storage)).toEqual({ closed: [], applied: ["abc"] });
+    expect(readStoredPromo(storage)).toEqual({
+      closed: [],
+      applied: ["abc"],
+      hidden: [],
+    });
   });
 
   test("the first release's shape, { version, state }, is still read, and the next write rewrites it", () => {
     expect(
       readStoredPromo(memory('{"version":"old","state":"closed"}')),
-    ).toEqual({ closed: ["old"], applied: [] });
+    ).toEqual({ closed: ["old"], applied: [], hidden: [] });
     expect(
       readStoredPromo(memory('{"version":"old","state":"applied"}')),
-    ).toEqual({ closed: [], applied: ["old"] });
+    ).toEqual({ closed: [], applied: ["old"], hidden: [] });
     const storage = memory('{"version":"old","state":"closed"}');
     writeStoredPromo("new", "closed", storage);
     expect(JSON.parse(storage.value()!)).toEqual({
       closed: ["old", "new"],
       applied: [],
+      hidden: [],
     });
   });
 
   test("nothing, or anything that is not exactly that, reads as nothing remembered", () => {
-    const nothing = { closed: [], applied: [] };
+    const nothing = { closed: [], applied: [], hidden: [] };
     expect(readStoredPromo(memory())).toEqual(nothing);
     expect(readStoredPromo(null)).toEqual(nothing);
     for (const bad of [
@@ -367,14 +381,19 @@ describe("what is remembered", () => {
           JSON.stringify({
             closed: ["a", "a", 3, "b", "c", "d", "e", "f"],
             applied: ["x"],
+            hidden: [],
           }),
         ),
       ),
-    ).toEqual({ closed: ["c", "d", "e", "f"], applied: ["x"] });
+    ).toEqual({ closed: ["c", "d", "e", "f"], applied: ["x"], hidden: [] });
   });
 
   test("a storage that throws (a private window) never breaks anything: nothing read, nothing kept", () => {
-    expect(readStoredPromo(throwing)).toEqual({ closed: [], applied: [] });
+    expect(readStoredPromo(throwing)).toEqual({
+      closed: [],
+      applied: [],
+      hidden: [],
+    });
     expect(writeStoredPromo("abc", "closed", throwing)).toBe(false);
     expect(writeStoredPromo("abc", "closed", null)).toBe(false);
     expect(writeStoredPromo("", "closed", memory())).toBe(false);
@@ -382,8 +401,58 @@ describe("what is remembered", () => {
 
   test("the browser's own storage being absent or throwing on lookup is the same", () => {
     // Under bun there is no `localStorage`: the defaults must still answer.
-    expect(readStoredPromo()).toEqual({ closed: [], applied: [] });
+    expect(readStoredPromo()).toEqual({ closed: [], applied: [], hidden: [] });
     expect(writeStoredPromo("abc", "closed")).toBe(false);
+  });
+
+  test("hiding the button that opens it again moves the version from closed to hidden, and it is still a version that never opens by itself", () => {
+    const storage = memory();
+    writeStoredPromo("abc", "closed", storage);
+    writeStoredPromo("abc", "hidden", storage);
+    expect(JSON.parse(storage.value()!)).toEqual({
+      closed: [],
+      applied: [],
+      hidden: ["abc"],
+    });
+    expect(dismissedVersions(readStoredPromo(storage))).toEqual(["abc"]);
+    // Opened from the button and used: it moves on to applied.
+    writeStoredPromo("abc", "applied", storage);
+    expect(readStoredPromo(storage)).toEqual({
+      closed: [],
+      applied: ["abc"],
+      hidden: [],
+    });
+  });
+
+  test("a value stored before the button existed has no hidden list and reads as an empty one; the key stays :v1", () => {
+    expect(PROMO_STATE_KEY).toBe("essentia_promo:v1");
+    const storage = memory('{"closed":["abc"],"applied":["def"]}');
+    expect(readStoredPromo(storage)).toEqual({
+      closed: ["abc"],
+      applied: ["def"],
+      hidden: [],
+    });
+    expect(
+      readStoredPromo(memory('{"closed":[],"applied":[],"hidden":{}}')),
+    ).toEqual({ closed: [], applied: [], hidden: [] });
+  });
+
+  test("what she last did with a version: closed, used or hidden, and nothing for one she never saw", () => {
+    const stored = { closed: ["c"], applied: ["a"], hidden: ["h"] };
+    expect(storedStateOf(stored, "c")).toBe("closed");
+    expect(storedStateOf(stored, "a")).toBe("applied");
+    expect(storedStateOf(stored, "h")).toBe("hidden");
+    expect(storedStateOf(stored, "new")).toBeNull();
+    expect(storedStateOf(stored, "")).toBeNull();
+  });
+
+  test("a version found in two lists (a value written by hand) reads as the one that shows the least: never a button back by mistake", () => {
+    expect(
+      storedStateOf({ closed: ["v"], applied: ["v"], hidden: [] }, "v"),
+    ).toBe("applied");
+    expect(
+      storedStateOf({ closed: ["v"], applied: [], hidden: ["v"] }, "v"),
+    ).toBe("hidden");
   });
 });
 
@@ -708,5 +777,63 @@ describe("whether the window's code is worth loading", () => {
     expect(armed({ reply: { ...REPLY, delayMs: 60_000 } as PromoReply })).toBe(
       true,
     );
+  });
+});
+
+describe("the button that opens it again", () => {
+  /** A gate in which the button shows: she closed this version. */
+  const pill = (
+    over: Partial<Parameters<typeof promoPillShows>[0]> = {},
+  ): boolean =>
+    promoPillShows({
+      pathname: "/",
+      reply: REPLY,
+      consentAnswered: true,
+      stateOf: (version) =>
+        REPLY.show && version === REPLY.version ? "closed" : null,
+      ...over,
+    });
+
+  test("shows for a version she CLOSED, on a page the window may show on, with the notice answered", () => {
+    expect(pill()).toBe(true);
+    expect(pill({ pathname: "/es/bienestar" })).toBe(true);
+  });
+
+  test("not for a version she used (she has the code), whose button she hid, or that she has not seen yet (it opens by itself then)", () => {
+    expect(pill({ stateOf: () => "applied" })).toBe(false);
+    expect(pill({ stateOf: () => "hidden" })).toBe(false);
+    expect(pill({ stateOf: () => null })).toBe(false);
+  });
+
+  test("asks about THIS reply's version: closing another version (the other language, an older text) is not this one", () => {
+    expect(
+      pill({ stateOf: (version) => (version === "other" ? "closed" : null) }),
+    ).toBe(false);
+  });
+
+  test("never on the pages the window never shows on: the booking flow, the account, the dashboard", () => {
+    for (const pathname of [
+      "/booking",
+      "/es/reserva",
+      "/booking/confirmation",
+      "/account",
+      "/dashboard/coupons",
+      "/sign-in",
+      null,
+    ]) {
+      expect({ pathname, shows: pill({ pathname }) }).toEqual({
+        pathname,
+        shows: false,
+      });
+    }
+  });
+
+  test("goes when the window does (the route says off: its dates are over, its coupon no longer works), and waits for the route's answer", () => {
+    expect(pill({ reply: { show: false } })).toBe(false);
+    expect(pill({ reply: null })).toBe(false);
+  });
+
+  test("not while the cookie notice waits or its settings are open: never two layers at the bottom", () => {
+    expect(pill({ consentAnswered: false })).toBe(false);
   });
 });

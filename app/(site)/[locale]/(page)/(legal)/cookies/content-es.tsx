@@ -156,8 +156,9 @@ export function CookiesES() {
               <td>Essentia</td>
               <td>
                 Recuerda qué versiones de nuestra ventana promocional ha cerrado
-                o utilizado, para no volver a mostrársela (almacenamiento local
-                de su navegador, no es una cookie)
+                o utilizado, para no volver a mostrársela, y si ha ocultado el
+                botón para volver a abrirla (almacenamiento local de su
+                navegador, no es una cookie)
               </td>
               <td>
                 Sin caducidad: se conserva hasta que borre los datos del

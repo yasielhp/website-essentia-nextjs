@@ -6,24 +6,41 @@ import es from "../../../messages/es/common.json";
  * The few words of the public window that are the site's and not the
  * administrator's: «Cerrar» / "Close" (the common one), what is said before the
  * code, the two lines that tell the discount, and what a screen reader is told
- * after the text of a link that opens another site in a new tab. In both languages, with the
+ * after the text of a link that opens another site in a new tab, and the
+ * words of the small button that opens it again. In both languages, with the
  * same placeholders, and nothing blank.
  */
 
+/** Every leaf of the window's words, as `key` or `reopen.key`. */
+const leaves = (
+  node: Record<string, unknown>,
+  prefix = "",
+): [string, string][] =>
+  Object.entries(node).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : leaves(value as Record<string, unknown>, `${prefix}${key}.`),
+  );
+
 describe("the words of the public window", () => {
   test("the same keys in both languages, nothing blank", () => {
-    expect(Object.keys(es.promoModal).sort()).toEqual(
-      Object.keys(en.promoModal).sort(),
-    );
-    expect(Object.keys(es.promoModal).sort()).toEqual([
+    const keys = (tree: Record<string, unknown>) =>
+      leaves(tree)
+        .map(([key]) => key)
+        .sort();
+    expect(keys(es.promoModal)).toEqual(keys(en.promoModal));
+    expect(keys(es.promoModal)).toEqual([
       "code",
       "discountFixed",
       "discountPercent",
       "newTab",
+      "reopen.context",
+      "reopen.hide",
+      "reopen.offer",
     ]);
-    for (const text of [
-      ...Object.values(es.promoModal),
-      ...Object.values(en.promoModal),
+    for (const [, text] of [
+      ...leaves(es.promoModal),
+      ...leaves(en.promoModal),
     ]) {
       expect(text.trim()).not.toBe("");
       expect(text).toBe(text.trim());
@@ -40,6 +57,19 @@ describe("the words of the public window", () => {
   test("a link to another site says it opens a new tab, in the visitor's language", () => {
     expect(es.promoModal.newTab).toBe("se abre en una pestaña nueva");
     expect(en.promoModal.newTab).toBe("opens in a new tab");
+  });
+
+  test("the button that opens it again: its words when there is no discount, what a screen reader hears before a discount, and the name of its ✕", () => {
+    expect(es.promoModal.reopen).toEqual({
+      offer: "Ver la oferta",
+      context: "Volver a abrir la oferta",
+      hide: "No mostrar más",
+    });
+    expect(en.promoModal.reopen).toEqual({
+      offer: "See the offer",
+      context: "Open the offer again",
+      hide: "Don't show again",
+    });
   });
 
   test("the close button's name is the site's own, in both languages", () => {

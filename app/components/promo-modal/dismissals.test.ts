@@ -63,6 +63,29 @@ describe("what this visitor closed or used", () => {
     expect(visit.all().sort()).toEqual(["aaaa", "bbbb"]);
   });
 
+  test("what she last did with a version is known within the visit even when nothing can be stored, and the latest action wins", () => {
+    const visit = createDismissals(() => blocked);
+    expect(visit.stateOf("aaaa")).toBeNull();
+    visit.add("aaaa", "closed");
+    expect(visit.stateOf("aaaa")).toBe("closed");
+    visit.add("aaaa", "hidden");
+    expect(visit.stateOf("aaaa")).toBe("hidden");
+    expect(visit.all()).toEqual(["aaaa"]);
+  });
+
+  test("a working storage answers what she did on an earlier visit (a new instance, as a new page load)", () => {
+    const storage = memoryStorage();
+    createDismissals(() => storage).add("aaaa", "closed");
+    createDismissals(() => storage).add("bbbb", "applied");
+    createDismissals(() => storage).add("cccc", "hidden");
+    const later = createDismissals(() => storage);
+    expect(later.stateOf("aaaa")).toBe("closed");
+    expect(later.stateOf("bbbb")).toBe("applied");
+    expect(later.stateOf("cccc")).toBe("hidden");
+    expect(later.stateOf("dddd")).toBeNull();
+    expect(later.all().sort()).toEqual(["aaaa", "bbbb", "cccc"]);
+  });
+
   test("nothing empty is remembered", () => {
     const visit = createDismissals(() => null);
     visit.add("", "closed");
