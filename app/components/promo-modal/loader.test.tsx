@@ -327,7 +327,9 @@ describe("the window's container", () => {
     expect(source).toContain(
       'context={discountText === null ? null : t("reopen.context")}',
     );
-    // It stays mounted while the window is open, so the focus goes back to it.
+    // While the window is open it is hidden, but stays in the page, so the
+    // focus goes back to it.
+    expect(source).toContain("concealed={open}");
     expect(source).toMatch(/\{pill && \([\s\S]*<PromoPill[\s\S]*\{open && \(/);
   });
 
