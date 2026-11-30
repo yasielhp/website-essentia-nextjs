@@ -63,6 +63,11 @@
     "code": "Code",
     "discountPercent": "{value}% off",
     "discountFixed": "{amount} off",
-    "newTab": "opens in a new tab"
+    "newTab": "opens in a new tab",
+    "reopen": {
+      "offer": "See the offer",
+      "context": "Open the offer again",
+      "hide": "Don't show again"
+    }
   }
 }

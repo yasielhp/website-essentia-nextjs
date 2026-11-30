@@ -1687,7 +1687,7 @@
         }
       },
       "when": {
-        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva. Los cambios pueden tardar hasta un minuto en verse en la web."
+        "description": "Nunca sale en la reserva, en la cuenta ni mientras el aviso de cookies espera respuesta. No vuelve a salir sola a quien la cerró, salvo que cambies su contenido: cambiar solo el interruptor, la espera o las fechas no hace que vuelva. A quien la cierra le queda abajo, en el centro, un botón pequeño para volver a abrirla mientras siga saliendo; desaparece si lo oculta con su ✕ o si usa la ventana. Los cambios pueden tardar hasta un minuto en verse en la web."
       },
       "enabled": {
         "label": "Ventana encendida",

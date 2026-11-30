@@ -38,6 +38,14 @@ import type { SupportedLocale } from "@/utils/format";
  *     takes the focus and the next key press out of her hands is no gift.
  *  7. More than once per page view.
  *
+ * THE BUTTON TO OPEN IT AGAIN. A visitor who CLOSED the window (the close
+ * button, Escape, the backdrop) gets a small button at the bottom of the
+ * screen, in the centre, that opens it again (`promoPillShows`): the same
+ * pages, the same cookie-notice rule and the same window, for as long as the
+ * route says it shows (its dates, its coupon still working). It never opens
+ * the window by itself. It is not there for one who USED the window (she has
+ * the code), and it goes for good when she presses its own ✕ (`hidden`).
+ *
  * And what it does NOT depend on: the network. A reply that has not arrived
  * (or failed) is "wait" for the first and "off" for the second (`parsePromoReply`
  * turns anything unreadable into `{ show: false }`).
@@ -219,15 +227,28 @@ export function msSinceConsent(
 /** The `:v1` is the contract: bump it when the stored shape changes. */
 export const PROMO_STATE_KEY = "essentia_promo:v1";
 
-export type PromoDismissal = "closed" | "applied";
 /**
- * What the browser remembers: the versions she closed and the versions she
- * used (the button), a few of each. Language-independent on purpose: each
- * language's window has its own version (its own hash), so a visitor who
- * closes the Spanish one and switches to English has closed the English one's
- * neighbour, not it, and the list is what holds both.
+ * What she did with a version: `closed` the window (the button to open it
+ * again stays), `applied` it (its button: she has the code), or `hidden` the
+ * button to open it again (its ✕). Each of the three keeps the window from
+ * opening by itself again.
  */
-export type StoredPromo = { closed: string[]; applied: string[] };
+export type PromoDismissal = "closed" | "applied" | "hidden";
+/**
+ * What the browser remembers: the versions she closed, the versions she used
+ * (the button) and the versions whose button to open it again she hid, a few
+ * of each. Language-independent on purpose: each language's window has its own
+ * version (its own hash), so a visitor who closes the Spanish one and switches
+ * to English has closed the English one's neighbour, not it, and the list is
+ * what holds both. `hidden` came after the first releases: a stored value
+ * without it reads as an empty list, and the key stays `:v1` (an older build
+ * reading a newer value only ignores that list).
+ */
+export type StoredPromo = {
+  closed: string[];
+  applied: string[];
+  hidden: string[];
+};
 export type PromoStorage = Pick<Storage, "getItem" | "setItem">;
 
 /**
@@ -268,7 +289,7 @@ function versionList(value: unknown): string[] {
 export function readStoredPromo(
   storage: PromoStorage | null = browserStorage(),
 ): StoredPromo {
-  const nothing: StoredPromo = { closed: [], applied: [] };
+  const nothing: StoredPromo = { closed: [], applied: [], hidden: [] };
   try {
     const raw = storage?.getItem(PROMO_STATE_KEY);
     if (typeof raw !== "string") return nothing;
@@ -280,23 +301,41 @@ export function readStoredPromo(
     if ("version" in record || "state" in record) {
       const { version, state } = record;
       if (state === "closed")
-        return { closed: versionList([version]), applied: [] };
+        return { ...nothing, closed: versionList([version]) };
       if (state === "applied")
-        return { closed: [], applied: versionList([version]) };
+        return { ...nothing, applied: versionList([version]) };
       return nothing;
     }
     return {
       closed: versionList(record.closed),
       applied: versionList(record.applied),
+      hidden: versionList(record.hidden),
     };
   } catch {
     return nothing;
   }
 }
 
-/** Every version remembered, closed or used. */
+/** Every version remembered, closed, used or with its button hidden. */
 export function dismissedVersions(stored: StoredPromo): string[] {
-  return [...new Set([...stored.closed, ...stored.applied])];
+  return [...new Set([...stored.closed, ...stored.applied, ...stored.hidden])];
+}
+
+/**
+ * What she last did with this version, or null when nothing is remembered. A
+ * write keeps a version in one list only; a value written by hand that has it
+ * in two reads as the one that shows the least (used, then hidden, then
+ * closed), so a damaged value never brings a button back.
+ */
+export function storedStateOf(
+  stored: StoredPromo,
+  version: string,
+): PromoDismissal | null {
+  if (version === "") return null;
+  for (const state of ["applied", "hidden", "closed"] as const) {
+    if (stored[state].includes(version)) return state;
+  }
+  return null;
 }
 
 /**
@@ -314,6 +353,7 @@ export function writeStoredPromo(
     const next: StoredPromo = {
       closed: kept.closed.filter((v) => v !== version),
       applied: kept.applied.filter((v) => v !== version),
+      hidden: kept.hidden.filter((v) => v !== version),
     };
     next[state] = [...next[state], version].slice(-PROMO_REMEMBERED_MAX);
     storage.setItem(PROMO_STATE_KEY, JSON.stringify(next));
@@ -460,6 +500,30 @@ export function promoArmed(
       shownThisPageView: false,
     }).kind === "show"
   );
+}
+
+// ─── The button to open it again ─────────────────────────────
+
+/**
+ * Whether the small button that opens the window again is on screen: on a page
+ * the window may show on, for a reply that says show (inside its dates, its
+ * coupon still working: the route decides, so the button goes when the window
+ * does), with the cookie notice answered (never two layers at the bottom), and
+ * only when the last thing she did with THIS version was to close it. Not for a
+ * version she used (she has the code) or whose button she hid, and not for one
+ * she has not seen yet (the window opens by itself then).
+ */
+export function promoPillShows(gate: {
+  pathname: string | null | undefined;
+  reply: PromoReply | null;
+  consentAnswered: boolean;
+  stateOf: (version: string) => PromoDismissal | null;
+}): boolean {
+  if (!isPromoPath(gate.pathname)) return false;
+  const reply = gate.reply;
+  if (reply === null || reply.show !== true) return false;
+  if (!gate.consentAnswered) return false;
+  return gate.stateOf(reply.version) === "closed";
 }
 
 // ─── What it says ────────────────────────────────────────────

@@ -151,7 +151,8 @@ export function CookiesEN() {
               <td>Essentia</td>
               <td>
                 Remembers which versions of our promotional window you have
-                closed or used, so that it is not shown to you again (local
+                closed or used, so that it is not shown to you again, and
+                whether you have hidden the button that opens it again (local
                 storage of your browser, not a cookie)
               </td>
               <td>No expiry: kept until you clear your browser data</td>

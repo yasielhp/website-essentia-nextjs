@@ -63,6 +63,11 @@
     "code": "Código",
     "discountPercent": "{value} % de descuento",
     "discountFixed": "{amount} de descuento",
-    "newTab": "se abre en una pestaña nueva"
+    "newTab": "se abre en una pestaña nueva",
+    "reopen": {
+      "offer": "Ver la oferta",
+      "context": "Volver a abrir la oferta",
+      "hide": "No mostrar más"
+    }
   }
 }
