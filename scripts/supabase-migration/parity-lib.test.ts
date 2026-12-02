@@ -1,0 +1,454 @@
+import { describe, expect, test } from "bun:test";
+import {
+  EXPECTED_STORAGE_POLICIES,
+  diffCatalogs,
+  formatReport,
+  type Catalog,
+  type FunctionInfo,
+  type PrivilegeRow,
+  type StorageObjectsInfo,
+} from "./parity-lib";
+
+const SCHEMA_OK: PrivilegeRow[] = ["anon", "authenticated", "service_role"].map(
+  (grantee) => ({
+    object: "schema",
+    name: "public",
+    grantee,
+    privilege: "USAGE",
+    grantable: false,
+  }),
+);
+
+/** storage.objects as storage-policies.sql leaves it. */
+const goodStorage = (): StorageObjectsInfo => ({
+  rls: true,
+  policies: Object.entries(EXPECTED_STORAGE_POLICIES).map(([name, w]) => ({
+    name,
+    permissive: "PERMISSIVE",
+    roles: w.roles,
+    command: w.command,
+    using: w.command === "INSERT" ? null : "(bucket_id = 'events'::text)",
+    withCheck:
+      w.command === "INSERT" || w.command === "UPDATE"
+        ? "(bucket_id = 'events'::text)"
+        : null,
+  })),
+});
+
+const empty = (): Catalog => ({
+  tables: [],
+  columns: [],
+  privileges: [
+    ...["anon", "authenticated", "service_role"].map((grantee) => ({
+      object: "schema",
+      name: "public",
+      grantee,
+      privilege: "USAGE",
+      grantable: false,
+    })),
+  ],
+  columnPrivileges: [],
+  functions: [],
+  policies: [],
+  constraints: [],
+  indexes: [],
+  triggers: [],
+  sequences: [],
+  enums: [],
+  extensions: [],
+  schemas: ["public"],
+  defaultAcls: [],
+  storageObjects: goodStorage(),
+  rowCounts: {},
+  contentHashes: null,
+});
+
+const fn = (
+  signature: string,
+  over: Partial<FunctionInfo> = {},
+): FunctionInfo => ({
+  signature,
+  md5: "m",
+  securityDefiner: true,
+  volatility: "v",
+  config: null,
+  language: "plpgsql",
+  result: "void",
+  owner: "project_admin",
+  ...over,
+});
+const priv = (over: Partial<PrivilegeRow>): PrivilegeRow => ({
+  object: "table",
+  name: "t",
+  grantee: "anon",
+  privilege: "SELECT",
+  grantable: false,
+  ...over,
+});
+
+describe("diffCatalogs: allow-list is explicit and directional", () => {
+  test("the three admin functions may be missing on the target, with the reason on record", () => {
+    const s = empty();
+    s.functions = [
+      fn("admin_set_user_password(p_user_id uuid, p_new_password text)"),
+      fn("admin_update_user_email(p_user_id uuid, p_new_email text)"),
+      fn("admin_verify_email(p_email text)"),
+    ];
+    s.privileges = [
+      ...SCHEMA_OK,
+      priv({
+        object: "function",
+        name: "admin_verify_email(p_email text)",
+        grantee: "project_admin",
+        privilege: "EXECUTE",
+      }),
+    ];
+    const r = diffCatalogs(s, empty());
+    expect(r.ok).toBe(true);
+    expect(r.allowed.filter((a) => a.category === "functions").length).toBe(3);
+  });
+
+  test("any other function missing on the target fails", () => {
+    const s = empty();
+    s.functions = [fn("reserve_coupon(p_booking uuid)")];
+    expect(diffCatalogs(s, empty()).ok).toBe(false);
+  });
+
+  test("an admin function present on the target fails as critical", () => {
+    const t = empty();
+    t.functions = [
+      fn("admin_verify_email(p_email text)", { owner: "postgres" }),
+    ];
+    const r = diffCatalogs(empty(), t);
+    expect(
+      r.differences.some(
+        (d) => d.severity === "critical" && d.category === "functions",
+      ),
+    ).toBe(true);
+  });
+
+  test("owners map project_admin to the target's owner, and nothing else", () => {
+    const s = empty();
+    const t = empty();
+    s.tables = [
+      {
+        name: "a",
+        kind: "r",
+        owner: "project_admin",
+        rls: true,
+        forceRls: false,
+      },
+    ];
+    t.tables = [
+      { name: "a", kind: "r", owner: "postgres", rls: true, forceRls: false },
+    ];
+    expect(diffCatalogs(s, t).ok).toBe(true);
+    t.tables[0].owner = "supabase_admin";
+    expect(diffCatalogs(s, t).ok).toBe(false);
+    expect(diffCatalogs(s, t, { targetOwner: "supabase_admin" }).ok).toBe(true);
+  });
+
+  test("the source's service-key grants are compared with service_role's, role by role", () => {
+    const s = empty();
+    const t = empty();
+    s.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "project_admin", privilege: "DELETE" }),
+      priv({ grantee: "anon" }),
+    ];
+    t.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "service_role", privilege: "DELETE" }),
+      priv({ grantee: "anon" }),
+      priv({ grantee: "postgres", privilege: "DELETE" }),
+    ];
+    expect(diffCatalogs(s, t).ok).toBe(true);
+    t.privileges = t.privileges.filter(
+      (p) => p.object === "schema" || p.grantee !== "service_role",
+    );
+    const r = diffCatalogs(s, t);
+    expect(r.differences[0].key).toBe("table t | <service key> | DELETE");
+  });
+
+  test("a grant the target has and the source has not is critical for the browser roles and PUBLIC only", () => {
+    const t = empty();
+    for (const grantee of ["anon", "authenticated", "PUBLIC"]) {
+      t.privileges = [...SCHEMA_OK, priv({ grantee })];
+      expect(diffCatalogs(empty(), t).differences[0].severity).toBe("critical");
+    }
+    t.privileges = [...SCHEMA_OK, priv({ grantee: "somebody" })];
+    expect(diffCatalogs(empty(), t).differences[0].severity).toBe("error");
+  });
+
+  test("MAINTAIN for the service key on a PG17 target is allowed, visibly, when the source has none", () => {
+    const t = empty();
+    t.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "service_role", privilege: "MAINTAIN" }),
+      priv({ name: "u", grantee: "service_role", privilege: "MAINTAIN" }),
+    ];
+    const r = diffCatalogs(empty(), t);
+    expect(r.ok).toBe(true);
+    const line = r.allowed.find((a) => a.key.startsWith("MAINTAIN for"));
+    expect(line?.key).toBe("MAINTAIN for service_role on 2 object(s)");
+    expect(line?.reason).toContain("never for anon, authenticated or PUBLIC");
+  });
+
+  test("MAINTAIN for anon, authenticated or PUBLIC on the target is critical, never ignored", () => {
+    for (const grantee of ["anon", "authenticated", "PUBLIC"]) {
+      const t = empty();
+      t.privileges = [
+        ...SCHEMA_OK,
+        priv({ grantee, privilege: "MAINTAIN" }),
+        // the allowance for the service key must not hide it
+        priv({ grantee: "service_role", privilege: "MAINTAIN" }),
+      ];
+      const r = diffCatalogs(empty(), t);
+      expect(r.ok, grantee).toBe(false);
+      expect(r.differences.map((d) => [d.severity, d.key])).toEqual([
+        ["critical", `table t | ${grantee} | MAINTAIN`],
+      ]);
+    }
+  });
+
+  test("MAINTAIN for another role, or for the service key on a function or a source that has it, is compared like any privilege", () => {
+    const t = empty();
+    t.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "somebody", privilege: "MAINTAIN" }),
+    ];
+    expect(diffCatalogs(empty(), t).differences[0].severity).toBe("error");
+    // a source that HAS MAINTAIN (PG17 on both sides): the service key must match it
+    const s = empty();
+    s.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "project_admin", privilege: "MAINTAIN" }),
+    ];
+    const u = empty();
+    expect(diffCatalogs(s, u).differences[0].message).toContain(
+      "granted on the source, not granted on the target",
+    );
+    u.privileges = [
+      ...SCHEMA_OK,
+      priv({ grantee: "service_role", privilege: "MAINTAIN" }),
+      priv({ name: "extra", grantee: "service_role", privilege: "MAINTAIN" }),
+    ];
+    // the second one has no counterpart and the source shows MAINTAIN, so it is not excused
+    expect(diffCatalogs(s, u).differences.map((d) => d.key)).toEqual([
+      "table extra | <service key> | MAINTAIN",
+    ]);
+  });
+
+  test("storage.objects of the target: RLS off, a stray policy, a missing one and a wrongly bound one are critical or reported", () => {
+    const ok = diffCatalogs(empty(), empty());
+    expect(ok.ok).toBe(true);
+    const noTable = empty();
+    noTable.storageObjects = null;
+    expect(diffCatalogs(empty(), noTable).differences[0]).toMatchObject({
+      category: "storage.objects",
+      severity: "critical",
+    });
+    const rlsOff = empty();
+    rlsOff.storageObjects = { ...goodStorage(), rls: false };
+    expect(diffCatalogs(empty(), rlsOff).differences[0].key).toBe(
+      "storage.objects | row level security",
+    );
+    const stray = empty();
+    stray.storageObjects = goodStorage();
+    stray.storageObjects.policies.push({
+      name: "allow_all_consents",
+      permissive: "PERMISSIVE",
+      roles: "{public}",
+      command: "SELECT",
+      using: "true",
+      withCheck: null,
+    });
+    const r = diffCatalogs(empty(), stray);
+    expect(r.differences.map((d) => [d.severity, d.key])).toEqual([
+      ["critical", "policy allow_all_consents"],
+    ]);
+    const missing = empty();
+    missing.storageObjects = goodStorage();
+    missing.storageObjects.policies = missing.storageObjects.policies.filter(
+      (p) => p.name !== "public_read_events",
+    );
+    expect(diffCatalogs(empty(), missing).differences[0].message).toContain(
+      "missing on the target",
+    );
+    const widened = empty();
+    widened.storageObjects = goodStorage();
+    widened.storageObjects.policies = widened.storageObjects.policies.map(
+      (p) => (p.name === "public_read_events" ? { ...p, using: "true" } : p),
+    );
+    expect(diffCatalogs(empty(), widened).differences[0]).toMatchObject({
+      key: "policy public_read_events",
+      severity: "critical",
+    });
+    const wrongRole = empty();
+    wrongRole.storageObjects = goodStorage();
+    wrongRole.storageObjects.policies = wrongRole.storageObjects.policies.map(
+      (p) =>
+        p.name === "authenticated_upload_events"
+          ? { ...p, roles: "{public}" }
+          : p,
+    );
+    expect(diffCatalogs(empty(), wrongRole).ok).toBe(false);
+    // the source's storage is Insforge's: never compared, only listed
+    const src = empty();
+    src.storageObjects = { rls: false, policies: [] };
+    expect(diffCatalogs(src, empty()).ok).toBe(true);
+  });
+
+  test("a grant option that differs is reported", () => {
+    const s = empty();
+    const t = empty();
+    s.privileges = [...SCHEMA_OK, priv({ grantable: true })];
+    t.privileges = [...SCHEMA_OK, priv({ grantable: false })];
+    expect(diffCatalogs(s, t).differences[0].message).toContain("grant option");
+  });
+
+  test("source schemas other than public must be known or acknowledged", () => {
+    const s = empty();
+    s.schemas = ["public", "billing_old"];
+    const r = diffCatalogs(s, empty());
+    expect(r.ok).toBe(false);
+    expect(r.differences[0].message).toContain(
+      "--ack-source-schema billing_old",
+    );
+    expect(
+      diffCatalogs(s, empty(), { acknowledgedSourceSchemas: ["billing_old"] })
+        .ok,
+    ).toBe(true);
+    s.schemas = ["public", "auth", "system", "payments"];
+    expect(diffCatalogs(s, empty()).ok).toBe(true);
+  });
+
+  test("schema public must exist on both sides", () => {
+    const t = empty();
+    t.schemas = [];
+    expect(diffCatalogs(empty(), t).ok).toBe(false);
+  });
+
+  test("the target's extra extensions are allowed, the source's others are not", () => {
+    const s = empty();
+    const t = empty();
+    t.extensions = [{ name: "pg_graphql", version: "1", schema: "graphql" }];
+    expect(diffCatalogs(s, t).ok).toBe(true);
+    t.extensions = [
+      { name: "something_new", version: "1", schema: "extensions" },
+    ];
+    expect(diffCatalogs(s, t).ok).toBe(false);
+    s.extensions = [{ name: "btree_gist", version: "1.7", schema: "public" }];
+    t.extensions = [];
+    expect(diffCatalogs(s, t).ok).toBe(false);
+    t.extensions = [
+      { name: "btree_gist", version: "1.8", schema: "extensions" },
+    ];
+    const ok = diffCatalogs(s, t);
+    expect(ok.ok).toBe(true);
+    expect(
+      ok.allowed.some((a) =>
+        a.key.startsWith("btree_gist 1.7@public -> 1.8@extensions"),
+      ),
+    ).toBe(true);
+  });
+
+  test("an open default privilege on the target alone is asserted, whatever the source says", () => {
+    const t = empty();
+    t.defaultAcls = [
+      {
+        owner: "supabase_admin",
+        scope: "global",
+        objtype: "f",
+        grantee: "anon",
+        privilege: "EXECUTE",
+      },
+    ];
+    const r = diffCatalogs(empty(), t);
+    expect(r.differences[0].category).toBe("target default privileges");
+    // the source's own (open) defaults are never a difference
+    const s = empty();
+    s.defaultAcls = [
+      {
+        owner: "project_admin",
+        scope: "public",
+        objtype: "r",
+        grantee: "anon",
+        privilege: "SELECT",
+      },
+    ];
+    expect(diffCatalogs(s, empty()).ok).toBe(true);
+  });
+
+  test("a default privilege for PUBLIC is as open as one for anon", () => {
+    const t = empty();
+    t.defaultAcls = [
+      {
+        owner: "postgres",
+        scope: "global (built-in default, no entry)",
+        objtype: "f",
+        grantee: "PUBLIC",
+        privilege: "EXECUTE",
+      },
+    ];
+    const r = diffCatalogs(empty(), t);
+    expect(r.differences[0]).toMatchObject({
+      category: "target default privileges",
+      severity: "critical",
+    });
+  });
+
+  test("the schema's ACL is asserted on the target alone, whatever the source's is", () => {
+    const s = empty();
+    s.privileges.push({
+      object: "schema",
+      name: "public",
+      grantee: "project_admin",
+      privilege: "CREATE",
+      grantable: false,
+    });
+    s.privileges.push({
+      object: "schema",
+      name: "public",
+      grantee: "PUBLIC",
+      privilege: "USAGE",
+      grantable: false,
+    });
+    expect(diffCatalogs(s, empty()).ok).toBe(true);
+    expect(
+      diffCatalogs(s, empty()).allowed.some((a) =>
+        a.key.startsWith("source ACL of public"),
+      ),
+    ).toBe(true);
+    const t = empty();
+    t.privileges.push({
+      object: "schema",
+      name: "public",
+      grantee: "anon",
+      privilege: "CREATE",
+      grantable: false,
+    });
+    const r = diffCatalogs(empty(), t);
+    expect(r.differences.map((d) => [d.category, d.severity, d.key])).toEqual([
+      ["schema privileges", "critical", "schema public | anon | CREATE"],
+    ]);
+    const u = empty();
+    u.privileges = u.privileges.filter((p) => p.grantee !== "authenticated");
+    expect(diffCatalogs(empty(), u).differences[0].key).toBe(
+      "schema public | authenticated | USAGE",
+    );
+  });
+
+  test("the report is readable and names the allow-list in verbose mode", () => {
+    const t = empty();
+    t.privileges = [...SCHEMA_OK, priv({ grantee: "anon" })];
+    const r = diffCatalogs(empty(), t);
+    expect(formatReport(r)).toContain("PARITY FAILED");
+    expect(formatReport(diffCatalogs(empty(), empty()), true)).toContain(
+      "PARITY OK",
+    );
+    expect(formatReport(diffCatalogs(empty(), empty()), true)).toContain(
+      "ALLOWED",
+    );
+  });
+});
