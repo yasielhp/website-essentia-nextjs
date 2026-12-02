@@ -254,6 +254,21 @@ export function classifyAuthError(error: unknown): AuthFailure {
   return "other";
 }
 
+/**
+ * Whether a failure says only that the session a token belongs to is already
+ * gone: supabase-js turns the server's `session_not_found` into
+ * `AuthSessionMissingError` ("Auth session missing!", status 400, no code).
+ * Ending a session that no longer exists is not a failure to report: GoTrue
+ * deletes every session of an account whose password the admin API changes,
+ * so the reset flow's own `signOut("global")` after the change always finds
+ * it so.
+ */
+export function isSessionGone(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as ErrorLike;
+  return e.name === "AuthSessionMissingError" || e.code === "session_not_found";
+}
+
 /** Resolves with `fallback()` if `work` has not settled after `ms`: a limit for a call that has none. */
 export function withTimeout<T>(
   work: Promise<T>,
@@ -311,7 +326,8 @@ const DEAD_REFRESH_CODES = new Set([
  * Whether a failed refresh means the session is over (`rejected`) or tells us
  * nothing (`transient`).
  *
- * A session is cleared ONLY on GoTrue's own word: one of the codes above. A
+ * A session is cleared ONLY on GoTrue's own word: one of the codes above (or
+ * its 400 `validation_failed` "Refresh token is not valid", below). A
  * 401, 403 or 404 with no code is what a gateway says (Kong with a rotated
  * key, a route that is not there during a redeploy, an HTML error page): it
  * must not sign everybody out at once. A server that predates error codes
@@ -324,6 +340,21 @@ export function classifyRefreshError(error: unknown): "rejected" | "transient" {
   if (!error || typeof error !== "object") return "transient";
   const e = error as ErrorLike;
   const code = typeof e.code === "string" ? e.code : "";
+  // A refresh token that is not even shaped like one (a truncated or damaged
+  // cookie) is answered 400 `validation_failed` with this sentence (GoTrue
+  // 2.186, seen against a real server: only a token of the exact length it
+  // issues gets as far as `refresh_token_not_found`). It can never work, so it
+  // ends the session like any other dead token; the same code with another
+  // sentence stays `transient`, since it may be about the request and not the
+  // token.
+  if (
+    code === "validation_failed" &&
+    e.status === 400 &&
+    typeof e.message === "string" &&
+    /^refresh token is not valid\b/i.test(e.message.trim())
+  ) {
+    return "rejected";
+  }
   if (code) return DEAD_REFRESH_CODES.has(code) ? "rejected" : "transient";
   if (
     e.status === 400 &&
@@ -353,8 +384,10 @@ export const REFRESH_HARD_LIMIT_MS = 35_000;
  * concurrent request with the same token. GoTrue rotates the refresh token on
  * every use. A second use of the old one is tolerated when it is the very
  * previous token (the caller "failed to save" the answer) or lands within the
- * server's reuse interval (10 s by default); any other reuse revokes the whole
- * session. The page, its prefetches and the browser's own
+ * server's reuse interval (10 s by default); any other reuse is refused as
+ * `refresh_token_already_used` (older GoTrue versions also revoked the whole
+ * session; 2.186.0, seen against a real server, leaves the session alive and
+ * the current token working). The page, its prefetches and the browser's own
  * `POST /api/auth/refresh` all fire at once when the access token expires, so
  * the ones that land in the same instance get the SAME new pair instead of
  * each spending the old token. Requests on other instances cannot be helped

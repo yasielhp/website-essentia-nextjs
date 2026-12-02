@@ -788,6 +788,48 @@ describe("resetPassword", () => {
     expect(calls.cleared).toEqual(["ana@example.com"]);
   });
 
+  test("finding the temporary session already gone is the goal, not a failure: GoTrue ends every session when the admin API changes the password, so nothing is logged", async () => {
+    verifyAnswer = recovery;
+    adminSignOutAnswer = {
+      error: { name: "AuthSessionMissingError", status: 400 },
+    };
+    const errors: unknown[][] = [];
+    const real = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      const result = await auth.resetPassword(
+        "ana@example.com",
+        "123456",
+        "newpassw0rd",
+      );
+      expect(result).toEqual({ ok: true, error: null });
+    } finally {
+      console.error = real;
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("a real failure to end the sessions is still logged (the password has changed all the same)", async () => {
+    verifyAnswer = recovery;
+    adminSignOutAnswer = { error: { status: 500 } };
+    const errors: unknown[][] = [];
+    const real = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      const result = await auth.resetPassword(
+        "ana@example.com",
+        "123456",
+        "newpassw0rd",
+      );
+      expect(result).toEqual({ ok: true, error: null });
+    } finally {
+      console.error = real;
+    }
+    expect(errors.map((args) => args[0])).toEqual([
+      "[auth] sessions not revoked after a reset",
+    ]);
+  });
+
   test("a wrong code counts and says how many are left", async () => {
     verifyAnswer = {
       data: { user: null, session: null },
@@ -938,6 +980,24 @@ describe("signOut", () => {
     expect(calls.adminSignOut).toEqual([
       { token: "renewed-access", scope: "local" },
     ]);
+    expect(cookieStore.size).toBe(0);
+  });
+
+  test("a session the Auth server no longer has (the password was changed elsewhere) is not logged as a failure", async () => {
+    cookieStore.set("essentia_access_token", { value: "tok" });
+    cookieStore.set("essentia_refresh_token", { value: "ref" });
+    adminSignOutAnswer = {
+      error: { name: "AuthSessionMissingError", status: 400 },
+    };
+    const errors: unknown[][] = [];
+    const real = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      expect(await auth.signOut()).toEqual({ ok: true });
+    } finally {
+      console.error = real;
+    }
+    expect(errors).toEqual([]);
     expect(cookieStore.size).toBe(0);
   });
 

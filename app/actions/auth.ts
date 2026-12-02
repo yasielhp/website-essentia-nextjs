@@ -8,6 +8,7 @@ import { createAuthClient } from "@/lib/auth-client";
 import {
   classifyAuthError,
   clearSessionCookies,
+  isSessionGone,
   refreshSessionOnce,
   writeSessionCookies,
 } from "@/lib/auth-session";
@@ -665,7 +666,7 @@ export async function signOut() {
         accessToken,
         "local",
       );
-      if (error) {
+      if (error && !isSessionGone(error)) {
         console.error("[auth] sign-out not recorded by the Auth server:", {
           status: (error as { status?: number }).status,
         });
@@ -900,7 +901,11 @@ export async function resetPassword(
         verified.session.access_token,
         "global",
       );
-      if (error) console.error("[auth] sessions not revoked after a reset");
+      // The password change has usually ended every session already (GoTrue
+      // does it), the temporary one included: finding it gone is the goal.
+      if (error && !isSessionGone(error)) {
+        console.error("[auth] sessions not revoked after a reset");
+      }
     } catch {
       console.error("[auth] sessions not revoked after a reset");
     }

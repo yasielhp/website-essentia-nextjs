@@ -384,6 +384,61 @@ describe("the route, with the two clients replaced", () => {
     expect(await response.json()).toEqual({ ok: false, failed: ["service"] });
   });
 
+  describe("a public key that is not an anon key (seen against a real stack: the service key in that slot passes every read, so the route answered 200)", () => {
+    const keyOf = (role: string) =>
+      `${Buffer.from('{"alg":"HS256"}').toString("base64url")}.${Buffer.from(
+        JSON.stringify({ role, iss: "supabase-demo" }),
+      ).toString("base64url")}.signature`;
+    let saved: string | undefined;
+    beforeEach(() => {
+      saved = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    });
+    afterEach(() => {
+      if (saved === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = saved;
+    });
+
+    test("a service_role key there fails `anon` and makes NO read with it; the reason is logged without the key", async () => {
+      const key = keyOf("service_role");
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
+      const response = await route.GET(request());
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ ok: false, failed: ["anon"] });
+      expect(anonLog).toEqual([]);
+      const lines = logged.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(lines).toContain("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+      expect(lines).toContain("service_role");
+      expect(lines).not.toContain(key);
+    });
+
+    test("an anon key passes, and so does a key that is not a JWT (an opaque key says nothing about itself) or is not set", async () => {
+      for (const key of [keyOf("anon"), "sb_publishable_abc", "", undefined]) {
+        if (key === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
+        anonLog = [];
+        const response = await route.GET(request());
+        expect({ key, status: response.status }).toEqual({ key, status: 200 });
+        expect(anonLog).toHaveLength(1);
+      }
+    });
+
+    test("keyRole reads the role of a JWT and nothing else", async () => {
+      const { keyRole } = await import("@/lib/health-anon-probe");
+      expect(keyRole(keyOf("anon"))).toBe("anon");
+      expect(keyRole(keyOf("service_role"))).toBe("service_role");
+      for (const key of [
+        undefined,
+        "",
+        "opaque",
+        "a.b.c",
+        "a.e30.c",
+        `a.${Buffer.from('{"role":5}').toString("base64url")}.c`,
+      ]) {
+        expect(keyRole(key)).toBeNull();
+      }
+    });
+  });
+
   test("the route file exports its page config and GET, and nothing else (Next refuses more)", () => {
     const source = readFileSync(join(import.meta.dir, "route.ts"), "utf8");
     expect(

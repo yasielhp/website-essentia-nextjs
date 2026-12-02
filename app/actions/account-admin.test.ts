@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
  * `createUser`) with the service key, never a database function.
  */
 
-type Caller = { userId: string; role: string };
+type Caller = { userId: string; role: string; verifiedEmail?: string | null };
 let caller: Caller | null;
 let guardError: string | null;
 
@@ -26,6 +26,13 @@ const adminCalls = {
   profileLanguage: [] as { patch: unknown; id: unknown }[],
 };
 let accessToken: string | null = "tok";
+const cookieWrites: { name: string; value: string; options?: unknown }[] = [];
+const signIns: { email: string; password: string }[] = [];
+let signInAnswer: {
+  data: { session: { access_token: string; refresh_token: string } | null };
+  error: { status?: number; code?: string } | null;
+};
+let signInThrows = false;
 let profileUpdateAnswer: { error: { message?: string } | null };
 
 const real = {
@@ -33,7 +40,19 @@ const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
   server: { ...(await import("@/lib/insforge-server")) },
   headers: { ...(await import("next/headers")) },
+  authClient: { ...(await import("@/lib/auth-client")) },
 };
+
+mock.module("@/lib/auth-client", () => ({
+  ...real.authClient,
+  createAuthClient: () => ({
+    signInWithPassword: async (input: { email: string; password: string }) => {
+      signIns.push(input);
+      if (signInThrows) throw new Error("connection reset");
+      return signInAnswer;
+    },
+  }),
+}));
 
 mock.module("@/lib/auth-guard", () => ({
   ...real.guard,
@@ -95,7 +114,13 @@ mock.module("@/lib/insforge-server", () => ({
 }));
 mock.module("next/headers", () => ({
   ...real.headers,
-  cookies: async () => ({ set: () => {}, get: () => undefined }),
+  cookies: async () => ({
+    set: (name: string, value: string, options?: unknown) => {
+      cookieWrites.push({ name, value, options });
+    },
+    get: () => undefined,
+    has: () => false,
+  }),
 }));
 
 afterAll(() => {
@@ -103,6 +128,7 @@ afterAll(() => {
   mock.module("@/lib/insforge-admin", () => real.admin);
   mock.module("@/lib/insforge-server", () => real.server);
   mock.module("next/headers", () => real.headers);
+  mock.module("@/lib/auth-client", () => real.authClient);
 });
 
 const { setUserPassword } = await import("@/actions/set-user-password");
@@ -119,6 +145,13 @@ beforeEach(() => {
   profileUpdateAnswer = { error: null };
   accessToken = "tok";
   for (const list of Object.values(adminCalls)) list.length = 0;
+  cookieWrites.length = 0;
+  signIns.length = 0;
+  signInThrows = false;
+  signInAnswer = {
+    data: { session: { access_token: "new-access", refresh_token: "new-ref" } },
+    error: null,
+  };
 });
 
 describe("setUserPassword", () => {
@@ -137,6 +170,84 @@ describe("setUserPassword", () => {
       error: null,
     });
     expect(adminCalls.update).toHaveLength(1);
+  });
+
+  describe("her own password: the Auth server ends every session of the account when the admin API changes it", () => {
+    const self = {
+      userId: "u1",
+      role: "client",
+      verifiedEmail: "ana@example.com",
+    };
+
+    test("she is signed in again with the new password and her cookies are rewritten", async () => {
+      caller = self;
+      expect(await setUserPassword("tok", "u1", "longenough")).toEqual({
+        error: null,
+      });
+      expect(signIns).toEqual([
+        { email: "ana@example.com", password: "longenough" },
+      ]);
+      const written = Object.fromEntries(
+        cookieWrites.map((write) => [write.name, write.value]),
+      );
+      expect(written.essentia_access_token).toBe("new-access");
+      expect(written.essentia_refresh_token).toBe("new-ref");
+    });
+
+    test("an administrator changing HER OWN password is the same", async () => {
+      caller = { ...self, role: "admin" };
+      await setUserPassword("tok", "u1", "longenough");
+      expect(signIns).toHaveLength(1);
+    });
+
+    test("an administrator changing SOMEBODY ELSE's does not touch her own session", async () => {
+      caller = {
+        userId: "admin-1",
+        role: "admin",
+        verifiedEmail: "boss@example.com",
+      };
+      await setUserPassword("tok", "u9", "longenough");
+      expect(signIns).toEqual([]);
+      expect(cookieWrites).toEqual([]);
+    });
+
+    test("a refused change signs nobody in", async () => {
+      caller = self;
+      updateAnswer = { error: { message: "Password is too weak" } };
+      await setUserPassword("tok", "u1", "longenough");
+      expect(signIns).toEqual([]);
+      expect(cookieWrites).toEqual([]);
+    });
+
+    test("when the new session cannot be started the change still stands and nothing is thrown", async () => {
+      caller = self;
+      signInAnswer = {
+        data: { session: null },
+        error: { status: 500, code: "unexpected_failure" },
+      };
+      const real = console.error;
+      const logged: unknown[][] = [];
+      console.error = (...args: unknown[]) => void logged.push(args);
+      try {
+        expect(await setUserPassword("tok", "u1", "longenough")).toEqual({
+          error: null,
+        });
+        signInThrows = true;
+        expect(await setUserPassword("tok", "u1", "longenough")).toEqual({
+          error: null,
+        });
+      } finally {
+        console.error = real;
+      }
+      expect(cookieWrites).toEqual([]);
+      expect(logged).toHaveLength(2);
+    });
+
+    test("with no address on the session there is nobody to sign in", async () => {
+      caller = { userId: "u1", role: "client", verifiedEmail: null };
+      await setUserPassword("tok", "u1", "longenough");
+      expect(signIns).toEqual([]);
+    });
   });
 
   test("a non-admin cannot set somebody else's: the admin API is never reached", async () => {

@@ -63,6 +63,7 @@ const {
   applySessionChange,
   classifyAuthError,
   classifyRefreshError,
+  isSessionGone,
   clearLegacyCookies,
   clearSessionCookies,
   isSessionChange,
@@ -216,6 +217,35 @@ describe("classifyAuthError", () => {
   }
 });
 
+describe("isSessionGone", () => {
+  test("the session behind a token being already gone, as supabase-js reports it", () => {
+    expect(
+      isSessionGone({
+        name: "AuthSessionMissingError",
+        status: 400,
+        message: "Auth session missing!",
+      }),
+    ).toBe(true);
+    expect(isSessionGone({ status: 403, code: "session_not_found" })).toBe(
+      true,
+    );
+  });
+
+  test("any other failure, and anything that is not an error, is not", () => {
+    for (const error of [
+      { status: 500 },
+      { status: 403, code: "bad_jwt" },
+      { status: 400, code: "refresh_token_not_found" },
+      { name: "AuthRetryableFetchError", status: 0 },
+      null,
+      undefined,
+      "boom",
+    ]) {
+      expect(isSessionGone(error)).toBe(false);
+    }
+  });
+});
+
 describe("withTimeout", () => {
   test("gives the work's answer when it is in time and the fallback when it is not", async () => {
     expect(await withTimeout(Promise.resolve(1), 50, () => 2)).toBe(1);
@@ -353,6 +383,32 @@ describe("classifyRefreshError", () => {
     [{ status: 422 }, "transient"],
     [{ status: 400, message: "Bad Request" }, "transient"],
     [{ status: 400, code: "validation_failed" }, "transient"],
+    // What a real GoTrue (2.186) answers to a refresh token that is not shaped
+    // like one: the cookie is damaged and can never work.
+    [
+      {
+        status: 400,
+        code: "validation_failed",
+        message: "Refresh token is not valid",
+      },
+      "rejected",
+    ],
+    [
+      {
+        status: 400,
+        code: "validation_failed",
+        message: "Unable to validate email address: invalid format",
+      },
+      "transient",
+    ],
+    [
+      {
+        status: 422,
+        code: "validation_failed",
+        message: "Refresh token is not valid",
+      },
+      "transient",
+    ],
     [{ status: 429, code: "over_request_rate_limit" }, "transient"],
     [{ status: 502 }, "transient"],
     [{ name: "AuthRetryableFetchError", status: 0 }, "transient"],
