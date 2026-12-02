@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@insforge/sdk/ssr/middleware";
 import { routing } from "./i18n/routing";
+import { maintenanceGate } from "./app/lib/maintenance";
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -14,6 +15,15 @@ const intlMiddleware = createMiddleware(routing);
 const NON_LOCALE = /^\/(dashboard|account|api|oauth)(\/|$)/;
 
 export async function proxy(request: NextRequest) {
+  /**
+   * Maintenance comes first: with `MAINTENANCE_MODE` on, nothing below may run,
+   * least of all the session refresh (a refresh token spent now could not be
+   * written back). Unset or off, it answers null and this function is exactly
+   * what it was. See `app/lib/maintenance.ts`.
+   */
+  const blocked = maintenanceGate(request.nextUrl.pathname, request.headers);
+  if (blocked) return blocked;
+
   const response = NON_LOCALE.test(request.nextUrl.pathname)
     ? NextResponse.next({ request })
     : intlMiddleware(request);
