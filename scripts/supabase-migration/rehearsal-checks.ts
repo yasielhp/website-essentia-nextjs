@@ -9,7 +9,7 @@
  *     password through /auth/v1/token, a wrong password is refused, and the hash
  *     is still the same afterwards.
  *
- *   smoke [--passwords passwords.txt]
+ *   smoke [--passwords passwords.txt] [--auth-gateway closed]
  *     The privilege smoke test, the way PostgREST enforces it. The biggest risk
  *     of the whole move is that Supabase's default privileges leave a table
  *     writable or a function executable with the public key, and nothing else in
@@ -26,6 +26,27 @@
  *     --passwords, part 3 signs in as a staff and a client account through GoTrue
  *     and calls PostgREST with THEIR tokens: the policies read auth.uid() from a
  *     real JWT (the SQL cases set the claim by hand and cannot prove that).
+ *     With --auth-gateway closed, part 4 proves what the plan's phase 1 sets: the
+ *     gateway admits ONLY the service key to /auth/v1/* (the public key, a user's
+ *     token alone and no key at all are refused by the gateway itself on the
+ *     sign-in, sign-up, recovery, one-time-code, magic-link, user, settings and
+ *     verify routes, a different refusal from GoTrue's own) and the service key
+ *     gets through to GoTrue. A stack that has no such rule (a local Supabase
+ *     CLI's, whose gateway has no key rule at all) FAILS it, which is the point:
+ *     ask for it only against a stack set up the way the VPS's must be.
+ *
+ *     Every sign-in this file makes sends the SERVICE key as the `apikey` and the
+ *     public key as the bearer, which is what the app's server does
+ *     (`app/lib/auth-client.ts`); PostgREST and Storage calls keep the public key.
+ *
+ *   refusals --users users.json --refs refs.json
+ *     Run AFTER the users were imported. The importer, given a users file that
+ *     clashes with what the target now holds, must refuse BEFORE writing anything
+ *     and say which FIELD: (a) the id of a user that is there with another
+ *     address (`id`), (b) the address of a user that is there under another id
+ *     (`email`), (c) a hash that is not a 60-character bcrypt hash
+ *     (`password_hash`). Each exits 1, leaves the target's account count
+ *     unchanged and prints neither the hash nor the address in full.
  *
  *   reset
  *     Deletes EVERY auth user and EVERY bucket of the target through their APIs
@@ -46,7 +67,8 @@
  *
  * Prints no key and no hash. The table names are those of rehearsal-source.ts.
  */
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectBun, scrubSecrets, type Db } from "./db";
 
@@ -565,13 +587,195 @@ async function runHttp(
   return failures;
 }
 
+/**
+ * The headers of a call to GoTrue as the app's server makes it
+ * (`app/lib/auth-client.ts`): the SERVICE key is the `apikey`, which is what a
+ * gateway that admits only the service role to /auth/v1/* looks at, and the
+ * bearer is still the public key.
+ */
+export function gotrueHeaders(keys: {
+  anon: string;
+  service: string;
+}): Record<string, string> {
+  return {
+    apikey: keys.service,
+    Authorization: `Bearer ${keys.anon}`,
+    "Content-Type": "application/json",
+  };
+}
+
+/* ----------------------------------------- the gateway admits only the service key */
+
+/** The gateway's own refusals (Kong's wording; any gateway's body has no GoTrue `code`). */
+export const GATEWAY_REFUSAL = {
+  publicKey: { status: 403, message: "You cannot consume this service" },
+  noKey: { status: 401, message: "No API key found in request" },
+} as const;
+
+/**
+ * What a closed gateway must do on /auth/v1/*, asked of the real stack: the
+ * public key, a user's token with no key and no key at all are each refused by
+ * the GATEWAY (a body with a `message` and no GoTrue `code`) on every route the
+ * site's flows or an attacker could use, and the service key is let through to
+ * GoTrue (its answer carries GoTrue's own codes). Uses a made-up address and
+ * password: nothing is created, no mail is sent, no account is touched.
+ */
+async function runAuthGateway(
+  base: string,
+  keys: { anon: string; service: string },
+): Promise<string[]> {
+  const failures: string[] = [];
+  const email = "gateway-probe@example.test";
+  const routes: {
+    name: string;
+    method: string;
+    path: string;
+    body?: unknown;
+  }[] = [
+    { name: "settings", method: "GET", path: "/auth/v1/settings" },
+    {
+      name: "password grant",
+      method: "POST",
+      path: "/auth/v1/token?grant_type=password",
+      body: { email, password: "Whatever-123-xx" },
+    },
+    {
+      name: "refresh grant",
+      method: "POST",
+      path: "/auth/v1/token?grant_type=refresh_token",
+      body: { refresh_token: "xxxxxxxxxxxx" },
+    },
+    {
+      name: "sign-up",
+      method: "POST",
+      path: "/auth/v1/signup",
+      body: { email, password: "Whatever-123-xx" },
+    },
+    {
+      name: "recover",
+      method: "POST",
+      path: "/auth/v1/recover",
+      body: { email },
+    },
+    { name: "otp", method: "POST", path: "/auth/v1/otp", body: { email } },
+    {
+      name: "magiclink",
+      method: "POST",
+      path: "/auth/v1/magiclink",
+      body: { email },
+    },
+    { name: "user", method: "GET", path: "/auth/v1/user" },
+    {
+      name: "verify (a code)",
+      method: "POST",
+      path: "/auth/v1/verify",
+      body: { type: "recovery", email, token: "000000" },
+    },
+    {
+      name: "verify (a link)",
+      method: "GET",
+      path: "/auth/v1/verify?token=x&type=recovery",
+    },
+    {
+      name: "authorize",
+      method: "GET",
+      path: "/auth/v1/authorize?provider=github",
+    },
+    { name: "callback", method: "GET", path: "/auth/v1/callback" },
+  ];
+  const ask = async (
+    route: (typeof routes)[number],
+    headers: Record<string, string>,
+  ) => {
+    const res = await fetch(`${base}${route.path}`, {
+      method: route.method,
+      headers: {
+        ...headers,
+        ...(route.body === undefined
+          ? {}
+          : { "Content-Type": "application/json" }),
+      },
+      redirect: "manual",
+      ...(route.body === undefined ? {} : { body: JSON.stringify(route.body) }),
+    });
+    const text = await res.text();
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      body = null;
+    }
+    return { status: res.status, body };
+  };
+  const refusedBy = (
+    got: { status: number; body: Record<string, unknown> | null },
+    want: { status: number; message: string },
+  ) =>
+    got.status === want.status &&
+    got.body?.message === want.message &&
+    got.body?.code === undefined &&
+    got.body?.error_code === undefined;
+  for (const route of routes) {
+    const asPublic = await ask(route, {
+      apikey: keys.anon,
+      Authorization: `Bearer ${keys.anon}`,
+    });
+    const asToken = await ask(route, {
+      Authorization: `Bearer ${keys.anon}`,
+    });
+    const asNone = await ask(route, {});
+    const ok =
+      refusedBy(asPublic, GATEWAY_REFUSAL.publicKey) &&
+      refusedBy(asToken, GATEWAY_REFUSAL.noKey) &&
+      refusedBy(asNone, GATEWAY_REFUSAL.noKey);
+    console.log(
+      `${ok ? "PASS" : "FAIL"}  gateway ${route.name}: the public key, a bearer alone and no key are refused by the gateway (HTTP ${asPublic.status}, ${asToken.status}, ${asNone.status})`,
+    );
+    if (!ok) failures.push(`gateway ${route.name}`);
+  }
+  // The service key is let through: GoTrue answers, in its own words. The
+  // password grant for an address nobody has is its `invalid_credentials`.
+  const grant = await ask(routes[1]!, gotrueHeaders(keys));
+  const through =
+    grant.status === 400 && grant.body?.error_code === "invalid_credentials";
+  console.log(
+    `${through ? "PASS" : "FAIL"}  gateway the service key reaches GoTrue (HTTP ${grant.status}, ${String(grant.body?.error_code ?? grant.body?.message ?? "")})`,
+  );
+  if (!through) failures.push("the service key does not reach GoTrue");
+  const settings = await ask(routes[0]!, gotrueHeaders(keys));
+  const read =
+    settings.status === 200 && settings.body?.disable_signup === true;
+  console.log(
+    `${read ? "PASS" : "FAIL"}  gateway the service key reads GoTrue's settings, and public sign-up is off there (HTTP ${settings.status})`,
+  );
+  if (!read) failures.push("settings");
+  // Positive controls for the other two services: the gateway's rule is on
+  // /auth/v1/* only.
+  const rest = await fetch(`${base}/rest/v1/`, {
+    headers: { apikey: keys.anon, Authorization: `Bearer ${keys.anon}` },
+  });
+  console.log(
+    `${rest.status === 200 ? "PASS" : "FAIL"}  gateway PostgREST still answers the public key (HTTP ${rest.status})`,
+  );
+  if (rest.status !== 200) failures.push("PostgREST with the public key");
+  const bucket = await fetch(`${base}/storage/v1/bucket`, {
+    headers: { apikey: keys.anon, Authorization: `Bearer ${keys.anon}` },
+  });
+  console.log(
+    `${bucket.status === 200 ? "PASS" : "FAIL"}  gateway Storage still answers the public key (HTTP ${bucket.status})`,
+  );
+  if (bucket.status !== 200) failures.push("Storage with the public key");
+  return failures;
+}
+
 /* -------------------------------------------------- real tokens through HTTP */
 
 async function runTokens(
   base: string,
-  anonKey: string,
+  keys: { anon: string; service: string },
   passwordsFile: string,
 ): Promise<string[]> {
+  const anonKey = keys.anon;
   const failures: string[] = [];
   const accounts = new Map(
     readFileSync(passwordsFile, "utf8")
@@ -588,7 +792,7 @@ async function runTokens(
       );
     const res = await fetch(`${base}/auth/v1/token?grant_type=password`, {
       method: "POST",
-      headers: { apikey: anonKey, "Content-Type": "application/json" },
+      headers: gotrueHeaders(keys),
       body: JSON.stringify({
         email: a.email.toLowerCase(),
         password: a.password,
@@ -746,7 +950,7 @@ function readExpected(usersFile: string): Expected[] {
 async function runUsers(
   url: string,
   base: string,
-  anonKey: string,
+  keys: { anon: string; service: string },
   usersFile: string,
   passwordsFile: string,
 ): Promise<string[]> {
@@ -818,7 +1022,7 @@ async function runUsers(
       const sign = (password: string) =>
         fetch(`${base}/auth/v1/token?grant_type=password`, {
           method: "POST",
-          headers: { apikey: anonKey, "Content-Type": "application/json" },
+          headers: gotrueHeaders(keys),
           body: JSON.stringify({ email: p.email.toLowerCase(), password }),
         });
       const ok = await sign(p.password);
@@ -843,6 +1047,157 @@ async function runUsers(
     );
   } finally {
     await db.close();
+  }
+  return failures;
+}
+
+/* ---------------------------------------------- the importer's refusals */
+
+/**
+ * Runs `import-users.ts --apply` on files made hostile on purpose and checks that
+ * it refuses, names the field, writes nothing and prints no secret. A real
+ * GoTrue answers a taken id and a bad hash with a bare 500 and no code; these
+ * are the cases the pre-checks exist for.
+ */
+async function runRefusals(
+  base: string,
+  key: string,
+  usersFile: string,
+  refsFile: string,
+): Promise<string[]> {
+  const failures: string[] = [];
+  const check = (ok: boolean, name: string, detail = "") => {
+    console.log(
+      `${ok ? "PASS" : "FAIL"}  refusals ${name}${ok || !detail ? "" : ` (${detail})`}`,
+    );
+    if (!ok) failures.push(name);
+  };
+  const raw = JSON.parse(readFileSync(usersFile, "utf8")) as {
+    rows: Record<string, unknown>[];
+  };
+  const fields = (row: Record<string, unknown>) =>
+    ((row.u ?? row) as Record<string, unknown>) ?? {};
+  const index = raw.rows.findIndex((r) => {
+    const u = fields(r);
+    return (
+      u.is_anonymous !== true &&
+      typeof u.email === "string" &&
+      typeof u.password === "string" &&
+      u.password !== ""
+    );
+  });
+  if (index < 0) throw new Error("the users file has no user with a password");
+  const original = fields(raw.rows[index]!);
+  const id = String(original.id);
+  const email = String(original.email);
+  const hash = String(original.password);
+  const count = async (): Promise<number> => {
+    const res = await fetch(
+      `${base}/auth/v1/admin/users?page=1&per_page=1000`,
+      {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+      },
+    );
+    return ((await res.json()) as { users: unknown[] }).users.length;
+  };
+  const dir = mkdtempSync(join(tmpdir(), "essentia-refusals-"));
+  try {
+    const cases: {
+      name: string;
+      /** The id the report names the user by (a changed id is the user's new one). */
+      reportedId: string;
+      field: string;
+      change: (u: Record<string, unknown>) => void;
+      mentions: string;
+    }[] = [
+      {
+        name: "an id that is taken, with another address",
+        reportedId: id,
+        field: "id",
+        change: (u) => {
+          u.email = "refusal-a@example.test";
+        },
+        mentions: "is already taken in the target",
+      },
+      {
+        name: "an address that is taken, under another id",
+        reportedId: "99999999-9999-4999-8999-999999999999",
+        field: "email",
+        change: (u) => {
+          u.id = "99999999-9999-4999-8999-999999999999";
+        },
+        mentions: "already belongs in the target",
+      },
+      {
+        name: "a hash that is not 60 characters of bcrypt",
+        reportedId: id,
+        field: "password_hash",
+        change: (u) => {
+          u.password = hash.slice(0, hash.length - 1);
+        },
+        mentions: "not a bcrypt hash",
+      },
+    ];
+    for (const c of cases) {
+      const rows = raw.rows.map((r, i) => {
+        if (i !== index) return r;
+        const copy = structuredClone(r);
+        c.change(fields(copy));
+        return copy;
+      });
+      const file = join(dir, "users.json");
+      writeFileSync(file, JSON.stringify({ rows }), { mode: 0o600 });
+      const before = await count();
+      const child = Bun.spawn({
+        cmd: [
+          process.execPath,
+          join(import.meta.dir, "import-users.ts"),
+          "--users",
+          file,
+          "--refs",
+          refsFile,
+          "--apply",
+        ],
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+          TARGET_SUPABASE_URL: base,
+          SUPABASE_SERVICE_ROLE_KEY: key,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const [out, err] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      const code = await child.exited;
+      const text = `${out}\n${err}`;
+      const after = await count();
+      check(code === 1, `${c.name}: the importer exits 1 (${code})`);
+      check(
+        text.includes(`${c.reportedId}: ${c.field}:`) &&
+          text.includes(c.mentions),
+        `${c.name}: it names the user and the field \`${c.field}\``,
+      );
+      check(
+        after === before,
+        `${c.name}: nothing was written (${before} -> ${after} accounts)`,
+      );
+      const leaked = [
+        email,
+        email.toLowerCase(),
+        "refusal-a@example.test",
+        hash,
+        hash.slice(0, hash.length - 1),
+      ].filter((secret) => secret !== "" && text.includes(secret));
+      check(
+        leaked.length === 0 && !/\$2[aby]\$\d{2}\$/.test(text),
+        `${c.name}: neither the hash nor an address in full was printed`,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
   return failures;
 }
@@ -1205,9 +1560,9 @@ async function main() {
   const base = (process.env.TARGET_SUPABASE_URL ?? "").replace(/\/+$/, "");
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   const anon = process.env.TARGET_SUPABASE_ANON_KEY ?? "";
-  if (!["users", "smoke", "inject", "reset"].includes(command)) {
+  if (!["users", "smoke", "inject", "reset", "refusals"].includes(command)) {
     console.error(
-      "usage: rehearsal-checks.ts users|smoke|inject|reset (see the header)",
+      "usage: rehearsal-checks.ts users|smoke|inject|reset|refusals (see the header)",
     );
     process.exit(2);
   }
@@ -1227,12 +1582,19 @@ async function main() {
     console.error(`refusing to run: ${(error as Error).message}`);
     process.exit(2);
   }
+  const gateway = process.argv.includes("--auth-gateway")
+    ? option("--auth-gateway")
+    : "";
+  if (gateway !== "" && gateway !== "closed") {
+    console.error('--auth-gateway takes "closed" (or is left out)');
+    process.exit(2);
+  }
   const failures =
     command === "users"
       ? await runUsers(
           url,
           base,
-          anon,
+          { anon, service },
           option("--users"),
           option("--passwords"),
         )
@@ -1241,12 +1603,22 @@ async function main() {
             ...(await runSql(url)),
             ...(await runHttp(base, { anon, service })),
             ...(process.argv.includes("--passwords")
-              ? await runTokens(base, anon, option("--passwords"))
+              ? await runTokens(base, { anon, service }, option("--passwords"))
+              : []),
+            ...(gateway === "closed"
+              ? await runAuthGateway(base, { anon, service })
               : []),
           ]
         : command === "reset"
           ? await runReset(base, service)
-          : await runInject(url);
+          : command === "refusals"
+            ? await runRefusals(
+                base,
+                service,
+                option("--users"),
+                option("--refs"),
+              )
+            : await runInject(url);
   console.log(
     failures.length === 0
       ? `\n${command.toUpperCase()} OK`

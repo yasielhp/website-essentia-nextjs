@@ -15,6 +15,22 @@
  * first creation, that the answer carries the requested id and a confirmed
  * address, and stops with a pointer to `--mode sql` if not.
  *
+ * WHAT IS CHECKED BEFORE ANYTHING IS SENT. GoTrue answers a taken id, a hash that
+ * is not bcrypt and a malformed one with a bare 500 and no code, which says
+ * nothing about the user or the field. So `validateUsers` (offline: the plan
+ * runs it too, and `importViaApi` and `applySql` run it again before their first
+ * call) refuses, naming the FIELD: an id that is not a uuid or that appears
+ * twice; an address that is missing (unless the user is the anonymous one),
+ * is not an address, or collides with another once lowercased; a hash that is not
+ * a bcrypt hash (60 characters: `$2a$`, `$2b$` or `$2y$`, a two-digit cost from
+ * 04 to 31 and 53 characters of the bcrypt alphabet). And, at --apply only,
+ * `findTargetConflicts` compares the users to what the target already holds: an
+ * id that is there with another address is reported as the field `id`, an address
+ * that is there under another id as the field `email`; the same id with the same
+ * address is a user already imported (a repeat run) and is skipped. Nothing prints a hash
+ * or an address in full (`maskEmail` keeps the first character of the local part
+ * and the domain), GoTrue's answers go through `redact`.
+ *
  * The SQL fallback inserts into auth.users and auth.identities directly, keeping
  * `created_at`, and is the only way for an anonymous user. It writes the token
  * columns as '' (GoTrue fails to read a NULL there on older versions) and gives
@@ -45,6 +61,43 @@ export interface UserRef {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BCRYPT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
+
+/**
+ * An address with its local part hidden: `a***@example.test`. A local part of
+ * one character or less shows nothing of it, and anything that is not
+ * `local@domain` is `***`: this is for reports, which must never carry one in
+ * full.
+ */
+export function maskEmail(address: string | null | undefined): string {
+  if (typeof address !== "string" || address === "") return "(no address)";
+  const at = address.lastIndexOf("@");
+  if (at <= 0) return "***";
+  const local = Array.from(address.slice(0, at));
+  return `${local.length > 1 ? local[0] : ""}***@${address.slice(at + 1)}`;
+}
+
+const HASH_IN_TEXT = /\$2[a-z]?\$\d{1,2}\$[./A-Za-z0-9]{10,}/g;
+const EMAIL_IN_TEXT = /[^\s"'<>,;()@]+@[^\s"'<>,;()@]+/g;
+
+/** A server's words with every hash and address in them hidden (GoTrue may echo what it was sent). */
+export function redact(text: string): string {
+  return text
+    .replace(HASH_IN_TEXT, "<hash>")
+    .replace(EMAIL_IN_TEXT, (found) => maskEmail(found));
+}
+
+/** What is wrong with a password hash, in words that never contain it; null when it is a bcrypt hash. */
+export function bcryptProblem(hash: string): string | null {
+  if (BCRYPT.test(hash)) {
+    const cost = Number(hash.slice(4, 6));
+    return cost >= 4 && cost <= 31
+      ? null
+      : `a bcrypt cost of ${hash.slice(4, 6)} (it must be from 04 to 31)`;
+  }
+  return `not a bcrypt hash (it must be 60 characters: $2a$, $2b$ or $2y$, a two-digit cost and 53 characters of the bcrypt alphabet; this one has ${hash.length})`;
+}
 
 const FIRST = (o: Record<string, unknown>, keys: string[]): unknown => {
   for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k];
@@ -149,6 +202,86 @@ export interface Plan {
   problems: string[];
 }
 
+export interface UserProblem {
+  /** The user's id as the export gave it (a uuid; never a secret). */
+  id: string;
+  field: "id" | "email" | "password_hash";
+  message: string;
+}
+
+/** `<id>: <field>: <message>`: what the plan and the failures print. */
+export const problemLine = (p: UserProblem): string =>
+  `${p.id}: ${p.field}: ${p.message}`;
+
+/**
+ * The checks that need no network and no database, run on the users' own data
+ * before anything is sent: see "WHAT IS CHECKED BEFORE ANYTHING IS SENT" at the
+ * top. A user may have several problems; the anonymous user (flagged, or with
+ * neither an address nor a password) needs no address. Never prints a hash or an
+ * address in full.
+ */
+export function validateUsers(users: SourceUser[]): UserProblem[] {
+  const out: UserProblem[] = [];
+  const seenId = new Set<string>();
+  const seenEmail = new Map<string, string>();
+  for (const user of users) {
+    const id = user.id.toLowerCase();
+    if (!UUID.test(id)) {
+      out.push({ id: user.id, field: "id", message: "is not a uuid" });
+    }
+    if (seenId.has(id)) {
+      out.push({
+        id: user.id,
+        field: "id",
+        message: "appears twice in the export",
+      });
+      continue;
+    }
+    seenId.add(id);
+    const anonymous = user.isAnonymous || (!user.email && !user.passwordHash);
+    if (user.passwordHash !== null) {
+      const problem = bcryptProblem(user.passwordHash);
+      if (problem) {
+        out.push({
+          id: user.id,
+          field: "password_hash",
+          message: `is ${problem}`,
+        });
+      }
+    }
+    if (!user.email) {
+      if (!anonymous) {
+        out.push({
+          id: user.id,
+          field: "email",
+          message: "is missing and the user is not anonymous",
+        });
+      }
+      continue;
+    }
+    if (!EMAIL_SHAPE.test(user.email)) {
+      out.push({
+        id: user.id,
+        field: "email",
+        message: `${maskEmail(user.email)} is not an address (one @ and no spaces)`,
+      });
+      continue;
+    }
+    const lower = user.email.toLowerCase();
+    const clash = seenEmail.get(lower);
+    if (clash) {
+      out.push({
+        id: user.id,
+        field: "email",
+        message: `${maskEmail(user.email)} collides with ${clash} once lowercased`,
+      });
+      continue;
+    }
+    seenEmail.set(lower, user.id);
+  }
+  return out;
+}
+
 export function planImport(users: SourceUser[], refs: UserRef[]): Plan {
   const refsBy = new Map<string, UserRef[]>();
   for (const r of refs) {
@@ -159,14 +292,12 @@ export function planImport(users: SourceUser[], refs: UserRef[]): Plan {
     ]);
   }
   const plan: Plan = { create: [], skipped: [], warnings: [], problems: [] };
-  const seenEmail = new Map<string, string>();
-  const seenId = new Set<string>();
+  const invalid = validateUsers(users);
+  plan.problems.push(...invalid.map(problemLine));
+  // A user with a problem is not planned (and a repeated id puts both aside).
+  const withProblems = new Set(invalid.map((p) => p.id.toLowerCase()));
   for (const user of users) {
-    if (seenId.has(user.id)) {
-      plan.problems.push(`${user.id}: appears twice in the export`);
-      continue;
-    }
-    seenId.add(user.id);
+    if (withProblems.has(user.id.toLowerCase())) continue;
     const userRefs = refsBy.get(user.id) ?? [];
     const anonymous = user.isAnonymous || (!user.email && !user.passwordHash);
     if (anonymous) {
@@ -184,31 +315,16 @@ export function planImport(users: SourceUser[], refs: UserRef[]): Plan {
       }
       continue;
     }
-    if (!user.email) {
-      plan.problems.push(`${user.id}: not anonymous but has no email`);
-      continue;
-    }
-    const lower = user.email.toLowerCase();
-    if (lower !== user.email) {
+    const email = user.email as string;
+    if (email.toLowerCase() !== email) {
       plan.warnings.push(
         `${user.id}: the address has uppercase letters and GoTrue lowercases it (verifiedEmail comparisons must lowercase too)`,
       );
     }
-    const clash = seenEmail.get(lower);
-    if (clash) {
-      plan.problems.push(
-        `${user.id}: the address collides with ${clash} once lowercased`,
-      );
-      continue;
-    }
-    seenEmail.set(lower, user.id);
     if (!user.passwordHash) {
       plan.warnings.push(
         `${user.id}: no password hash; created without a usable password`,
       );
-    } else if (!BCRYPT.test(user.passwordHash)) {
-      plan.problems.push(`${user.id}: the password hash is not a bcrypt hash`);
-      continue;
     }
     if (!user.emailVerified) {
       plan.warnings.push(
@@ -218,6 +334,145 @@ export function planImport(users: SourceUser[], refs: UserRef[]): Plan {
     plan.create.push({ user, refs: userRefs, via: "api" });
   }
   return plan;
+}
+
+/** Thrown, before the first call or write, when the users to write are not valid. */
+export class InvalidUsersError extends Error {
+  constructor(readonly problems: UserProblem[]) {
+    super(
+      `${problems.length} problem(s) in the users, nothing was sent:\n${problems.map((p) => `  ${problemLine(p)}`).join("\n")}`,
+    );
+    this.name = "InvalidUsersError";
+  }
+}
+
+/** Thrown, before any user is written, when the target already holds an id or an address of ours under another one. */
+export class TargetConflictError extends Error {
+  constructor(readonly problems: UserProblem[]) {
+    super(
+      `${problems.length} conflict(s) with what the target already holds, nothing was written:\n${problems.map((p) => `  ${problemLine(p)}`).join("\n")}`,
+    );
+    this.name = "TargetConflictError";
+  }
+}
+
+/** What the target holds of one account: enough to compare, nothing more. */
+export interface TargetUser {
+  id: string;
+  email: string | null;
+}
+
+export interface TargetCheck {
+  /** Ours that are already there with the same id and the same address (a repeat run): skipped. */
+  existing: string[];
+  problems: UserProblem[];
+}
+
+/**
+ * Compares the users about to be written with the accounts the target holds
+ * (apply only: the plan stays offline). The same id with the same address, once
+ * lowercased, is the user already imported and is not a problem; an id that is
+ * there with another address is a problem of the field `id`, an address that is
+ * there under another id one of the field `email`. Both can hold at once.
+ */
+export function findTargetConflicts(
+  entries: PlanEntry[],
+  target: TargetUser[],
+): TargetCheck {
+  const byId = new Map(target.map((t) => [t.id.toLowerCase(), t]));
+  const byEmail = new Map<string, TargetUser>();
+  for (const t of target) {
+    if (t.email) byEmail.set(t.email.toLowerCase(), t);
+  }
+  const check: TargetCheck = { existing: [], problems: [] };
+  for (const { user } of entries) {
+    const mine = user.email ? user.email.toLowerCase() : null;
+    const there = byId.get(user.id.toLowerCase());
+    if (there) {
+      if ((there.email?.toLowerCase() ?? null) === mine) {
+        check.existing.push(user.id);
+      } else {
+        check.problems.push({
+          id: user.id,
+          field: "id",
+          message: `is already taken in the target by an account with another address (${maskEmail(there.email)}; ours is ${maskEmail(user.email)})`,
+        });
+      }
+    }
+    const owner = mine ? byEmail.get(mine) : undefined;
+    if (owner && owner.id.toLowerCase() !== user.id.toLowerCase()) {
+      check.problems.push({
+        id: user.id,
+        field: "email",
+        message: `${maskEmail(user.email)} already belongs in the target to the account ${owner.id}`,
+      });
+    }
+  }
+  return check;
+}
+
+/**
+ * Every account of the target, through the admin API (a page of 200 at a time).
+ * The answer's words are never put in the error: a status only.
+ */
+export async function listTargetUsersViaApi(
+  fetchImpl: FetchLike,
+  baseUrl: string,
+  serviceKey: string,
+): Promise<TargetUser[]> {
+  const base = baseUrl.replace(/\/+$/, "");
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const perPage = 200;
+  const out: TargetUser[] = [];
+  for (let page = 1; page <= 500; page++) {
+    const res = await fetchImpl(
+      `${base}/auth/v1/admin/users?page=${page}&per_page=${perPage}`,
+      { headers },
+    );
+    if (res.status !== 200) {
+      throw new Error(
+        `the target's accounts could not be listed (HTTP ${res.status}): nothing was written`,
+      );
+    }
+    const users = parseJson(await res.text()).users;
+    if (!Array.isArray(users)) {
+      throw new Error(
+        "the target's account list is not in the shape the admin API gives: nothing was written",
+      );
+    }
+    for (const u of users as Record<string, unknown>[]) {
+      out.push({
+        id: String(u.id ?? ""),
+        email: typeof u.email === "string" && u.email !== "" ? u.email : null,
+      });
+    }
+    if (users.length < perPage) return out;
+  }
+  throw new Error("the target has more than 100000 accounts: not a rehearsal");
+}
+
+/** The accounts of `auth.users` that share an id or an address with one of ours (for the SQL path). */
+export async function listTargetUsersViaSql(
+  db: Db,
+  entries: PlanEntry[],
+): Promise<TargetUser[]> {
+  const ids = entries.map((e) => sqlLiteral(e.user.id.toLowerCase()));
+  const emails = entries
+    .map((e) => e.user.email)
+    .filter((e): e is string => Boolean(e))
+    .map((e) => sqlLiteral(e.toLowerCase()));
+  if (ids.length === 0) return [];
+  const where = [
+    `id IN (${ids.map((i) => `${i}::uuid`).join(", ")})`,
+    ...(emails.length > 0 ? [`lower(email) IN (${emails.join(", ")})`] : []),
+  ].join(" OR ");
+  const rows = await db.query(
+    `SELECT id::text AS id, email::text AS email FROM auth.users WHERE ${where}`,
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    email: typeof r.email === "string" && r.email !== "" ? r.email : null,
+  }));
 }
 
 /* ------------------------------------------------------------- admin API */
@@ -262,6 +517,25 @@ const parseJson = (text: string): Record<string, unknown> => {
   }
 };
 
+/**
+ * What GoTrue's refusal says, in words that carry no hash and no address. A 5xx
+ * with no `error_code` is what it answers for a taken id, a hash it cannot read
+ * and some malformed fields alike: the checks done before the call found none of
+ * them, so the answer points at GoTrue's own log.
+ */
+export function describeFailure(status: number, text: string): string {
+  const body = parseJson(text);
+  const said = redact(text).slice(0, 200);
+  if (
+    status >= 500 &&
+    body.error_code === undefined &&
+    body.code === undefined
+  ) {
+    return `${said || "(empty body)"} (a bare ${status} with no code: the id, the hash and the address were checked before the call, so read GoTrue's own log)`;
+  }
+  return said;
+}
+
 /** Creates the "api" entries through the admin endpoint. Stops at the first answer that breaks the id guarantee. */
 export async function importViaApi(
   fetchImpl: FetchLike,
@@ -270,6 +544,12 @@ export async function importViaApi(
   entries: PlanEntry[],
   log: (line: string) => void = () => {},
 ): Promise<ApiResult> {
+  // Before the first call, whatever the caller checked: a bare 500 from GoTrue
+  // is what a bad hash or a taken id looks like, and it names nothing.
+  const invalid = validateUsers(
+    entries.filter((e) => e.via === "api").map((e) => e.user),
+  );
+  if (invalid.length > 0) throw new InvalidUsersError(invalid);
   const base = baseUrl.replace(/\/+$/, "");
   const headers = {
     apikey: serviceKey,
@@ -308,7 +588,7 @@ export async function importViaApi(
       result.failed.push({
         id: user.id,
         status: res.status,
-        detail: text.slice(0, 200),
+        detail: describeFailure(res.status, text),
       });
       log(`FAILED ${user.id}: HTTP ${res.status}`);
       continue;
@@ -423,9 +703,19 @@ export function sqlScript(entries: PlanEntry[]): string {
 }
 
 export async function applySql(db: Db, entries: PlanEntry[]): Promise<number> {
+  const invalid = validateUsers(entries.map((e) => e.user));
+  if (invalid.length > 0) throw new InvalidUsersError(invalid);
   return db.transaction(async (tx) => {
     // The same identity guard as every .sql file of this folder, before the first write.
     await assertSupabaseTarget(tx);
+    // What the target already holds (a repeat run is fine; another account's id or address is not).
+    const conflicts = findTargetConflicts(
+      entries,
+      await listTargetUsersViaSql(tx, entries),
+    );
+    if (conflicts.problems.length > 0) {
+      throw new TargetConflictError(conflicts.problems);
+    }
     let n = 0;
     for (const e of entries) {
       for (const statement of userSql(e.user)) {
@@ -488,7 +778,7 @@ export function formatPlan(plan: Plan): string {
   ];
   for (const e of plan.create) {
     lines.push(
-      `  ${e.via.padEnd(3)} ${e.user.id}  ${e.user.email ?? "(no email)"}  referenced by: ${
+      `  ${e.via.padEnd(3)} ${e.user.id}  ${e.user.email ? maskEmail(e.user.email) : "(no email)"}  referenced by: ${
         e.refs.length === 0
           ? "nothing"
           : e.refs

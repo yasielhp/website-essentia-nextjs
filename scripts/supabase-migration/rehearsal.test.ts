@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STORAGE_KEY } from "./import-storage-lib";
 import {
+  GATEWAY_REFUSAL,
   INJECTIONS,
   SQL_CASES,
   HTTP_CASES,
+  gotrueHeaders,
   isLocalUrl,
   portIsPublished,
 } from "./rehearsal-checks";
@@ -25,12 +27,12 @@ import {
  */
 const SCRIPT = join(import.meta.dir, "rehearsal.sh");
 
-async function run(env: string) {
+async function run(env: string, extra: string[] = []) {
   const dir = mkdtempSync(join(tmpdir(), "rehearsal-test-"));
   const file = join(dir, "env");
   writeFileSync(file, env, { mode: 0o600 });
   const proc = Bun.spawn(
-    ["bash", SCRIPT, "--target-env", file, "--work", dir],
+    ["bash", SCRIPT, "--target-env", file, "--work", dir, ...extra],
     {
       stdout: "pipe",
       stderr: "pipe",
@@ -268,5 +270,32 @@ describe("a local host name is not a local stack (an SSH tunnel to the live data
     );
     expect(r.out).not.toContain("s3cretpw");
     expect(r.out).not.toContain("service-key-value");
+  });
+});
+
+describe("the rehearsal talks to GoTrue the way the app's server does", () => {
+  test("the service key is the apikey and the public key the bearer, so a gateway that admits only the service role lets it in", () => {
+    expect(gotrueHeaders({ anon: "ANON", service: "SERVICE" })).toEqual({
+      apikey: "SERVICE",
+      Authorization: "Bearer ANON",
+      "Content-Type": "application/json",
+    });
+  });
+
+  test("a closed gateway's two refusals are told apart, and neither is GoTrue's", () => {
+    expect(GATEWAY_REFUSAL.publicKey).toEqual({
+      status: 403,
+      message: "You cannot consume this service",
+    });
+    expect(GATEWAY_REFUSAL.noKey).toEqual({
+      status: 401,
+      message: "No API key found in request",
+    });
+  });
+
+  test("rehearsal.sh knows --auth-gateway closed and refuses any other value", async () => {
+    const r = await run(goodEnv({}), ["--auth-gateway", "open"]);
+    expect(r.code).toBe(2);
+    expect(r.out).toContain('--auth-gateway takes "closed"');
   });
 });

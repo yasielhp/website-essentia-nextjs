@@ -10,10 +10,15 @@
  *
  * 2. Plan (offline: reads the two files, touches no network):
  *      bun scripts/supabase-migration/import-users.ts --users users.json --refs refs.json
- *    It lists who would be created, who is skipped and every warning
- *    (uppercase addresses, unverified ones, a hash that is not bcrypt, a
- *    collision once lowercased) and, for each user, the tables that reference
- *    her id. The anonymous user (no password, no email) is IMPORTED ONLY when a
+ *    It lists who would be created, who is skipped and every warning and
+ *    problem, and, for each user, the tables that reference her id. A PROBLEM is
+ *    what GoTrue would answer with a bare 500 and no code (a taken id, a hash
+ *    that is not bcrypt or is malformed) or with something as unhelpful: an id
+ *    that is not a uuid or is repeated, an address that is missing, is not an
+ *    address or collides with another once lowercased, a hash that is not 60
+ *    characters of bcrypt. They are found here, offline, naming the FIELD, and
+ *    --apply refuses to start while there is one. No address is printed in full
+ *    (`a***@example.test`) and no hash at all. The anonymous user (no password, no email) is IMPORTED ONLY when a
  *    row references it (it needs --mode sql); otherwise it is reported and
  *    skipped: the owner decides.
  *
@@ -24,9 +29,13 @@
  *    POST /auth/v1/admin/users accepts `id`, `password_hash` and
  *    `email_confirm` (checked in the docs of supabase/auth, 2026-12-02); the
  *    importer verifies on the first creation that GoTrue kept the id, and stops
- *    otherwise. It cannot keep `created_at`, and lowercases addresses. A user
- *    that already exists (same id and address) is skipped, so a run can be
- *    repeated.
+ *    otherwise. It cannot keep `created_at`, and lowercases addresses. BEFORE the
+ *    first user it lists the target's accounts (admin API) and compares: an id
+ *    that is there with another address is reported as the field `id`, an address
+ *    that is there under another id as the field `email`, and either stops the
+ *    run before anything is written. A user that already exists (same id and
+ *    address) is skipped, so a run can be repeated. (The SQL path does the same
+ *    inside its transaction.)
  *
  * 4. Fallback, direct SQL (the only way for the anonymous user, and the way if
  *    the API ignores `id`/`password_hash`):
@@ -48,11 +57,17 @@ import { connectBun, scrubSecrets } from "./db";
 import { writeSecretFile } from "./secret-file";
 import {
   IdIgnoredError,
+  InvalidUsersError,
+  TargetConflictError,
   applySql,
+  findTargetConflicts,
   formatPlan,
   importViaApi,
+  listTargetUsersViaApi,
   normaliseUsers,
   planImport,
+  problemLine,
+  redact,
   sqlScript,
   type FetchLike,
   type UserRef,
@@ -133,6 +148,12 @@ async function main() {
       console.log(
         `${await applySql(db, wanted)} statements applied in one transaction`,
       );
+    } catch (error) {
+      if (error instanceof TargetConflictError) {
+        console.error(error.message);
+        process.exit(1);
+      }
+      throw error;
     } finally {
       await db.close();
     }
@@ -150,6 +171,25 @@ async function main() {
     process.exit(2);
   }
   try {
+    // Before the first user: what the target already holds. A failure to read it stops the run too.
+    const target = await listTargetUsersViaApi(
+      fetch as unknown as FetchLike,
+      base,
+      key,
+    );
+    const check = findTargetConflicts(
+      wanted.filter((e) => e.via === "api"),
+      target,
+    );
+    console.log(
+      `target: ${target.length} account(s); ${check.existing.length} of ours are already there (same id and address) and are skipped`,
+    );
+    if (check.problems.length > 0) {
+      for (const p of check.problems)
+        console.error(`  PROBLEM: ${problemLine(p)}`);
+      console.error("\nrefusing to write: the target holds what is above");
+      process.exit(1);
+    }
     const result = await importViaApi(
       fetch as unknown as FetchLike,
       base,
@@ -161,13 +201,13 @@ async function main() {
       `created ${result.created.length}, already there ${result.existing.length}, failed ${result.failed.length}`,
     );
     for (const f of result.failed)
-      console.error(`  FAILED ${f.id}: HTTP ${f.status} ${f.detail}`);
+      console.error(`  FAILED ${f.id}: HTTP ${f.status} ${redact(f.detail)}`);
     console.log(
       "note: created_at could not be kept through the API (use --mode sql if the original dates matter)",
     );
     if (result.failed.length > 0) process.exit(1);
   } catch (error) {
-    if (error instanceof IdIgnoredError) {
+    if (error instanceof IdIgnoredError || error instanceof InvalidUsersError) {
       console.error(error.message);
       process.exit(1);
     }

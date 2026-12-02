@@ -4,6 +4,7 @@
 #
 #   scripts/supabase-migration/rehearsal.sh --target-env FILE [--runs 2] [--inject]
 #                                           [--source-port 55432] [--work DIR] [--keep-work] [--keep-source]
+#                                           [--auth-gateway closed]
 #
 # FILE holds the local stack's API_URL (the gateway), DB_URL (its Postgres),
 # ANON_KEY and SERVICE_ROLE_KEY, as `supabase status -o env` prints them. It is
@@ -23,6 +24,13 @@
 # target and parity must see it. The exit criterion of the phase is two runs, each
 # with parity green: use --runs 2 (the default).
 #
+# --auth-gateway closed adds, to the smoke test, the proof that the gateway admits ONLY the
+# service key to /auth/v1/* (the public key, a bearer alone and no key are refused by the
+# gateway itself on sign-in, sign-up, recovery, codes, links, user and settings, and the
+# service key gets through to GoTrue). Give it only to a stack set up the way the VPS's must
+# be (plan, phase 1): a local Supabase CLI stack has no such rule and fails it, as it should.
+# Every sign-in this script makes sends the service key as the apikey, as the app does.
+#
 # SAFETY: it refuses a target whose API_URL or DB_URL is not on this machine,
 # looks like Insforge, or whose port no docker container of this machine publishes
 # (the host name 127.0.0.1 alone would also be an SSH tunnel to the live database).
@@ -37,7 +45,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 M=scripts/supabase-migration
-ENV_FILE="" RUNS=2 INJECT=0 SOURCE_PORT=55432 WORK="" KEEP_WORK=0 KEEP_SOURCE=0
+ENV_FILE="" RUNS=2 INJECT=0 SOURCE_PORT=55432 WORK="" KEEP_WORK=0 KEEP_SOURCE=0 AUTH_GATEWAY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --target-env) ENV_FILE="$2"; shift 2 ;;
@@ -47,10 +55,12 @@ while [ $# -gt 0 ]; do
     --work) WORK="$2"; shift 2 ;;
     --keep-work) KEEP_WORK=1; shift ;;
     --keep-source) KEEP_SOURCE=1; shift ;;
+    --auth-gateway) AUTH_GATEWAY="$2"; shift 2 ;;
     *) echo "unknown argument $1 (see the header)"; exit 2 ;;
   esac
 done
 [ -n "$ENV_FILE" ] && [ -r "$ENV_FILE" ] || { echo "--target-env FILE is required"; exit 2; }
+case "$AUTH_GATEWAY" in ""|closed) ;; *) echo '--auth-gateway takes "closed"'; exit 2 ;; esac
 command -v bun >/dev/null || { echo "bun is required"; exit 2; }
 
 # ---- the target: local only (judged before anything else is looked at or started) ------------
@@ -165,6 +175,8 @@ one_run() {
   bun $M/import-users.ts --users "$WORK/users.json" --refs "$WORK/refs.json" --apply | grep '^created'
   TARGET_DATABASE_URL="$PG_URL" bun $M/import-users.ts --users "$WORK/users.json" --refs "$WORK/refs.json" --mode sql --apply | tail -1
   TARGET_DATABASE_URL="$ADMIN_URL" checked bun $M/rehearsal-checks.ts users --users "$WORK/users.json" --passwords "$WORK/passwords.txt"
+  say "users: the importer refuses, before writing, an id or an address the target holds under another one and a malformed hash"
+  TARGET_DATABASE_URL="$ADMIN_URL" checked bun $M/rehearsal-checks.ts refusals --users "$WORK/users.json" --refs "$WORK/refs.json"
 
   say "restore as postgres: dry run, apply, then the guards (non-empty, wipe without data-loss flag, a failure halfway) and a real wipe"
   export TARGET_DATABASE_URL="$PG_URL"
@@ -193,7 +205,11 @@ one_run() {
   bun $M/parity.ts --content --old-host abc123.eu-central.insforge.app
 
   say "privilege smoke test: SQL as anon/authenticated/service_role, then HTTP through the gateway"
-  checked bun $M/rehearsal-checks.ts smoke --passwords "$WORK/passwords.txt"
+  if [ -n "$AUTH_GATEWAY" ]; then
+    checked bun $M/rehearsal-checks.ts smoke --passwords "$WORK/passwords.txt" --auth-gateway "$AUTH_GATEWAY"
+  else
+    checked bun $M/rehearsal-checks.ts smoke --passwords "$WORK/passwords.txt"
+  fi
   say "parity again, after the smoke test"
   bun $M/parity.ts --content --old-host abc123.eu-central.insforge.app | tail -3
 
