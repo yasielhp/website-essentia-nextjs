@@ -242,6 +242,61 @@ describe("only the wrappers import the Supabase SDK", () => {
   });
 });
 
+describe("who may ask for the service key", () => {
+  /**
+   * The service-role key is the `apikey` of the administration client AND of
+   * every call the server makes to Supabase Auth (the gateway admits only that
+   * key to `/auth/v1/*`: `app/lib/auth-client.ts` has the reason). Two modules
+   * ask for it, both on the server's side of `public-definer-functions.test.ts`
+   * (which pins them out of the browser's), and the one that defines the
+   * getter reads the environment. A third caller would be a new door for the
+   * key: it must be decided here, not found later.
+   */
+  const ASKS = /\bsupabaseServiceRoleKey\s*\(/;
+  const READS = /process\.env\.SUPABASE_SERVICE_ROLE_KEY/;
+
+  test("only the admin client and the server's auth client call the getter", () => {
+    expect(sources.filter((path) => ASKS.test(read(path)))).toEqual([
+      "app/lib/auth-client.ts",
+      "app/lib/insforge-admin.ts",
+      // The definition (`export function supabaseServiceRoleKey()`).
+      "app/lib/supabase-client.ts",
+    ]);
+  });
+
+  test("only the module that defines the getter reads the variable", () => {
+    expect(sources.filter((path) => READS.test(read(path)))).toEqual([
+      // Test support (`*.live.test.ts`): nothing in the app imports it.
+      "app/lib/live-local.ts",
+      "app/lib/supabase-client.ts",
+    ]);
+  });
+
+  test("the auth client sends it as the apikey and keeps the public key as the client's own", () => {
+    // Code only: the header explains in words what the code must not do.
+    const source = read("app/lib/auth-client.ts")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    expect(source).toMatch(/createStatelessClient\(supabaseAnonKey\(\),\s*\{/);
+    expect(source).toMatch(/apikey:\s*supabaseServiceRoleKey\(\)/);
+    // Never as the bearer (that would give the client an `admin` surface).
+    expect(source).not.toMatch(/Authorization/);
+    expect(source).not.toMatch(
+      /createStatelessClient\(\s*supabaseServiceRoleKey/,
+    );
+  });
+
+  test("the check itself", () => {
+    expect(ASKS.test("createStatelessClient(supabaseServiceRoleKey())")).toBe(
+      true,
+    );
+    expect(ASKS.test("supabaseServiceRoleKey ()")).toBe(true);
+    expect(ASKS.test("// supabaseServiceRoleKeyOf(x)")).toBe(false);
+    expect(READS.test("process.env.SUPABASE_SERVICE_ROLE_KEY")).toBe(true);
+    expect(READS.test("process.env.NEXT_PUBLIC_SUPABASE_URL")).toBe(false);
+  });
+});
+
 describe("env.example documents what the code reads", () => {
   const text = read("env.example");
   const assigned = (name: string) =>

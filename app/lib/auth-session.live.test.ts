@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import {
   LIVE,
   adminSql,
+  authGatewayMode,
   createScratchSchema,
   dropScratchSchema,
   jwtClaims,
@@ -12,6 +13,7 @@ import {
   sleep,
   guardFetchToLocal,
   waitForPostgrest,
+  type GatewayMode,
   type LiveStack,
 } from "@/lib/live-local";
 
@@ -61,6 +63,7 @@ describe.skipIf(!LIVE)(
   "the session and account code against a real GoTrue",
   () => {
     let stack: LiveStack;
+    let gateway: GatewayMode;
     let sql: ReturnType<typeof adminSql>;
     let restoreFetch: () => void;
     const restores: (() => void)[] = [];
@@ -72,14 +75,14 @@ describe.skipIf(!LIVE)(
     let counter = 0;
 
     let admin: typeof import("@/lib/insforge-admin");
-    let publicModule: typeof import("@/lib/insforge-public");
+    let authClientModule: typeof import("@/lib/auth-client");
     let session: typeof import("@/lib/auth-session");
     let guard: typeof import("@/lib/auth-guard");
     let actions: typeof import("@/actions/auth");
     let mail: typeof import("@/lib/auth-mail");
     let cookiesModule: typeof import("@/lib/session-cookies");
 
-    const auth = () => publicModule.createAuthClient();
+    const auth = () => authClientModule.createAuthClient();
     const adminApi = () => admin.getAdminClient().auth.admin;
 
     type Account = { id: string; email: string };
@@ -145,6 +148,7 @@ describe.skipIf(!LIVE)(
       stack = liveStack();
       scrubEnvironment();
       restoreFetch = guardFetchToLocal();
+      gateway = await authGatewayMode(stack);
 
       const realHeaders = await import("next/headers");
       mock.module("next/headers", () => ({
@@ -220,7 +224,7 @@ describe.skipIf(!LIVE)(
       await waitForPostgrest(stack, "profiles");
 
       admin = await import("@/lib/insforge-admin");
-      publicModule = await import("@/lib/insforge-public");
+      authClientModule = await import("@/lib/auth-client");
       session = await import("@/lib/auth-session");
       guard = await import("@/lib/auth-guard");
       actions = await import("@/actions/auth");
@@ -759,7 +763,7 @@ describe.skipIf(!LIVE)(
       test("createUser: confirmed on request, and NOT confirmed otherwise even though this stack has autoconfirm on", async () => {
         const settings = (await (
           await fetch(`${stack.apiUrl}/auth/v1/settings`, {
-            headers: { apikey: stack.anonKey },
+            headers: { apikey: stack.serviceKey },
           })
         ).json()) as Record<string, unknown>;
         // The plan's checklist says autoconfirm OFF; the local stack has it ON.
@@ -905,49 +909,273 @@ describe.skipIf(!LIVE)(
             page: 1,
             perPage: 1,
           });
-          expect(shape(listed.error)).toMatchObject({
-            status: 403,
-            code: "not_admin",
-          });
+          if (gateway === "open") {
+            // GoTrue itself refuses: the bearer is not the service role's.
+            expect(shape(listed.error)).toMatchObject({
+              status: 403,
+              code: "not_admin",
+            });
+          } else {
+            // The gateway refuses first (the public key is not in the `admin`
+            // group): its own body, with no GoTrue code.
+            expect(shape(listed.error)).toMatchObject({
+              status: 403,
+              message: "You cannot consume this service",
+            });
+            expect(shape(listed.error)?.code).toBeUndefined();
+          }
         }
+        // The app's own auth client (the service key as `apikey`, the PUBLIC
+        // key as bearer) gets past the gateway and is refused by GoTrue,
+        // whatever the gateway: it has no administration surface.
+        const viaAppClient = authClientModule.createAuthClient() as unknown as {
+          admin: {
+            listUsers: (p: {
+              page: number;
+              perPage: number;
+            }) => Promise<{ error: unknown }>;
+          };
+        };
+        const refused = await viaAppClient.admin.listUsers({
+          page: 1,
+          perPage: 1,
+        });
+        expect(shape(refused.error)).toMatchObject({
+          status: 403,
+          code: "not_admin",
+        });
         const service = await adminApi().listUsers({ page: 1, perPage: 1 });
         expect(service.error).toBeNull();
         expect(service.data.users).toHaveLength(1);
       });
 
-      test("KNOWN: with the public key GoTrue's own mail endpoints answer differently for an address with an account (500, no SMTP) and for one without (200 or 422), which tells anybody which addresses are customers; the plan's Kong rule is what closes it", async () => {
+      test("the public key at GoTrue's own endpoints: an OPEN gateway lets it tell which addresses are customers, guess passwords and try codes (KNOWN); a CLOSED one refuses it at the gateway, and the service key the app sends still gets through", async () => {
         const a = await account();
-        const post = async (path: string, body: unknown) => {
-          const answer = await fetch(`${stack.apiUrl}${path}`, {
-            method: "POST",
-            headers: {
-              apikey: stack.anonKey,
-              Authorization: `Bearer ${stack.anonKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify(body),
-          });
-          return answer.status;
-        };
         const stranger = `live-stranger-${tag}@example.test`;
-        expect(await post("/auth/v1/recover", { email: a.email })).toBe(500);
-        expect(await post("/auth/v1/recover", { email: stranger })).toBe(200);
-        expect(await post("/auth/v1/magiclink", { email: a.email })).toBe(500);
-        expect(await post("/auth/v1/magiclink", { email: stranger })).toBe(422);
-        // And the password grant is open to the public key: GoTrue's own rate
-        // limit is the only counter in front of it.
-        const grant = await fetch(
-          `${stack.apiUrl}/auth/v1/token?grant_type=password`,
+        const wrong = { type: "recovery", email: a.email, token: "000000" };
+        const send = async (
+          apikey: string | null,
+          method: "GET" | "POST",
+          path: string,
+          body?: unknown,
+          bearer?: string,
+        ) => {
+          const headers: Record<string, string> = {};
+          if (apikey) headers.apikey = apikey;
+          headers.Authorization = `Bearer ${bearer ?? apikey ?? stack.anonKey}`;
+          if (body) headers["content-type"] = "application/json";
+          const answer = await fetch(`${stack.apiUrl}${path}`, {
+            method,
+            headers,
+            body: body ? JSON.stringify(body) : undefined,
+          });
+          const text = await answer.text();
+          let parsed: Record<string, unknown> | null = null;
+          try {
+            parsed = JSON.parse(text) as Record<string, unknown>;
+          } catch {
+            parsed = null;
+          }
+          return { status: answer.status, body: parsed };
+        };
+        const user = await login(a.email);
+        const requests: {
+          name: string;
+          method: "GET" | "POST";
+          path: string;
+          body?: unknown;
+          bearer?: string;
+        }[] = [
+          { name: "settings", method: "GET", path: "/auth/v1/settings" },
           {
+            name: "password grant",
             method: "POST",
-            headers: {
-              apikey: stack.anonKey,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({ email: a.email, password: PASSWORD }),
+            path: "/auth/v1/token?grant_type=password",
+            body: { email: a.email, password: PASSWORD },
           },
+          {
+            name: "signup",
+            method: "POST",
+            path: "/auth/v1/signup",
+            body: { email: stranger, password: PASSWORD },
+          },
+          {
+            name: "recover (account)",
+            method: "POST",
+            path: "/auth/v1/recover",
+            body: { email: a.email },
+          },
+          {
+            name: "recover (stranger)",
+            method: "POST",
+            path: "/auth/v1/recover",
+            body: { email: stranger },
+          },
+          {
+            name: "magiclink (account)",
+            method: "POST",
+            path: "/auth/v1/magiclink",
+            body: { email: a.email },
+          },
+          {
+            name: "magiclink (stranger)",
+            method: "POST",
+            path: "/auth/v1/magiclink",
+            body: { email: stranger },
+          },
+          {
+            name: "otp (account)",
+            method: "POST",
+            path: "/auth/v1/otp",
+            body: { email: a.email },
+          },
+          {
+            name: "user",
+            method: "GET",
+            path: "/auth/v1/user",
+            bearer: user.access_token,
+          },
+          {
+            name: "verify (a wrong code)",
+            method: "POST",
+            path: "/auth/v1/verify",
+            body: wrong,
+          },
+        ];
+
+        if (gateway === "open") {
+          const asPublic = (r: (typeof requests)[number]) =>
+            send(stack.anonKey, r.method, r.path, r.body, r.bearer);
+          const byName = Object.fromEntries(requests.map((r) => [r.name, r]));
+          const status = async (name: string) =>
+            (await asPublic(byName[name]!)).status;
+          // KNOWN: the mail endpoints answer differently for an address with
+          // an account (500: no SMTP) and for one without (200 or 422).
+          expect(await status("recover (account)")).toBe(500);
+          expect(await status("recover (stranger)")).toBe(200);
+          expect(await status("magiclink (account)")).toBe(500);
+          expect(await status("magiclink (stranger)")).toBe(422);
+          // And the password grant is open to the public key: GoTrue's own
+          // rate limit is the only counter in front of it.
+          expect(await status("password grant")).toBe(200);
+          expect(await status("settings")).toBe(200);
+          expect(await status("user")).toBe(200);
+          // A code can be tried with the public key and no attempt limit of the
+          // web in front of it.
+          const tried = await asPublic(byName["verify (a wrong code)"]!);
+          expect(tried.status).toBe(403);
+          expect(tried.body?.error_code).toBe("otp_expired");
+        } else {
+          for (const r of requests) {
+            const refused = await send(
+              stack.anonKey,
+              r.method,
+              r.path,
+              r.body,
+              r.bearer,
+            );
+            // The gateway's own refusal: its body, not GoTrue's (no `code`).
+            expect({ r: r.name, status: refused.status }).toEqual({
+              r: r.name,
+              status: 403,
+            });
+            expect(refused.body).toEqual({
+              message: "You cannot consume this service",
+            });
+            // With no key at all it is the gateway's too, and a different one.
+            const none = await send(null, r.method, r.path, r.body, r.bearer);
+            expect({ r: r.name, status: none.status }).toEqual({
+              r: r.name,
+              status: 401,
+            });
+            expect(none.body).toEqual({
+              message: "No API key found in request",
+            });
+          }
+        }
+
+        // With the service key as the apikey (what the app sends) GoTrue
+        // answers itself, in either mode, and the answers are the ones the
+        // site's classifiers were written for.
+        const asService = (name: string) => {
+          const r = requests.find((q) => q.name === name)!;
+          return send(stack.serviceKey, r.method, r.path, r.body, r.bearer);
+        };
+        // The bearer stays the PUBLIC key unless the request carries a user's.
+        const publicBearer = async (name: string) => {
+          const r = requests.find((q) => q.name === name)!;
+          return send(
+            stack.serviceKey,
+            r.method,
+            r.path,
+            r.body,
+            r.bearer ?? stack.anonKey,
+          );
+        };
+        expect((await publicBearer("password grant")).status).toBe(200);
+        expect((await publicBearer("user")).status).toBe(200);
+        expect((await publicBearer("recover (account)")).status).toBe(500);
+        expect((await publicBearer("recover (stranger)")).status).toBe(200);
+        expect((await publicBearer("signup")).body?.error_code).toBe(
+          "signup_disabled",
         );
-        expect(grant.status).toBe(200);
+        const code = await asService("verify (a wrong code)");
+        expect(code.status).toBe(403);
+        expect(code.body?.error_code).toBe("otp_expired");
+      });
+
+      test("an app that still sends the PUBLIC key as the apikey (an older build, a rollback, a preview of an older commit): in an open gateway it works, in a closed one it is locked out, and says so as a failure that is neither a wrong password nor a dead session", async () => {
+        const a = await account();
+        const { createStatelessClient } = await import("@/lib/supabase-client");
+        const old = () => createStatelessClient(stack.anonKey).auth;
+        const signIn = await old().signInWithPassword({
+          email: a.email,
+          password: PASSWORD,
+        });
+        if (gateway === "open") {
+          expect(signIn.error).toBeNull();
+          return;
+        }
+        expect(signIn.data.session).toBeNull();
+        expect(shape(signIn.error)).toMatchObject({
+          status: 403,
+          message: "You cannot consume this service",
+        });
+        expect(shape(signIn.error)?.code).toBeUndefined();
+        // A code-less 403 is what a gateway says, never GoTrue: it is no wrong
+        // password and no wrong code, so it spends no attempt of the account
+        // (only `invalid_credentials` and a coded refusal do) and the screen
+        // says it could not check.
+        expect(session.classifyAuthError(signIn.error)).toBe("transient");
+        const code = await old().verifyOtp({
+          email: a.email,
+          token: "000000",
+          type: "recovery",
+        });
+        expect(shape(code.error)).toMatchObject({
+          status: 403,
+          message: "You cannot consume this service",
+        });
+        expect(shape(code.error)?.code).toBeUndefined();
+        expect(session.classifyAuthError(code.error)).toBe("transient");
+
+        const s = await login(a.email);
+        const refreshed = await old().refreshSession({
+          refresh_token: s.refresh_token,
+        });
+        expect(shape(refreshed.error)).toMatchObject({ status: 403 });
+        // And a refusal of the gateway never ends anybody's session: the
+        // cookies stay (`classifyRefreshError`: a 403 with no code is what a
+        // gateway says).
+        expect(session.classifyRefreshError(refreshed.error)).toBe("transient");
+
+        const asked = await old().getUser(s.access_token);
+        expect(asked.data.user).toBeNull();
+        expect(shape(asked.error)).toMatchObject({ status: 403 });
+        // The app's CURRENT client, the same call, works: the service key is
+        // the one the gateway admits.
+        const current = await auth().getUser(s.access_token);
+        expect(current.data.user?.id).toBe(a.id);
       });
 
       test("a password change through the admin API ends EVERY session of the account (GoTrue 2.186); a metadata or e-mail change ends none", async () => {

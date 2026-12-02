@@ -27,7 +27,7 @@ import {
  * client is shared by every request of the instance, and a sign-in on it would
  * keep that user's session in its memory and make every later query run as
  * that user instead of as the service role. Use `createAuthClient()` of
- * `app/lib/insforge-public.ts` for those, which makes a new client each time.
+ * `app/lib/auth-client.ts` for those, which makes a new client each time.
  */
 export type AdminClient = {
   database: Database;

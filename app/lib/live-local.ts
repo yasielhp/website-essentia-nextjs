@@ -20,6 +20,19 @@ import { SQL } from "bun";
  *     NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY \
  *     bun test app/lib/*.live.test.ts
  *
+ * OPEN OR CLOSED GATEWAY. The stack the Supabase CLI makes lets the PUBLIC key
+ * into GoTrue (`/auth/v1/*`): its gateway has no key rule at all. The plan
+ * (phase 1) closes `/auth/v1/*` to everything but the service key, and the
+ * app's server sends that key as the `apikey` of every call it makes to GoTrue
+ * (`app/lib/auth-client.ts`). The tests that probe GoTrue with the public key
+ * therefore have two strict answers, and `authGatewayMode()` says which one the
+ * stack in front of them gives (it asks, it does not trust a setting). To run
+ * them against a gateway that is closed, give `NEXT_PUBLIC_SUPABASE_URL` that
+ * gateway's address (DB_URL stays the database's own) and set
+ * `SUPABASE_LIVE_GATEWAY=closed`: the run then FAILS if the gateway turns out
+ * to be open, so a rule that is not on can never pass as one that is. Unset
+ * (or `open`), the run fails if the gateway turns out to be closed.
+ *
  * WHAT STOPS THEM FROM TOUCHING ANYTHING ELSE. `liveStack()` refuses unless the
  * API URL and the database host are 127.0.0.1 or localhost, and the two keys
  * are JWTs of the roles their names say. `guardFetchToLocal()` replaces
@@ -116,6 +129,58 @@ export function liveStack(): LiveStack {
     adminDbUrl: admin.toString(),
     jwtSecret,
   };
+}
+
+export type GatewayMode = "open" | "closed";
+
+/**
+ * Whether the gateway in front of the stack lets the PUBLIC key into GoTrue,
+ * found out by asking: `GET /auth/v1/settings` with the public key is answered
+ * 200 by an open gateway and refused 401 or 403 by one that is closed. What
+ * the run EXPECTS is `SUPABASE_LIVE_GATEWAY` (`open`, the default, or
+ * `closed`); a stack that is the other way throws, so neither mode can pass by
+ * accident. A closed gateway's refusal is a body of its own, `{ message }`
+ * with no GoTrue `code`; any other answer is an error, not a mode.
+ */
+export async function authGatewayMode(stack: LiveStack): Promise<GatewayMode> {
+  const expected = process.env.SUPABASE_LIVE_GATEWAY ?? "open";
+  if (expected !== "open" && expected !== "closed") {
+    throw new Error(
+      `live tests: SUPABASE_LIVE_GATEWAY must be "open" or "closed", not "${expected}"`,
+    );
+  }
+  const answer = await fetch(`${stack.apiUrl}/auth/v1/settings`, {
+    headers: {
+      apikey: stack.anonKey,
+      Authorization: `Bearer ${stack.anonKey}`,
+    },
+  });
+  const body = (await answer.json().catch(() => null)) as {
+    message?: unknown;
+    code?: unknown;
+    error_code?: unknown;
+  } | null;
+  let mode: GatewayMode;
+  if (answer.status === 200) {
+    mode = "open";
+  } else if (
+    (answer.status === 401 || answer.status === 403) &&
+    typeof body?.message === "string" &&
+    body.code === undefined &&
+    body.error_code === undefined
+  ) {
+    mode = "closed";
+  } else {
+    throw new Error(
+      `live tests: GET /auth/v1/settings with the public key answered ${answer.status}: neither an open gateway (200) nor a closed one (401 or 403 from the gateway itself)`,
+    );
+  }
+  if (mode !== expected) {
+    throw new Error(
+      `live tests: the gateway is ${mode} and this run expects it ${expected} (SUPABASE_LIVE_GATEWAY)`,
+    );
+  }
+  return mode;
 }
 
 /**

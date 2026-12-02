@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createStatelessClient,
   supabaseAnonKey,
-  type Auth,
   databaseOf,
   type Database,
   type Storage,
@@ -22,7 +21,10 @@ import {
  * of these pages dynamic.
  *
  * Anything that depends on who is asking wants `createInsForgeServerClient()`
- * instead; anything that must bypass RLS wants `getAdminClient()`.
+ * instead; anything that must bypass RLS wants `getAdminClient()`. It has NO
+ * auth surface: the server's calls to Supabase Auth are `createAuthClient()`
+ * of `app/lib/auth-client.ts`, which is not in this module because this one is
+ * the browser's side of the guards (it holds the public key and nothing else).
  *
  * The client is built on first use, not when the module loads, so a build
  * without the environment can still import it.
@@ -50,17 +52,3 @@ export const insforgePublic: PublicClient = {
     return instance().storage;
   },
 };
-
-/**
- * A NEW client for Supabase Auth's user-facing methods on the server:
- * `signInWithPassword`, `signUp`, `verifyOtp`, `refreshSession`,
- * `resetPasswordForEmail`, `resend`, `getUser(jwt)`, `signOut`...
- *
- * It is a fresh stateless client on every call, never shared: those methods
- * keep the resulting session in the client's memory, and a shared one would
- * hand one visitor's session to the next request. Call it, use `.auth` once,
- * drop it. The caller writes the cookies; the client keeps nothing.
- */
-export function createAuthClient(): Auth {
-  return createStatelessClient(supabaseAnonKey()).auth;
-}

@@ -74,6 +74,7 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
 
   let admin: typeof import("@/lib/insforge-admin");
   let publicModule: typeof import("@/lib/insforge-public");
+  let authClientModule: typeof import("@/lib/auth-client");
   let browser: typeof import("@/lib/insforge");
   let urls: typeof import("@/lib/storage-url");
   let uploads: typeof import("@/lib/storage-upload");
@@ -95,7 +96,7 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
     });
     const id = made.data.user!.id;
     created.push(id);
-    const signed = await publicModule
+    const signed = await authClientModule
       .createAuthClient()
       .signInWithPassword({ email, password: "Secret123" });
     return { id, token: signed.data.session!.access_token };
@@ -147,6 +148,7 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
 
     admin = await import("@/lib/insforge-admin");
     publicModule = await import("@/lib/insforge-public");
+    authClientModule = await import("@/lib/auth-client");
     urls = await import("@/lib/storage-url");
     uploads = await import("@/lib/storage-upload");
 

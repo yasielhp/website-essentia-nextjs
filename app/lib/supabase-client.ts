@@ -37,6 +37,14 @@ export type Storage = SupabaseClient["storage"];
 /** Supabase Auth, for the server-side clients that may use it. */
 export type Auth = SupabaseClient["auth"];
 
+/**
+ * Supabase Auth's user-facing methods and nothing else: `signInWithPassword`,
+ * `verifyOtp`, `refreshSession`, `getUser(jwt)`, `signOut`... The
+ * administration API (`admin`) is left out of the type on purpose: only
+ * `getAdminClient()` has it.
+ */
+export type UserAuth = Omit<Auth, "admin">;
+
 /** Supabase Auth's administration API (`auth.admin`), service key only. */
 export type AdminAuth = SupabaseClient["auth"]["admin"];
 

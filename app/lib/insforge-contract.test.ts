@@ -69,8 +69,9 @@ mock.module("next/headers", () => ({
 }));
 
 const { getAdminClient } = await import("@/lib/insforge-admin");
-const { insforgePublic, createAuthClient } =
-  await import("@/lib/insforge-public");
+const insforgePublicModule = await import("@/lib/insforge-public");
+const { insforgePublic } = insforgePublicModule;
+const { createAuthClient } = await import("@/lib/auth-client");
 const { createInsForgeServerClient } = await import("@/lib/insforge-server");
 
 beforeAll(() => {
@@ -271,8 +272,11 @@ describe("insforgePublic", () => {
     );
   });
 
-  test("has no auth surface", () => {
+  test("has no auth surface, and no module of the browser's side can reach one", () => {
     expect("auth" in insforgePublic).toBe(false);
+    // `createAuthClient` sends the SERVICE key: it lives in `auth-client.ts`,
+    // which the browser's side must never import (see its header).
+    expect("createAuthClient" in (insforgePublicModule as object)).toBe(false);
   });
 });
 
@@ -292,7 +296,7 @@ describe("createAuthClient", () => {
     },
   };
 
-  test("signInWithPassword hits the password grant with the anon key", async () => {
+  test("signInWithPassword hits the password grant: the SERVICE key is the apikey (the gateway admits only it to /auth/v1), the bearer is still the PUBLIC key", async () => {
     reply = () => Response.json(session);
     const { data, error } = await createAuthClient().signInWithPassword({
       email: "a@b.co",
@@ -302,7 +306,41 @@ describe("createAuthClient", () => {
     expect(data.session?.access_token).toBe(USER_TOKEN);
     expect(data.session?.refresh_token).toBe("refresh-1");
     expect(calls[0].url).toBe(`${URL_BASE}/auth/v1/token?grant_type=password`);
-    expect(calls[0].headers.get("apikey")).toBe(ANON);
+    expect(calls[0].headers.get("apikey")).toBe(SERVICE);
+    expect(bearer(calls[0])).toBe(`Bearer ${ANON}`);
+  });
+
+  test("it has no administration surface: an admin call from it carries the PUBLIC bearer, never the service JWT", async () => {
+    reply = () =>
+      Response.json(
+        { code: "not_admin", message: "User not allowed" },
+        { status: 403 },
+      );
+    const client = createAuthClient() as unknown as {
+      admin: {
+        listUsers: (p: { page: number; perPage: number }) => Promise<unknown>;
+      };
+    };
+    await client.admin.listUsers({ page: 1, perPage: 1 });
+    expect(calls[0].url).toContain(`${URL_BASE}/auth/v1/admin/users`);
+    // The gateway sees the service key as `apikey` and lets the call in; what
+    // GoTrue decides by is the bearer, and that one is the public key's.
+    expect(calls[0].headers.get("apikey")).toBe(SERVICE);
+    expect(bearer(calls[0])).toBe(`Bearer ${ANON}`);
+    expect(bearer(calls[0])).not.toContain(SERVICE);
+  });
+
+  test("with no service key it fails loudly and sends nothing", () => {
+    const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      expect(() => createAuthClient()).toThrow(
+        "Missing required environment variable: SUPABASE_SERVICE_ROLE_KEY",
+      );
+    } finally {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = saved;
+    }
+    expect(calls).toHaveLength(0);
   });
 
   test("every call is a new client: one sign-in never leaks into the next", async () => {
@@ -336,6 +374,7 @@ describe("createAuthClient", () => {
     expect(calls[0].url).toBe(
       `${URL_BASE}/auth/v1/token?grant_type=refresh_token`,
     );
+    expect(calls[0].headers.get("apikey")).toBe(SERVICE);
     expect(JSON.parse(calls[0].body ?? "")).toEqual({
       refresh_token: "refresh-1",
     });
@@ -348,6 +387,7 @@ describe("createAuthClient", () => {
     expect(data.user?.id).toBe("user-1");
     expect(data.user?.email).toBe("a@b.co");
     expect(calls[0].url).toBe(`${URL_BASE}/auth/v1/user`);
+    expect(calls[0].headers.get("apikey")).toBe(SERVICE);
     expect(bearer(calls[0])).toBe(`Bearer ${USER_TOKEN}`);
   });
 });
@@ -379,6 +419,18 @@ describe("createInsForgeServerClient", () => {
     expect(error).toBeNull();
     expect(data.user?.id).toBe("user-1");
     expect(bearer(calls[2])).toBe(`Bearer ${USER_TOKEN}`);
+    // Its `auth` is the server's auth client (the gateway admits only the
+    // service key to /auth/v1); PostgREST and Storage keep the public key.
+    expect(calls[2].headers.get("apikey")).toBe(SERVICE);
+    expect(calls[0].headers.get("apikey")).toBe(ANON);
+    expect(calls[1].headers.get("apikey")).toBe(ANON);
+  });
+
+  test("its auth is made on first use and is the same object afterwards", async () => {
+    const client = await createInsForgeServerClient();
+    expect(client.auth).toBe(client.auth);
+    const other = await createInsForgeServerClient();
+    expect(other.auth).not.toBe(client.auth);
   });
 
   test("with no cookie it is an anonymous visitor", async () => {

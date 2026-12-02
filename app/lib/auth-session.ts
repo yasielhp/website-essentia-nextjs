@@ -235,6 +235,16 @@ export function classifyAuthError(error: unknown): AuthFailure {
   ) {
     return "transient";
   }
+  // A 401, 403 or 404 with NO code is what a gateway says, never GoTrue (it
+  // always sends a code): Kong's `You cannot consume this service` when the
+  // service key the server holds is not the one the gateway knows (rotated in
+  // one place and not in the other), or a route that is not there during a
+  // redeploy. Nothing about the person was judged, so it is not a wrong
+  // password and not a wrong code: it must spend none of her attempts, as
+  // `classifyRefreshError` already reads the same answer.
+  if (!code && (status === 401 || status === 403 || status === 404)) {
+    return "transient";
+  }
   if (
     code === "refresh_token_not_found" ||
     code === "refresh_token_already_used" ||

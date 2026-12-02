@@ -3,12 +3,14 @@ import { join } from "node:path";
 import {
   LIVE,
   adminSql,
+  authGatewayMode,
   createScratchSchema,
   dropScratchSchema,
   guardFetchToLocal,
   liveStack,
   mintJwt,
   waitForPostgrest,
+  type GatewayMode,
   type LiveStack,
 } from "@/lib/live-local";
 
@@ -33,6 +35,7 @@ type Answer = {
 
 describe.skipIf(!LIVE)("GET /api/health against a real stack", () => {
   let stack: LiveStack;
+  let gateway: GatewayMode;
   let sql: ReturnType<typeof adminSql>;
   let restoreFetch: () => void;
   const wrongSecret = "another-secret-that-is-at-least-32-chars-long";
@@ -73,6 +76,7 @@ describe.skipIf(!LIVE)("GET /api/health against a real stack", () => {
   beforeAll(async () => {
     stack = liveStack();
     restoreFetch = guardFetchToLocal();
+    gateway = await authGatewayMode(stack);
     sql = adminSql(stack);
     await createScratchSchema(sql, stack);
     await waitForPostgrest(stack, "service_settings");
@@ -102,7 +106,14 @@ describe.skipIf(!LIVE)("GET /api/health against a real stack", () => {
     expect(answer.status).toBe(503);
     expect(answer.body).toEqual({ ok: false, failed: ["service"] });
     expect(answer.log.join("\n")).toContain("the service read failed");
-    expect(answer.log.join("\n")).toContain("User not allowed");
+    // Who refuses the public key at the auth admin list: GoTrue itself on an
+    // open gateway, the gateway (the public key is not in its `admin` group)
+    // on a closed one. Either way the check fails, and the key is not in the log.
+    expect(answer.log.join("\n")).toContain(
+      gateway === "open"
+        ? "User not allowed"
+        : "You cannot consume this service",
+    );
   }, 60_000);
 
   test("a key signed with another secret: PostgREST and GoTrue both refuse it", async () => {

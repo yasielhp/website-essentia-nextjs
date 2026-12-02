@@ -206,6 +206,18 @@ describe("classifyAuthError", () => {
     [{ status: 400, code: "refresh_token_already_used" }, "rejected"],
     [{ status: 403, code: "otp_expired" }, "rejected"],
     [{ status: 401, code: "bad_jwt" }, "rejected"],
+    [{ status: 403, code: "not_admin" }, "rejected"],
+    // What a gateway says (no GoTrue code): the person was not judged.
+    [{ status: 403, message: "You cannot consume this service" }, "transient"],
+    [{ status: 401, message: "No API key found in request" }, "transient"],
+    [
+      { status: 401, message: "Invalid authentication credentials" },
+      "transient",
+    ],
+    [{ status: 404 }, "transient"],
+    // Without a code a 400 or a 422 is still the server's own refusal.
+    [{ status: 400, message: "Invalid or expired code" }, "rejected"],
+    [{ status: 422 }, "rejected"],
     [{ status: 418 }, "other"],
     [null, "other"],
     ["boom", "other"],

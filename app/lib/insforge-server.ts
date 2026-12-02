@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
+import { createAuthClient } from "@/lib/auth-client";
 import { ACCESS_TOKEN_COOKIE } from "@/lib/session-cookies";
 import {
   createStatelessClient,
   supabaseAnonKey,
-  type Auth,
+  type UserAuth,
   databaseOf,
   type Database,
   type Storage,
@@ -24,7 +25,9 @@ import {
  * caller is. `auth.getUser()` with NO argument finds no session on a stateless
  * client; pass the token: `client.auth.getUser(client.accessToken ?? "")`
  * (it asks the Supabase Auth server, which is what makes the answer
- * verified).
+ * verified). `auth` is NOT this client's own: it is `createAuthClient()`
+ * (`app/lib/auth-client.ts`, made on first use), because the gateway admits
+ * only the service key to `/auth/v1/*` and this client carries the public one.
  *
  * For admin work that must not run as the caller, use `getAdminClient()` in
  * `app/lib/insforge-admin.ts` instead.
@@ -32,7 +35,7 @@ import {
 export type ServerClient = {
   database: Database;
   storage: Storage;
-  auth: Auth;
+  auth: UserAuth;
   /** The access token sent with every request, or null for a visitor. */
   accessToken: string | null;
 };
@@ -46,10 +49,14 @@ export async function createInsForgeServerClient(): Promise<ServerClient> {
     accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
   );
 
+  let auth: UserAuth | null = null;
   return {
     database: databaseOf(client),
     storage: client.storage,
-    auth: client.auth,
+    get auth() {
+      auth ??= createAuthClient();
+      return auth;
+    },
     accessToken,
   };
 }

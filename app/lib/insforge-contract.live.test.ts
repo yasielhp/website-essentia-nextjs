@@ -53,6 +53,7 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
 
   let admin: typeof import("@/lib/insforge-admin");
   let publicModule: typeof import("@/lib/insforge-public");
+  let authClientModule: typeof import("@/lib/auth-client");
   let serverModule: typeof import("@/lib/insforge-server");
 
   const users: { id: string; token: string; email: string; role: string }[] =
@@ -73,7 +74,7 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
       .database.from("profiles")
       .insert([{ id, role, email, full_name: `Live ${role}` }]);
     expect(inserted.error).toBeNull();
-    const session = await publicModule
+    const session = await authClientModule
       .createAuthClient()
       .signInWithPassword({ email, password: "Secret123" });
     const user = {
@@ -115,6 +116,7 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
 
     admin = await import("@/lib/insforge-admin");
     publicModule = await import("@/lib/insforge-public");
+    authClientModule = await import("@/lib/auth-client");
     serverModule = await import("@/lib/insforge-server");
 
     adminUser = await makeUser("admin");
@@ -912,7 +914,7 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
         role: "none",
         token: "",
       });
-      const signed = await publicModule
+      const signed = await authClientModule
         .createAuthClient()
         .signInWithPassword({ email, password: "Secret123" });
       const token = signed.data.session!.access_token;
@@ -923,7 +925,7 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
 
       const stillWorks = await get(token);
       expect(stillWorks.status).toBe(200);
-      const asked = await publicModule.createAuthClient().getUser(token);
+      const asked = await authClientModule.createAuthClient().getUser(token);
       expect(asked.data.user).toBeNull();
       expect(asked.error).not.toBeNull();
     });

@@ -418,6 +418,10 @@ describe("signInWithPassword", () => {
     ["an outage", { name: "AuthRetryableFetchError", status: 0 }],
     ["a 503", { status: 503 }],
     [
+      "the gateway's refusal (a code-less 403: the service key is not the one it knows)",
+      { status: 403, message: "You cannot consume this service" },
+    ],
+    [
       "the Auth server's own rate limit",
       { status: 429, code: "over_request_rate_limit" },
     ],
@@ -689,6 +693,22 @@ describe("verifyEmail", () => {
     expect(calls.events).toEqual([]);
   });
 
+  test("the gateway's refusal is not a wrong code either: it spends no attempt, however many times", async () => {
+    // The service key held here is not the one the gateway admits (rotated in
+    // one place only): Kong answers 403 with its own body and no GoTrue code.
+    verifyAnswer = {
+      data: { user: null, session: null },
+      error: { status: 403, message: "You cannot consume this service" },
+    };
+    codeFails = 4;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const result = await auth.verifyEmail("ana@example.com", "123456");
+      expect(result.error).toEqual({ code: "generic" });
+    }
+    expect(calls.events).toEqual([]);
+    expect(cookieStore.size).toBe(0);
+  });
+
   test("a CONFIRMED account is answered exactly as a wrong code: the Auth server is not asked, nobody is signed in", async () => {
     // A reset code also verifies as `type: "email"` on the Auth server: without
     // this gate it would be a passwordless login.
@@ -870,6 +890,20 @@ describe("resetPassword", () => {
     verifyAnswer = {
       data: { user: null, session: null },
       error: { name: "AuthRetryableFetchError", status: 0 },
+    };
+    const result = await auth.resetPassword(
+      "ana@example.com",
+      "123456",
+      "newpassw0rd",
+    );
+    expect(result).toEqual({ ok: false, error: { code: "generic" } });
+    expect(calls.events).toEqual([]);
+  });
+
+  test("the gateway's refusal is not a wrong code either: it spends no attempt", async () => {
+    verifyAnswer = {
+      data: { user: null, session: null },
+      error: { status: 401, message: "No API key found in request" },
     };
     const result = await auth.resetPassword(
       "ana@example.com",

@@ -199,6 +199,14 @@ describe("the browser's side reaches no function of the database", () => {
       "app/lib/bookings/desk-contact.ts",
       "app/lib/bookings/public-booking.ts",
       "app/lib/insforge-admin.ts",
+      // The server's way into Supabase Auth: it sends the SERVICE key as the
+      // `apikey` of every call (the gateway admits only that key to /auth/v1),
+      // so nothing on the browser's side may import it, nor the modules that
+      // use it for the session.
+      "app/lib/auth-client.ts",
+      "app/lib/auth-session.ts",
+      "app/lib/auth-guard.ts",
+      "app/lib/insforge-server.ts",
     ]) {
       expect({ path, browser: browser.has(path) }).toEqual({
         path,
