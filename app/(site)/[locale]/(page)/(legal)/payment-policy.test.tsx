@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import enFaqs from "../../../../../messages/en/serviceFaqs.json";
 import esFaqs from "../../../../../messages/es/serviceFaqs.json";
@@ -7,6 +9,12 @@ import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
+import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
+import {
+  ACCESS_TOKEN_COOKIE,
+  LEGACY_SESSION_COOKIES,
+  REFRESH_TOKEN_COOKIE,
+} from "@/lib/session-cookies";
 import { STORAGE_KEY as BOOKING_KEY } from "@/storage/booking-storage";
 import { CookiesEN } from "./cookies/content-en";
 import { CookiesES } from "./cookies/content-es";
@@ -338,13 +346,177 @@ describe("the Cookie Policy, on the browser storage of the site", () => {
     );
   });
 
+  /**
+   * The sentence names them by the `:v1` every one of the five ends in, and not
+   * by the `essentia_` they start with: the two session cookies of the table
+   * (`essentia_access_token`, `essentia_refresh_token`) start with it too and
+   * ARE cookies, so "starts with essentia_" would call them local storage.
+   */
   test("say the five are not cookies but local storage, used only by the site, removed by clearing the browser data", () => {
     expect(cookiesEs).toContain(
-      "Las cinco entradas cuyo nombre empieza por essentia_ no son cookies: se guardan en el almacenamiento local de su navegador, solo las utiliza nuestro propio sitio web y se eliminan al borrar los datos del navegador",
+      "Las cinco entradas cuyo nombre termina en :v1 no son cookies: se guardan en el almacenamiento local de su navegador, solo las utiliza nuestro propio sitio web y se eliminan al borrar los datos del navegador",
     );
     expect(cookiesEn).toContain(
-      "The five entries whose name starts with essentia_ are not cookies: they are kept in the local storage of your browser, are used only by our own website, and are removed when you clear your browser data",
+      "The five entries whose name ends in :v1 are not cookies: they are kept in the local storage of your browser, are used only by our own website, and are removed when you clear your browser data",
     );
+    for (const key of KEYS) expect(key.endsWith(":v1")).toBe(true);
+    for (const page of [cookiesEs, cookiesEn]) {
+      expect(page).not.toMatch(/(empieza por|starts with) essentia_/);
+    }
+  });
+});
+
+/**
+ * The two session cookies, named as the code names them. They were
+ * `insforge_access_token` and `insforge_refresh_token` until the move to our
+ * own Supabase installation (`feat/supabase`, docs/plans/2026-12-02-insforge-
+ * to-supabase-migration.md); the code keeps the old names only to delete them
+ * when it sees them, so the policy must not list them. The access token is the
+ * one the page can read (it travels to the server as a bearer token) and the
+ * refresh token is `httpOnly`: the rows say so. The type is the one the single
+ * row had before. The DURATIONS are the ones the code sets (the page used to say
+ * "Session / until you sign out" for both, which was not true of either): the
+ * access cookie ends with the token it carries, and GoTrue's token lifetime is
+ * pinned to 3600 s on purpose (plan, phase 1), so "1 hour"; the refresh cookie
+ * lasts `REFRESH_COOKIE_MAX_AGE_SECONDS` from its last renewal, and the page
+ * states that many days, read from the code, so changing one without the other
+ * fails here. The rows carry a "pending legal review" mark in the page's source,
+ * like every other draft of these two pages.
+ */
+describe("the Cookie Policy, on the session cookies", () => {
+  const ACCESS = ACCESS_TOKEN_COOKIE;
+  const REFRESH = REFRESH_TOKEN_COOKIE;
+
+  test("the names are the code's own", () => {
+    expect(ACCESS).toBe("essentia_access_token");
+    expect(REFRESH).toBe("essentia_refresh_token");
+  });
+
+  test("name neither of the old cookies, and each new one once", () => {
+    for (const page of [cookiesEs, cookiesEn]) {
+      expect(page).not.toMatch(/insforge/i);
+      for (const legacy of LEGACY_SESSION_COOKIES) {
+        expect(page).not.toContain(legacy);
+      }
+      expect(page.split(ACCESS).length - 1).toBe(1);
+      expect(page.split(REFRESH).length - 1).toBe(1);
+    }
+  });
+
+  test("the refresh cookie lasts a whole number of days, and the code's own", () => {
+    expect(REFRESH_COOKIE_MAX_AGE_SECONDS % 86400).toBe(0);
+    expect(REFRESH_COOKIE_MAX_AGE_SECONDS / 86400).toBe(7);
+  });
+
+  test("are first party and strictly necessary, and state the durations the code sets, in both languages", () => {
+    const days = REFRESH_COOKIE_MAX_AGE_SECONDS / 86400;
+    const rows: [string, string, string][] = [
+      [
+        cookiesEs,
+        `${ACCESS} Essentia .*? 1 hora \\(hasta que caduca el token de acceso que contiene\\), o hasta cerrar sesión Estrictamente necesaria`,
+        `${REFRESH} Essentia .*? ${days} días desde la última renovación de su sesión, o hasta cerrar sesión Estrictamente necesaria`,
+      ],
+      [
+        cookiesEn,
+        `${ACCESS} Essentia .*? 1 hour \\(until the access token it carries expires\\), or until you sign out Strictly necessary`,
+        `${REFRESH} Essentia .*? ${days} days from the last renewal of your session, or until you sign out Strictly necessary`,
+      ],
+    ];
+    for (const [page, access, refresh] of rows) {
+      expect(page).toMatch(new RegExp(access));
+      expect(page).toMatch(new RegExp(refresh));
+      // The two rows of the table, and nothing that still says it lasts "until
+      // you sign out" and no longer.
+      expect(page).not.toMatch(
+        /Sesión \/ hasta cerrar sesión|Session \/ until you sign out/,
+      );
+    }
+  });
+
+  test("say what each is for, and that only the access token can be read by the page", () => {
+    expect(cookiesEs).toContain(
+      "Mantiene la sesión iniciada en su cuenta o en el panel: lleva su sesión iniciada y las páginas de nuestro sitio web pueden leerla",
+    );
+    expect(cookiesEs).toContain(
+      "Mantiene la sesión iniciada en su cuenta o en el panel: solo se utiliza para renovar su sesión y los scripts no pueden leerla (HttpOnly)",
+    );
+    expect(cookiesEn).toContain(
+      "Keeps you signed in to your account or the dashboard: it carries your signed-in session and can be read by the pages of our website",
+    );
+    expect(cookiesEn).toContain(
+      "Keeps you signed in to your account or the dashboard: it is used only to renew your session, and it cannot be read by scripts (HttpOnly)",
+    );
+  });
+});
+
+/**
+ * The hosting of the data after the move to our own Supabase installation on a
+ * Hostinger virtual private server. It is a DRAFT: the physical location of the
+ * server is not decided, so both languages carry an explicit bracketed
+ * placeholder, and the owner's lawyer must replace it before the page is
+ * published. This test pins the placeholder on purpose: whoever decides the
+ * location edits the paragraph and this test together.
+ */
+describe("the Privacy Policy, on where the data is kept", () => {
+  test("name the provider that hosts the database and no longer name Insforge", () => {
+    for (const page of [privacyEs, privacyEn]) {
+      expect(page).not.toMatch(/insforge/i);
+      expect(page).toContain("Hostinger");
+      expect(page).toContain("Supabase");
+    }
+    expect(privacyEs).toContain(
+      "Hostinger (servidor privado virtual que aloja nuestra base de datos, véase más abajo), Vercel (alojamiento del sitio web) y Sentry",
+    );
+    expect(privacyEn).toContain(
+      "Hostinger (the virtual private server that hosts our database, see below), Vercel (website hosting) and Sentry",
+    );
+  });
+
+  test("say the data is in our own Supabase installation on a Hostinger server, with the location left as a placeholder", () => {
+    expect(privacyEs).toContain(
+      "se guardan en nuestra propia base de datos, una instalación de Supabase que gestionamos nosotros en un servidor privado virtual contratado a Hostinger. Ese servidor está ubicado en [UBICACIÓN DEL SERVIDOR: país y ciudad del centro de datos, pendiente de confirmar antes de publicar esta página]",
+    );
+    expect(privacyEn).toContain(
+      "is stored in our own database, a Supabase installation that we operate on a virtual private server contracted from Hostinger. That server is located in [SERVER LOCATION: country and city of the data centre, to be confirmed before this page is published]",
+    );
+  });
+});
+
+/**
+ * "A draft pending legal review" is a comment in the page's source, not
+ * something a visitor sees: it is the only thing that tells the next person who
+ * edits the page that a lawyer has not read the paragraph yet. The hosting and
+ * the session cookies are drafts of this kind, so the comment is pinned next to
+ * the plan that explains them.
+ */
+describe("the drafts pending legal review, in the pages' source", () => {
+  const PLAN = "docs/plans/2026-12-02-insforge-to-supabase-migration.md";
+  const source = (dir: string, file: string) =>
+    readFileSync(join(import.meta.dir, dir, file), "utf8");
+
+  test("the privacy pages mark the hosting provider and the place where the data is stored, in both languages", () => {
+    for (const file of ["content-en.tsx", "content-es.tsx"]) {
+      const code = source("privacy", file);
+      const marks = code.match(
+        /\{\/\* DRAFT, pending legal review:[^]*?\*\/\}/g,
+      );
+      const mentioningTheMove = (marks ?? []).filter((m) => m.includes(PLAN));
+      expect(mentioningTheMove.length).toBe(1);
+      // The second mark, the one over the paragraph, names the placeholder.
+      expect(
+        (marks ?? []).some((m) => /bracketed text is a placeholder/.test(m)),
+      ).toBe(true);
+    }
+  });
+
+  test("the cookie pages mark the two session cookie rows, in both languages", () => {
+    for (const file of ["content-en.tsx", "content-es.tsx"]) {
+      const code = source("cookies", file);
+      const marks = code.match(
+        /\{\/\* DRAFT, pending legal review:[^]*?\*\/\}/g,
+      );
+      expect((marks ?? []).filter((m) => m.includes(PLAN)).length).toBe(1);
+    }
   });
 });
 

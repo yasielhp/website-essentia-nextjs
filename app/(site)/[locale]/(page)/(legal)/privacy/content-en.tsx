@@ -167,12 +167,17 @@ export function PrivacyEN() {
       <h2>6. Data Sharing</h2>
       <p>We do not sell your personal data. We may share your data with:</p>
       <ul>
+        {/* DRAFT, pending legal review: the database moves from Insforge to our
+            own Supabase installation on a Hostinger server
+            (docs/plans/2026-12-02-insforge-to-supabase-migration.md). The
+            wording must be checked by a lawyer before this page is published. */}
         <li>
           <strong>Service providers</strong> acting as data processors under
           binding agreements: Redsys and Banco Santander (card payments), Resend
           (email delivery), Google (our staff&apos;s calendar), Meta (WhatsApp
           Business Platform: notices to our staff and messages to clients),
-          Insforge and Vercel (hosting and database) and Sentry (technical error
+          Hostinger (the virtual private server that hosts our database, see
+          below), Vercel (website hosting) and Sentry (technical error
           monitoring).
         </li>
         <li>
@@ -187,6 +192,17 @@ export function PrivacyEN() {
           order.
         </li>
       </ul>
+      {/* DRAFT, pending legal review: see the note above. The location of the
+          server is NOT decided: the bracketed text is a placeholder and must be
+          replaced, with the lawyer's agreement, before this page is published. */}
+      <p>
+        <strong>Where your data is stored.</strong> The personal data we hold
+        about you (your account, your contact details, your bookings and your
+        signed informed consents) is stored in our own database, a Supabase
+        installation that we operate on a virtual private server contracted from
+        Hostinger. That server is located in [SERVER LOCATION: country and city
+        of the data centre, to be confirmed before this page is published].
+      </p>
       <p>
         Where data is transferred outside the EEA, we ensure adequate safeguards
         are in place (e.g., Standard Contractual Clauses).

@@ -181,14 +181,19 @@ export function PrivacyES() {
       <h2>6. Comunicación de datos</h2>
       <p>No vendemos sus datos personales. Podemos compartir sus datos con:</p>
       <ul>
+        {/* DRAFT, pending legal review: the database moves from Insforge to our
+            own Supabase installation on a Hostinger server
+            (docs/plans/2026-12-02-insforge-to-supabase-migration.md). The
+            wording must be checked by a lawyer before this page is published. */}
         <li>
           <strong>Proveedores de servicios</strong> que actúan como encargados
           del tratamiento en virtud de acuerdos vinculantes: Redsys y Banco
           Santander (pagos con tarjeta), Resend (envío de correos electrónicos),
           Google (calendario de nuestro personal), Meta (WhatsApp Business
-          Platform: avisos a nuestro personal y mensajes a clientes), Insforge y
-          Vercel (alojamiento y base de datos) y Sentry (supervisión de errores
-          técnicos).
+          Platform: avisos a nuestro personal y mensajes a clientes), Hostinger
+          (servidor privado virtual que aloja nuestra base de datos, véase más
+          abajo), Vercel (alojamiento del sitio web) y Sentry (supervisión de
+          errores técnicos).
         </li>
         <li>
           <strong>Asistentes de inteligencia artificial</strong> (OpenAI /
@@ -202,6 +207,18 @@ export function PrivacyES() {
           resolución judicial.
         </li>
       </ul>
+      {/* DRAFT, pending legal review: see the note above. The location of the
+          server is NOT decided: the bracketed text is a placeholder and must be
+          replaced, with the lawyer's agreement, before this page is published. */}
+      <p>
+        <strong>Dónde se guardan sus datos.</strong> Los datos personales que
+        conservamos sobre usted (su cuenta, sus datos de contacto, sus reservas
+        y sus consentimientos informados firmados) se guardan en nuestra propia
+        base de datos, una instalación de Supabase que gestionamos nosotros en
+        un servidor privado virtual contratado a Hostinger. Ese servidor está
+        ubicado en [UBICACIÓN DEL SERVIDOR: país y ciudad del centro de datos,
+        pendiente de confirmar antes de publicar esta página].
+      </p>
       <p>
         Cuando los datos se transfieran fuera del Espacio Económico Europeo,
         garantizamos la existencia de salvaguardias adecuadas (p. ej., cláusulas

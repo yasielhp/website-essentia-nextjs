@@ -89,14 +89,48 @@ export function CookiesEN() {
               <td>Session</td>
               <td>Strictly necessary</td>
             </tr>
+            {/* DRAFT, pending legal review: the two session cookies were renamed
+                with the move from Insforge to our own Supabase installation
+                (docs/plans/2026-12-02-insforge-to-supabase-migration.md). Their
+                purpose and type are the ones the page already had. The
+                DURATIONS are new and are the ones the code sets, not "until you
+                sign out" as the page said before: the access cookie expires
+                with the access token it carries (1 hour: the Auth server's
+                GOTRUE_JWT_EXP is set to 3600 on purpose, plan phase 1), and the
+                refresh cookie lasts REFRESH_COOKIE_MAX_AGE_SECONDS (7 days) from
+                the last renewal; both are deleted at sign-out. If either
+                changes, change this page; payment-policy.test.tsx reads the
+                7 days from app/lib/auth-session.ts. */}
             <tr>
               <td>
-                <code>insforge_access_token</code>,{" "}
-                <code>insforge_refresh_token</code>
+                <code>essentia_access_token</code>
               </td>
               <td>Essentia</td>
-              <td>Keeps you signed in to your account or the dashboard</td>
-              <td>Session / until you sign out</td>
+              <td>
+                Keeps you signed in to your account or the dashboard: it carries
+                your signed-in session and can be read by the pages of our
+                website
+              </td>
+              <td>
+                1 hour (until the access token it carries expires), or until you
+                sign out
+              </td>
+              <td>Strictly necessary</td>
+            </tr>
+            <tr>
+              <td>
+                <code>essentia_refresh_token</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Keeps you signed in to your account or the dashboard: it is used
+                only to renew your session, and it cannot be read by scripts
+                (HttpOnly)
+              </td>
+              <td>
+                7 days from the last renewal of your session, or until you sign
+                out
+              </td>
               <td>Strictly necessary</td>
             </tr>
             <tr>
@@ -224,10 +258,9 @@ export function CookiesEN() {
       </div>
 
       <p>
-        The five entries whose name starts with <code>essentia_</code> are not
-        cookies: they are kept in the local storage of your browser, are used
-        only by our own website, and are removed when you clear your browser
-        data.
+        The five entries whose name ends in <code>:v1</code> are not cookies:
+        they are kept in the local storage of your browser, are used only by our
+        own website, and are removed when you clear your browser data.
       </p>
 
       <h2>4. Managing Your Cookie Preferences</h2>
