@@ -185,6 +185,7 @@
       "invalid": "This coupon is not valid.",
       "notForTreatment": "It does not apply to this treatment.",
       "notForBooking": "It is not available for this booking.",
+      "needsNewsletter": "This coupon is for people who receive our news. Go back to “Details”, tick the news and offers box, and it will apply. If you unsubscribed in the past, contact us to turn it back on.",
       "couldNotCheck": "We could not check it right now. You can pay the normal price or try again.",
       "rateLimited": "Too many attempts. Please wait a few minutes.",
       "invalidRequest": "We could not apply the coupon. Please try again.",

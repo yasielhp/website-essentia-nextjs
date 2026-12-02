@@ -3143,7 +3143,7 @@
       "newClients": "Solo clientas nuevas",
       "newClientsHelp": "Nuevas son las que no tienen ninguna reserva confirmada ni completada con ese correo (la que se está pagando no cuenta).",
       "newsletter": "Suscritas a la newsletter",
-      "newsletterHelp": "Que hayan aceptado recibir las novedades y no se hayan dado de baja.",
+      "newsletterHelp": "Que hayan aceptado recibir las novedades y no se hayan dado de baja. A quien solo le falte eso, el paso de pago le dice que active las novedades en sus datos.",
       "conditionsLabel": "Condiciones",
       "conditionsPlaceholder": "Elige una o las dos condiciones",
       "segmentsFailed": "No se pudieron cargar los segmentos.",

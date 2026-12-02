@@ -957,6 +957,7 @@ describe("publicReasonOf", () => {
     client_limit: "not_for_booking",
     not_eligible: "not_for_booking",
     eligibility_unreadable: "not_for_booking",
+    needs_newsletter: "needs_newsletter",
     could_not_check: "could_not_check",
   };
 
@@ -966,19 +967,29 @@ describe("publicReasonOf", () => {
     }
   });
 
-  test("the public hears four words at most, and a missing, off, early, ended or used-up coupon sounds the same", () => {
+  test("the public hears five words at most, and a missing, off, early, ended or used-up coupon sounds the same", () => {
     const heard = new Set(
       (Object.keys(expected) as CouponRejection[]).map(publicReasonOf),
     );
-    expect(heard.size).toBeLessThanOrEqual(4);
+    expect(heard.size).toBeLessThanOrEqual(5);
     expect(heard).toEqual(
       new Set<PublicCouponReason>([
         "invalid",
         "not_for_treatment",
         "not_for_booking",
+        "needs_newsletter",
         "could_not_check",
       ]),
     );
+  });
+
+  test("the newsletter is the only personal condition with a word of its own", () => {
+    const named = (Object.keys(expected) as CouponRejection[]).filter(
+      (reason) => publicReasonOf(reason) === "needs_newsletter",
+    );
+    expect(named).toEqual(["needs_newsletter"]);
+    expect(publicReasonOf("not_eligible")).toBe("not_for_booking");
+    expect(publicReasonOf("client_limit")).toBe("not_for_booking");
   });
 
   test("a reason it does not know says the least", () => {

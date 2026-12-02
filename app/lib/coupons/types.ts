@@ -63,6 +63,13 @@ export type CouponRejection =
   | "below_minimum"
   /** The client does not meet the coupon's conditions. */
   | "not_eligible"
+  /**
+   * The ONE condition she does not meet is the newsletter: subscribed, she
+   * would qualify. Told apart from `not_eligible` because it is the one
+   * condition she can meet on the spot (the "news and offers" box of the
+   * booking form), and the one the public is told about.
+   */
+  | "needs_newsletter"
   /** The eligibility could not be read, or its segment is gone: nobody qualifies. */
   | "eligibility_unreadable"
   /** The check did not finish in time or the data could not be read. */
@@ -73,9 +80,18 @@ export type CouponRejection =
  * a stranger which condition she failed: "not valid" covers a code that does
  * not exist, one that is off, early, expired or used up, without telling them
  * apart.
+ *
+ * `needs_newsletter` is the one condition that IS named (owner's decision,
+ * 2026-12-02): a coupon given in exchange for subscribing must be able to say
+ * "subscribe and it is yours". It is said only when subscribing is all she
+ * lacks; with any other condition unmet she hears `not_for_booking` as before.
  */
 export type PublicCouponReason =
-  "invalid" | "not_for_treatment" | "not_for_booking" | "could_not_check";
+  | "invalid"
+  | "not_for_treatment"
+  | "not_for_booking"
+  | "needs_newsletter"
+  | "could_not_check";
 
 /**
  * The answer of the judge (`validate.ts`): the coupon that was accepted with

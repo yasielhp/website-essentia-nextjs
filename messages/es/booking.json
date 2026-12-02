@@ -185,6 +185,7 @@
       "invalid": "Este cupón no es válido.",
       "notForTreatment": "No se aplica a este tratamiento.",
       "notForBooking": "No está disponible para esta reserva.",
+      "needsNewsletter": "Este cupón es para quienes reciben nuestras novedades. Vuelve a «Tus datos», marca la casilla de novedades y ofertas, y se aplicará. Si te diste de baja en su día, escríbenos para volver a activarlas.",
       "couldNotCheck": "No hemos podido comprobarlo ahora. Puedes pagar el precio normal o volver a intentarlo.",
       "rateLimited": "Demasiados intentos. Espera unos minutos.",
       "invalidRequest": "No hemos podido aplicar el cupón. Inténtalo de nuevo.",

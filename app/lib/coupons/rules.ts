@@ -331,8 +331,10 @@ export function bestCharge(input: {
  * §5): a code that does not exist, is off, has not started, has ended or is
  * used up is the same "not valid", so nobody can tell a typo from a real
  * coupon that is out; a personal condition and the per-client limit are the
- * same "not available for this booking", without saying which. Total: a new
- * reason does not compile until it is placed here.
+ * same "not available for this booking", without saying which. The one
+ * exception is `needs_newsletter` (see `PublicCouponReason`): the newsletter is
+ * the only thing she lacks, and she is told, so she can subscribe and use it.
+ * Total: a new reason does not compile until it is placed here.
  */
 export function publicReasonOf(reason: CouponRejection): PublicCouponReason {
   switch (reason) {
@@ -349,6 +351,8 @@ export function publicReasonOf(reason: CouponRejection): PublicCouponReason {
     case "not_eligible":
     case "eligibility_unreadable":
       return "not_for_booking";
+    case "needs_newsletter":
+      return "needs_newsletter";
     case "could_not_check":
       return "could_not_check";
     default: {

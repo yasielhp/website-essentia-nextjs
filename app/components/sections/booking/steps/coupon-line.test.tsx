@@ -210,6 +210,11 @@ describe("a refusal brings the field back with the code that failed", () => {
     expect(said("invalid")).toBe("Este cupón no es válido.");
     expect(said("notForTreatment")).toBe("No se aplica a este tratamiento.");
     expect(said("notForBooking")).toBe("No está disponible para esta reserva.");
+    // The one condition she is told: where to go and what to do there.
+    expect(said("needsNewsletter")).toContain("«Tus datos»");
+    expect(said("needsNewsletter")).toContain(
+      "marca la casilla de novedades y ofertas",
+    );
     expect(said("couldNotCheck")).toBe(
       "No hemos podido comprobarlo ahora. Puedes pagar el precio normal o volver a intentarlo.",
     );

@@ -42,6 +42,7 @@ describe("every reason has its notice, and the table of keeps", () => {
     "invalid",
     "not_for_treatment",
     "not_for_booking",
+    "needs_newsletter",
     "could_not_check",
     "rate_limited",
     "invalid_request",
@@ -60,6 +61,7 @@ describe("every reason has its notice, and the table of keeps", () => {
     expect(noticeOf("invalid")).toBe("invalid");
     expect(noticeOf("not_for_treatment")).toBe("notForTreatment");
     expect(noticeOf("not_for_booking")).toBe("notForBooking");
+    expect(noticeOf("needs_newsletter")).toBe("needsNewsletter");
     expect(noticeOf("could_not_check")).toBe("couldNotCheck");
     expect(noticeOf("rate_limited")).toBe("rateLimited");
     expect(noticeOf("invalid_request")).toBe("invalidRequest");
@@ -77,6 +79,7 @@ describe("every reason has its notice, and the table of keeps", () => {
     for (const kept of [
       "notForTreatment",
       "notForBooking",
+      "needsNewsletter",
       "couldNotCheck",
       "rateLimited",
       "notOpen",
@@ -108,6 +111,7 @@ describe("the preview's answer", () => {
       ["invalid", "invalid", false],
       ["not_for_treatment", "notForTreatment", true],
       ["not_for_booking", "notForBooking", true],
+      ["needs_newsletter", "needsNewsletter", true],
       ["could_not_check", "couldNotCheck", true],
       ["rate_limited", "rateLimited", true],
       ["invalid_request", "invalidRequest", false],
@@ -256,13 +260,18 @@ describe("a refusal of the last step or of the checkout", () => {
       notice: "couldNotCheck",
       keepStored: true,
     });
+    expect(outcomeOfRefusal("needs_newsletter")).toMatchObject({
+      notice: "needsNewsletter",
+      keepStored: true,
+    });
   });
 
-  test("the reason in a response body is read as the network's data: only the four public reasons pass", () => {
+  test("the reason in a response body is read as the network's data: only the public reasons pass", () => {
     for (const reason of [
       "invalid",
       "not_for_treatment",
       "not_for_booking",
+      "needs_newsletter",
       "could_not_check",
     ] as const) {
       expect(publicReasonOf(reason)).toBe(reason);

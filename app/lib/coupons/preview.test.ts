@@ -230,6 +230,7 @@ const REJECTIONS: Record<CouponRejection, true> = {
   client_limit: true,
   not_for_treatment: true,
   below_minimum: true,
+  needs_newsletter: true,
   not_eligible: true,
   eligibility_unreadable: true,
   could_not_check: true,
@@ -776,11 +777,13 @@ describe("previewCoupon: a no says only what the public may hear", () => {
     const forNew = coupon({
       eligibility: { kind: "conditions", conditions: newClientConditions() },
     });
+    // New AND subscribed, asked by somebody who is neither: the newsletter is
+    // not all she lacks, so it is not named.
     const forSubscribers = coupon({
       eligibility: {
         kind: "conditions",
         conditions: newClientConditions({
-          newClients: false,
+          newClients: true,
           newsletterOnly: true,
         }),
       },
@@ -806,6 +809,28 @@ describe("previewCoupon: a no says only what the public may hear", () => {
     const [first, ...rest] = answers.map((a) => a.result);
     expect(first).toEqual({ ok: false, reason: "not_for_booking" });
     for (const other of rest) expect(other).toEqual(first!);
+  });
+
+  test("the newsletter is the one condition she is told, when it is all she lacks, and the answer is only that word", async () => {
+    const forSubscribers = coupon({
+      eligibility: {
+        kind: "conditions",
+        conditions: newClientConditions({
+          newClients: false,
+          newsletterOnly: true,
+        }),
+      },
+    });
+    const { result } = await run(body(), {
+      coupon: forSubscribers,
+      facts: buyer({ bookingsCount: 4, newsletter: false }),
+    });
+    expect(result).toEqual({ ok: false, reason: "needs_newsletter" });
+    const subscribed = await run(body(), {
+      coupon: forSubscribers,
+      facts: buyer({ bookingsCount: 4, newsletter: true }),
+    });
+    expect(subscribed.result.ok).toBe(true);
   });
 });
 

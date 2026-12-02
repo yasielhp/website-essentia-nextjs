@@ -413,7 +413,97 @@ describe("judgeCoupon: who may use it", () => {
       {},
       { facts: buyer({ newsletter: false }) },
     );
-    expect(refused(not.verdict)?.reason).toBe("not_eligible");
+    // The newsletter is all she lacks: that one is told apart, and told to her.
+    expect(refused(not.verdict)).toEqual({
+      reason: "needs_newsletter",
+      public: "needs_newsletter",
+    });
+  });
+
+  test("the newsletter is named only when it is ALL she lacks", async () => {
+    const both = coupon(conditions({ newClients: true, newsletterOnly: true }));
+    const unnamed = {
+      reason: "not_eligible",
+      public: "not_for_booking",
+    } as const;
+    // New and not subscribed: subscribing is enough, so she is told.
+    expect(
+      refused(
+        (await judge(both, {}, { facts: buyer({ newsletter: false }) }))
+          .verdict,
+      ),
+    ).toEqual({ reason: "needs_newsletter", public: "needs_newsletter" });
+    // Not new and not subscribed: subscribing would not be enough.
+    expect(
+      refused(
+        (
+          await judge(
+            both,
+            {},
+            { facts: buyer({ newsletter: false, bookingsCount: 2 }) },
+          )
+        ).verdict,
+      ),
+    ).toEqual(unnamed);
+    // Not new, subscribed: it is not the newsletter she lacks.
+    expect(
+      refused(
+        (
+          await judge(
+            both,
+            {},
+            { facts: buyer({ newsletter: true, bookingsCount: 2 }) },
+          )
+        ).verdict,
+      ),
+    ).toEqual(unnamed);
+    // A coupon that does not ask for the newsletter never names it.
+    expect(
+      refused(
+        (
+          await judge(
+            coupon(conditions({ newClients: true })),
+            {},
+            { facts: buyer({ newsletter: false, bookingsCount: 2 }) },
+          )
+        ).verdict,
+      ),
+    ).toEqual(unnamed);
+  });
+
+  test("a saved filter that asks for the newsletter names it the same way", async () => {
+    const row = coupon({
+      eligibility: { kind: "segment", segmentId: SEGMENT },
+    });
+    const tables = {
+      campaign_segments: [
+        {
+          id: SEGMENT,
+          conditions: {
+            language: "any",
+            newsletter: true,
+            services: [],
+            lastBooking: null,
+            neverBooked: false,
+          },
+        },
+      ],
+    };
+    const not = await judge(
+      row,
+      {},
+      { tables, facts: buyer({ newsletter: false }) },
+    );
+    expect(refused(not.verdict)).toEqual({
+      reason: "needs_newsletter",
+      public: "needs_newsletter",
+    });
+    const yes = await judge(
+      row,
+      {},
+      { tables, facts: buyer({ newsletter: true }) },
+    );
+    expect(yes.verdict.ok).toBe(true);
   });
 
   test("both at once: new AND subscribed", async () => {
@@ -1251,10 +1341,13 @@ describe("judgeCoupon: it never throws", () => {
 });
 
 describe("judgeCoupon: the public never learns the condition", () => {
+  // `needs_newsletter` is the one condition that IS named (owner's decision,
+  // 2026-12-02), and only when it is all she lacks.
   const PUBLIC: PublicCouponReason[] = [
     "invalid",
     "not_for_treatment",
     "not_for_booking",
+    "needs_newsletter",
     "could_not_check",
   ];
 
@@ -1266,7 +1359,39 @@ describe("judgeCoupon: the public never learns the condition", () => {
       {},
       { facts: buyer({ bookingsCount: 4 }) },
     );
-    const newsletterOnly = await judge(
+    // New AND subscribed, asked by somebody who is neither: the newsletter is
+    // not all she lacks, so it is not named either.
+    const newAndSubscribed = await judge(
+      coupon({
+        eligibility: {
+          kind: "conditions",
+          conditions: newClientConditions({
+            newClients: true,
+            newsletterOnly: true,
+          }),
+        },
+      }),
+      {},
+      { facts: buyer({ bookingsCount: 4, newsletter: false }) },
+    );
+    expect(newOnly.verdict).toMatchObject({
+      reason: "not_eligible",
+      publicReason: "not_for_booking",
+    });
+    expect(newAndSubscribed.verdict).toMatchObject({
+      reason: "not_eligible",
+      publicReason: "not_for_booking",
+    });
+    // The two public answers are identical, down to the last key.
+    const publicOf = (v: CouponVerdict) =>
+      v.ok ? null : { publicReason: v.publicReason };
+    expect(publicOf(newOnly.verdict)).toEqual(
+      publicOf(newAndSubscribed.verdict),
+    );
+  });
+
+  test("the newsletter alone is the one condition the public is told, and the answer says nothing else", async () => {
+    const { verdict } = await judge(
       coupon({
         eligibility: {
           kind: "conditions",
@@ -1277,20 +1402,12 @@ describe("judgeCoupon: the public never learns the condition", () => {
         },
       }),
       {},
-      { facts: buyer({ newsletter: false }) },
+      { facts: buyer({ newsletter: false, bookingsCount: 4 }) },
     );
-    expect(newOnly.verdict).toMatchObject({
-      reason: "not_eligible",
-      publicReason: "not_for_booking",
+    expect(toPublicVerdict(verdict)).toEqual({
+      ok: false,
+      reason: "needs_newsletter",
     });
-    expect(newsletterOnly.verdict).toMatchObject({
-      reason: "not_eligible",
-      publicReason: "not_for_booking",
-    });
-    // The two public answers are identical, down to the last key.
-    const publicOf = (v: CouponVerdict) =>
-      v.ok ? null : { publicReason: v.publicReason };
-    expect(publicOf(newOnly.verdict)).toEqual(publicOf(newsletterOnly.verdict));
   });
 
   test("a code that does not exist, one that is off, early, ended or used up are one answer", async () => {

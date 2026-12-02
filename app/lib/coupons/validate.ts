@@ -328,8 +328,16 @@ async function judgeEligibility(
   // `conditionsMatch` reads an audience; a coupon's conditions are its
   // conditions half, with no people picked.
   const audience: CampaignAudience = { ...conditions, manualIds: [] };
-  return conditionsMatch(loaded.facts, audience, buyer.now)
-    ? null
+  if (conditionsMatch(loaded.facts, audience, buyer.now)) return null;
+  // The newsletter is ALL she lacks: the same person, subscribed, would pass.
+  // That one is told apart (and told to her), because she can meet it on the
+  // spot with the "news and offers" box of the booking form. Any other
+  // condition unmet, with or without this one, stays `not_eligible`.
+  const subscribed = { ...loaded.facts, newsletter: true };
+  return audience.newsletter === true &&
+    !loaded.facts.newsletter &&
+    conditionsMatch(subscribed, audience, buyer.now)
+    ? "needs_newsletter"
     : "not_eligible";
 }
 
