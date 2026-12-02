@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { insforge } from "@/lib/insforge";
+import { selectInChunks } from "@/lib/chunk-ids";
 import { Button } from "@/components/ui/button";
 import { TIME_ZONE } from "@/utils/format";
 
@@ -160,10 +161,16 @@ export default function AccountEducationPage() {
     }
 
     const ids = sessionList.map((s) => s.id);
-    const { data: regData } = await insforge.database
-      .from("education_registrations")
-      .select("session_id")
-      .in("session_id", ids);
+    // Every upcoming session at once: their ids go a hundred at a time.
+    const { data: regData } = await selectInChunks<
+      { session_id: string },
+      { message: string }
+    >(ids, (chunk) =>
+      insforge.database
+        .from("education_registrations")
+        .select("session_id")
+        .in("session_id", chunk),
+    );
 
     const countMap: Record<string, number> = {};
     if (regData) {

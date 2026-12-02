@@ -49,6 +49,7 @@ import {
   WHATSAPP_NOT_READY,
 } from "@/lib/campaigns/audience-reach";
 import { readAllPages } from "@/lib/campaigns/paged-read";
+import { selectInChunks } from "@/lib/chunk-ids";
 import { incompleteError } from "@/lib/campaigns/languages";
 import { refusalOfSave, saveStrictness } from "@/lib/campaigns/save-mode";
 import { sendEmail } from "@/emails/send";
@@ -1568,12 +1569,6 @@ export async function fetchContactsByIds(
   }
   if (ids.length === 0) return [];
 
-  const { data, error } = await getAdminClient()
-    .database.from("contacts")
-    .select("id, first_name, last_name, email, preferred_language")
-    .in("id", ids.slice(0, 5000));
-  if (error) return [];
-
   type Row = {
     id: string;
     first_name: string | null;
@@ -1581,6 +1576,19 @@ export async function fetchContactsByIds(
     email: string | null;
     preferred_language: string | null;
   };
+  // Up to 5000 ids, which do not fit in the address of one request: a hundred
+  // at a time. A chunk that fails fails the lookup, as the one read did.
+  const db = getAdminClient().database;
+  const { data, error } = await selectInChunks<Row, { message: string }>(
+    ids.slice(0, 5000),
+    (chunk) =>
+      db
+        .from("contacts")
+        .select("id, first_name, last_name, email, preferred_language")
+        .in("id", chunk),
+  );
+  if (error) return [];
+
   return ((data ?? []) as Row[]).map((row) => ({
     id: row.id,
     name: [row.first_name, row.last_name].filter(Boolean).join(" "),

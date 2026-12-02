@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getAdminClient } from "@/lib/insforge-admin";
+import { selectInChunks } from "@/lib/chunk-ids";
 import type { AuthContext } from "@/lib/auth-guard";
 import {
   DESK_CONTACT_COLUMNS,
@@ -30,6 +31,28 @@ export function searchTerms(query: string): string[] {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 4);
+}
+
+/** The row the search reads: a contact and when it last changed, to order by. */
+type SearchRow = DeskContactRow & { updated_at: string | null };
+
+/**
+ * The newest `limit` of rows read in several chunks, newest first. The query
+ * orders and limits each chunk, and the best `limit` of all of them are among
+ * the best `limit` of each, so sorting the merged rows and cutting is the same
+ * answer one query would have given. Postgres puts a missing date FIRST when
+ * the order is descending, and so does this.
+ */
+export function newestFirst<T extends { updated_at: string | null }>(
+  rows: readonly T[],
+  limit: number,
+): T[] {
+  const at = (row: T): number => {
+    if (row.updated_at === null) return Number.POSITIVE_INFINITY;
+    const time = Date.parse(row.updated_at);
+    return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
+  };
+  return [...rows].sort((a, b) => at(b) - at(a)).slice(0, limit);
 }
 
 export type DeskSearchResult =
@@ -69,24 +92,36 @@ export async function searchDeskContactsCore(
       if (onlyIds.length === 0) return { ok: true, contacts: [] };
     }
 
-    let query = db
-      .from("contacts")
-      .select(DESK_CONTACT_COLUMNS)
-      .not("email", "is", null);
-    if (onlyIds) query = query.in("id", onlyIds);
-    // One `or` per word, so "Ana García" finds a first name AND a last name.
-    for (const term of terms) {
-      query = query.or(
-        `email.ilike.*${term}*,first_name.ilike.*${term}*,last_name.ilike.*${term}*,phone.ilike.*${term}*`,
-      );
-    }
-    const { data, error } = await query
-      .order("updated_at", { ascending: false })
-      .limit(DESK_SEARCH_LIMIT);
+    // The partner's list can be long (up to 2000 clients) and its ids travel in
+    // the address of the request, so they go a hundred at a time
+    // (`selectInChunks`); everybody else's query has no id list.
+    const search = (ids: readonly string[] | null) => {
+      let query = db
+        .from("contacts")
+        .select(`${DESK_CONTACT_COLUMNS}, updated_at`)
+        .not("email", "is", null);
+      if (ids) query = query.in("id", [...ids]);
+      // One `or` per word, so "Ana García" finds a first name AND a last name.
+      for (const term of terms) {
+        query = query.or(
+          `email.ilike.*${term}*,first_name.ilike.*${term}*,last_name.ilike.*${term}*,phone.ilike.*${term}*`,
+        );
+      }
+      return query
+        .order("updated_at", { ascending: false })
+        .limit(DESK_SEARCH_LIMIT);
+    };
+    const { data, error } = onlyIds
+      ? await selectInChunks<SearchRow, { message: string }>(onlyIds, search)
+      : await search(null);
     if (error) return { ok: false, error: "failed" };
+    // Each chunk brought its own newest eight: the merged list is cut again.
+    const found = onlyIds
+      ? newestFirst((data ?? []) as SearchRow[], DESK_SEARCH_LIMIT)
+      : ((data ?? []) as SearchRow[]);
     return {
       ok: true,
-      contacts: ((data ?? []) as DeskContactRow[])
+      contacts: found
         .map(toDeskOption)
         .filter((option): option is DeskContactOption => option !== null),
     };

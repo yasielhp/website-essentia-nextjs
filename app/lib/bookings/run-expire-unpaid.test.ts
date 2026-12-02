@@ -8,6 +8,7 @@ import {
   test,
 } from "bun:test";
 import { fakeBookingsDb, type FakeTables, type Row } from "./fake-bookings-db";
+import { argsOf, type Query } from "@/lib/campaigns/fake-db";
 
 /**
  * The expiry of unpaid web bookings, run for real with the database replaced:
@@ -24,6 +25,10 @@ const minutesAgo = (m: number) =>
 
 let tables: FakeTables;
 let eventsFail = false;
+/** How many reads of the history failed, counting from 1: a test asks for the n-th to fail. */
+let failNthHistoryRead: number | null = null;
+let historyReads = 0;
+let log: Query[] = [];
 
 const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
@@ -35,11 +40,17 @@ let expireUnpaidBookings: typeof import("./run-expire-unpaid").expireUnpaidBooki
 beforeAll(async () => {
   mock.module("@/lib/insforge-admin", () => ({
     ...real.admin,
-    getAdminClient: () => ({
-      database: fakeBookingsDb(tables, {
-        fail: (q) => eventsFail && q.table === "booking_events",
-      }).db,
-    }),
+    getAdminClient: () => {
+      const built = fakeBookingsDb(tables, {
+        fail: (q) => {
+          if (q.table !== "booking_events") return false;
+          historyReads += 1;
+          return eventsFail || historyReads === failNthHistoryRead;
+        },
+      });
+      log = built.log;
+      return { database: built.db };
+    },
   }));
   mock.module("@/lib/booking-events/record", () => ({
     ...real.record,
@@ -69,6 +80,9 @@ const web = (id: string, createdMinutesAgo: number): Row => ({
 
 beforeEach(() => {
   eventsFail = false;
+  failNthHistoryRead = null;
+  historyReads = 0;
+  log = [];
   tables = {
     bookings: [web("at-the-bank", 40), web("abandoned", 40)],
     service_tiers: [],
@@ -199,5 +213,55 @@ describe("expireUnpaidBookings", () => {
       },
     ];
     expect((await expireUnpaidBookings(NOW)).expired).toEqual(["c"]);
+  });
+
+  describe("many bookings waiting unpaid: their ids do not fit in one request", () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, n) =>
+        web(`b-${String(n).padStart(3, "0")}`, 90),
+      );
+    const asked = (query: Query) =>
+      (argsOf(query.chain, "in")?.[1] ?? []) as string[];
+    const historyQueries = () =>
+      log.filter((q) => q.table === "booking_events");
+
+    test("450 of them read their history in 5 requests of at most 100 ids, and each decision is its own", async () => {
+      tables.bookings = many(450);
+      // One in each chunk had its payment opened ten minutes ago: it keeps its hour.
+      const keeping = ["b-010", "b-150", "b-250", "b-399", "b-449"];
+      tables.booking_events = keeping.map((id) => ({
+        booking_id: id,
+        channel: "payment",
+        event: "checkout",
+        created_at: minutesAgo(10),
+      }));
+      const { expired } = await expireUnpaidBookings(NOW);
+      const reads = historyQueries();
+      expect(reads).toHaveLength(5);
+      expect(reads.map((q) => asked(q).length)).toEqual([
+        100, 100, 100, 100, 50,
+      ]);
+      expect(expired).toHaveLength(445);
+      for (const id of keeping) expect(expired).not.toContain(id);
+      expect(
+        tables.bookings.filter((b) => b.status === "pending").map((b) => b.id),
+      ).toEqual(keeping);
+    });
+
+    test("a few bookings are ONE read of the history, as before", async () => {
+      tables.bookings = many(3);
+      tables.booking_events = [];
+      await expireUnpaidBookings(NOW);
+      expect(historyQueries()).toHaveLength(1);
+      expect(asked(historyQueries()[0]!)).toEqual(["b-000", "b-001", "b-002"]);
+    });
+
+    test("a chunk of the history that cannot be read releases NOTHING, not even the bookings of the chunks that were read", async () => {
+      tables.bookings = many(450);
+      tables.booking_events = [];
+      failNthHistoryRead = 3;
+      expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+      expect(tables.bookings.every((b) => b.status === "pending")).toBe(true);
+    });
   });
 });

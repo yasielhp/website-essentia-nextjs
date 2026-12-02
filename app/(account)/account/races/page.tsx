@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { insforge } from "@/lib/insforge";
+import { selectInChunks } from "@/lib/chunk-ids";
 import { Button } from "@/components/ui/button";
 import { TIME_ZONE } from "@/utils/format";
 
@@ -157,10 +158,16 @@ export default function AccountRacesPage() {
     }
 
     const ids = raceList.map((r) => r.id);
-    const { data: regData } = await insforge.database
-      .from("race_registrations")
-      .select("race_id")
-      .in("race_id", ids);
+    // Every upcoming race at once: their ids go a hundred at a time.
+    const { data: regData } = await selectInChunks<
+      { race_id: string },
+      { message: string }
+    >(ids, (chunk) =>
+      insforge.database
+        .from("race_registrations")
+        .select("race_id")
+        .in("race_id", chunk),
+    );
 
     const countMap: Record<string, number> = {};
     if (regData) {

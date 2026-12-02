@@ -1,4 +1,5 @@
 import { getAdminClient } from "@/lib/insforge-admin";
+import { selectInChunks } from "@/lib/chunk-ids";
 import { removeBookingFromCalendars } from "@/lib/calendar-propagate";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import {
@@ -37,15 +38,25 @@ export async function expireUnpaidBookings(
   // booking: the window runs from the later of those and its own creation.
   // Unreadable, nothing is released this time (a client may be at the bank);
   // the next run decides.
-  const { data: opened, error: openedError } = await db
-    .from("booking_events")
-    .select("booking_id, channel, event, created_at")
-    .in(
-      "booking_id",
-      rows.map((r) => r.id),
-    )
-    .in("channel", ["payment", "system"])
-    .in("event", ["checkout", "created"]);
+  //
+  // How many bookings wait unpaid is bounded by nothing but the traffic (a
+  // burst of abandoned ones, or the backlog after the job was stopped), and
+  // their ids travel in the address of the request, so the history is read a
+  // hundred bookings at a time. One chunk that fails is a history that cannot
+  // be read: nothing is released.
+  const { data: opened, error: openedError } = await selectInChunks<
+    { booking_id: string; channel: string; event: string; created_at: string },
+    { message: string }
+  >(
+    rows.map((r) => r.id),
+    (ids) =>
+      db
+        .from("booking_events")
+        .select("booking_id, channel, event, created_at")
+        .in("booking_id", ids)
+        .in("channel", ["payment", "system"])
+        .in("event", ["checkout", "created"]),
+  );
   if (openedError) {
     console.error("[expire-unpaid] checkout history unreadable:", openedError);
     return { expired: [] };

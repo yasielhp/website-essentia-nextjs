@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { insforge } from "@/lib/insforge";
+import { readRegistrantNames } from "@/lib/registrants";
 import {
   AddContactModal,
   NotFoundState,
@@ -146,53 +147,11 @@ export default function RaceRegistrationsPage() {
     );
     const userIds = regList.flatMap((r) => (r.user_id ? [r.user_id] : []));
 
-    const contactMap: Record<
-      string,
-      { full_name: string | null; email: string | null; phone: string | null }
-    > = {};
-    const profileMap: Record<
-      string,
-      { full_name: string | null; email: string | null }
-    > = {};
-
-    if (contactIds.length > 0) {
-      const { data } = await insforge.database
-        .from("contacts")
-        .select("id, first_name, last_name, email, phone")
-        .in("id", contactIds);
-      if (data) {
-        for (const c of data as {
-          id: string;
-          first_name: string | null;
-          last_name: string | null;
-          email: string | null;
-          phone: string | null;
-        }[]) {
-          contactMap[c.id] = {
-            full_name:
-              [c.first_name, c.last_name].filter(Boolean).join(" ") || null,
-            email: c.email,
-            phone: c.phone,
-          };
-        }
-      }
-    }
-
-    if (userIds.length > 0) {
-      const { data } = await insforge.database
-        .from("profiles")
-        .select("id, full_name, email")
-        .in("id", userIds);
-      if (data) {
-        for (const p of data as {
-          id: string;
-          full_name: string | null;
-          email: string | null;
-        }[]) {
-          profileMap[p.id] = { full_name: p.full_name, email: p.email };
-        }
-      }
-    }
+    const { contactMap, profileMap } = await readRegistrantNames(
+      insforge.database,
+      contactIds,
+      userIds,
+    );
 
     dispatch({
       type: "SET_REGISTRATIONS",
