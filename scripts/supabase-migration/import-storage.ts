@@ -37,8 +37,13 @@
  * this script's verification is meaningful: without its policies the answers
  * are Storage's defaults.
  *
- * AFTER IT: storage-policies.sql (the four policies of bucket events) and
- * rewrite-urls.sql (the two blog_posts columns that hold a file address).
+ * AFTER IT: rewrite-urls.sql (the two blog_posts columns that hold a file address).
+ * BEFORE IT: storage-policies.sql (the four policies of bucket events).
+ *
+ * A key the Storage API refuses (InvalidKey: an accented letter, an emoji, # % " <
+ * > | [ ] { } ~ ^ ` or a backslash) is a PROBLEM of the dry run, not a failure half
+ * way through the upload: the allowed set is ASCII letters, digits and
+ * _ ! - . * ' ( ) space & $ @ = ; : + , ? (checked against a real Storage, 24 keys).
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -127,7 +132,7 @@ async function main() {
   for (const x of failures) console.error(`FAILED: ${x}`);
   if (failures.length > 0) process.exit(1);
   console.log(
-    "storage matches the manifest. Next: storage-policies.sql, rewrite-urls.sql, parity.ts",
+    "storage matches the manifest. Next: rewrite-urls.sql, parity.ts (storage-policies.sql goes BEFORE this script)",
   );
 }
 

@@ -5,6 +5,7 @@ import {
   parseManifest,
   planStorage,
   safeKey,
+  STORAGE_KEY,
   uploadAll,
   verifyAll,
   verifyPrivacy,
@@ -221,6 +222,38 @@ describe("parseManifest / planStorage", () => {
     expect(text).toContain("unsafe key");
     expect(text).toContain("missing local file blog/gone.webp");
     expect(text).toContain("unknown bucket nope");
+  });
+
+  test("a key the Storage API would refuse (InvalidKey: an accent) is a problem of the dry run, not a failure half way through the upload", () => {
+    const m = {
+      buckets: [{ name: "events", public: true }],
+      objects: [
+        {
+          bucket: "events",
+          key: "races/ok name (1) +x.webp",
+          size: 1,
+          mimeType: "x",
+        },
+        { bucket: "events", key: "races/weird é.webp", size: 1, mimeType: "x" },
+        {
+          bucket: "events",
+          key: "races/emoji-😀.webp",
+          size: 1,
+          mimeType: "x",
+        },
+        { bucket: "events", key: 'races/quote".webp', size: 1, mimeType: "x" },
+      ],
+    };
+    const f: FileReader = { size: () => 1, read: async () => new Uint8Array() };
+    const problems = planStorage(m, "/d", f).problems;
+    expect(problems).toHaveLength(3);
+    expect(problems.join("\n")).toContain("InvalidKey");
+    expect(problems.join("\n")).not.toContain("ok name");
+    // the allowed set, as storage-api's isValidKey has it
+    for (const k of ["a/b-c_d.e", "x y", "(1)", "a&b$c@d=e;f:g+h,i?j!k*'l"])
+      expect(STORAGE_KEY.test(k)).toBe(true);
+    for (const k of ["é", "ñ", "日本", "a\\b", "a#b", "a%b", 'a"b', ""])
+      expect(STORAGE_KEY.test(k)).toBe(false);
   });
 
   test("safeKey", () => {

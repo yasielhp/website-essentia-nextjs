@@ -211,6 +211,36 @@ describe("importViaApi against a fake GoTrue", () => {
     return { fetchImpl, calls, db };
   }
 
+  test("the profile and the metadata columns are merged, not picked: an empty metadata must not hide the profile's name (the app of main reads profile.name)", () => {
+    const { users } = normaliseUsers({
+      rows: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          email: "a@example.test",
+          password: "$2a$10$" + "a".repeat(53),
+          profile: { name: "Ana", avatar_url: "x" },
+          metadata: {},
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a2",
+          email: "b@example.test",
+          profile: '{"name":"Bea","locale":"es"}',
+          metadata: { locale: "en", plan: "x" },
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a3",
+          email: "c@example.test",
+          profile: "not json",
+          metadata: ["not", "an", "object"],
+        },
+      ],
+    });
+    expect(users[0].metadata).toEqual({ name: "Ana", avatar_url: "x" });
+    // on a clash the later column (metadata) wins, the rest is kept
+    expect(users[1].metadata).toEqual({ name: "Bea", locale: "en", plan: "x" });
+    expect(users[2].metadata).toEqual({});
+  });
+
   test("sends id, hash, email_confirm and metadata with the service key, and creates the two", async () => {
     const fake = fakeGoTrue();
     const result = await importViaApi(

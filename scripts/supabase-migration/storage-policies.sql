@@ -8,7 +8,11 @@
 --   authenticated_update_events  UPDATE  to authenticated  bucket = 'events' (using and check)
 --   authenticated_delete_events  DELETE  to authenticated  bucket = 'events'
 --
--- Run it after import-storage.ts created the buckets:
+-- Run it BEFORE import-storage.ts, which then proves the private bucket is closed
+-- WITH these policies in place (with none, storage.objects answers its defaults
+-- and the proof says little). It does not need the buckets: a policy names
+-- bucket_id as plain text. Either postgres or supabase_admin can run it (both did,
+-- on the real image of 2026-12-02):
 --   psql "$TARGET_DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f scripts/supabase-migration/storage-policies.sql
 -- or, with Bun, as one simple query (one transaction):
 --   bun -e 'import {SQL} from "bun"; const s=new SQL({url:process.env.TARGET_DATABASE_URL!,max:1}); await s.unsafe(await Bun.file("scripts/supabase-migration/storage-policies.sql").text()); await s.close()'
@@ -26,10 +30,10 @@
 -- policies say, so only this assertion (and parity.ts, which repeats it on the
 -- target) can fail when the policies are wrong.
 --
--- NOT VERIFIED (there is no Supabase to ask): that the role you connect as may
--- create policies on storage.objects (the table belongs to supabase_storage_admin;
--- connect as supabase_admin if `postgres` is refused), and that Storage honours
--- them as the old ones were honoured. NOTE for the owner: as on Insforge, ANY
+-- CHECKED on a real Supabase (Storage v1.35.3, 2026-12-02): the role may be
+-- postgres or supabase_admin although the table belongs to supabase_storage_admin,
+-- and Storage honours the policies (events readable by anyone, consents refused
+-- to the public key on every route, nothing uploadable by anon). NOTE for the owner: as on Insforge, ANY
 -- signed-in account (a client's too, not only staff) can insert, overwrite and
 -- delete objects of bucket `events`. The files are public-read images of runs
 -- and courses. Copied as is; narrowing it to staff is a separate decision.

@@ -7,6 +7,7 @@ import {
   describeIdentity,
   sqlState,
   statementKind,
+  TARGET_OWNER_ROLE,
   type Preflight,
   type RestoreOptions,
 } from "./restore-lib";
@@ -22,6 +23,7 @@ const clean: Preflight = {
   identity: {
     database: "rehearsal",
     serverVersion: "17.6",
+    currentUser: "postgres",
     bookings: 0,
     contacts: 0,
     looksLikeInsforge: false,
@@ -148,9 +150,23 @@ describe("blockers", () => {
     ).toContain("does not look like the Supabase target");
   });
 
+  test("a connection that is not postgres blocks: the restored objects would belong to it (a real run as supabase_admin did exactly that)", () => {
+    for (const who of ["supabase_admin", "supabase_storage_admin", "someone"]) {
+      const stop = blockers(
+        { ...clean, identity: { ...clean.identity, currentUser: who } },
+        opts,
+      ).join(" ");
+      expect(stop).toContain(`connected as ${who}`);
+      expect(stop).toContain("Connect as postgres");
+      expect(stop).toContain("prepare-target.sql needs supabase_admin");
+    }
+    expect(blockers(clean, opts)).toEqual([]);
+    expect(TARGET_OWNER_ROLE).toBe("postgres");
+  });
+
   test("describeIdentity says what the server reported, with the counts", () => {
     expect(describeIdentity(clean.identity)).toBe(
-      'target identity: database "rehearsal", PostgreSQL 17.6, bookings 0 rows, contacts 0 rows',
+      'target identity: database "rehearsal", PostgreSQL 17.6, connected as postgres, bookings 0 rows, contacts 0 rows',
     );
     expect(
       describeIdentity({ ...clean.identity, bookings: null, contacts: null }),

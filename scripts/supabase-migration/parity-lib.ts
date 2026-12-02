@@ -138,6 +138,15 @@ export interface StorageObjectsInfo {
   policies: StoragePolicyInfo[];
 }
 
+/** anon or authenticated as the target has it: what the role IS, not what it may do on a table. */
+export interface BrowserRoleInfo {
+  name: string;
+  /** Attributes that would let the public key past every grant and policy. */
+  dangerous: string[];
+  /** Roles it is a member of (it inherits all of their privileges). */
+  memberOf: string[];
+}
+
 export interface Catalog {
   tables: TableInfo[];
   columns: ColumnInfo[];
@@ -156,6 +165,8 @@ export interface Catalog {
   defaultAcls: DefaultAclRow[];
   /** storage.objects (RLS and policies), or null when the table does not exist (the source). */
   storageObjects: StorageObjectsInfo | null;
+  /** anon and authenticated themselves (attributes and memberships); asserted on the target alone. */
+  browserRoles: BrowserRoleInfo[];
   rowCounts: Record<string, string>;
   /** md5 of every row's text per table; only when asked for (--content). */
   contentHashes: Record<string, string> | null;
@@ -252,6 +263,14 @@ const QUERIES = {
     SELECT nspname::text AS name FROM pg_namespace
     WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY 1`,
   defaultAcls: OPEN_DEFAULT_ACL_SQL,
+  browserRoles: `
+    SELECT r.rolname::text AS name,
+           concat_ws(', ', CASE WHEN r.rolsuper THEN 'SUPERUSER' END, CASE WHEN r.rolbypassrls THEN 'BYPASSRLS' END,
+                     CASE WHEN r.rolcreaterole THEN 'CREATEROLE' END, CASE WHEN r.rolcreatedb THEN 'CREATEDB' END,
+                     CASE WHEN r.rolreplication THEN 'REPLICATION' END, CASE WHEN r.rolcanlogin THEN 'LOGIN' END) AS dangerous,
+           COALESCE((SELECT string_agg(g.rolname::text, ', ' ORDER BY g.rolname)
+                     FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid WHERE m.member = r.oid), '') AS member_of
+    FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated') ORDER BY 1`,
   storageObjects: `
     SELECT c.relrowsecurity AS rls
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -263,6 +282,43 @@ const QUERIES = {
 } as const;
 
 const quoteIdent = (s: string) => `"${s.replace(/"/g, '""')}"`;
+
+/**
+ * Columns that rewrite-urls.sql changes ON PURPOSE after the restore (the file
+ * address of Insforge becomes Supabase's), so the row hash cannot compare their
+ * values: it compares only what kind of value they hold (text, null, absent).
+ * `--old-host` is what proves no old address is left on the target.
+ */
+export const REWRITTEN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  blog_posts: ["cover_image_url", "seo_og_image_url"],
+};
+
+/**
+ * The statement that hashes every row of a table. The rows are ordered by their
+ * text under the "C" collation: with the database's own collation two servers
+ * with the same data but another glibc order the rows differently and the
+ * hashes differ (seen 2026-12-02 on auth_events: a postgres:15 image and the
+ * Supabase 17 image, both en_US.UTF-8, ordered `1,x` and `10,x` the other way
+ * round). The row is `t::text`, or, for a table with rewritten columns, its
+ * jsonb without them plus the kind of value each held.
+ */
+export function contentHashSql(
+  table: string,
+  rewritten: Readonly<Record<string, readonly string[]>> = REWRITTEN_COLUMNS,
+): string {
+  const cols = rewritten[table] ?? [];
+  const lit = (c: string) => `'${c.replace(/'/g, "''")}'`;
+  const row =
+    cols.length === 0
+      ? "t::text"
+      : `(to_jsonb(t)${cols.map((c) => ` - ${lit(c)}`).join("")} || jsonb_build_object(${cols
+          .map(
+            (c) =>
+              `${lit(`${c}__kind`)}, COALESCE(jsonb_typeof(to_jsonb(t) -> ${lit(c)}), 'absent')`,
+          )
+          .join(", ")}))::text`;
+  return `SELECT md5(COALESCE(string_agg(${row}, E'\\n' ORDER BY ${row} COLLATE "C"), '')) AS h FROM public.${quoteIdent(table)} t`;
+}
 
 export interface CollectOptions {
   /** Also hash every row of every table (slower; on the source it reads the whole database). */
@@ -323,13 +379,7 @@ export async function collectCatalog(
       (await run(`SELECT count(*)::text AS n FROM ${ident}`))[0].n,
     );
     if (contentHashes) {
-      contentHashes[t.name] = String(
-        (
-          await run(
-            `SELECT md5(COALESCE(string_agg(t::text, E'\\n' ORDER BY t::text), '')) AS h FROM ${ident} t`,
-          )
-        )[0].h,
-      );
+      contentHashes[t.name] = String((await run(contentHashSql(t.name)))[0].h);
     }
   }
 
@@ -421,6 +471,15 @@ export async function collectCatalog(
       privilege: String(r.privilege),
     })),
     storageObjects: await collectStorageObjects(rows),
+    browserRoles: (await rows("browserRoles")).map((r) => ({
+      name: String(r.name),
+      dangerous: String(r.dangerous ?? "")
+        .split(", ")
+        .filter(Boolean),
+      memberOf: String(r.member_of ?? "")
+        .split(", ")
+        .filter(Boolean),
+    })),
     rowCounts,
     contentHashes,
   };
@@ -1046,6 +1105,28 @@ export function diffCatalogs(
   }
 
   assertStorageObjects(ctx, source.storageObjects, target.storageObjects);
+
+  /* target alone: the browser roles must be plain (found by a rehearsal: `ALTER ROLE anon BYPASSRLS` left parity green) */
+  for (const role of target.browserRoles) {
+    if (role.dangerous.length > 0) {
+      ctx.differences.push({
+        category: "target browser roles",
+        key: `role ${role.name}`,
+        severity: "critical",
+        message: `${role.name} has ${role.dangerous.join(", ")}: the public key would get past the grants and the policies`,
+        target: role.dangerous.join(", "),
+      });
+    }
+    if (role.memberOf.length > 0) {
+      ctx.differences.push({
+        category: "target browser roles",
+        key: `role ${role.name} | membership`,
+        severity: "critical",
+        message: `${role.name} is a member of ${role.memberOf.join(", ")} and inherits everything they may do`,
+        target: role.memberOf.join(", "),
+      });
+    }
+  }
 
   return {
     ok: ctx.differences.length === 0,

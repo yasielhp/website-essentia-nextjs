@@ -40,8 +40,10 @@
 -- It refuses to run unless the connection is the Supabase target (see GUARD below).
 --
 -- IDEMPOTENT: a second run changes no row (a rewritten value no longer starts
--- with the old base). It writes ONLY the two columns of blog_posts, and ONLY in
--- rows where one of them still starts with the old base in the assumed shape.
+-- with the old base). It writes ONLY the two columns of blog_posts (not even
+-- updated_at: the table's trigger is off during the UPDATE), and ONLY in rows
+-- where one of them still starts with the old base in the assumed shape. The
+-- user running it must own blog_posts (`postgres` after restore.ts).
 
 -- GUARD: this file only ever runs on the Supabase TARGET. Insforge's database has
 -- the role project_admin and no supabase_admin; a Supabase has the opposite. On
@@ -95,11 +97,35 @@ BEGIN
 END
 $fn$;
 
+-- blog_posts has a BEFORE UPDATE trigger that sets updated_at := now() (seen on a
+-- real run, 2026-12-02): left on, this file would also change updated_at of every
+-- rewritten post, which the sitemap publishes as its last modification, and the
+-- "writes ONLY the two columns" promise above would be false. The user triggers
+-- of this one table are off for the UPDATE and back on right after, inside the
+-- same transaction (a failure anywhere rolls the DISABLE back too). A trigger
+-- that was already disabled would be switched ON by the ENABLE, so the file
+-- refuses to start in that case.
+DO $triggers$
+DECLARE off text;
+BEGIN
+  SELECT string_agg(t.tgname::text, ', ') INTO off
+  FROM pg_trigger t
+  WHERE t.tgrelid = 'public.blog_posts'::regclass AND NOT t.tgisinternal AND t.tgenabled <> 'O';
+  IF off IS NOT NULL THEN
+    RAISE EXCEPTION 'rewrite-urls: blog_posts has a trigger that is not enabled (%): this file switches the user triggers off and on again and would enable it', off;
+  END IF;
+END
+$triggers$;
+
+ALTER TABLE public.blog_posts DISABLE TRIGGER USER;
+
 UPDATE public.blog_posts
 SET cover_image_url = pg_temp.rewrite_storage_url(cover_image_url),
     seo_og_image_url = pg_temp.rewrite_storage_url(seo_og_image_url)
 WHERE pg_temp.rewrite_storage_url(cover_image_url) IS DISTINCT FROM cover_image_url
    OR pg_temp.rewrite_storage_url(seo_og_image_url) IS DISTINCT FROM seo_og_image_url;
+
+ALTER TABLE public.blog_posts ENABLE TRIGGER USER;
 
 -- Left over: ANY column of public, in any table, that still holds the old host
 -- (matched on the host without its scheme and without regard to case, so an

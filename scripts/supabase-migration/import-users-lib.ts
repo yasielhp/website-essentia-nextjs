@@ -90,23 +90,28 @@ export function normaliseUsers(raw: unknown): {
       "password_hash",
       "password_digest",
     ]);
-    const meta = FIRST(o, [
-      "metadata",
+    // Insforge keeps the display fields (name, avatar) in `profile` and anything else in
+    // `metadata`; the app of `main` reads `profile.name`, the app of this branch reads
+    // `user_metadata.name`. Taking only the first column that exists would drop the
+    // other one (an empty `metadata` hides a full `profile`), so every column that
+    // holds an object is merged, later ones winning on a clash.
+    const metadata: Record<string, unknown> = {};
+    for (const key of [
       "profile",
+      "metadata",
       "raw_user_meta_data",
       "user_metadata",
-    ]);
-    let metadata: Record<string, unknown> = {};
-    if (meta && typeof meta === "object" && !Array.isArray(meta)) {
-      metadata = meta as Record<string, unknown>;
-    } else if (typeof meta === "string") {
-      try {
-        const parsed = JSON.parse(meta);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          metadata = parsed as Record<string, unknown>;
+    ]) {
+      let meta: unknown = o[key];
+      if (typeof meta === "string") {
+        try {
+          meta = JSON.parse(meta);
+        } catch {
+          meta = null; // not JSON: dropped
         }
-      } catch {
-        // not JSON: dropped
+      }
+      if (meta && typeof meta === "object" && !Array.isArray(meta)) {
+        Object.assign(metadata, meta as Record<string, unknown>);
       }
     }
     const verified =

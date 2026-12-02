@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { newPglite, pgliteDb } from "./test-helpers";
 import {
   EXPECTED_STORAGE_POLICIES,
+  REWRITTEN_COLUMNS,
+  contentHashSql,
   diffCatalogs,
   formatReport,
   type Catalog,
@@ -59,6 +62,10 @@ const empty = (): Catalog => ({
   schemas: ["public"],
   defaultAcls: [],
   storageObjects: goodStorage(),
+  browserRoles: [
+    { name: "anon", dangerous: [], memberOf: [] },
+    { name: "authenticated", dangerous: [], memberOf: [] },
+  ],
   rowCounts: {},
   contentHashes: null,
 });
@@ -380,6 +387,25 @@ describe("diffCatalogs: allow-list is explicit and directional", () => {
     expect(diffCatalogs(s, empty()).ok).toBe(true);
   });
 
+  test("anon or authenticated with BYPASSRLS, any role attribute or a membership is critical, on the target alone (a rehearsal found it undetected)", () => {
+    const t = empty();
+    t.browserRoles = [
+      { name: "anon", dangerous: ["BYPASSRLS"], memberOf: [] },
+      { name: "authenticated", dangerous: [], memberOf: ["service_role"] },
+    ];
+    const r = diffCatalogs(empty(), t);
+    expect(r.differences.map((d) => [d.category, d.key, d.severity])).toEqual([
+      ["target browser roles", "role anon", "critical"],
+      ["target browser roles", "role authenticated | membership", "critical"],
+    ]);
+    expect(r.differences[0].message).toContain("BYPASSRLS");
+    expect(r.differences[1].message).toContain("service_role");
+    // the source's roles are never compared: Insforge's own may be anything
+    const s = empty();
+    s.browserRoles = [{ name: "anon", dangerous: ["LOGIN"], memberOf: ["x"] }];
+    expect(diffCatalogs(s, empty()).ok).toBe(true);
+  });
+
   test("a default privilege for PUBLIC is as open as one for anon", () => {
     const t = empty();
     t.defaultAcls = [
@@ -450,5 +476,80 @@ describe("diffCatalogs: allow-list is explicit and directional", () => {
     expect(formatReport(diffCatalogs(empty(), empty()), true)).toContain(
       "ALLOWED",
     );
+  });
+});
+
+describe("contentHashSql: the row hash that --content compares", () => {
+  const hashOf = async (pg: ReturnType<typeof newPglite>, table: string) =>
+    String((await pgliteDb(pg).query(contentHashSql(table)))[0].h);
+
+  test("orders the rows under the C collation, never the database's (two servers with one data set disagreed: auth_events, 2026-12-02)", () => {
+    expect(contentHashSql("auth_events")).toContain('COLLATE "C"');
+    expect(contentHashSql("blog_posts")).toContain('COLLATE "C"');
+  });
+
+  test("the same rows in another physical order hash the same, other rows do not", async () => {
+    const pg = newPglite();
+    await pg.exec(`
+      CREATE TABLE public.a (id int, note text);
+      INSERT INTO public.a VALUES (10, 'x'), (1, 'y'), (2, 'z');
+      CREATE TABLE public.b (id int, note text);
+      INSERT INTO public.b VALUES (2, 'z'), (10, 'x'), (1, 'y');
+      CREATE TABLE public.c (id int, note text);
+      INSERT INTO public.c VALUES (2, 'z'), (10, 'x'), (1, 'Y');
+    `);
+    // the statement is the same text for every table: compare through one name
+    const a = String((await pgliteDb(pg).query(contentHashSql("a")))[0].h);
+    const b = String((await pgliteDb(pg).query(contentHashSql("b")))[0].h);
+    const c = String((await pgliteDb(pg).query(contentHashSql("c")))[0].h);
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    await pg.close();
+  });
+
+  test("the two columns rewrite-urls.sql changes are compared by kind (text, null), nothing else is relaxed", async () => {
+    expect(REWRITTEN_COLUMNS.blog_posts).toEqual([
+      "cover_image_url",
+      "seo_og_image_url",
+    ]);
+    const pg = newPglite();
+    const make = (rows: string) => `
+      DROP TABLE IF EXISTS public.blog_posts;
+      CREATE TABLE public.blog_posts (id int, title text, cover_image_url text, seo_og_image_url text, updated_at timestamptz);
+      INSERT INTO public.blog_posts VALUES ${rows};`;
+    await pg.exec(
+      make(
+        "(1, 'a', 'https://old.insforge.app/api/storage/buckets/blog/objects/x.webp', NULL, '2026-01-01 00:00:00+00'), (2, 'b', NULL, NULL, '2026-01-02 00:00:00+00')",
+      ),
+    );
+    const source = await hashOf(pg, "blog_posts");
+    // after the rewrite: another address in the same place: same hash
+    await pg.exec(
+      make(
+        "(1, 'a', 'https://new.example.test/storage/v1/object/public/blog/x.webp', NULL, '2026-01-01 00:00:00+00'), (2, 'b', NULL, NULL, '2026-01-02 00:00:00+00')",
+      ),
+    );
+    expect(await hashOf(pg, "blog_posts")).toBe(source);
+    // a column that became NULL, or one that appeared, is a difference
+    await pg.exec(
+      make(
+        "(1, 'a', NULL, NULL, '2026-01-01 00:00:00+00'), (2, 'b', NULL, NULL, '2026-01-02 00:00:00+00')",
+      ),
+    );
+    expect(await hashOf(pg, "blog_posts")).not.toBe(source);
+    await pg.exec(
+      make(
+        "(1, 'a', 'https://new.example.test/x.webp', 'https://new.example.test/y.webp', '2026-01-01 00:00:00+00'), (2, 'b', NULL, NULL, '2026-01-02 00:00:00+00')",
+      ),
+    );
+    expect(await hashOf(pg, "blog_posts")).not.toBe(source);
+    // updated_at, the title or any other column is NOT relaxed (rewrite-urls.sql must not touch them)
+    await pg.exec(
+      make(
+        "(1, 'a', 'https://new.example.test/x.webp', NULL, '2026-12-02 00:00:00+00'), (2, 'b', NULL, NULL, '2026-01-02 00:00:00+00')",
+      ),
+    );
+    expect(await hashOf(pg, "blog_posts")).not.toBe(source);
+    await pg.close();
   });
 });

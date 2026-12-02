@@ -25,6 +25,12 @@
  *   - CREATE SCHEMA public, ALTER/COMMENT ON SCHEMA public, GRANT/REVOKE on
  *     schema public: the target's schema and its ACL stay as Supabase made them.
  *   - SET transaction_timeout: pg_dump 17 writes it, a PG15 target rejects it.
+ *   - ALTER TABLE ... ALTER COLUMN ... SET (pg_attver = N): a PostgreSQL 15.20
+ *     source writes that per-column option into pg_attribute.attoptions of EVERY
+ *     column it creates, pg_dump 17 prints it, and a 17.6 target refuses the
+ *     whole restore with `unrecognized parameter "pg_attver"` (seen on a real
+ *     dump, 2026-12-02). The option is dropped; any other option of the same
+ *     statement (n_distinct) is kept.
  *   - GRANT / REVOKE whose only grantee (or grantor) is project_admin, and
  *     SET ROLE / SESSION AUTHORIZATION project_admin.
  *   - the three functions that write Insforge's own auth tables
@@ -33,9 +39,65 @@
  * A statement that names project_admin in any other way (a policy, a function
  * body) is KEPT and reported as a warning: the role does not exist on the
  * target, so Postgres will refuse it loudly, which is what we want.
+ *
+ * One more warning, for a hazard the dump cannot show: Insforge keeps pgcrypto
+ * (and btree_gist) in schema `public`, Supabase keeps them in `extensions`. A
+ * kept function, default or index that calls a pgcrypto or uuid-ossp function
+ * (`digest`, `crypt`, `gen_salt`, `hmac`, `gen_random_bytes`, `uuid_generate_v4`...)
+ * unqualified, or as `public.digest`, finds it on the source and not on the
+ * target: a default or an index expression stops the restore (`function
+ * public.digest(...) does not exist`), a function BODY fails only when it runs
+ * (seen on a real Supabase: `function digest(text, unknown) does not exist`
+ * under `search_path = public`). The warning names it before anything runs.
  */
 
 export const SOURCE_ADMIN_ROLE = "project_admin";
+
+/** The functions of pgcrypto and uuid-ossp (gen_random_uuid is core since PostgreSQL 13 and is not one of them). */
+export const EXTENSION_FUNCTIONS = [
+  "armor",
+  "dearmor",
+  "crypt",
+  "gen_salt",
+  "digest",
+  "hmac",
+  "encrypt",
+  "decrypt",
+  "encrypt_iv",
+  "decrypt_iv",
+  "gen_random_bytes",
+  "pgp_armor_headers",
+  "pgp_key_id",
+  "pgp_pub_decrypt",
+  "pgp_pub_decrypt_bytea",
+  "pgp_pub_encrypt",
+  "pgp_pub_encrypt_bytea",
+  "pgp_sym_decrypt",
+  "pgp_sym_decrypt_bytea",
+  "pgp_sym_encrypt",
+  "pgp_sym_encrypt_bytea",
+  "uuid_generate_v1",
+  "uuid_generate_v1mc",
+  "uuid_generate_v3",
+  "uuid_generate_v4",
+  "uuid_generate_v5",
+  "uuid_nil",
+  "uuid_ns_dns",
+  "uuid_ns_url",
+  "uuid_ns_oid",
+  "uuid_ns_x500",
+] as const;
+
+/** A call to one of them that is unqualified or says `public.`: the two spellings that stop working on the target. */
+const EXTENSION_CALL = new RegExp(
+  `(?<![A-Za-z0-9_$."])(?:public\\.)?(${EXTENSION_FUNCTIONS.join("|")})\\s*\\(`,
+  "i",
+);
+
+/** The extension function a statement calls the way the source allows and the target does not, or null. */
+export function extensionCallOf(text: string): string | null {
+  return EXTENSION_CALL.exec(text)?.[1].toLowerCase() ?? null;
+}
 
 /** Functions that write Insforge's own auth tables; the web uses the Auth admin API instead. */
 export const DROPPED_FUNCTIONS = [
@@ -273,6 +335,39 @@ export function aclRolesOf(text: string): {
   return { grantees, grantedBy };
 }
 
+/** Per-column options a SOURCE server writes for its own use; no other server accepts them. */
+export const SERVER_PRIVATE_COLUMN_OPTIONS = ["pg_attver"] as const;
+
+const COLUMN_OPTIONS_STATEMENT =
+  /^(ALTER\s+(?:TABLE|FOREIGN\s+TABLE)\s+(?:ONLY\s+)?(?:"(?:[^"]|"")+"|[^\s"(;]+)(?:\.(?:"(?:[^"]|"")+"|[^\s"(;]+))?\s+ALTER\s+COLUMN\s+(?:"(?:[^"]|"")+"|[^\s"(;]+)\s+SET\s*)\(([^()]*)\)\s*;\s*$/i;
+
+/**
+ * `ALTER TABLE ... ALTER COLUMN c SET (a=1, pg_attver=5);` without the options
+ * only the source understands. Returns null when the statement is not of that
+ * shape or names none of them (it is then judged like any other); `statement`
+ * is null when nothing is left to set.
+ */
+export function withoutServerColumnOptions(
+  text: string,
+): { statement: string | null; removed: string[] } | null {
+  const m = COLUMN_OPTIONS_STATEMENT.exec(text.trim());
+  if (!m) return null;
+  const options = m[2]
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const name = (o: string) => o.split("=")[0].trim().toLowerCase();
+  const removed = options.filter((o) =>
+    (SERVER_PRIVATE_COLUMN_OPTIONS as readonly string[]).includes(name(o)),
+  );
+  if (removed.length === 0) return null;
+  const left = options.filter((o) => !removed.includes(o));
+  return {
+    statement: left.length === 0 ? null : `${m[1]}(${left.join(", ")});`,
+    removed,
+  };
+}
+
 export function filterDump(dump: string): FilterResult {
   const { statements, metaLines } = splitStatements(dump);
   const kept: string[] = [];
@@ -282,7 +377,19 @@ export function filterDump(dump: string): FilterResult {
 
   const drop = (text: string, reason: string) => dropped.push({ text, reason });
 
-  for (const text of statements) {
+  for (let text of statements) {
+    const columnOptions = withoutServerColumnOptions(text);
+    if (columnOptions) {
+      if (columnOptions.statement === null) {
+        drop(
+          text,
+          `${columnOptions.removed.map((o) => o.split("=")[0].trim()).join(", ")} is a per-column option the source server writes for itself; the target refuses it`,
+        );
+        continue;
+      }
+      // other options (n_distinct) stay: the rewritten statement goes on through the rules below
+      text = columnOptions.statement;
+    }
     const h = head(text);
 
     if (/^SET\s+(SESSION\s+)?transaction_timeout\b/i.test(h)) {
@@ -361,6 +468,14 @@ export function filterDump(dump: string): FilterResult {
       }
     }
 
+    if (!/^INSERT\b/i.test(h)) {
+      const call = extensionCallOf(text);
+      if (call) {
+        warnings.push(
+          `kept, but it calls ${call}() unqualified or as public.${call}(): pgcrypto and uuid-ossp live in schema extensions on the target, so a function body fails when it runs and a default or index expression fails the restore. Call extensions.${call}() or add a shim in public: ${h.slice(0, 120)}`,
+        );
+      }
+    }
     if (!/^INSERT\b/i.test(h) && roleWord(admin).test(text)) {
       warnings.push(
         `kept, but it names ${admin} (the role does not exist on the target): ${h.slice(0, 160)}`,

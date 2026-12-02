@@ -56,6 +56,15 @@ export function parseManifest(
   return { buckets, objects };
 }
 
+/**
+ * The keys the Storage API takes (storage-api's `isValidKey`, observed on a real
+ * v1.35.3 on 2026-12-02: `é` came back as 400 InvalidKey): ASCII letters, digits,
+ * `_` and a few signs, spaces and `/`. Accented letters, emoji and quotes other
+ * than ' are refused, and an upload would fail only half way through the run.
+ */
+export const STORAGE_KEY =
+  /^(\w|\/|!|-|\.|\*|'|\(|\)| |&|\$|@|=|;|:|\+|,|\?)+$/;
+
 /** A key may not climb out of its bucket directory or be absolute. */
 export function safeKey(key: string): boolean {
   return (
@@ -96,6 +105,12 @@ export function planStorage(
       problems.push(`object in unknown bucket ${o.bucket}`);
     if (!safeKey(o.key)) {
       problems.push(`${o.bucket}: unsafe key ${JSON.stringify(o.key)}`);
+      continue;
+    }
+    if (!STORAGE_KEY.test(o.key)) {
+      problems.push(
+        `${o.bucket}: the Storage API refuses the key ${JSON.stringify(o.key)} (InvalidKey: only ASCII letters, digits and _ ! - . * ' ( ) space & $ @ = ; : + , ? are allowed): rename the object, and whatever stores its address, before the cutover`,
+      );
       continue;
     }
     const size = files.size(`${dir}/${o.bucket}/${o.key}`);

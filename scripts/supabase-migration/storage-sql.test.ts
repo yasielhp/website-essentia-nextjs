@@ -269,6 +269,55 @@ describe("rewrite-urls.sql", () => {
     await pg.close();
   });
 
+  test("the table's updated_at trigger does not fire, and is on again afterwards (a real blog_posts has one: the run changed updated_at, 2026-12-02)", async () => {
+    const pg = await blog();
+    await pg.exec(`
+      ALTER TABLE public.blog_posts ADD COLUMN updated_at timestamptz NOT NULL DEFAULT '2026-01-01 00:00:00+00';
+      CREATE FUNCTION public.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at := now(); RETURN NEW; END $$;
+      CREATE TRIGGER blog_posts_updated_at BEFORE UPDATE ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION public.touch();
+    `);
+    await pg.exec(filled);
+    const stamps = (
+      await pg.query<{ updated_at: string }>(
+        "SELECT DISTINCT updated_at::text AS updated_at FROM public.blog_posts",
+      )
+    ).rows;
+    expect(stamps).toEqual([{ updated_at: "2026-01-01 00:00:00+00" }]);
+    // the rewrite happened, and the trigger works again for the next edit
+    expect((await rows(pg))[0].c).toContain("/storage/v1/object/public/blog/");
+    const state = (
+      await pg.query<{ tgenabled: string }>(
+        "SELECT tgenabled FROM pg_trigger WHERE tgname = 'blog_posts_updated_at'",
+      )
+    ).rows;
+    expect(state).toEqual([{ tgenabled: "O" }]);
+    await pg.exec(
+      "UPDATE public.blog_posts SET title = 'edited' WHERE title = 'a'",
+    );
+    expect(
+      (
+        await pg.query<{ fresh: boolean }>(
+          "SELECT updated_at > '2026-06-01' AS fresh FROM public.blog_posts WHERE title = 'edited'",
+        )
+      ).rows,
+    ).toEqual([{ fresh: true }]);
+    await pg.close();
+  });
+
+  test("a trigger that is already disabled stops the run before anything is written (the final ENABLE would switch it on)", async () => {
+    const pg = await blog();
+    await pg.exec(`
+      CREATE FUNCTION public.noop() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+      CREATE TRIGGER off_on_purpose BEFORE UPDATE ON public.blog_posts FOR EACH ROW EXECUTE FUNCTION public.noop();
+      ALTER TABLE public.blog_posts DISABLE TRIGGER off_on_purpose;
+    `);
+    await expect(pg.exec(filled)).rejects.toThrow(
+      /not enabled \(off_on_purpose\)/,
+    );
+    expect((await rows(pg))[0].c).toContain("insforge.app");
+    await pg.close();
+  });
+
   test("works with the parameters set in the session instead of edited in the file", async () => {
     const pg = await blog();
     await pg.exec(`SET app.old_base = '${OLD}/'; SET app.new_base = '${NEW}';`);

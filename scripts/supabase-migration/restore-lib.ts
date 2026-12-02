@@ -26,6 +26,15 @@ export const REQUIRED_SERVICE_FUNCTIONS = [
   "release_coupon_use",
 ] as const;
 
+/**
+ * The role that must own everything the restore creates: the owner of `public`
+ * on every Supabase, the one Studio, the CLI and parity.ts's default expect.
+ * The restore creates objects as the role it connects with, so it refuses any
+ * other (seen on a real run, 2026-12-02: a restore as supabase_admin left 24
+ * tables and 19 functions owned by supabase_admin).
+ */
+export const TARGET_OWNER_ROLE = "postgres";
+
 /** Refuses a target that looks like (or is) the source. Returns the parsed URL. */
 export function assertSafeTarget(
   targetUrl: string,
@@ -128,6 +137,8 @@ $wipe$`;
 export interface TargetIdentity {
   database: string;
   serverVersion: string;
+  /** current_user: it becomes the OWNER of everything the restore creates. */
+  currentUser: string;
   /** Rows in public.bookings / public.contacts, or null when the table does not exist. */
   bookings: number | null;
   contacts: number | null;
@@ -151,6 +162,7 @@ export async function readIdentity(db: Db): Promise<TargetIdentity> {
   const head = (
     await db.query(
       `SELECT current_database()::text AS database, current_setting('server_version') AS version,
+              current_user::text AS who,
               EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'project_admin')
                 OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_admin') AS wrong,
               to_regclass('public.bookings') IS NOT NULL AS has_bookings,
@@ -167,6 +179,7 @@ export async function readIdentity(db: Db): Promise<TargetIdentity> {
   return {
     database: String(head.database),
     serverVersion: String(head.version),
+    currentUser: String(head.who),
     bookings: await count("bookings", head.has_bookings),
     contacts: await count("contacts", head.has_contacts),
     looksLikeInsforge: Boolean(head.wrong),
@@ -191,7 +204,7 @@ export async function assertSupabaseTarget(db: Db): Promise<void> {
 /** One line a person reads before typing a confirmation. */
 export function describeIdentity(id: TargetIdentity): string {
   const rows = (n: number | null) => (n === null ? "no table" : `${n} rows`);
-  return `target identity: database "${id.database}", PostgreSQL ${id.serverVersion}, bookings ${rows(id.bookings)}, contacts ${rows(id.contacts)}`;
+  return `target identity: database "${id.database}", PostgreSQL ${id.serverVersion}, connected as ${id.currentUser}, bookings ${rows(id.bookings)}, contacts ${rows(id.contacts)}`;
 }
 
 export async function preflight(
@@ -256,6 +269,11 @@ export function blockers(pre: Preflight, opts: RestoreOptions): string[] {
   if (id.looksLikeInsforge) {
     out.push(
       "this connection does not look like the Supabase target (project_admin exists or supabase_admin is missing)",
+    );
+  }
+  if (id.currentUser !== TARGET_OWNER_ROLE) {
+    out.push(
+      `connected as ${id.currentUser}: every table and function the restore creates would belong to it, not to ${TARGET_OWNER_ROLE}, which Studio, the CLI's migrations and parity.ts expect (observed: as ${TARGET_OWNER_ROLE}, ALTER TABLE, CREATE POLICY, CREATE INDEX and CREATE OR REPLACE FUNCTION on such objects answer "must be owner", and a GRANT only warns and grants nothing). Connect as ${TARGET_OWNER_ROLE}: only prepare-target.sql needs supabase_admin`,
     );
   }
   if (pre.nonEmpty.length > 0 && !opts.wipe) {

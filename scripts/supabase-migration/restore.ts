@@ -2,7 +2,9 @@
  * restore.ts: restores a pg_dump of schema `public` into the Supabase target.
  *
  * ORDER (do not change it): prepare-target.sql -> import-users.ts --apply ->
- * THIS -> import-storage.ts -> storage-policies.sql -> rewrite-urls.sql -> parity.ts.
+ * THIS -> storage-policies.sql -> import-storage.ts -> rewrite-urls.sql -> parity.ts
+ * (the policies come before the import, whose privacy proof needs them). The whole
+ * sequence, run for real against a local stack: rehearsal.sh.
  * Users go first because 20 foreign keys point at auth.users(id): the dump adds
  * them after the data, and they fail if the users are not there.
  *
@@ -15,6 +17,18 @@
  *        --dbname "$SOURCE_PGDATABASE" --schema=public --no-owner --inserts --rows-per-insert=200 \
  *        > /absolute/path/outside/the/repo/insforge-public.sql
  *
+ *    A source on THIS machine (a rehearsal): from inside the container,
+ *    127.0.0.1 is the container itself, so use SOURCE_PGHOST=host.docker.internal
+ *    and the port the source publishes (worked on Docker Desktop, 2026-12-02), or
+ *    add --network <the source's network> and its container name as the host.
+ *    Run it as the source's owner role or its superuser: a dump taken as
+ *    `postgres` and as an owner with BYPASSRLS were identical (a role without
+ *    BYPASSRLS stops at the first table that has policies). A server that is a
+ *    newer minor than the notes here may write more than this script has seen:
+ *    PostgreSQL 15.20 puts a hidden `pg_attver` option on every column and
+ *    pg_dump prints it (the filter drops it); the dry run below lists what it
+ *    dropped, read that list.
+ *
  *    --schema=public: only that schema (the others are Insforge's). --no-owner:
  *    no ALTER ... OWNER TO. Privileges are KEPT (no --no-privileges): they are the
  *    point. --inserts/--rows-per-insert: plain INSERTs, because COPY blocks cannot
@@ -22,7 +36,16 @@
  *    through PGSSLMODE if the source needs it. The dump holds personal data:
  *    keep it out of the repository and delete it after the cutover.
  *
- * 2. RUN (dry run by default: nothing is written without --apply):
+ * 2. RUN (dry run by default: nothing is written without --apply). Connect as
+ *    `postgres`, NOT as supabase_admin: every table and function the restore
+ *    creates belongs to the role that connects, and `postgres` must own them
+ *    (Studio, the CLI's migrations and parity.ts expect it; observed on the real
+ *    image: on a table or function owned by supabase_admin, `postgres` gets "must
+ *    be owner" for ALTER TABLE, CREATE POLICY, CREATE INDEX and CREATE OR REPLACE
+ *    FUNCTION, a GRANT only warns "no privileges were granted", and only DROP works,
+ *    as the schema's owner). The restore refuses any
+ *    other role. supabase_admin is needed ONLY for prepare-target.sql, which
+ *    closes default privileges that belong to it.
  *
  *      TARGET_DATABASE_URL=postgres://postgres:...@127.0.0.1:5433/postgres \
  *        bun scripts/supabase-migration/restore.ts --dump /path/insforge-public.sql
@@ -49,7 +72,8 @@
  * it drops what is in `public` (tables, sequences, functions, enum types; not
  * the schema, so its ACL and default privileges survive).
  * WHAT IT NEVER DOES: connect to a URL that contains "insforge" or equals the
- * source, run on a connection that has project_admin or lacks supabase_admin,
+ * source, run on a server that has the role project_admin or lacks the role
+ * supabase_admin, run as any role but postgres,
  * write to the source, run a statement naming project_admin, create the three
  * admin_* functions, or run with default privileges still open to anon,
  * authenticated or PUBLIC. It prints no password, and a failed statement is
@@ -168,7 +192,7 @@ async function main() {
       `restored: ${result.statements} statements${result.wiped ? " (after a wipe)" : ""}; service_role has everything.`,
     );
     console.log(
-      "next: import-storage.ts, storage-policies.sql, rewrite-urls.sql, then parity.ts. Smoke test PostgREST (see the header): GET /rest/v1/coupons?select=id&limit=1",
+      "next: storage-policies.sql, import-storage.ts, rewrite-urls.sql, then parity.ts. Smoke test PostgREST (see the header): GET /rest/v1/coupons?select=id&limit=1",
     );
   } finally {
     await db.close();
