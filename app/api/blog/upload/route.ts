@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { requireApiRole, toAuthErrorResponse } from "@/lib/auth-guard";
+import { publicStorageUrl, storageObjectKey } from "@/lib/storage-url";
 
 /**
  * POST /api/blog/upload  (multipart: file, folder?)
@@ -76,22 +77,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const baseName = file.name
-    .replace(/\.[^.]+$/, "")
-    .replace(/[^a-z0-9]/gi, "-")
-    .slice(0, 80);
-  const key = `${folder}/${Date.now()}-${baseName}.webp`;
+  const key = storageObjectKey({
+    folder,
+    fileName: file.name,
+    now: Date.now(),
+    ext: "webp",
+  });
   const blob = new Blob([new Uint8Array(webpBuffer)], { type: "image/webp" });
 
-  const storage = getAdminClient().storage.from("blog");
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const uploadResult = await (storage as any).upload(key, blob, {
-    upsert: true,
-    contentType: "image/webp",
-  });
-
-  const uploadError = (uploadResult as { error?: { message?: string } }).error;
+  const { error: uploadError } = await getAdminClient()
+    .storage.from("blog")
+    .upload(key, blob, { upsert: true, contentType: "image/webp" });
   if (uploadError) {
     return NextResponse.json(
       { error: uploadError.message ?? "Upload failed" },
@@ -99,11 +95,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const publicUrlResult = storage.getPublicUrl(key);
-  const publicUrl =
-    typeof publicUrlResult === "string"
-      ? publicUrlResult
-      : (publicUrlResult as { data: { publicUrl: string } }).data.publicUrl;
+  const publicUrl = publicStorageUrl("blog", key);
 
   return NextResponse.json({ url: publicUrl });
 }

@@ -2,7 +2,6 @@
 
 import { getAdminClient } from "@/lib/insforge-admin";
 import { ADMIN_ROLES, AuthError, requireRole } from "@/lib/auth-guard";
-import { publicEnv, serverEnv } from "@/lib/env";
 import type { UpdateUserProfileInput } from "@/types/user";
 
 /**
@@ -45,25 +44,21 @@ export async function updateUserProfile(
     .filter(Boolean)
     .join(" ");
 
-  // Sync auth.users email via the Insforge admin REST API (GoTrue-compatible)
+  // Sync the auth user's email through the Auth server's admin API, confirmed
+  // (an administrator vouches for the address: no email is sent to it).
   const emailChanged =
     trimEmail && trimEmail !== currentEmail.trim().toLowerCase();
   if (emailChanged) {
-    const serviceKey = serverEnv.insforgeServiceKey;
-    const baseUrl = publicEnv.insforgeUrl.replace(/\/$/, "");
-    const res = await fetch(`${baseUrl}/auth/v1/admin/users/${userId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-      },
-      body: JSON.stringify({ email: trimEmail, email_confirm: true }),
-    });
-    if (!res.ok) {
-      const body = await res.text();
+    const { error: authError } =
+      await getAdminClient().auth.admin.updateUserById(userId, {
+        email: trimEmail,
+        email_confirm: true,
+      });
+    if (authError) {
       return {
-        error: `Error al actualizar el email de autenticación: ${body}`,
+        error: `Error al actualizar el email de autenticación: ${
+          (authError as { message?: string }).message ?? "error desconocido"
+        }`,
       };
     }
   }

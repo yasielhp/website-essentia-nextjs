@@ -4,6 +4,9 @@ import { useRef, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import NextImage from "next/image";
 import { insforge } from "@/lib/insforge";
+import { authFetch } from "@/lib/client-session";
+import { uploadPublicImage, uploadViaEndpoint } from "@/lib/storage-upload";
+import type { PublicBucket } from "@/lib/storage-url";
 import { IconImage, IconX } from "@/components/ui/icons";
 
 /** Decodes a file into an `<img>`, or rejects if the browser cannot read it. */
@@ -51,12 +54,13 @@ async function compressImage(
 }
 
 type ImageUploadProps = {
-  bucket?: string;
+  /** A PUBLIC bucket: the field stores the picture's public address. */
+  bucket?: PublicBucket;
   folder?: string;
   value?: string | null;
   onChange: (url: string) => void;
   className?: string;
-  /** If set, uploads the raw file to this endpoint (POST multipart/form-data) instead of uploading directly via the Insforge client. The endpoint must return { url: string }. */
+  /** If set, uploads the raw file to this endpoint (POST multipart/form-data, with the caller's token) instead of uploading straight from the browser to storage. The endpoint must return { url: string }. */
   apiEndpoint?: string;
 };
 
@@ -84,48 +88,22 @@ export function ImageUpload({
     setUploading(true);
 
     try {
-      if (apiEndpoint) {
-        // Server-side path: send raw file, server compresses and uploads
-        const body = new FormData();
-        body.append("file", file);
-        body.append("folder", folder);
-        const res = await fetch(apiEndpoint, { method: "POST", body });
-        if (!res.ok) {
-          const json = (await res.json()) as { error?: string };
-          setError(json.error ?? t("failed"));
-          return;
-        }
-        const { url } = (await res.json()) as { url: string };
-        onChange(url);
-      } else {
-        // Client-side path: compress in browser, upload directly via Insforge client
-        const compressed = await compressImage(file);
-        const key = `${folder}/${Date.now()}-${file.name.replace(/\.[^.]+$/, "")}.webp`;
-        const uploadResult = await (
-          insforge.storage.from(bucket) as unknown as {
-            upload: (
-              key: string,
-              data: Blob,
-              opts: { upsert: boolean },
-            ) => Promise<{ error?: { message?: string } }>;
-          }
-        ).upload(key, compressed, { upsert: true });
-
-        const uploadError = (uploadResult as { error?: { message?: string } })
-          .error;
-        if (uploadError) {
-          setError(uploadError.message ?? t("failed"));
-          return;
-        }
-
-        const publicUrlResult = insforge.storage.from(bucket).getPublicUrl(key);
-        const publicUrl =
-          typeof publicUrlResult === "string"
-            ? publicUrlResult
-            : (publicUrlResult as { data: { publicUrl: string } }).data
-                .publicUrl;
-        onChange(publicUrl);
+      const outcome = apiEndpoint
+        ? // Server-side path: send the raw file, the server compresses and stores it
+          await uploadViaEndpoint(authFetch, apiEndpoint, file, folder)
+        : // Client-side path: compress in the browser, store it from here with
+          // the signed-in user's token
+          await uploadPublicImage(insforge.storage, {
+            bucket,
+            folder,
+            fileName: file.name,
+            blob: await compressImage(file),
+          });
+      if (!outcome.ok) {
+        setError(outcome.message ?? t("failed"));
+        return;
       }
+      onChange(outcome.url);
     } catch {
       setError(t("genericError"));
     } finally {

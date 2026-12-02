@@ -2,6 +2,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { dashboardMessagesRedirects } from "./app/lib/redirects";
+import { supabaseImageRemotePattern } from "./app/lib/storage-url";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
@@ -50,6 +51,14 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "pub-7642190515d84a34b81f6b11e42e6c44.r2.dev",
       },
+      // The public buckets of our own Supabase (blog covers, event, race and
+      // staff pictures): the host of the API URL, public objects only. Derived
+      // from the environment at build time and left out, without failing the
+      // build, when the variable is unset.
+      ...supabaseImageRemotePattern(process.env.NEXT_PUBLIC_SUPABASE_URL),
+      // Insforge, the backend before Supabase. KEEP this until Insforge is shut
+      // down (two blog_posts rows hold an address on it until the cutover's
+      // data step rewrites them) and the plan's phase 5 removes it.
       { protocol: "https", hostname: "*.insforge.app" },
       // Reviewer profile pictures from the Google listing. Google serves them
       // from these two hosts and the URLs are opaque, so the pattern cannot be

@@ -140,9 +140,14 @@ async function sealConsent(
   const uploaded = source.use === "new" && bytes !== null;
   if (uploaded) {
     path = `${contactId}/${Date.now()}.png`;
+    // The bucket is private and the key is new (a timestamp): a signature is
+    // never overwritten, so `upsert` stays off.
     const { error: uploadError } = await admin.storage
       .from("consents")
-      .upload(path, new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+      .upload(path, new Blob([new Uint8Array(bytes)], { type: "image/png" }), {
+        contentType: "image/png",
+        upsert: false,
+      });
     if (uploadError) {
       console.error("[consent] signature upload failed:", uploadError);
       return { error: "generic" };
@@ -184,7 +189,7 @@ async function sealConsent(
   if (error || ((written ?? []) as unknown[]).length === 0) {
     // Lost the race, or the write failed: do not leave an orphan signature.
     // A kept signature is the record's own file and is never removed.
-    if (uploaded) await admin.storage.from("consents").remove(path);
+    if (uploaded) await admin.storage.from("consents").remove([path]);
     return {
       error: error
         ? "generic"
@@ -334,9 +339,13 @@ export async function fetchContactConsent(
   // the file would otherwise travel on every visit for nothing.
   let signatureDataUrl: string | null = null;
   if (options.withSignature !== false && row.signed_at && row.signature_path) {
-    const { data: blob } = await admin.storage
+    const { data: blob, error: downloadError } = await admin.storage
       .from("consents")
       .download(row.signature_path);
+    if (downloadError) {
+      // Shown as "no signature" to the screen; the log says why.
+      console.error("[consent] signature download failed:", downloadError);
+    }
     if (blob) {
       const base64 = Buffer.from(await blob.arrayBuffer()).toString("base64");
       signatureDataUrl = `data:image/png;base64,${base64}`;

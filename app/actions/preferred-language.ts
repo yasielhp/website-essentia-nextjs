@@ -40,8 +40,8 @@ export async function applyPreferredLanguage(language?: string | null) {
  * site remembers a language for someone who never signs in.
  */
 // The row it writes is the caller's own, resolved from their session by
-// `getCurrentUser()` — not from an id they passed in. With no session it
-// returns before touching the database.
+// `getUser(token)` (asked of the Auth server) — not from an id they passed in.
+// With no session it returns before touching the database.
 // react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function setPreferredLanguage(language: string) {
   if (!hasLocale(routing.locales, language)) return;
@@ -49,7 +49,8 @@ export async function setPreferredLanguage(language: string) {
   await applyPreferredLanguage(language);
 
   const client = await createInsForgeServerClient();
-  const { data } = await client.auth.getCurrentUser();
+  if (!client.accessToken) return;
+  const { data } = await client.auth.getUser(client.accessToken);
   if (!data?.user) return;
 
   await client.database

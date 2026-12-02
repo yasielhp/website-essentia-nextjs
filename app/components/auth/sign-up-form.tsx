@@ -4,7 +4,6 @@ import { useReducer } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { insforge } from "@/lib/insforge";
 import {
   resendVerificationEmail,
   signUp as signUpAction,
@@ -15,24 +14,6 @@ import { useValidationMessage } from "@/hooks/use-validation-message";
 import { Button } from "@components/ui/button";
 import { Checkbox, PasswordInput } from "@components/ui/input";
 import { EmailInput } from "@/components/ui/email-input";
-
-async function createProfile(
-  userId: string,
-  fullName: string,
-  email: string,
-  newsletter: boolean,
-) {
-  await insforge.database.from("profiles").insert([
-    {
-      id: userId,
-      role: "contact",
-      full_name: fullName || null,
-      email,
-      // Only ever a yes: a blank box is not a no.
-      ...(newsletter ? { newsletter_subscribed: true } : {}),
-    },
-  ]);
-}
 
 type Stage = "register" | "verify";
 
@@ -124,9 +105,9 @@ export default function SignUpForm() {
     if (requireEmailVerification) {
       dispatch({ type: "SET_STAGE", payload: "verify" });
     } else if (user) {
-      // The tokens stay on the server now, so a live account is the absence of
-      // a verification step rather than an access token in the response.
-      await createProfile(user.id, name, email, newsletter);
+      // The tokens stay on the server, so a live account is the absence of a
+      // verification step rather than an access token in the response. The
+      // profile was written by the server with the account.
       push("/account");
       refresh();
     }
@@ -147,7 +128,6 @@ export default function SignUpForm() {
     }
 
     if (user) {
-      await createProfile(user.id, name, email, newsletter);
       push("/account");
       refresh();
     }

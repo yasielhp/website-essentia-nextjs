@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { serverEnv } from "@/lib/env";
+import { signingSecret } from "@/lib/env";
 
 /**
  * Signed, expiring OAuth `state` values.
@@ -14,12 +14,12 @@ import { serverEnv } from "@/lib/env";
 
 const TTL_MS = 15 * 60 * 1000;
 
-function secret(): string {
-  return process.env.OAUTH_STATE_SECRET ?? serverEnv.insforgeServiceKey;
-}
-
 function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
+  // `OAUTH_STATE_SECRET`, else `BOOKING_CLAIM_SECRET`, else the service-role
+  // key; throws, naming those variables, when none is set (`signingSecret`).
+  return createHmac("sha256", signingSecret("oauth-state"))
+    .update(payload)
+    .digest("base64url");
 }
 
 /** Wraps a raw state value with an expiry and a signature. */

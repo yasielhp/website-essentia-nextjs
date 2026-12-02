@@ -1,16 +1,29 @@
-import { publicEnv } from "@/lib/env";
+import { cookies } from "next/headers";
 import { getAdminClient } from "@/lib/insforge-admin";
+import { createAuthClient } from "@/lib/auth-client";
+import { classifyAuthError, withTimeout } from "@/lib/auth-session";
+import { ACCESS_TOKEN_COOKIE, isTokenExpiring } from "@/lib/session-cookies";
 import type { UserRole } from "@/types";
 
 /**
  * Server-side authentication and authorisation.
  *
- * Why a bearer token instead of a cookie: `@insforge/sdk` v1.2.9 keeps the
- * access token **in memory** in the browser and stores the refresh token in an
- * httpOnly cookie scoped to the Insforge backend domain — not to this app's
- * domain. The Next.js server therefore has no ambient way to identify the
- * caller, so privileged Server Actions and Route Handlers receive the caller's
- * access token explicitly and validate it here against Insforge.
+ * Why a bearer token argument and not just the cookie: privileged Server
+ * Actions and Route Handlers receive the caller's access token explicitly
+ * (the browser reads it from its own cookie, `getAccessToken()`), and this
+ * function validates it against Supabase Auth: `auth.getUser(token)` asks the
+ * Auth server, so a revoked session or a deleted user fails here exactly as it
+ * would for the database, and nothing is trusted from the token's own claims.
+ *
+ * The access cookie vanishes when its token expires (an hour of idling), and
+ * then the browser has no token to hand over. The request still carries the
+ * httpOnly refresh cookie, and `proxy.ts` has already exchanged it for THIS
+ * request (the new access cookie is what `cookies()` returns here), so a
+ * missing token falls back to the request's own access cookie. It is checked
+ * against the Auth server like any other token: with no session at all there
+ * is no cookie and the call still fails. Route Handlers (`requireApiRole`)
+ * keep requiring the `Authorization` header: a cookie sent by the browser on
+ * its own would make a state-changing GET a cross-site request.
  *
  * Server Actions are public HTTP endpoints. Any action that uses the service
  * key MUST call `requireRole()` before touching data.
@@ -74,17 +87,82 @@ function writeCache(token: string, context: AuthContext): void {
   cache.set(token, { expiresAt: Date.now() + CACHE_TTL_MS, context });
 }
 
-type SessionResponse = {
-  user?: { id?: string; email?: string | null } | null;
-};
+/** How long the Auth server may take to say who a token belongs to. */
+const VERIFY_DEADLINE_MS = 5000;
+
+type SessionUser = { id: string; email: string | null };
+
+/**
+ * Asks Supabase Auth who the token belongs to. Throws `AuthError(401)` for a
+ * token it refuses and for a server that could not be asked (a caller we
+ * cannot verify is not a caller we serve).
+ */
+async function verifyToken(token: string): Promise<SessionUser> {
+  let answer: Awaited<
+    ReturnType<ReturnType<typeof createAuthClient>["getUser"]>
+  >;
+  try {
+    answer = await withTimeout(
+      createAuthClient().getUser(token),
+      VERIFY_DEADLINE_MS,
+      () => {
+        throw new AuthError("Could not verify session", 401);
+      },
+    );
+  } catch (err) {
+    if (err instanceof AuthError) throw err;
+    throw new AuthError("Could not verify session", 401);
+  }
+
+  if (answer.error) {
+    const kind = classifyAuthError(answer.error);
+    throw new AuthError(
+      kind === "transient" || kind === "rate_limited"
+        ? "Could not verify session"
+        : "Invalid or expired session",
+      401,
+    );
+  }
+
+  const user = answer.data?.user;
+  if (!user?.id) throw new AuthError("Invalid or expired session", 401);
+  return { id: user.id, email: user.email ?? null };
+}
+
+/**
+ * The access cookie of THIS request, as `proxy.ts` left it (refreshed when it
+ * was expiring or gone), or null. Never throws: outside a request there is no
+ * cookie store.
+ */
+export async function requestAccessToken(): Promise<string | null> {
+  try {
+    const store = await cookies();
+    return store.get(ACCESS_TOKEN_COOKIE)?.value || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Resolves an access token to a verified user + role.
- * Throws `AuthError` when the token is absent, invalid, or has no profile.
+ * With no token it uses the request's own access cookie (see the top of this
+ * file). Throws `AuthError` when there is none, or it is invalid, or the
+ * account has no profile.
  */
 export async function authenticate(
-  token: string | null | undefined,
+  tokenArgument: string | null | undefined,
 ): Promise<AuthContext> {
+  // A token the caller read long before sending it (a dialog left open past
+  // its expiry) is judged by its own `exp` first: the proxy has renewed the
+  // request's cookie, which serves better than a token that is certainly
+  // dead. The argument stays the answer when there is no cookie (and then the
+  // Auth server refuses it); the cookie is never trusted unverified.
+  const stale = Boolean(tokenArgument) && isTokenExpiring(tokenArgument!, 0);
+  const token = !tokenArgument
+    ? await requestAccessToken()
+    : stale
+      ? ((await requestAccessToken()) ?? tokenArgument)
+      : tokenArgument;
   if (!token) {
     throw new AuthError("Authentication required", 401);
   }
@@ -92,28 +170,8 @@ export async function authenticate(
   const cached = readCache(token);
   if (cached) return cached;
 
-  let session: SessionResponse;
-  try {
-    const response = await fetch(
-      `${publicEnv.insforgeUrl.replace(/\/$/, "")}/api/auth/sessions/current`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      },
-    );
-    if (!response.ok) {
-      throw new AuthError("Invalid or expired session", 401);
-    }
-    session = (await response.json()) as SessionResponse;
-  } catch (err) {
-    if (err instanceof AuthError) throw err;
-    throw new AuthError("Could not verify session", 401);
-  }
-
-  const userId = session.user?.id;
-  if (!userId) {
-    throw new AuthError("Invalid or expired session", 401);
-  }
+  const sessionUser = await verifyToken(token);
+  const userId = sessionUser.id;
 
   const { data } = await getAdminClient()
     .database.from("profiles")
@@ -128,8 +186,8 @@ export async function authenticate(
 
   const context: AuthContext = {
     userId,
-    email: profile.email ?? session.user?.email ?? null,
-    verifiedEmail: session.user?.email?.trim().toLowerCase() || null,
+    email: profile.email ?? sessionUser.email ?? null,
+    verifiedEmail: sessionUser.email?.trim().toLowerCase() || null,
     role: profile.role as UserRole,
   };
 
@@ -167,7 +225,10 @@ export async function requireApiRole(
   request: Request,
   allowed: UserRole[] = DASHBOARD_ROLES,
 ): Promise<AuthContext> {
-  return requireRole(getBearerToken(request), allowed);
+  const bearer = getBearerToken(request);
+  // No header, no session: the cookie fallback is for Server Actions only.
+  if (!bearer) throw new AuthError("Authentication required", 401);
+  return requireRole(bearer, allowed);
 }
 
 /**

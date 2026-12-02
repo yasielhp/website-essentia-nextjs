@@ -259,7 +259,9 @@ type TierRow = {
 export async function publicSession(
   accessToken: string | null | undefined,
 ): Promise<PublicSession> {
-  if (!accessToken) return null;
+  // With no token from the browser the guard uses the request's own access
+  // cookie, renewed by `proxy.ts` (it vanishes after an hour of idling); with
+  // neither it throws and she is a guest.
   try {
     const { userId } = await authenticate(accessToken);
     return { userId };

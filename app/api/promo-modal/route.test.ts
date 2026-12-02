@@ -358,6 +358,8 @@ describe("the proxy leaves this route alone", () => {
     expect(proxySource).toContain(
       "const NON_LOCALE = /^\\/(dashboard|account|api|oauth)(\\/|$)/;",
     );
-    expect(proxySource).toContain("await updateSession({");
+    // The session refresh (`planSessionUpdate`, `app/lib/auth-session.ts`)
+    // still runs on whatever the matcher lets through.
+    expect(proxySource).toContain("await planSessionUpdate(");
   });
 });

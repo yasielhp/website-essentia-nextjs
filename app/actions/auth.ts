@@ -3,8 +3,20 @@
 import { applyPreferredLanguage } from "./preferred-language";
 
 import { cookies } from "next/headers";
-import { createAuthActions } from "@insforge/sdk/ssr";
 import { createInsForgeServerClient } from "@/lib/insforge-server";
+import { createAuthClient } from "@/lib/auth-client";
+import {
+  classifyAuthError,
+  clearSessionCookies,
+  refreshSessionOnce,
+  writeSessionCookies,
+} from "@/lib/auth-session";
+import { deliverAfterResponse, sendAccountCode } from "@/lib/auth-mail";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+} from "@/lib/session-cookies";
+import { findUnconfirmedAccount } from "@/lib/unconfirmed-account";
 import {
   signInSchema,
   forgotPasswordSchema,
@@ -13,7 +25,6 @@ import {
   verifyEmailSchema,
   parseErrors,
 } from "@/lib/schemas";
-import { getAppUrl } from "@/lib/env";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import {
@@ -44,20 +55,46 @@ import { notifyAccountLocked } from "@/lib/auth-security-notify";
  * The auth mutations, run where the cookies can be written.
  *
  * The refresh token is httpOnly and belongs to this domain, so anything that
- * establishes or clears a session has to happen on the server. The browser
- * client keeps only the read side (`getCurrentUser`, `getProfile`).
+ * establishes or clears a session has to happen on the server. Supabase Auth
+ * is asked through a NEW stateless client for every call (`createAuthClient`),
+ * which keeps no session of its own: the actions below write the cookies
+ * (`app/lib/auth-session.ts`) and hand the browser only `{ id, email }` — never
+ * a token, and never the Auth server's user object.
  *
- * `createAuthActions()` covers signing in, signing up, verifying and signing
- * out. The password-reset and resend-verification calls it does not wrap go
- * through `createServerClient()`, which exposes the full auth surface; none of
- * them establishes a session, so nothing is lost by that route.
+ * Accounts are created already confirmed (admin API, `email_confirm: true`),
+ * so there is no confirmation step. Password-reset and verification codes come
+ * from the admin API's `generateLink` (it sends nothing) and go out through
+ * Resend (`app/lib/auth-mail.ts`).
  *
  * Only async functions are exported from this file: a `"use server"` module
  * that exports a type or a constant compiles fine and then crashes at runtime.
  */
 
-async function authActions() {
-  return createAuthActions({ cookies: await cookies() });
+/** What the browser gets of a user: enough to route and greet, no more. */
+function publicUser(user: {
+  id: string;
+  email?: string | null;
+  user_metadata?: { name?: unknown } | null;
+}) {
+  const name = user.user_metadata?.name;
+  return {
+    id: user.id,
+    email: user.email ?? "",
+    ...(typeof name === "string" && name ? { name } : {}),
+  };
+}
+
+/** Writes the session of a sign-in to the cookies of the current request. */
+async function startSession(session: {
+  access_token: string;
+  refresh_token: string;
+}): Promise<void> {
+  const store = await cookies();
+  writeSessionCookies(
+    store,
+    { accessToken: session.access_token, refreshToken: session.refresh_token },
+    (name) => store.has(name),
+  );
 }
 
 export async function signInWithPassword(email: string, password: string) {
@@ -127,19 +164,32 @@ export async function signInWithPassword(email: string, password: string) {
    */
   await wait(backoffMs(failures));
 
-  const auth = await authActions();
-  const { data, error } = await auth.signInWithPassword({
+  const { data, error } = await createAuthClient().signInWithPassword({
     email: address,
     password: parsed.data.password,
   });
 
-  if (error || !data?.user) {
-    // Insforge answers 403 for an account that exists but has not verified its
-    // email. That is not a wrong password, so it must not spend an attempt:
-    // somebody who never clicked the link would otherwise lock themselves out
-    // by trying five times.
-    if (error?.statusCode === 403) {
+  if (error || !data?.user || !data.session) {
+    const failure = error ? classifyAuthError(error) : "other";
+
+    // The account exists but its address was never confirmed. That is not a
+    // wrong password, so it must not spend an attempt: somebody who never
+    // confirmed would otherwise lock themselves out by trying five times.
+    if (failure === "unconfirmed") {
       return { user: null, role: null, error: { code: "unverified" as const } };
+    }
+
+    // Only a wrong password counts. The Auth server being down, slow or
+    // rate-limiting THIS server (every request of the site comes from the same
+    // few addresses) says nothing about the caller, and counting it would lock
+    // real accounts during an outage.
+    if (failure !== "invalid_credentials") {
+      console.error("[auth] sign-in could not be checked:", {
+        failure,
+        status: (error as { status?: number } | null)?.status,
+        code: (error as { code?: string } | null)?.code,
+      });
+      return { user: null, role: null, error: { code: "generic" as const } };
     }
 
     /**
@@ -192,18 +242,21 @@ export async function signInWithPassword(email: string, password: string) {
   // failures that led to it; only the door reopens.
   await clearLock(address);
 
+  await startSession(data.session);
+
   /**
    * The role comes back with the sign-in, because the caller needs it
    * immediately to decide where to land — staff and partners go to the
    * dashboard, everyone else to their account.
    *
    * It has to be read here rather than in the browser: the cookies were only
-   * just written, and the browser client has no session of its own until the
-   * next page load. Asking it sent every partner to `/account`.
+   * just written, and the browser has no session of its own until the next
+   * page load. Asking it sent every partner to `/account`. It is read with the
+   * service key and the id of the user who just proved who she is, instead of
+   * through a client that would have to pick the new cookie up again.
    */
-  const client = await createInsForgeServerClient();
-  const { data: profile } = await client.database
-    .from("profiles")
+  const { data: profile } = await getAdminClient()
+    .database.from("profiles")
     .select("role, preferred_language")
     .eq("id", data.user.id)
     .maybeSingle();
@@ -213,7 +266,7 @@ export async function signInWithPassword(email: string, password: string) {
   );
 
   return {
-    user: data.user,
+    user: publicUser(data.user),
     role: (profile as { role?: string } | null)?.role ?? null,
     error: null,
   };
@@ -266,11 +319,18 @@ export async function signUp(
     };
   }
 
-  const auth = await authActions();
-  const { data, error } = await auth.signUp({
+  const admin = getAdminClient();
+  const fullName = parsed.data.name?.trim() ?? "";
+
+  // The account is created already confirmed: there is no confirmation step.
+  // Through the admin API and not `auth.signUp`, which would send the Auth
+  // server's own email (no SMTP is configured on it) and would not sign the
+  // new user in.
+  const { data, error } = await admin.auth.admin.createUser({
     email: address,
     password: parsed.data.password,
-    name: parsed.data.name ?? "",
+    email_confirm: true,
+    user_metadata: { name: fullName, full_name: fullName },
   });
 
   if (error || !data?.user) {
@@ -278,12 +338,101 @@ export async function signUp(
       user: null,
       requireEmailVerification: false,
       // The one thing worth telling apart: an address already registered is a
-      // person who should be signing in, not an error to shrug at.
+      // person who should be signing in, not an error to shrug at. (The Auth
+      // server answers 422 `email_exists`; Insforge answered 409.)
       error: {
-        code: (error?.statusCode === 409 ? "email_taken" : "generic") as
-          "email_taken" | "generic",
+        code: (error && classifyAuthError(error) === "exists"
+          ? "email_taken"
+          : "generic") as "email_taken" | "generic",
       },
     };
+  }
+
+  // The profile is written here, with the service key, and not by the browser
+  // after the sign-up: `profiles` allows no insert to its own user, so the
+  // browser's attempt was refused in silence and left an account with no role,
+  // no name and no address for the dashboard to read (six of them by
+  // 2026-09-04). The role is a constant, never something the caller sent, and
+  // it is the one the browser used to send: `contact`, the least privileged
+  // value every version of `profiles_role_check` allows (the trigger
+  // `profiles_guard_role` would have forced `client` on a browser insert, a
+  // value the constraint in the repo's migrations does not list; the service
+  // key passes the trigger untouched). A profile that already exists (23505,
+  // the unique id) is left as it is.
+  const writeProfile = async (): Promise<{ code?: string } | null> => {
+    try {
+      const { error: failure } = await admin.database.from("profiles").insert([
+        {
+          id: data.user.id,
+          role: "contact",
+          full_name: fullName || null,
+          email: address,
+          // Only ever a yes: a blank box is not a no.
+          ...(newsletter ? { newsletter_subscribed: true } : {}),
+        },
+      ]);
+      return failure ? { code: (failure as { code?: string }).code } : null;
+    } catch (thrown) {
+      return {
+        code: `thrown:${thrown instanceof Error ? thrown.name : "unknown"}`,
+      };
+    }
+  };
+
+  // Once more when it fails: a blip of the database should not cost the
+  // person her sign-up. A duplicate (23505) is the profile already being
+  // there, which is what was wanted.
+  let profileFailure = await writeProfile();
+  if (profileFailure && profileFailure.code !== "23505") {
+    profileFailure = await writeProfile();
+  }
+
+  if (profileFailure && profileFailure.code !== "23505") {
+    // An account with no profile is the orphan this action exists to avoid:
+    // every guarded action answers 403 for it and signing up again says the
+    // address is taken. Take the account back and say it failed, so the
+    // person can simply try again.
+    console.error("[signUp] could not create the profile:", {
+      code: profileFailure.code,
+    });
+    try {
+      const { error: removeError } = await admin.auth.admin.deleteUser(
+        data.user.id,
+      );
+      if (removeError) {
+        console.error(
+          "[signUp] could not remove the account left without a profile:",
+          {
+            status: (removeError as { status?: number }).status,
+          },
+        );
+      }
+    } catch (thrown) {
+      console.error(
+        "[signUp] could not remove the account left without a profile:",
+        thrown instanceof Error ? thrown.message : "unknown",
+      );
+    }
+    return {
+      user: null,
+      requireEmailVerification: false,
+      error: { code: "generic" as const },
+    };
+  }
+
+  // Signed in straight away, as the old sign-up did when nothing had to be
+  // confirmed. If that fails the account still exists: the person is sent on
+  // and meets the sign-in page.
+  const signedIn = await createAuthClient().signInWithPassword({
+    email: address,
+    password: parsed.data.password,
+  });
+  if (signedIn.data?.session) {
+    await startSession(signedIn.data.session);
+  } else {
+    console.error("[signUp] the new account could not be signed in:", {
+      code: (signedIn.error as { code?: string } | null)?.code,
+    });
   }
 
   // Two rows, because the sign-up spends both budgets: one account from this
@@ -303,9 +452,8 @@ export async function signUp(
     userAgent: agent,
   });
 
-  // Consent lands on the contact row, which is what campaigns read. The
-  // profile may not exist yet — the browser creates it after this returns — so
-  // it is not touched here. Best effort: bookkeeping must never fail a sign-up.
+  // Consent lands on the contact row, which is what campaigns read. Best
+  // effort: bookkeeping must never fail a sign-up.
   //
   // The public way (`writeContact`): a sign-up proves no address until it is
   // verified, so a known client keeps the name on file and only GAINS the
@@ -313,7 +461,7 @@ export async function signUp(
   // 2026-11-24); a new address is created with the first name given.
   if (newsletter) {
     const id = await writeContact(
-      getAdminClient().database,
+      admin.database,
       {
         email: address,
         firstName: parsed.data.name?.trim().split(/\s+/)[0] || "",
@@ -330,10 +478,10 @@ export async function signUp(
   }
 
   return {
-    user: data.user,
-    // The tokens never reach the browser; this flag is what the form needs to
-    // know whether the account is live or waiting on a code.
-    requireEmailVerification: data.requireEmailVerification ?? false,
+    user: publicUser(data.user),
+    // Accounts are born confirmed, so the form never meets a code step from
+    // here. The flag stays because the form reads it.
+    requireEmailVerification: false,
     error: null,
   };
 }
@@ -378,13 +526,41 @@ export async function verifyEmail(email: string, otp: string) {
 
   await wait(backoffMs(failures));
 
-  const auth = await authActions();
-  const { data, error } = await auth.verifyEmail({
-    email: address,
-    otp: parsed.data.otp,
-  });
+  /**
+   * Only an account whose address is NOT confirmed may be verified here. The
+   * code signs the person in, and the Auth server's `type: "email"` check also
+   * accepts a code from the recovery column: without this, a password-RESET
+   * code typed here would open the account (a passwordless login that skips the
+   * sign-in's lock counters, with a guess budget of its own). Anything else is
+   * answered exactly as a wrong code, so the answer does not say whether an
+   * address is confirmed, and the Auth server is not asked.
+   */
+  const eligibility = await findUnconfirmedAccount(address);
+  if (eligibility.status === "unavailable") {
+    return { user: null, error: { code: "generic" as const } };
+  }
 
-  if (error || !data?.user) {
+  // `type: "email"` is the code of a magic link: the only code this flow ever
+  // issues (`sendAccountCode("verify")`).
+  const verified =
+    eligibility.status === "unconfirmed"
+      ? await createAuthClient().verifyOtp({
+          email: address,
+          token: parsed.data.otp,
+          type: "email",
+        })
+      : null;
+  const data = verified?.data;
+  const error = verified?.error ?? null;
+
+  if (!verified || error || !data?.user || !data.session) {
+    // An outage or a rate limit of the Auth server is not a wrong code: it
+    // must not spend one of the five.
+    const failure = error ? classifyAuthError(error) : "rejected";
+    if (failure === "transient" || failure === "rate_limited") {
+      return { user: null, error: { code: "generic" as const } };
+    }
+
     await recordAuthEvent({
       email: address,
       outcome: "verify_bad_code",
@@ -404,6 +580,8 @@ export async function verifyEmail(email: string, otp: string) {
     return { user: null, error: { code: "bad_code" as const, remaining } };
   }
 
+  await startSession(data.session);
+
   await recordAuthEvent({
     email: address,
     outcome: "verify_success",
@@ -412,44 +590,50 @@ export async function verifyEmail(email: string, otp: string) {
     userAgent: agent,
   });
 
-  return { user: data.user, error: null };
+  return { user: publicUser(data.user), error: null };
 }
 
 /**
  * Who is signed in, resolved on the server.
  *
- * The browser cannot answer this. `createBrowserClient()` keeps the access
- * token from the cookie but never a user object, so `getCurrentUser()` finds
- * no session in memory after a page load and falls back to the old
- * `*.insforge.app` refresh — the third-party path this whole change exists to
- * escape. It returns null without asking anyone, which read as "signed out"
- * and bounced people straight back to the login.
- *
- * Here the cookie is already at hand, the SDK is in server mode, and the role
- * rides along so the caller does not need a second round-trip for it.
+ * The browser cannot answer this: its client holds a token (it reads the
+ * cookie) but never a user object. Here the cookie is already at hand, and the
+ * answer comes from the Auth server (`getUser(token)`), so a revoked session
+ * or a deleted account reads as signed out. The role rides along so the caller
+ * does not need a second round-trip for it.
  */
 export async function getSessionUser() {
   const client = await createInsForgeServerClient();
+  if (!client.accessToken) return { user: null, role: null };
 
-  const { data, error } = await client.auth.getCurrentUser();
+  const { data, error } = await client.auth.getUser(client.accessToken);
   if (error || !data?.user) return { user: null, role: null };
 
   const { data: profile } = await client.database
     .from("profiles")
-    .select("role, preferred_language")
+    .select("role, preferred_language, full_name")
     .eq("id", data.user.id)
     .maybeSingle();
 
   const row = profile as {
     role?: string;
     preferred_language?: string;
+    full_name?: string | null;
   } | null;
+
+  // The name the account was created with, else the profile's: accounts that
+  // came from the old backend carry their name in the profile only.
+  const metadataName = data.user.user_metadata?.name;
+  const name =
+    (typeof metadataName === "string" && metadataName) ||
+    row?.full_name ||
+    undefined;
 
   return {
     user: {
       id: data.user.id,
-      email: data.user.email,
-      name: (data.user.profile as { name?: string } | null)?.name,
+      email: data.user.email ?? "",
+      name,
     },
     role: row?.role ?? null,
     preferredLanguage: row?.preferred_language ?? null,
@@ -457,8 +641,44 @@ export async function getSessionUser() {
 }
 
 export async function signOut() {
-  const auth = await authActions();
-  await auth.signOut();
+  const store = await cookies();
+  let accessToken = store.get(ACCESS_TOKEN_COOKIE)?.value || null;
+  const refreshToken = store.get(REFRESH_TOKEN_COOKIE)?.value || null;
+
+  // The access cookie disappears when its token expires (an hour of idling),
+  // and an expired token cannot name the session to end. With only the
+  // refresh cookie left it is exchanged first, and the new token is the one
+  // that revokes: the refresh token behind the cookie must stop working too,
+  // not just vanish from this browser.
+  if (!accessToken && refreshToken) {
+    const renewed = await refreshSessionOnce(refreshToken);
+    if (renewed.ok) accessToken = renewed.accessToken;
+  }
+
+  // Ends THIS session on the Auth server, so the refresh token behind the
+  // cookie stops working too, and leaves the person's other devices signed in
+  // (`local`; the admin call's default is every session of the user). Best
+  // effort: the cookies are cleared whatever it says.
+  if (accessToken) {
+    try {
+      const { error } = await getAdminClient().auth.admin.signOut(
+        accessToken,
+        "local",
+      );
+      if (error) {
+        console.error("[auth] sign-out not recorded by the Auth server:", {
+          status: (error as { status?: number }).status,
+        });
+      }
+    } catch (err) {
+      console.error(
+        "[auth] sign-out failed:",
+        err instanceof Error ? err.message : "unknown",
+      );
+    }
+  }
+
+  clearSessionCookies(store, (name) => store.has(name));
 
   return { ok: true };
 }
@@ -502,15 +722,9 @@ export async function resendVerificationEmail(email: string) {
     userAgent: agent,
   });
 
-  const client = await createInsForgeServerClient();
-  const { error } = await client.auth.resendVerificationEmail({
-    email: address,
-    // Built here, never taken from the caller — the page used to pass
-    // `window.location.origin`, and this is an HTTP endpoint like any other.
-    redirectTo: `${getAppUrl()}/sign-in`,
-  });
-
-  if (error) console.error("[auth] resend failed:", error.message);
+  // Sent after the response and only for an address that has an unconfirmed
+  // account; everybody is told the same thing.
+  await deliverAfterResponse(() => sendAccountCode("verify", address));
 
   return { ok: true, code: null };
 }
@@ -560,24 +774,11 @@ export async function sendResetPasswordEmail(email: string) {
     userAgent: agent,
   });
 
-  const client = await createInsForgeServerClient();
-  const { error } = await client.auth.sendResetPasswordEmail({
-    email: address,
-    /**
-     * Built here, never taken from the caller.
-     *
-     * The page used to pass `window.location.origin`, and a Server Action is
-     * an HTTP endpoint: anyone could have called this one with an address of
-     * their own choosing and had the centre email a link to it.
-     */
-    redirectTo: `${getAppUrl()}/sign-in`,
-  });
-
-  // Logged, and then swallowed. Whether an address has an account behind it is
-  // not this form's to tell: it asks for no password, so one request per
-  // address would otherwise hand over the whole client list. Everybody is told
-  // the code is on its way.
-  if (error) console.error("[auth] reset email failed:", error.message);
+  // Whether an address has an account behind it is not this form's to tell:
+  // it asks for no password, so one request per address would otherwise hand
+  // over the whole client list. Everybody is told the code is on its way, and
+  // the email is sent after the answer so the time it takes is the same too.
+  await deliverAfterResponse(() => sendAccountCode("reset", address));
 
   return { ok: true, code: null };
 }
@@ -636,15 +837,26 @@ export async function resetPassword(
   // The same rising cost as the sign-in, paid before the code is checked.
   await wait(backoffMs(failures));
 
-  const client = await createInsForgeServerClient();
-
-  const { data, error: exchangeError } =
-    await client.auth.exchangeResetPasswordToken({
+  // The code is checked by the Auth server (`verifyOtp`). It answers with a
+  // short-lived session, which is used here and thrown away: it never reaches
+  // the browser, and nothing signs the person in.
+  const { data: verified, error: exchangeError } =
+    await createAuthClient().verifyOtp({
       email: address,
-      code: parsed.data.otp,
+      token: parsed.data.otp,
+      type: "recovery",
     });
 
-  if (exchangeError || !data?.token) {
+  if (exchangeError || !verified?.user) {
+    // An outage or a rate limit of the Auth server is not a wrong code: it
+    // must not spend one of the five.
+    const failure = exchangeError
+      ? classifyAuthError(exchangeError)
+      : "rejected";
+    if (failure === "transient" || failure === "rate_limited") {
+      return { ok: false, error: { code: "generic" as const } };
+    }
+
     await recordAuthEvent({
       email: address,
       outcome: "reset_bad_code",
@@ -665,14 +877,33 @@ export async function resetPassword(
     return { ok: false, error: { code: "bad_code" as const, remaining } };
   }
 
-  const { error: resetError } = await client.auth.resetPassword({
-    newPassword: parsed.data.newPassword,
-    otp: data.token,
+  const admin = getAdminClient().auth.admin;
+  const { error: resetError } = await admin.updateUserById(verified.user.id, {
+    password: parsed.data.newPassword,
   });
 
   if (resetError) {
-    console.error("[auth] reset failed after exchange:", resetError.message);
+    console.error("[auth] reset failed after the code was accepted:", {
+      status: (resetError as { status?: number }).status,
+      code: (resetError as { code?: string }).code,
+    });
     return { ok: false, error: { code: "generic" as const } };
+  }
+
+  // Somebody who reached the mailbox and chose a new password is usually
+  // somebody who lost the old one, or fears somebody else has it: every
+  // session of this account, the temporary one included, ends here. Best
+  // effort; the password has already changed.
+  if (verified.session?.access_token) {
+    try {
+      const { error } = await admin.signOut(
+        verified.session.access_token,
+        "global",
+      );
+      if (error) console.error("[auth] sessions not revoked after a reset");
+    } catch {
+      console.error("[auth] sessions not revoked after a reset");
+    }
   }
 
   await recordAuthEvent({

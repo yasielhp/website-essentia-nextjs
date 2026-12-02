@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { serverEnv } from "@/lib/env";
+import { signingSecret } from "@/lib/env";
 
 /**
  * Which bookings of the public form THIS browser started.
@@ -23,17 +23,10 @@ export const MAX_CLAIMS = 5;
 /** How long a claim lives: a draft is released long before. */
 export const CLAIM_MAX_AGE_S = 24 * 60 * 60;
 
-function secret(): string {
-  // `||`, not `??`: a variable left empty in a copied .env is no secret.
-  return (
-    process.env.BOOKING_CLAIM_SECRET ||
-    process.env.OAUTH_STATE_SECRET ||
-    serverEnv.insforgeServiceKey
-  );
-}
-
 function signatureOf(bookingId: string): string {
-  return createHmac("sha256", secret())
+  // `BOOKING_CLAIM_SECRET`, else `OAUTH_STATE_SECRET`, else the service-role
+  // key; throws, naming those variables, when none is set (`signingSecret`).
+  return createHmac("sha256", signingSecret("booking-claim"))
     .update(`booking-claim|${bookingId.toLowerCase()}`)
     .digest("base64url");
 }

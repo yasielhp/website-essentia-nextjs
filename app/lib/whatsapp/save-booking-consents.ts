@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { getAdminClient } from "@/lib/insforge-admin";
-import { authenticate } from "@/lib/auth-guard";
+import { authenticate, requestAccessToken } from "@/lib/auth-guard";
 import { clientIp } from "@/lib/auth-security";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import { subscribeUnlessUnsubscribed } from "@/lib/newsletter";
@@ -81,8 +81,11 @@ export async function saveBookingConsentsCore(
       return { ok: false, error: "rate_limited" };
     }
 
+    // The browser sends no token once its access cookie has expired (an hour
+    // of idling); she may still be signed in, and the cookie `proxy.ts`
+    // renewed for this request says so.
     const result = await writeBookingConsents(
-      accessToken,
+      accessToken || (await requestAccessToken()),
       input,
       {
         authenticate: async (token) => {

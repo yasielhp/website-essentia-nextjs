@@ -6,15 +6,13 @@ import { ADMIN_ROLES, AuthError, requireRole } from "@/lib/auth-guard";
 /**
  * Creates an auth account on someone else's behalf, from the dashboard.
  *
- * This must never run through the caller's own session. The browser used to
- * call `insforge.auth.signUp()` directly, which signs the *caller* in as the
- * account it just created — harmless while the SDK only held a token in
- * memory, and a real hazard now that a successful sign-up writes session
- * cookies: an administrator would create a user and silently become them.
- *
- * The admin client carries the service key and no cookie store, so the
- * caller's session is untouched. `requireRole` is what stands between this
- * endpoint and anyone on the internet — Server Actions are public HTTP.
+ * This must never run through the caller's own session: signing the new
+ * account in would make an administrator silently become the user she just
+ * created. It goes through the Auth server's ADMIN API (`createUser`) with the
+ * service key and no cookie store, so the caller's session is untouched, and
+ * the account is born confirmed (no email is sent, none is asked for).
+ * `requireRole` is what stands between this endpoint and anyone on the
+ * internet — Server Actions are public HTTP.
  */
 export async function createUserAccount(
   accessToken: string | null,
@@ -29,13 +27,15 @@ export async function createUserAccount(
     throw err;
   }
 
-  const { data, error } = await getAdminClient().auth.signUp({
-    email,
+  const trimmedName = name.trim();
+  const { data, error } = await getAdminClient().auth.admin.createUser({
+    email: email.trim().toLowerCase(),
     password,
-    name,
+    email_confirm: true,
+    user_metadata: { name: trimmedName, full_name: trimmedName },
   });
 
-  const userId = (data as { user?: { id: string } } | null)?.user?.id ?? null;
+  const userId = data?.user?.id ?? null;
 
   return {
     userId,

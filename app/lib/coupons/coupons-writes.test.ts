@@ -199,15 +199,23 @@ const RELEASE_IMPORTERS: string[] = [
  *  - `app/lib/coupons/preview.ts` (1): the read-only facade the public check
  *    hands its callees; it passes on the name it is given and exposes only
  *    `select`, so it cannot write whatever the name;
- *  - `app/components/ui/image-upload.tsx` (2): the storage API's `from(bucket)`,
- *    files and not tables.
+ *  - `app/lib/supabase-client.ts` (3): the one module that imports the SDK
+ *    the wrappers are built on, so it now counts as holding a client. The
+ *    three are mentions of `.database.from(...)`, `.storage.from(...)` and
+ *    `supabase.from()` in its doc comments (read 2026-12-02): it has no
+ *    query, and a fourth would be code or a new comment, to read before it
+ *    is counted here;
+ * (The storage API's `from(bucket)`, files and not tables, used to be here as
+ * `app/components/ui/image-upload.tsx` (2). It now lives in
+ * `app/lib/storage-upload.ts`, which is handed the storage and holds no
+ * database client, so this count does not see it, and image-upload.tsx has none.)
  * A new entry here is a decision somebody makes knowing that.
  */
 const DYNAMIC_FROM: Record<string, number> = {
   "app/actions/contacts.ts": 1,
-  "app/components/ui/image-upload.tsx": 2,
   "app/lib/contacts/event-registration.ts": 1,
   "app/lib/coupons/preview.ts": 1,
+  "app/lib/supabase-client.ts": 3,
   "app/lib/whatsapp/suppression.ts": 3,
 };
 
@@ -239,10 +247,12 @@ const aliased = (table: string) =>
  * a sidebar entry that happens to be called "coupons".
  */
 const usesDatabase = (source: string) =>
-  /insforge(-admin|-public)?["']|getAdminClient|\.from\s*\(/.test(source);
+  /@supabase\/[\w./-]+["']|insforge(-admin|-public)?["']|getAdminClient|\.from\s*\(/.test(
+    source,
+  );
 /** The narrower test: the client itself, not a call that merely looks like one. */
 const holdsClient = (source: string) =>
-  /@insforge\/sdk["']|insforge(-admin|-public)?["']|getAdminClient/.test(
+  /@insforge\/sdk["']|@supabase\/[\w./-]+["']|insforge(-admin|-public)?["']|getAdminClient/.test(
     source,
   );
 /** A table's name handed to a variable or property, in a module that has a client. */
@@ -785,6 +795,26 @@ describe("the checks themselves, and the bypasses they now catch", () => {
     expect(holdsClient('import { createClient } from "@insforge/sdk";')).toBe(
       true,
     );
+    // The SDK the wrappers are built on now: a module that imports it makes
+    // its own client, whatever it is called (a type-only import counts too:
+    // better one module examined than one missed).
+    expect(
+      holdsClient('import { createClient } from "@supabase/supabase-js";'),
+    ).toBe(true);
+    expect(
+      holdsClient(
+        'import type { SupabaseClient } from "@supabase/supabase-js";',
+      ),
+    ).toBe(true);
+    expect(holdsClient('import { x } from "@supabase/postgrest-js";')).toBe(
+      true,
+    );
+    expect(
+      usesDatabase(
+        'const { createClient } = require("@supabase/supabase-js");',
+      ),
+    ).toBe(true);
+    expect(holdsClient('import { x } from "@/lib/auth-client";')).toBe(false);
     expect(holdsClient('import { x } from "@/lib/insforge";')).toBe(true);
     expect(holdsClient('import { x } from "@/lib/coupons/rules";')).toBe(false);
     // The words the check looks for, in a comment, would fail save.ts: which

@@ -7,9 +7,13 @@ import { AuthError, authenticate } from "@/lib/auth-guard";
  * Sets a user's password.
  *
  * Allowed for administrators (resetting any account) and for any signed-in user
- * changing their own password. `accessToken` is the caller's Insforge access
- * token: Server Actions are public HTTP endpoints, so without this check anyone
- * could reset an administrator's password. See `app/lib/auth-guard.ts`.
+ * changing their own password. `accessToken` is the caller's access token:
+ * Server Actions are public HTTP endpoints, so without this check anyone could
+ * reset an administrator's password. See `app/lib/auth-guard.ts`.
+ *
+ * The change goes through the Auth server's admin API (`updateUserById`, the
+ * service key): there is no database function that writes the auth tables
+ * any more.
  */
 export async function setUserPassword(
   accessToken: string | null,
@@ -34,10 +38,9 @@ export async function setUserPassword(
     return { error: "La contraseña debe tener al menos 8 caracteres." };
   }
 
-  const { error } = await getAdminClient().database.rpc(
-    "admin_set_user_password",
-    { p_user_id: userId, p_new_password: newPassword },
-  );
+  const { error } = await getAdminClient().auth.admin.updateUserById(userId, {
+    password: newPassword,
+  });
 
   if (error) {
     return {
