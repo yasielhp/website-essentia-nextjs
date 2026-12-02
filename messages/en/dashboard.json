@@ -3143,7 +3143,7 @@
       "newClients": "New clients only",
       "newClientsHelp": "New means no confirmed or completed booking under that email (the one being paid does not count).",
       "newsletter": "Subscribed to the newsletter",
-      "newsletterHelp": "They accepted to receive news and have not unsubscribed.",
+      "newsletterHelp": "They accepted to receive news and have not unsubscribed. When that is all a client lacks, the payment step tells her to turn on news and offers in her details.",
       "conditionsLabel": "Conditions",
       "conditionsPlaceholder": "Choose one or both conditions",
       "segmentsFailed": "The segments could not be loaded.",

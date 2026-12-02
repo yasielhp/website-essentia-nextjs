@@ -91,6 +91,7 @@ const PUBLIC_REASONS: ReadonlySet<string> = new Set<PublicCouponReason>([
   "invalid",
   "not_for_treatment",
   "not_for_booking",
+  "needs_newsletter",
   "could_not_check",
 ]);
 

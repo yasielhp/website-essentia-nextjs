@@ -468,13 +468,27 @@ export type Persist =
  * still her code, and the online discount may change); drop it when it was
  * removed or refused for a reason that will not change. Anything else (a check
  * in flight, a transient failure) leaves what is kept as it is.
+ *
+ * One refusal WRITES the code: `needsNewsletter`. The code is real and all she
+ * lacks is the newsletter, which she gives two steps back, in her details;
+ * kept, the step asks about it again when she comes forward, and a code she
+ * typed is applied without being typed twice. (`notice` and `rejected` are
+ * optional so a caller that only knows the three first fields still reads.)
  */
 export function persistOf(
-  state: Pick<CouponStepState, "phase" | "code" | "dropStored">,
+  state: Pick<CouponStepState, "phase" | "code" | "dropStored"> &
+    Partial<Pick<CouponStepState, "notice" | "rejected">>,
 ): Persist {
   if ((state.phase === "applied" || state.phase === "beaten") && state.code) {
     return { kind: "write", code: state.code };
   }
   if (state.dropStored) return { kind: "clear" };
+  if (
+    state.phase === "error" &&
+    state.notice === "needsNewsletter" &&
+    state.rejected
+  ) {
+    return { kind: "write", code: state.rejected };
+  }
   return null;
 }

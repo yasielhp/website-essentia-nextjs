@@ -36,7 +36,8 @@ import type { PublicCouponReason } from "@/lib/coupons/types";
  *    discarded there. Nothing here is cancelled: a cancelled question would
  *    leave the reducer waiting for an answer that never comes.
  *  - What the browser keeps follows the state (`persistOf`): written once the
- *    server has confirmed the code, dropped when it was removed or cannot work.
+ *    server has confirmed the code, dropped when it was removed or cannot work,
+ *    and written too when all she lacks is the newsletter (`needsNewsletter`).
  *  - A coupon link (`urlCode`) is written to the browser's copy at once, so
  *    the step asks about it like a code typed.
  *
@@ -154,16 +155,19 @@ export function useCouponStep({
     });
   }, [state, inputs]);
 
-  // What the browser keeps follows what the server confirmed.
+  // What the browser keeps follows what the server confirmed (and a code
+  // refused only for the newsletter is kept for her way back from her details).
   useEffect(() => {
     const persist = persistOf({
       phase: state.phase,
       code: state.code,
       dropStored: state.dropStored,
+      notice: state.notice,
+      rejected: state.rejected,
     });
     if (persist?.kind === "write") writeAppliedCode(persist.code);
     else if (persist?.kind === "clear") clearAppliedCode();
-  }, [state.phase, state.code, state.dropStored]);
+  }, [state.phase, state.code, state.dropStored, state.notice, state.rejected]);
 
   // Plain functions: the React Compiler memoizes them, and a hand-written
   // `useCallback` here only fights its inference.

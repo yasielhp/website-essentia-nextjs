@@ -28,6 +28,7 @@ export type CouponNoticeKey =
   | "invalid"
   | "notForTreatment"
   | "notForBooking"
+  | "needsNewsletter"
   | "couldNotCheck"
   | "rateLimited"
   | "invalidRequest"
@@ -39,6 +40,7 @@ export const COUPON_NOTICE_KEYS: readonly CouponNoticeKey[] = [
   "invalid",
   "notForTreatment",
   "notForBooking",
+  "needsNewsletter",
   "couldNotCheck",
   "rateLimited",
   "invalidRequest",
@@ -54,6 +56,7 @@ const NOTICE_OF: Record<CouponReason, CouponNoticeKey> = {
   invalid: "invalid",
   not_for_treatment: "notForTreatment",
   not_for_booking: "notForBooking",
+  needs_newsletter: "needsNewsletter",
   could_not_check: "couldNotCheck",
   rate_limited: "rateLimited",
   invalid_request: "invalidRequest",
@@ -79,22 +82,27 @@ export function noticeOf(reason: unknown): CouponNoticeKey {
  *  - everything else depends on what she is booking or on the moment, so the
  *    code stays: a code from a link that does not apply to THIS treatment must
  *    still be there when she goes back and picks one it applies to.
+ *  - `needsNewsletter` stays for the same reason, and more: the step WRITES it
+ *    to the browser's copy even when she typed it (`persistOf`), so that going
+ *    back to her details, ticking the news box and coming forward applies it
+ *    with nothing typed again.
  */
 export function keepsStored(notice: CouponNoticeKey): boolean {
   return notice !== "invalid" && notice !== "invalidRequest";
 }
 
-/** The four reasons the public hears, from what a response body says. */
+/** The reasons the public hears, from what a response body says. */
 const PUBLIC_REASONS: ReadonlySet<string> = new Set<PublicCouponReason>([
   "invalid",
   "not_for_treatment",
   "not_for_booking",
+  "needs_newsletter",
   "could_not_check",
 ]);
 
 /**
  * The reason in the body of the checkout's `coupon_unavailable`, read as the
- * network's data: anything that is not one of the four public reasons is
+ * network's data: anything that is not one of the public reasons is
  * `could_not_check` (and in particular the team's own words never reach the
  * screen, even if a bug put them in the body).
  */

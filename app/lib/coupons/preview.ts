@@ -146,8 +146,9 @@ export const previewCouponSchema = z.strictObject({
 export type PreviewCouponInput = z.input<typeof previewCouponSchema>;
 
 /**
- * What the browser hears when it is no. The four of `PublicCouponReason`
- * (`invalid`, `not_for_treatment`, `not_for_booking`, `could_not_check`) plus
+ * What the browser hears when it is no. The five of `PublicCouponReason`
+ * (`invalid`, `not_for_treatment`, `not_for_booking`, `needs_newsletter`,
+ * `could_not_check`) plus
  * two that only this action can say: `rate_limited` (too many checks, or for
  * too many addresses, from one caller) and `invalid_request` (not what the
  * step sends).
@@ -181,6 +182,7 @@ const PUBLIC_REASONS: ReadonlySet<string> = new Set<PublicCouponReason>([
   "invalid",
   "not_for_treatment",
   "not_for_booking",
+  "needs_newsletter",
   "could_not_check",
 ]);
 

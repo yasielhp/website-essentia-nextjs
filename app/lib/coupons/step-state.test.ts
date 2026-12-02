@@ -44,7 +44,7 @@ const run = (events: CouponEvent[], from = INITIAL_COUPON_STATE) =>
 
 const applied: CouponOutcome = { kind: "applied", preview: OK };
 const refused = (
-  notice: "invalid" | "notForTreatment" | "couldNotCheck",
+  notice: "invalid" | "notForTreatment" | "couldNotCheck" | "needsNewsletter",
   keepStored = notice !== "invalid",
 ): CouponOutcome => ({ kind: "refused", notice, keepStored, notOpen: false });
 
@@ -761,6 +761,57 @@ describe("what the browser keeps", () => {
     expect(persistOf(answer(refused("invalid")))).toEqual({ kind: "clear" });
     expect(persistOf(answer(refused("couldNotCheck")))).toBeNull();
     expect(persistOf(answer(refused("notForTreatment")))).toBeNull();
+  });
+
+  test("a code refused only for the newsletter is WRITTEN, so it is asked about again when she comes back from her details", () => {
+    const asked = run([
+      { type: "SYNC", key: KEY, stored: null, bookingPending: false },
+      { type: "APPLY", text: "bienvenida10", bookingPending: false },
+    ]);
+    const told = run(
+      [
+        {
+          type: "RESOLVED",
+          request: asked.request,
+          outcome: refused("needsNewsletter"),
+        },
+      ],
+      asked,
+    );
+    expect(told).toMatchObject({
+      phase: "error",
+      notice: "needsNewsletter",
+      code: null,
+      rejected: "BIENVENIDA10",
+    });
+    // A code she TYPED is kept, in its normalised form.
+    expect(persistOf(told)).toEqual({ kind: "write", code: "BIENVENIDA10" });
+    // She goes back (the step leaves the screen) and forward again: the step
+    // asks about that code by itself.
+    const away = run(
+      [{ type: "SYNC", key: null, stored: null, bookingPending: false }],
+      told,
+    );
+    const back = run(
+      [
+        {
+          type: "SYNC",
+          key: KEY,
+          stored: "BIENVENIDA10",
+          bookingPending: false,
+        },
+      ],
+      away,
+    );
+    expect(back).toMatchObject({ phase: "checking", code: "BIENVENIDA10" });
+    // Closing the notice forgets it, like any other refusal.
+    expect(persistOf(run([{ type: "DISMISS" }], told))).toEqual({
+      kind: "clear",
+    });
+    // The three fields a caller always had are still enough to ask.
+    expect(
+      persistOf({ phase: "error", code: null, dropStored: false }),
+    ).toBeNull();
   });
 
   test("applying a new code after a drop lifts the drop", () => {
