@@ -549,7 +549,7 @@ describe.skipIf(!LIVE)(
       });
 
       test(
-        "a reuse OUTSIDE the interval: two steps back is 'refresh_token_already_used' (rejected), one step back is still tolerated, and on this GoTrue the session itself SURVIVES",
+        "a reuse OUTSIDE the interval: two steps back is 'refresh_token_already_used' (rejected), one step back is still tolerated, and the session itself survives (2.186.0) or ends (2.197.0)",
         async () => {
           const two = await account();
           const one = await account();
@@ -570,11 +570,23 @@ describe.skipIf(!LIVE)(
           expect(session.classifyRefreshError(twoBack.error)).toBe("rejected");
           expect(session.classifyAuthError(twoBack.error)).toBe("rejected");
 
-          // The plan says such a reuse destroys the whole session. On 2.186.0 it
-          // only refuses the old token: the current one still works.
+          // Seen: on GoTrue 2.186.0 such a reuse only refuses the old token and
+          // the current one still works; on 2.197.0 (the VPS's image) it revokes
+          // the whole session, so the current token is refused too, with the
+          // same code. Either way the app's answer is the same: `rejected`,
+          // the cookies are cleared and she signs in again.
           const current = await refresh(a2.session!.refresh_token);
-          expect(current.error).toBeNull();
-          expect(current.session).not.toBeNull();
+          if (current.error) {
+            expect(shape(current.error)).toMatchObject({
+              status: 400,
+              code: "refresh_token_already_used",
+            });
+            expect(session.classifyRefreshError(current.error)).toBe(
+              "rejected",
+            );
+          } else {
+            expect(current.session).not.toBeNull();
+          }
 
           const oneBack = await refresh(b0.refresh_token);
           expect(oneBack.error).toBeNull();
@@ -624,7 +636,7 @@ describe.skipIf(!LIVE)(
         expect(session.classifyRefreshError(gone.error)).toBe("rejected");
       });
 
-      test("the other ways a session ends all read as 'rejected': the account deleted, the session row gone, the account banned (its existing access token still works until it expires)", async () => {
+      test("the other ways a session ends all read as 'rejected': the account deleted, the session row gone, the account banned (its existing access token works until it expires on 2.186.0 and is refused at once on 2.197.0)", async () => {
         const deleted = await account();
         const d = await login(deleted.email);
         await adminApi().deleteUser(deleted.id);
@@ -667,7 +679,18 @@ describe.skipIf(!LIVE)(
           password: PASSWORD,
         });
         expect(shape(signIn.error)).toMatchObject({ code: "user_banned" });
-        expect((await auth().getUser(b.access_token)).error).toBeNull();
+        // Seen: GoTrue 2.186.0 still answers getUser for a banned account's
+        // existing access token until it expires; 2.197.0 (the VPS's image)
+        // refuses it at once, 403 `user_banned`. The app is right with both: a
+        // refusal is GoTrue's own word, so it is `rejected` (no session).
+        const bannedToken = await auth().getUser(b.access_token);
+        if (bannedToken.error) {
+          expect(shape(bannedToken.error)).toMatchObject({
+            status: 403,
+            code: "user_banned",
+          });
+          expect(session.classifyAuthError(bannedToken.error)).toBe("rejected");
+        }
       });
 
       test("refreshSessionOnce and planSessionUpdate: a good token renews, a dead or damaged one clears the cookies, a valid access token changes nothing", async () => {
@@ -760,17 +783,18 @@ describe.skipIf(!LIVE)(
     // -------------------------------------------------------------------------
 
     describe("the admin API and the public one", () => {
-      test("createUser: confirmed on request, and NOT confirmed otherwise even though this stack has autoconfirm on", async () => {
+      test("createUser: confirmed on request, and NOT confirmed otherwise whether this stack has autoconfirm on or off", async () => {
         const settings = (await (
           await fetch(`${stack.apiUrl}/auth/v1/settings`, {
             headers: { apikey: stack.serviceKey },
           })
         ).json()) as Record<string, unknown>;
-        // The plan's checklist says autoconfirm OFF; the local stack has it ON.
-        // It does not change what `createUser` does: the admin endpoint decides
-        // by `email_confirm` alone.
+        // The Supabase CLI's stack has autoconfirm ON and the VPS's compose OFF
+        // (`ENABLE_EMAIL_AUTOCONFIRM` defaults to false): it does not change
+        // what `createUser` does, the admin endpoint decides by `email_confirm`
+        // alone, and this test passes with either.
         expect(settings.disable_signup).toBe(true);
-        expect(settings.mailer_autoconfirm).toBe(true);
+        expect(typeof settings.mailer_autoconfirm).toBe("boolean");
 
         const confirmed = await account();
         const read = await adminApi().getUserById(confirmed.id);
@@ -1050,10 +1074,15 @@ describe.skipIf(!LIVE)(
           const status = async (name: string) =>
             (await asPublic(byName[name]!)).status;
           // KNOWN: the mail endpoints answer differently for an address with
-          // an account (500: no SMTP) and for one without (200 or 422).
-          expect(await status("recover (account)")).toBe(500);
+          // an account and for one without. On GoTrue 2.186.0 `/recover` says
+          // 500 (no SMTP) for an account and 200 for a stranger; on 2.197.0 (the
+          // VPS's image) it says 200 to both, but `/magiclink` and `/otp` still
+          // tell them apart: an account gets 500 or 429 (the per-address send
+          // limit), a stranger 422 `signup_disabled`.
+          expect([200, 429, 500]).toContain(await status("recover (account)"));
           expect(await status("recover (stranger)")).toBe(200);
-          expect(await status("magiclink (account)")).toBe(500);
+          const magicAccount = await status("magiclink (account)");
+          expect([429, 500]).toContain(magicAccount);
           expect(await status("magiclink (stranger)")).toBe(422);
           // And the password grant is open to the public key: GoTrue's own
           // rate limit is the only counter in front of it.
@@ -1075,22 +1104,25 @@ describe.skipIf(!LIVE)(
               r.bearer,
             );
             // The gateway's own refusal: its body, not GoTrue's (no `code`).
+            // Kong 3.9 adds a `request_id` to it, Kong 2.8 did not: match, not equal.
             expect({ r: r.name, status: refused.status }).toEqual({
               r: r.name,
               status: 403,
             });
-            expect(refused.body).toEqual({
+            expect(refused.body).toMatchObject({
               message: "You cannot consume this service",
             });
+            expect(refused.body?.error_code).toBeUndefined();
             // With no key at all it is the gateway's too, and a different one.
             const none = await send(null, r.method, r.path, r.body, r.bearer);
             expect({ r: r.name, status: none.status }).toEqual({
               r: r.name,
               status: 401,
             });
-            expect(none.body).toEqual({
+            expect(none.body).toMatchObject({
               message: "No API key found in request",
             });
+            expect(none.body?.error_code).toBeUndefined();
           }
         }
 
@@ -1114,7 +1146,9 @@ describe.skipIf(!LIVE)(
         };
         expect((await publicBearer("password grant")).status).toBe(200);
         expect((await publicBearer("user")).status).toBe(200);
-        expect((await publicBearer("recover (account)")).status).toBe(500);
+        expect([200, 429, 500]).toContain(
+          (await publicBearer("recover (account)")).status,
+        );
         expect((await publicBearer("recover (stranger)")).status).toBe(200);
         expect((await publicBearer("signup")).body?.error_code).toBe(
           "signup_disabled",
@@ -1248,7 +1282,7 @@ describe.skipIf(!LIVE)(
         expect(fresh.error).toBeNull();
       });
 
-      test("the minimum password length is 6 on an UPDATE (weak_password, 422) and not checked on createUser; an address already taken is a bare 500", async () => {
+      test("the minimum password length is 6 on an UPDATE (weak_password, 422), and on createUser only from GoTrue 2.197.0; an address already taken is a bare 500", async () => {
         const a = await account();
         const b = await account();
         const short = await adminApi().updateUserById(a.id, {
@@ -1263,14 +1297,21 @@ describe.skipIf(!LIVE)(
         });
         expect(ok.error).toBeNull();
 
-        // `createUser` does not apply the minimum: the app's forms do
-        // (`signUpSchema`, `setUserPassword`), and only them.
+        // Seen: GoTrue 2.186.0's `createUser` does not apply the minimum (the
+        // app's forms do: `signUpSchema`, `setUserPassword`); 2.197.0, the VPS's
+        // image, does (422 `weak_password`). Nothing of the app depends on
+        // either: the forms ask for 8 characters and the importer sends a hash.
         const tiny = await adminApi().createUser({
           email: `live-tiny-${tag}@example.test`,
           password: "12345",
           email_confirm: true,
         });
-        expect(tiny.error).toBeNull();
+        if (tiny.error) {
+          expect(shape(tiny.error)).toMatchObject({
+            status: 422,
+            code: "weak_password",
+          });
+        }
         if (tiny.data.user) created.add(tiny.data.user.id);
 
         const clash = await adminApi().updateUserById(a.id, {

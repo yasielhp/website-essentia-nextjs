@@ -1076,9 +1076,16 @@ describe.skipIf(!LIVE)("the four wrappers against a real PostgREST", () => {
           (answer.headers.get("access-control-allow-methods") ?? "").split(","),
         ).toContain(method);
       }
-      const real = await fetch(`${stack.apiUrl}/rest/v1/`, {
-        headers: { Origin: origin, apikey: stack.anonKey },
-      });
+      // A table path, not the root: on the VPS's gateway (Kong 3.9.3 with the
+      // template's routes) the OpenAPI root `/rest/v1/` is admin only and its
+      // 403 carries no CORS headers. A missing table still goes through the
+      // route a real query takes (404 PGRST205), with the gateway's CORS headers.
+      const real = await fetch(
+        `${stack.apiUrl}/rest/v1/live_cors_probe?select=id`,
+        {
+          headers: { Origin: origin, apikey: stack.anonKey },
+        },
+      );
       await real.arrayBuffer();
       expect(real.headers.get("access-control-expose-headers")).toContain(
         "Content-Range",

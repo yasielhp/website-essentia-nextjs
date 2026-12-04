@@ -757,9 +757,16 @@ async function runAuthGateway(
   if (!read) failures.push("settings");
   // Positive controls for the other two services: the gateway's rule is on
   // /auth/v1/* only.
-  const rest = await fetch(`${base}/rest/v1/`, {
-    headers: { apikey: keys.anon, Authorization: `Bearer ${keys.anon}` },
-  });
+  // A table, not the root: on the VPS's gateway (Kong 3.9.3, Coolify's template
+  // of 2026-11-16) the OpenAPI root `/rest/v1/` is admin only and answers the
+  // public key 403, as it should. `service_settings` is readable by everybody
+  // (its active rows), so this is the route a real query takes.
+  const rest = await fetch(
+    `${base}/rest/v1/service_settings?select=id&limit=1`,
+    {
+      headers: { apikey: keys.anon, Authorization: `Bearer ${keys.anon}` },
+    },
+  );
   console.log(
     `${rest.status === 200 ? "PASS" : "FAIL"}  gateway PostgREST still answers the public key (HTTP ${rest.status})`,
   );
