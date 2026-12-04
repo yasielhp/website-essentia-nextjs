@@ -203,12 +203,19 @@ export function adminSql(
       return `(${lit(u.id)}, ${lit(u.email)}, ${lit(hashes.get(u.id) ?? null)}, ${u.verified}, '2026-06-0${(index % 9) + 1} 10:00:00+00', ${lit(profile)}::jsonb, '{"locale":"es"}'::jsonb, ${u.role === "admin"}, ${u.anonymous})`;
     })
     .join(",\n  ");
-  return `
--- roles of Insforge
-CREATE ROLE anon NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE project_admin LOGIN PASSWORD 'rehearsal-project-admin' BYPASSRLS;
+  return `${adminSchemaSql()}
+INSERT INTO auth.users (id, email, password, email_verified, created_at, profile, metadata, is_project_admin, is_anonymous) VALUES
+  ${rows};
+`;
+}
 
+/**
+ * The default ACLs of schema public, as default-acl.json lists them. The real-data check
+ * runs them AFTER loading the dump: a dump carries no REVOKE against default privileges,
+ * so a source that had them before the load would hold more than the real one.
+ */
+export function defaultAclSql(): string {
+  return `
 -- the default ACLs of schema public, as default-acl.json lists them
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO project_admin;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
@@ -217,7 +224,21 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, USAGE 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO project_admin;
 ALTER DEFAULT PRIVILEGES FOR ROLE project_admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE project_admin IN SCHEMA public GRANT SELECT, USAGE ON SEQUENCES TO anon, authenticated;
+`;
+}
 
+/**
+ * Roles, default ACLs, extensions, the `auth` schema and `auth.uid()`: everything
+ * the source stand-in needs EXCEPT its users. `real-source.ts` adds the real ones.
+ */
+export function adminSchemaSql(opts: { defaultAcls?: boolean } = {}): string {
+  return `
+-- roles of Insforge
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE project_admin LOGIN PASSWORD 'rehearsal-project-admin' BYPASSRLS;
+
+${opts.defaultAcls === false ? "" : defaultAclSql()}
 -- the extensions live in public and belong to postgres (358 functions there on the real source)
 CREATE EXTENSION btree_gist WITH SCHEMA public;
 CREATE EXTENSION pgcrypto WITH SCHEMA public;
@@ -244,9 +265,6 @@ GRANT SELECT, REFERENCES ON auth.users TO project_admin;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
   AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, project_admin;
-
-INSERT INTO auth.users (id, email, password, email_verified, created_at, profile, metadata, is_project_admin, is_anonymous) VALUES
-  ${rows};
 `;
 }
 
