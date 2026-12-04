@@ -10,7 +10,9 @@ import {
  *
  *  - `uploadPublicImage`: straight from the browser into a public bucket, with
  *    the signed-in user's token (the Storage policies of the `events` bucket
- *    decide who may write, not this code);
+ *    decide who may write, not this code: only an account whose role in
+ *    `profiles` is admin or staff, see `storage-policies.sql`; a partner's or a
+ *    client's upload comes back as "new row violates row-level security policy");
  *  - `uploadViaEndpoint`: the file goes to a staff-only route that compresses
  *    it and stores it with the service key (`/api/blog/upload`).
  *
@@ -48,7 +50,7 @@ function extensionFor(type: string): string {
  * `upsert` stays on, as it was with Insforge: the key carries a timestamp, so
  * it only matters for two uploads in the same millisecond. It also means the
  * bucket's policy must let the signed-in user SELECT and UPDATE as well as
- * INSERT.
+ * INSERT (the read is public and the update is as staff-only as the insert).
  */
 export async function uploadPublicImage(
   storage: UploadStorage,

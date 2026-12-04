@@ -277,6 +277,19 @@ let madeBtreeGist = false;
 const APP_TABLES = ["profiles", "service_settings"] as const;
 
 /**
+ * The three WRITE policies `scripts/supabase-migration/storage-policies.sql` puts on
+ * `storage.objects`. They call `public.get_user_role`, so Postgres will not drop that
+ * function while they exist: `dropScratchSchema` takes them off first (a run that died
+ * before its own cleanup would otherwise leave every later live file unable to rebuild
+ * the scratch schema). The public read does not depend on it and is not touched here.
+ */
+export const STORAGE_WRITE_POLICIES = [
+  "admin_staff_upload_events",
+  "admin_staff_update_events",
+  "admin_staff_delete_events",
+] as const;
+
+/**
  * Drops everything `createScratchSchema` makes. Never drops a table of the
  * same name that is not marked as ours.
  */
@@ -300,6 +313,9 @@ export async function dropScratchSchema(sql: SQL): Promise<void> {
     if ((rows[0] as { c: string | null }).c === MARK) {
       await sql.unsafe(`DROP TABLE public.${name} CASCADE`);
     }
+  }
+  for (const policy of STORAGE_WRITE_POLICIES) {
+    await sql.unsafe(`DROP POLICY IF EXISTS ${policy} ON storage.objects`);
   }
   await sql.unsafe(`DROP FUNCTION IF EXISTS public.get_user_role(uuid)`);
   if (madeBtreeGist) {

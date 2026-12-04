@@ -4,12 +4,20 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   LIVE,
+  STORAGE_WRITE_POLICIES,
   adminSql,
+  createScratchSchema,
+  dropScratchSchema,
   liveStack,
   scrubEnvironment,
   guardFetchToLocal,
   type LiveStack,
 } from "@/lib/live-local";
+import {
+  collectCatalog,
+  diffCatalogs,
+} from "../../scripts/supabase-migration/parity-lib";
+import { connectBun, readOnlyGuard } from "../../scripts/supabase-migration/db";
 import {
   STORAGE_KEY,
   ensureBuckets,
@@ -26,8 +34,10 @@ import {
  * Storage through the app's helpers (`storage-url.ts`, `storage-upload.ts`,
  * the wrappers' `.storage`) against a REAL Supabase Storage: the four buckets
  * made the way the import script makes them, the policies of
- * `scripts/supabase-migration/storage-policies.sql`, what a signed-in user,
- * the public key and the service key may write and read, the address of a
+ * `scripts/supabase-migration/storage-policies.sql`, what each kind of account
+ * (an administrator, a staff member, a partner, a client, an account with no
+ * profile), the public key and the service key may write and read (writes to
+ * `events` are for admin and staff only, the read is public), the address of a
  * public object against a real fetch, and a private bucket that must not be
  * readable. SKIPPED unless `SUPABASE_LIVE_LOCAL` is set; how to run it is in
  * `app/lib/live-local.ts`.
@@ -35,8 +45,10 @@ import {
  * Written against Storage 1.35.3 on Postgres 17.6 (the Supabase CLI's local
  * stack). The exact status and message of a refusal are that version's.
  *
- * It creates buckets named `blog`, `campaigns`, `events` and `consents` and
- * the four policies on `storage.objects`: it REFUSES to run when a bucket of
+ * It creates buckets named `blog`, `campaigns`, `events` and `consents`, the
+ * four policies on `storage.objects` and the scratch `profiles` table and
+ * `get_user_role` function that the three write policies call (the roles of the
+ * accounts it makes are rows of that table): it REFUSES to run when a bucket of
  * those names already holds objects, and removes what it made.
  */
 
@@ -53,8 +65,9 @@ const BUCKETS = [
   { name: "events", public: true },
   { name: "consents", public: false },
 ];
-const POLICY_NAMES = [
-  "public_read_events",
+const POLICY_NAMES = ["public_read_events", ...STORAGE_WRITE_POLICIES];
+/** What the file created until 2026-12-04 (any signed-in account may write `events`): dropped by the file. */
+const FORMER_POLICY_NAMES = [
   "authenticated_upload_events",
   "authenticated_update_events",
   "authenticated_delete_events",
@@ -87,7 +100,12 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
   const storageFetch: StorageFetch = (url, init) =>
     fetch(url, init as unknown as RequestInit);
 
-  async function makeUser() {
+  /**
+   * A signed-in account whose role in the scratch `profiles` table is `role`
+   * (`null`: no profile at all). `events` is writable for `admin` and `staff`
+   * only, so a test that is not about who may write uses a staff member.
+   */
+  async function makeUser(role: string | null = "staff") {
     const email = `live-storage-${tag}-${created.length}@example.test`;
     const made = await admin.getAdminClient().auth.admin.createUser({
       email,
@@ -96,6 +114,12 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
     });
     const id = made.data.user!.id;
     created.push(id);
+    if (role !== null) {
+      await sql.unsafe(
+        `INSERT INTO public.profiles (id, role, email, full_name) VALUES ($1, $2, $3, $4)`,
+        [id, role, email, `Live ${role}`],
+      );
+    }
     const signed = await authClientModule
       .createAuthClient()
       .signInWithPassword({ email, password: "Secret123" });
@@ -161,6 +185,9 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       }
     }
 
+    // The three write policies call `public.get_user_role`, which reads `profiles`.
+    await createScratchSchema(sql, stack);
+
     // The browser client reads `document.cookie`; a page of it is stubbed.
     const realHeaders = await import("next/headers");
     mock.module("next/headers", () => ({
@@ -181,13 +208,15 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
     try {
       for (const { name } of BUCKETS)
         await emptyAndDelete(name).catch(() => {});
-      for (const policy of POLICY_NAMES) {
+      for (const policy of [...POLICY_NAMES, ...FORMER_POLICY_NAMES]) {
         await sql.unsafe(`DROP POLICY IF EXISTS ${policy} ON storage.objects`);
       }
       await sql.unsafe(`DROP POLICY IF EXISTS live_stray ON storage.objects`);
       for (const id of created) {
         await admin.getAdminClient().auth.admin.deleteUser(id);
       }
+      // After the policies: Postgres will not drop `get_user_role` under them.
+      await dropScratchSchema(sql);
     } finally {
       await sql?.close();
       for (const restore of restores.reverse()) restore();
@@ -253,7 +282,7 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       expect(back.data?.public).toBe(false);
     });
 
-    test("the file applies as `supabase_admin` AND as `postgres` on this image, twice over, and leaves exactly its four policies", async () => {
+    test("the file applies as `supabase_admin` AND as `postgres` on this image, twice over, and leaves exactly its four policies: a public read and three writes that need the admin/staff role test", async () => {
       await asSql(stack.adminDbUrl, (s) => s.unsafe(policiesFile()));
       await asSql(stack.dbUrl, (s) => s.unsafe(policiesFile()));
       await asSql(stack.adminDbUrl, (s) => s.unsafe(policiesFile()));
@@ -263,22 +292,41 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       )) as { policyname: string; cmd: string; roles: string }[];
       expect(rows).toEqual([
         {
-          policyname: "authenticated_delete_events",
+          policyname: "admin_staff_delete_events",
           cmd: "DELETE",
           roles: "{authenticated}",
         },
         {
-          policyname: "authenticated_update_events",
+          policyname: "admin_staff_update_events",
           cmd: "UPDATE",
           roles: "{authenticated}",
         },
         {
-          policyname: "authenticated_upload_events",
+          policyname: "admin_staff_upload_events",
           cmd: "INSERT",
           roles: "{authenticated}",
         },
         { policyname: "public_read_events", cmd: "SELECT", roles: "{public}" },
       ]);
+      // The text the real server keeps, which the file's assertion and parity.ts read:
+      const text = (await sql.unsafe(
+        `SELECT policyname, qual, with_check FROM pg_policies
+          WHERE schemaname = 'storage' AND tablename = 'objects' ORDER BY policyname`,
+      )) as {
+        policyname: string;
+        qual: string | null;
+        with_check: string | null;
+      }[];
+      for (const row of text.filter(
+        (r) => r.policyname !== "public_read_events",
+      )) {
+        for (const clause of [row.qual, row.with_check].filter(Boolean)) {
+          expect(clause).toContain("bucket_id = 'events'::text");
+          expect(clause).toMatch(
+            /get_user_role\((auth\.)?uid\(\)\) = ANY \(ARRAY\['admin'::text, 'staff'::text\]\)/,
+          );
+        }
+      }
       const rls = (await sql.unsafe(
         `SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass`,
       )) as { relrowsecurity: boolean }[];
@@ -306,6 +354,84 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       } finally {
         await sql.unsafe(`DROP POLICY IF EXISTS live_stray ON storage.objects`);
       }
+    });
+
+    test("the file stops, before it changes anything, when the function its writes call is not there", async () => {
+      await sql.unsafe(
+        `ALTER FUNCTION public.get_user_role(uuid) RENAME TO get_user_role_away`,
+      );
+      try {
+        let message = "";
+        try {
+          await asSql(stack.adminDbUrl, (s) => s.unsafe(policiesFile()));
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain("get_user_role(uuid) does not exist");
+        expect(message).toContain("run restore.ts first");
+        const names = (await sql.unsafe(
+          `SELECT policyname FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' ORDER BY policyname`,
+        )) as { policyname: string }[];
+        expect(names.map((row) => row.policyname)).toEqual([
+          "admin_staff_delete_events",
+          "admin_staff_update_events",
+          "admin_staff_upload_events",
+          "public_read_events",
+        ]);
+      } finally {
+        await sql.unsafe(
+          `ALTER FUNCTION public.get_user_role_away(uuid) RENAME TO get_user_role`,
+        );
+      }
+    });
+
+    test("parity.ts reads the policies the real server keeps and finds nothing wrong; the former open write is reported by it AND really lets a client in (the refusals below are not vacuous)", async () => {
+      const storageDifferences = async () => {
+        const db = await connectBun(stack.adminDbUrl);
+        try {
+          const catalog = await db.readOnly((tx) =>
+            collectCatalog(readOnlyGuard(tx), { content: false }),
+          );
+          return diffCatalogs(catalog, catalog).differences.filter(
+            (d) => d.category === "storage.objects",
+          );
+        } finally {
+          await db.close();
+        }
+      };
+      expect(await storageDifferences()).toEqual([]);
+
+      const client = await makeUser("client");
+      const upload = async (key: string) =>
+        (await storageOf(client.token))
+          .from("events")
+          .upload(key, new Blob([WEBP], { type: "image/webp" }), {
+            upsert: true,
+          });
+      const before = await upload("parity/client-before.webp");
+      expect(before.error as StorageError).toMatchObject({ statusCode: "403" });
+
+      await sql.unsafe(
+        `CREATE POLICY authenticated_upload_events ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'events')`,
+      );
+      try {
+        const open = await storageDifferences();
+        expect(open.map((d) => [d.severity, d.key])).toEqual([
+          ["critical", "policy authenticated_upload_events"],
+        ]);
+        expect(open[0]!.message).toContain("ANY signed-in account");
+        // the hole is real: a client, who has no role here, writes `events`
+        const during = await upload("parity/client-during.webp");
+        expect(during.error).toBeNull();
+        await service().from("events").remove(["parity/client-during.webp"]);
+      } finally {
+        await sql.unsafe(
+          `DROP POLICY IF EXISTS authenticated_upload_events ON storage.objects`,
+        );
+      }
+      expect(await storageDifferences()).toEqual([]);
+      const after = await upload("parity/client-after.webp");
+      expect(after.error as StorageError).toMatchObject({ statusCode: "403" });
     });
 
     test("the file refuses a connection that is not the Supabase target", async () => {
@@ -497,7 +623,7 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
   // -------------------------------------------------------------------------
 
   describe("storage-upload.ts and storage-url.ts on real answers", () => {
-    test("a signed-in user's upload to `events` goes in; its public address answers 200 with the type it was given and a cache header", async () => {
+    test("a staff member's upload to `events` goes in; its public address answers 200 with the type it was given and a cache header", async () => {
       const user = await makeUser();
       const blob = new Blob([WEBP], { type: "image/webp" });
       const result = await uploads.uploadPublicImage(
@@ -551,33 +677,37 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       expect((refused.error as StorageError)?.statusCode).toBe("400");
     });
 
-    test("a signed-in user cannot write `blog`, the public key cannot write anywhere: 'new row violates row-level security policy' and the helper hands that text on", async () => {
-      const user = await makeUser();
+    test("an administrator and a staff member cannot write `blog`, `campaigns` or `consents` either, and the public key cannot write anywhere: 'new row violates row-level security policy' and the helper hands that text on", async () => {
       const blob = new Blob([WEBP], { type: "image/webp" });
-      const asUser = await uploads.uploadPublicImage(
-        await storageOf(user.token),
-        {
-          bucket: "blog",
-          folder: "uploads",
-          fileName: "x.png",
-          blob,
-          now: 2,
-        },
-      );
-      expect(asUser).toEqual({
-        ok: false,
-        message: "new row violates row-level security policy",
-      });
-      const raw = await (
-        await storageOf(user.token)
-      )
-        .from("blog")
-        .upload("uploads/y.webp", blob, { upsert: true });
-      // The HTTP status is 400 and the real one is in `statusCode`.
-      expect(raw.error as StorageError).toMatchObject({
-        status: 400,
-        statusCode: "403",
-      });
+      for (const role of ["admin", "staff"]) {
+        const user = await makeUser(role);
+        const asUser = await uploads.uploadPublicImage(
+          await storageOf(user.token),
+          {
+            bucket: "blog",
+            folder: "uploads",
+            fileName: "x.png",
+            blob,
+            now: 2,
+          },
+        );
+        expect(asUser, role).toEqual({
+          ok: false,
+          message: "new row violates row-level security policy",
+        });
+        for (const bucket of ["blog", "campaigns", "consents"]) {
+          const raw = await (
+            await storageOf(user.token)
+          )
+            .from(bucket)
+            .upload("uploads/y.webp", blob, { upsert: true });
+          // The HTTP status is 400 and the real one is in `statusCode`.
+          expect(raw.error as StorageError, `${role} ${bucket}`).toMatchObject({
+            status: 400,
+            statusCode: "403",
+          });
+        }
+      }
 
       const anon = await publicModule.insforgePublic.storage
         .from("events")
@@ -670,31 +800,126 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       });
     });
 
-    test("any signed-in account can overwrite and delete an object of `events` (the policy's own comment says so: accepted, copied from Insforge)", async () => {
-      const owner = await makeUser();
-      const stranger = await makeUser();
-      const key = "uploads/shared.webp";
-      const put = await (
-        await storageOf(owner.token)
-      )
-        .from("events")
-        .upload(key, new Blob([WEBP], { type: "image/webp" }), {
+    test("who may write `events`: an administrator and a staff member yes; a partner, a client, an account with no profile and the public key no, for upload, overwrite, update, move and delete, and what they aimed at is untouched; everybody may read", async () => {
+      const blob = (bytes: typeof WEBP) =>
+        new Blob([bytes], { type: "image/webp" });
+      const bytesOf = async (key: string) => {
+        const got = await service().from("events").download(key);
+        return got.error ? null : new Uint8Array(await got.data!.arrayBuffer());
+      };
+      const admin1 = await makeUser("admin");
+      const staff = await makeUser("staff");
+      const refused = {
+        partner: await makeUser("partner"),
+        client: await makeUser("client"),
+        "no profile": await makeUser(null),
+      };
+      const adminKey = "matrix/admin.webp";
+
+      // the two that may: each uploads her own object
+      const asAdmin = await storageOf(admin1.token);
+      const asStaff = await storageOf(staff.token);
+      expect(
+        (
+          await asAdmin
+            .from("events")
+            .upload(adminKey, blob(WEBP), { upsert: true })
+        ).error,
+      ).toBeNull();
+      expect(
+        (
+          await asStaff
+            .from("events")
+            .upload("matrix/staff.webp", blob(WEBP), { upsert: true })
+        ).error,
+      ).toBeNull();
+
+      // the ones that may not: every write is the row level security itself, and nothing changes
+      const rls = {
+        status: 400,
+        statusCode: "403",
+        message: "new row violates row-level security policy",
+      };
+      for (const [who, user] of Object.entries(refused)) {
+        const storage = (await storageOf(user.token)).from("events");
+        const own = await storage.upload(`matrix/${who}.webp`, blob(PNG), {
           upsert: true,
         });
-      expect(put.error).toBeNull();
-      const over = await (
-        await storageOf(stranger.token)
-      )
+        expect(own.error as StorageError, `${who} uploads`).toMatchObject(rls);
+        expect(
+          await bytesOf(`matrix/${who}.webp`),
+          `${who}: nothing stored`,
+        ).toBeNull();
+
+        const over = await storage.upload(adminKey, blob(PNG), {
+          upsert: true,
+        });
+        expect(over.error as StorageError, `${who} overwrites`).toMatchObject(
+          rls,
+        );
+        const update = await storage.update(adminKey, blob(PNG));
+        expect(update.error as StorageError, `${who} updates`).toMatchObject(
+          rls,
+        );
+        const moved = await storage.move(adminKey, `matrix/${who}-moved.webp`);
+        expect(moved.error as StorageError, `${who} moves`).toMatchObject({
+          statusCode: "404",
+        });
+        const removed = await storage.remove([adminKey]);
+        expect(removed.error, `${who} removes`).toBeNull();
+        expect(removed.data, `${who} removes`).toEqual([]);
+        expect(await bytesOf(adminKey), `${who}: the object is intact`).toEqual(
+          WEBP,
+        );
+        expect(await bytesOf(`matrix/${who}-moved.webp`)).toBeNull();
+      }
+      // the public key: the same
+      const anon = publicModule.insforgePublic.storage.from("events");
+      expect(
+        (await anon.upload("matrix/anon.webp", blob(PNG), { upsert: true }))
+          .error as StorageError,
+      ).toMatchObject(rls);
+      expect((await anon.remove([adminKey])).data).toEqual([]);
+      expect(await bytesOf(adminKey)).toEqual(WEBP);
+
+      // everybody reads, with no key at all
+      const read = await fetch(urls.publicStorageUrl("events", adminKey));
+      expect(read.status).toBe(200);
+      expect(new Uint8Array(await read.arrayBuffer())).toEqual(WEBP);
+
+      // the two that may: overwrite and update each other's, move, delete
+      expect(
+        (
+          await asStaff
+            .from("events")
+            .upload(adminKey, blob(PNG), { upsert: true })
+        ).error,
+      ).toBeNull();
+      expect(await bytesOf(adminKey)).toEqual(PNG);
+      expect(
+        (await asAdmin.from("events").update(adminKey, blob(WEBP))).error,
+      ).toBeNull();
+      expect(await bytesOf(adminKey)).toEqual(WEBP);
+      expect(
+        (await asStaff.from("events").move(adminKey, "matrix/moved.webp"))
+          .error,
+      ).toBeNull();
+      expect(await bytesOf(adminKey)).toBeNull();
+      expect(await bytesOf("matrix/moved.webp")).toEqual(WEBP);
+      const removedByAdmin = await asAdmin
         .from("events")
-        .upload(key, new Blob([PNG], { type: "image/webp" }), { upsert: true });
-      expect(over.error).toBeNull();
-      const gone = await (
-        await storageOf(stranger.token)
-      )
+        .remove(["matrix/staff.webp"]);
+      expect(removedByAdmin.data?.map((o) => o.name)).toEqual([
+        "matrix/staff.webp",
+      ]);
+      const removedByStaff = await asStaff
         .from("events")
-        .remove([key]);
-      expect(gone.error).toBeNull();
-      expect(gone.data?.map((o) => o.name)).toEqual([key]);
+        .remove(["matrix/moved.webp"]);
+      expect(removedByStaff.data?.map((o) => o.name)).toEqual([
+        "matrix/moved.webp",
+      ]);
+      expect(await bytesOf("matrix/staff.webp")).toBeNull();
+      expect(await bytesOf("matrix/moved.webp")).toBeNull();
     });
 
     test("the browser client uploads with the cookie's token: `events` yes, `blog` no, nothing with no cookie", async () => {
@@ -753,8 +978,15 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
       expect(publicAddress.ok).toBe(false);
       expect(await publicAddress.text()).toContain("Bucket not found");
 
-      const user = await makeUser();
-      for (const bearer of [stack.anonKey, user.token]) {
+      const user = await makeUser("client");
+      const staff = await makeUser("staff");
+      const admin1 = await makeUser("admin");
+      for (const bearer of [
+        stack.anonKey,
+        user.token,
+        staff.token,
+        admin1.token,
+      ]) {
         const answer = await fetch(
           `${stack.apiUrl}/storage/v1/object/authenticated/consents/${path}`,
           {
@@ -767,18 +999,21 @@ describe.skipIf(!LIVE)("Storage against a real server", () => {
         expect(answer.ok).toBe(false);
         await answer.arrayBuffer();
       }
-      const listedByUser = await (
-        await storageOf(user.token)
-      )
-        .from("consents")
-        .list("contact-1");
-      expect(listedByUser.data ?? []).toEqual([]);
-      const downloadByUser = await (
-        await storageOf(user.token)
-      )
-        .from("consents")
-        .download(path);
-      expect(downloadByUser.error).not.toBeNull();
+      // not even a staff member or an administrator reads it with a token: only the service key does
+      for (const who of [user, staff, admin1]) {
+        const listedByUser = await (
+          await storageOf(who.token)
+        )
+          .from("consents")
+          .list("contact-1");
+        expect(listedByUser.data ?? []).toEqual([]);
+        const downloadByUser = await (
+          await storageOf(who.token)
+        )
+          .from("consents")
+          .download(path);
+        expect(downloadByUser.error).not.toBeNull();
+      }
 
       const downloaded = await service().from("consents").download(path);
       expect(downloaded.error).toBeNull();
