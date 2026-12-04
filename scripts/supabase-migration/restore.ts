@@ -3,7 +3,11 @@
  *
  * ORDER (do not change it): prepare-target.sql -> import-users.ts --apply ->
  * THIS -> storage-policies.sql -> import-storage.ts -> rewrite-urls.sql -> parity.ts
- * (the policies come before the import, whose privacy proof needs them). The whole
+ * (the policies come before the import, whose privacy proof needs them, and after
+ * this step, because the three write policies of bucket `events` call
+ * public.get_user_role, which this step brings: a `--wipe` drops that function with
+ * CASCADE and the three policies go with it, so after ANY wipe run
+ * storage-policies.sql again; parity.ts names them while they are missing). The whole
  * sequence, run for real against a local stack: rehearsal.sh.
  * Users go first because 20 foreign keys point at auth.users(id): the dump adds
  * them after the data, and they fail if the users are not there.

@@ -410,9 +410,9 @@ describe("restore", () => {
     const cat = await catalogOf(target);
     expect(cat.storageObjects?.rls).toBe(true);
     expect(cat.storageObjects?.policies.map((p) => p.name)).toEqual([
-      "authenticated_delete_events",
-      "authenticated_update_events",
-      "authenticated_upload_events",
+      "admin_staff_delete_events",
+      "admin_staff_update_events",
+      "admin_staff_upload_events",
       "public_read_events",
     ]);
   });
@@ -834,12 +834,32 @@ describe("wipe, then restore again from scratch", () => {
     expect(pre.authUsers).toBe(2);
   });
 
-  test("the second restore is green again, with the same row content", async () => {
+  /**
+   * The wipe drops public.get_user_role with CASCADE, and the three WRITE policies of
+   * storage.objects call it, so they go with it (writes fail closed; the public read
+   * does not depend on it and stays). Parity names them, and storage-policies.sql, which
+   * the runbook runs after the restore anyway, puts them back.
+   */
+  const WRITES_LOST_WITH_THE_WIPE = [
+    "policy admin_staff_delete_events",
+    "policy admin_staff_update_events",
+    "policy admin_staff_upload_events",
+  ];
+  const storageDifferences = async () =>
+    diffCatalogs(await catalogOf(source, true), await catalogOf(target, true));
+
+  test("the second restore is green again, with the same row content, once storage-policies.sql has put back the three writes the wipe dropped with get_user_role", async () => {
     await runRestore(tgt(), filterDump(FAKE_DUMP).kept, { wipe: false });
-    const report = diffCatalogs(
-      await catalogOf(source, true),
-      await catalogOf(target, true),
-    );
+    const before = await storageDifferences();
+    expect(
+      before.differences.map((d) => d.key).sort(),
+      formatReport(before),
+    ).toEqual(WRITES_LOST_WITH_THE_WIPE);
+    expect(
+      (await catalogOf(target)).storageObjects?.policies.map((p) => p.name),
+    ).toEqual(["public_read_events"]);
+    await target.exec(STORAGE_POLICIES);
+    const report = await storageDifferences();
     expect(report.differences, formatReport(report)).toEqual([]);
   });
 
@@ -848,11 +868,14 @@ describe("wipe, then restore again from scratch", () => {
       wipe: true,
     });
     expect(result.wiped).toBe(true);
-    const report = diffCatalogs(
-      await catalogOf(source, true),
-      await catalogOf(target, true),
-    );
-    expect(report.ok).toBe(true);
+    const before = await storageDifferences();
+    expect(
+      before.differences.map((d) => d.key).sort(),
+      formatReport(before),
+    ).toEqual(WRITES_LOST_WITH_THE_WIPE);
+    await target.exec(STORAGE_POLICIES);
+    const report = await storageDifferences();
+    expect(report.ok, formatReport(report)).toBe(true);
   });
 });
 

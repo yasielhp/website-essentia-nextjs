@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { newPglite, pgliteDb } from "./test-helpers";
 import {
   EXPECTED_STORAGE_POLICIES,
+  FORMER_STORAGE_POLICIES,
   REWRITTEN_COLUMNS,
   contentHashSql,
   diffCatalogs,
@@ -22,20 +23,26 @@ const SCHEMA_OK: PrivilegeRow[] = ["anon", "authenticated", "service_role"].map(
   }),
 );
 
+/** What pg_policies prints for the three expressions of storage-policies.sql (see parity-lib.ts). */
+const EVENTS_READ = "(bucket_id = 'events'::text)";
+const STAFF_WRITE =
+  "((bucket_id = 'events'::text) AND (get_user_role(uid()) = ANY (ARRAY['admin'::text, 'staff'::text])))";
+
 /** storage.objects as storage-policies.sql leaves it. */
 const goodStorage = (): StorageObjectsInfo => ({
   rls: true,
-  policies: Object.entries(EXPECTED_STORAGE_POLICIES).map(([name, w]) => ({
-    name,
-    permissive: "PERMISSIVE",
-    roles: w.roles,
-    command: w.command,
-    using: w.command === "INSERT" ? null : "(bucket_id = 'events'::text)",
-    withCheck:
-      w.command === "INSERT" || w.command === "UPDATE"
-        ? "(bucket_id = 'events'::text)"
-        : null,
-  })),
+  policies: Object.entries(EXPECTED_STORAGE_POLICIES).map(([name, w]) => {
+    const clause = w.staffOnly ? STAFF_WRITE : EVENTS_READ;
+    return {
+      name,
+      permissive: "PERMISSIVE",
+      roles: w.roles,
+      command: w.command,
+      using: w.command === "INSERT" ? null : clause,
+      withCheck:
+        w.command === "INSERT" || w.command === "UPDATE" ? clause : null,
+    };
+  }),
 });
 
 const empty = (): Catalog => ({
@@ -295,7 +302,7 @@ describe("diffCatalogs: allow-list is explicit and directional", () => {
     wrongRole.storageObjects = goodStorage();
     wrongRole.storageObjects.policies = wrongRole.storageObjects.policies.map(
       (p) =>
-        p.name === "authenticated_upload_events"
+        p.name === "admin_staff_upload_events"
           ? { ...p, roles: "{public}" }
           : p,
     );
@@ -304,6 +311,171 @@ describe("diffCatalogs: allow-list is explicit and directional", () => {
     const src = empty();
     src.storageObjects = { rls: false, policies: [] };
     expect(diffCatalogs(src, empty()).ok).toBe(true);
+  });
+
+  test("storage.objects of the target: a write that lets a client in is critical, in every way it can be written; the printed form with schema prefixes is accepted", () => {
+    const withPolicy = (
+      name: string,
+      change: (
+        p: StorageObjectsInfo["policies"][number],
+      ) => Partial<StorageObjectsInfo["policies"][number]>,
+    ) => {
+      const t = empty();
+      t.storageObjects = goodStorage();
+      t.storageObjects.policies = t.storageObjects.policies.map((p) =>
+        p.name === name ? { ...p, ...change(p) } : p,
+      );
+      return diffCatalogs(empty(), t);
+    };
+    const unqualified = STAFF_WRITE.replace(
+      "get_user_role(uid())",
+      "public.get_user_role(auth.uid())",
+    );
+    expect(unqualified).not.toBe(STAFF_WRITE);
+    // the other way pg_policies prints it (an empty search_path) is the same policy
+    expect(
+      withPolicy("admin_staff_delete_events", () => ({ using: unqualified }))
+        .ok,
+    ).toBe(true);
+    const bad: [
+      string,
+      string,
+      Partial<StorageObjectsInfo["policies"][number]>,
+    ][] = [
+      [
+        "the old open insert",
+        "admin_staff_upload_events",
+        { withCheck: EVENTS_READ },
+      ],
+      [
+        "the old open delete",
+        "admin_staff_delete_events",
+        { using: EVENTS_READ },
+      ],
+      [
+        "an update open in its check",
+        "admin_staff_update_events",
+        { withCheck: EVENTS_READ },
+      ],
+      [
+        "an update open in its using",
+        "admin_staff_update_events",
+        { using: EVENTS_READ },
+      ],
+      [
+        "a partner let in",
+        "admin_staff_delete_events",
+        {
+          using: STAFF_WRITE.replace(
+            "'staff'::text]",
+            "'staff'::text, 'partner'::text]",
+          ),
+        },
+      ],
+      [
+        "only staff let in",
+        "admin_staff_delete_events",
+        { using: STAFF_WRITE.replace("'admin'::text, ", "") },
+      ],
+      [
+        "an OR instead of the AND",
+        "admin_staff_upload_events",
+        { withCheck: STAFF_WRITE.replace(") AND (", ") OR (") },
+      ],
+      [
+        "the role test alone",
+        "admin_staff_upload_events",
+        {
+          withCheck:
+            "(get_user_role(uid()) = ANY (ARRAY['admin'::text, 'staff'::text]))",
+        },
+      ],
+      [
+        "an expression that merely mentions both",
+        "admin_staff_upload_events",
+        { withCheck: `(${STAFF_WRITE} OR true)` },
+      ],
+      ["no expression at all", "admin_staff_delete_events", { using: null }],
+      [
+        "a restrictive policy",
+        "admin_staff_delete_events",
+        { permissive: "RESTRICTIVE" },
+      ],
+      [
+        "a read that is no longer bounded to events",
+        "public_read_events",
+        { using: `${EVENTS_READ} OR true` },
+      ],
+    ];
+    for (const [label, name, change] of bad) {
+      const r = withPolicy(name, () => change);
+      expect(
+        r.differences.map((d) => [d.severity, d.key]),
+        label,
+      ).toEqual([["critical", `policy ${name}`]]);
+    }
+    // the three former names are said for what they are
+    for (const former of FORMER_STORAGE_POLICIES) {
+      const t = empty();
+      t.storageObjects = goodStorage();
+      t.storageObjects.policies.push({
+        name: former,
+        permissive: "PERMISSIVE",
+        roles: "{authenticated}",
+        command: "INSERT",
+        using: null,
+        withCheck: "(bucket_id = 'events'::text)",
+      });
+      const r = diffCatalogs(empty(), t);
+      expect(r.differences.map((d) => [d.severity, d.key])).toEqual([
+        ["critical", `policy ${former}`],
+      ]);
+      expect(r.differences[0].message).toContain("ANY signed-in account");
+    }
+  });
+
+  test("the intended difference from Insforge's storage policies is listed with its reason and excuses nothing else", () => {
+    // the source has Insforge's open writes: nothing is compared, so nothing differs, and the note says why
+    const src = empty();
+    src.storageObjects = {
+      rls: true,
+      policies: [
+        {
+          name: "authenticated_upload_events",
+          permissive: "PERMISSIVE",
+          roles: "{authenticated}",
+          command: "INSERT",
+          using: null,
+          withCheck: "(bucket_id = 'events'::text)",
+        },
+      ],
+    };
+    const ok = diffCatalogs(src, empty());
+    expect(ok.ok).toBe(true);
+    const note = ok.allowed.find(
+      (a) => a.key === "write policies narrower than the source's",
+    );
+    expect(note?.category).toBe("storage.objects");
+    expect(note?.reason).toContain("admin or staff");
+    expect(note?.reason).toContain("2026-12-04");
+    // the same source, but the TARGET carries the source's open write: still critical
+    const open = empty();
+    open.storageObjects = goodStorage();
+    open.storageObjects.policies = open.storageObjects.policies
+      .filter((p) => p.name !== "admin_staff_upload_events")
+      .concat(src.storageObjects.policies);
+    const r = diffCatalogs(src, open);
+    expect(r.ok).toBe(false);
+    expect(r.differences.map((d) => [d.severity, d.category, d.key])).toEqual([
+      ["critical", "storage.objects", "policy authenticated_upload_events"],
+      ["error", "storage.objects", "policy admin_staff_upload_events"],
+    ]);
+    // the note is information, never a difference
+    expect(
+      ok.differences.some(
+        (d) => d.key === "write policies narrower than the source's",
+      ),
+    ).toBe(false);
   });
 
   test("a grant option that differs is reported", () => {

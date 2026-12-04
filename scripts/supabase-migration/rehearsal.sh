@@ -19,7 +19,9 @@
 # non-empty target, a failure halfway that must roll back, a wipe) ->
 # storage-policies.sql -> import-storage -> rewrite-urls.sql -> parity.ts
 # (green) -> privilege smoke test (SQL as anon/authenticated/service_role, then
-# HTTP through the gateway) -> parity again (green). With --inject, the last
+# HTTP through the gateway, then real tokens: an administrator and a staff account
+# may write bucket `events` through Storage, a client and the public key may not)
+# -> parity again (green). With --inject, the last
 # step of run 1 is parity's own test: one difference at a time is put into the
 # target and parity must see it. The exit criterion of the phase is two runs, each
 # with parity green: use --runs 2 (the default).
@@ -136,7 +138,10 @@ reset_target() {
   TARGET_DATABASE_URL="$(db_url supabase_admin)" bun -e 'import { SQL } from "bun"; import { WIPE_PUBLIC_SQL } from "./scripts/supabase-migration/restore-lib";
     const s = new SQL({ url: process.env.TARGET_DATABASE_URL!, max: 1 });
     await s.unsafe(WIPE_PUBLIC_SQL);
-    for (const p of ["public_read_events", "authenticated_upload_events", "authenticated_update_events", "authenticated_delete_events"])
+    // the four of storage-policies.sql and the three it used to create (a stack left by an earlier run); the wipe above
+    // already took the three writes with get_user_role (they call it), the read and the former ones stay until here
+    for (const p of ["public_read_events", "admin_staff_upload_events", "admin_staff_update_events", "admin_staff_delete_events",
+                     "authenticated_upload_events", "authenticated_update_events", "authenticated_delete_events"])
       await s.unsafe(`DROP POLICY IF EXISTS ${p} ON storage.objects`);
     await s.unsafe("DROP EXTENSION IF EXISTS btree_gist");
     await s.unsafe(`DO $$ DECLARE r text; k text; BEGIN FOREACH r IN ARRAY ARRAY[$a$postgres$a$, $a$supabase_admin$a$] LOOP

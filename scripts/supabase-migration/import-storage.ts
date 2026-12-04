@@ -38,7 +38,9 @@
  * are Storage's defaults.
  *
  * AFTER IT: rewrite-urls.sql (the two blog_posts columns that hold a file address).
- * BEFORE IT: storage-policies.sql (the four policies of bucket events).
+ * BEFORE IT: storage-policies.sql (the four policies of bucket events: public read,
+ * and writes for admin and staff accounts only; it needs public.get_user_role, so
+ * it runs after restore.ts).
  *
  * A key the Storage API refuses (InvalidKey: an accented letter, an emoji, # % " <
  * > | [ ] { } ~ ^ ` or a backslash) is a PROBLEM of the dry run, not a failure half

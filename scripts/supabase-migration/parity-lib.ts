@@ -17,8 +17,9 @@
  * TARGET are asserted on their own (nothing for anon, authenticated or PUBLIC,
  * built-in defaults included): the source's are the open ones and are never
  * compared. storage.objects of the TARGET is asserted on its own too (RLS on,
- * exactly the four policies of storage-policies.sql): it is not migrated, so
- * nothing is compared, but a closed `consents` bucket depends on it.
+ * exactly the four policies of storage-policies.sql, each write limited to the
+ * admin/staff role test): it is not migrated, so nothing is compared, but a
+ * closed `consents` bucket depends on it.
  *
  * Differences that are EXPECTED are listed in ALLOWED below, each with its
  * reason, and are directional: an allowance for "source only" never excuses the
@@ -1135,24 +1136,73 @@ export function diffCatalogs(
   };
 }
 
-/** What storage-policies.sql creates on the target's storage.objects: the only policies there may be. */
+/**
+ * What storage-policies.sql creates on the target's storage.objects: the only
+ * policies there may be. `staffOnly` is the owner's decision of 2026-12-04: the
+ * three WRITES on `events` need public.profiles role admin or staff, read through
+ * public.get_user_role(auth.uid()) like every other policy of the project (Insforge's
+ * three let any signed-in account write); the read stays public.
+ */
 export const EXPECTED_STORAGE_POLICIES: Record<
   string,
-  { command: string; roles: string }
+  { command: string; roles: string; staffOnly: boolean }
 > = {
-  public_read_events: { command: "SELECT", roles: "{public}" },
-  authenticated_upload_events: { command: "INSERT", roles: "{authenticated}" },
-  authenticated_update_events: { command: "UPDATE", roles: "{authenticated}" },
-  authenticated_delete_events: { command: "DELETE", roles: "{authenticated}" },
+  public_read_events: {
+    command: "SELECT",
+    roles: "{public}",
+    staffOnly: false,
+  },
+  admin_staff_upload_events: {
+    command: "INSERT",
+    roles: "{authenticated}",
+    staffOnly: true,
+  },
+  admin_staff_update_events: {
+    command: "UPDATE",
+    roles: "{authenticated}",
+    staffOnly: true,
+  },
+  admin_staff_delete_events: {
+    command: "DELETE",
+    roles: "{authenticated}",
+    staffOnly: true,
+  },
 };
+
+/**
+ * The policies storage-policies.sql created before the decision above (copied from
+ * Insforge: any signed-in account, a client's too, may write `events`). The file drops
+ * them; one that is still on a target is the open door and is said so.
+ */
+export const FORMER_STORAGE_POLICIES: readonly string[] = [
+  "authenticated_upload_events",
+  "authenticated_update_events",
+  "authenticated_delete_events",
+];
+
+/** The read: exactly the bucket, as pg_policies prints `bucket_id = 'events'`. */
+const EVENTS_ONLY = /^\(bucket_id = 'events'::text\)$/;
+
+/**
+ * A write: the bucket AND the admin/staff role test, as pg_policies prints
+ * `bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff')`
+ * (the IN becomes = ANY (ARRAY[...]); the schema prefixes show only when public or auth
+ * is not on the search_path of the printing session, so they are optional). The WHOLE
+ * expression is matched: an OR, a third role or a missing bucket is not it. The same
+ * pattern is in the file's own assertion.
+ */
+const STAFF_ONLY_EVENTS =
+  /^\(\(bucket_id = 'events'::text\) AND \((public\.)?get_user_role\((auth\.)?uid\(\)\) = ANY \(ARRAY\['admin'::text, 'staff'::text\]\)\)\)$/;
 
 /**
  * The TARGET's storage.objects on its own (the source's storage is Insforge's
  * and is not migrated): RLS must be on and the policies exactly the four of
- * storage-policies.sql, each on the bucket `events` and nothing else. With RLS
- * off, or with one more policy (a Studio click, an image default), the signed
- * consent images of the private bucket `consents` could be listed or read with
- * the public key, and no other check of this folder would notice.
+ * storage-policies.sql, each on the bucket `events` and nothing else, and each
+ * write limited to admin and staff. With RLS off, or with one more policy (a
+ * Studio click, an image default), the signed consent images of the private
+ * bucket `consents` could be listed or read with the public key, and no other
+ * check of this folder would notice; with a write that lets any signed-in
+ * account in, a client could overwrite or delete the images of `events`.
  */
 function assertStorageObjects(
   ctx: Ctx,
@@ -1165,6 +1215,12 @@ function assertStorageObjects(
     key: `source: ${source ? `${source.policies.length} policy(ies), RLS ${source.rls ? "on" : "off"}` : "no storage.objects"}`,
     reason:
       "information only: the source's storage is not migrated or compared",
+  });
+  ctx.allowed.push({
+    category,
+    key: "write policies narrower than the source's",
+    reason:
+      "intended (owner, 2026-12-04): the target's insert, update and delete on `events` need public.profiles role admin or staff, where Insforge's let any signed-in account write; the source's storage.objects is not compared, so this excuses nothing: every other policy, and any write without the role test, is still reported below",
   });
   if (!target) {
     ctx.differences.push({
@@ -1190,18 +1246,22 @@ function assertStorageObjects(
     seen.add(p.name);
     const want = EXPECTED_STORAGE_POLICIES[p.name];
     if (!want) {
+      const former = FORMER_STORAGE_POLICIES.includes(p.name);
       ctx.differences.push({
         category,
         key: `policy ${p.name}`,
         severity: "critical",
-        message:
-          "a policy on storage.objects that storage-policies.sql does not create (it may open the private buckets)",
+        message: former
+          ? "a former policy of storage-policies.sql, copied from Insforge: it lets ANY signed-in account write `events` (run storage-policies.sql, which drops it)"
+          : "a policy on storage.objects that storage-policies.sql does not create (it may open the private buckets)",
         target: { roles: p.roles, command: p.command, using: p.using },
       });
       continue;
     }
-    const bound = (e: string | null) =>
-      e !== null && /bucket_id\s*=\s*'events'/.test(e);
+    const bound = (e: string | null) => {
+      if (e === null) return false;
+      return (want.staffOnly ? STAFF_ONLY_EVENTS : EVENTS_ONLY).test(e.trim());
+    };
     const clause = want.command === "INSERT" ? p.withCheck : p.using;
     const checkOk =
       want.command === "UPDATE"
@@ -1217,8 +1277,9 @@ function assertStorageObjects(
         category,
         key: `policy ${p.name}`,
         severity: "critical",
-        message:
-          "differs from storage-policies.sql (command, roles, permissive, or not limited to bucket_id = 'events')",
+        message: want.staffOnly
+          ? "differs from storage-policies.sql (command, roles, permissive, or not limited to bucket_id = 'events' AND the admin/staff role test)"
+          : "differs from storage-policies.sql (command, roles, permissive, or not limited to bucket_id = 'events')",
         source: { ...want, bucket: "events" },
         target: {
           roles: p.roles,
@@ -1236,7 +1297,8 @@ function assertStorageObjects(
         category,
         key: `policy ${name}`,
         severity: "error",
-        message: "missing on the target (run storage-policies.sql)",
+        message:
+          "missing on the target (run storage-policies.sql; a restore with --wipe drops the three writes with public.get_user_role)",
       });
     }
   }

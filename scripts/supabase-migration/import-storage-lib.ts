@@ -338,16 +338,21 @@ export const PROBE_PREFIX = "__rls_probe__";
  *    not readable through /object/authenticated with the anon key as bearer;
  *  - listing a private bucket with the anon key returns nothing;
  *  - an upload with the anon key is refused in EVERY bucket of the manifest
- *    (only an authenticated user may write `events`, and nothing writes the rest).
+ *    (only an account whose role in public.profiles is admin or staff may write
+ *    `events`, and nothing writes the rest).
  *
  * This is the check that CAN fail. The older one (the /object/public route of a
  * private bucket) answers an error whatever the policies say, so it cannot see a
  * stray permissive policy. An upload that unexpectedly succeeds is removed again
  * with the service key before the failure is reported.
  *
- * NOT proved here (it needs a signed-in user's token): that an authenticated
- * upload to `events` succeeds. Check it once by hand from the dashboard's image
- * upload. Storage's real answers to these calls were not seen (no server).
+ * NOT proved here (it needs a signed-in user's token): who of the signed-in
+ * accounts may write `events` (an administrator and a staff account yes, a client
+ * and a partner no). storage-policies.sql asserts the policy text and parity.ts
+ * repeats it on the target; app/lib/storage-url.live.test.ts and the rehearsal's
+ * smoke test (rehearsal-checks.ts) make the calls with real tokens against a
+ * local stack. Against the real server, check it once by hand: upload an image
+ * from the dashboard as an administrator.
  */
 export async function verifyPrivacy(
   fetchImpl: StorageFetch,

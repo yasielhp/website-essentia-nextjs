@@ -25,7 +25,12 @@
  *     sequence (a sequence does not roll back, and parity compares them). With
  *     --passwords, part 3 signs in as a staff and a client account through GoTrue
  *     and calls PostgREST with THEIR tokens: the policies read auth.uid() from a
- *     real JWT (the SQL cases set the claim by hand and cannot prove that).
+ *     real JWT (the SQL cases set the claim by hand and cannot prove that); and it
+ *     writes bucket `events` through the Storage API with an administrator's, a
+ *     staff account's and a client's token and with the public key: the first two
+ *     may insert, overwrite and delete, the others are refused by the row level
+ *     security itself and what they aimed at is untouched (storage-policies.sql:
+ *     writes need public.profiles role admin or staff).
  *     With --auth-gateway closed, part 4 proves what the plan's phase 1 sets: the
  *     gateway admits ONLY the service key to /auth/v1/* (the public key, a user's
  *     token alone and no key at all are refused by the gateway itself on the
@@ -73,6 +78,7 @@ import { join } from "node:path";
 import { connectBun, scrubSecrets, type Db } from "./db";
 
 const ADMIN = "00000001-aaaa-4aaa-8aaa-000000000001";
+const STAFF = "00000002-aaaa-4aaa-8aaa-000000000002";
 const CLIENT = "00000005-aaaa-4aaa-8aaa-000000000005";
 const PRIVILEGE_ERROR = "42501";
 
@@ -802,7 +808,11 @@ async function runTokens(
       ((await res.json()) as { access_token?: string }).access_token ?? "",
     );
   };
-  const [admin, client] = [await token(ADMIN), await token(CLIENT)];
+  const [admin, staff, client] = [
+    await token(ADMIN),
+    await token(STAFF),
+    await token(CLIENT),
+  ];
   const call = (jwt: string, method: string, path: string, body?: unknown) =>
     fetch(`${base}${path}`, {
       method,
@@ -913,7 +923,181 @@ async function runTokens(
     "a staff token may PATCH profiles.last_name (column grant plus policy, positive control)",
     `HTTP ${same.status}`,
   );
+  await runStorageWrites(base, keys, { admin, staff, client }, check);
   return failures;
+}
+
+/**
+ * Who may write bucket `events` through the Storage API, with real tokens
+ * (storage-policies.sql: public.profiles role admin or staff; the read is public).
+ * Every refusal has a POSITIVE CONTROL beside it (the same call, allowed, for an
+ * account that may), and a refusal must be the row level security itself ("row-level
+ * security" in Storage's answer), never an invalid key or a missing bucket. A refused
+ * overwrite or delete is shown by what is left: the object is still there with its
+ * bytes, read back with the service key. Everything it writes it removes.
+ */
+async function runStorageWrites(
+  base: string,
+  keys: { anon: string; service: string },
+  tokens: { admin: string; staff: string; client: string },
+  check: (ok: boolean, name: string, detail: string) => void,
+): Promise<void> {
+  const run = Math.random().toString(36).slice(2, 10);
+  const key = (who: string) => `__rls_probe__/smoke-${who}-${run}.txt`;
+  const url = (path: string) =>
+    `${base}/storage/v1/object/events/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const headers = (bearer: string, extra: Record<string, string> = {}) => ({
+    apikey: keys.anon,
+    Authorization: `Bearer ${bearer}`,
+    ...extra,
+  });
+  const put = (bearer: string, path: string, body: string, upsert = false) =>
+    fetch(url(path), {
+      method: "POST",
+      headers: headers(bearer, {
+        "Content-Type": "text/plain",
+        ...(upsert ? { "x-upsert": "true" } : {}),
+      }),
+      body,
+    });
+  const del = (bearer: string, path: string) =>
+    fetch(url(path), { method: "DELETE", headers: headers(bearer) });
+  const stored = async (path: string) => {
+    const res = await fetch(
+      `${base}/storage/v1/object/authenticated/events/${path.split("/").map(encodeURIComponent).join("/")}`,
+      {
+        headers: {
+          apikey: keys.service,
+          Authorization: `Bearer ${keys.service}`,
+        },
+      },
+    );
+    return res.ok ? await res.text() : null;
+  };
+  const rlsRefusal = async (res: Response) => {
+    const text = await res.text();
+    return !res.ok && /row-level security/i.test(text);
+  };
+  const made: string[] = [];
+  try {
+    const adminKey = key("admin");
+    const staffKey = key("staff");
+    const a = await put(tokens.admin, adminKey, "by-admin");
+    made.push(adminKey);
+    check(
+      a.status === 200,
+      "an administrator's token uploads to events (positive control)",
+      `HTTP ${a.status}`,
+    );
+    await a.text();
+    const s = await put(tokens.staff, staffKey, "by-staff");
+    made.push(staffKey);
+    check(
+      s.status === 200,
+      "a staff token uploads to events (positive control)",
+      `HTTP ${s.status}`,
+    );
+    await s.text();
+
+    const c = await put(tokens.client, key("client"), "by-client");
+    const clientRefused = await rlsRefusal(c);
+    if (c.ok) made.push(key("client"));
+    check(
+      clientRefused,
+      "a client token cannot upload to events (row-level security)",
+      `HTTP ${c.status}`,
+    );
+    check(
+      (await stored(key("client"))) === null,
+      "and nothing was stored under the client's key",
+      "",
+    );
+    const anon = await put(keys.anon, key("anon"), "by-anon");
+    if (anon.ok) made.push(key("anon"));
+    check(
+      await rlsRefusal(anon),
+      "the public key cannot upload to events (row-level security)",
+      `HTTP ${anon.status}`,
+    );
+
+    // overwrite (the UPDATE half of an upsert): a client is refused and the bytes stay, staff may
+    const over = await put(
+      tokens.client,
+      adminKey,
+      "overwritten-by-client",
+      true,
+    );
+    check(
+      await rlsRefusal(over),
+      "a client token cannot overwrite an administrator's object (row-level security)",
+      `HTTP ${over.status}`,
+    );
+    check(
+      (await stored(adminKey)) === "by-admin",
+      "and the administrator's object is untouched",
+      "",
+    );
+    const staffOver = await put(
+      tokens.staff,
+      adminKey,
+      "by-admin-then-staff",
+      true,
+    );
+    check(
+      staffOver.status === 200 &&
+        (await stored(adminKey)) === "by-admin-then-staff",
+      "a staff token may overwrite it (positive control)",
+      `HTTP ${staffOver.status}`,
+    );
+    await staffOver.text();
+
+    // delete: a client's call changes nothing (Storage may answer an error or an empty success)
+    const clientDel = await del(tokens.client, staffKey);
+    await clientDel.text();
+    check(
+      (await stored(staffKey)) === "by-staff",
+      "a client token cannot delete a staff member's object (it is still there with its bytes)",
+      `HTTP ${clientDel.status}`,
+    );
+    const anonDel = await del(keys.anon, staffKey);
+    await anonDel.text();
+    check(
+      (await stored(staffKey)) === "by-staff",
+      "the public key cannot delete it either",
+      `HTTP ${anonDel.status}`,
+    );
+
+    // the public read stays open: no key at all
+    const read = await fetch(
+      `${base}/storage/v1/object/public/events/${staffKey.split("/").map(encodeURIComponent).join("/")}`,
+    );
+    check(
+      read.status === 200 && (await read.text()) === "by-staff",
+      "an object of events is public to read, with no key at all (positive control)",
+      `HTTP ${read.status}`,
+    );
+
+    // and the ones who may write may delete
+    const staffDel = await del(tokens.staff, adminKey);
+    await staffDel.text();
+    check(
+      staffDel.ok && (await stored(adminKey)) === null,
+      "a staff token deletes an object of events (positive control)",
+      `HTTP ${staffDel.status}`,
+    );
+    const adminDel = await del(tokens.admin, staffKey);
+    await adminDel.text();
+    check(
+      adminDel.ok && (await stored(staffKey)) === null,
+      "an administrator's token deletes an object of events (positive control)",
+      `HTTP ${adminDel.status}`,
+    );
+  } finally {
+    // anything a failed check left behind goes with the service key
+    for (const path of made) {
+      await (await del(keys.service, path)).text().catch(() => "");
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ users */
@@ -1455,6 +1639,36 @@ export const INJECTIONS: Injection[] = [
     revert:
       "CREATE POLICY public_read_events ON storage.objects FOR SELECT TO public USING (bucket_id = 'events')",
     expect: /public_read_events/,
+  },
+  {
+    name: "a storage write policy missing",
+    inject: "DROP POLICY admin_staff_update_events ON storage.objects",
+    revert:
+      "CREATE POLICY admin_staff_update_events ON storage.objects FOR UPDATE TO authenticated USING (bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff')) WITH CHECK (bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff'))",
+    expect: /admin_staff_update_events/,
+  },
+  {
+    name: "the former open storage write (any signed-in account may upload to events)",
+    inject:
+      "CREATE POLICY authenticated_upload_events ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'events')",
+    revert: "DROP POLICY authenticated_upload_events ON storage.objects",
+    expect: /authenticated_upload_events/,
+  },
+  {
+    name: "a storage write with no role test (the bucket alone)",
+    inject:
+      "ALTER POLICY admin_staff_delete_events ON storage.objects USING (bucket_id = 'events')",
+    revert:
+      "ALTER POLICY admin_staff_delete_events ON storage.objects USING (bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff'))",
+    expect: /admin_staff_delete_events/,
+  },
+  {
+    name: "a storage write that lets a partner in too",
+    inject:
+      "ALTER POLICY admin_staff_upload_events ON storage.objects WITH CHECK (bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff', 'partner'))",
+    revert:
+      "ALTER POLICY admin_staff_upload_events ON storage.objects WITH CHECK (bucket_id = 'events' AND public.get_user_role(auth.uid()) IN ('admin', 'staff'))",
+    expect: /admin_staff_upload_events/,
   },
   // the table's updated_at trigger is off around both writes, so the revert is exact
   {
