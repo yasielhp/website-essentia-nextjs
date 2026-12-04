@@ -193,15 +193,16 @@ export function PrivacyEN() {
         </li>
       </ul>
       {/* DRAFT, pending legal review: see the note above. The location of the
-          server is NOT decided: the bracketed text is a placeholder and must be
-          replaced, with the lawyer's agreement, before this page is published. */}
+          server is Paris, France (owner, 2026-12-04, read in Hostinger's
+          panel), inside the EEA: confirm it in hPanel again before publishing,
+          and let the lawyer read the paragraph. */}
       <p>
         <strong>Where your data is stored.</strong> The personal data we hold
         about you (your account, your contact details, your bookings and your
         signed informed consents) is stored in our own database, a Supabase
         installation that we operate on a virtual private server contracted from
-        Hostinger. That server is located in [SERVER LOCATION: country and city
-        of the data centre, to be confirmed before this page is published].
+        Hostinger. That server is located in Paris (France), inside the European
+        Economic Area.
       </p>
       <p>
         Where data is transferred outside the EEA, we ensure adequate safeguards

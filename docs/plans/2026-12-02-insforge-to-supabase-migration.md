@@ -58,8 +58,8 @@ Notas:
 
 ## 2. Antes de empezar (bloqueantes)
 
-1. **Dónde está el VPS.** Míralo en hPanel. La base guarda datos personales y consentimientos firmados; hoy está en `eu-central`. Si el VPS está fuera del Espacio Económico Europeo es una transferencia internacional de datos y hay que hablarlo con la abogada **antes** de mover nada. El bloque de la IP (189.x) suele ser de Latinoamérica: confírmalo.
-2. **Latencia.** Mira en Vercel la región de las funciones. Varias acciones tienen plazos de 3 s con varias consultas seguidas (cupón, consentimientos, liberar reserva). Si el VPS y Vercel están en continentes distintos, esos plazos saltarán. Lo ideal: misma región, o al menos mismo continente.
+1. **Dónde está el VPS.** Míralo en hPanel. La base guarda datos personales y consentimientos firmados; hoy está en `eu-central`. Si el VPS está fuera del Espacio Económico Europeo es una transferencia internacional de datos y hay que hablarlo con la abogada **antes** de mover nada. **Resuelto el 2026-12-04:** el dueño leyó en hPanel que el VPS está en París (Francia), dentro del EEE; un ping desde el equipo de desarrollo da unos 46 ms, coherente con Europa occidental (lo que sugería el bloque de IP 189.x, Latinoamérica, no se confirma). Las copias fuera del VPS (fase 1, punto 5) tienen que estar también en una región de la UE.
+2. **Latencia.** Mira en Vercel la región de las funciones. Varias acciones tienen plazos de 3 s con varias consultas seguidas (cupón, consentimientos, liberar reserva). Si el VPS y Vercel están en continentes distintos, esos plazos saltarán. Lo ideal: misma región, o al menos mismo continente. **Resuelto el 2026-12-04:** las funciones de Vercel están en París (`cdg1`) y el VPS en París: la misma ciudad.
 3. **Memoria y disco.** El conjunto de Supabase pide 4 GB de RAM como mínimo y 8 GB recomendados, además de lo que usa Coolify.
 4. **Un volcado real de Insforge.** Hay una copia manual del 17 de noviembre; la CLI dice que en la nube `backups latest` da un enlace de descarga. Hay que comprobar que es un `pg_dump` con políticas y permisos. Si no lo es, se pide a Insforge la cadena de conexión directa a Postgres.
 
@@ -271,7 +271,7 @@ Falta:
 
 ## 6. Pendiente de decidir
 
-1. Ubicación del VPS y región de Vercel (apartado 2). Decide si se sigue o se mueve antes el servidor.
+1. ~~Ubicación del VPS y región de Vercel (apartado 2).~~ Decidido el 2026-12-04: VPS en París (Francia) y funciones de Vercel en París (`cdg1`); no hace falta mover el servidor.
 2. Dominio de la API: `supabase.essentiawellnessclub.online` (ya creado) o un subdominio del dominio de la web.
 3. Fecha del corte: antes o después de las primeras semanas de la reapertura.
 4. Qué hacer con el usuario anónimo y con las cuentas sin perfil (hay 12 usuarios y 6 perfiles).
@@ -295,9 +295,9 @@ Lo que ve el código de la rama: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABA
 
 ## 8. Antes de desplegar esta rama
 
-- [ ] **Política de privacidad: la ubicación del servidor.** El párrafo «Dónde se guardan sus datos» lleva un marcador entre corchetes (`[UBICACIÓN DEL SERVIDOR: …]` y `[SERVER LOCATION: …]`, en `privacy/content-es.tsx` y `content-en.tsx`) porque la ubicación no está decidida (apartado 2). **Nada impide que se publique así**: la prueba `payment-policy.test.tsx` fija el marcador a propósito (falla si alguien lo cambia sin editar la prueba, no si se despliega con él). Quien decida la ubicación edita el párrafo y la prueba juntos, y el marcador no puede estar en producción. Mientras no se decida, no se fusiona la rama.
+- [x] **Política de privacidad: la ubicación del servidor.** Hecho el 2026-12-04: el párrafo «Dónde se guardan sus datos» (`privacy/content-es.tsx` y `content-en.tsx`) dice que el servidor está en París (Francia), dentro del EEE, y ya no queda ningún marcador entre corchetes (`payment-policy.test.tsx` fija la frase y falla si vuelve uno). Sigue siendo un borrador pendiente de la abogada (comentario `DRAFT`). Antes de publicar, comprueba otra vez la ubicación en hPanel: la dio el dueño de memoria y luego la leyó en el panel.
 - [ ] **Política de cookies, revisión.** Los nombres (`essentia_access_token`, `essentia_refresh_token`) y las duraciones (1 hora y 7 días desde la última renovación, ambas «o hasta cerrar sesión») son las que pone el código; son un borrador pendiente de revisión legal (comentario `DRAFT` en el código de la página). Si cambian `GOTRUE_JWT_EXP` o `REFRESH_COOKIE_MAX_AGE_SECONDS`, cambia la página. Poner la fecha de «Última actualización» de las dos políticas (siguen diciendo noviembre de 2026).
-- [ ] **Lista de la abogada:** (1) ubicación del VPS y, si está fuera del Espacio Económico Europeo, la transferencia internacional; (2) el párrafo de alojamiento y el encargado (Hostinger) y que las copias fuera del VPS (S3 o R2) son otro encargado que hay que nombrar; (3) las filas de cookies y sus duraciones (la de 7 días es una suposición); (4) la conservación de las firmas de consentimiento y de las copias; (5) el correo de códigos de cuenta por Resend (comprobar que figura como encargado: la Política de privacidad ya lo nombra).
+- [ ] **Lista de la abogada:** (1) ubicación del VPS (París, dentro del EEE: no hay transferencia internacional de la base) y la región de las copias fuera del VPS, que debe ser de la UE; (2) el párrafo de alojamiento y el encargado (Hostinger) y que las copias fuera del VPS (S3 o R2) son otro encargado que hay que nombrar; (3) las filas de cookies y sus duraciones (la de 7 días es una suposición); (4) la conservación de las firmas de consentimiento y de las copias; (5) el correo de códigos de cuenta por Resend (comprobar que figura como encargado: la Política de privacidad ya lo nombra).
 - [ ] La rama sin fusionar hasta que el ensayo esté en verde dos veces seguidas, la vista previa probada, la lista de la fase 1 aplicada y esta lista marcada.
 - [x] Trocear las listas de ids de la URL (hecho en el código; subir además el búfer de Kong es opcional).
 - [ ] Aviso al equipo: todas las sesiones caen en el corte.

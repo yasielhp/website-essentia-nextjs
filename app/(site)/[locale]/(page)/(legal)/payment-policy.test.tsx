@@ -451,11 +451,11 @@ describe("the Cookie Policy, on the session cookies", () => {
 
 /**
  * The hosting of the data after the move to our own Supabase installation on a
- * Hostinger virtual private server. It is a DRAFT: the physical location of the
- * server is not decided, so both languages carry an explicit bracketed
- * placeholder, and the owner's lawyer must replace it before the page is
- * published. This test pins the placeholder on purpose: whoever decides the
- * location edits the paragraph and this test together.
+ * Hostinger virtual private server. It is a DRAFT pending legal review: the
+ * owner read the server's location in Hostinger's panel (Paris, France, inside
+ * the EEA; 2026-12-04) and both languages say so. This test pins the sentence
+ * and fails if a bracketed placeholder comes back: whoever moves the server
+ * edits the paragraph and this test together.
  */
 describe("the Privacy Policy, on where the data is kept", () => {
   test("name the provider that hosts the database and no longer name Insforge", () => {
@@ -472,13 +472,19 @@ describe("the Privacy Policy, on where the data is kept", () => {
     );
   });
 
-  test("say the data is in our own Supabase installation on a Hostinger server, with the location left as a placeholder", () => {
+  test("say the data is in our own Supabase installation on a Hostinger server in Paris, inside the EEA", () => {
     expect(privacyEs).toContain(
-      "se guardan en nuestra propia base de datos, una instalación de Supabase que gestionamos nosotros en un servidor privado virtual contratado a Hostinger. Ese servidor está ubicado en [UBICACIÓN DEL SERVIDOR: país y ciudad del centro de datos, pendiente de confirmar antes de publicar esta página]",
+      "se guardan en nuestra propia base de datos, una instalación de Supabase que gestionamos nosotros en un servidor privado virtual contratado a Hostinger. Ese servidor está ubicado en París (Francia), dentro del Espacio Económico Europeo.",
     );
     expect(privacyEn).toContain(
-      "is stored in our own database, a Supabase installation that we operate on a virtual private server contracted from Hostinger. That server is located in [SERVER LOCATION: country and city of the data centre, to be confirmed before this page is published]",
+      "is stored in our own database, a Supabase installation that we operate on a virtual private server contracted from Hostinger. That server is located in Paris (France), inside the European Economic Area.",
     );
+  });
+
+  test("leave no bracketed placeholder on either page", () => {
+    for (const page of [privacyEs, privacyEn]) {
+      expect(page).not.toMatch(/\[(UBICACIÓN DEL SERVIDOR|SERVER LOCATION)/);
+    }
   });
 });
 
@@ -502,9 +508,9 @@ describe("the drafts pending legal review, in the pages' source", () => {
       );
       const mentioningTheMove = (marks ?? []).filter((m) => m.includes(PLAN));
       expect(mentioningTheMove.length).toBe(1);
-      // The second mark, the one over the paragraph, names the placeholder.
+      // The second mark, the one over the paragraph, names where the server is.
       expect(
-        (marks ?? []).some((m) => /bracketed text is a placeholder/.test(m)),
+        (marks ?? []).some((m) => /server\s+is Paris, France/.test(m)),
       ).toBe(true);
     }
   });

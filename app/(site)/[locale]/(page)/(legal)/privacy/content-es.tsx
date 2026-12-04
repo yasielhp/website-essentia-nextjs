@@ -208,16 +208,16 @@ export function PrivacyES() {
         </li>
       </ul>
       {/* DRAFT, pending legal review: see the note above. The location of the
-          server is NOT decided: the bracketed text is a placeholder and must be
-          replaced, with the lawyer's agreement, before this page is published. */}
+          server is Paris, France (owner, 2026-12-04, read in Hostinger's
+          panel), inside the EEA: confirm it in hPanel again before publishing,
+          and let the lawyer read the paragraph. */}
       <p>
         <strong>Dónde se guardan sus datos.</strong> Los datos personales que
         conservamos sobre usted (su cuenta, sus datos de contacto, sus reservas
         y sus consentimientos informados firmados) se guardan en nuestra propia
         base de datos, una instalación de Supabase que gestionamos nosotros en
         un servidor privado virtual contratado a Hostinger. Ese servidor está
-        ubicado en [UBICACIÓN DEL SERVIDOR: país y ciudad del centro de datos,
-        pendiente de confirmar antes de publicar esta página].
+        ubicado en París (Francia), dentro del Espacio Económico Europeo.
       </p>
       <p>
         Cuando los datos se transfieran fuera del Espacio Económico Europeo,
