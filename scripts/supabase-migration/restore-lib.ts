@@ -151,6 +151,14 @@ export interface Preflight {
   openDefaults: string[];
   /** Who may CREATE in schema public among PUBLIC, anon and authenticated. */
   openSchemaCreate: string[];
+  /**
+   * Whether the connecting role may create objects in schema public. On a
+   * database whose name is not `postgres` (the VPS's `essentia`) the schema
+   * belongs to the database's owner and `postgres` only has USAGE until
+   * prepare-target.sql grants it; the restore otherwise dies at its first
+   * CREATE FUNCTION with SQLSTATE 42501 (seen 2026-12-05).
+   */
+  canCreateInPublic: boolean;
   missingRoles: string[];
   authUsers: number | null;
   hasBtreeGist: boolean;
@@ -222,6 +230,13 @@ export async function preflight(
   const openSchemaCreate = (await db.query(OPEN_SCHEMA_CREATE_SQL)).map((r) =>
     String(r.grantee),
   );
+  const canCreateInPublic = Boolean(
+    (
+      await db.query(
+        "SELECT has_schema_privilege(current_user, 'public', 'CREATE') AS ok",
+      )
+    )[0]?.ok,
+  );
   const existing = new Set(
     (await db.query("SELECT rolname FROM pg_roles")).map((r) =>
       String(r.rolname).toLowerCase(),
@@ -245,6 +260,7 @@ export async function preflight(
     nonEmpty,
     openDefaults,
     openSchemaCreate,
+    canCreateInPublic,
     missingRoles,
     authUsers,
     hasBtreeGist: ext.has("btree_gist"),
@@ -307,6 +323,11 @@ export function blockers(pre: Preflight, opts: RestoreOptions): string[] {
   if (pre.openSchemaCreate.length > 0) {
     out.push(
       `schema public lets ${pre.openSchemaCreate.join(", ")} create objects (run prepare-target.sql as the schema owner or supabase_admin)`,
+    );
+  }
+  if (!pre.canCreateInPublic) {
+    out.push(
+      `${id.currentUser} cannot create objects in schema public, so the restore would die at its first CREATE (SQLSTATE 42501): run prepare-target.sql as supabase_admin, which grants CREATE on public to postgres (on a database not named postgres the schema belongs to the database's owner)`,
     );
   }
   if (pre.missingRoles.length > 0) {

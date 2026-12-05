@@ -20,7 +20,8 @@
 -- WHAT IT READS: pg_roles, pg_default_acl, pg_class/pg_proc owners of `public`,
 -- the ACL of schema public. WHAT IT WRITES: the `extensions` schema (if missing),
 -- two extensions, default ACL entries, USAGE on schemas, REVOKE CREATE on schema
--- public. WHAT IT NEVER DOES: touch a table, a row, a function or an auth user;
+-- public from PUBLIC, anon and authenticated and GRANT CREATE on it to postgres.
+-- WHAT IT NEVER DOES: touch a table, a row, a function or an auth user;
 -- talk to Insforge; create anything that depends on the dump.
 --
 -- WHY (docs/plans/2026-12-02-insforge-to-supabase-migration.md, risk 1): Supabase
@@ -87,6 +88,16 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 -- Nobody but the owner creates objects in public: not PUBLIC (PostgreSQL's own
 -- default before 15 and some images), not the browser roles.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated;
+
+-- ...and `postgres`, which restore.ts REQUIRES to connect as (the tables and
+-- functions it creates must belong to it), must be able to create there. On a
+-- database whose name is not `postgres` the schema belongs to pg_database_owner,
+-- that is to the database's owner (supabase_admin), and `postgres` only gets
+-- USAGE: the VPS's `essentia` was seen that way on 2026-12-05 (the restore died at
+-- statement 11, CREATE FUNCTION, SQLSTATE 42501, and rolled back). Granted by
+-- supabase_admin, the owner; a GRANT by any other role only warns, so the block at
+-- the end asserts it.
+GRANT CREATE ON SCHEMA public TO postgres;
 
 DO $close$
 DECLARE
@@ -197,6 +208,9 @@ BEGIN
     AND (x.grantee = 0 OR x.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated')));
   IF open_to IS NOT NULL THEN
     RAISE EXCEPTION 'prepare-target: schema public still lets % create objects (re-run as the schema owner or supabase_admin)', open_to;
+  END IF;
+  IF NOT has_schema_privilege('postgres', 'public', 'CREATE') THEN
+    RAISE EXCEPTION 'prepare-target: postgres cannot create objects in schema public, and restore.ts must run as postgres (re-run as the schema owner or supabase_admin)';
   END IF;
 END
 $assert_schema$;

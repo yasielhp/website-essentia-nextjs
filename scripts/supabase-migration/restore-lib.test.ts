@@ -16,6 +16,7 @@ const clean: Preflight = {
   nonEmpty: [],
   openDefaults: [],
   openSchemaCreate: [],
+  canCreateInPublic: true,
   missingRoles: [],
   authUsers: 12,
   hasBtreeGist: true,
@@ -177,6 +178,17 @@ describe("blockers", () => {
     expect(
       blockers({ ...clean, openSchemaCreate: ["PUBLIC"] }, opts).join(" "),
     ).toContain("PUBLIC create objects");
+  });
+
+  test("a role that cannot create in public blocks BEFORE the restore dies at its first CREATE", () => {
+    // The VPS's `essentia` (2026-12-05): the schema belongs to the database's owner and
+    // postgres has only USAGE, so the restore failed at statement 11 of 415 (42501).
+    const told = blockers({ ...clean, canCreateInPublic: false }, opts).join(
+      " ",
+    );
+    expect(told).toContain("postgres cannot create objects in schema public");
+    expect(told).toContain("prepare-target.sql");
+    expect(blockers(clean, opts)).toEqual([]);
   });
 
   test("open defaults, missing roles, no users and no btree_gist each block", () => {
