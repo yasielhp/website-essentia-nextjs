@@ -1,0 +1,8 @@
+[Unit]
+Description=Essentia: health watchdog of the VPS (containers, disk, memory, backup, certificate, gateway rule)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/essentia-watchdog.sh
+Nice=10
