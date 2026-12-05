@@ -1,0 +1,8 @@
+[Unit]
+Description=Essentia: keep the gateway rule on Coolify's kong.yml (re-close /auth/v1 if Coolify rewrote it)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/essentia-kong-guard.sh
+Nice=10
