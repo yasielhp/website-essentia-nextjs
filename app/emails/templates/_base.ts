@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/lib/campaigns/body-html";
+
 /** Shared HTML shell for all Essentia transactional emails. */
 /** The studio's street address, as every transactional email prints it. */
 export const EMAIL_ADDRESS =
@@ -258,6 +260,31 @@ export function consentBlock(
         <a href="${url}" target="_blank" rel="noopener noreferrer"
            style="display:inline-block;padding:12px 28px;background-color:#103838;color:#f5f2ed;text-decoration:none;border-radius:8px;font-size:14px;font-weight:500;letter-spacing:0.02em;">
           ${es ? "Rellenar consentimiento" : "Complete consent"}
+        </a>
+      </td>
+    </tr>
+  </table>`;
+}
+
+/**
+ * The button that takes a client back to the booking form, filled in with the
+ * booking whose payment never arrived, to pay it. Empty when there is no link,
+ * so callers can drop it in unconditionally. The address is the server's own
+ * (a signed token on the app's origin) and is escaped where it lands.
+ */
+export function resumeButton(
+  url: string | null | undefined,
+  locale: "en" | "es" = "en",
+): string {
+  if (!url) return "";
+  const label = locale === "es" ? "Retomar mi reserva" : "Resume my booking";
+  return `
+  <table width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 28px;">
+    <tr>
+      <td align="center">
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+           style="display:inline-block;padding:12px 28px;background-color:#103838;color:#f5f2ed;text-decoration:none;border-radius:8px;font-size:14px;font-weight:500;letter-spacing:0.02em;">
+          ${label}
         </a>
       </td>
     </tr>

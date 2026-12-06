@@ -163,6 +163,8 @@ describe("decideClientWhatsApp — nothing to do", () => {
       "booking_cancelled",
       "consent_request",
       "bonus_purchase",
+      // The booking was not made: not a notice the client opted in to.
+      "booking_payment_incomplete",
       // Its WhatsApp version is an appointment notice, a campaign.
       "booking_reminder",
     ] as const) {

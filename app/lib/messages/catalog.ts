@@ -20,6 +20,7 @@ export const MESSAGE_KEYS = [
   "booking_reminder",
   "consent_request",
   "bonus_purchase",
+  "booking_payment_incomplete",
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
@@ -57,7 +58,13 @@ export type MessageVariable =
   /** Vouchers: the last day it can be used, already formatted. */
   | "expires_on"
   | "cancel_url"
-  | "consent_url";
+  | "consent_url"
+  /**
+   * `booking_payment_incomplete`: the link that picks the booking up again
+   * with the same values (a signed token, 72 hours), as the resume button
+   * carries it.
+   */
+  | "resume_url";
 
 /**
  * What the code adds after the body, outside the admin's reach: they carry
@@ -74,7 +81,12 @@ export type FixedBlock =
   | "cancel_link"
   | "consent_button"
   /** Vouchers: service / sessions / amount paid / valid until. */
-  | "bonus_card";
+  | "bonus_card"
+  /**
+   * The button that takes the client back to the booking form, filled in, to
+   * pay a booking whose payment never arrived.
+   */
+  | "resume_button";
 
 /**
  * Which blocks an email must carry. A block that does a job (the link to
@@ -93,6 +105,7 @@ export const FIXED_BLOCK_INFO: Record<FixedBlock, { required: boolean }> = {
   cancel_link: { required: true },
   consent_button: { required: true },
   bonus_card: { required: true },
+  resume_button: { required: true },
 };
 
 export const isRequiredBlock = (block: FixedBlock): boolean =>
@@ -254,6 +267,24 @@ export const MESSAGE_CATALOG: Record<MessageKey, MessageDefinition> = {
     // Bought on the website, with no booking and no WhatsApp opt-in.
     whatsappEligible: false,
   },
+  // The web booking whose payment never arrived, released by the expiry cron
+  // (`expireUnpaidBookings`): the booking was not made, and a button picks it
+  // up again with the same values.
+  booking_payment_incomplete: {
+    variables: [
+      "first_name",
+      "service",
+      "session_type",
+      "date",
+      "time",
+      "resume_url",
+    ],
+    fixed: ["resume_button"],
+    afterClosing: [],
+    // The client opted in to the confirmation and the reminder of a booking,
+    // and this one was not made.
+    whatsappEligible: false,
+  },
 };
 
 /**
@@ -298,6 +329,10 @@ export const LEGACY_TEMPLATES: Record<
   bonus_purchase: {
     file: "app/emails/templates/bonus-purchase.ts",
     fn: "bonusPurchaseEmail",
+  },
+  booking_payment_incomplete: {
+    file: "app/emails/templates/booking-payment-incomplete.ts",
+    fn: "bookingPaymentIncompleteEmail",
   },
 };
 

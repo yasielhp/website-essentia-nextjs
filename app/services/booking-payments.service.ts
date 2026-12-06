@@ -1,6 +1,7 @@
 import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import { pushBookingToCalendars } from "@/lib/calendar-sync";
+import { contactLocale } from "@/lib/contacts/contact-locale";
 import {
   recordBookingEvent,
   recordBookingEvents,
@@ -430,21 +431,6 @@ export async function handleBookingPaid(
       console.error("[handleBookingPaid] client WhatsApp failed:", err);
     }
   }
-}
-
-async function contactLocale(
-  client: ReturnType<typeof getAdminClient>,
-  contactId: string | null,
-  email: string,
-): Promise<"en" | "es"> {
-  const query = client.database.from("contacts").select("preferred_language");
-  const { data } = contactId
-    ? await query.eq("id", contactId).maybeSingle()
-    : await query.eq("email", email.trim().toLowerCase()).maybeSingle();
-  return (data as { preferred_language: string | null } | null)
-    ?.preferred_language === "en"
-    ? "en"
-    : "es";
 }
 
 /** The booking's payment history, oldest first; empty when unreadable. */

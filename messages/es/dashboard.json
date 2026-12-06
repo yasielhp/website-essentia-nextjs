@@ -488,7 +488,8 @@
           "duplicate": "Pago duplicado",
           "overpaid": "Pagó de más",
           "bonus_returned": "Sesión devuelta al bono",
-          "bonus_lost": "Sesión del bono perdida"
+          "bonus_lost": "Sesión del bono perdida",
+          "payment_incomplete": "Pago no completado"
         },
         "roles": {
           "admin": "Administrador",
@@ -2644,7 +2645,8 @@
       "booking_cancelled": "Reserva cancelada",
       "booking_reminder": "Recordatorio de la cita",
       "consent_request": "Solicitud de consentimiento",
-      "bonus_purchase": "Compra de un bono"
+      "bonus_purchase": "Compra de un bono",
+      "booking_payment_incomplete": "Pago no completado"
     },
     "keyHints": {
       "booking_received": "La web ya no lo envía: hasta que llega el pago no se escribe a la clienta.",
@@ -2654,7 +2656,8 @@
       "booking_cancelled": "Cuando se cancela la reserva.",
       "booking_reminder": "Un correo de recordatorio unos dos días antes de la cita.",
       "consent_request": "Cuando el equipo reenvía el consentimiento informado desde la ficha del contacto.",
-      "bonus_purchase": "Cuando alguien compra un bono en la web."
+      "bonus_purchase": "Cuando alguien compra un bono en la web.",
+      "booking_payment_incomplete": "Cuando una reserva de la web se libera porque no llegó el pago, con un botón para retomarla."
     },
     "email": {
       "intro": "Los correos que el sistema envía automáticamente a los clientes. Mientras nadie edite uno, sale el de siempre; al editarlo, tu versión sustituye al texto por defecto.",
@@ -2715,7 +2718,8 @@
         "sessions": "Número de sesiones",
         "expires_on": "Válido hasta",
         "cancel_url": "Enlace para cancelar",
-        "consent_url": "Enlace del consentimiento informado"
+        "consent_url": "Enlace del consentimiento informado",
+        "resume_url": "Enlace para retomar la reserva"
       },
       "variableShort": {
         "first_name": "Nombre",
@@ -2729,7 +2733,8 @@
         "sessions": "Sesiones",
         "expires_on": "Válido hasta",
         "cancel_url": "Cancelar",
-        "consent_url": "Consentimiento"
+        "consent_url": "Consentimiento",
+        "resume_url": "Retomar"
       },
       "fixed": {
         "details_card": "Detalles de la reserva",
@@ -2738,7 +2743,8 @@
         "calendar_button": "Botón «Añadir al calendario»",
         "cancel_link": "Enlace para cancelar o cambiar la cita",
         "consent_button": "Botón para firmar el consentimiento",
-        "bonus_card": "Detalles del bono"
+        "bonus_card": "Detalles del bono",
+        "resume_button": "Botón «Retomar mi reserva»"
       },
       "editor": {
         "title": "Editar «{name}»",
@@ -2771,7 +2777,8 @@
           "calendar_button": "Botón para añadir la cita al calendario",
           "cancel_link": "Enlace para cancelar o cambiar la cita",
           "consent_button": "Botón para firmar el consentimiento informado",
-          "bonus_card": "Servicio, sesiones, importe pagado y validez del bono"
+          "bonus_card": "Servicio, sesiones, importe pagado y validez del bono",
+          "resume_button": "Botón para volver al formulario con la reserva rellena y pagarla"
         },
         "titleLabel": "Título",
         "kickerLabel": "Línea sobre el título",
@@ -2908,7 +2915,8 @@
               "booking_cancelled": "Las clientas no recibirán el correo cuando se cancele su reserva.",
               "booking_reminder": "No se enviará el recordatorio por correo antes de cada cita.",
               "consent_request": "La solicitud de consentimiento no se podrá enviar desde la ficha del contacto.",
-              "bonus_purchase": "Las clientas que compren un bono no recibirán el correo de confirmación."
+              "bonus_purchase": "Las clientas que compren un bono no recibirán el correo de confirmación.",
+              "booking_payment_incomplete": "Las clientas cuya reserva se libere por no pagar no recibirán el aviso ni el enlace para retomarla."
             },
             "whatsapp": {
               "booking_confirmed": "Las clientas no recibirán el WhatsApp cuando el equipo confirme su reserva.",

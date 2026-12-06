@@ -3,6 +3,7 @@ import {
   LEGACY_TEMPLATES,
   MESSAGE_CATALOG,
   MESSAGE_KEYS,
+  requiredBlocks,
   unknownVariables,
 } from "./catalog";
 
@@ -90,6 +91,9 @@ describe("MESSAGE_CATALOG", () => {
       expect(variables.includes("consent_url")).toBe(
         fixed.includes("consent_button"),
       );
+      expect(variables.includes("resume_url")).toBe(
+        fixed.includes("resume_button"),
+      );
     }
   });
 
@@ -119,6 +123,27 @@ describe("MESSAGE_CATALOG", () => {
 
   it("the reminder is not one of them: its WhatsApp version is an appointment notice, a campaign", () => {
     expect(MESSAGE_CATALOG.booking_reminder.whatsappEligible).toBe(false);
+  });
+});
+
+describe("the payment-not-completed email", () => {
+  it("speaks of the booking, carries the resume button as a block it must keep, and never goes out on WhatsApp", () => {
+    const def = MESSAGE_CATALOG.booking_payment_incomplete;
+    expect(([...def.variables] as string[]).sort()).toEqual(
+      [
+        "date",
+        "first_name",
+        "resume_url",
+        "service",
+        "session_type",
+        "time",
+      ].sort(),
+    );
+    expect(def.fixed).toEqual(["resume_button"]);
+    expect(def.whatsappEligible).toBe(false);
+    expect(requiredBlocks("booking_payment_incomplete")).toEqual([
+      "resume_button",
+    ]);
   });
 });
 

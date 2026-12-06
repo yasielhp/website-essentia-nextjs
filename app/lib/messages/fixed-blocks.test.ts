@@ -60,7 +60,9 @@ describe("hostile values in the booking data", () => {
       expect(html).not.toContain("<script");
       expect(html).not.toContain(`"><`);
       // Escaped, not dropped: the text is still there for a human to read.
-      if (key !== "consent_request") {
+      // (The consent request and the payment-not-completed email have only a
+      // button: no block of theirs prints the booking's data.)
+      if (key !== "consent_request" && key !== "booking_payment_incomplete") {
         expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
         expect(html).toContain("&amp;");
       }

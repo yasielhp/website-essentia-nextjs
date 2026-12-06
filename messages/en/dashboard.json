@@ -488,7 +488,8 @@
           "duplicate": "Duplicate payment",
           "overpaid": "Paid too much",
           "bonus_returned": "Session back to the voucher",
-          "bonus_lost": "Voucher session lost"
+          "bonus_lost": "Voucher session lost",
+          "payment_incomplete": "Payment not completed"
         },
         "roles": {
           "admin": "Admin",
@@ -2644,7 +2645,8 @@
       "booking_cancelled": "Booking cancelled",
       "booking_reminder": "Appointment reminder",
       "consent_request": "Consent request",
-      "bonus_purchase": "Voucher purchase"
+      "bonus_purchase": "Voucher purchase",
+      "booking_payment_incomplete": "Payment not completed"
     },
     "keyHints": {
       "booking_received": "The website no longer sends it: nothing is sent to the client until the payment arrives.",
@@ -2654,7 +2656,8 @@
       "booking_cancelled": "When the booking is cancelled.",
       "booking_reminder": "A reminder email about two days before the appointment.",
       "consent_request": "When the team resends the informed consent from the contact's page.",
-      "bonus_purchase": "When someone buys a voucher on the website."
+      "bonus_purchase": "When someone buys a voucher on the website.",
+      "booking_payment_incomplete": "When a website booking is released because its payment never arrived, with a button to resume it."
     },
     "email": {
       "intro": "The emails the system sends to clients on its own. Until someone edits one, the usual one goes out; once edited, your version replaces the default text.",
@@ -2715,7 +2718,8 @@
         "sessions": "Number of sessions",
         "expires_on": "Valid until",
         "cancel_url": "Cancellation link",
-        "consent_url": "Informed consent link"
+        "consent_url": "Informed consent link",
+        "resume_url": "Link to resume the booking"
       },
       "variableShort": {
         "first_name": "Name",
@@ -2729,7 +2733,8 @@
         "sessions": "Sessions",
         "expires_on": "Valid until",
         "cancel_url": "Cancel",
-        "consent_url": "Consent"
+        "consent_url": "Consent",
+        "resume_url": "Resume"
       },
       "fixed": {
         "details_card": "Booking details",
@@ -2738,7 +2743,8 @@
         "calendar_button": "“Add to calendar” button",
         "cancel_link": "Link to cancel or change the appointment",
         "consent_button": "Button to sign the consent",
-        "bonus_card": "Voucher details"
+        "bonus_card": "Voucher details",
+        "resume_button": "“Resume my booking” button"
       },
       "editor": {
         "title": "Edit “{name}”",
@@ -2771,7 +2777,8 @@
           "calendar_button": "Button to add the appointment to the calendar",
           "cancel_link": "Link to cancel or change the appointment",
           "consent_button": "Button to sign the informed consent",
-          "bonus_card": "Service, sessions, amount paid and validity of the voucher"
+          "bonus_card": "Service, sessions, amount paid and validity of the voucher",
+          "resume_button": "Button back to the form with the booking filled in, to pay it"
         },
         "titleLabel": "Title",
         "kickerLabel": "Line above the title",
@@ -2908,7 +2915,8 @@
               "booking_cancelled": "Clients will not get the email when their booking is cancelled.",
               "booking_reminder": "The reminder email will not be sent before each appointment.",
               "consent_request": "The consent request will not be able to be sent from the contact's page.",
-              "bonus_purchase": "Clients who buy a voucher will not get the confirmation email."
+              "bonus_purchase": "Clients who buy a voucher will not get the confirmation email.",
+              "booking_payment_incomplete": "Clients whose booking is released for not paying will not get the notice nor the link to resume it."
             },
             "whatsapp": {
               "booking_confirmed": "Clients will not get the WhatsApp when the team confirms their booking.",

@@ -16,6 +16,7 @@ import {
 } from "@/lib/messages/legacy-subjects";
 import type { CampaignLocale } from "@/types/campaign";
 import { emailBase } from "../templates/_base";
+import { bookingPaymentIncompleteSubject } from "../templates/booking-payment-incomplete";
 import {
   casesFor,
   docParagraphs,
@@ -101,6 +102,11 @@ const LEGACY_SUBJECTS: Record<
   bonus_purchase: {
     es: "Tu bono de {{sessions}} sesiones está confirmado",
     en: "Your {{sessions}}-session voucher is confirmed",
+  },
+  // Asked of the template module, which the expiry cron's sender reads too.
+  booking_payment_incomplete: {
+    es: bookingPaymentIncompleteSubject("es"),
+    en: bookingPaymentIncompleteSubject("en"),
   },
 };
 
@@ -243,6 +249,7 @@ describe("intro, fixed blocks and closing sentence are in the legacy order", () 
       "booking_cancelled",
       "booking_confirmed",
       "booking_paid",
+      "booking_payment_incomplete",
       "booking_received",
       "booking_rescheduled",
     ]);

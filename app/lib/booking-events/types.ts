@@ -51,7 +51,12 @@ export type BookingEventName =
   /** A cancelled bonus session that went back to the bonus. */
   | "bonus_returned"
   /** A cancelled bonus session lost under the 24-hour rule. */
-  | "bonus_lost";
+  | "bonus_lost"
+  /**
+   * The client was told her web booking was released because its payment
+   * never arrived (`booking_payment_incomplete`), once per booking.
+   */
+  | "payment_incomplete";
 
 /**
  * How far it got.

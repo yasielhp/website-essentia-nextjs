@@ -452,8 +452,30 @@ const OLD_SHAPE_HTML = oldShapeHtml as Record<
   Record<string, string> | undefined
 >;
 
+/**
+ * Messages added to the catalogue after rows stopped being saved in the old
+ * shape (a title column, a body with no blocks): no row of theirs can be in
+ * that shape, so there is nothing of theirs to convert and no snapshot.
+ */
+const BORN_AFTER_THE_OLD_SHAPE = new Set<string>([
+  // 2026-12-06: the web booking released because its payment never arrived.
+  "booking_payment_incomplete",
+]);
+const OLD_SHAPE_KEYS = MESSAGE_KEYS.filter(
+  (key) => !BORN_AFTER_THE_OLD_SHAPE.has(key),
+);
+
 describe("a row saved before the title and the blocks were in the document", () => {
-  for (const key of MESSAGE_KEYS) {
+  test("every message that existed then has its snapshots, and no other does", () => {
+    expect(Object.keys(OLD_SHAPE_HTML).sort()).toEqual(
+      [...OLD_SHAPE_KEYS].sort(),
+    );
+    expect(Object.keys(oldTitleOnlyHtml).sort()).toEqual(
+      [...OLD_SHAPE_KEYS].sort(),
+    );
+  });
+
+  for (const key of OLD_SHAPE_KEYS) {
     for (const locale of LOCALES) {
       test(`${key}/${locale}: it is converted, and the email that comes out is the one it always was`, async () => {
         const c = casesFor(key, locale)[0]!;
@@ -505,7 +527,7 @@ describe("a row saved before the title and the blocks were in the document", () 
     }
   }
 
-  for (const key of MESSAGE_KEYS) {
+  for (const key of OLD_SHAPE_KEYS) {
     for (const locale of LOCALES) {
       test(`${key}/${locale}: a row with only a title column sends what the old composer sent, the line under the title included`, async () => {
         // The old composer's own output for this row (commit 0dc8af57): the title

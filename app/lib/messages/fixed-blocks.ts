@@ -6,6 +6,7 @@ import {
   consentBlock,
   escapeHtml,
   googleCalendarUrl,
+  resumeButton,
 } from "@/emails/templates/_base";
 import { formatPrice } from "@/utils/format";
 import type { FixedBlock, MessageKey } from "./catalog";
@@ -36,6 +37,8 @@ export type FixedBlocksData = {
   dateIso?: string;
   cancelUrl?: string | null;
   consentUrl?: string | null;
+  /** `booking_payment_incomplete`: the link that picks the booking up again. */
+  resumeUrl?: string | null;
   /** `booking_received`: set only when the client pays at the centre. */
   amountDueEur?: number | null;
   /** `booking_paid`: what this payment charged, and what is still owed. */
@@ -309,6 +312,8 @@ export function fixedBlocksByKind(
       return { consent_button: consentBlock(d.consentUrl, d.locale) };
     case "bonus_purchase":
       return { bonus_card: bonusCard(d) };
+    case "booking_payment_incomplete":
+      return { resume_button: resumeButton(d.resumeUrl, d.locale) };
   }
 }
 

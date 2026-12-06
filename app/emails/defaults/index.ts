@@ -5,6 +5,7 @@ import type { MessageDefault, MessageDefaults } from "./_content";
 import { bonusPurchase } from "./bonus-purchase";
 import { bookingCancelled } from "./booking-cancelled";
 import { bookingConfirmed } from "./booking-confirmed";
+import { bookingPaymentIncomplete } from "./booking-payment-incomplete";
 import { bookingPaid } from "./booking-paid";
 import { bookingReceived } from "./booking-received";
 import { bookingReminder } from "./booking-reminder";
@@ -20,6 +21,7 @@ const DEFAULTS: Record<MessageKey, MessageDefaults> = {
   booking_reminder: bookingReminder,
   consent_request: consentRequest,
   bonus_purchase: bonusPurchase,
+  booking_payment_incomplete: bookingPaymentIncomplete,
 };
 
 const BUILT = new Map<string, MessageDefault>();

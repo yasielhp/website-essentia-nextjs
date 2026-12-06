@@ -11,6 +11,23 @@ import {
   isExpiredUnpaid,
   type ExpirableBooking,
 } from "./expire-unpaid";
+import { notifyPaymentIncomplete } from "./payment-incomplete";
+
+/**
+ * How long, from the start of a run, new «payment not completed» emails may
+ * still be begun. The route may run 60 seconds; a backlog of releases (the
+ * job stopped for a while) must not take it past that with half its emails
+ * unsent and the rest of the job (the sign-in records' purge) undone. What is
+ * left is logged.
+ */
+export const EMAIL_BUDGET_MS = 40_000;
+
+export type ExpireDeps = {
+  /** The client's email for one released booking; never throws. */
+  notify?: (bookingId: string, now: Date) => Promise<unknown>;
+  /** The clock of the email budget, for tests. */
+  elapsedMs?: () => number;
+};
 
 /**
  * Cancels the web bookings whose payment was never completed, freeing the slot.
@@ -18,10 +35,19 @@ import {
  * The query only narrows; `isExpiredUnpaid` decides. The update repeats the
  * `pending` + unpaid guard so a payment that lands between the read and the
  * write is not cancelled underneath the client.
+ *
+ * Then, and only once EVERY release of the run is written, each client whose
+ * booking this run released gets one email saying the payment did not arrive,
+ * with a link to resume the booking (`notifyPaymentIncomplete`): best effort,
+ * one at a time, never throwing, so an email can neither undo nor hold up a
+ * release.
  */
 export async function expireUnpaidBookings(
   now: Date = new Date(),
+  deps: ExpireDeps = {},
 ): Promise<{ expired: string[] }> {
+  const started = Date.now();
+  const elapsed = deps.elapsedMs ?? (() => Date.now() - started);
   const db = getAdminClient().database;
   const cutoff = new Date(now.getTime() - UNPAID_EXPIRY_MS).toISOString();
 
@@ -118,6 +144,27 @@ export async function expireUnpaidBookings(
       await removeBookingFromCalendars(id);
     } catch {
       // fail-open: the slot is already free in the database
+    }
+  }
+
+  // The emails, after every release is written.
+  const notify = deps.notify ?? notifyPaymentIncomplete;
+  for (const [index, id] of expired.entries()) {
+    if (elapsed() > EMAIL_BUDGET_MS) {
+      console.error(
+        "[expire-unpaid] out of time: no payment-not-completed email for",
+        expired.slice(index).join(", "),
+      );
+      break;
+    }
+    try {
+      await notify(id, now);
+    } catch (err) {
+      // It does not throw; this is for the day it does.
+      console.error(
+        "[expire-unpaid] payment-not-completed email failed:",
+        err instanceof Error ? err.message : "unknown",
+      );
     }
   }
   return { expired };

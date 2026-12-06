@@ -237,10 +237,12 @@ const LINK_BUTTON_TEXT: Record<"es" | "en", Record<string, string>> = {
   es: {
     cancel_url: "Cancelar mi cita",
     consent_url: "Firmar el consentimiento",
+    resume_url: "Retomar mi reserva",
   },
   en: {
     cancel_url: "Cancel my appointment",
     consent_url: "Sign the consent form",
+    resume_url: "Resume my booking",
   },
 };
 

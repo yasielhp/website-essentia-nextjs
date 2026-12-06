@@ -2,6 +2,7 @@ import { bonusPurchaseEmail } from "@/emails/templates/bonus-purchase";
 import { bookingCancelledEmail } from "@/emails/templates/booking-cancelled";
 import { bookingConfirmationEmail } from "@/emails/templates/booking-confirmation";
 import { bookingConfirmedEmail } from "@/emails/templates/booking-confirmed";
+import { bookingPaymentIncompleteEmail } from "@/emails/templates/booking-payment-incomplete";
 import { bookingReceivedEmail } from "@/emails/templates/booking-received";
 import { bookingReminderEmail } from "@/emails/templates/booking-reminder";
 import { bookingRescheduledEmail } from "@/emails/templates/booking-rescheduled";
@@ -26,6 +27,7 @@ const NAME = "Ana";
 const DATE_ISO = "2026-08-20";
 const CANCEL_URL = "https://example.com/cancel?token=sample";
 const CONSENT_URL = "https://example.com/consent?token=sample";
+const RESUME_URL = "https://example.com/booking?resume=sample";
 
 const TEXT = {
   es: {
@@ -107,6 +109,15 @@ export function sampleVars(
         amount_paid: formatPrice(BONUS_EUR, locale),
         expires_on: t.expiresOn,
       };
+    case "booking_payment_incomplete":
+      return {
+        first_name: NAME,
+        service: t.service,
+        session_type: t.sessionType,
+        date: t.date,
+        time: t.time,
+        resume_url: RESUME_URL,
+      };
   }
 }
 
@@ -157,6 +168,13 @@ export function sampleFixed(
           amount: formatPrice(BONUS_EUR, locale),
           expiresOn: t.expiresOn,
         },
+      };
+    case "booking_payment_incomplete":
+      return {
+        ...base,
+        cancelUrl: null,
+        consentUrl: null,
+        resumeUrl: RESUME_URL,
       };
     case "booking_confirmed":
       return base;
@@ -228,6 +246,15 @@ export function legacySampleEmail(
         sessions: BONUS_SESSIONS,
         amount: formatPrice(BONUS_EUR, locale),
         expiresOn: t.expiresOn,
+        locale,
+      });
+    case "booking_payment_incomplete":
+      return bookingPaymentIncompleteEmail({
+        name: NAME,
+        service: t.service,
+        date: t.date,
+        time: t.time,
+        resumeUrl: RESUME_URL,
         locale,
       });
   }

@@ -25,7 +25,11 @@ describe("sampleVars", () => {
     for (const key of MESSAGE_KEYS) {
       for (const locale of LOCALES) {
         const vars = sampleVars(key, locale);
-        for (const name of ["cancel_url", "consent_url"] as const) {
+        for (const name of [
+          "cancel_url",
+          "consent_url",
+          "resume_url",
+        ] as const) {
           const url = vars[name];
           if (url) expect(url.startsWith("https://example.com/")).toBe(true);
         }

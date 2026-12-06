@@ -5,6 +5,7 @@ import { bonusPurchaseEmail } from "../templates/bonus-purchase";
 import { bookingCancelledEmail } from "../templates/booking-cancelled";
 import { bookingConfirmationEmail } from "../templates/booking-confirmation";
 import { bookingConfirmedEmail } from "../templates/booking-confirmed";
+import { bookingPaymentIncompleteEmail } from "../templates/booking-payment-incomplete";
 import { bookingReceivedEmail } from "../templates/booking-received";
 import { bookingReminderEmail } from "../templates/booking-reminder";
 import { bookingRescheduledEmail } from "../templates/booking-rescheduled";
@@ -39,6 +40,7 @@ export const SAMPLE = {
 const DATE_ISO = "2026-08-20";
 const CANCEL = "https://example.test/cancel?token=abc";
 const CONSENT = "https://example.test/consent?token=abc";
+const RESUME = "https://example.test/es/reserva?resume=abc.def";
 
 // ── visible text ───────────────────────────────────────────────────────────
 
@@ -289,5 +291,28 @@ export function casesFor(key: MessageKey, locale: CampaignLocale): Case[] {
         },
       ];
     }
+    case "booking_payment_incomplete":
+      return [
+        {
+          label: "default",
+          legacy: bookingPaymentIncompleteEmail({
+            name: s.name,
+            service: s.service,
+            date: s.date,
+            time: s.time,
+            resumeUrl: RESUME,
+            locale,
+          }),
+          fixed: { ...base, resumeUrl: RESUME },
+          values: {
+            first_name: s.name,
+            service: s.service,
+            session_type: s.sessionType,
+            date: s.date,
+            time: s.time,
+            resume_url: RESUME,
+          },
+        },
+      ];
   }
 }

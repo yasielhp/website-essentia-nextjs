@@ -32,6 +32,7 @@ const KIND_OF: Record<MessageVariable, VariableKind> = {
   expires_on: "date",
   cancel_url: "link",
   consent_url: "link",
+  resume_url: "link",
 };
 
 /** The kind of a variable, or null for a name the catalogue does not have. */

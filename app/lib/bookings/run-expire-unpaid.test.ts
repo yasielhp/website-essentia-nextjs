@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   mock,
+  spyOn,
   test,
 } from "bun:test";
 import { fakeBookingsDb, type FakeTables, type Row } from "./fake-bookings-db";
@@ -29,13 +30,18 @@ let eventsFail = false;
 let failNthHistoryRead: number | null = null;
 let historyReads = 0;
 let log: Query[] = [];
+/** The «payment not completed» emails asked for, and each booking's status at that moment. */
+let emailed: { id: string; statuses: (string | undefined)[] }[] = [];
+let emailFails = false;
 
 const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
   record: { ...(await import("@/lib/booking-events/record")) },
   propagate: { ...(await import("@/lib/calendar-propagate")) },
+  incomplete: { ...(await import("./payment-incomplete")) },
 };
 let expireUnpaidBookings: typeof import("./run-expire-unpaid").expireUnpaidBookings;
+let EMAIL_BUDGET_MS: number;
 
 beforeAll(async () => {
   mock.module("@/lib/insforge-admin", () => ({
@@ -60,13 +66,28 @@ beforeAll(async () => {
     ...real.propagate,
     removeBookingFromCalendars: async () => {},
   }));
-  ({ expireUnpaidBookings } = await import("./run-expire-unpaid"));
+  // The client's email is its own module, run for real in
+  // `payment-incomplete.test.ts`; here, only who is written to and when.
+  mock.module("@/lib/bookings/payment-incomplete", () => ({
+    ...real.incomplete,
+    notifyPaymentIncomplete: async (id: string) => {
+      emailed.push({
+        id,
+        statuses: tables.bookings.map((b) => b.status as string | undefined),
+      });
+      if (emailFails) throw new Error("mailer down");
+      return "sent";
+    },
+  }));
+  ({ expireUnpaidBookings, EMAIL_BUDGET_MS } =
+    await import("./run-expire-unpaid"));
 });
 
 afterAll(() => {
   mock.module("@/lib/insforge-admin", () => real.admin);
   mock.module("@/lib/booking-events/record", () => real.record);
   mock.module("@/lib/calendar-propagate", () => real.propagate);
+  mock.module("@/lib/bookings/payment-incomplete", () => real.incomplete);
 });
 
 const web = (id: string, createdMinutesAgo: number): Row => ({
@@ -83,6 +104,8 @@ beforeEach(() => {
   failNthHistoryRead = null;
   historyReads = 0;
   log = [];
+  emailed = [];
+  emailFails = false;
   tables = {
     bookings: [web("at-the-bank", 40), web("abandoned", 40)],
     service_tiers: [],
@@ -215,6 +238,69 @@ describe("expireUnpaidBookings", () => {
     expect((await expireUnpaidBookings(NOW)).expired).toEqual(["c"]);
   });
 
+  describe("the «payment not completed» email", () => {
+    test("each booking this run released gets one, the one still at the bank none", async () => {
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["abandoned"]);
+    });
+
+    test("they go out only once every release of the run is written", async () => {
+      tables.booking_events = [];
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["at-the-bank", "abandoned"]);
+      for (const { statuses } of emailed) {
+        expect(statuses).toEqual(["cancelled", "cancelled"]);
+      }
+    });
+
+    test("a mailer that throws costs neither the releases nor the next email", async () => {
+      tables.booking_events = [];
+      emailFails = true;
+      const error = spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect((await expireUnpaidBookings(NOW)).expired).toEqual([
+          "at-the-bank",
+          "abandoned",
+        ]);
+      } finally {
+        error.mockRestore();
+      }
+      expect(emailed.map((e) => e.id)).toEqual(["at-the-bank", "abandoned"]);
+      expect(tables.bookings.every((b) => b.status === "cancelled")).toBe(true);
+    });
+
+    test("nothing released, nothing sent: a history that cannot be read", async () => {
+      eventsFail = true;
+      await expireUnpaidBookings(NOW);
+      expect(emailed).toEqual([]);
+    });
+
+    test("past the time budget, no new email is begun; the releases stand and what was left is logged", async () => {
+      tables.booking_events = [];
+      const sent: string[] = [];
+      const logged: string[] = [];
+      const error = spyOn(console, "error").mockImplementation((...args) => {
+        logged.push(args.map(String).join(" "));
+      });
+      let calls = 0;
+      try {
+        const { expired } = await expireUnpaidBookings(NOW, {
+          notify: async (id) => {
+            sent.push(id);
+          },
+          // The first email is in time; the budget is spent before the second.
+          elapsedMs: () => (calls++ === 0 ? 0 : EMAIL_BUDGET_MS + 1),
+        });
+        expect(expired).toEqual(["at-the-bank", "abandoned"]);
+      } finally {
+        error.mockRestore();
+      }
+      expect(sent).toEqual(["at-the-bank"]);
+      expect(logged.some((line) => line.includes("abandoned"))).toBe(true);
+      expect(tables.bookings.every((b) => b.status === "cancelled")).toBe(true);
+    });
+  });
+
   describe("many bookings waiting unpaid: their ids do not fit in one request", () => {
     const many = (count: number) =>
       Array.from({ length: count }, (_, n) =>
@@ -243,6 +329,8 @@ describe("expireUnpaidBookings", () => {
       ]);
       expect(expired).toHaveLength(445);
       for (const id of keeping) expect(expired).not.toContain(id);
+      // One email for each, and none for the five that keep their hour.
+      expect(emailed.map((e) => e.id)).toEqual(expired);
       expect(
         tables.bookings.filter((b) => b.status === "pending").map((b) => b.id),
       ).toEqual(keeping);
