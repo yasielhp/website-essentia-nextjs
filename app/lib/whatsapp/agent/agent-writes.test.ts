@@ -93,10 +93,17 @@ const SUGGEST_ROUTE = "app/api/dashboard/whatsapp-agent/suggest/route.ts";
  * name on purpose: a new one is added here in the same change.
  */
 const SCREEN_PURE = [
-  `${DIR}prompt-diff.ts`,
-  `${DIR}plain-text.ts`,
-  `${DIR}limits.ts`,
-];
+  "prompt-diff",
+  "plain-text",
+  "limits",
+  "screen-format",
+  "route-client",
+  "rating-state",
+  "editor-state",
+  "playground-state",
+  "corrections-state",
+  "rerun",
+].map((name) => `${DIR}${name}.ts`);
 
 /** Test support: it replaces the database and the session check, and is never imported by the app. */
 const SUPPORT = [`${DIR}agent-harness.ts`, `${DIR}fake-agent-db.ts`];
@@ -482,6 +489,17 @@ describe("the door to the database", () => {
     expect(
       all.filter((path) => /\bSPEND_ENTRY_HASH\b/.test(read(path))),
     ).toEqual([PLAYGROUND]);
+  });
+
+  test("the pure modules the screens import use nothing of Node and read no environment", () => {
+    for (const path of SCREEN_PURE) {
+      const source = read(path);
+      expect({
+        path,
+        node: /from\s+["']node:/.test(source) || /\brequire\(/.test(source),
+        env: /process\.env/.test(source),
+      }).toEqual({ path, node: false, env: false });
+    }
   });
 
   test("the pure modules the screens import reach no server-only module", () => {
