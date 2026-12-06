@@ -4,20 +4,30 @@
  * Prose, and a lot of it. It shared a file with the other language, which put
  * two full legal documents in one component and made finding a clause a matter
  * of scrolling past the version you were not looking for.
+ *
+ * REVIEWED 2026-12-06 against the LSSI (art. 22.2), the GDPR and the AEPD
+ * cookie guide (2023), by the assistant at the owner's request: not a lawyer's
+ * opinion. The table is the site's real inventory that day: the cookies the
+ * code writes, the browser storage it keeps, and the tags of the public GTM
+ * container GTM-PG2XXVKW (Google tag G-3FV2WL6DDM, Microsoft Clarity, Meta
+ * pixel). A tag added to the container, or a cookie added to the code, changes
+ * this table, the Spanish one and the banner (consent-manager/provider.tsx).
  */
 export function CookiesEN() {
   return (
     <>
       <h1>Cookie Policy</h1>
       <p className="text-petroleum-400 mt-1 mb-8 text-xs tracking-widest uppercase">
-        Last updated: November 2026
+        Last updated: December 2026
       </p>
 
       <p>
         This Cookie Policy explains how Essentia Social Wellness Club
         (&quot;Essentia&quot;, &quot;we&quot;, &quot;us&quot;) uses cookies and
         similar tracking technologies on our website (essentiawellnessclub.com),
-        and how you can manage your preferences.
+        and how you can manage your preferences. The controller is Yusleidy
+        Caridad Jiménez Pérez (Essentia Social Wellness Club); her full details
+        are in the Privacy Policy.
       </p>
 
       <h2>1. What Are Cookies</h2>
@@ -32,39 +42,37 @@ export function CookiesEN() {
 
       <h2>2. Types of Cookies We Use</h2>
 
-      <h3>2.1 Strictly Necessary Cookies</h3>
+      <h3>2.1 Technical and Preference Cookies (no consent needed)</h3>
       <p>
-        These cookies are essential for the website to function properly. They
-        enable core features such as page navigation, secure areas, and form
-        submissions. Without these cookies, the website cannot operate
-        correctly. No consent is required for these cookies.
+        They are essential to provide the service you ask for or to remember a
+        choice you made: keeping you signed in, linking the booking you are
+        making to your browser, remembering the language you chose and your
+        cookie choice. That is why they do not need your consent (Article 22(2)
+        of Spanish Law 34/2002, LSSI). All of them are our own: only our website
+        uses them.
       </p>
 
-      <h3>2.2 Analytics Cookies</h3>
+      <h3>2.2 Analytics Cookies (only with your consent)</h3>
       <p>
-        We use analytics tools (such as Google Analytics) to understand how
-        visitors interact with our website: which pages are visited, how long
-        users stay, and what actions they take. This data is aggregated and
-        anonymised where possible and is used solely to improve our website.
-      </p>
-      <p>
-        These cookies are only placed with your consent. You may withdraw your
-        consent at any time via your cookie preferences.
-      </p>
-
-      <h3>2.3 Functional Cookies</h3>
-      <p>
-        Functional cookies remember your preferences such as language settings,
-        region, and user interface choices to provide a more personalised
-        experience. They are not strictly necessary but enhance usability.
+        If you accept them, we use Google Analytics for usage statistics (which
+        pages are visited, for how long and from what kind of device) and
+        Microsoft Clarity, which also records anonymously how the website is
+        browsed (clicks, scrolling and mouse movements) and builds heatmaps,
+        without collecting what you type into forms. We use them only to improve
+        the website. Clarity never loads on the informed consent page or in your
+        client area.
       </p>
 
-      <h3>2.4 Marketing and Third-Party Cookies</h3>
+      <h3>2.3 Advertising Cookies (only with your consent)</h3>
       <p>
-        We may use third-party marketing cookies to deliver relevant
-        advertisements and measure campaign effectiveness. These cookies track
-        your browsing across websites. They are only placed with your explicit
-        consent.
+        If you accept them, the Meta pixel lets us know which visits come from
+        our ads on Facebook and Instagram and measure how well they work. Meta
+        may link this information to your Facebook or Instagram account if you
+        are signed in on that browser.
+      </p>
+      <p>
+        Until you accept, no analytics or advertising cookie is placed.
+        Rejecting them does not affect browsing or your bookings.
       </p>
 
       <h2>3. Cookie Table</h2>
@@ -80,16 +88,7 @@ export function CookiesEN() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                <code>_session</code>
-              </td>
-              <td>Essentia</td>
-              <td>User session management</td>
-              <td>Session</td>
-              <td>Strictly necessary</td>
-            </tr>
-            {/* DRAFT, pending legal review: the two session cookies were renamed
+            {/* REVIEWED 2026-12-06 (see the header): the two session cookies were renamed
                 with the move from Insforge to our own Supabase installation
                 (docs/plans/2026-12-02-insforge-to-supabase-migration.md). Their
                 purpose and type are the ones the page already had. The
@@ -144,10 +143,35 @@ export function CookiesEN() {
             </tr>
             <tr>
               <td>
+                <code>essentia_booking_claims</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Links the booking you are making on the website to your browser,
+                so that only you can complete and pay for it; it cannot be read
+                by scripts (HttpOnly)
+              </td>
+              <td>24 hours</td>
+              <td>Strictly necessary</td>
+            </tr>
+            <tr>
+              <td>
+                <code>c15t</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Stores your cookie choice, so that we do not ask you again
+                (cookie and local storage of your browser)
+              </td>
+              <td>1 year</td>
+              <td>Strictly necessary</td>
+            </tr>
+            <tr>
+              <td>
                 <code>_ga</code>
               </td>
               <td>Google Analytics</td>
-              <td>Distinguishes unique users</td>
+              <td>Distinguishes unique users anonymously</td>
               <td>2 years</td>
               <td>Analytics</td>
             </tr>
@@ -162,21 +186,58 @@ export function CookiesEN() {
             </tr>
             <tr>
               <td>
+                <code>_clck</code>
+              </td>
+              <td>Microsoft Clarity</td>
+              <td>
+                Identifies your browser anonymously between visits to our
+                website
+              </td>
+              <td>1 year</td>
+              <td>Analytics</td>
+            </tr>
+            <tr>
+              <td>
+                <code>_clsk</code>
+              </td>
+              <td>Microsoft Clarity</td>
+              <td>Joins the pages of one visit into a single recording</td>
+              <td>1 day</td>
+              <td>Analytics</td>
+            </tr>
+            <tr>
+              <td>
+                <code>CLID</code>, <code>MUID</code> and others (
+                <code>ANONCHK</code>, <code>MR</code>, <code>SM</code>)
+              </td>
+              <td>Microsoft (clarity.ms, bing.com)</td>
+              <td>
+                Identify your browser across Microsoft services and keep that
+                identifier in sync between them
+              </td>
+              <td>Up to 1 year</td>
+              <td>Analytics</td>
+            </tr>
+            <tr>
+              <td>
                 <code>_fbp</code>
               </td>
               <td>Meta (Facebook)</td>
               <td>Ad delivery and measurement</td>
               <td>90 days</td>
-              <td>Marketing</td>
+              <td>Advertising</td>
             </tr>
             <tr>
               <td>
-                <code>consent</code>
+                <code>fr</code>
               </td>
-              <td>Essentia</td>
-              <td>Stores cookie consent preferences</td>
-              <td>1 year</td>
-              <td>Functional</td>
+              <td>Meta (facebook.com)</td>
+              <td>
+                Meta advertising and ad measurement, if you use Facebook or
+                Instagram on that browser
+              </td>
+              <td>90 days</td>
+              <td>Advertising</td>
             </tr>
             <tr>
               <td>
@@ -263,11 +324,20 @@ export function CookiesEN() {
         own website, and are removed when you clear your browser data.
       </p>
 
+      <p>
+        The duration of the third-party cookies is the one Google, Microsoft and
+        Meta state, and they may change it.
+      </p>
+
       <h2>4. Managing Your Cookie Preferences</h2>
       <p>
-        You can manage your cookie preferences at any time by clicking the
-        &quot;Cookie Settings&quot; link in the footer. You can also control
-        cookies through your browser settings:
+        You can accept, reject or choose cookies in the notice shown on your
+        first visit, and change your choice at any time, just as easily, with
+        the fingerprint button at the bottom left of every page. We keep your
+        choice for one year and then ask you again. If you withdraw your
+        consent, the third-party cookies already placed remain until they expire
+        or until you delete them in your browser. You can also control cookies
+        through your browser settings:
       </p>
       <ul>
         <li>
@@ -278,7 +348,7 @@ export function CookiesEN() {
           <strong>Firefox:</strong> Preferences &gt; Privacy &amp; Security
         </li>
         <li>
-          <strong>Safari:</strong> Preferences &gt; Privacy
+          <strong>Safari:</strong> Settings &gt; Privacy
         </li>
         <li>
           <strong>Edge:</strong> Settings &gt; Cookies and site permissions
@@ -289,11 +359,15 @@ export function CookiesEN() {
         of our website.
       </p>
 
-      <h2>5. Third-Party Cookies</h2>
+      <h2>5. Third-Party Cookies and International Transfers</h2>
       <p>
-        Some cookies on our website are set by third-party providers. We have no
-        control over these cookies. Please refer to the relevant third-party
-        privacy policies for more information:
+        The analytics and advertising cookies are placed by Google, Microsoft
+        and Meta, which process the data they obtain with them under their own
+        policies. They are United States companies: transfers of data to that
+        country rely on the European Commission&apos;s adequacy decision on the
+        EU-US Data Privacy Framework, under which they are certified, or on the
+        Commission&apos;s standard contractual clauses. You can read their
+        policies here:
       </p>
       <ul>
         <li>
@@ -314,13 +388,23 @@ export function CookiesEN() {
             Meta Privacy Policy
           </a>
         </li>
+        <li>
+          <a
+            href="https://www.microsoft.com/en-gb/privacy/privacystatement"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Microsoft Privacy Statement
+          </a>
+        </li>
       </ul>
 
       <h2>6. Updates to This Policy</h2>
       <p>
         We may update this Cookie Policy from time to time to reflect changes in
         technology or applicable law. We will notify you of significant changes
-        by posting a notice on our website.
+        by posting a notice on our website and, if we add cookies that need your
+        consent, we will ask for it again.
       </p>
 
       <h2>7. Contact</h2>

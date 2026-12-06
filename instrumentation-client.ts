@@ -37,10 +37,11 @@ Sentry.init({
     return onlyThirdPartyFrames(event) ? null : event;
   },
 
-  // Session Replay records the browser session. It is on for errors only: the
-  // dashboard and the booking form carry client data, and a replay of a sane
-  // session is not worth collecting. Masking is explicit rather than implied
-  // by the defaults.
+  // No Session Replay (removed 2026-12-06): even on errors only and masked, it
+  // keeps a buffer of the visit in the browser's session storage
+  // (`sentryReplaySession`) for every visitor, without consent, and that is
+  // not strictly necessary for the service the visitor asked for (LSSI art.
+  // 22.2, AEPD cookie guide). Errors are still reported, with no storage.
   integrations: [
     // Every error this project had received in its first days came from a
     // browser extension (`ext:core/01_core.js`, `<obscura:bootstrap>`) or an
@@ -50,14 +51,7 @@ Sentry.init({
       filterKeys: ["essentia-web"],
       behaviour: "drop-error-if-exclusively-contains-third-party-frames",
     }),
-    Sentry.replayIntegration({
-      maskAllText: true,
-      maskAllInputs: true,
-      blockAllMedia: true,
-    }),
   ],
-  replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: 1,
 
   // A Server Action whose fetch is cut off — the visitor navigated away, or
   // lost signal — is not a fault of ours. "Load failed" is Safari's wording,

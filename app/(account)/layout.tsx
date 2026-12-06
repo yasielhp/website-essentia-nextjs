@@ -39,7 +39,7 @@ export default async function AccountLayout({
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
       <body className="antialiased">
         <AuthProvider requireSession>
-          <ConsentManager>
+          <ConsentManager locale={locale} thirdPartyScripts={false}>
             <NextIntlClientProvider messages={messages} locale={locale}>
               <ScrollReset />
               <Header />

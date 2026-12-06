@@ -4,13 +4,21 @@
  * Prose, and a lot of it. It shared a file with the other language, which put
  * two full legal documents in one component and made finding a clause a matter
  * of scrolling past the version you were not looking for.
+ *
+ * REVIEWED 2026-12-06 against the LSSI (art. 22.2), the GDPR and the AEPD
+ * cookie guide (2023), by the assistant at the owner's request: not a lawyer's
+ * opinion. The table is the site's real inventory that day: the cookies the
+ * code writes, the browser storage it keeps, and the tags of the public GTM
+ * container GTM-PG2XXVKW (Google tag G-3FV2WL6DDM, Microsoft Clarity, Meta
+ * pixel). A tag added to the container, or a cookie added to the code, changes
+ * this table, the English one and the banner (consent-manager/provider.tsx).
  */
 export function CookiesES() {
   return (
     <>
       <h1>Política de Cookies</h1>
       <p className="text-petroleum-400 mt-1 mb-8 text-xs tracking-widest uppercase">
-        Última actualización: noviembre 2026
+        Última actualización: diciembre 2026
       </p>
 
       <p>
@@ -18,6 +26,8 @@ export function CookiesES() {
         Club (&quot;Essentia&quot;, &quot;nosotros&quot;, &quot;nos&quot;)
         utiliza cookies y tecnologías de seguimiento similares en nuestro sitio
         web (essentiawellnessclub.com), y cómo puede gestionar sus preferencias.
+        El responsable es Yusleidy Caridad Jiménez Pérez (Essentia Social
+        Wellness Club); sus datos completos están en la Política de Privacidad.
       </p>
 
       <h2>1. ¿Qué son las cookies?</h2>
@@ -33,43 +43,37 @@ export function CookiesES() {
 
       <h2>2. Tipos de cookies que utilizamos</h2>
 
-      <h3>2.1 Cookies estrictamente necesarias</h3>
+      <h3>2.1 Cookies técnicas y de preferencias (sin consentimiento)</h3>
       <p>
-        Estas cookies son imprescindibles para el correcto funcionamiento del
-        sitio web. Habilitan funciones básicas como la navegación entre páginas,
-        las áreas seguras y el envío de formularios. Sin ellas, el sitio no
-        puede funcionar correctamente. No se requiere consentimiento para estas
-        cookies.
+        Son imprescindibles para prestar el servicio que usted pide o para
+        recordar una elección suya: mantener su sesión iniciada, vincular a su
+        navegador la reserva que está haciendo, recordar el idioma que ha
+        elegido y su decisión sobre las cookies. Por eso no necesitan su
+        consentimiento (artículo 22.2 de la Ley 34/2002, LSSI). Todas son
+        propias: solo las usa nuestro sitio web.
       </p>
 
-      <h3>2.2 Cookies analíticas</h3>
+      <h3>2.2 Cookies analíticas (solo con su consentimiento)</h3>
       <p>
-        Utilizamos herramientas de análisis (como Google Analytics) para
-        comprender cómo interactúan los visitantes con nuestro sitio web: qué
-        páginas se visitan, cuánto tiempo permanecen los usuarios y qué acciones
-        realizan. Estos datos se agregan y anonimizan en la medida de lo
-        posible, y se utilizan únicamente para mejorar nuestro sitio web.
-      </p>
-      <p>
-        Estas cookies solo se instalan con su consentimiento. Puede retirar su
-        consentimiento en cualquier momento a través de sus preferencias de
-        cookies.
+        Si las acepta, usamos Google Analytics para obtener estadísticas de uso
+        (qué páginas se visitan, cuánto tiempo y desde qué tipo de dispositivo)
+        y Microsoft Clarity, que además graba de forma anónima cómo se navega
+        por la web (clics, desplazamientos y movimientos del ratón) y elabora
+        mapas de calor, sin recoger lo que escribe en los formularios. Las
+        usamos solo para mejorar el sitio web. Clarity no se carga nunca en la
+        página del consentimiento informado ni en su área de cliente.
       </p>
 
-      <h3>2.3 Cookies funcionales</h3>
+      <h3>2.3 Cookies publicitarias (solo con su consentimiento)</h3>
       <p>
-        Las cookies funcionales recuerdan sus preferencias, como el idioma, la
-        región y las opciones de interfaz de usuario, para ofrecer una
-        experiencia más personalizada. No son estrictamente necesarias, pero
-        mejoran la usabilidad.
+        Si las acepta, el píxel de Meta nos permite saber qué visitas llegan
+        desde nuestros anuncios en Facebook e Instagram y medir su eficacia.
+        Meta puede relacionar esta información con su cuenta de Facebook o
+        Instagram si ha iniciado sesión en ese navegador.
       </p>
-
-      <h3>2.4 Cookies de marketing y de terceros</h3>
       <p>
-        Podemos utilizar cookies de marketing de terceros para mostrar anuncios
-        relevantes y medir la eficacia de las campañas. Estas cookies rastrean
-        su navegación en distintos sitios web. Solo se instalan con su
-        consentimiento explícito.
+        Hasta que usted acepta, ninguna cookie analítica ni publicitaria se
+        instala. Rechazarlas no afecta a la navegación ni a sus reservas.
       </p>
 
       <h2>3. Tabla de cookies</h2>
@@ -85,16 +89,7 @@ export function CookiesES() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                <code>_session</code>
-              </td>
-              <td>Essentia</td>
-              <td>Gestión de sesión de usuario</td>
-              <td>Sesión</td>
-              <td>Estrictamente necesaria</td>
-            </tr>
-            {/* DRAFT, pending legal review: the two session cookies were renamed
+            {/* REVIEWED 2026-12-06 (see the header): the two session cookies were renamed
                 with the move from Insforge to our own Supabase installation
                 (docs/plans/2026-12-02-insforge-to-supabase-migration.md). Their
                 purpose and type are the ones the page already had. The
@@ -148,10 +143,35 @@ export function CookiesES() {
             </tr>
             <tr>
               <td>
+                <code>essentia_booking_claims</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Vincula a su navegador la reserva que está haciendo en la web,
+                para que solo usted pueda completarla y pagarla; los scripts no
+                pueden leerla (HttpOnly)
+              </td>
+              <td>24 horas</td>
+              <td>Estrictamente necesaria</td>
+            </tr>
+            <tr>
+              <td>
+                <code>c15t</code>
+              </td>
+              <td>Essentia</td>
+              <td>
+                Guarda su decisión sobre las cookies, para no volver a
+                preguntársela (cookie y almacenamiento local de su navegador)
+              </td>
+              <td>1 año</td>
+              <td>Estrictamente necesaria</td>
+            </tr>
+            <tr>
+              <td>
                 <code>_ga</code>
               </td>
               <td>Google Analytics</td>
-              <td>Distingue usuarios únicos</td>
+              <td>Distingue usuarios únicos de forma anónima</td>
               <td>2 años</td>
               <td>Analítica</td>
             </tr>
@@ -166,21 +186,58 @@ export function CookiesES() {
             </tr>
             <tr>
               <td>
+                <code>_clck</code>
+              </td>
+              <td>Microsoft Clarity</td>
+              <td>
+                Identifica de forma anónima su navegador entre visitas a nuestra
+                web
+              </td>
+              <td>1 año</td>
+              <td>Analítica</td>
+            </tr>
+            <tr>
+              <td>
+                <code>_clsk</code>
+              </td>
+              <td>Microsoft Clarity</td>
+              <td>Une las páginas de una misma visita en una sola grabación</td>
+              <td>1 día</td>
+              <td>Analítica</td>
+            </tr>
+            <tr>
+              <td>
+                <code>CLID</code>, <code>MUID</code> y otras (
+                <code>ANONCHK</code>, <code>MR</code>, <code>SM</code>)
+              </td>
+              <td>Microsoft (clarity.ms, bing.com)</td>
+              <td>
+                Identifican su navegador en los servicios de Microsoft y
+                sincronizan ese identificador entre ellos
+              </td>
+              <td>Hasta 1 año</td>
+              <td>Analítica</td>
+            </tr>
+            <tr>
+              <td>
                 <code>_fbp</code>
               </td>
               <td>Meta (Facebook)</td>
               <td>Entrega y medición de anuncios</td>
               <td>90 días</td>
-              <td>Marketing</td>
+              <td>Publicidad</td>
             </tr>
             <tr>
               <td>
-                <code>consent</code>
+                <code>fr</code>
               </td>
-              <td>Essentia</td>
-              <td>Almacena las preferencias de consentimiento de cookies</td>
-              <td>1 año</td>
-              <td>Funcional</td>
+              <td>Meta (facebook.com)</td>
+              <td>
+                Publicidad y medición de anuncios de Meta, si usa Facebook o
+                Instagram en ese navegador
+              </td>
+              <td>90 días</td>
+              <td>Publicidad</td>
             </tr>
             <tr>
               <td>
@@ -277,12 +334,21 @@ export function CookiesES() {
         navegador.
       </p>
 
+      <p>
+        La duración de las cookies de terceros es la que indican Google,
+        Microsoft y Meta, y pueden cambiarla.
+      </p>
+
       <h2>4. Gestión de sus preferencias de cookies</h2>
       <p>
-        Puede gestionar sus preferencias de cookies en cualquier momento
-        haciendo clic en el enlace &quot;Configuración de cookies&quot; en el
-        pie de página. También puede controlar las cookies a través de la
-        configuración de su navegador:
+        Puede aceptar, rechazar o elegir las cookies en el aviso que aparece en
+        su primera visita, y cambiar su decisión en cualquier momento, con la
+        misma facilidad, con el botón con el icono de una huella que está abajo
+        a la izquierda de todas las páginas. Guardamos su decisión durante un
+        año; después se la volvemos a pedir. Si retira su consentimiento, las
+        cookies de terceros ya instaladas se mantienen hasta que caduquen o
+        hasta que las borre en su navegador. También puede controlar las cookies
+        a través de la configuración de su navegador:
       </p>
       <ul>
         <li>
@@ -293,7 +359,7 @@ export function CookiesES() {
           <strong>Firefox:</strong> Preferencias &gt; Privacidad &amp; Seguridad
         </li>
         <li>
-          <strong>Safari:</strong> Preferencias &gt; Privacidad
+          <strong>Safari:</strong> Ajustes &gt; Privacidad
         </li>
         <li>
           <strong>Edge:</strong> Configuración &gt; Cookies y permisos del sitio
@@ -304,11 +370,15 @@ export function CookiesES() {
         funcionalidad de nuestro sitio web.
       </p>
 
-      <h2>5. Cookies de terceros</h2>
+      <h2>5. Cookies de terceros y transferencias internacionales</h2>
       <p>
-        Algunas cookies de nuestro sitio web son establecidas por proveedores
-        externos. No tenemos control sobre estas cookies. Para más información,
-        consulte las políticas de privacidad de los terceros correspondientes:
+        Las cookies analíticas y publicitarias las instalan Google, Microsoft y
+        Meta, que tratan los datos que obtienen con ellas según sus propias
+        políticas. Son empresas de Estados Unidos: las transferencias de datos a
+        ese país se amparan en la decisión de adecuación de la Comisión Europea
+        sobre el Marco de Privacidad de Datos UE-EE. UU., al que están
+        adheridas, o en las cláusulas contractuales tipo de la Comisión. Puede
+        consultar sus políticas aquí:
       </p>
       <ul>
         <li>
@@ -329,13 +399,24 @@ export function CookiesES() {
             Política de privacidad de Meta
           </a>
         </li>
+        <li>
+          <a
+            href="https://www.microsoft.com/es-es/privacy/privacystatement"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Declaración de privacidad de Microsoft
+          </a>
+        </li>
       </ul>
 
       <h2>6. Actualizaciones de esta política</h2>
       <p>
         Podemos actualizar esta Política de Cookies periódicamente para reflejar
         cambios tecnológicos o en la legislación aplicable. Le notificaremos los
-        cambios significativos mediante un aviso en nuestro sitio web.
+        cambios significativos mediante un aviso en nuestro sitio web y, si
+        añadimos cookies que necesitan su consentimiento, se lo volveremos a
+        pedir.
       </p>
 
       <h2>7. Contacto</h2>

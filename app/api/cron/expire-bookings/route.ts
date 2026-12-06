@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { expireUnpaidBookings } from "@/lib/bookings/run-expire-unpaid";
+import { purgeOldAuthEvents } from "@/lib/auth-events-retention";
 
 /**
  * Releases the slots of web bookings that were never paid.
@@ -30,6 +31,9 @@ async function handle(request: NextRequest) {
   if (expired.length > 0) {
     console.warn("[cron/expire-bookings] expired:", expired.join(", "));
   }
+  // The sign-in records older than their retention (the Privacy Policy states
+  // it): best effort, it never fails the release above.
+  await purgeOldAuthEvents();
   return NextResponse.json({ ok: true, expired: expired.length });
 }
 

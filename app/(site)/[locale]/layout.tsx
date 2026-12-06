@@ -169,7 +169,7 @@ export default async function SiteLayout({ children, params }: Props) {
       </head>
       <body className="antialiased">
         <AuthProvider>
-          <ConsentManager>{children}</ConsentManager>
+          <ConsentManager locale={locale}>{children}</ConsentManager>
         </AuthProvider>
         <WebMcpTools locale={locale} />
       </body>

@@ -16,6 +16,7 @@ import {
   REFRESH_TOKEN_COOKIE,
 } from "@/lib/session-cookies";
 import { STORAGE_KEY as BOOKING_KEY } from "@/storage/booking-storage";
+import { CLAIM_COOKIE, CLAIM_MAX_AGE_S } from "@/lib/bookings/draft-claim";
 import { CookiesEN } from "./cookies/content-en";
 import { CookiesES } from "./cookies/content-es";
 import { PrivacyEN } from "./privacy/content-en";
@@ -489,40 +490,87 @@ describe("the Privacy Policy, on where the data is kept", () => {
 });
 
 /**
- * "A draft pending legal review" is a comment in the page's source, not
- * something a visitor sees: it is the only thing that tells the next person who
- * edits the page that a lawyer has not read the paragraph yet. The hosting and
- * the session cookies are drafts of this kind, so the comment is pinned next to
- * the plan that explains them.
+ * The privacy and cookie pages were reviewed on 2026-12-06 against the GDPR,
+ * the LOPDGDD, the LSSI and the AEPD cookie guide, by the assistant at the
+ * owner's request (not a lawyer's opinion). The review is a comment in each
+ * page's source, invisible to visitors: it tells the next person who edits the
+ * page what it was checked against and that the facts in it (providers, where
+ * the data is, cookies, retention) must change with the systems they describe.
+ * No "pending legal review" mark is left on these four files.
  */
-describe("the drafts pending legal review, in the pages' source", () => {
+describe("the review marks, in the pages' source", () => {
   const PLAN = "docs/plans/2026-12-02-insforge-to-supabase-migration.md";
   const source = (dir: string, file: string) =>
     readFileSync(join(import.meta.dir, dir, file), "utf8");
+  const reviewMarks = (code: string) =>
+    code.match(/\{\/\* REVIEWED 2026-12-06[^]*?\*\/\}/g) ?? [];
 
-  test("the privacy pages mark the hosting provider and the place where the data is stored, in both languages", () => {
+  test("the privacy pages carry the review in their header, mark the hosting provider and the place where the data is stored, in both languages", () => {
     for (const file of ["content-en.tsx", "content-es.tsx"]) {
       const code = source("privacy", file);
-      const marks = code.match(
-        /\{\/\* DRAFT, pending legal review:[^]*?\*\/\}/g,
+      expect(code).toContain("REVIEWED 2026-12-06 against the GDPR");
+      expect(code).not.toContain("DRAFT, pending legal review");
+      const marks = reviewMarks(code);
+      expect(marks.filter((m) => m.includes(PLAN)).length).toBe(1);
+      expect(marks.some((m) => /server\s+is\s+Paris,\s+France/.test(m))).toBe(
+        true,
       );
-      const mentioningTheMove = (marks ?? []).filter((m) => m.includes(PLAN));
-      expect(mentioningTheMove.length).toBe(1);
-      // The second mark, the one over the paragraph, names where the server is.
-      expect(
-        (marks ?? []).some((m) => /server\s+is Paris, France/.test(m)),
-      ).toBe(true);
     }
   });
 
-  test("the cookie pages mark the two session cookie rows, in both languages", () => {
+  test("the cookie pages carry the review in their header and mark the two session cookie rows, in both languages", () => {
     for (const file of ["content-en.tsx", "content-es.tsx"]) {
       const code = source("cookies", file);
-      const marks = code.match(
-        /\{\/\* DRAFT, pending legal review:[^]*?\*\/\}/g,
-      );
-      expect((marks ?? []).filter((m) => m.includes(PLAN)).length).toBe(1);
+      expect(code).toContain("REVIEWED 2026-12-06 against the LSSI");
+      expect(code).not.toContain("DRAFT, pending legal review");
+      expect(reviewMarks(code).filter((m) => m.includes(PLAN)).length).toBe(1);
     }
+  });
+});
+
+/**
+ * The cookie table is the site's real inventory (2026-12-06): no cookie the
+ * code does not set, every cookie it does, and the tags of the GTM container.
+ */
+describe("the Cookie Policy, on the inventory", () => {
+  test("names no cookie the site does not set", () => {
+    for (const page of [cookiesEs, cookiesEn]) {
+      expect(page).not.toMatch(/\b_session\b/);
+      expect(page).not.toMatch(/(^|\s)consent\s+Essentia/);
+    }
+  });
+
+  test("names the booking claim cookie, the consent store, Clarity and the Meta cookies", () => {
+    for (const page of [cookiesEs, cookiesEn]) {
+      for (const name of [
+        CLAIM_COOKIE,
+        "NEXT_LOCALE",
+        "c15t",
+        "_ga",
+        "_clck",
+        "_clsk",
+        "CLID",
+        "MUID",
+        "_fbp",
+        "fr",
+      ]) {
+        expect(page).toContain(name);
+      }
+      expect(page).toContain("Microsoft Clarity");
+    }
+  });
+
+  test("the booking claim cookie lasts what the code sets", () => {
+    expect(CLAIM_MAX_AGE_S).toBe(24 * 60 * 60);
+    expect(cookiesEs).toMatch(/essentia_booking_claims[^]*?24 horas/);
+    expect(cookiesEn).toMatch(/essentia_booking_claims[^]*?24 hours/);
+  });
+
+  test("tells how to change the choice with the button the site really has, not a footer link", () => {
+    expect(cookiesEs).toContain("botón con el icono de una huella");
+    expect(cookiesEn).toContain("fingerprint button");
+    expect(cookiesEs).not.toContain("Configuración de cookies&quot; en el pie");
+    expect(cookiesEn).not.toMatch(/link in the footer/);
   });
 });
 

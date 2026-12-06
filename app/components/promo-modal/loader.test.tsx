@@ -199,7 +199,9 @@ describe("where it is mounted", () => {
 
   test("the page layout is inside the consent manager, which the window reads", () => {
     const site = code(SITE_LAYOUT);
-    expect(site).toContain("<ConsentManager>{children}</ConsentManager>");
+    expect(site).toContain(
+      "<ConsentManager locale={locale}>{children}</ConsentManager>",
+    );
     // The window is not mounted by the root layout, which has neither the
     // translations nor a way to leave out the 404 and the error screens.
     expect(site).not.toContain("PromoModal");
