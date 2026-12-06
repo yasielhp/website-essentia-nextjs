@@ -71,6 +71,9 @@ if [ -r "$OFFSITE_ENV" ]; then
   [ -n "${OFFSITE_REMOTE:-}" ] || fail "offsite.env does not set OFFSITE_REMOTE"
   command -v rclone >/dev/null || fail "rclone is not installed (apt-get install rclone)"
   rclone copy --include "*$STAMP*" "$DEST/daily" "$OFFSITE_REMOTE/daily"
+  # Offsite retention: 35 days of daily files. Only after the copy above succeeded (set -e stops here
+  # otherwise), so a broken upload never deletes the older copies and leaves none.
+  rclone delete --min-age 35d "$OFFSITE_REMOTE/daily"
   echo "offsite: copied"
 else
   echo "offsite: not configured (these copies are on the same disk as the data)"
