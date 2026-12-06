@@ -4,8 +4,9 @@
  *
  * It reads the query chains the code builds (through `chainDb`) and answers
  * them from a few arrays, the way PostgREST would: `eq`, `neq`, `in`, `is` and
- * `ilike` filters, `insert`, `update` with or without `select`, `maybeSingle`
- * and `single`. And it keeps the rule of `bookings_no_overlap` (migration
+ * `ilike` filters (`%`, `_` and `\\` read as Postgres reads them; range
+ * filters such as `lt` and `gt` are ignored, so a caller decides times in JS),
+ * `insert`, `update` with or without `select`, `maybeSingle` and `single`. And it keeps the rule of `bookings_no_overlap` (migration
  * `20261124_bookings_no_overlap.sql`): a row that holds a slot (any status but
  * `draft` and `cancelled`, with a professional, a day from 2026-11-24 on and
  * an hour) cannot overlap another of the same professional; the write is
@@ -38,7 +39,12 @@ export type FakeTables = {
   booking_events?: Row[];
 };
 
-export type Failure = { table: string; kind: "select" | "insert" | "update" };
+export type Failure = {
+  table: string;
+  kind: "select" | "insert" | "update";
+  /** The query's steps, for a test that fails one read and not another. */
+  chain?: Step[];
+};
 
 export const OVERLAP_ERROR = {
   code: "23P01",
@@ -55,8 +61,24 @@ const kindOf = (chain: Step[]): "select" | "insert" | "update" | "delete" =>
         ? "delete"
         : "select";
 
-/** An ILIKE pattern with no wildcard, as `likeLiteral` writes an address. */
-const unescapeLike = (pattern: string) => pattern.replace(/\\(.)/g, "$1");
+/**
+ * An ILIKE pattern as Postgres reads it: `%` any run, `_` one character, `\\`
+ * makes the next character literal (as `likeLiteral` writes an address), case
+ * ignored.
+ */
+const likeMatches = (value: string, pattern: string): boolean => {
+  let source = "";
+  for (let i = 0; i < pattern.length; i += 1) {
+    const c = pattern[i]!;
+    if (c === "\\" && i + 1 < pattern.length) {
+      i += 1;
+      source += pattern[i]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    } else if (c === "%") source += "[\\s\\S]*";
+    else if (c === "_") source += "[\\s\\S]";
+    else source += c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${source}$`, "i").test(value);
+};
 
 /** The filters of the chain, as PostgREST reads them: eq, neq, in, is, ilike. */
 const filtersOf = (chain: Step[]): ((row: Row) => boolean)[] =>
@@ -72,11 +94,7 @@ const filtersOf = (chain: Step[]): ((row: Row) => boolean)[] =>
       case "is":
         return [(row) => (row[column] ?? null) === value];
       case "ilike":
-        return [
-          (row) =>
-            String(row[column] ?? "").toLowerCase() ===
-            unescapeLike(String(value)).toLowerCase(),
-        ];
+        return [(row) => likeMatches(String(row[column] ?? ""), String(value))];
       default:
         return [];
     }
@@ -139,7 +157,7 @@ export function fakeBookingsDb(
   const rpcs: { name: string; args: Row }[] = [];
   const built = chainDb((table, chain) => {
     const kind = kindOf(chain);
-    if (kind !== "delete" && options.fail?.({ table, kind })) {
+    if (kind !== "delete" && options.fail?.({ table, kind, chain })) {
       return { data: null, error: { message: "boom" } };
     }
     const rows = (tables as Record<string, Row[]>)[table] ?? [];

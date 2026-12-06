@@ -93,4 +93,21 @@ describe("the fake reads filters as PostgREST does", () => {
       .ilike("email", "ana\\_b@x.com");
     expect((escaped as { id: string }[]).map((r) => r.id)).toEqual(["c"]);
   });
+
+  test(".ilike() reads `%` and `_` as Postgres does, and an escaped one literally", async () => {
+    const { db } = fakeBookingsDb(tables());
+    const ids = async (pattern: string) => {
+      const { data } = await db
+        .from("bookings")
+        .select("id")
+        .ilike("email", pattern);
+      return (data as { id: string }[]).map((r) => r.id);
+    };
+    expect(await ids("%ANA@X.COM%")).toEqual(["a", "b"]);
+    expect(await ids("%@x.com")).toEqual(["a", "b", "c"]);
+    expect(await ids("ana_b@x.com")).toEqual(["c"]);
+    expect(await ids("ana_@x.com")).toEqual([]);
+    expect(await ids("%ana\\_b%")).toEqual(["c"]);
+    expect(await ids("ana.x.com")).toEqual([]);
+  });
 });

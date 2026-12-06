@@ -29,6 +29,10 @@ let eventsFail = false;
 /** How many reads of the history failed, counting from 1: a test asks for the n-th to fail. */
 let failNthHistoryRead: number | null = null;
 let historyReads = 0;
+/** The read of the released bookings' history (by summary) fails. */
+let releasedFail = false;
+/** The read of the address's later bookings fails. */
+let laterFail = false;
 let log: Query[] = [];
 /** The «payment not completed» emails asked for, and each booking's status at that moment. */
 let emailed: { id: string; statuses: (string | undefined)[] }[] = [];
@@ -42,6 +46,8 @@ const real = {
 };
 let expireUnpaidBookings: typeof import("./run-expire-unpaid").expireUnpaidBookings;
 let EMAIL_BUDGET_MS: number;
+let EXPIRED_SUMMARY: string;
+let RELEASE_SUMMARY: string;
 
 beforeAll(async () => {
   mock.module("@/lib/insforge-admin", () => ({
@@ -49,7 +55,12 @@ beforeAll(async () => {
     getAdminClient: () => {
       const built = fakeBookingsDb(tables, {
         fail: (q) => {
+          const chain = q.chain ?? [];
+          if (q.table === "bookings" && argsOf(chain, "ilike")) {
+            return laterFail;
+          }
           if (q.table !== "booking_events") return false;
+          if (argsOf(chain, "gte")) return releasedFail;
           historyReads += 1;
           return eventsFail || historyReads === failNthHistoryRead;
         },
@@ -79,8 +90,9 @@ beforeAll(async () => {
       return "sent";
     },
   }));
-  ({ expireUnpaidBookings, EMAIL_BUDGET_MS } =
+  ({ expireUnpaidBookings, EMAIL_BUDGET_MS, EXPIRED_SUMMARY } =
     await import("./run-expire-unpaid"));
+  ({ RELEASE_SUMMARY } = await import("./release-abandoned"));
 });
 
 afterAll(() => {
@@ -103,6 +115,8 @@ beforeEach(() => {
   eventsFail = false;
   failNthHistoryRead = null;
   historyReads = 0;
+  releasedFail = false;
+  laterFail = false;
   log = [];
   emailed = [];
   emailFails = false;
@@ -301,6 +315,168 @@ describe("expireUnpaidBookings", () => {
     });
   });
 
+  describe("a booking let go at the bank («Cancelar», or «Empezar de nuevo»)", () => {
+    /** Released by `releaseAbandonedBooking` that many minutes ago. */
+    const letGo = (id: string, releasedMinutesAgo: number, extra: Row = {}) => {
+      tables.bookings.push({
+        ...web(id, releasedMinutesAgo + 5),
+        status: "cancelled",
+        payment_status: "failed",
+        email: "ana@example.com",
+        ...extra,
+      });
+      (tables.booking_events ??= []).push({
+        booking_id: id,
+        channel: "system",
+        event: "cancelled",
+        summary: RELEASE_SUMMARY,
+        created_at: minutesAgo(releasedMinutesAgo),
+      });
+    };
+    /** Another booking of hers, made that many minutes ago. */
+    const later = (id: string, createdMinutesAgo: number, extra: Row = {}) => {
+      tables.bookings.push({
+        ...web(id, createdMinutesAgo),
+        status: "confirmed",
+        payment_status: "paid",
+        email: "ana@example.com",
+        ...extra,
+      });
+    };
+
+    beforeEach(() => {
+      // Nothing waiting at the bank: only what each test lets go.
+      tables.bookings = [];
+      tables.booking_events = [];
+    });
+
+    test("released at once, written to half an hour later: 40 minutes ago yes, 10 minutes ago not yet", async () => {
+      letGo("forty", 40);
+      letGo("ten", 10, { email: "bea@example.com" });
+      expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+      expect(emailed.map((e) => e.id)).toEqual(["forty"]);
+    });
+
+    test("one let go more than six hours ago gets none (no late email after a stop or a deploy)", async () => {
+      letGo("seven-hours", 7 * 60, { email: "bea@example.com" });
+      letGo("five-hours", 5 * 60);
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["five-hours"]);
+    });
+
+    test("she booked again since (paid, at the bank, let go in its turn, or by the team): none for this one", async () => {
+      for (const [n, extra] of [
+        [1, {}],
+        [2, { status: "pending", payment_status: "pending" }],
+        [3, { status: "cancelled", payment_status: "failed" }],
+        [4, { created_by_role: "staff", payment_mode: null }],
+      ] as const) {
+        tables.bookings = [];
+        tables.booking_events = [];
+        emailed = [];
+        letGo(`first-${n}`, 40);
+        later(`again-${n}`, 20, extra);
+        await expireUnpaidBookings(NOW);
+        expect(emailed.map((e) => e.id)).toEqual([]);
+      }
+    });
+
+    test("a booking she made BEFORE it, a draft begun since, or another address's booking does not stop it", async () => {
+      letGo("first", 40);
+      later("older", 120);
+      later("draft-since", 20, { status: "draft", payment_status: null });
+      later("someone-else", 20, { email: "bea@example.com" });
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["first"]);
+    });
+
+    test("her address is the same address written another way: upper case and spaces", async () => {
+      letGo("first", 40);
+      later("again", 20, { email: "  ANA@Example.com " });
+      await expireUnpaidBookings(NOW);
+      expect(emailed).toEqual([]);
+    });
+
+    test("an address with ILIKE's wildcards in it is matched as written", async () => {
+      letGo("first", 40, { email: "ana_b@example.com" });
+      later("lookalike", 20, { email: "anaxb@example.com" });
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["first"]);
+    });
+
+    test("one that is no longer released, holds money, or was not made on the website gets none", async () => {
+      letGo("revived", 40, { status: "confirmed", payment_status: "paid" });
+      letGo("paid-but-cancelled", 40, { payment_status: "paid" });
+      letGo("desk", 40, { created_by_role: "staff" });
+      letGo("no-online-payment", 40, { payment_mode: null });
+      await expireUnpaidBookings(NOW);
+      expect(emailed).toEqual([]);
+    });
+
+    test("her later bookings cannot be read: nothing this time, and the next run asks again", async () => {
+      letGo("first", 40);
+      laterFail = true;
+      await expireUnpaidBookings(NOW);
+      expect(emailed).toEqual([]);
+      laterFail = false;
+      await expireUnpaidBookings(new Date(NOW.getTime() + 15 * 60_000));
+      expect(emailed.map((e) => e.id)).toEqual(["first"]);
+    });
+
+    test("the released bookings cannot be read: the releases of the run and their emails still go", async () => {
+      tables.bookings = [web("abandoned", 40)];
+      letGo("first", 40);
+      releasedFail = true;
+      const error = spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect(await expireUnpaidBookings(NOW)).toEqual({
+          expired: ["abandoned"],
+        });
+      } finally {
+        error.mockRestore();
+      }
+      expect(emailed.map((e) => e.id)).toEqual(["abandoned"]);
+    });
+  });
+
+  describe("a booking this cron released on an earlier run", () => {
+    test("is handed on again, so an email that was not begun (out of time, a check unread) is taken up; the sender writes to a booking once", async () => {
+      tables.bookings = [
+        {
+          ...web("released-earlier", 60),
+          status: "cancelled",
+          email: "ana@example.com",
+        },
+      ];
+      tables.booking_events = [
+        {
+          booking_id: "released-earlier",
+          channel: "system",
+          event: "cancelled",
+          summary: EXPIRED_SUMMARY,
+          created_at: minutesAgo(15),
+        },
+      ];
+      await expireUnpaidBookings(NOW);
+      expect(emailed.map((e) => e.id)).toEqual(["released-earlier"]);
+    });
+
+    test("a booking released now whose address booked again since gets none: she paid with the other one", async () => {
+      tables.bookings = [
+        { ...web("abandoned", 40), email: "ana@example.com" },
+        {
+          ...web("paid-since", 20),
+          status: "confirmed",
+          payment_status: "paid",
+          email: "ana@example.com",
+        },
+      ];
+      tables.booking_events = [];
+      expect((await expireUnpaidBookings(NOW)).expired).toEqual(["abandoned"]);
+      expect(emailed).toEqual([]);
+    });
+  });
+
   describe("many bookings waiting unpaid: their ids do not fit in one request", () => {
     const many = (count: number) =>
       Array.from({ length: count }, (_, n) =>
@@ -308,8 +484,12 @@ describe("expireUnpaidBookings", () => {
       );
     const asked = (query: Query) =>
       (argsOf(query.chain, "in")?.[1] ?? []) as string[];
+    // The release's own reads (checkout and promotion), not the later read of
+    // the released bookings owed an email.
     const historyQueries = () =>
-      log.filter((q) => q.table === "booking_events");
+      log.filter(
+        (q) => q.table === "booking_events" && !argsOf(q.chain, "gte"),
+      );
 
     test("450 of them read their history in 5 requests of at most 100 ids, and each decision is its own", async () => {
       tables.bookings = many(450);

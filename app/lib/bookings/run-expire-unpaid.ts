@@ -2,6 +2,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { selectInChunks } from "@/lib/chunk-ids";
 import { removeBookingFromCalendars } from "@/lib/calendar-propagate";
 import { recordBookingEvent } from "@/lib/booking-events/record";
+import { normalizeEmail } from "@/utils/contact";
 import {
   AWAITING_PAYMENT_STATUSES,
   ONLINE_PAYMENT_MODES,
@@ -12,6 +13,7 @@ import {
   type ExpirableBooking,
 } from "./expire-unpaid";
 import { notifyPaymentIncomplete } from "./payment-incomplete";
+import { RELEASE_SUMMARY } from "./release-abandoned";
 
 /**
  * How long, from the start of a run, new «payment not completed» emails may
@@ -21,6 +23,30 @@ import { notifyPaymentIncomplete } from "./payment-incomplete";
  * left is logged.
  */
 export const EMAIL_BUDGET_MS = 40_000;
+
+/**
+ * A booking she let go at the bank (`releaseAbandonedBooking`: «Cancelar» on
+ * the bank's page, or «Empezar de nuevo») is released at once, but her email
+ * waits as long as the cron gives a booking left at the bank: half an hour, so
+ * one who tries again and pays is not told her payment failed.
+ */
+export const BANK_RETURN_EMAIL_DELAY_MS = UNPAID_EXPIRY_MS;
+
+/**
+ * How far back the cron looks for released bookings still owed their email:
+ * those let go at the bank, and its own releases whose email was not begun
+ * (out of time, or the check before it could not be read), which the next
+ * runs take up. The job runs every fifteen minutes, so this only matters after
+ * it stopped for a while (or on the first run after a deploy): a release older
+ * than this gets no email, rather than a late one.
+ */
+export const EMAIL_LOOKBACK_MS = 6 * 60 * 60 * 1000;
+
+/** The history line of a booking this cron released. */
+export const EXPIRED_SUMMARY = "Caducada: no se completó el pago";
+
+/** The roles of a booking made on the website. */
+const WEB_ROLES = ["client", "anonymous"];
 
 export type ExpireDeps = {
   /** The client's email for one released booking; never throws. */
@@ -36,11 +62,15 @@ export type ExpireDeps = {
  * `pending` + unpaid guard so a payment that lands between the read and the
  * write is not cancelled underneath the client.
  *
- * Then, and only once EVERY release of the run is written, each client whose
- * booking this run released gets one email saying the payment did not arrive,
- * with a link to resume the booking (`notifyPaymentIncomplete`): best effort,
- * one at a time, never throwing, so an email can neither undo nor hold up a
- * release.
+ * Then, and only once EVERY release of the run is written, the «payment not
+ * completed» email (`notifyPaymentIncomplete`, with a link to resume the
+ * booking) goes to each client whose booking this run released AND to each
+ * whose booking was let go at the bank half an hour ago or more
+ * (`releasedOwingEmail`, owner's decision of 2026-12-06): best effort, one at
+ * a time, never throwing, so an email can neither undo nor hold up a release.
+ * Neither is written to when the same address has made a booking SINCE (paid,
+ * waiting for the bank, released in its turn, or made by the team): only her
+ * latest attempt is hers to resume (`bookedAgain`).
  */
 export async function expireUnpaidBookings(
   now: Date = new Date(),
@@ -54,16 +84,60 @@ export async function expireUnpaidBookings(
   const { data } = await db
     .from("bookings")
     .select(
-      "id, status, payment_status, payment_mode, created_by_role, created_at",
+      "id, status, payment_status, payment_mode, created_by_role, created_at, email",
     )
     .eq("status", "pending")
     .in("payment_status", [...AWAITING_PAYMENT_STATUSES])
     .in("payment_mode", [...ONLINE_PAYMENT_MODES])
     .lt("created_at", cutoff);
 
-  const rows = (data ?? []) as (ExpirableBooking & { id: string })[];
-  if (rows.length === 0) return { expired: [] };
+  const rows = (data ?? []) as (ExpirableBooking & Owed)[];
+  const expired = rows.length === 0 ? [] : await release(db, rows, now);
+  const released = await releasedOwingEmail(db, now);
 
+  // The emails, after every release is written.
+  const owed = [
+    ...rows.filter((r) => expired.includes(r.id)),
+    ...released.filter((b) => !expired.includes(b.id)),
+  ];
+  const notify = deps.notify ?? notifyPaymentIncomplete;
+  for (const [index, booking] of owed.entries()) {
+    if (elapsed() > EMAIL_BUDGET_MS) {
+      console.error(
+        "[expire-unpaid] out of time: no payment-not-completed email for",
+        owed
+          .slice(index)
+          .map((b) => b.id)
+          .join(", "),
+      );
+      break;
+    }
+    try {
+      const again = await bookedAgain(db, booking);
+      // Unreadable: nothing this time; the next run asks again.
+      if (again !== false) continue;
+      await notify(booking.id, now);
+    } catch (err) {
+      // It does not throw; this is for the day it does.
+      console.error(
+        "[expire-unpaid] payment-not-completed email failed:",
+        err instanceof Error ? err.message : "unknown",
+      );
+    }
+  }
+  return { expired };
+}
+
+/** A booking that may be owed the email: who to, and since when she has not booked again. */
+type Owed = { id: string; email?: string | null; created_at: string };
+
+type Db = ReturnType<typeof getAdminClient>["database"];
+
+async function release(
+  db: Db,
+  rows: (ExpirableBooking & Owed)[],
+  now: Date,
+): Promise<string[]> {
   // When each one's payment was last opened, and when the last step made it a
   // booking: the window runs from the later of those and its own creation.
   // Unreadable, nothing is released this time (a client may be at the bank);
@@ -89,7 +163,7 @@ export async function expireUnpaidBookings(
   );
   if (openedError) {
     console.error("[expire-unpaid] checkout history unreadable:", openedError);
-    return { expired: [] };
+    return [];
   }
   const lastCheckout = new Map<string, string>();
   const lastPromoted = new Map<string, string>();
@@ -136,7 +210,7 @@ export async function expireUnpaidBookings(
       channel: "system",
       event: "cancelled",
       actorRole: "system",
-      summary: "Caducada: no se completó el pago",
+      summary: EXPIRED_SUMMARY,
     });
     // Unpaid bookings are not meant to reach a calendar, but the hourly sync
     // may have copied one before it was cancelled.
@@ -147,25 +221,132 @@ export async function expireUnpaidBookings(
     }
   }
 
-  // The emails, after every release is written.
-  const notify = deps.notify ?? notifyPaymentIncomplete;
-  for (const [index, id] of expired.entries()) {
-    if (elapsed() > EMAIL_BUDGET_MS) {
-      console.error(
-        "[expire-unpaid] out of time: no payment-not-completed email for",
-        expired.slice(index).join(", "),
-      );
-      break;
-    }
-    try {
-      await notify(id, now);
-    } catch (err) {
-      // It does not throw; this is for the day it does.
-      console.error(
-        "[expire-unpaid] payment-not-completed email failed:",
-        err instanceof Error ? err.message : "unknown",
-      );
-    }
+  return expired;
+}
+
+/**
+ * The released web bookings that may still be owed the email, from the last
+ * `EMAIL_LOOKBACK_MS`: those let go at the bank (`releaseAbandonedBooking`
+ * writes `RELEASE_SUMMARY`) `BANK_RETURN_EMAIL_DELAY_MS` ago or more, and
+ * those this cron released (`EXPIRED_SUMMARY`) on an earlier run, whose email
+ * may not have been begun. Still released and never paid. The query only
+ * narrows; the times and the booking's own state decide. Unreadable, none this
+ * time (the next run asks again).
+ *
+ * Every run inside the window hands the same booking on again:
+ * `notifyPaymentIncomplete` writes to a booking ONCE (its history line).
+ */
+export async function releasedOwingEmail(db: Db, now: Date): Promise<Owed[]> {
+  const from = now.getTime() - EMAIL_LOOKBACK_MS;
+  const bankUntil = now.getTime() - BANK_RETURN_EMAIL_DELAY_MS;
+  const { data, error } = await db
+    .from("booking_events")
+    .select("booking_id, summary, created_at")
+    .eq("channel", "system")
+    .eq("event", "cancelled")
+    .in("summary", [RELEASE_SUMMARY, EXPIRED_SUMMARY])
+    .gte("created_at", new Date(from).toISOString());
+  if (error) {
+    console.error("[expire-unpaid] released bookings unreadable:", error);
+    return [];
   }
-  return { expired };
+  const ids = (
+    (data ?? []) as {
+      booking_id: string | null;
+      summary: string | null;
+      created_at: string;
+    }[]
+  )
+    .filter((e) => {
+      const at = Date.parse(e.created_at);
+      if (!Number.isFinite(at) || at < from || at > now.getTime()) return false;
+      if (e.summary === RELEASE_SUMMARY) return at <= bankUntil;
+      return e.summary === EXPIRED_SUMMARY;
+    })
+    .map((e) => e.booking_id)
+    .filter((id): id is string => typeof id === "string");
+  if (ids.length === 0) return [];
+
+  const { data: bookings, error: bookingsError } = await selectInChunks<
+    {
+      id: string;
+      status: string | null;
+      payment_status: string | null;
+      payment_mode: string | null;
+      created_by_role: string | null;
+      created_at: string;
+      email: string | null;
+    },
+    { message: string }
+  >(ids, (chunk) =>
+    db
+      .from("bookings")
+      .select(
+        "id, status, payment_status, payment_mode, created_by_role, created_at, email",
+      )
+      .in("id", chunk),
+  );
+  if (bookingsError) {
+    console.error("[expire-unpaid] released bookings unreadable");
+    return [];
+  }
+  return (bookings ?? [])
+    .filter(
+      (b) =>
+        b.status === "cancelled" &&
+        WEB_ROLES.includes(b.created_by_role ?? "") &&
+        (AWAITING_PAYMENT_STATUSES as readonly string[]).includes(
+          b.payment_status ?? "",
+        ) &&
+        (ONLINE_PAYMENT_MODES as readonly string[]).includes(
+          b.payment_mode ?? "",
+        ),
+    )
+    .map(({ id, email, created_at }) => ({ id, email, created_at }));
+}
+
+/** `%address%` with ILIKE's wildcards escaped: a candidate list, decided in JS. */
+const containing = (email: string) =>
+  `%${email.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/**
+ * Whether the same address has made a booking SINCE this one: any status but a
+ * draft (paid, waiting for the bank, released in its turn, made by the team).
+ * Then the email is not hers to get for this one: she paid, or her latest
+ * attempt gets its own. A draft does not count (she began again and left
+ * before the payment, and this link is what brings her back).
+ *
+ * `false`: nothing since, write to her. `"unreadable"`: do not. An address
+ * that is not one is `false` (`notifyPaymentIncomplete` sends nothing to it).
+ * The query only narrows (the desk's rows are not normalised); the decision is
+ * made on the normalised address.
+ */
+export async function bookedAgain(
+  db: Db,
+  booking: Owed,
+): Promise<boolean | "unreadable"> {
+  const email = normalizeEmail(booking.email);
+  if (!email) return false;
+  const { data, error } = await db
+    .from("bookings")
+    .select("id, email, status, created_at")
+    .ilike("email", containing(email))
+    .neq("status", "draft")
+    .gt("created_at", booking.created_at);
+  if (error) return "unreadable";
+  const since = Date.parse(booking.created_at);
+  return (
+    (data ?? []) as {
+      id: string;
+      email: string | null;
+      status: string | null;
+      created_at: string;
+    }[]
+  ).some(
+    (b) =>
+      b.id !== booking.id &&
+      b.status !== "draft" &&
+      normalizeEmail(b.email) === email &&
+      Date.parse(b.created_at) > since,
+  );
 }

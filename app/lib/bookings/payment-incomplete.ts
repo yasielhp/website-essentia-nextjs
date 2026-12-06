@@ -15,15 +15,18 @@ import { resumeTokenFor, resumeUrl } from "./resume-token";
 
 /**
  * The «payment not completed» email (`booking_payment_incomplete`): sent ONCE
- * to the client of a web booking the expiry cron has just released because its
- * payment never arrived (`expireUnpaidBookings`). The booking was not made and
- * its hour is free again; a button takes her back to the form, filled in with
- * the same values, on the step that pays (a signed link, 72 hours:
- * `resume-token.ts`, `resumeBooking`).
+ * to the client of a web booking released because its payment never arrived.
+ * The expiry cron (`expireUnpaidBookings`) sends it: for a booking it releases
+ * itself (left at the bank half an hour), and for one she let go at the bank
+ * («Cancelar» there, or «Empezar de nuevo»: `releaseAbandonedBooking`, which
+ * releases at once and sends nothing) half an hour after that release; in both
+ * cases only when her address has made no booking since (`bookedAgain`). The
+ * booking was not made and its hour is free again; a button takes her back to
+ * the form, filled in with the same values, on the step that pays (a signed
+ * link, 72 hours: `resume-token.ts`, `resumeBooking`).
  *
- * NOT sent when she let the booking go herself (`releaseAbandonedBooking`: she
- * came back from the bank and is on the page), and nothing is sent to her
- * before the payment either: her first email is the paid confirmation.
+ * Nothing is sent to her before the payment: her first email is the paid
+ * confirmation.
  *
  * SERVER ONLY. Best effort and NEVER throws: the release it follows is already
  * written, and nothing here may stop the cron from releasing the next one.
