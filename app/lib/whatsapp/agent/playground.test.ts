@@ -1247,6 +1247,38 @@ describe("a turn", () => {
       expect(row.cost_cents).toBeCloseTo(cost, 10);
     });
 
+    test("a turn that runs out of time DURING its tools is a `timeout` with its trace, and what the model already cost is charged (the hard wall never sees it)", async () => {
+      let ms = 0;
+      const s = setup(
+        scripted(
+          answer([use("t1", "list_services")], "tool_use"),
+          answer([say("tarde")]),
+        ),
+        { clock: () => ms },
+      );
+      // The tool is slow: it uses up what is left of the turn's time.
+      const listSessionTypes = s.tools.listSessionTypes;
+      s.tools.listSessionTypes = async () => {
+        ms += 60_000;
+        return listSessionTypes();
+      };
+      const id = await start(s);
+      const reply = await m.runTurnCore(
+        TOKEN,
+        { sessionId: id, text: "hola" },
+        s.deps,
+      );
+      expect(reply.ok).toBe(false);
+      if (reply.ok) return;
+      expect(reply.error).toBe("timeout");
+      expect(reply.trace).toBeDefined();
+      expect(s.model.requests).toHaveLength(1);
+      expect(reply.usage!.costCents).toBeCloseTo(CALL_COST, 10);
+      const row = sessions()[0]!;
+      expect(transcriptOf(row)).toEqual([]);
+      expect(row.cost_cents).toBeCloseTo(CALL_COST, 10);
+    });
+
     test("a refusal and a model that ended with no text are failures with their own key", async () => {
       for (const [result, key] of [
         [answer([say("No puedo")], "refusal"), "refused"],
@@ -1401,6 +1433,8 @@ describe("a turn", () => {
       };
       const s = setup(never as Setup["model"], {
         timing: { budgetMs: 200, persistReserveMs: 0, overshootMs: 0 },
+        // The loop would not ask with 200 ms left: this test is of the wall.
+        minAttemptMs: 0,
       });
       const id = await start(s);
       const before = JSON.stringify(sessions()[0]);

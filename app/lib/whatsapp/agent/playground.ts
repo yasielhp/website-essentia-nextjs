@@ -271,6 +271,8 @@ export type PlaygroundDeps = {
   sessionLimiter?: RateLimiter;
   env?: Record<string, string | undefined>;
   timing?: Partial<TurnTiming>;
+  /** The loop's `minAttemptMs`, which only a test changes. */
+  minAttemptMs?: number;
   /** The door's deadline of the gate, and of the other quick calls. */
   deadlineMs?: number;
   persistDeadlineMs?: number;
@@ -978,6 +980,9 @@ export async function runTurnCore(
         message: gate.text,
         deadlineMs: loopDeadlineMs,
         clock,
+        ...(deps.minAttemptMs !== undefined
+          ? { minAttemptMs: deps.minAttemptMs }
+          : {}),
       }),
       new Promise<"wall">((resolve) => {
         wall = setTimeout(() => resolve("wall"), left);

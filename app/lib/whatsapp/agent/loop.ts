@@ -42,6 +42,12 @@ import type {
  *  - Every `tool_use` of a turn is answered, all in ONE user message: an
  *    unknown tool, arguments the tool's schema refuses, a tool that throws or
  *    hangs, and a call over the cap each get an error result.
+ *  - The deadline is kept TO THE END, not only between calls to the model: no
+ *    call to the model begins with less than `MIN_ATTEMPT_MS` left, no tool
+ *    begins after the deadline, and no tool may run past it. A turn that ends
+ *    this way is `timeout` WITH its trace, so what it cost is recorded (the
+ *    playground's daily cap sums those costs, and a turn the caller's hard
+ *    wall cut off would have been spent for nothing).
  *  - At most `MAX_TOOL_ROUNDS` rounds of tools per turn (a `pause_turn` counts
  *    as one) and `MAX_TOOL_CALLS` calls in all; past them the turn ends as
  *    `tool_limit`, with the trace and no dangling `tool_use`.
@@ -87,6 +93,11 @@ export type TurnInput = {
   maxToolCalls?: number;
   deadlineMs?: number;
   toolTimeoutMs?: number;
+  /**
+   * The least time a call to the model may begin with (default
+   * `MIN_ATTEMPT_MS`). A test seam: the production value is never changed.
+   */
+  minAttemptMs?: number;
 };
 
 const text = (blocks: readonly ModelAssistantBlock[]): string =>
@@ -120,6 +131,7 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
   const maxCalls = input.maxToolCalls ?? MAX_TOOL_CALLS;
   const deadlineMs = input.deadlineMs ?? TURN_DEADLINE_MS;
   const toolTimeoutMs = input.toolTimeoutMs ?? TOOL_TIMEOUT_MS;
+  const minAttemptMs = input.minAttemptMs ?? MIN_ATTEMPT_MS;
   const startedAt = clock();
 
   const iterations: IterationTrace[] = [];
@@ -178,6 +190,9 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
     { role: "user", content: input.message },
   ];
 
+  /** What is left of the turn, in milliseconds. */
+  const timeLeft = () => deadlineMs - (clock() - startedAt);
+
   const execute = async (
     block: ModelToolUseBlock,
   ): Promise<{ result: ModelToolResultBlock; call: ToolCallTrace }> => {
@@ -200,9 +215,10 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
         };
       } else {
         try {
+          // A tool never runs past the turn's deadline.
           const ran = await withTimeout(
             tool.run(parsed.value, input.session),
-            toolTimeoutMs,
+            Math.max(1, Math.min(toolTimeoutMs, timeLeft())),
           );
           output = ran === "timeout" ? errorResult("tool_timeout") : ran;
         } catch {
@@ -234,13 +250,15 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
 
   try {
     for (;;) {
-      const remaining = deadlineMs - (clock() - startedAt);
-      if (remaining <= 0) return fail("timeout");
+      const remaining = timeLeft();
+      // Room for one attempt at least: a call begun with less could still be
+      // running when the caller's hard wall cuts the turn off, unrecorded.
+      if (remaining < minAttemptMs) return fail("timeout");
 
       const began = clock();
       // One attempt and its retry have to fit in what is left of the turn.
       const timeoutMs = Math.max(
-        MIN_ATTEMPT_MS,
+        minAttemptMs,
         Math.min(MAX_ATTEMPT_MS, Math.floor(remaining / 2)),
       );
       const answered = await input.model.complete({
@@ -313,6 +331,8 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
 
           const results: ModelToolResultBlock[] = [];
           for (const block of asked) {
+            // The deadline is not only for the next call to the model.
+            if (timeLeft() <= 0) return fail("timeout");
             const { result, call } = await execute(block);
             results.push(result);
             iteration.toolCalls.push(call);

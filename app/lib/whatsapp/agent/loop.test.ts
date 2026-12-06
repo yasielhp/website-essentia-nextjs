@@ -516,6 +516,91 @@ describe("the caps", () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  test("a deadline passed DURING a round of tools stops the round: the rest do not run, and the turn keeps what it cost", async () => {
+    let now = 0;
+    const model = scripted([
+      response(
+        [
+          use("a", "list_services"),
+          use("b", "list_services"),
+          use("c", "list_services"),
+        ],
+        "tool_use",
+      ),
+      response([say("late")], "end_turn"),
+    ]);
+    const tool = fakeTool("list_services", () => {
+      // The first tool is slow: it uses up what was left of the turn.
+      now += 60_000;
+      return { content: "{}", isError: false };
+    });
+    const result = await runAgentTurn(
+      turn({ model, tools: [tool], clock: () => now }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe("timeout");
+    // One tool ran, the other two did not, and no second call was made.
+    expect(tool.runs).toHaveLength(1);
+    expect(model.requests).toHaveLength(1);
+    // What the first call cost is in the trace: the playground charges it.
+    expect(result.trace.costCents).toBeCloseTo(
+      costCents(MODEL_ID, usage()).cents,
+      9,
+    );
+    expect(result.trace.costCents).toBeGreaterThan(0);
+  });
+
+  test("no call to the model begins with less than one attempt's time left, and its cost is kept", async () => {
+    let now = 0;
+    const model = scripted([
+      response([use("t", "list_services")], "tool_use"),
+      response([say("late")], "end_turn"),
+    ]);
+    const tool = fakeTool("list_services", () => {
+      // 4 s of the 50 are left: under the 5 s one attempt needs.
+      now += 46_000;
+      return { content: "{}", isError: false };
+    });
+    const result = await runAgentTurn(
+      turn({ model, tools: [tool], clock: () => now }),
+    );
+    expect(!result.ok && result.error).toBe("timeout");
+    expect(model.requests).toHaveLength(1);
+    expect(!result.ok && result.trace.costCents).toBeGreaterThan(0);
+  });
+
+  test("a tool that hangs is cut when the turn's time is up, not when its own limit is", async () => {
+    let now = 0;
+    const model = scripted(
+      [response([use("t", "list_services")], "tool_use")],
+      () => {
+        // 5.04 s of a 5.05 s turn pass in the call: 10 ms are left for the tool.
+        now += 5_040;
+      },
+    );
+    const hangs = fakeTool(
+      "list_services",
+      () => new Promise<ToolOutput>(() => {}),
+    );
+    const began = Date.now();
+    const result = await runAgentTurn(
+      turn({
+        model,
+        tools: [hangs],
+        clock: () => now,
+        deadlineMs: 5_050,
+        toolTimeoutMs: 60_000,
+      }),
+    );
+    // Well under the tool's own minute.
+    expect(Date.now() - began).toBeLessThan(2_000);
+    expect(!result.ok && result.error).toBe("timeout");
+    expect(!result.ok && result.trace.toolCalls[0]?.result).toContain(
+      "tool_timeout",
+    );
+  });
+
   test("each attempt gets the time that fits it and its retry in what is left", async () => {
     let now = 0;
     const model = scripted(
