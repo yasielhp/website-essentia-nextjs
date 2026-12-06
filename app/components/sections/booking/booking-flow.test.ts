@@ -236,7 +236,6 @@ async function book(details: DetailsState) {
   if (saved.kind !== "saved") throw new Error("not saved");
   await submit.saveDatetimeStep(saved.bookingId, draft.date, draft.time);
   const result = await submit.confirmBooking({
-    locale: "es",
     draft,
     contactId: saved.contactId,
     bookingId: saved.bookingId,
@@ -307,9 +306,10 @@ describe("the public form, end to end, with the browser writing no booking", () 
     expect(contact?.status).toBe("client");
     expect(contact).not.toHaveProperty("first_name");
     expect(contact).not.toHaveProperty("phone");
-    // "Received" goes out once the payment is open.
+    // Nothing is sent to her while the payment is open: her first email is
+    // the paid confirmation, from the bank's notification.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(calls.filter((c) => c.name === "notifyBooking")).toHaveLength(1);
+    expect(calls.map((c) => c.name)).not.toContain("notifyBooking");
   });
 
   test("a second visitor on the same hour of the same professional is told it is taken, and no payment is opened for her", async () => {
@@ -350,7 +350,6 @@ describe("the public form, end to end, with the browser writing no booking", () 
     const later = { ...draft, time: "11:20" };
     await submit.saveDatetimeStep(saved.bookingId, later.date, later.time);
     const result = await submit.confirmBooking({
-      locale: "es",
       draft: later,
       contactId: saved.contactId,
       bookingId: saved.bookingId,
@@ -377,7 +376,6 @@ describe("the coupon, end to end through the real server actions", () => {
     await submit.saveDatetimeStep(saved.bookingId, draft.date, draft.time);
     calls = [];
     const result = await submit.confirmBooking({
-      locale: "es",
       draft,
       contactId: saved.contactId,
       bookingId: saved.bookingId,
@@ -396,7 +394,6 @@ describe("the coupon, end to end through the real server actions", () => {
     );
     // The same draft goes through once she confirms again without the code.
     const again = await submit.confirmBooking({
-      locale: "es",
       draft,
       contactId: saved.contactId,
       bookingId: saved.bookingId,

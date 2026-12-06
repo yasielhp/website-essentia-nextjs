@@ -7,7 +7,6 @@ import {
   setPublicDraftTime,
 } from "@/actions/public-booking";
 import { savePublicContact } from "@/actions/public-contact";
-import { notifyBooking } from "@/actions/booking-notifications";
 import { saveBookingConsents } from "@/actions/whatsapp-consent";
 import {
   bookingForSomeoneElse,
@@ -282,14 +281,13 @@ function unknownConfirmAnswer(answer: never): ConfirmResult {
 }
 
 /**
- * Turns the draft into a booking, tells everyone, and decides where the visitor
- * goes next.
+ * Turns the draft into a booking, opens its payment, and decides where the
+ * visitor goes next.
  *
  * Navigation is the caller's: this returns what happened rather than pushing a
  * route, so the order of writes stays readable in one place.
  */
 export async function confirmBooking({
-  locale,
   draft,
   contactId,
   bookingId,
@@ -298,7 +296,6 @@ export async function confirmBooking({
   coupon = null,
   onBookingMade,
 }: {
-  locale: string;
   draft: Draft;
   contactId: string | null;
   bookingId: string | null;
@@ -470,26 +467,12 @@ export async function confirmBooking({
   // the expiry cron if nobody completes it.
   if (!res.ok) return { kind: "unpaid" };
 
-  // "Received" reaches the client once the payment is open, without waiting:
-  // an email is not worth delaying the payment screen for. The centre is told
-  // separately, when the money arrives.
-  if (resolvedBookingId && details.email && dateStr) {
-    notifyBooking(getAccessToken(), {
-      bookingId: resolvedBookingId,
-      event: "received",
-      clientName: `${details.firstName} ${details.lastName}`.trim(),
-      clientEmail: details.email,
-      clientPhone: details.phone || null,
-      service: service.title,
-      serviceId: service.id,
-      sessionType: draft.tierLabel,
-      amountDueEur: null,
-      date: dateStr,
-      time: timeStr ?? "",
-      duration: draft.duration ?? null,
-      locale: locale as "en" | "es",
-    }).catch(() => {});
-  }
+  // Nothing is sent to the client here (owner's decision, 2026-12-06): until
+  // the money arrives the booking is only a hold on the hour. Her first email
+  // is the paid confirmation (`booking_paid`, sent by the Redsys webhook, which
+  // also tells the centre); a booking that is never paid is released by the
+  // expiry cron, which writes to her once with a link to resume it
+  // (`booking_payment_incomplete`).
 
   return { kind: "redsys", formData: (await res.json()) as RedsysFormData };
 }

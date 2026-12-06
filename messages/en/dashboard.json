@@ -2647,7 +2647,7 @@
       "bonus_purchase": "Voucher purchase"
     },
     "keyHints": {
-      "booking_received": "When someone asks for an appointment, before the team confirms it.",
+      "booking_received": "The website no longer sends it: nothing is sent to the client until the payment arrives.",
       "booking_confirmed": "When the team confirms the booking.",
       "booking_paid": "When the booking is paid online.",
       "booking_rescheduled": "When the appointment changes date or time.",

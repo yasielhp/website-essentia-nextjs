@@ -413,7 +413,6 @@ describe("saveDetailsStep, a signed-in client", () => {
 describe("confirmBooking: the last gate before the payment", () => {
   const confirm = (details: DetailsState, promotedHere = false) =>
     confirmBooking({
-      locale: "es",
       draft: { ...draft(details), service: SERVICE },
       contactId: "contact-1",
       bookingId: "booking-1",
@@ -566,7 +565,6 @@ describe("confirmBooking: the coupon", () => {
     promotedHere = false,
   ) =>
     confirmBooking({
-      locale: "es",
       draft: { ...draft(DETAILS), service: SERVICE },
       contactId: "contact-1",
       bookingId: "booking-1",
@@ -709,7 +707,6 @@ describe("confirmBooking: the coupon", () => {
     const told: string[] = [];
     const confirmTold = (promotedHere = false) =>
       confirmBooking({
-        locale: "es",
         draft: { ...draft(DETAILS), service: SERVICE },
         contactId: "contact-1",
         bookingId: "booking-1",

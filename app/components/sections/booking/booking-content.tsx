@@ -511,7 +511,6 @@ function BookingContentInner() {
     let result: Awaited<ReturnType<typeof confirmBooking>>;
     try {
       result = await confirmBooking({
-        locale,
         draft,
         contactId,
         bookingId,

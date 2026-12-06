@@ -2647,7 +2647,7 @@
       "bonus_purchase": "Compra de un bono"
     },
     "keyHints": {
-      "booking_received": "Cuando alguien pide una cita, antes de que el equipo la confirme.",
+      "booking_received": "La web ya no lo envía: hasta que llega el pago no se escribe a la clienta.",
       "booking_confirmed": "Cuando el equipo confirma la reserva.",
       "booking_paid": "Cuando se cobra la reserva online.",
       "booking_rescheduled": "Cuando la cita cambia de fecha u hora.",
