@@ -329,6 +329,9 @@ describe("who names the two tables", () => {
     // In a query, that is: its comments say what it does with them.
     for (const table of TABLES) expect(touches(table).test(route)).toBe(false);
     expect(route).toContain("recordInboundPayload(");
+    // The inbox has a deadline of its own, so a database that holds it cannot
+    // hold the delivery states behind it.
+    expect(route).toContain("withinDeadline(");
     expect(route).toContain("recordInboxStatus(");
     expect(route).toContain("scheduleMediaStorage(");
   });

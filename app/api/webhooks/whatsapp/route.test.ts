@@ -939,6 +939,48 @@ describe("the inbox: what clients write", () => {
     expect(bookingEventUpdates()).toHaveLength(1);
   });
 
+  test("an inbox that never answers is given up on after its deadline: 200, and the states after it are still written", async () => {
+    const loud = spyOn(console, "error").mockImplementation(() => {});
+    contacts = [{ id: "c-1", phone: "600 11 22 33" }];
+    // The database holds the inbox's call for ever.
+    inboxRpc = () => new Promise(() => {});
+    // The route's deadline is 20 seconds: a timer that long is shortened to a
+    // few milliseconds for this test, and every other timer is left alone.
+    const realSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((
+      handler: Parameters<typeof setTimeout>[0],
+      ms?: number,
+      ...args: unknown[]
+    ) =>
+      realSetTimeout(
+        handler,
+        (ms ?? 0) >= 10_000 ? 5 : ms,
+        ...args,
+      )) as typeof setTimeout;
+    let res: Response;
+    try {
+      res = await POST(
+        signed(
+          mixed(
+            [textMessage("wamid.IN1", "34600112233", "STOP")],
+            [{ id: "wamid.OUT", status: "delivered", timestamp: T_DELIVERED }],
+          ),
+        ),
+      );
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+    const lines = loud.mock.calls.map((call) => String(call[0]));
+    loud.mockRestore();
+    expect(res.status).toBe(200);
+    expect(
+      lines.some((line) => line.includes("could not store inbox messages")),
+    ).toBe(true);
+    // Before the inbox: the opt-out. After it: the state.
+    expect(optOutUpdates()).toHaveLength(1);
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
   test("an inbox answer that is an error is the same: logged, 200, the rest intact", async () => {
     const loud = spyOn(console, "error").mockImplementation(() => {});
     inboxRpc = () => ({ data: null, error: { message: "connection refused" } });

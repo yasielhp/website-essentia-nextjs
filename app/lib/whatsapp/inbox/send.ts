@@ -246,7 +246,7 @@ export async function sendInboxReplyCore(
         }
         // The conversation moves only for an accepted message, and only if her
         // last message is still the one read: see the header.
-        const { error: moveError } = await call.run(
+        const { data: moved, error: moveError } = await call.run(
           "move the conversation",
           call.db
             .from("whatsapp_conversations")
@@ -260,12 +260,20 @@ export async function sendInboxReplyCore(
               updated_at: nowIso,
             })
             .eq("id", conversation.id)
-            .eq("last_inbound_at", conversation.last_inbound_at),
+            .eq("last_inbound_at", conversation.last_inbound_at)
+            .select("id"),
         );
         if (moveError) {
           console.error(
             `[inbox] send: message ${stored.id} was sent but its conversation could not be moved:`,
             moveError.message,
+          );
+        } else if (Array.isArray(moved) && moved.length === 0) {
+          // Expected when she wrote again meanwhile. If it ever shows on every
+          // reply, the instant read at the start no longer matches the one the
+          // database holds, and answered conversations keep waiting: look here.
+          console.warn(
+            `[inbox] send: conversation ${conversation.id} was not moved after message ${stored.id}: her last message is no longer the one read`,
           );
         }
         return {

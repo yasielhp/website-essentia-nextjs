@@ -25,6 +25,7 @@ const harness = adminHarness();
 const { state } = harness;
 let core: typeof import("./send");
 let quiet: ReturnType<typeof spyOn> | undefined;
+let warned: ReturnType<typeof spyOn> | undefined;
 
 const NOW = new Date("2026-12-07T10:00:00.000Z");
 const clock = () => NOW;
@@ -108,7 +109,9 @@ afterAll(() => harness.restore());
 beforeEach(() => {
   harness.reset();
   quiet?.mockRestore();
+  warned?.mockRestore();
   quiet = spyOn(console, "error").mockImplementation(() => {});
+  warned = spyOn(console, "warn").mockImplementation(() => {});
   load();
 });
 
@@ -154,6 +157,8 @@ describe("a reply that goes out", () => {
 
   test("the conversation is answered: the wait and its alert end, and the list line is the reply", async () => {
     await reply("Hola Ana, claro que sí.", meta().deps);
+    // Nothing odd to say about a normal reply.
+    expect(warned?.mock.calls).toHaveLength(0);
     expect(tables.whatsapp_conversations[0]).toMatchObject({
       unanswered_since: null,
       alerted_at: null,
@@ -189,6 +194,10 @@ describe("a reply that goes out", () => {
     });
     const result = await reply("Hola Ana.", m.deps);
     expect(result.ok).toBe(true);
+    // Said in the log: a reply that moved nothing is a thing to look at if it
+    // is ever every reply.
+    expect(JSON.stringify(warned?.mock.calls)).toContain("was not moved");
+    expect(JSON.stringify(warned?.mock.calls)).not.toContain("Hola Ana");
     expect(tables.whatsapp_conversations[0]).toMatchObject({
       unanswered_since: ago(2 * HOUR),
       last_message_preview: "¿Hola?",
