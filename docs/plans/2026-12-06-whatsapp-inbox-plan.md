@@ -413,3 +413,99 @@ chat), ya para 2a: el campo de pruebas llama al modelo. Por eso el proveedor
 ## Por confirmar
 
 4. Proveedor del agente al empezar la fase 2: Anthropic (propuesto) u OpenAI.
+
+## Contratos para la implementación
+
+Dos ramas en paralelo, sin código común: **`feat/whatsapp-inbox`** (fase 1) y
+**`feat/whatsapp-agent`** (fase 2a). Se integran al final en la primera. Cada
+rama tiene su propia puerta de administrador, sus propios tipos y sus propios
+ficheros; lo que comparten es lo de abajo, con UN dueño por cada uno.
+
+### Muros (valen para todos)
+
+- Nada se aplica a ninguna base de datos real: las migraciones nacen con la
+  primera línea `-- NOT APPLIED YET` (un test la fija) y se prueban solo en
+  PGlite. Aplicarlas y crear el bucket lo hace el dueño con su OK.
+- Ninguna llamada real a Meta, a Anthropic ni a Resend en los tests: `fetch`
+  falso y modelo falso. No existe `.env.local` en las ramas de trabajo.
+- Un módulo `"use server"` exporta solo funciones asíncronas: puerta fina en
+  `app/actions/`, lógica en `app/lib/` (como `save-booking-consents.ts`).
+- Tablas nuevas: RLS activado, sin políticas, `REVOKE INSERT, UPDATE, DELETE`
+  de `anon` y `authenticated`, `GRANT` explícito a `service_role`.
+- Falta de credenciales es un estado normal: se devuelve un valor
+  `not_configured`, nunca se lanza.
+- Todo texto de clienta o del modelo se pinta como texto.
+- Las pantallas no se pueden ver (nadie abre el navegador): la lógica de
+  decisión va en módulos puros con test.
+
+### Fase 1 — rama `feat/whatsapp-inbox`
+
+| Tarea              | Ficheros que posee                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 reglas puras     | `app/lib/whatsapp/inbox/{types,inbound,window,hours,preview}.ts` y sus tests                                                                                                                                             |
+| 2 migración        | `insforge/migrations/20261207_whatsapp_inbox.sql`, `app/lib/whatsapp/inbox/inbox-migration.test.ts`                                                                                                                      |
+| 3 cliente de Meta  | `app/lib/whatsapp/client.ts` (solo añadidos: `sendTextMessage`, `fetchMediaInfo`, `downloadMedia`)                                                                                                                       |
+| 4 webhook          | `app/api/webhooks/whatsapp/route.ts` + `route.test.ts` (bloque nuevo, el resto intacto), `app/lib/whatsapp/inbox/{store,media}.ts`                                                                                       |
+| 5 núcleo           | `app/lib/whatsapp/inbox/{admin-call,read,send,state}.ts`, `inbox-writes.test.ts`                                                                                                                                         |
+| 6 rutas y acciones | `app/api/dashboard/whatsapp/**`, `app/actions/whatsapp-inbox.ts`                                                                                                                                                         |
+| 7 pantalla         | `app/(dashboard)/dashboard/whatsapp/**`, `app/constants/nav.tsx` y `nav.test.tsx`                                                                                                                                        |
+| 8–11               | `sendInboxTemplate`, `app/api/cron/whatsapp-inbox/route.ts`, `app/emails/templates/staff-inbox-unanswered.ts`, `vercel.json`, `scripts/whatsapp-inbox/create-bucket.ts`, `docs/plans/2026-12-07-whatsapp-inbox-apply.md` |
+
+Formas que se mantienen entre tareas (las define la tarea 1 en `types.ts`; las
+siguientes la importan, no la reescriben): `ConversationRow`, `MessageRow`
+(las columnas de la sección «Datos»), `ConversationSummary` (id, nombre a
+mostrar, número, contacto enlazado o null, vista previa, última hora, sin
+leer, estado, ventana restante) y `MessageView` (id, dirección, autor, tipo,
+texto, archivo con estado, estado de entrega, error, hora).
+
+Rutas (todas `requireApiRole` admin, `Cache-Control: no-store`):
+`GET /api/dashboard/whatsapp/summary` → `{ unread, unanswered }`;
+`GET …/conversations?filter=&q=&cursor=` → `{ conversations, nextCursor }`;
+`GET …/conversations/[id]/messages?after=` → `{ conversation, messages }`;
+`GET …/media/[messageId]` → dirección firmada de 60 s.
+Acciones: `sendInboxReply`, `sendInboxTemplate`, `markInboxRead`,
+`setInboxConversationStatus`; resultado `{ ok: true, … }` o
+`{ ok: false, error }` con `forbidden | invalid | window_closed | not_found |
+failed | timeout | unconfirmed | not_configured`.
+
+Textos: `dashboard.whatsappInbox.*` (clave nueva, insertada justo ANTES de la
+clave de primer nivel `services`) y `dashboard.nav.whatsapp`, en
+`messages/{es,en}/dashboard.json`.
+
+### Fase 2a — rama `feat/whatsapp-agent`
+
+| Tarea               | Ficheros que posee                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1 límites y prompt  | `app/lib/whatsapp/agent/{types,limits,prompt}.ts`                                                                         |
+| 2 migración         | `insforge/migrations/20261207_whatsapp_agent.sql` y su test                                                               |
+| 3 modelo y bucle    | `app/lib/whatsapp/agent/{model,loop,tools,cost}.ts` (solo `model.ts` importa el SDK), `package.json`, `bun.lock`          |
+| 4 prompt versionado | `app/lib/whatsapp/agent/{admin-call,prompts}.ts`                                                                          |
+| 5 campo de pruebas  | `app/lib/whatsapp/agent/playground.ts`, `app/api/dashboard/whatsapp-agent/turn/route.ts`, `app/actions/whatsapp-agent.ts` |
+| 6 valoraciones      | `app/lib/whatsapp/agent/feedback.ts`, `agent-writes.test.ts`                                                              |
+| 7 pantalla          | `app/(dashboard)/dashboard/settings/whatsapp-agent/**`, la tarjeta en Ajustes                                             |
+| 8 correcciones      | `…/whatsapp-agent/corrections`, rutas `suggest` y `rerun` bajo `app/api/dashboard/whatsapp-agent/`                        |
+| 9 documentación     | `docs/plans/2026-12-07-whatsapp-agent-apply.md`                                                                           |
+
+Textos: `dashboard.whatsappAgent.*` (clave nueva, insertada justo ANTES de la
+clave de primer nivel `toasts`).
+
+### Ficheros compartidos y su dueño
+
+| Fichero                                                    | Dueño                        | Regla                                                                                                                                         |
+| ---------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/constants/nav.tsx`, `nav.test.tsx`                    | inbox, tarea 7               | solo la entrada nueva; el test se actualiza a propósito, no se debilita                                                                       |
+| `vercel.json`                                              | inbox, tarea 9               | solo el cron nuevo                                                                                                                            |
+| `package.json`, `bun.lock`                                 | agent, tarea 3               | solo `@anthropic-ai/sdk`                                                                                                                      |
+| `messages/{es,en}/dashboard.json`                          | cada rama, su clave          | posiciones distintas, ver arriba                                                                                                              |
+| `CLAUDE.md`                                                | cada rama, UNA sección nueva | inbox antes de `### Google Calendar Integration`; agent antes de `### MCP Server`; ninguna toca la frase «Automated tests cover pure modules» |
+| política de privacidad (ES/EN) y `payment-policy.test.tsx` | integración                  | las ramas dejan en su informe los hechos exactos; se escribe UNA vez                                                                          |
+| frase de módulos puros de `CLAUDE.md`                      | integración                  |                                                                                                                                               |
+
+### Integración
+
+Se fusiona `feat/whatsapp-agent` en `feat/whatsapp-inbox`, se resuelven los
+conflictos, se escribe el texto de privacidad de las dos funciones (borrador
+para la abogada, sin marca de «DRAFT» en la página: el test lo prohíbe), y se
+pasa la batería entera (formato, lint, `tsc`, tests) y UN `bun run build`,
+seguido de borrar `.next` (queda poco disco). No se hace push ni se aplica
+nada.
