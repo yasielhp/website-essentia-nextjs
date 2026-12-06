@@ -148,7 +148,7 @@ export function RatingBar({
           }
           className={`${PILL} ${
             rating?.rating === "bad"
-              ? "border-red-300 bg-red-50 text-red-800"
+              ? "border-red-300 bg-red-50 text-red-700"
               : "border-sand-200 text-petroleum-500 hover:bg-sand-50 bg-white"
           }`}
         >

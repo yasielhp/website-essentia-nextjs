@@ -260,7 +260,7 @@ export function PlaygroundPanel({
         {chat.failure && (
           <div
             role="alert"
-            className="flex flex-col gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800"
+            className="flex flex-col gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             <p>{failureText}</p>
             {chat.failure.costCents !== null && chat.failure.costCents > 0 && (

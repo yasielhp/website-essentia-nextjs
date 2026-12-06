@@ -145,7 +145,7 @@ export function CorrectionCard({
           <span
             className={`rounded-full px-2 py-0.5 font-medium ${
               item.rating === "bad"
-                ? "bg-red-100 text-red-800"
+                ? "bg-red-100 text-red-700"
                 : "bg-green-100 text-green-800"
             }`}
           >
@@ -187,7 +187,7 @@ export function CorrectionCard({
             <p className="text-xs font-medium text-green-800">
               {t("shouldSay")}
             </p>
-            <p className="border-l-2 border-green-300 pl-3 text-sm break-words whitespace-pre-wrap text-green-900">
+            <p className="border-l-2 border-green-300 pl-3 text-sm break-words whitespace-pre-wrap text-green-800">
               {clip(item.expectedText, 2000)}
             </p>
           </div>

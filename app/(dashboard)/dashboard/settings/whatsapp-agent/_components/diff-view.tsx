@@ -41,9 +41,9 @@ export function DiffView({ diff }: { diff: LineDiff }) {
                 key={j}
                 className={`flex gap-2 px-3 py-0.5 font-mono text-xs break-words whitespace-pre-wrap ${
                   line.kind === "add"
-                    ? "bg-green-50 text-green-900"
+                    ? "bg-green-50 text-green-800"
                     : line.kind === "del"
-                      ? "bg-red-50 text-red-900"
+                      ? "bg-red-50 text-red-700"
                       : "text-petroleum-500"
                 }`}
               >
