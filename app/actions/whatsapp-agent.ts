@@ -11,6 +11,16 @@ import {
   type PromptWriteReply,
 } from "@/lib/whatsapp/agent/prompts";
 import {
+  getFeedbackCore,
+  listFeedbackCore,
+  rateAgentMessageCore,
+  setFeedbackStatusCore,
+  type FeedbackDetailReply,
+  type FeedbackListReply,
+  type RateReply,
+  type StatusReply,
+} from "@/lib/whatsapp/agent/feedback";
+import {
   getSessionCore,
   listSessionsCore,
   newConversationCore,
@@ -130,4 +140,73 @@ export async function getAgentPlaygroundSession(
   sessionId: string,
 ): Promise<SessionReply> {
   return getSessionCore(accessToken, sessionId);
+}
+
+/**
+ * Rates one answer of one of the administrator's own test conversations:
+ * `{ sessionId, messageIndex, rating, expectedText?, reason?, note? }`.
+ *
+ * «Bien» (`good`) needs nothing else (an optional note). «Mal» (`bad`)
+ * REQUIRES `expectedText`, what the agent should have said: trimmed, 1 to
+ * 2000 characters of plain text, enforced here on the server whatever the
+ * modal did. The snapshot of the conversation is taken on the server, never
+ * from the browser. Rating the same answer again replaces the first rating.
+ */
+export async function rateAgentMessage(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RateReply> {
+  return rateAgentMessageCore(accessToken, input);
+}
+
+/**
+ * The ratings, newest first, a page at a time: `{ status?, rating?, limit?,
+ * before? }`. By default only the «Mal» ones, the corrections.
+ */
+export async function listAgentFeedback(
+  accessToken: string | null,
+  input: unknown,
+): Promise<FeedbackListReply> {
+  return listFeedbackCore(accessToken, input);
+}
+
+/** One rating with the conversation it was given on. */
+export async function getAgentFeedback(
+  accessToken: string | null,
+  feedbackId: string,
+): Promise<FeedbackDetailReply> {
+  return getFeedbackCore(accessToken, feedbackId);
+}
+
+/** Marks a correction as resolved: the prompt was edited for it. */
+export async function resolveAgentFeedback(
+  accessToken: string | null,
+  feedbackId: string,
+): Promise<StatusReply> {
+  return setFeedbackStatusCore(accessToken, {
+    id: feedbackId,
+    status: "resolved",
+  });
+}
+
+/** Marks a correction as dismissed: it is not wanted. */
+export async function dismissAgentFeedback(
+  accessToken: string | null,
+  feedbackId: string,
+): Promise<StatusReply> {
+  return setFeedbackStatusCore(accessToken, {
+    id: feedbackId,
+    status: "dismissed",
+  });
+}
+
+/** Opens a resolved or dismissed correction again. */
+export async function reopenAgentFeedback(
+  accessToken: string | null,
+  feedbackId: string,
+): Promise<StatusReply> {
+  return setFeedbackStatusCore(accessToken, {
+    id: feedbackId,
+    status: "open",
+  });
 }
