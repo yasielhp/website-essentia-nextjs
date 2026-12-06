@@ -124,7 +124,13 @@ export function listReducer(state: ListState, action: ListAction): ListState {
             more: "idle",
           };
     case "retry":
-      return { ...state, phase: "loading", items: [], nextBefore: null, more: "idle" };
+      return {
+        ...state,
+        phase: "loading",
+        items: [],
+        nextBefore: null,
+        more: "idle",
+      };
     case "loaded":
       // The answer to a question asked under another filter is not this one's.
       return sameFilters(state.filters, action.filters)
@@ -166,7 +172,9 @@ export function listReducer(state: ListState, action: ListAction): ListState {
         ...state,
         items: matchesFilters(summary, state.filters)
           ? state.items.map((item) =>
-              item.id === summary.id ? { ...item, status: summary.status } : item,
+              item.id === summary.id
+                ? { ...item, status: summary.status }
+                : item,
             )
           : state.items.filter((item) => item.id !== summary.id),
       };
@@ -249,10 +257,7 @@ export function suggestBlock(input: {
 }
 
 export type RerunBlock =
-  | "not_configured"
-  | "none_selected"
-  | "busy"
-  | "running";
+  "not_configured" | "none_selected" | "busy" | "running";
 
 /** Why «Repetir con el borrador» cannot begin, or null when it can. */
 export function rerunBlock(input: {
