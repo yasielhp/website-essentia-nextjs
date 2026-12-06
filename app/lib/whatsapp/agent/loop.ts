@@ -1,4 +1,5 @@
 import { attemptsCost, addUsage, emptyUsage } from "./cost";
+import { limitsText, PROMPT_LIMITS_LOCALE } from "./limits";
 import { systemBlocks, type AssembledPrompt } from "./prompt";
 import type {
   AgentModel,
@@ -31,6 +32,10 @@ import type {
  *
  *  - It never throws, and never talks to anything but the `AgentModel` it is
  *    given and the tools it is given.
+ *  - It asks the model NOTHING unless the system prompt starts with the fixed
+ *    limits (`limits.ts`): a prompt that was not made by `assemblePrompt`, or
+ *    one with the limits moved, cut or replaced, ends the turn as a
+ *    `model_error` before any call.
  *  - `stop_reason` is read BEFORE the content, and no tool runs on a turn that
  *    ended in `refusal` or `max_tokens` (a tool call cut off at the limit is
  *    not a call anybody made).
@@ -158,6 +163,12 @@ export async function runAgentTurn(input: TurnInput): Promise<AgentTurnResult> {
     inputSchema: tool.inputSchema,
   }));
   const system = systemBlocks(input.prompt);
+  // THE FIXED LIMITS ARE FIRST, OR NOTHING IS ASKED. `assemblePrompt` puts them
+  // there always; this is the loop refusing a prompt made any other way, so no
+  // caller can send the model a system prompt that does not start with them.
+  if (!system[0]?.text.startsWith(limitsText(PROMPT_LIMITS_LOCALE))) {
+    return fail("model_error", { modelError: "bad_request" });
+  }
   const messages: ModelMessage[] = [
     ...input.history.map((line): ModelMessage => ({
       role: line.role === "client" ? "user" : "assistant",
