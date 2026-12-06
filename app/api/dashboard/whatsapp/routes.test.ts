@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -115,6 +116,13 @@ beforeAll(async () => {
 });
 
 afterAll(() => harness.restore());
+
+// A spy that is not put back is the next file's: `spyOn` on a method already
+// spied hands back the same mock, with its calls.
+afterEach(() => {
+  quiet?.mockRestore();
+  quiet = undefined;
+});
 
 beforeEach(() => {
   harness.reset();
@@ -533,7 +541,6 @@ describe("a failure says one word", () => {
     // The harness's check throws a plain error: it is not a refusal.
     const real = state.role;
     state.role = "admin";
-    const boom = spyOn(console, "error").mockImplementation(() => {});
     const original = state.asked.push.bind(state.asked);
     state.asked.push = () => {
       throw new Error("the auth service is down");
@@ -547,7 +554,6 @@ describe("a failure says one word", () => {
     } finally {
       state.asked.push = original;
       state.role = real;
-      boom.mockRestore();
     }
   });
 });

@@ -132,6 +132,12 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  // A spy that is not put back is the next file's: `spyOn` on a method already
+  // spied hands back the same mock, with its calls.
+  quiet?.mockRestore();
+  warned?.mockRestore();
+  quiet = undefined;
+  warned = undefined;
 });
 
 const reply = { body: "Hola Ana, sí tenemos hueco." };
