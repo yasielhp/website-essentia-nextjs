@@ -1,6 +1,8 @@
 /** A booking, as the list screen reads it. */
 export type Booking = {
   id: string;
+  service_id: string | null;
+  /** Stored in English: printed through `serviceNameIn`, in the dashboard's language. */
   service_title: string | null;
   duration: string | null;
   tier_id: string | null;

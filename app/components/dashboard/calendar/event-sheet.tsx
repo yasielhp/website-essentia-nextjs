@@ -10,6 +10,7 @@ import { effectivePayment } from "@/lib/payments/amounts";
 import { formatPrice, type SupportedLocale } from "@/utils/format";
 import { locationDetail } from "@/utils/booking-display";
 import type { BookingPeek } from "@/types/booking";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 const PAYMENT_BADGE: Record<string, string> = {
   deposit_paid: "bg-amber-100 text-amber-800",
@@ -270,7 +271,15 @@ function SheetContent({
     <div className="flex flex-1 flex-col gap-4 p-6">
       <div className="border-sand-200 rounded-2xl border bg-white p-5">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <Field label={t("category")} value={b.service_title} />
+          <Field
+            label={t("category")}
+            value={
+              serviceNameIn(serviceLocaleOf(locale), {
+                id: b.service_id,
+                title: b.service_title,
+              }) || null
+            }
+          />
           <Field label={t("service")} value={b.service_tiers?.label} />
           <Field label={t("date")} value={b.date ? shortDate(b.date) : null} />
           <Field label={t("time")} value={b.time} />

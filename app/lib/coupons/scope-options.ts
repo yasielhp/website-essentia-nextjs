@@ -1,3 +1,4 @@
+import { serviceNameIn, type ServiceLocale } from "@/lib/services/service-name";
 import { eurosToCents } from "./rules";
 
 /**
@@ -48,6 +49,16 @@ export type TierRow = {
   sort_order: number | null;
 };
 
+/** A service's title as the form shows it: in `locale` when one is given, else as stored. */
+function titleIn(
+  locale: ServiceLocale | undefined,
+  service: ServiceRow,
+): string {
+  const stored = service.title?.trim() || "";
+  if (!locale) return stored || service.id;
+  return serviceNameIn(locale, { id: service.id, title: stored }) || service.id;
+}
+
 /** `numeric` columns may arrive as text; anything that is not a price is null. */
 export function listCentsOf(
   priceEur: unknown,
@@ -71,6 +82,12 @@ export function listCentsOf(
 export function buildScopeOptions(
   services: ServiceRow[],
   tiers: TierRow[],
+  /**
+   * The reader's language: `service_settings.title` is stored in English, so
+   * with a locale each service is named in it (`serviceNameIn`). Without one,
+   * the stored title.
+   */
+  locale?: ServiceLocale,
 ): ScopeService[] {
   const byService = new Map<string, TierRow[]>();
   for (const tier of tiers) {
@@ -90,7 +107,7 @@ export function buildScopeOptions(
     );
     out.push({
       id: service.id,
-      title: service.title?.trim() || service.id,
+      title: titleIn(locale, service),
       tiers: ordered.map((row) => ({
         id: row.id.toLowerCase(),
         label: row.label?.trim() || row.id,
@@ -127,11 +144,13 @@ export function tierLabelsOf(tiers: TierRow[]): Record<string, string> {
  */
 export function serviceTitlesOf(
   services: ServiceRow[],
+  /** As in `buildScopeOptions`: the language each title is given in. */
+  locale?: ServiceLocale,
 ): Record<string, string> {
   const titles: Record<string, string> = {};
   for (const service of services) {
-    const title = service.title?.trim();
-    if (title) titles[service.id] = title;
+    if (!service.title?.trim()) continue;
+    titles[service.id] = titleIn(locale, service);
   }
   return titles;
 }

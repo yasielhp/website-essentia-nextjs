@@ -14,6 +14,7 @@ import {
   locationDetail,
 } from "@/utils/booking-display";
 import type { Booking } from "./types";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 /** A page of bookings on a desk, one row each. */
 
@@ -116,7 +117,10 @@ function BookingRow({
       </td>
       <td className="px-5 py-4">
         <p className="text-petroleum-700 font-medium">
-          {booking.service_title ?? "—"}
+          {serviceNameIn(serviceLocaleOf(locale), {
+            id: booking.service_id,
+            title: booking.service_title,
+          }) || "—"}
         </p>
         {(booking.service_tiers?.label || booking.duration) && (
           <p className="text-petroleum-400 text-xs">

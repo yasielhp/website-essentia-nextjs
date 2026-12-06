@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
 import { insforge } from "@/lib/insforge";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 import { getAccessToken } from "@/lib/client-session";
 import { updateNewsletterForUser } from "@/actions/newsletter";
 
 type Booking = {
   id: string;
+  service_id: string | null;
   service_title: string | null;
   date: string | null;
   time: string | null;
@@ -85,6 +87,7 @@ function SummaryCard({
 
 export default function AccountPage() {
   const t = useTranslations("account");
+  const locale = useLocale();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const { push } = router;
@@ -139,7 +142,7 @@ export default function AccountPage() {
           .eq("user_id", user.id),
         insforge.database
           .from("bookings")
-          .select("id, service_title, date, time, status")
+          .select("id, service_id, service_title, date, time, status")
           .eq("user_id", user.id)
           .neq("status", "cancelled")
           .gte("date", today)
@@ -264,7 +267,10 @@ export default function AccountPage() {
                         className="border-sand-50 hover:bg-sand-50 border-b transition-colors last:border-0"
                       >
                         <td className="text-petroleum-700 px-5 py-4 font-medium">
-                          {b.service_title ?? "—"}
+                          {serviceNameIn(serviceLocaleOf(locale), {
+                            id: b.service_id,
+                            title: b.service_title,
+                          }) || "—"}
                         </td>
                         <td className="text-petroleum-500 px-5 py-4">
                           {b.date ?? "—"}

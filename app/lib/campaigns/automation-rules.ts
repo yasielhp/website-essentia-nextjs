@@ -1,5 +1,6 @@
 import type { CampaignTrigger } from "@/types/campaign";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 import type { Appointment, Recipient, VisitInfo } from "./audience-filter";
 
 /**
@@ -49,7 +50,14 @@ function visitVars(
     const text = (value ?? "").trim();
     if (text) vars[key] = text;
   };
-  set("service", visit.service);
+  // Stored in English: named in the recipient's language.
+  set(
+    "service",
+    serviceNameIn(serviceLocaleOf(locale), {
+      id: visit.serviceId,
+      title: visit.service,
+    }),
+  );
   set("session_type", visit.sessionType);
   const date = formatLongDate(visit.date, locale);
   // `formatLongDate` answers "Invalid Date" for a malformed day: better no

@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { bookableServices } from "@/data/services-data";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { serviceLabelIn } from "../../_form/service-options";
 import {
   activeFilters,
   type ActiveFilter,
@@ -24,6 +25,7 @@ export function FilterChips({
 }) {
   const t = useTranslations("dashboard.campaigns.segments.form");
   const tAudience = useTranslations("dashboard.campaigns.audience");
+  const locale = useDashboardLocale();
   const chips = activeFilters(filters);
   if (chips.length === 0) return null;
 
@@ -37,9 +39,7 @@ export function FilterChips({
         return `${tAudience("bookings")}: ${tAudience(chip.value === "never" ? "bookingsNever" : "bookingsBooked")}`;
       case "services":
         return t("chipServices", {
-          value: chip.value
-            .map((id) => bookableServices.find((s) => s.id === id)?.title ?? id)
-            .join(", "),
+          value: chip.value.map((id) => serviceLabelIn(locale, id)).join(", "),
         });
       case "lastBooking":
         return t("chipLastBooking", {

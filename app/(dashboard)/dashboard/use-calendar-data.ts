@@ -5,6 +5,7 @@ import { insforge } from "@/lib/insforge";
 import type { CalendarView, CalendarEvent } from "@/types/calendar";
 import type { CalendarFilters } from "@/utils/calendar-filters";
 import { loadCalendarEvents, type EventLabels } from "./calendar-events";
+import type { ServiceLocale } from "@/lib/services/service-name";
 
 /**
  * What the filter modal can offer: every professional, and every session type.
@@ -78,6 +79,7 @@ export function useCalendarEvents({
   userId,
   filters,
   labels,
+  locale,
 }: {
   view: CalendarView;
   anchor: Date;
@@ -85,6 +87,8 @@ export function useCalendarEvents({
   userId: string | undefined;
   filters: CalendarFilters;
   labels: EventLabels;
+  /** The dashboard's language: each booking's service is named in it. */
+  locale: ServiceLocale;
 }) {
   const [calendar, setCalendar] = useState<{
     loading: boolean;
@@ -104,6 +108,7 @@ export function useCalendarEvents({
         userId,
         filters,
         labels: { bookingFallback, staff, noStaff, status, pending },
+        locale,
       });
       if (cancelled) return;
       setCalendar({ loading: false, events });
@@ -124,6 +129,7 @@ export function useCalendarEvents({
     noStaff,
     status,
     pending,
+    locale,
   ]);
 
   return calendar;

@@ -23,6 +23,8 @@ import {
 import { accountProfileSchema, parseErrors } from "@/lib/schemas";
 import { useFieldError } from "@/hooks/use-field-error";
 import { setPreferredLanguage } from "@/actions/preferred-language";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { serviceNameIn } from "@/lib/services/service-name";
 
 type ServiceCalConfig = {
   service_id: string;
@@ -40,6 +42,7 @@ function CalendarServiceRow({
   justConnectedServiceId: string | null;
 }) {
   const t = useTranslations("dashboard.account.calendar");
+  const locale = useDashboardLocale();
   // Derived from the prop rather than copied into state: a copy taken on the
   // first render kept showing the old address after the parent refetched.
   // `disconnected` records only what this row itself did.
@@ -59,7 +62,11 @@ function CalendarServiceRow({
   return (
     <div className="border-sand-200 rounded-xl border p-4">
       <p className="text-petroleum-700 mb-3 text-sm font-medium">
-        {svc.service_title}
+        {/* `service_settings.title` is English: named in the dashboard's language. */}
+        {serviceNameIn(locale, {
+          id: svc.service_id,
+          title: svc.service_title,
+        })}
       </p>
       {email ? (
         <div className="flex items-center gap-3">

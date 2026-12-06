@@ -50,6 +50,8 @@ export type ContactDetail = {
 
 export type ContactBooking = {
   id: string;
+  service_id: string | null;
+  /** Stored in English: printed through `serviceNameIn`, in the dashboard's language. */
   service_title: string | null;
   duration: string | null;
   date: string | null;

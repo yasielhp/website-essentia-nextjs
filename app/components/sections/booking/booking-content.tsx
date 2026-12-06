@@ -580,6 +580,11 @@ function BookingContentInner() {
           }
         : null;
 
+    // The service in the page's language: `selectedService.title` is the
+    // English name the database stores, and the pages below print what they
+    // are handed.
+    const serviceLabel = tServiceStep(`services.${selectedService.id}.title`);
+
     let result: Awaited<ReturnType<typeof confirmBooking>>;
     try {
       result = await confirmBooking({
@@ -587,9 +592,7 @@ function BookingContentInner() {
         contactId,
         bookingId,
         promotedHere: settled === "promoted",
-        paymentDescription: tServiceStep(
-          `services.${selectedService.id}.title`,
-        ),
+        paymentDescription: serviceLabel,
         // Only a coupon whose answer is on screen: none when she removed it or
         // it failed.
         coupon: couponInPlay,
@@ -663,7 +666,7 @@ function BookingContentInner() {
       // says so, with the booking, and no new charge.
       case "alreadyPaid":
         push(
-          `/booking/confirmation?already=paid&service=${encodeURIComponent(selectedService.title)}` +
+          `/booking/confirmation?already=paid&service=${encodeURIComponent(serviceLabel)}` +
             (selectedDate
               ? `&date=${encodeURIComponent(localDateStr(selectedDate))}`
               : "") +
@@ -674,7 +677,7 @@ function BookingContentInner() {
       // The payment could not be opened; the booking stands and is chased.
       case "unpaid":
         push(
-          `/booking/requested?service=${encodeURIComponent(selectedService.title)}&payment=unpaid`,
+          `/booking/requested?service=${encodeURIComponent(serviceLabel)}&payment=unpaid`,
         );
         return;
     }

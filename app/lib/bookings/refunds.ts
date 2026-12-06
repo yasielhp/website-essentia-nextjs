@@ -12,6 +12,7 @@ import type {
   BookingEventInput,
 } from "@/lib/booking-events/types";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { formatPrice } from "@/utils/format";
 import { hoursUntilSession } from "@/lib/bookings/cancellation-window";
 import {
@@ -48,6 +49,7 @@ export type RefundContext = {
     first_name: string | null;
     last_name: string | null;
     email: string | null;
+    service_id: string | null;
     service_title: string | null;
     date: string | null;
     time: string | null;
@@ -63,7 +65,7 @@ export type RefundContext = {
 };
 
 const SELECT =
-  "id, status, payment_status, payment_mode, amount_paid_eur, price_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_title, date, time, service_tiers(label)";
+  "id, status, payment_status, payment_mode, amount_paid_eur, price_eur, stripe_session_id, balance_settled_method, first_name, last_name, email, service_id, service_title, date, time, service_tiers(label)";
 
 /**
  * The booking and its payment history; null only when the booking itself
@@ -587,7 +589,10 @@ async function tellTheClientTheHourWasTaken(
       subject,
       html: bookingSlotTakenEmail({
         name: b.first_name?.trim() || b.email,
-        service: [b.service_title, b.service_tiers?.label]
+        service: [
+          serviceNameIn(locale, { id: b.service_id, title: b.service_title }),
+          b.service_tiers?.label,
+        ]
           .filter(Boolean)
           .join(" — "),
         date: formatLongDate(b.date, locale),
@@ -632,7 +637,11 @@ async function tellTheOffice(
   const clientName =
     [b.first_name, b.last_name].filter(Boolean).join(" ").trim() ||
     (b.email ?? "—");
-  const service = [b.service_title, b.service_tiers?.label]
+  // The office reads Spanish; the booking stores the English name.
+  const service = [
+    serviceNameIn("es", { id: b.service_id, title: b.service_title }),
+    b.service_tiers?.label,
+  ]
     .filter(Boolean)
     .join(" — ");
   const subject =

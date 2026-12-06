@@ -11,6 +11,7 @@ import { renderMessageEmail } from "@/lib/messages/render";
 import { notifyStaffOnWhatsApp } from "@/lib/whatsapp/notify";
 import { removeBookingFromCalendars } from "@/lib/calendar-propagate";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import {
   refundIfCancelledNow,
@@ -63,6 +64,8 @@ export async function fetchCancellableBooking(
     isOutsideCancellationWindow(booking.date, booking.time);
 
   return {
+    // Both: the page prints the name in its own language (`serviceNameIn`).
+    serviceId: booking.service_id,
     serviceTitle: booking.service_title,
     sessionType: booking.service_tiers?.label ?? null,
     date: booking.date,
@@ -176,7 +179,11 @@ export async function cancelBookingByToken(
   // from here rather than through `notifyBooking`, which requires a staff role
   // for this event — and this caller has none by design.
   if (booking.email) {
-    const service = booking.service_title ?? "";
+    // Stored in English: the client reads it in the page's language.
+    const service = serviceNameIn(locale, {
+      id: booking.service_id,
+      title: booking.service_title,
+    });
     const subject = `Reserva cancelada — ${service}`;
     const entry = {
       bookingId: booking.id,

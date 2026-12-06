@@ -2,6 +2,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import { pushBookingToCalendars } from "@/lib/calendar-sync";
 import { contactLocale } from "@/lib/contacts/contact-locale";
+import { serviceNameIn } from "@/lib/services/service-name";
 import {
   recordBookingEvent,
   recordBookingEvents,
@@ -65,7 +66,7 @@ export async function handleBookingPaid(
       // handed an id and an amount, and the row knows which Redsys order paid
       // it. That column is still called `stripe_session_id` for historical
       // reasons.
-      "first_name, last_name, email, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, status, stripe_session_id, balance_settled_method, contact_id, staff_id",
+      "first_name, last_name, email, service_id, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, status, stripe_session_id, balance_settled_method, contact_id, staff_id",
     )
     .eq("id", bookingId)
     .single();
@@ -340,6 +341,11 @@ export async function handleBookingPaid(
     locale,
   );
   const date = formatLongDate(booking.date as string, locale);
+  // Stored in English: the client reads it in her own language.
+  const service = serviceNameIn(locale, {
+    id: booking.service_id as string | null,
+    title: booking.service_title as string | null,
+  });
   const legacySubject =
     locale === "es"
       ? "Tu reserva en Essentia está confirmada"
@@ -351,7 +357,7 @@ export async function handleBookingPaid(
     locale,
     vars: {
       first_name: booking.first_name as string,
-      service: booking.service_title as string,
+      service,
       date,
       time: booking.time as string,
       duration: booking.duration as string,
@@ -362,7 +368,7 @@ export async function handleBookingPaid(
     blocks: () =>
       fixedBlocksByKind("booking_paid", {
         locale,
-        service: booking.service_title as string,
+        service,
         date,
         time: booking.time as string,
         duration: booking.duration as string,
@@ -395,7 +401,7 @@ export async function handleBookingPaid(
           ? custom.html
           : bookingConfirmationEmail({
               name: booking.first_name as string,
-              serviceName: booking.service_title as string,
+              serviceName: service,
               date,
               time: booking.time as string,
               duration: booking.duration as string,

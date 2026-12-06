@@ -3,6 +3,8 @@ import type { BalanceMethod, BookingPaymentMode } from "@/types/booking";
 /** One booking as this screen reads it, and whoever made it. */
 export type BookingDetail = {
   id: string;
+  service_id: string | null;
+  /** Stored in English: printed through `serviceNameIn`, in the dashboard's language. */
   service_title: string | null;
   duration: string | null;
   price_eur: number | null;

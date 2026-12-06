@@ -280,6 +280,7 @@ describe("foldAppointments", () => {
     expect(a?.serviceId).toBe("svc-9");
     expect(a?.visit).toEqual({
       service: "Drenaje linfático",
+      serviceId: "svc-9",
       sessionType: "Sesión larga",
       date: "2026-12-10",
       time: "09:30",

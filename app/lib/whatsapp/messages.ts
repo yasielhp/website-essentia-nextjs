@@ -1,4 +1,5 @@
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import type { StaffWhatsAppEvent } from "@/lib/whatsapp/types";
 
 /**
@@ -94,7 +95,9 @@ export type StaffMessageInput = {
   event: StaffWhatsAppEvent;
   staffFirstName: string;
   clientName: string;
+  /** As stored (in English); written in the notice's language (`serviceNameIn`). */
   service: string;
+  serviceId?: string | null;
   sessionType?: string | null;
   /** YYYY-MM-DD */
   date: string | null;
@@ -113,9 +116,13 @@ export function buildStaffMessage(
   input: StaffMessageInput,
   language: StaffNoticeLanguage = "es",
 ): StaffMessage {
+  const serviceName = serviceNameIn(language, {
+    id: input.serviceId,
+    title: input.service,
+  });
   const service = input.sessionType
-    ? `${input.service} — ${input.sessionType}`
-    : input.service;
+    ? `${serviceName} — ${input.sessionType}`
+    : serviceName;
 
   const day = formatLongDate(input.date, language);
   const when = [day, input.time].filter(Boolean).join(", ") || "—";

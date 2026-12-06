@@ -1882,7 +1882,8 @@
     "red-light-therapy": "Terapia de luz roja",
     "hyperbaric-chambers": "Cámaras hiperbáricas",
     "intravenous-therapy": "Terapia IV",
-    "regenerative-medicine": "Medicina regenerativa"
+    "regenerative-medicine": "Medicina regenerativa",
+    "functional-well-being": "Bienestar funcional"
   },
   "toasts": {
     "bookingCreated": "Reserva creada",

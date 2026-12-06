@@ -92,6 +92,7 @@ const load = async (
     userId: undefined,
     filters: EMPTY_FILTERS,
     labels: LABELS,
+    locale: "es",
     ...over,
   });
 };
@@ -192,6 +193,22 @@ describe("what the calendar draws", () => {
     const [confirmedEvent] = await load();
     expect(confirmedEvent!.tooltip).not.toContain("Estado");
     expect(confirmedEvent!.status).toBe("confirmed");
+  });
+
+  test("the service, stored in English, is named in the dashboard's language", async () => {
+    rows = [
+      booking("m", "confirmed", {
+        service_id: "manual-therapies",
+        service_title: "Manual Therapies",
+        tier_id: null,
+      }),
+    ];
+    const [spanish] = await load();
+    expect(spanish!.tooltip).toContain("Terapias manuales");
+    expect(spanish!.tooltip).not.toContain("Manual Therapies");
+    expect(spanish!.subtitle).toBe("Terapias manuales");
+    const [english] = await load({ locale: "en" });
+    expect(english!.subtitle).toBe("Manual Therapies");
   });
 
   test("a booking confirmed for payment at the centre (no payment) is drawn as any confirmed one", async () => {

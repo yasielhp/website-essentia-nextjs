@@ -232,6 +232,7 @@ type BookingRowRead = {
   phone: string | null;
   first_name: string | null;
   last_name: string | null;
+  service_id: string | null;
   service_title: string | null;
   date: string | null;
   time: string | null;
@@ -246,7 +247,7 @@ const tierLabelOf = (row: Pick<BookingRowRead, "service_tiers">) =>
 
 /** The columns of a booking a client message needs, for `select`. */
 const CLIENT_BOOKING_COLUMNS =
-  "email, contact_id, phone, first_name, last_name, service_title, date, time, service_tiers(label)";
+  "email, contact_id, phone, first_name, last_name, service_id, service_title, date, time, service_tiers(label)";
 
 /** A booking row as the facts a message is built from, or null if it lacks a date or time. */
 function clientBookingOf(row: BookingRowRead): ClientBooking | null {
@@ -255,6 +256,7 @@ function clientBookingOf(row: BookingRowRead): ClientBooking | null {
     first_name: row.first_name,
     last_name: row.last_name,
     phone: row.phone,
+    service_id: row.service_id,
     service_title: row.service_title,
     tier_label: tierLabelOf(row),
     date: row.date.slice(0, 10),

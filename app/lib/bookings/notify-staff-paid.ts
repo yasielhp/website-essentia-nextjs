@@ -3,6 +3,7 @@ import { getAppUrl } from "@/lib/env";
 import { sendEmail } from "@/emails/send";
 import { staffNewBookingEmail } from "@/emails/templates/staff-new-booking";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 
 /**
@@ -54,7 +55,11 @@ export async function notifyStaffOfPaidBooking(
       .filter(Boolean)
       .join(" ")
       .trim();
-    const service = row.service_title ?? "";
+    // The notice is written in English (`staffNewBookingEmail`), so is the name.
+    const service = serviceNameIn("en", {
+      id: row.service_id,
+      title: row.service_title,
+    });
     const subject = `New booking — ${clientName} · ${service}`;
     const entry = {
       bookingId,

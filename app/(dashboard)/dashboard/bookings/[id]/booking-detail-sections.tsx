@@ -15,6 +15,8 @@ import {
 import { effectivePayment } from "@/lib/payments/amounts";
 import { usableBonus } from "@/lib/bonuses/balance";
 import { getAccessToken } from "@/lib/client-session";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { assignBookingBonus, clearBookingBonus } from "@/actions/bonuses";
 import type { ContactBonus } from "@/types/bonus";
 import type {
@@ -322,6 +324,10 @@ export function ServiceCard({
   staffPerson: StaffPerson | null;
 }) {
   const t = useTranslations("dashboard.bookings.detail");
+  const serviceName = serviceNameIn(useDashboardLocale(), {
+    id: booking.service_id,
+    title: booking.service_title,
+  });
   const tier = booking.service_tiers;
   const therapistLabel = (() => {
     if (staffPerson) return null;
@@ -351,15 +357,13 @@ export function ServiceCard({
           ) : (
             <div className="bg-petroleum-100 flex size-14 shrink-0 items-center justify-center rounded-xl">
               <span className="text-petroleum-700 text-xl font-bold">
-                {booking.service_title?.[0]?.toUpperCase() ?? "?"}
+                {serviceName[0]?.toUpperCase() ?? "?"}
               </span>
             </div>
           )}
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-petroleum-700 font-medium">
-            {booking.service_title ?? "—"}
-          </p>
+          <p className="text-petroleum-700 font-medium">{serviceName || "—"}</p>
           {(tier?.label ||
             booking.duration ||
             booking.price_eur != null ||

@@ -42,6 +42,8 @@ export type UpdateBookingPayload = {
 
 /** What the public cancellation page needs, and nothing that identifies anyone else. */
 export type CancellableBooking = {
+  /** Printed through `serviceNameIn`, in the page's language: the title is stored in English. */
+  serviceId: string | null;
   serviceTitle: string | null;
   sessionType: string | null;
   date: string | null;
@@ -93,6 +95,7 @@ export type Booking = {
 /** What the calendar's side sheet shows of one booking. */
 export type BookingPeek = {
   id: string;
+  service_id: string | null;
   service_title: string | null;
   date: string | null;
   time: string | null;

@@ -273,6 +273,18 @@ describe("cancellation by link (booking_cancelled)", () => {
     }
   }
 
+  test("the service, stored in English, is named in the page's language", async () => {
+    bookingRow = {
+      ...bookingRow,
+      service_id: "manual-therapies",
+      service_title: "Manual Therapies",
+    };
+    await cancelBookingByToken("tok", "es");
+    expect(sent[0]!.subject).toBe("Reserva cancelada — Terapias manuales");
+    expect(sent[0]!.html).toContain("Terapias manuales");
+    expect(sent[0]!.html).not.toContain("Manual Therapies");
+  });
+
   test("an edited message goes out, and the history shows its subject", async () => {
     templates = () => ({
       data: edited("Cancelada: {{service}}."),
@@ -399,6 +411,30 @@ describe("paid booking confirmation (booking_paid)", () => {
       }
     }
   }
+
+  test("the service, stored in English, is named in her language", async () => {
+    bookingRow = {
+      ...bookingRow,
+      service_id: "facial-therapies",
+      service_title: "Therapeutic Facials",
+    };
+    contactRow = { preferred_language: "es" };
+    await handleBookingPaid("b-1", 4500);
+    expect(sent[0]!.html).toContain("Faciales terapéuticos");
+    expect(sent[0]!.html).not.toContain("Therapeutic Facials");
+
+    sent = [];
+    bookingRow = {
+      ...bookingRow,
+      service_id: "manual-therapies",
+      service_title: "Manual Therapies",
+      payment_status: "pending",
+      amount_paid_eur: 0,
+    };
+    contactRow = { preferred_language: "en" };
+    await handleBookingPaid("b-2", 4500);
+    expect(sent[0]!.html).toContain("Manual Therapies");
+  });
 
   test("an edited message goes out in the paid confirmation's own shell", async () => {
     contactRow = { preferred_language: "es" };

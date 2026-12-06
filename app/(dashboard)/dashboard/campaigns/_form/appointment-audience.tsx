@@ -7,7 +7,8 @@ import { MultiOptionSelect } from "@/components/ui/multi-option-select";
 import { OptionSelect, type SelectOption } from "@/components/ui/option-select";
 import type { CampaignLanguage } from "@/types/campaign";
 import type { FormAction, FormState } from "./form-state";
-import { SERVICE_OPTIONS } from "./service-options";
+import { serviceOptionsIn } from "./service-options";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { ReachFailed } from "./reach-failed";
 import { useAudienceReach } from "./use-audience-reach";
 
@@ -29,6 +30,7 @@ export function AppointmentAudience({
 }) {
   const t = useTranslations("dashboard.campaigns.audience");
   const ta = useTranslations("dashboard.campaigns.audience.appointment");
+  const serviceOptions = serviceOptionsIn(useDashboardLocale());
   const { audience, reach, submitting } = state;
   const { counting, failed, notReady, retry } = useAudienceReach(
     state,
@@ -58,7 +60,7 @@ export function AppointmentAudience({
           <MultiOptionSelect
             id="campaign-services"
             value={audience.services}
-            options={SERVICE_OPTIONS}
+            options={serviceOptions}
             placeholder={t("servicesPlaceholder")}
             disabled={submitting}
             onChange={(services) =>

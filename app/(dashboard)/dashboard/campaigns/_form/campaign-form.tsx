@@ -35,7 +35,8 @@ import { TypeStep } from "./type-step";
 import { NameStep } from "./name-step";
 import { AudienceStep } from "./audience-step";
 import { ContentStep } from "./content-step";
-import { bookableServices } from "@/data/services-data";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { serviceLabelIn } from "./service-options";
 import { audienceRowOf } from "@/lib/campaigns/appointment-form";
 import { useAppointmentTrigger } from "../kind-line";
 import { TriggerStep, hasTriggerStep } from "./trigger-step";
@@ -89,6 +90,7 @@ export function CampaignForm({
   };
 }) {
   const t = useTranslations("dashboard.campaigns");
+  const dashboardLocale = useDashboardLocale();
   const appointmentTrigger = useAppointmentTrigger();
   const tToasts = useTranslations("dashboard.toasts");
   const tCommon = useTranslations("dashboard.common");
@@ -380,9 +382,8 @@ export function CampaignForm({
   const audienceRow = audienceRowOf({
     kind: state.kind,
     segmentName: state.segmentName,
-    services: state.audience.services.map(
-      (id) =>
-        bookableServices.find((service) => service.id === id)?.title ?? id,
+    services: state.audience.services.map((id) =>
+      serviceLabelIn(dashboardLocale, id),
     ),
     count: state.reach?.count ?? null,
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { insforge } from "@/lib/insforge";
+import type { ServiceLocale } from "@/lib/services/service-name";
 import {
   buildScopeOptions,
   serviceTitlesOf,
@@ -20,7 +21,10 @@ import {
  * as "there is nothing to pick" and, worse, would let the form show a coupon's
  * saved services as unknown. The caller says it and offers to try again.
  */
-export async function fetchCouponScope(): Promise<
+export async function fetchCouponScope(
+  /** The dashboard's language: each service is named in it (`serviceNameIn`). */
+  locale: ServiceLocale,
+): Promise<
   | {
       ok: true;
       services: ScopeService[];
@@ -49,9 +53,10 @@ export async function fetchCouponScope(): Promise<
       services: buildScopeOptions(
         services.data as ServiceRow[],
         tiers.data as TierRow[],
+        locale,
       ),
       tierLabels: tierLabelsOf(tiers.data as TierRow[]),
-      serviceTitles: serviceTitlesOf(services.data as ServiceRow[]),
+      serviceTitles: serviceTitlesOf(services.data as ServiceRow[], locale),
     };
   } catch {
     return { ok: false };

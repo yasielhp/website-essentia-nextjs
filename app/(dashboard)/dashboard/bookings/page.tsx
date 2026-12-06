@@ -554,7 +554,7 @@ export default function BookingsPage() {
     let query = insforge.database
       .from("bookings")
       .select(
-        "id, service_title, duration, tier_id, service_tiers(label, color), first_name, last_name, email, phone, date, time, status, location, location_address, created_at, created_by_role, created_by_user_id",
+        "id, service_id, service_title, duration, tier_id, service_tiers(label, color), first_name, last_name, email, phone, date, time, status, location, location_address, created_at, created_by_role, created_by_user_id",
         { count: "exact" },
       );
 

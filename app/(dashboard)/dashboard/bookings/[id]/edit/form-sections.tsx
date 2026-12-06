@@ -18,6 +18,8 @@ import {
 import { LocationSelect } from "../../_shared/location";
 import { StatusSelect } from "./status-select";
 import { CalendarView } from "./calendar-view";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { pickerServicesIn, shownServiceIn } from "../../_shared/service-names";
 import {
   toTierOption,
   type BookingStatus,
@@ -91,13 +93,13 @@ export function ServiceSection({
 }: ServiceSectionProps) {
   const t = useTranslations("dashboard.bookings.form");
   const servicePickerLabels = useServicePickerLabels();
-  // Manual therapies first — it is the one most bookings are for — and the
-  // rest by name, so the list does not reshuffle as services are added.
-  const sorted = services.toSorted((a, b) => {
-    if (a.id === "manual-therapies") return -1;
-    if (b.id === "manual-therapies") return 1;
-    return a.title.localeCompare(b.title);
-  });
+  const locale = useDashboardLocale();
+  // Named in the dashboard's language, for the eye only: the picker hands back
+  // the option and the edit page keeps nothing of it but the id.
+  const sorted = pickerServicesIn(locale, services);
+  const shownSelected = selectedService
+    ? shownServiceIn(locale, selectedService)
+    : null;
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
       <h2 className="text-petroleum-500 mb-4 text-sm font-semibold">
@@ -108,7 +110,7 @@ export function ServiceSection({
       ) : (
         <ServicePicker
           options={sorted}
-          selected={selectedService}
+          selected={shownSelected}
           onSelect={onSelect}
           labels={servicePickerLabels}
         />

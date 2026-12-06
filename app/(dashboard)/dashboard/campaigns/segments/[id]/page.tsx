@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { getAccessToken } from "@/lib/client-session";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { notifySuccess } from "@/lib/feedback";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ export default function SegmentDetailPage() {
   const tSeg = useTranslations("dashboard.campaigns.segment");
   const tReview = useTranslations("dashboard.campaigns.review");
   const tAudience = useTranslations("dashboard.campaigns.audience");
+  const locale = useDashboardLocale();
   const tCommon = useTranslations("dashboard.common");
   const tToasts = useTranslations("dashboard.toasts");
   const { id } = useParams<{ id: string }>();
@@ -186,6 +188,7 @@ export default function SegmentDetailPage() {
     { ...EMPTY_AUDIENCE, ...segment.conditions },
     tReview,
     tAudience,
+    { locale },
   );
   const isList = segmentKindOf(segment.conditions) === "list";
   // The people of the list that still exist, once the page has them.

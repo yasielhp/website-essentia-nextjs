@@ -17,6 +17,7 @@ import type { NotifyOutcome } from "./notify-outcome";
 import { renderMessageEmail } from "@/lib/messages/render";
 import { pendingConsentUrl } from "@/lib/consent/server";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
 import { notifyClientOnWhatsApp } from "@/lib/whatsapp/notify-client";
@@ -323,7 +324,6 @@ export async function notifyBookingCore(
     event,
     clientName,
     clientPhone,
-    service,
     sessionType,
     duration,
     locale = "en",
@@ -335,6 +335,16 @@ export async function notifyBookingCore(
 
   const clientEmail = recipient.email;
   const serviceId = recipient.serviceId ?? payload.serviceId;
+  // The dashboard sends the stored (English) title: the client reads the name
+  // in the email's language, the staff notice below is written in English.
+  const service = serviceNameIn(locale, {
+    id: serviceId,
+    title: payload.service,
+  });
+  const staffService = serviceNameIn("en", {
+    id: serviceId,
+    title: payload.service,
+  });
 
   const date = formatLongDate(payload.date, locale);
   const time = payload.time;
@@ -475,12 +485,12 @@ export async function notifyBookingCore(
         bookingId,
         event,
         to: staffEmail,
-        subject: `New booking — ${clientName} · ${service}`,
+        subject: `New booking — ${clientName} · ${staffService}`,
         html: staffNewBookingEmail({
           clientName,
           clientEmail,
           clientPhone,
-          service,
+          service: staffService,
           sessionType,
           date,
           time,

@@ -58,6 +58,25 @@ describe("the message", () => {
     expect(bodyPreview).not.toContain("{{");
   });
 
+  test("the service, stored in English, is named in the notice's language", () => {
+    const stored = {
+      ...INPUT,
+      service: "Manual Therapies",
+      serviceId: "manual-therapies",
+    };
+    expect(buildStaffMessage(stored, "es").params[3]).toBe(
+      "Terapias manuales — Espira",
+    );
+    expect(buildStaffMessage(stored, "en").params[3]).toBe(
+      "Manual Therapies — Espira",
+    );
+    // No id: the stored title is enough.
+    expect(
+      buildStaffMessage({ ...INPUT, service: "Therapeutic Facials" }, "es")
+        .params[3],
+    ).toBe("Faciales terapéuticos — Espira");
+  });
+
   test("every event has its sentence in both languages, a capital first", () => {
     for (const language of ["es", "en"] as const) {
       for (const event of [

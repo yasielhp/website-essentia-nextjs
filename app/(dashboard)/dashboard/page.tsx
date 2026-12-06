@@ -16,6 +16,7 @@ import { CalendarHeader } from "./calendar-header";
 import { DashboardActions } from "./dashboard-actions";
 import { calNavReducer } from "./cal-nav";
 import { useCalendarEvents, useFilterOptions } from "./use-calendar-data";
+import { serviceLocaleOf } from "@/lib/services/service-name";
 import {
   toYMD,
   groupByDate,
@@ -63,6 +64,7 @@ export default function DashboardPage() {
         status: tTooltip("status"),
         pending: tStatus("pending"),
       },
+      locale: serviceLocaleOf(locale),
     });
 
   const eventsByDay = groupByDate(calendarEvents);

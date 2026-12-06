@@ -267,6 +267,21 @@ describe("booking reminders", () => {
     expect(stamped).toEqual([["b-1"]]);
   });
 
+  test("the service, stored in English, is named in Spanish (the reminder's language)", async () => {
+    bookingsInRun = [
+      {
+        ...BOOKING,
+        service_id: "manual-therapies",
+        service_title: "Manual Therapies",
+      } as typeof BOOKING,
+    ];
+    await run();
+    const [mail] = batches[0]!;
+    expect(mail!.subject).toEndWith("— Terapias manuales");
+    expect(mail!.html).toContain("Terapias manuales");
+    expect(mail!.html).not.toContain("Manual Therapies");
+  });
+
   test("the database cannot be read: still the legacy email", async () => {
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     templates = () => {

@@ -10,6 +10,8 @@ import { canaryWallClockToUtc, visitEndsAtIso } from "./visit-time";
 export type VisitBooking = {
   /** Breaks a tie: with equal date and time the lowest id wins, every time. */
   id: string;
+  /** Read when the rows carry it: a message names the service by it. */
+  service_id?: string | null;
   service_title: string | null;
   tier_id: string | null;
   /** Nullable in the live table: a booking without a date is left out. */
@@ -61,6 +63,7 @@ export function foldVisits(
     const time = clockOf(booking.time);
     const visit: VisitInfo = {
       service: booking.service_title ?? "",
+      ...(booking.service_id ? { serviceId: booking.service_id } : {}),
       sessionType: booking.tier_id
         ? (tierLabels.get(booking.tier_id) ?? null)
         : null,
@@ -151,6 +154,7 @@ export function foldAppointments(
       endsAt: new Date(start.getTime() + minutes * 60_000).toISOString(),
       visit: {
         service: booking.service_title ?? "",
+        ...(booking.service_id ? { serviceId: booking.service_id } : {}),
         sessionType: booking.tier_id
           ? (tierLabels.get(booking.tier_id) ?? null)
           : null,

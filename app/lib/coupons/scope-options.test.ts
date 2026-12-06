@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildScopeOptions,
   listCentsOf,
+  serviceTitlesOf,
   tierLabelsOf,
   tiersById,
   unknownScope,
@@ -94,6 +95,49 @@ describe("the services and session types the form offers", () => {
       "bbbb",
       "dddd",
     ]);
+  });
+});
+
+describe("the services in the dashboard's language", () => {
+  // `service_settings.title` is stored in English for every service.
+  const services = [
+    service("manual-therapies", "Manual Therapies"),
+    service("facial-therapies", "Therapeutic Facials"),
+    service("intravenous-therapy", "Intravenous Therapy", false),
+    service("custom", "Masaje a medida"),
+  ];
+  const tiers = [
+    tier("AAAA", "manual-therapies"),
+    tier("BBBB", "facial-therapies"),
+    tier("CCCC", "custom"),
+  ];
+
+  test("in Spanish the offered services read in Spanish, sorted by that name", () => {
+    expect(
+      buildScopeOptions(services, tiers, "es").map((s) => [s.id, s.title]),
+    ).toEqual([
+      ["facial-therapies", "Faciales terapéuticos"],
+      ["custom", "Masaje a medida"],
+      ["manual-therapies", "Terapias manuales"],
+    ]);
+  });
+  test("in English they read as the dashboard names them", () => {
+    expect(
+      buildScopeOptions(services, tiers, "en").map((s) => s.title),
+    ).toEqual(["Manual Therapies", "Masaje a medida", "Therapeutic Facials"]);
+  });
+  test("every title read, offered or not, in that language too", () => {
+    expect(serviceTitlesOf(services, "es")).toEqual({
+      "manual-therapies": "Terapias manuales",
+      "facial-therapies": "Faciales terapéuticos",
+      "intravenous-therapy": "Terapia IV",
+      custom: "Masaje a medida",
+    });
+  });
+  test("without a locale, the stored title", () => {
+    expect(serviceTitlesOf(services)["manual-therapies"]).toBe(
+      "Manual Therapies",
+    );
   });
 });
 

@@ -195,6 +195,22 @@ describe("with nothing edited", () => {
     }
   });
 
+  test("the service, stored in English, is named in her language", async () => {
+    booking = {
+      ...booking,
+      service_id: "manual-therapies",
+      service_title: "Manual Therapies",
+    };
+    await notifyPaymentIncomplete(BOOKING, NOW);
+    expect(sent[0]!.html).toContain("Terapias manuales");
+    expect(sent[0]!.html).not.toContain("Manual Therapies");
+
+    sent = [];
+    contact = { preferred_language: "en" };
+    await notifyPaymentIncomplete(BOOKING, NOW);
+    expect(sent[0]!.html).toContain("Manual Therapies");
+  });
+
   test("the link expires 72 hours after the email is built", async () => {
     await notifyPaymentIncomplete(BOOKING, NOW);
     const token = new URL(linkOf(sent[0]!.html).url).searchParams.get("resume");

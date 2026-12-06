@@ -90,6 +90,7 @@ export default function SegmentsPage() {
                     { ...EMPTY_AUDIENCE, ...segment.conditions },
                     tReview,
                     tAudience,
+                    { locale },
                   );
                   return (
                     <tr

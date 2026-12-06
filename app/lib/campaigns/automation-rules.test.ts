@@ -459,6 +459,33 @@ describe("visit variables for the message", () => {
     expect(due.vars?.time).toBe("09:30");
   });
 
+  it("the service, stored in English, is named in the recipient's language", () => {
+    const stored = {
+      ...visit,
+      service: "Manual Therapies",
+      serviceId: "manual-therapies",
+    };
+    const es = afterBooking(
+      visitor({ language: "es", lastVisit: stored, firstVisit: stored }),
+    )[0];
+    const en = afterBooking(
+      visitor({ language: "en", lastVisit: stored, firstVisit: stored }),
+    )[0];
+    expect(es.vars?.service).toBe("Terapias manuales");
+    expect(en.vars?.service).toBe("Manual Therapies");
+    // Without the id, the stored title is enough.
+    const titleOnly = { ...visit, service: "Therapeutic Facials" };
+    expect(
+      afterBooking(
+        visitor({
+          language: "es",
+          lastVisit: titleOnly,
+          firstVisit: titleOnly,
+        }),
+      )[0].vars?.service,
+    ).toBe("Faciales terapéuticos");
+  });
+
   it("first_visit carries the first visit, in the recipient's language", () => {
     const es = firstVisit(visitor({ language: "es" }))[0];
     const en = firstVisit(visitor({ language: "en" }))[0];

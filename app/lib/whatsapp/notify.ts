@@ -123,7 +123,7 @@ export async function notifyStaffOnWhatsApp(
     const { data: bookingData } = await db
       .from("bookings")
       .select(
-        "first_name, last_name, service_title, date, time, service_tiers(label)",
+        "first_name, last_name, service_id, service_title, date, time, service_tiers(label)",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -131,6 +131,7 @@ export async function notifyStaffOnWhatsApp(
     const booking = bookingData as {
       first_name: string | null;
       last_name: string | null;
+      service_id: string | null;
       service_title: string | null;
       date: string | null;
       time: string | null;
@@ -152,7 +153,9 @@ export async function notifyStaffOnWhatsApp(
         .filter(Boolean)
         .join(" ")
         .trim(),
+      // Each recipient reads the name in her notice's language.
       service: booking.service_title ?? "",
+      serviceId: booking.service_id,
       sessionType: booking.service_tiers?.label ?? null,
       date: booking.date,
       time: booking.time,

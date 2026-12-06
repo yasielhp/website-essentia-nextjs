@@ -5,6 +5,7 @@ import { loadColorSettings, DEFAULT_COLORS } from "@/utils/color-settings";
 import { toYMD, getWeekDays } from "@/utils/dashboard-calendar";
 import type { CalendarView, CalendarEvent } from "@/types/calendar";
 import type { CalendarFilters } from "@/utils/calendar-filters";
+import { serviceNameIn, type ServiceLocale } from "@/lib/services/service-name";
 import {
   HIDDEN_BOOKING_STATUSES,
   isCalendarBooking,
@@ -117,6 +118,7 @@ export async function loadCalendarEvents({
   userId,
   filters,
   labels,
+  locale,
 }: {
   view: CalendarView;
   anchor: Date;
@@ -124,6 +126,8 @@ export async function loadCalendarEvents({
   userId: string | undefined;
   filters: CalendarFilters;
   labels: EventLabels;
+  /** The dashboard's language: the service is named in it (stored in English). */
+  locale: ServiceLocale;
 }): Promise<CalendarEvent[]> {
   const settings = loadColorSettings();
   const [fromDate, toDate] = rangeFor(view, anchor);
@@ -210,9 +214,13 @@ export async function loadCalendarEvents({
       (serviceId && settings.services[serviceId]) ||
       (serviceId && DEFAULT_COLORS.services[serviceId]) ||
       "#64748b";
+    const serviceName = serviceNameIn(locale, {
+      id: serviceId,
+      title: b.service_title as string | null,
+    });
     const name =
       [b.first_name, b.last_name].filter(Boolean).join(" ") ||
-      (b.service_title as string) ||
+      serviceName ||
       labels.bookingFallback;
     const staffId = b.staff_id as string | null;
     // A pill only has room for a name; the rest goes in the hover card.
@@ -221,7 +229,7 @@ export async function loadCalendarEvents({
         .filter(Boolean)
         .join(" · "),
       name,
-      [b.service_title as string | null, tierId ? tierLabels.get(tierId) : null]
+      [serviceName, tierId ? tierLabels.get(tierId) : null]
         .filter(Boolean)
         .join(" · "),
       staffId
@@ -241,8 +249,7 @@ export async function loadCalendarEvents({
       // The treatment is what tells one booking from another; the service is
       // the same for a dozen of them.
       subtitle:
-        (tierId ? tierLabels.get(tierId) : null) ??
-        (b.service_title as string | undefined),
+        (tierId ? tierLabels.get(tierId) : null) ?? (serviceName || undefined),
       tooltip,
       status: (b.status as string | null) ?? undefined,
       color,

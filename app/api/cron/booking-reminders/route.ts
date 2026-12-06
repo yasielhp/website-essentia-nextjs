@@ -6,6 +6,7 @@ import { bookingReminderEmail } from "@/emails/templates/booking-reminder";
 import { fixedBlocksByKind } from "@/lib/messages/fixed-blocks";
 import { loadMessageRow, renderMessageEmail } from "@/lib/messages/render";
 import { pruneAuthEvents } from "@/lib/auth-security";
+import { serviceNameIn } from "@/lib/services/service-name";
 
 /**
  * POST/GET /api/cron/booking-reminders
@@ -49,6 +50,7 @@ type Row = {
   id: string;
   email: string | null;
   first_name: string | null;
+  service_id: string | null;
   service_title: string | null;
   date: string | null;
   time: string | null;
@@ -100,7 +102,7 @@ async function handle(request: NextRequest) {
   const { data, error } = await db
     .from("bookings")
     .select(
-      "id, email, first_name, service_title, date, time, duration, cancel_token, service_tiers(label)",
+      "id, email, first_name, service_id, service_title, date, time, duration, cancel_token, service_tiers(label)",
     )
     .in("status", ["confirmed", "paid"])
     .gte("date", dayOf(WINDOW_START_HOURS))
@@ -153,7 +155,12 @@ async function handle(request: NextRequest) {
     // client used, so Spanish is the house default here.
     const locale: "en" | "es" = "es";
     const dateIso = booking.date.slice(0, 10);
-    const service = booking.service_title ?? "Essentia";
+    // Stored in English: in the reminder's own language.
+    const service =
+      serviceNameIn(locale, {
+        id: booking.service_id,
+        title: booking.service_title,
+      }) || "Essentia";
 
     const date = formatDate(dateIso, locale);
     const time = booking.time.slice(0, 5);

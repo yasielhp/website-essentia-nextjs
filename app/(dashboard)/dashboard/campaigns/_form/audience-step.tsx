@@ -17,7 +17,8 @@ import {
   type SegmentList,
 } from "@/types/campaign";
 import { AppointmentAudience } from "./appointment-audience";
-import { SERVICE_OPTIONS } from "./service-options";
+import { serviceOptionsIn } from "./service-options";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { FormAction, FormState } from "./form-state";
 import { ReachFailed } from "./reach-failed";
 import { useAudienceReach } from "./use-audience-reach";
@@ -62,6 +63,7 @@ export function AudienceConditions({
   subscriptionAnyLabel?: string;
 }) {
   const t = useTranslations("dashboard.campaigns.audience");
+  const serviceOptions = serviceOptionsIn(useDashboardLocale());
   const lastBooking = audience.lastBooking;
 
   const languageOptions: SelectOption<CampaignLanguage>[] = LANGUAGES.map(
@@ -157,7 +159,7 @@ export function AudienceConditions({
             <MultiOptionSelect
               id="campaign-services"
               value={audience.services}
-              options={SERVICE_OPTIONS}
+              options={serviceOptions}
               placeholder={t("servicesPlaceholder")}
               disabled={disabled}
               onChange={(services) =>

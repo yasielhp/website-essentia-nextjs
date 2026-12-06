@@ -15,11 +15,13 @@ import { fetchBonusSales } from "@/actions/bonuses";
 import { getAccessToken } from "@/lib/client-session";
 import { bookingMoney, ledgerTotals } from "@/lib/payments/ledger";
 import { applyOnEnter } from "@/utils/filter-modal-keys";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 // ─── Source row types ─────────────────────────────────────────
 
 type BookingRow = {
   id: string;
+  service_id: string | null;
   service_title: string | null;
   duration: string | null;
   first_name: string | null;
@@ -433,6 +435,7 @@ export default function TransactionsPage() {
   // Resolved outside the effect so the dependency is a plain string rather
   // than the translator, which is not guaranteed to be referentially stable.
   const membershipLabel = t("transactions.types.membership");
+  const serviceLocale = serviceLocaleOf(locale);
   const [rows, setRows] = useState<UnifiedRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -470,7 +473,7 @@ export default function TransactionsPage() {
           insforge.database
             .from("bookings")
             .select(
-              "id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at",
+              "id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at",
             )
             .order("created_at", { ascending: false })
             .limit(100),
@@ -507,7 +510,12 @@ export default function TransactionsPage() {
         unified.push({
           id: r.id,
           type: "booking",
-          title: r.service_title ?? "—",
+          // Stored in English: in the dashboard's language.
+          title:
+            serviceNameIn(serviceLocale, {
+              id: r.service_id,
+              title: r.service_title,
+            }) || "—",
           subtitle: r.duration ?? null,
           client: [r.first_name, r.last_name].filter(Boolean).join(" ") || "—",
           clientEmail: r.email ?? null,
@@ -605,7 +613,7 @@ export default function TransactionsPage() {
     return () => {
       cancelled = true;
     };
-  }, [membershipLabel]);
+  }, [membershipLabel, serviceLocale]);
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {

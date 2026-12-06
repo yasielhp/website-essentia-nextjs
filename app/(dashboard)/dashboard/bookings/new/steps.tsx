@@ -8,6 +8,8 @@ import { StaffSelect } from "@/components/ui/staff-select";
 import type { TierStaff } from "@/actions/tier-staff";
 import type { DashboardLocation } from "../_shared/location-options";
 import { CompletedRow } from "./completed-row";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { pickerServicesIn, shownServiceIn } from "../_shared/service-names";
 import {
   toTierOption,
   type FormAction,
@@ -65,24 +67,23 @@ export function ServiceStep({
 }) {
   const t = useTranslations("dashboard.bookings.form");
   const labels = useServicePickerLabels();
+  const locale = useDashboardLocale();
+  // Named in the dashboard's language, for the eye only (see `pickerServicesIn`).
+  const shownSelected = selectedService
+    ? shownServiceIn(locale, selectedService)
+    : null;
 
-  if (selectedService && !editing) {
+  if (shownSelected && !editing) {
     return (
       <CompletedRow
         label={t("steps.service")}
-        value={selectedService.title}
+        value={shownSelected.title}
         onEdit={onEdit}
       />
     );
   }
 
-  // Manual therapies first — it is the one most bookings are for — and the rest
-  // by name, so the list does not reshuffle as services are added.
-  const sorted = services.toSorted((a, b) => {
-    if (a.id === "manual-therapies") return -1;
-    if (b.id === "manual-therapies") return 1;
-    return a.title.localeCompare(b.title);
-  });
+  const sorted = pickerServicesIn(locale, services);
 
   return (
     <div className="border-sand-200 animate-fade-in-up rounded-2xl border bg-white p-6">
@@ -94,7 +95,7 @@ export function ServiceStep({
       ) : (
         <ServicePicker
           options={sorted}
-          selected={selectedService}
+          selected={shownSelected}
           onSelect={(s) => {
             dispatchForm({ type: "SET_SERVICE", id: s.id });
             onDone();

@@ -16,6 +16,7 @@ import {
   cancelBookingByToken,
 } from "@/actions/booking-cancellation";
 import type { CancellableBooking } from "@/types/booking";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 type Screen = "loading" | "confirm" | "done" | "late" | "already" | "missing";
 
@@ -147,7 +148,12 @@ export function CancelContent() {
                 {[
                   [
                     t("detail.service"),
-                    booking.sessionType ?? booking.serviceTitle,
+                    booking.sessionType ??
+                      (serviceNameIn(serviceLocaleOf(locale), {
+                        id: booking.serviceId,
+                        title: booking.serviceTitle,
+                      }) ||
+                        null),
                   ],
                   [t("detail.date"), formattedDate],
                   [t("detail.time"), booking.time?.slice(0, 5) ?? null],

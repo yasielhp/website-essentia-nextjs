@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 import { formatMediumDate, formatPrice } from "@/utils/format";
 import { heldEur } from "@/lib/payments/ledger";
 import {
@@ -144,7 +145,9 @@ export function TransactionsSection({
     ...bookings.map((b) => ({
       id: b.id,
       kind: "Booking",
-      title: b.service_title ?? "—",
+      title:
+        serviceNameIn(locale, { id: b.service_id, title: b.service_title }) ||
+        "—",
       date: b.date,
       amount: b.price_eur,
       status: bookingStatus(b),
@@ -366,7 +369,10 @@ function BookingsSection({
                       </td>
                       <td className="py-3 pr-4">
                         <p className="text-petroleum-700 font-medium">
-                          {b.service_title ?? "—"}
+                          {serviceNameIn(serviceLocaleOf(locale), {
+                            id: b.service_id,
+                            title: b.service_title,
+                          }) || "—"}
                         </p>
                         {b.duration && (
                           <p className="text-petroleum-400 text-xs">

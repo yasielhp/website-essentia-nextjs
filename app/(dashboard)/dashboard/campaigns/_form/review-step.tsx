@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/constants/form-styles";
-import { bookableServices } from "@/data/services-data";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import type { ServiceLocale } from "@/lib/services/service-name";
+import { serviceLabelIn } from "./service-options";
 import { LocaleTabs } from "@/components/dashboard/locale-tabs";
 import { requiredLocales } from "@/lib/schemas";
 import { whatsappBlocks } from "@/lib/campaigns/whatsapp-content";
@@ -35,8 +37,9 @@ export function describeAudience(
    * An email campaign: it reaches newsletter subscribers only, whatever its
    * conditions (the resolver's rule), so that is said first, always. A
    * segment on its own belongs to no channel and says it only as a filter.
+   * `locale` is the dashboard's: the services are named in it.
    */
-  options: { subscribersOnly?: boolean } = {},
+  options: { subscribersOnly?: boolean; locale: ServiceLocale },
 ): string[] {
   const subscribers = options.subscribersOnly === true;
   const lines: string[] = subscribers ? [t("condNewsletter")] : [];
@@ -63,8 +66,8 @@ export function describeAudience(
   if (audience.neverBooked) lines.push(t("condNeverBooked"));
   if (audience.hasBooked) lines.push(t("condHasBooked"));
   if (audience.services.length > 0) {
-    const titles = audience.services.map(
-      (id) => bookableServices.find((s) => s.id === id)?.title ?? id,
+    const titles = audience.services.map((id) =>
+      serviceLabelIn(options.locale, id),
     );
     lines.push(t("condServices", { value: titles.join(", ") }));
   }
@@ -123,6 +126,7 @@ export function ReviewStep({
   const tContent = useTranslations("dashboard.campaigns.content");
   const tTrigger = useTranslations("dashboard.campaigns.trigger");
   const tType = useTranslations("dashboard.campaigns.type");
+  const dashboardLocale = useDashboardLocale();
   const appointmentTrigger = useAppointmentTrigger();
   const { audience, content, reach, submitting, error, kind, trigger } = state;
   const whatsapp = state.channel === "whatsapp";
@@ -166,6 +170,7 @@ export function ReviewStep({
 
   const conditions = describeAudience(audience, t, tAudience, {
     subscribersOnly: !whatsapp,
+    locale: dashboardLocale,
   });
   const count = reach?.count ?? 0;
   const disabled = submitting || busy !== null;

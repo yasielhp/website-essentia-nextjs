@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { listSegments } from "@/actions/campaigns";
 import { fetchCouponScope } from "@/services/coupon-scope.client";
 import { getAccessToken } from "@/lib/client-session";
@@ -34,10 +35,13 @@ export type SegmentsLoad =
 export function useScopeLoad(): { load: ScopeLoad; retry: () => void } {
   const [load, setLoad] = useState<ScopeLoad>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // The services are named in the dashboard's language: their stored titles
+  // are English.
+  const locale = useDashboardLocale();
 
   useEffect(() => {
     let cancelled = false;
-    void fetchCouponScope().then((result) => {
+    void fetchCouponScope(locale).then((result) => {
       if (cancelled) return;
       setLoad(
         result.ok
@@ -53,7 +57,7 @@ export function useScopeLoad(): { load: ScopeLoad; retry: () => void } {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, locale]);
 
   const retry = useCallback(() => {
     setLoad({ status: "loading" });

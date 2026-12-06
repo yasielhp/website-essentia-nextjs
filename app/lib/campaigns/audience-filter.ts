@@ -23,8 +23,14 @@ import type {
  * are shown as they are and never turned into an instant here.
  */
 export type VisitInfo = {
-  /** The booked service's title; empty when the booking carries none. */
+  /**
+   * The booked service's title as stored (in English); empty when the booking
+   * carries none. A message names it in the recipient's language
+   * (`serviceNameIn`, by `serviceId` when there is one).
+   */
   service: string;
+  /** The booked service's id, when the booking has one. */
+  serviceId?: string;
   /** The session type's label (`service_tiers.label`), when it has one. */
   sessionType: string | null;
   date: string;

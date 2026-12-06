@@ -217,6 +217,33 @@ describe("money for an hour another booking holds", () => {
     expect(mails[1]!.html).toContain("that hour was just taken");
   });
 
+  test("the service, stored in English, is named in Spanish to the office and to a Spanish client", async () => {
+    tables.bookings.push(
+      { ...paidFor("draft"), service_id: "manual-therapies" },
+      { ...holder },
+    );
+    await handleBookingPaid(BOOKING, 8100, "o-1");
+    expect(mails[0]!.html).toContain("Terapias manuales");
+    expect(mails[0]!.html).not.toContain("Manual Therapies");
+    expect(mails[1]!.html).toContain("Terapias manuales");
+    expect(mails[1]!.html).not.toContain("Manual Therapies");
+  });
+
+  test("an English client reads it in English; the office still in Spanish", async () => {
+    tables.bookings.push(
+      {
+        ...paidFor("draft"),
+        service_id: "manual-therapies",
+        contact_id: "c-1",
+      },
+      { ...holder },
+    );
+    tables.contacts.push({ id: "c-1", preferred_language: "en" });
+    await handleBookingPaid(BOOKING, 8100, "o-1");
+    expect(mails[0]!.html).toContain("Terapias manuales");
+    expect(mails[1]!.html).toContain("Manual Therapies");
+  });
+
   test("Redsys repeating the notification records nothing more", async () => {
     tables.bookings.push(paidFor("draft"), { ...holder });
     await handleBookingPaid(BOOKING, 8100, "o-1");

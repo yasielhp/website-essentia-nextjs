@@ -10,6 +10,7 @@ import { renderMessageEmail } from "@/lib/messages/render";
 import { emailOffSummary, OFF_REASON } from "@/lib/messages/off-note";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { formatLongDate } from "@/lib/format-date";
+import { serviceNameIn } from "@/lib/services/service-name";
 import { contactLocale } from "@/lib/contacts/contact-locale";
 import { resumeTokenFor, resumeUrl } from "./resume-token";
 
@@ -53,6 +54,7 @@ type BookingRow = {
   status: string | null;
   email: string | null;
   first_name: string | null;
+  service_id: string | null;
   service_title: string | null;
   tier_id: string | null;
   date: string | null;
@@ -92,7 +94,7 @@ export async function notifyPaymentIncomplete(
     const { data, error } = await db
       .from("bookings")
       .select(
-        "status, email, first_name, service_title, tier_id, date, time, contact_id",
+        "status, email, first_name, service_id, service_title, tier_id, date, time, contact_id",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -127,7 +129,11 @@ export async function notifyPaymentIncomplete(
       () => "es" as const,
     );
     const link = resumeUrl(getAppUrl(), locale, resumeTokenFor(bookingId, now));
-    const service = row.service_title ?? "";
+    // Stored in English: the client reads it in her own language.
+    const service = serviceNameIn(locale, {
+      id: row.service_id,
+      title: row.service_title,
+    });
     const sessionType = await tierLabel(db, row.tier_id);
     const date = formatLongDate(row.date, locale);
     const time = hourMinute(row.time);

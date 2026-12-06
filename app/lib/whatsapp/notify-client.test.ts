@@ -376,6 +376,34 @@ describe("decideClientWhatsApp — what is sent", () => {
     expect(out.params[2]).toBe("Thursday, 10 December 2026");
   });
 
+  it("names the service, stored in English, in the template's language", () => {
+    const stored = {
+      ...BOOKING,
+      service_id: "manual-therapies",
+      service_title: "Manual Therapies",
+    };
+    const es = decide({ booking: stored });
+    if (es.kind !== "send") throw new Error(es.kind);
+    expect(es.params[1]).toBe("Terapias manuales");
+    expect(es.preview).toContain("tu sesión de Terapias manuales");
+
+    const en = decide({
+      booking: stored,
+      locale: "en",
+      template: { ...TEMPLATE, language: "en" },
+      row: { ...ROW, locale: "en" },
+    });
+    if (en.kind !== "send") throw new Error(en.kind);
+    expect(en.params[1]).toBe("Manual Therapies");
+
+    // No id: the stored title is enough.
+    const titleOnly = decide({
+      booking: { ...BOOKING, service_title: "Therapeutic Facials" },
+    });
+    if (titleOnly.kind !== "send") throw new Error(titleOnly.kind);
+    expect(titleOnly.params[1]).toBe("Faciales terapéuticos");
+  });
+
   it("session type, last name and static text come out as written; an empty one is a dash", () => {
     const out = decide({
       template: { ...TEMPLATE, param_count: 3 },

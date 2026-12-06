@@ -299,6 +299,42 @@ describe("the client email with nothing edited is the legacy email, byte for byt
   }
 });
 
+describe("the service, stored in English, is named in the client's language", () => {
+  const stored = (event: BookingNotificationEvent, locale: "en" | "es") => ({
+    ...payload(event, locale),
+    // What the dashboard sends: the booking's stored title.
+    service: "Manual Therapies",
+  });
+
+  for (const event of EVENTS) {
+    test(`${event}: a Spanish email says "Terapias manuales"`, async () => {
+      bookingRow = { ...bookingRow, service_id: "manual-therapies" };
+      await notifyBookingCore(stored(event, "es"), actor);
+      expect(clientEmail().subject).toContain("Terapias manuales");
+      expect(clientEmail().html).toContain("Terapias manuales");
+      expect(clientEmail().subject).not.toContain("Manual Therapies");
+      expect(clientEmail().html).not.toContain("Manual Therapies");
+    });
+  }
+
+  test("an English email keeps the English name", async () => {
+    bookingRow = { ...bookingRow, service_id: "manual-therapies" };
+    await notifyBookingCore(stored("confirmed", "en"), actor);
+    expect(clientEmail().subject).toBe("Booking confirmed — Manual Therapies");
+  });
+
+  test("with no id on the row, the stored title is enough", async () => {
+    bookingRow = { ...bookingRow, service_id: null };
+    await notifyBookingCore(
+      { ...stored("cancelled", "es"), service: "Therapeutic Facials" },
+      actor,
+    );
+    expect(clientEmail().subject).toBe(
+      "Reserva cancelada — Faciales terapéuticos",
+    );
+  });
+});
+
 describe("an edited message is what the client receives", () => {
   const edited = {
     subject: "Asunto del centro para {{first_name}}",

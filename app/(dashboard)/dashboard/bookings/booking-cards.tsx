@@ -11,6 +11,7 @@ import {
   locationDetail,
 } from "@/utils/booking-display";
 import type { Booking } from "./types";
+import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 /**
  * A page of bookings on a phone.
@@ -86,7 +87,12 @@ function BookingCard({
       )}
 
       <p className="text-petroleum-500 mt-2 text-sm">
-        {booking.service_tiers?.label ?? booking.service_title ?? "—"}
+        {booking.service_tiers?.label ??
+          (serviceNameIn(serviceLocaleOf(locale), {
+            id: booking.service_id,
+            title: booking.service_title,
+          }) ||
+            "—")}
         {booking.duration && (
           <span className="text-petroleum-400 text-xs">
             {" · "}

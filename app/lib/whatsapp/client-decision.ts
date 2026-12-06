@@ -3,6 +3,7 @@ import type { TemplateIssue } from "@/lib/campaigns/whatsapp-eligibility";
 import { resolveParams } from "@/lib/campaigns/whatsapp-params";
 import { formatLongDate } from "@/lib/format-date";
 import { MESSAGE_CATALOG, type MessageKey } from "@/lib/messages/catalog";
+import { serviceNameIn } from "@/lib/services/service-name";
 import type { CampaignLocale } from "@/types/campaign";
 import type { TemplateSend } from "./client";
 import { toCampaignPhone } from "./phone";
@@ -47,6 +48,9 @@ export type ClientBooking = {
   first_name: string | null;
   last_name: string | null;
   phone: string | null;
+  /** The service's id: its name is sent in the template's language (`serviceNameIn`). */
+  service_id?: string | null;
+  /** Stored in English; read only when the id is not a known one. */
   service_title: string | null;
   /** The session type's label, when the booking has one. */
   tier_label: string | null;
@@ -210,7 +214,13 @@ export function decideClientWhatsApp(input: {
 
   const clean = (value: string | null | undefined) => (value ?? "").trim();
   const vars: Record<string, string> = {
-    service: clean(booking.service_title),
+    // In the language the template is chosen for, not the stored English.
+    service: clean(
+      serviceNameIn(locale, {
+        id: booking.service_id,
+        title: booking.service_title,
+      }),
+    ),
     session_type: clean(booking.tier_label),
     // The same long date, with the weekday, the staff notice uses.
     date: formatLongDate(booking.date, locale),
