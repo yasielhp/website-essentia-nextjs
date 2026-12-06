@@ -102,6 +102,18 @@ type ContactName = {
 const rowsOf = <T>(data: unknown): T[] =>
   Array.isArray(data) ? (data as T[]) : [];
 
+/**
+ * The reads are the routes' (`app/api/dashboard/whatsapp/`): a route has the
+ * bearer token of its request or nothing, and nothing is `forbidden` here,
+ * BEFORE the door. Left to the door, a missing token would go on to
+ * `authenticate`, which then falls back to the request's own access COOKIE: a
+ * fallback made for Server Actions (a page left open past its token's expiry)
+ * that must never authenticate a plain GET a page of another site can cause.
+ * The answer is the one every other way of not being an administrator gets.
+ */
+const noToken = (accessToken: string | null): boolean =>
+  typeof accessToken !== "string" || accessToken.trim() === "";
+
 /** The contact's own name, one line; null when she has none on record. */
 function contactName(contact: ContactName | undefined): string | null {
   if (!contact) return null;
@@ -314,6 +326,7 @@ export async function listConversations(
   input: unknown,
   options: ReadOptions = {},
 ): Promise<ConversationListReply> {
+  if (noToken(accessToken)) return { ok: false, error: "forbidden" };
   const run = await asInboxAdmin(
     accessToken,
     INBOX_CALL_DEADLINE_MS,
@@ -404,6 +417,7 @@ export async function readThread(
   input: unknown,
   options: ReadOptions = {},
 ): Promise<ThreadReply> {
+  if (noToken(accessToken)) return { ok: false, error: "forbidden" };
   const run = await asInboxAdmin(
     accessToken,
     INBOX_CALL_DEADLINE_MS,
@@ -504,6 +518,7 @@ export async function readInboxCounts(
   accessToken: string | null,
   options: ReadOptions = {},
 ): Promise<CountsReply> {
+  if (noToken(accessToken)) return { ok: false, error: "forbidden" };
   const run = await asInboxAdmin(
     accessToken,
     INBOX_CALL_DEADLINE_MS,
@@ -571,6 +586,7 @@ export async function signMediaUrl(
   messageId: unknown,
   options: ReadOptions = {},
 ): Promise<MediaUrlReply> {
+  if (noToken(accessToken)) return { ok: false, error: "forbidden" };
   const run = await asInboxAdmin(
     accessToken,
     INBOX_CALL_DEADLINE_MS,

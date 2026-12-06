@@ -138,6 +138,26 @@ describe("who may read", () => {
     expect(state.clientMade).toBe(false);
   });
 
+  test("no token, or an empty one, is the same answer and never reaches the door: the cookie fallback of Server Actions cannot authenticate a read", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    for (const token of [null, "", "   "]) {
+      const calls = [
+        await read.listConversations(token, {}, { clock }),
+        await read.readThread(token, { conversationId: uuid(101) }, { clock }),
+        await read.readInboxCounts(token, { clock }),
+        await read.signMediaUrl(token, uuid(500), { clock }),
+      ];
+      for (const reply of calls) {
+        expect(reply).toEqual({ ok: false, error: "forbidden" });
+      }
+    }
+    // The session check was never asked (it would have read the cookie) and
+    // the database client was never made.
+    expect(state.asked).toHaveLength(0);
+    expect(state.clientMade).toBe(false);
+    expect(log).toHaveLength(0);
+  });
+
   test("the role is asked before a bad input is even looked at", async () => {
     state.role = "staff";
     expect(await read.listConversations("t", { filter: "nope" })).toEqual({
