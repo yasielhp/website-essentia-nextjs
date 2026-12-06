@@ -16,6 +16,7 @@ import {
   FALLBACK_BETA,
   isAgentConfigured,
   MAX_OUTPUT_TOKENS,
+  MAX_REQUEST_TOKENS,
 } from "./model";
 import { assemblePrompt, systemBlocks } from "./prompt";
 import { createAgentTools } from "./tools";
@@ -211,6 +212,24 @@ describe("the request that goes out", () => {
     expect(body.max_tokens).toBe(MAX_OUTPUT_TOKENS);
     expect(MAX_OUTPUT_TOKENS).toBeGreaterThanOrEqual(2048);
     expect(body.stream).toBeUndefined();
+  });
+
+  test("a request that has to write a whole prompt may ask for more room, inside a fixed top", async () => {
+    // Absent, or nonsense: the default.
+    for (const maxTokens of [undefined, 0, -5, Number.NaN]) {
+      const { body } = await sent({ maxTokens });
+      expect(body.max_tokens).toBe(MAX_OUTPUT_TOKENS);
+    }
+    // Its own ceiling, never under the default and never over the top.
+    expect((await sent({ maxTokens: 12_000 })).body.max_tokens).toBe(12_000);
+    expect((await sent({ maxTokens: 100 })).body.max_tokens).toBe(
+      MAX_OUTPUT_TOKENS,
+    );
+    expect((await sent({ maxTokens: 10_000_000 })).body.max_tokens).toBe(
+      MAX_REQUEST_TOKENS,
+    );
+    // The top is under what a non-streaming request can run in ten minutes.
+    expect(MAX_REQUEST_TOKENS).toBeLessThan(21_000);
   });
 
   test("thinking is left out and no tool choice is forced: both are a 400 on this model", async () => {

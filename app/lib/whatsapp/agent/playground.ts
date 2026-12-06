@@ -544,7 +544,10 @@ async function personaView(
 }
 
 /** Cents spent today in the Canaries by every conversation touched today. */
-async function readDailySpend(call: AdminCall, now: Date): Promise<number> {
+export async function readDailySpend(
+  call: AdminCall,
+  now: Date,
+): Promise<number> {
   const rows = await call.paged<{ cost_cents: unknown }>(
     "read today's spending",
     "the playground's spending",
@@ -566,6 +569,61 @@ async function readDailySpend(call: AdminCall, now: Date): Promise<number> {
     total += cost;
   }
   return total;
+}
+
+// ---------------------------------------------------------------------------
+// Spending that is not a conversation
+// ---------------------------------------------------------------------------
+
+/**
+ * What a model call that is NOT a turn of a conversation (the suggestion of a
+ * change to the prompt) is written down as, so the daily cap sees it: the cap
+ * is the sum of `cost_cents` of the sessions touched today, and a call that
+ * added its cost nowhere would be invisible to it. It is an EMPTY session (no
+ * turns, no transcript) whose `prompt_hash` is this marker instead of a hash of
+ * a prompt: no turn can run on it (the gate reads the hash and answers
+ * `prompt_changed`) and the administrator's list of conversations leaves it
+ * out. One entry per call, never updated.
+ */
+export const SPEND_ENTRY_HASH = "spend:suggestion";
+
+/**
+ * Writes the cost of a model call that had no conversation of its own. Inside
+ * an `asAdmin` callback (it takes the `call`), so it is the signed-in
+ * administrator's, within the deadline. A cost of nothing writes nothing.
+ * Returns false when the database refused (the caller logs what it cost: the
+ * work it paid for must not be lost with it).
+ */
+export async function recordSpend(
+  call: AdminCall,
+  entry: { costCents: number; promptVersion: number; at: string },
+): Promise<boolean> {
+  if (!(entry.costCents > 0)) return true;
+  call.wrote = true;
+  const { error } = (await call.run(
+    "record the spending of a suggestion",
+    call.db.from("whatsapp_agent_playground_sessions").insert({
+      created_by: call.admin.userId,
+      prompt_version: Math.max(1, Math.floor(entry.promptVersion)),
+      prompt_source: "draft",
+      prompt_hash: SPEND_ENTRY_HASH,
+      persona: { kind: "fictional" },
+      transcript: [],
+      turns: 0,
+      cost_cents: entry.costCents,
+      created_at: entry.at,
+      updated_at: entry.at,
+    }),
+  )) as { error: unknown };
+  if (error) {
+    if (databaseAnswered(error)) call.wrote = false;
+    console.error(
+      `[whatsapp-agent] a suggestion cost ${entry.costCents} cents and its spending could not be recorded`,
+      error,
+    );
+    return false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -732,6 +790,8 @@ export async function listSessionsCore(
             .from("whatsapp_agent_playground_sessions")
             .select(SUMMARY_COLUMNS)
             .eq("created_by", call.admin.userId)
+            // The spending of a suggestion is not a conversation to open.
+            .neq("prompt_hash", SPEND_ENTRY_HASH)
             .order("updated_at", { ascending: false })
             .limit(SESSION_LIST_LIMIT),
         ),

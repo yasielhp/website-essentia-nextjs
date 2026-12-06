@@ -80,8 +80,23 @@ const FEEDBACK = `${DIR}feedback.ts`;
 const CALL = `${DIR}admin-call.ts`;
 const MODEL = `${DIR}model.ts`;
 const TOOLS = `${DIR}tools.ts`;
+const SUGGEST = `${DIR}suggest.ts`;
+const SUGGEST_PROMPT = `${DIR}suggest-prompt.ts`;
 const DOOR = "app/actions/whatsapp-agent.ts";
 const ROUTE = "app/api/dashboard/whatsapp-agent/turn/route.ts";
+const SUGGEST_ROUTE = "app/api/dashboard/whatsapp-agent/suggest/route.ts";
+
+/**
+ * The pure modules the SCREENS import (the editor, the playground, the
+ * ratings, the corrections): they run in the browser, so none of them may
+ * reach a server-only module, the database or the model. Each is listed by
+ * name on purpose: a new one is added here in the same change.
+ */
+const SCREEN_PURE = [
+  `${DIR}prompt-diff.ts`,
+  `${DIR}plain-text.ts`,
+  `${DIR}limits.ts`,
+];
 
 /** Test support: it replaces the database and the session check, and is never imported by the app. */
 const SUPPORT = [`${DIR}agent-harness.ts`, `${DIR}fake-agent-db.ts`];
@@ -227,8 +242,12 @@ describe("what this test reads", () => {
       CALL,
       MODEL,
       TOOLS,
+      SUGGEST,
+      SUGGEST_PROMPT,
       DOOR,
       ROUTE,
+      SUGGEST_ROUTE,
+      ...SCREEN_PURE,
       ...SUPPORT,
     ]) {
       expect(all).toContain(path);
@@ -368,16 +387,20 @@ describe("the door to the database", () => {
       prompts: makesClient(read(PROMPTS)),
       playground: makesClient(read(PLAYGROUND)),
       feedback: makesClient(read(FEEDBACK)),
+      suggest: makesClient(read(SUGGEST)),
       door: makesClient(read(CALL)),
       actions: makesClient(read(DOOR)),
       route: makesClient(read(ROUTE)),
+      suggestRoute: makesClient(read(SUGGEST_ROUTE)),
     }).toEqual({
       prompts: false,
       playground: false,
       feedback: false,
+      suggest: false,
       door: true,
       actions: false,
       route: false,
+      suggestRoute: false,
     });
     // Of everything else in the folder, only the tools' own reads (behind their
     // injected dependencies) reach for it.
@@ -406,7 +429,11 @@ describe("the door to the database", () => {
     expect(calls(PLAYGROUND)).toBe(6);
     // feedback: rate, list, one rating, the status.
     expect(calls(FEEDBACK)).toBe(4);
-    for (const path of [PROMPTS, PLAYGROUND, FEEDBACK]) {
+    // suggest: the gate before the model, the save after it. It names no table
+    // itself: the corrections, the prompt and the spending are read and written
+    // by the modules that own them, through the `call` it is handed.
+    expect(calls(SUGGEST)).toBe(2);
+    for (const path of [PROMPTS, PLAYGROUND, FEEDBACK, SUGGEST]) {
       expect(/\basAdmin\(\s*accessToken\b/.test(read(path))).toBe(true);
     }
   });
@@ -425,12 +452,40 @@ describe("the door to the database", () => {
     expect(between).toContain("if (!gated.done)");
   });
 
+  test("the suggestion's model runs OUTSIDE the door too, between its gate and its save", () => {
+    const source = read(SUGGEST);
+    const gate = source.indexOf('"begin a prompt suggestion"');
+    const model = source.indexOf("model.complete({");
+    const save = source.indexOf('"save the suggested draft"');
+    expect(gate).toBeGreaterThan(-1);
+    expect(model).toBeGreaterThan(gate);
+    expect(save).toBeGreaterThan(model);
+    expect(source.slice(gate, model)).toContain("if (!gated.done)");
+    // And what it writes is a DRAFT, through the prompt module: it does not
+    // publish, restore or save in place.
+    expect(source).toContain("proposeDraft(");
+    expect(
+      /publishPromptCore|restorePromptCore|savePromptDraftCore|status:\s*["']published["']/.test(
+        source,
+      ),
+    ).toBe(false);
+    // Nor does it change what a correction says.
+    expect(/setFeedbackStatusCore|rateAgentMessageCore/.test(source)).toBe(
+      false,
+    );
+  });
+
+  test("the spending of a call that is not a turn is written by ONE function, and only the suggestion calls it", () => {
+    expect(all.filter((path) => /\brecordSpend\(/.test(read(path)))).toEqual(
+      [PLAYGROUND, SUGGEST].sort(),
+    );
+    expect(
+      all.filter((path) => /\bSPEND_ENTRY_HASH\b/.test(read(path))),
+    ).toEqual([PLAYGROUND]);
+  });
+
   test("the pure modules the screens import reach no server-only module", () => {
-    for (const path of [
-      `${DIR}prompt-diff.ts`,
-      `${DIR}plain-text.ts`,
-      `${DIR}limits.ts`,
-    ]) {
+    for (const path of SCREEN_PURE) {
       const reached = [...reach([path])];
       expect(reached).toContain(path);
       const server = reached.filter((reachedPath) => {
@@ -473,6 +528,8 @@ describe("the browser", () => {
       PROMPTS,
       PLAYGROUND,
       FEEDBACK,
+      SUGGEST,
+      SUGGEST_PROMPT,
       MODEL,
       TOOLS,
       `${DIR}loop.ts`,
@@ -503,13 +560,22 @@ describe("the model", () => {
     expect(all.filter((path) => read(path).includes(needle))).toEqual([MODEL]);
   });
 
-  test("the loop is run, and the model made, by the playground only (the route and the actions go through its cores)", () => {
+  test("the loop is run by the playground only, and the model is made by the playground and the suggestion only (the routes and the actions go through their cores)", () => {
     expect(all.filter((path) => /\brunAgentTurn\(/.test(read(path)))).toEqual(
       [PLAYGROUND, `${DIR}loop.ts`].sort(),
     );
     expect(
       all.filter((path) => /\bcreateAnthropicModel\(/.test(read(path))),
-    ).toEqual([PLAYGROUND, MODEL].sort());
+    ).toEqual([PLAYGROUND, SUGGEST, MODEL].sort());
+  });
+
+  test("the suggestion asks the model once, for text: no loop, no tools", () => {
+    const source = read(SUGGEST);
+    expect(/runAgentTurn|createAgentTools|defaultToolDeps/.test(source)).toBe(
+      false,
+    );
+    expect(source.match(/\.complete\(/g)).toHaveLength(1);
+    expect(source).toContain("tools: []");
   });
 });
 
@@ -604,8 +670,11 @@ describe("the actions", () => {
   });
 });
 
-describe("the route", () => {
-  const source = read(ROUTE);
+describe.each([
+  ["the turn route", ROUTE, "runTurnCore("],
+  ["the suggestion route", SUGGEST_ROUTE, "suggestChangeCore("],
+])("%s", (_name, path, core) => {
+  const source = read(path);
 
   test("it is a route and not a module of actions, and it exports POST and the duration and nothing else", () => {
     expect(directive(source, "server")).toBe(false);
@@ -627,11 +696,11 @@ describe("the route", () => {
     expect(source).toContain("getBearerToken(request)");
   });
 
-  test("it reaches the turn only through the playground's core, and never makes the model or the client itself", () => {
-    expect(source).toContain("runTurnCore(");
+  test("it reaches its work only through its core, and never makes the model or the client itself", () => {
+    expect(source).toContain(core);
     expect(
       /getAdminClient|createAnthropicModel|runAgentTurn|\.from\(/.test(source),
     ).toBe(false);
-    expect(browser.has(ROUTE)).toBe(false);
+    expect(browser.has(path)).toBe(false);
   });
 });

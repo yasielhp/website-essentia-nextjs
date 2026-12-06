@@ -4,6 +4,7 @@ import {
   asAdmin,
   Broke,
   databaseAnswered,
+  type AdminCall,
   type AdminFailure,
   type AdminReadFailure,
 } from "./admin-call";
@@ -535,4 +536,41 @@ export async function setFeedbackStatusCore(
     },
   );
   return run.done ? run.value : failed(run.error);
+}
+
+/**
+ * Several ratings with their snapshots, by id, for the suggestion of a change
+ * (the model reads them): in the order the ids were given, a repeated id once.
+ * An id that is no rating is simply not in the answer, so the caller can tell
+ * how many it was given and how many exist. Inside the caller's `asAdmin` call
+ * (who is asking and the deadline are its), so it is not an entry point.
+ */
+export async function readFeedbackByIds(
+  call: AdminCall,
+  ids: readonly string[],
+): Promise<FeedbackDetail[]> {
+  const wanted = [...new Set(ids.filter((id) => UUID.test(id)))];
+  if (wanted.length === 0) return [];
+  const rows = asArray(
+    await call.rows(
+      "read the ratings to suggest from",
+      call.db
+        .from("whatsapp_agent_feedback")
+        .select(DETAIL_COLUMNS)
+        .in("id", wanted),
+    ),
+  );
+  const found = new Map(
+    rows.map((row) => {
+      const detail: FeedbackDetail = {
+        ...readSummary(row, call.admin.userId),
+        context: readContext((row as { context: unknown }).context),
+      };
+      return [detail.id, detail] as const;
+    }),
+  );
+  return wanted.flatMap((id) => {
+    const detail = found.get(id);
+    return detail ? [detail] : [];
+  });
 }

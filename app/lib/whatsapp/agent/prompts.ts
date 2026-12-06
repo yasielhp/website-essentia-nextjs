@@ -278,8 +278,12 @@ async function readLatestRow(call: AdminCall): Promise<PromptEntry | null> {
   return rows[0] === undefined ? null : readEntry(rows[0]);
 }
 
-/** Everything the screen shows: the draft, the live prompt, the history and the expectation. */
-async function loadView(call: AdminCall): Promise<PromptView> {
+/**
+ * Everything the screen shows: the draft, the live prompt, the history and the
+ * expectation. Exported for the suggestion of a change, which reads the prompt
+ * it will rewrite (and what the screen must still hold) inside its own call.
+ */
+export async function loadPromptView(call: AdminCall): Promise<PromptView> {
   const [history, draftRow, publishedRow] = await Promise.all([
     call.rows(
       "read the prompt history",
@@ -422,6 +426,13 @@ const expectedSchema = z
   .refine((e) => e.draftVersion === null || e.draftVersion <= e.latestVersion);
 type Expected = z.infer<typeof expectedSchema>;
 
+/**
+ * What a screen hands back with a write: the draft it read and the highest
+ * version it saw. The suggestion of a change checks the same thing before it
+ * spends anything.
+ */
+export const promptExpectationSchema = expectedSchema;
+
 const saveSchema = z.strictObject({
   body: z.string(),
   note: z.string().nullish(),
@@ -500,7 +511,7 @@ export async function readPromptsCore(
     accessToken,
     deadlineMs,
     "read the agent's prompt",
-    (call) => loadView(call),
+    (call) => loadPromptView(call),
   );
   return run.done
     ? { ok: true, view: run.value }
@@ -669,7 +680,7 @@ export async function savePromptDraftCore(
           return refused("stale");
         }
       }
-      return { ok: true, view: await loadView(call) };
+      return { ok: true, view: await loadPromptView(call) };
     },
   );
   return run.done
@@ -741,7 +752,7 @@ export async function publishPromptCore(
           archived.error,
         );
       }
-      return { ok: true, view: await loadView(call) };
+      return { ok: true, view: await loadPromptView(call) };
     },
   );
   return run.done
@@ -792,7 +803,7 @@ export async function restorePromptCore(
         target.status === "draft" &&
         target.version === expected.draftVersion
       ) {
-        return { ok: true, view: await loadView(call) };
+        return { ok: true, view: await loadPromptView(call) };
       }
 
       if (expected.draftVersion !== null) {
@@ -805,10 +816,60 @@ export async function restorePromptCore(
         at,
       });
       if (!written) return refused("stale");
-      return { ok: true, view: await loadView(call) };
+      return { ok: true, view: await loadPromptView(call) };
     },
   );
   return run.done
     ? run.value
     : refused(run.error === "too_large" ? "failed" : run.error);
+}
+
+// ---------------------------------------------------------------------------
+// A draft written by the suggestion of a change
+// ---------------------------------------------------------------------------
+
+/** What a draft that came from corrections says of where it came from. */
+export const suggestedNote = (corrections: number) =>
+  `Suggested from ${corrections} correction${corrections === 1 ? "" : "s"}`;
+
+/**
+ * Saves a text the MODEL proposed as the new draft: never published, never
+ * over anything. A draft already there is archived first, on its token, so the
+ * administrator's own words stay in the history (the same care as a restore),
+ * and the proposal takes the next version number. It lands only if the prompt
+ * is still exactly as the screen read it (`expected`): else `stale` and nothing
+ * is written. Runs inside the caller's `asAdmin` call (the deadline and who is
+ * asking are its), so it is not an entry point of its own.
+ *
+ * The text is judged here as a save is (plain text, 1 to 20 000 characters):
+ * whatever the model wrote, the table never gets a body a person could not have
+ * saved.
+ */
+export async function proposeDraft(
+  call: AdminCall,
+  input: {
+    body: unknown;
+    note: string;
+    expected: Expected;
+    at: string;
+  },
+): Promise<"saved" | "stale" | "invalid"> {
+  const body = checkPromptBody(input.body);
+  if (!body.ok) return "invalid";
+  const note = checkNote(input.note);
+  if (!note.ok) return "invalid";
+  const { expected, at } = input;
+
+  const latest = await readLatestVersion(call);
+  if (latest !== expected.latestVersion) return "stale";
+  if (expected.draftVersion !== null) {
+    if (!(await archiveDraft(call, expected, at))) return "stale";
+  }
+  const written = await insertDraft(call, {
+    version: latest + 1,
+    body: body.body,
+    note: note.note,
+    at,
+  });
+  return written ? "saved" : "stale";
 }

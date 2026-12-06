@@ -136,6 +136,24 @@ function toSdkMessages(messages: readonly ModelMessage[]): MessageParam[] {
   });
 }
 
+/**
+ * The most a request may ask for, whatever it says: a non-streaming request
+ * that could run past ten minutes is refused by the SDK, so the top stays well
+ * under that.
+ */
+export const MAX_REQUEST_TOKENS = 16_000;
+
+/** The ceiling of one call: the request's own, kept inside `[default, top]`. */
+function boundedMaxTokens(asked: number | undefined): number {
+  if (asked === undefined || !Number.isFinite(asked) || asked < 1) {
+    return MAX_OUTPUT_TOKENS;
+  }
+  return Math.min(
+    Math.max(Math.floor(asked), MAX_OUTPUT_TOKENS),
+    MAX_REQUEST_TOKENS,
+  );
+}
+
 /** The exact request for one call. Exported so a test can read it. */
 export function buildMessageParams(
   model: string,
@@ -143,7 +161,7 @@ export function buildMessageParams(
 ): CreateParams {
   return {
     model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    max_tokens: boundedMaxTokens(request.maxTokens),
     output_config: { effort: AGENT_EFFORT },
     system: request.system
       .filter((block) => block.text !== "")

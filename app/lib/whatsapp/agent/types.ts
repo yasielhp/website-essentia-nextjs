@@ -185,6 +185,13 @@ export type ModelRequest = {
    * its single retry fit in what is left of the turn's time.
    */
   timeoutMs?: number;
+  /**
+   * The most tokens the answer may take, thinking included. Absent: the
+   * layer's own ceiling (`MAX_OUTPUT_TOKENS`, enough for a chat reply). A
+   * request that has to WRITE a whole prompt (the suggestion of a change) asks
+   * for more; the loop never does, it only answers short messages.
+   */
+  maxTokens?: number;
 };
 
 export type ModelStopReason =
