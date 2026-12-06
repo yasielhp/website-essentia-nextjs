@@ -3,6 +3,10 @@ import { selectInChunks } from "@/lib/chunk-ids";
 import { removeBookingFromCalendars } from "@/lib/calendar-propagate";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import {
+  AWAITING_PAYMENT_STATUSES,
+  ONLINE_PAYMENT_MODES,
+} from "./awaiting-payment";
+import {
   UNPAID_EXPIRY_MS,
   isExpiredUnpaid,
   type ExpirableBooking,
@@ -27,8 +31,8 @@ export async function expireUnpaidBookings(
       "id, status, payment_status, payment_mode, created_by_role, created_at",
     )
     .eq("status", "pending")
-    .in("payment_status", ["pending", "failed"])
-    .in("payment_mode", ["deposit", "full"])
+    .in("payment_status", [...AWAITING_PAYMENT_STATUSES])
+    .in("payment_mode", [...ONLINE_PAYMENT_MODES])
     .lt("created_at", cutoff);
 
   const rows = (data ?? []) as (ExpirableBooking & { id: string })[];

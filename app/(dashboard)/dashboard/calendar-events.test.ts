@@ -151,6 +151,33 @@ describe("what the calendar draws", () => {
     ]);
   });
 
+  test("a web booking waiting for the bank is not drawn; the same booking once paid, and a pending one waiting for the team, are", async () => {
+    rows = [
+      booking("at-the-bank", "pending", {
+        payment_status: "pending",
+        payment_mode: "full",
+      }),
+      booking("card-refused", "pending", {
+        payment_status: "failed",
+        payment_mode: "full",
+      }),
+      booking("paid", "confirmed", {
+        payment_status: "paid",
+        payment_mode: "full",
+      }),
+      booking("for-the-team", "pending", {
+        payment_status: "pending",
+        payment_mode: null,
+      }),
+    ];
+    const events = await load();
+    expect(events.map((e) => e.id).sort()).toEqual(["for-the-team", "paid"]);
+    // What decides it is read with the rest of the booking.
+    const select = String(argsOf(bookingsChain(), "select")?.[0] ?? "");
+    expect(select).toContain("payment_status");
+    expect(select).toContain("payment_mode");
+  });
+
   test("a pending booking keeps its colour and says its status in the tooltip, in the caller's words", async () => {
     rows = [booking("p", "pending")];
     const [pendingEvent] = await load();

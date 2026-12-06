@@ -3,6 +3,7 @@ import type { CalendarEvent } from "@/types/calendar";
 import {
   HIDDEN_BOOKING_STATUSES,
   eventStyle,
+  isCalendarBooking,
   isDrawnBooking,
   isPendingEvent,
 } from "./calendar-status";
@@ -35,6 +36,53 @@ describe("which bookings the calendar draws", () => {
   test("a booking with no status is drawn: the calendar never loses an appointment over a missing word", () => {
     expect(isDrawnBooking(null)).toBe(true);
     expect(isDrawnBooking(undefined)).toBe(true);
+  });
+});
+
+describe("a web booking waiting for the bank", () => {
+  const atTheBank = {
+    status: "pending",
+    payment_status: "pending",
+    payment_mode: "full",
+  };
+
+  test("is not drawn: until the money arrives it is only a hold on the hour (owner's decision, 2026-12-06)", () => {
+    expect(isCalendarBooking(atTheBank)).toBe(false);
+    expect(isCalendarBooking({ ...atTheBank, payment_status: "failed" })).toBe(
+      false,
+    );
+    expect(isCalendarBooking({ ...atTheBank, payment_mode: "deposit" })).toBe(
+      false,
+    );
+  });
+
+  test("once paid it is drawn, whatever its status says", () => {
+    expect(isCalendarBooking({ ...atTheBank, payment_status: "paid" })).toBe(
+      true,
+    );
+    expect(isCalendarBooking({ ...atTheBank, status: "confirmed" })).toBe(true);
+  });
+
+  test("a pending booking that is not paid online (waiting for the team) is still drawn, apart", () => {
+    expect(isCalendarBooking({ ...atTheBank, payment_mode: null })).toBe(true);
+    expect(isCalendarBooking({ ...atTheBank, payment_mode: "none" })).toBe(
+      true,
+    );
+  });
+
+  test("drafts and cancelled bookings stay hidden, and a missing status is drawn, as before", () => {
+    for (const status of ["draft", "cancelled"]) {
+      expect(
+        isCalendarBooking({ status, payment_status: null, payment_mode: null }),
+      ).toBe(false);
+    }
+    expect(
+      isCalendarBooking({
+        status: null,
+        payment_status: null,
+        payment_mode: null,
+      }),
+    ).toBe(true);
   });
 });
 

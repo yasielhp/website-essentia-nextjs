@@ -4,6 +4,8 @@
  * Pure so the rule is tested on its own; `run-expire-unpaid.ts` applies it.
  */
 
+import { isAwaitingBankPayment } from "./awaiting-payment";
+
 /** How long a client has to finish paying before the slot is released. */
 export const UNPAID_EXPIRY_MS = 30 * 60 * 1000;
 
@@ -53,16 +55,9 @@ export function isExpiredUnpaid(
   lastCheckoutAt: string | null = null,
   promotedAt: string | null = null,
 ): boolean {
-  if (booking.status !== "pending") return false;
-  if (
-    booking.payment_status !== "pending" &&
-    booking.payment_status !== "failed"
-  ) {
-    return false;
-  }
-  if (booking.payment_mode !== "deposit" && booking.payment_mode !== "full") {
-    return false;
-  }
+  // `pending`, nothing paid, paid online: the one rule of "waiting for the
+  // bank", shared with the dashboard calendar (`awaiting-payment.ts`).
+  if (!isAwaitingBankPayment(booking)) return false;
   if (
     booking.created_by_role !== "client" &&
     booking.created_by_role !== "anonymous"

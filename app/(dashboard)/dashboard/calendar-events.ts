@@ -7,7 +7,7 @@ import type { CalendarView, CalendarEvent } from "@/types/calendar";
 import type { CalendarFilters } from "@/utils/calendar-filters";
 import {
   HIDDEN_BOOKING_STATUSES,
-  isDrawnBooking,
+  isCalendarBooking,
 } from "@/utils/calendar-status";
 
 /**
@@ -132,7 +132,7 @@ export async function loadCalendarEvents({
   let bookingsQuery = insforge.database
     .from("bookings")
     .select(
-      "id, date, time, service_id, service_title, tier_id, staff_id, duration, status, first_name, last_name",
+      "id, date, time, service_id, service_title, tier_id, staff_id, duration, status, payment_status, payment_mode, first_name, last_name",
     )
     .gte("date", fromDate)
     .lte("date", toDate)
@@ -140,8 +140,9 @@ export async function loadCalendarEvents({
 
   // Not every row of `bookings` is an appointment: a draft is a public form
   // abandoned before the deposit (some for weeks) and a cancelled booking is
-  // over. They are not asked for. A pending one (it waits for payment or the
-  // team) is, and is drawn apart.
+  // over. They are not asked for. A web booking waiting for the bank is asked
+  // for and left out below (`isCalendarBooking`, one rule with the expiry
+  // cron). Any other pending one (waiting for the team) is drawn apart.
   for (const status of HIDDEN_BOOKING_STATUSES) {
     bookingsQuery = bookingsQuery.neq("status", status);
   }
@@ -190,9 +191,18 @@ export async function loadCalendarEvents({
   const events: CalendarEvent[] = [];
 
   for (const b of bookings) {
-    // The query leaves them out; this keeps one that comes back anyway (an
-    // older answer, a different filter) from being drawn as an appointment.
-    if (!isDrawnBooking(b.status as string | null)) continue;
+    // The query leaves drafts and cancelled ones out; this keeps one that
+    // comes back anyway (an older answer, a different filter) from being drawn
+    // as an appointment, and leaves out a web booking still at the bank.
+    if (
+      !isCalendarBooking({
+        status: b.status as string | null,
+        payment_status: b.payment_status as string | null,
+        payment_mode: b.payment_mode as string | null,
+      })
+    ) {
+      continue;
+    }
     const serviceId = b.service_id as string | null;
     const tierId = b.tier_id as string | null;
     const color =
