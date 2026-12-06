@@ -269,5 +269,10 @@
     },
     "keep": "Keep my appointment",
     "bookAgain": "Book another session"
+  },
+  "resume": {
+    "loading": "Retrieving your booking…",
+    "invalid": "This link is no longer valid. You can make your booking again.",
+    "hourPassed": "That time has passed. Choose another day and time: the rest of your booking stays the same."
   }
 }

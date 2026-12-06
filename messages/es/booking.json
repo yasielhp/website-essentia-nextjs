@@ -269,5 +269,10 @@
     },
     "keep": "Mantener mi cita",
     "bookAgain": "Reservar otra sesión"
+  },
+  "resume": {
+    "loading": "Recuperando tu reserva…",
+    "invalid": "Este enlace ya no es válido. Puedes hacer tu reserva de nuevo.",
+    "hourPassed": "Esa hora ya ha pasado. Elige otro día y hora: el resto de tu reserva sigue igual."
   }
 }

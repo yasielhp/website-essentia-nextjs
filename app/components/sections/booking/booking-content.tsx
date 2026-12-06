@@ -59,12 +59,21 @@ import {
   clearUsedCode,
   codeFromSearch,
   rememberUsedCode,
+  writeAppliedCode,
 } from "@/lib/coupons/applied-code";
 import { releaseAbandonedBooking } from "@/actions/booking-release";
+import { resumeBooking } from "@/actions/booking-resume";
 import {
   abandonedBookingFromSearch,
   withoutReturnParams,
 } from "@/lib/bookings/abandoned-return";
+import {
+  RESUME_PARAM,
+  resumeTokenFromSearch,
+  withoutResumeParam,
+  type ResumeResult,
+} from "@/lib/bookings/resume-link";
+import { resumePlan } from "./resume-plan";
 import { Button } from "@components/ui/button";
 import { startAgainPlan, stepsLocked } from "./booking-lock";
 import { COUPON_ROW_ID } from "./steps/coupon-line";
@@ -100,6 +109,16 @@ type BookingLocalState = {
   /** The last step did not go on to the bank, and why, said on the page. */
   confirmProblem: ConfirmProblem | null;
 };
+
+/**
+ * The link of the «payment not completed» email (`?resume=<token>`): `loading`
+ * while the server is asked (the form is not shown, so nothing she does is
+ * overwritten by the answer), then a notice on the step it concerns, if any.
+ */
+type ResumeView =
+  | { phase: "idle" }
+  | { phase: "loading" }
+  | { phase: "notice"; notice: "invalid" | "hourPassed"; step: number };
 
 const INITIAL_LOCAL_STATE: BookingLocalState = {
   contactId: null,
@@ -176,6 +195,7 @@ function BookingContentInner() {
   const tSteps = useTranslations("booking.steps");
   const tServiceStep = useTranslations("booking.serviceStep");
   const tConfirmStep = useTranslations("booking.confirmStep");
+  const tResume = useTranslations("booking.resume");
   const { push } = useRouter();
   const searchParams = useSearchParams();
   const get = searchParams.get.bind(searchParams);
@@ -286,6 +306,54 @@ function BookingContentInner() {
     details,
     loading,
   } = state;
+
+  // She opened the link of the «payment not completed» email
+  // (`?resume=<token>`). Once, on load: the token leaves the address (a reload
+  // does not ask again), the server says what booking it names
+  // (`resumeBooking`, which writes nothing), and the form is rebuilt with it
+  // on the step that pays (`resumePlan`), as a NEW booking: no draft, no
+  // contact of an earlier visit, so the last step writes it afresh and judges
+  // the hour, the price and the coupon again. A link that does not work says
+  // so, on the form she would have had without it.
+  const [firstStep] = useState(step);
+  const [resumeView, setResumeView] = useState<ResumeView>(() =>
+    searchParams.has(RESUME_PARAM) ? { phase: "loading" } : { phase: "idle" },
+  );
+  const resumeHandled = useRef(false);
+  useEffect(() => {
+    if (resumeHandled.current) return;
+    resumeHandled.current = true;
+    const { pathname, search, hash } = window.location;
+    if (!new URLSearchParams(search).has(RESUME_PARAM)) return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      withoutResumeParam(pathname, search, hash),
+    );
+    const token = resumeTokenFromSearch(search);
+    const asked: Promise<ResumeResult> = token
+      ? resumeBooking({ token }).catch(() => ({ ok: false }) as const)
+      : Promise.resolve({ ok: false });
+    void asked.then((answer) => {
+      const plan = resumePlan(answer);
+      if (plan.kind === "invalid") {
+        setResumeView({ phase: "notice", notice: "invalid", step: firstStep });
+        return;
+      }
+      // The payment step reads the coupon from where a typed code waits, and
+      // judges it again; the code an earlier trip to the bank noted as used is
+      // that attempt's, which is over.
+      if (plan.couponCode) writeAppliedCode(plan.couponCode);
+      clearUsedCode();
+      setLocal(INITIAL_LOCAL_STATE);
+      dispatch({ type: "RESUME", state: plan.state });
+      setResumeView(
+        plan.landing === "datetime"
+          ? { phase: "notice", notice: "hourPassed", step: plan.state.step }
+          : { phase: "idle" },
+      );
+    });
+  }, [firstStep]);
 
   useEffect(() => {
     // Once the booking is made there is nothing half-finished to keep, and
@@ -608,6 +676,19 @@ function BookingContentInner() {
     }
   };
 
+  if (resumeView.phase === "loading") {
+    return (
+      <div className="flex flex-col gap-4">
+        <p
+          role="status"
+          className="bg-sand-100 text-petroleum-600 rounded-xl px-4 py-3 text-sm"
+        >
+          {tResume("loading")}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <StepIndicator current={step} steps={activeSteps} />
@@ -637,6 +718,17 @@ function BookingContentInner() {
         marketingOn={Boolean(user) && marketingOn}
         coupon={coupon}
       />
+
+      {resumeView.phase === "notice" &&
+        resumeView.step === step &&
+        (resumeView.notice === "invalid" || !selectedTime) && (
+          <p
+            role="alert"
+            className="rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+          >
+            {tResume(resumeView.notice)}
+          </p>
+        )}
 
       {slotTaken && currentStepId === "datetime" && !selectedTime && (
         <p

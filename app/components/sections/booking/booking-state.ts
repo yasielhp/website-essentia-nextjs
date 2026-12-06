@@ -37,6 +37,12 @@ export type BookingState = {
   loading: boolean;
 };
 
+/**
+ * Everything the form holds about the booking itself, set at once: a booking
+ * picked up again from the «payment not completed» email (`resumePlan`).
+ */
+export type ResumedFormState = Omit<BookingState, "submitted" | "loading">;
+
 export type BookingAction =
   | { type: "SELECT_SERVICE"; service: BookableService | null }
   | {
@@ -53,7 +59,8 @@ export type BookingAction =
   | { type: "SET_STEP"; step: number }
   | { type: "SET_DETAILS"; details: DetailsState }
   | { type: "CONFIRM_START" }
-  | { type: "CONFIRM_SUCCESS" };
+  | { type: "CONFIRM_SUCCESS" }
+  | { type: "RESUME"; state: ResumedFormState };
 
 export function bookingReducer(
   state: BookingState,
@@ -99,6 +106,8 @@ export function bookingReducer(
       return { ...state, loading: true };
     case "CONFIRM_SUCCESS":
       return { ...state, loading: false };
+    case "RESUME":
+      return { ...state, ...action.state, submitted: false, loading: false };
   }
 }
 
@@ -110,6 +119,11 @@ export const DETAILS_STEP_INDEX = buildSteps().findIndex(
 /** Where the calendar sits: an hour taken at the last step sends her back here. */
 export const DATETIME_STEP_INDEX = buildSteps().findIndex(
   (s) => s.id === "datetime",
+);
+
+/** The last step, the one that pays: where a resumed booking lands. */
+export const CONFIRM_STEP_INDEX = buildSteps().findIndex(
+  (s) => s.id === "confirm",
 );
 
 /**

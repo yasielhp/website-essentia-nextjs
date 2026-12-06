@@ -19,6 +19,7 @@ import { normalizeEmail } from "@/utils/contact";
 import { isSlotTaken } from "./slot-taken";
 import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
+import { notesOf } from "./booking-notes";
 import type { Visitor } from "./visitor";
 
 /**
@@ -392,11 +393,6 @@ const durationOf = (tier: TierRow | null): string =>
 
 const titleOf = (serviceId: string): string =>
   bookableServices.find((s) => s.id === serviceId)?.title ?? serviceId;
-
-/** Staff need to know at a glance whether the money is still to be collected. */
-const PAYMENT_NOTE = "Pago: 100% online al reservar";
-const notesOf = (notes: string | null): string =>
-  [PAYMENT_NOTE, notes?.trim() || null].filter(Boolean).join("\n\n");
 
 /** The columns every write of the form sets, from her choice and the server's rules. */
 function bookingColumns(
