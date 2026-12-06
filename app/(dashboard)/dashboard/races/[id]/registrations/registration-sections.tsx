@@ -234,7 +234,7 @@ export function AddContactModal({
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={t("searchPlaceholder")}
-              className="border-sand-200 bg-sand-50 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 focus:ring-petroleum-100 w-full rounded-xl border py-2.5 pr-4 pl-9 text-sm outline-none focus:ring-2"
+              className="border-sand-200 bg-sand-50 text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 focus:ring-petroleum-100 w-full rounded-xl border py-2.5 pr-4 pl-9 text-sm outline-none focus:ring-2"
             />
           </div>
         </div>

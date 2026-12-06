@@ -139,7 +139,7 @@ export default function SignInForm({
             }}
             hasError={!!fieldErrors.email}
             placeholder={t("emailPlaceholder")}
-            className={`text-petroleum-700 placeholder:text-petroleum-100 rounded-xl border bg-white px-4 py-3 text-sm outline-none focus:ring-2 ${fieldErrors.email ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100"}`}
+            className={`text-petroleum-700 placeholder:text-petroleum-400 rounded-xl border bg-white px-4 py-3 text-sm outline-none focus:ring-2 ${fieldErrors.email ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100"}`}
           />
           {fieldErrors.email && (
             <p className="text-xs text-red-500">

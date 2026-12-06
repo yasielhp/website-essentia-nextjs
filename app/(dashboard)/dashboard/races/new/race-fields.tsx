@@ -6,7 +6,7 @@ import { INPUT_CLASS } from "@/constants/form-styles";
 import type { FormAction, FormState } from "./form-state";
 
 const TEXTAREA_CLASS =
-  "border-sand-200 bg-white text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 focus:ring-petroleum-100 rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 w-full resize-none min-h-[80px] disabled:opacity-60";
+  "border-sand-200 bg-white text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 focus:ring-petroleum-100 rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 w-full resize-none min-h-[80px] disabled:opacity-60";
 
 /**
  * Everything a race is, as fields.

@@ -29,7 +29,7 @@ export function PasswordInput({
         className={[
           "w-full pr-10",
           inputClassName ??
-            "border-sand-200 text-petroleum-700 placeholder:text-petroleum-100 focus:border-petroleum-400 focus:ring-petroleum-100 rounded-xl border bg-white px-4 py-3 text-sm outline-none focus:ring-2",
+            "border-sand-200 text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 focus:ring-petroleum-100 rounded-xl border bg-white px-4 py-3 text-sm outline-none focus:ring-2",
         ].join(" ")}
       />
       <button

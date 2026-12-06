@@ -6,7 +6,7 @@ import { fieldAria, fieldErrorId } from "./field-aria";
 
 /** Input styling shared by the public forms that step through a purchase. */
 export const inputClass =
-  "bg-sand-100 text-petroleum-700 placeholder:text-petroleum-100 border rounded-xl px-4 py-3 text-sm outline-none transition-colors duration-200 focus:ring-2 w-full";
+  "bg-sand-100 text-petroleum-700 placeholder:text-petroleum-400 border rounded-xl px-4 py-3 text-sm outline-none transition-colors duration-200 focus:ring-2 w-full";
 export const inputOk =
   "border-sand-300 focus:border-petroleum-400 focus:ring-petroleum-100";
 export const inputErr =

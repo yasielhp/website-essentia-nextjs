@@ -39,7 +39,7 @@ const PAGE_SIZE = 10;
 // ─── Badges ───────────────────────────────────────────────────
 
 const fieldCls =
-  "border-sand-200 text-petroleum-500 placeholder:text-petroleum-300 w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-petroleum-300";
+  "border-sand-200 text-petroleum-500 placeholder:text-petroleum-400 w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none focus:border-petroleum-300";
 
 // ─── Date range picker ────────────────────────────────────────
 

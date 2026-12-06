@@ -210,7 +210,7 @@ export function MultiOptionSelect<T extends string>({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchLabel}
-                className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 w-full rounded-xl border px-3 py-2 text-sm outline-none"
+                className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 w-full rounded-xl border px-3 py-2 text-sm outline-none"
               />
             </li>
           )}

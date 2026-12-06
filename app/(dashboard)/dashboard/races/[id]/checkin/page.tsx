@@ -276,7 +276,7 @@ export default function CheckInPage() {
               setSelected(null);
             }}
             placeholder={t("searchPlaceholder")}
-            className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-300 focus:border-petroleum-400 focus:ring-petroleum-100 w-full rounded-2xl border bg-white py-4 pr-4 pl-12 text-base outline-none focus:ring-2"
+            className="border-sand-200 text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 focus:ring-petroleum-100 w-full rounded-2xl border bg-white py-4 pr-4 pl-12 text-base outline-none focus:ring-2"
           />
         </div>
 
