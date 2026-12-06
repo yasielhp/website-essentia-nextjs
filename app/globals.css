@@ -14,8 +14,16 @@
   /* ─── Petroleum ─────────────────────────────────────────── */
   --color-petroleum-50: #e7e9e6;
   --color-petroleum-100: #d7dbd9;
+  /* 200, 300 and 600 were used (more than 120 times) but never defined, so
+     Tailwind generated nothing for them and the elements fell back to the
+     inherited colour. 200 and 300 sit between 100 and 400 (300 nearer 400, so
+     muted text stays readable: about 4.3:1 on white), 600 halfway between 500
+     and 700. `palette-tokens.test.ts` fails if a used shade is undefined. */
+  --color-petroleum-200: #a8b5b3;
+  --color-petroleum-300: #667e7e;
   --color-petroleum-400: #4a6767;
   --color-petroleum-500: #335554;
+  --color-petroleum-600: #224646;
   --color-petroleum-700: #103838;
   --color-petroleum-800: #0c2c2c;
   --color-petroleum-900: #092121;
@@ -24,6 +32,9 @@
   --color-sand-50: #faf8f5;
   --color-sand-100: #f0ede6;
   --color-sand-200: #e6e3da;
+  /* 300 and 400: a third and two thirds of the way from 200 to 500. */
+  --color-sand-300: #dad5c8;
+  --color-sand-400: #cec8b7;
   --color-sand-500: #c2baa5;
   --color-sand-600: #b4a388;
   --color-sand-700: #a9997d;
@@ -31,6 +42,7 @@
   /* ─── Red ───────────────────────────────────────────────── */
   --color-red-50: #fef2f2;
   --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
   --color-red-300: #fca5a5;
   --color-red-400: #f87171;
   --color-red-500: #ef4444;
@@ -44,6 +56,7 @@
   --color-yellow-400: #facc15;
   --color-yellow-700: #a16207;
   --color-yellow-800: #854d0e;
+  --color-yellow-900: #713f12;
 
   /* ─── Green ──────────────────────────────────────────────── */
   --color-green-50: #f0fdf4;
@@ -58,6 +71,7 @@
   /* ─── Blue ───────────────────────────────────────────────── */
   --color-blue-50: #eff6ff;
   --color-blue-100: #dbeafe;
+  --color-blue-500: #3b82f6;
   --color-blue-700: #1d4ed8;
 
   /* ─── Purple ─────────────────────────────────────────────── */
