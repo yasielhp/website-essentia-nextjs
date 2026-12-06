@@ -1,0 +1,312 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  markInboxRead,
+  sendInboxReply,
+  setInboxConversationStatus,
+} from "@/actions/whatsapp-inbox";
+import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { getAccessToken } from "@/lib/client-session";
+import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
+import type { FilterName, ThreadRead } from "../_lib/api";
+import { inboxApi } from "../_lib/client";
+import { refreshCounts, useCounts } from "../_lib/counts-browser";
+import { replyBoxState } from "../_lib/reply-state";
+import { INBOX_PATH, parseSelected } from "../_lib/selection";
+import {
+  draftWithRetry,
+  sendOutcome,
+  unansweredOutcome,
+  type ReplyNotice,
+  type SendOutcome,
+} from "../_lib/send-outcome";
+import { seenAtOf, withMessage } from "../_lib/thread";
+import { useClock } from "../_lib/use-clock";
+import { useContactPanel } from "../_lib/use-contact-panel";
+import { useConversationList } from "../_lib/use-conversation-list";
+import { useDebounced } from "../_lib/use-debounced";
+import { usePolled } from "../_lib/use-polled";
+import { useTabVisible } from "../_lib/use-visible";
+import { ContactPanel } from "./contact-panel";
+import { ConversationList } from "./conversation-list";
+import { ReplyBox } from "./reply-box";
+import { ThreadPane } from "./thread-pane";
+
+/**
+ * The inbox: the list on the left, the open conversation on the right (one
+ * column on a phone: the list, or the conversation when one is open).
+ *
+ * WHAT IS READ: routes, on a timer (the open thread every 10 seconds, the list
+ * every 20), stopped while the tab is hidden. WHAT IS DONE: Server Actions
+ * (answer, mark read, close or reopen), which Next runs one at a time, which
+ * is why nothing that is polled is an action.
+ *
+ * Every decision (what a window says, what a reply's answer means, what may be
+ * reported as seen) is a pure function in `../_lib/`, with its own tests; this
+ * file only joins them to the page.
+ */
+
+/** The wait between two reads of the open thread. */
+const THREAD_INTERVAL_MS = 10_000;
+
+export function InboxScreen() {
+  const t = useTranslations("dashboard.whatsappInbox");
+  const locale = useDashboardLocale();
+  const router = useRouter();
+  const selectedId = parseSelected(useSearchParams().get("c"));
+  const now = useClock();
+  const visible = useTabVisible();
+  const counts = useCounts();
+
+  const [filter, setFilter] = useState<FilterName>("unanswered");
+  const [search, setSearch] = useState("");
+  const q = useDebounced(search.trim(), 300);
+  const list = useConversationList(filter, q);
+
+  const thread = usePolled<ThreadRead>({
+    key: selectedId,
+    intervalMs: THREAD_INTERVAL_MS,
+    load: () => inboxApi.thread(selectedId ?? ""),
+  });
+  const conversation: ConversationSummary | null =
+    thread.data?.conversation ?? null;
+  const messages = thread.data?.messages ?? [];
+
+  const contactId = conversation?.contact?.id ?? null;
+  const { load: contactLoad, retry: retryContact } = useContactPanel(contactId);
+
+  // What was typed, per conversation, kept for as long as the page is open.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    id: string;
+    key: ReplyNotice;
+  } | null>(null);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusFailedId, setStatusFailedId] = useState<string | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  const draft = selectedId ? (drafts[selectedId] ?? "") : "";
+  const setDraft = useCallback(
+    (text: string) => {
+      if (!selectedId) return;
+      setDrafts((prev) => ({ ...prev, [selectedId]: text }));
+    },
+    [selectedId],
+  );
+
+  // ── Reading a thread marks it read: only while the tab is looked at, only
+  //    up to the newest message of hers that is on screen.
+  const unreadCount = conversation?.unreadCount ?? 0;
+  const seenAt = seenAtOf({ unreadCount, messages, visible });
+  const marked = useRef<string | null>(null);
+  const { patch, reload: reloadThread } = thread;
+  const { reload: reloadList } = list;
+  useEffect(() => {
+    if (!selectedId || !seenAt) return;
+    const key = `${selectedId}|${seenAt}`;
+    if (marked.current === key) return;
+    marked.current = key;
+    void markInboxRead(getAccessToken(), { conversationId: selectedId, seenAt })
+      .then((reply) => {
+        if (!reply.ok) {
+          // Tried again when the thread is next read.
+          marked.current = null;
+          return;
+        }
+        if (reply.marked) {
+          patch((data) => ({
+            ...data,
+            conversation: { ...data.conversation, unreadCount: 0 },
+          }));
+        }
+        reloadList();
+        refreshCounts();
+      })
+      .catch(() => {
+        marked.current = null;
+      });
+    // `thread.readAt` is here so that a failed attempt is retried on the next
+    // read of the thread, not on every render.
+  }, [selectedId, seenAt, thread.readAt, patch, reloadList]);
+
+  const send = useCallback(
+    async (text: string) => {
+      if (!selectedId || sendingId !== null) return;
+      const id = selectedId;
+      setSendingId(id);
+      setNotice(null);
+      let outcome: SendOutcome;
+      try {
+        outcome = sendOutcome(
+          await sendInboxReply(getAccessToken(), {
+            conversationId: id,
+            body: text,
+          }),
+        );
+      } catch {
+        outcome = unansweredOutcome();
+      }
+      setSendingId(null);
+      if (outcome.clearDraft) {
+        setDrafts((prev) => ({ ...prev, [id]: "" }));
+      }
+      const written = outcome.message;
+      if (written) {
+        // Only applies if that thread is still the one on screen.
+        patch((data) => ({
+          ...data,
+          messages: withMessage(data.messages, written),
+        }));
+      }
+      setNotice(outcome.notice ? { id, key: outcome.notice } : null);
+      if (outcome.refresh) reloadThread();
+      reloadList();
+      refreshCounts();
+    },
+    [selectedId, sendingId, patch, reloadThread, reloadList],
+  );
+
+  const toggleStatus = useCallback(async () => {
+    if (!selectedId || !conversation || statusBusy) return;
+    const id = selectedId;
+    const next = conversation.status === "closed" ? "open" : "closed";
+    setStatusBusy(true);
+    setStatusFailedId(null);
+    let ok = false;
+    try {
+      ok = (
+        await setInboxConversationStatus(getAccessToken(), {
+          conversationId: id,
+          status: next,
+        })
+      ).ok;
+    } catch {
+      ok = false;
+    }
+    setStatusBusy(false);
+    if (!ok) {
+      setStatusFailedId(id);
+      return;
+    }
+    patch((data) => ({
+      ...data,
+      conversation: {
+        ...data.conversation,
+        status: next,
+        ...(next === "closed" ? { unansweredSince: null, unreadCount: 0 } : {}),
+      },
+    }));
+    reloadList();
+    refreshCounts();
+  }, [selectedId, conversation, statusBusy, patch, reloadList]);
+
+  const writeAgain = useCallback(
+    (text: string) => {
+      if (!selectedId) return;
+      setDrafts((prev) => ({
+        ...prev,
+        [selectedId]: draftWithRetry(prev[selectedId] ?? "", text),
+      }));
+      input.current?.focus();
+    },
+    [selectedId],
+  );
+
+  const boxState = conversation
+    ? replyBoxState({
+        window: conversation.window,
+        readAt: thread.readAt,
+        now,
+        neverWrote: !messages.some((m) => m.direction === "in"),
+      })
+    : null;
+
+  return (
+    <div className="flex h-[calc(100dvh-3rem)] min-h-0 overflow-hidden bg-white">
+      <section
+        aria-label={t("list.heading")}
+        className={`border-sand-200 min-h-0 w-full flex-col border-r lg:flex lg:w-96 lg:shrink-0 ${
+          selectedId ? "hidden" : "flex"
+        }`}
+      >
+        <ConversationList
+          filter={filter}
+          onFilter={setFilter}
+          search={search}
+          onSearch={setSearch}
+          status={list.status}
+          conversations={list.conversations}
+          hasMore={list.hasMore}
+          loadingMore={list.loadingMore}
+          loadMoreFailed={list.loadMoreFailed}
+          refreshFailed={list.refreshFailed}
+          onLoadMore={list.loadMore}
+          onRetry={list.reload}
+          selectedId={selectedId}
+          now={now}
+          locale={locale}
+          unanswered={counts.unanswered}
+        />
+      </section>
+
+      <section
+        className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${
+          selectedId ? "flex" : "hidden"
+        }`}
+      >
+        {selectedId === null ? (
+          <p className="text-petroleum-400 flex flex-1 items-center justify-center px-6 text-center text-sm">
+            {t("thread.none")}
+          </p>
+        ) : (
+          <ThreadPane
+            key={selectedId}
+            status={thread.status}
+            conversation={conversation}
+            messages={messages}
+            hasEarlier={thread.data?.hasEarlier ?? false}
+            refreshFailed={thread.refreshFailed && thread.status === "ready"}
+            locale={locale}
+            now={now}
+            statusBusy={statusBusy}
+            statusFailed={statusFailedId === selectedId}
+            onBack={() => router.push(INBOX_PATH)}
+            onToggleStatus={() => void toggleStatus()}
+            onRetry={reloadThread}
+            onWriteAgain={writeAgain}
+            contact={
+              conversation ? (
+                <ContactPanel
+                  conversation={conversation}
+                  load={contactLoad}
+                  onRetry={retryContact}
+                  locale={locale}
+                />
+              ) : null
+            }
+            footer={
+              conversation && boxState ? (
+                <ReplyBox
+                  conversationId={conversation.id}
+                  state={boxState}
+                  draft={draft}
+                  onDraft={setDraft}
+                  sending={sendingId === conversation.id}
+                  notice={
+                    notice && notice.id === conversation.id ? notice.key : null
+                  }
+                  onSend={(text) => void send(text)}
+                  inputRef={input}
+                />
+              ) : null
+            }
+          />
+        )}
+      </section>
+    </div>
+  );
+}

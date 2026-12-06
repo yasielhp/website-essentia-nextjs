@@ -1,0 +1,147 @@
+import type { SupportedLocale } from "@/utils/format";
+import { isUnconfirmed, UNCONFIRMED_MARK } from "@/lib/whatsapp/inbox/delivery";
+import type {
+  ConversationSummary,
+  MessageView,
+} from "@/lib/whatsapp/inbox/types";
+import { canaryDay, dayHeading, type DayWords } from "./times";
+
+/**
+ * What the thread decides before it draws: which ticks a message gets, how the
+ * messages group by day, which of her messages the screen may report as read,
+ * and how a list that is read in pages and polled is put together. All PURE:
+ * the components only draw what these answer.
+ *
+ * What a client wrote is DATA. Nothing here turns text into markup; the strings
+ * pass through untouched for the component to draw as text.
+ */
+
+export type Tick =
+  "none" | "sending" | "sent" | "delivered" | "read" | "failed";
+
+export type DeliveryView = {
+  tick: Tick;
+  /** Failed, and nobody knows whether it reached her: never sent again by itself. */
+  unconfirmed: boolean;
+  /** Meta's reason, one line, without our own mark; null when there is none to show. */
+  reason: string | null;
+};
+
+/**
+ * The ticks of a message. Hers have none; what the team sent goes from
+ * `sending` to `sent`, `delivered` and `read`, or ends `failed`, in which case
+ * `unconfirmed` says whether it may have gone out all the same.
+ */
+export function deliveryView(
+  message: Pick<MessageView, "direction" | "status" | "error">,
+): DeliveryView {
+  if (message.direction === "in") {
+    return { tick: "none", unconfirmed: false, reason: null };
+  }
+  if (message.status === "failed") {
+    const unconfirmed = isUnconfirmed(message.error);
+    const text = (message.error ?? "").replace(UNCONFIRMED_MARK, "").trim();
+    return { tick: "failed", unconfirmed, reason: text === "" ? null : text };
+  }
+  const tick: Tick =
+    message.status === "sending"
+      ? "sending"
+      : message.status === "delivered"
+        ? "delivered"
+        : message.status === "read"
+          ? "read"
+          : "sent";
+  return { tick, unconfirmed: false, reason: null };
+}
+
+export type DayGroup = {
+  /** `YYYY-MM-DD` on the Canary clock; "" for messages whose time cannot be read. */
+  day: string;
+  heading: string;
+  messages: MessageView[];
+};
+
+/** The messages, in the order given, grouped by the Canary day each was sent on. */
+export function groupByDay(
+  messages: readonly MessageView[],
+  now: number,
+  locale: SupportedLocale,
+  words: DayWords,
+): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const message of messages) {
+    const day = canaryDay(message.at) ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) {
+      last.messages.push(message);
+      continue;
+    }
+    groups.push({
+      day,
+      heading: day === "" ? "" : dayHeading(message.at, now, locale, words),
+      messages: [message],
+    });
+  }
+  return groups;
+}
+
+/** The thread with one message put in: replaced when its id is there, else added at the end. */
+export function withMessage(
+  messages: readonly MessageView[],
+  message: MessageView,
+): MessageView[] {
+  const at = messages.findIndex((m) => m.id === message.id);
+  if (at === -1) return [...messages, message];
+  const next = [...messages];
+  next[at] = message;
+  return next;
+}
+
+/**
+ * The instant to report as seen when the thread is open: the time of the
+ * newest message of HERS on screen, exactly as the server wrote it (parsing it
+ * and printing it again could lose the fraction of a second that decides
+ * whether the server counts it as seen). Null when there is nothing to mark:
+ * nothing unread, no message of hers drawn, or nobody is looking.
+ */
+export function seenAtOf(input: {
+  unreadCount: number;
+  messages: readonly MessageView[];
+  visible: boolean;
+}): string | null {
+  if (!input.visible || input.unreadCount <= 0) return null;
+  for (let i = input.messages.length - 1; i >= 0; i -= 1) {
+    const message = input.messages[i]!;
+    if (message.direction === "in") return message.at;
+  }
+  return null;
+}
+
+/** Whether a scrolled box is at (or within `threshold` pixels of) its end. */
+export function isNearBottom(
+  box: { scrollTop: number; clientHeight: number; scrollHeight: number },
+  threshold = 80,
+): boolean {
+  return box.scrollHeight - box.scrollTop - box.clientHeight <= threshold;
+}
+
+/**
+ * The list after a poll: the first page as just read, then the pages loaded
+ * further down that are not already in it, in the order given. A conversation
+ * that moved to the top since the pages were read is not shown twice.
+ */
+export function mergeConversations(
+  first: readonly ConversationSummary[],
+  rest: readonly ConversationSummary[],
+): ConversationSummary[] {
+  const seen = new Set(first.map((c) => c.id));
+  return [...first, ...rest.filter((c) => !seen.has(c.id))];
+}
+
+/** The same conversations added to the end of a list, each id once. */
+export function appendConversations(
+  list: readonly ConversationSummary[],
+  more: readonly ConversationSummary[],
+): ConversationSummary[] {
+  return mergeConversations(list, more);
+}

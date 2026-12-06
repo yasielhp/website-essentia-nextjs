@@ -1,0 +1,170 @@
+import { describe, expect, test } from "bun:test";
+import type {
+  ConversationSummary,
+  MessageView,
+} from "@/lib/whatsapp/inbox/types";
+import { render, textOf } from "./test-render";
+import { ThreadPane } from "./thread-pane";
+
+/**
+ * The thread, drawn to markup: the header with its close/reopen button, the
+ * messages grouped under the day, and the ways the thread can fail to be
+ * there. The box to answer and the contact panel are handed in.
+ */
+
+const NOW = Date.parse("2026-12-10T15:00:00Z");
+
+const conversation = (
+  over: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
+  id: "3f1c2b8e-5a47-4d0e-9a52-7b6f0c1d2e34",
+  displayName: "Ana Pérez",
+  phone: "+34600112233",
+  contact: null,
+  preview: "",
+  lastMessageAt: null,
+  lastMessageDirection: null,
+  unreadCount: 0,
+  unansweredSince: null,
+  status: "open",
+  window: { open: true, remainingMs: 1000 },
+  ...over,
+});
+
+const message = (
+  id: string,
+  at: string,
+  over: Partial<MessageView> = {},
+): MessageView => ({
+  id,
+  direction: "in",
+  author: "client",
+  kind: "text",
+  text: `texto ${id}`,
+  media: null,
+  status: "received",
+  error: null,
+  at,
+  ...over,
+});
+
+function pane(
+  over: Partial<Parameters<typeof ThreadPane>[0]> = {},
+  locale: "es" | "en" = "es",
+) {
+  return render(
+    <ThreadPane
+      status="ready"
+      conversation={conversation()}
+      messages={[
+        message("a", "2026-12-09T10:00:00+00:00"),
+        message("b", "2026-12-10T09:00:00+00:00"),
+      ]}
+      hasEarlier={false}
+      refreshFailed={false}
+      locale={locale}
+      now={NOW}
+      statusBusy={false}
+      statusFailed={false}
+      onBack={() => {}}
+      onToggleStatus={() => {}}
+      onRetry={() => {}}
+      onWriteAgain={() => {}}
+      contact={<p>FICHA</p>}
+      footer={<p>CAJA</p>}
+      {...over}
+    />,
+    locale,
+  );
+}
+
+describe("an open thread", () => {
+  test("the header, the days, the messages in order, the contact and the box", () => {
+    const html = pane();
+    const text = textOf(html);
+    expect(text).toContain("Ana Pérez");
+    expect(text).toContain("+34600112233");
+    expect(text).toContain("Ayer");
+    expect(text).toContain("Hoy");
+    expect(text.indexOf("texto a")).toBeLessThan(text.indexOf("texto b"));
+    expect(text).toContain("FICHA");
+    expect(text).toContain("CAJA");
+    expect(html).toContain('role="log"');
+    expect(html).toContain('aria-label="Mensajes de la conversación"');
+  });
+
+  test("an open conversation offers to close it; a closed one says so and offers to reopen it", () => {
+    expect(textOf(pane())).toContain("Cerrar conversación");
+    expect(textOf(pane())).not.toContain("Cerrada");
+    const closed = textOf(
+      pane({ conversation: conversation({ status: "closed" }) }),
+    );
+    expect(closed).toContain("Reabrir conversación");
+    expect(closed).toContain("Cerrada");
+    expect(textOf(pane({}, "en"))).toContain("Close conversation");
+  });
+
+  test("the button waits while the status is being changed, and a failure to change it is said", () => {
+    expect(pane({ statusBusy: true })).toMatch(
+      /<button[^>]*\sdisabled=""[^>]*>Cerrar conversación/,
+    );
+    expect(pane({ statusFailed: true })).toContain('role="alert"');
+    expect(textOf(pane({ statusFailed: true }))).toContain(
+      "No se ha podido cambiar el estado",
+    );
+  });
+
+  test("a thread longer than what was read says earlier messages are not shown", () => {
+    expect(textOf(pane({ hasEarlier: true }))).toContain("mensajes anteriores");
+    expect(textOf(pane())).not.toContain("mensajes anteriores");
+  });
+
+  test("a session that ended while the thread is on screen keeps what was read and says so", () => {
+    const html = pane({ status: "denied" });
+    expect(textOf(html)).toContain("texto a");
+    expect(html).toContain('role="alert"');
+    expect(textOf(html)).toContain("Tu sesión ha terminado");
+  });
+
+  test("a thread with no messages says so", () => {
+    expect(textOf(pane({ messages: [] }))).toContain("Todavía no hay mensajes");
+  });
+
+  test("a refresh that failed keeps what is on screen and says so", () => {
+    const text = textOf(pane({ refreshFailed: true }));
+    expect(text).toContain("texto a");
+    expect(text).toContain("No se ha podido actualizar");
+  });
+
+  test("a back button for the phone, which the large screen hides", () => {
+    const html = pane();
+    expect(html).toContain('aria-label="Volver a la lista"');
+    expect(html).toMatch(
+      /aria-label="Volver a la lista"[^>]*lg:hidden|lg:hidden[^>]*aria-label="Volver a la lista"/,
+    );
+  });
+});
+
+describe("a thread that is not there", () => {
+  test("loading is not an empty thread", () => {
+    const html = pane({ status: "loading", conversation: null, messages: [] });
+    expect(html).toContain('aria-busy="true"');
+    expect(textOf(html)).toContain("Cargando mensajes");
+    expect(textOf(html)).not.toContain("Todavía no hay mensajes");
+  });
+
+  test("a read that failed has a way to try again", () => {
+    const html = pane({ status: "failed", conversation: null, messages: [] });
+    expect(textOf(html)).toContain("No se han podido cargar los mensajes");
+    expect(textOf(html)).toContain("Reintentar");
+  });
+
+  test("a conversation that no longer exists, and a session that ended", () => {
+    expect(
+      textOf(pane({ status: "missing", conversation: null, messages: [] })),
+    ).toContain("ya no existe");
+    expect(
+      textOf(pane({ status: "denied", conversation: null, messages: [] })),
+    ).toContain("Tu sesión ha terminado");
+  });
+});

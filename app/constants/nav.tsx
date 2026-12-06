@@ -11,6 +11,8 @@ import {
   IconTag,
 } from "@/components/ui/icons";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
+import { WhatsAppNavIcon } from "@/(dashboard)/dashboard/whatsapp/_components/nav-icon";
+import { INBOX_PATH } from "@/(dashboard)/dashboard/whatsapp/_lib/selection";
 
 /**
  * `key` indexes both `navIcons` and the `dashboard.nav.*` messages, so the
@@ -24,6 +26,8 @@ export const navLinks = [
   { key: "transactions", href: "/dashboard/transactions" },
   { key: "campaigns", href: "/dashboard/campaigns" },
   { key: "coupons", href: COUPONS_PATH },
+  // Administrators only: the sidebar shows staff and partners a shorter list.
+  { key: "whatsapp", href: INBOX_PATH },
   { key: "races", href: "/dashboard/races" },
   { key: "education", href: "/dashboard/education" },
   { key: "blog", href: "/dashboard/blog" },
@@ -40,4 +44,6 @@ export const navIcons: Record<string, React.ReactNode> = {
   transactions: <IconReceipt />,
   campaigns: <IconMail />,
   coupons: <IconTag />,
+  // The icon with the counter of unread messages (and the cue when it rises).
+  whatsapp: <WhatsAppNavIcon />,
 };

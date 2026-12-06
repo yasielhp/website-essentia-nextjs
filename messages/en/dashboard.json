@@ -17,7 +17,8 @@
     "blog": "Blog",
     "settings": "Settings",
     "campaigns": "Campaigns",
-    "coupons": "Coupons"
+    "coupons": "Coupons",
+    "whatsapp": "WhatsApp"
   },
   "breadcrumbs": {
     "sections": {
@@ -1874,6 +1875,132 @@
       "activeHint": "When active, it is shown on the website, on this service's page."
     }
   },
+
+  "whatsappInbox": {
+    "title": "WhatsApp",
+    "list": {
+      "heading": "Conversations",
+      "tabs": {
+        "unanswered": "Unanswered",
+        "all": "All",
+        "closed": "Closed"
+      },
+      "search": "Search by name or number",
+      "searchClear": "Clear the search",
+      "empty": {
+        "unanswered": "There are no unanswered conversations.",
+        "all": "Nobody has written yet.",
+        "closed": "There are no closed conversations.",
+        "search": "No conversation matches the search."
+      },
+      "loadMore": "Load more",
+      "loadMoreFailed": "Could not load more. Try again.",
+      "refreshFailed": "The list could not be updated. It will try again by itself.",
+      "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+      "you": "You: ",
+      "noPreview": "No messages",
+      "waiting": "Waiting for an answer"
+    },
+    "thread": {
+      "none": "Choose a conversation to see its messages.",
+      "back": "Back to the list",
+      "loading": "Loading messages…",
+      "loadFailed": "The messages could not be loaded.",
+      "missing": "This conversation no longer exists.",
+      "denied": "Your session has ended or this account cannot see the conversations. Sign in again.",
+      "refreshFailed": "Could not update. It will try again by itself.",
+      "earlier": "There are earlier messages that are not shown here.",
+      "empty": "There are no messages yet.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "close": "Close conversation",
+      "reopen": "Reopen conversation",
+      "closedBadge": "Closed",
+      "statusFailed": "The status of the conversation could not be changed.",
+      "messages": "Messages of the conversation"
+    },
+    "bubble": {
+      "ticks": {
+        "sending": "Sending",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "read": "Read",
+        "failed": "Not sent"
+      },
+      "unconfirmed": "We do not know whether it reached her. Check before sending it again.",
+      "failedPrefix": "It was not sent.",
+      "retry": "Write it again",
+      "authorTeam": "Team",
+      "authorAgent": "Automatic assistant",
+      "authorSystem": "System"
+    },
+    "media": {
+      "pending": "Downloading the file…",
+      "failed": "The file she sent could not be saved.",
+      "tooLarge": "The file is too large and is not saved.",
+      "loading": "Loading…",
+      "error": "The file could not be opened.",
+      "retry": "Try again",
+      "open": "Open",
+      "download": "Download",
+      "image": "Photo sent by the client",
+      "audio": "Audio sent by the client",
+      "video": "Video sent by the client",
+      "file": "File"
+    },
+    "reply": {
+      "label": "Reply",
+      "placeholder": "Write a reply…",
+      "send": "Send",
+      "sending": "Sending…",
+      "hint": "Enter sends · Shift + Enter, new line",
+      "windowLeft": "You can reply with free text for {hours} h {minutes} min more.",
+      "windowLeftMinutes": "You can reply with free text for {minutes} min more.",
+      "closed": "More than 24 hours have passed since her last message: WhatsApp only lets you send her an approved template.",
+      "never": "She has not written yet: WhatsApp only lets you message her first with an approved template.",
+      "counter": "{count} / {max}",
+      "tooLong": "The message is too long.",
+      "errors": {
+        "forbidden": "Your session has ended or you do not have permission. Sign in again.",
+        "invalid": "That message cannot be sent.",
+        "window_closed": "The 24-hour window has closed: free text can no longer be sent.",
+        "not_found": "This conversation no longer exists.",
+        "failed": "It could not be sent. Your text is still here.",
+        "timeout": "WhatsApp took too long. Your text is still here: look at the conversation before sending it again.",
+        "unconfirmed": "We do not know whether the message arrived. Look at the conversation and, if it is not there, write it again.",
+        "not_configured": "WhatsApp is not configured on the server: nothing can be sent.",
+        "unknown": "No answer came back. Look at the conversation before sending again: the message may have gone out."
+      }
+    },
+    "contact": {
+      "heading": "Contact",
+      "show": "Show contact",
+      "hide": "Hide contact",
+      "loading": "Loading the contact…",
+      "loadFailed": "The contact could not be loaded.",
+      "unlinked": "This number is not linked to any contact: none has that phone, or several do.",
+      "phone": "Phone",
+      "email": "Email",
+      "open": "Open the contact's page",
+      "consents": "Consents",
+      "appointments": "Appointment notices",
+      "marketing": "News and offers",
+      "stop": "WhatsApp opt-out",
+      "states": {
+        "on": "Yes",
+        "off": "No",
+        "blocked": "Blocked by her opt-out",
+        "emailOnly": "Email only",
+        "whatsappOnly": "WhatsApp only",
+        "stopped": "Opted out on {date}",
+        "notStopped": "No"
+      },
+      "nextBooking": "Next session",
+      "noNextBooking": "No upcoming sessions",
+      "bookingAt": "{date}, {time}"
+    }
+  },
+
   "services": {
     "manual-therapies": "Manual Therapies",
     "facial-therapies": "Therapeutic Facials",

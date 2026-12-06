@@ -17,7 +17,8 @@
     "blog": "Blog",
     "settings": "Ajustes",
     "campaigns": "Campañas",
-    "coupons": "Cupones"
+    "coupons": "Cupones",
+    "whatsapp": "WhatsApp"
   },
   "breadcrumbs": {
     "sections": {
@@ -1874,6 +1875,132 @@
       "activeHint": "Si está activo, se muestra en la web en la página de este servicio."
     }
   },
+
+  "whatsappInbox": {
+    "title": "WhatsApp",
+    "list": {
+      "heading": "Conversaciones",
+      "tabs": {
+        "unanswered": "Sin responder",
+        "all": "Todas",
+        "closed": "Cerradas"
+      },
+      "search": "Buscar por nombre o número",
+      "searchClear": "Borrar la búsqueda",
+      "empty": {
+        "unanswered": "No hay conversaciones sin responder.",
+        "all": "Todavía no ha escrito nadie.",
+        "closed": "No hay conversaciones cerradas.",
+        "search": "Ninguna conversación coincide con la búsqueda."
+      },
+      "loadMore": "Cargar más",
+      "loadMoreFailed": "No se han podido cargar más. Inténtalo de nuevo.",
+      "refreshFailed": "No se ha podido actualizar la lista. Se reintentará sola.",
+      "unread": "{count, plural, one {# mensaje sin leer} other {# mensajes sin leer}}",
+      "you": "Tú: ",
+      "noPreview": "Sin mensajes",
+      "waiting": "Esperando respuesta"
+    },
+    "thread": {
+      "none": "Elige una conversación para ver sus mensajes.",
+      "back": "Volver a la lista",
+      "loading": "Cargando mensajes…",
+      "loadFailed": "No se han podido cargar los mensajes.",
+      "missing": "Esta conversación ya no existe.",
+      "denied": "Tu sesión ha terminado o esta cuenta no puede ver las conversaciones. Vuelve a entrar.",
+      "refreshFailed": "No se ha podido actualizar. Se reintentará sola.",
+      "earlier": "Hay mensajes anteriores que no se muestran aquí.",
+      "empty": "Todavía no hay mensajes.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "close": "Cerrar conversación",
+      "reopen": "Reabrir conversación",
+      "closedBadge": "Cerrada",
+      "statusFailed": "No se ha podido cambiar el estado de la conversación.",
+      "messages": "Mensajes de la conversación"
+    },
+    "bubble": {
+      "ticks": {
+        "sending": "Enviando",
+        "sent": "Enviado",
+        "delivered": "Entregado",
+        "read": "Leído",
+        "failed": "No enviado"
+      },
+      "unconfirmed": "No sabemos si le ha llegado. Comprueba antes de volver a enviarlo.",
+      "failedPrefix": "No se ha enviado.",
+      "retry": "Escribirlo de nuevo",
+      "authorTeam": "Equipo",
+      "authorAgent": "Asistente automático",
+      "authorSystem": "Sistema"
+    },
+    "media": {
+      "pending": "Descargando el archivo…",
+      "failed": "No se ha podido guardar el archivo que envió.",
+      "tooLarge": "El archivo es demasiado grande y no se guarda.",
+      "loading": "Cargando…",
+      "error": "No se ha podido abrir el archivo.",
+      "retry": "Reintentar",
+      "open": "Abrir",
+      "download": "Descargar",
+      "image": "Foto enviada por la clienta",
+      "audio": "Audio enviado por la clienta",
+      "video": "Vídeo enviado por la clienta",
+      "file": "Archivo"
+    },
+    "reply": {
+      "label": "Respuesta",
+      "placeholder": "Escribe una respuesta…",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "hint": "Intro envía · Mayús + Intro, salto de línea",
+      "windowLeft": "Puedes responder con texto libre durante {hours} h {minutes} min más.",
+      "windowLeftMinutes": "Puedes responder con texto libre durante {minutes} min más.",
+      "closed": "Han pasado más de 24 horas desde su último mensaje: WhatsApp solo deja enviarle una plantilla aprobada.",
+      "never": "Todavía no ha escrito: WhatsApp solo deja escribirle primero con una plantilla aprobada.",
+      "counter": "{count} / {max}",
+      "tooLong": "El mensaje es demasiado largo.",
+      "errors": {
+        "forbidden": "Tu sesión ha terminado o no tienes permiso. Vuelve a entrar.",
+        "invalid": "No se puede enviar ese mensaje.",
+        "window_closed": "La ventana de 24 horas se ha cerrado: ya no se puede enviar texto libre.",
+        "not_found": "Esta conversación ya no existe.",
+        "failed": "No se ha podido enviar. Tu texto sigue aquí.",
+        "timeout": "WhatsApp ha tardado demasiado. Tu texto sigue aquí: mira la conversación antes de volver a enviarlo.",
+        "unconfirmed": "No sabemos si el mensaje ha llegado. Míralo en la conversación y, si no está, escríbelo de nuevo.",
+        "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
+        "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que el mensaje haya salido."
+      }
+    },
+    "contact": {
+      "heading": "Ficha",
+      "show": "Ver ficha",
+      "hide": "Ocultar ficha",
+      "loading": "Cargando la ficha…",
+      "loadFailed": "No se ha podido cargar la ficha.",
+      "unlinked": "Este número no está enlazado a ningún contacto: ninguno tiene ese teléfono, o lo tienen varios.",
+      "phone": "Teléfono",
+      "email": "Correo",
+      "open": "Abrir la ficha del contacto",
+      "consents": "Consentimientos",
+      "appointments": "Avisos de cita",
+      "marketing": "Novedades y ofertas",
+      "stop": "Baja por WhatsApp",
+      "states": {
+        "on": "Sí",
+        "off": "No",
+        "blocked": "Bloqueado por su baja",
+        "emailOnly": "Solo por correo",
+        "whatsappOnly": "Solo por WhatsApp",
+        "stopped": "Se dio de baja el {date}",
+        "notStopped": "No"
+      },
+      "nextBooking": "Próxima cita",
+      "noNextBooking": "Sin citas próximas",
+      "bookingAt": "{date}, {time}"
+    }
+  },
+
   "services": {
     "manual-therapies": "Terapias manuales",
     "facial-therapies": "Faciales terapéuticos",
