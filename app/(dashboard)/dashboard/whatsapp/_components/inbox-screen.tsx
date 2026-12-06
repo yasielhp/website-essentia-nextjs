@@ -23,7 +23,7 @@ import {
   type ReplyNotice,
   type SendOutcome,
 } from "../_lib/send-outcome";
-import { seenAtOf, withMessage } from "../_lib/thread";
+import { neverWrote, seenAtOf, withMessage } from "../_lib/thread";
 import { useClock } from "../_lib/use-clock";
 import { useContactPanel } from "../_lib/use-contact-panel";
 import { useConversationList } from "../_lib/use-conversation-list";
@@ -221,7 +221,7 @@ export function InboxScreen() {
         window: conversation.window,
         readAt: thread.readAt,
         now,
-        neverWrote: !messages.some((m) => m.direction === "in"),
+        neverWrote: neverWrote(messages, thread.data?.hasEarlier ?? false),
       })
     : null;
 

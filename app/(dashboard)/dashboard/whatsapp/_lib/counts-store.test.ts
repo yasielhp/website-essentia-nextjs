@@ -205,6 +205,22 @@ describe("a hidden tab, a refusal and a refresh", () => {
     expect(s.store.getSnapshot().unread).toBeNull();
   });
 
+  test("a 401 (no token went out, or the Auth server could not be asked) does NOT end the chain: the next reading may carry a good one", async () => {
+    const s = setup([
+      counts(2),
+      { ok: false, error: "unauthenticated" },
+      counts(5),
+    ]);
+    s.store.subscribe(() => {});
+    await s.settle();
+    await s.tick();
+    expect(s.timers()).toBe(1);
+    expect(s.store.getSnapshot().unread).toBe(2);
+    await s.tick();
+    expect(s.store.getSnapshot().unread).toBe(5);
+    expect(s.cues).toHaveLength(1);
+  });
+
   test("refresh reads now, and does nothing when nobody is watching", async () => {
     const s = setup([counts(1), counts(0)]);
     s.store.refresh();

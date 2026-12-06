@@ -184,12 +184,20 @@ describe("what is not what the routes promise", () => {
 });
 
 describe("the refusals", () => {
-  test("a 401 and a 403 are `forbidden`, whatever the body says", async () => {
-    for (const status of [401, 403]) {
-      for (const body of [{ error: "forbidden" }, {}, { error: "whatever" }]) {
-        const { api: a } = api(json(body, status));
-        expect(await a.summary()).toEqual({ ok: false, error: "forbidden" });
-      }
+  test("a 403 is `forbidden`, whatever the body says: this account may not read the inbox", async () => {
+    for (const body of [{ error: "forbidden" }, {}, { error: "whatever" }]) {
+      const { api: a } = api(json(body, 403));
+      expect(await a.summary()).toEqual({ ok: false, error: "forbidden" });
+    }
+  });
+
+  test("a 401 is not final: it is what a request gets when no token could be sent or the Auth server could not be asked, so it is `unauthenticated` and not `forbidden`", async () => {
+    for (const body of [{ error: "forbidden" }, {}, null]) {
+      const { api: a } = api(json(body, 401));
+      expect(await a.summary()).toEqual({
+        ok: false,
+        error: "unauthenticated",
+      });
     }
   });
 

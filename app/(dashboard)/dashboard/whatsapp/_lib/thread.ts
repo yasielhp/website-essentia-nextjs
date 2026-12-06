@@ -145,3 +145,15 @@ export function appendConversations(
 ): ConversationSummary[] {
   return mergeConversations(list, more);
 }
+
+/**
+ * Whether she has never written, as far as the screen can tell. The thread read
+ * holds only the latest messages: when there are earlier ones, "none of hers on
+ * screen" says nothing about a client who wrote long ago.
+ */
+export function neverWrote(
+  messages: readonly MessageView[],
+  hasEarlier: boolean,
+): boolean {
+  return !hasEarlier && !messages.some((message) => message.direction === "in");
+}

@@ -13,16 +13,18 @@ import type {
  * can be tested with a fake; `client.ts` gives it the one that carries the
  * session's token.
  *
- * The routes answer `{ error }` with a key and a status; here a 401 or a 403
- * is `forbidden` whatever the body says (the session is over or the account is
- * not an administrator's: asking again will not change it), and an answer that
- * is not even JSON (a gateway's page, a dropped connection) is `failed`. What
- * the server answered is never shown as it came: the screen has its own words
- * for each key.
+ * The routes answer `{ error }` with a key and a status; here a 403 is
+ * `forbidden` whatever the body says (this account is not an administrator's:
+ * asking again will not change it) and a 401 is `unauthenticated` (no usable
+ * token on that request: the screen asks again, slowly), and an answer that is
+ * not even JSON (a gateway's page, a dropped connection) is `failed`. What the
+ * server answered is never shown as it came: the screen has its own words for
+ * each key.
  */
 
 export type ApiError =
   | "forbidden"
+  | "unauthenticated"
   | "invalid"
   | "not_found"
   | "not_stored"
@@ -184,9 +186,13 @@ export function createInboxApi(fetcher: FetchLike) {
     } catch {
       body = null;
     }
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, error: "forbidden" };
-    }
+    // A 403 is final: this account may not read the inbox. A 401 is NOT: it
+    // is what a request gets when the token could not be sent (the hourly
+    // renewal had a blip) or the Auth server could not be asked, and the next
+    // request may well carry a good one, so the screen keeps asking (slowly:
+    // the poller backs off) instead of going quiet until a reload.
+    if (response.status === 403) return { ok: false, error: "forbidden" };
+    if (response.status === 401) return { ok: false, error: "unauthenticated" };
     if (!response.ok) {
       const key = isRecord(body) && isString(body.error) ? body.error : "";
       const error = (KNOWN.includes(key) ? key : "failed") as ApiError;

@@ -8,6 +8,7 @@ import {
   deliveryView,
   groupByDay,
   isNearBottom,
+  neverWrote,
   mergeConversations,
   seenAtOf,
   withMessage,
@@ -230,5 +231,21 @@ describe("the list put together", () => {
       [summary("a"), summary("b")],
     );
     expect(list.map((c) => c.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("whether she has ever written", () => {
+  const hers = message({ id: "h" });
+  const ours = message({ id: "o", direction: "out", author: "team" });
+
+  test("never, only when nothing of hers is there and nothing earlier was left out", () => {
+    expect(neverWrote([], false)).toBe(true);
+    expect(neverWrote([ours], false)).toBe(true);
+    expect(neverWrote([hers, ours], false)).toBe(false);
+  });
+
+  test("a thread cut short says nothing: she may have written in the part that is not shown", () => {
+    expect(neverWrote([ours], true)).toBe(false);
+    expect(neverWrote([], true)).toBe(false);
   });
 });

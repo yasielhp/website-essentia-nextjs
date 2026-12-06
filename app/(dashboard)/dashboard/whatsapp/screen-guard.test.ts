@@ -12,10 +12,13 @@ import { join, relative } from "node:path";
  *    document. A client's text, a file's name, Meta's reason are drawn as text
  *    nodes by React, which escapes them; the way to break that is to use the
  *    few APIs that do not, and none is used.
- *  - NEVER STORED IN THE BROWSER: no local or session storage, no IndexedDB, no
- *    cookie written. Drafts, the open conversation and the filters live in the
- *    page's memory and the address; a laptop shared at the desk keeps nothing
- *    of a conversation once the tab is closed.
+ *  - NO SCRIPT KEEPS A CONVERSATION: no local or session storage, no
+ *    IndexedDB, no cookie written. Drafts and the filters live in the page's
+ *    memory, and the open conversation's id in the address (so in the
+ *    browser's history). WHAT THIS DOES NOT COVER: the browser's own HTTP cache
+ *    may keep the files that were drawn (the pictures and sounds come from
+ *    signed addresses, and whether the storage server tells the browser not to
+ *    keep them has not been checked), and nothing here can see that.
  *  - NEVER THE DATABASE: no table, no function and no bucket of the inbox is
  *    named, and no module that holds the service key is loaded (only its TYPES
  *    are, and a type is erased). The screen reads through the routes and acts
@@ -130,7 +133,7 @@ describe("nothing a client wrote is ever markup", () => {
   });
 });
 
-describe("nothing of a conversation is kept in the browser", () => {
+describe("no script of the screen keeps a conversation in the browser", () => {
   test("no storage, no IndexedDB, no cookie written", () => {
     expect(
       offenders(
