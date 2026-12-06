@@ -1,0 +1,86 @@
+"use server";
+
+import {
+  getPromptVersionCore,
+  publishPromptCore,
+  readPromptsCore,
+  restorePromptCore,
+  savePromptDraftCore,
+  type PromptReadReply,
+  type PromptVersionReply,
+  type PromptWriteReply,
+} from "@/lib/whatsapp/agent/prompts";
+
+/**
+ * The administrator's side of the WhatsApp agent's playground (phase 2a):
+ * the editable prompt (read, save a draft, publish, restore an old version),
+ * and, further down, the test conversations and the ratings.
+ *
+ * Administrators only, and the rules are in `app/lib/whatsapp/agent/` (who may
+ * ask, what may be written, an answer within a few seconds whatever the
+ * database does). These are public endpoints like every Server Action: the
+ * access token is checked on the server, never taken on the browser's word,
+ * and an anonymous caller, a staff member, a partner and a client all get the
+ * same `forbidden`.
+ *
+ * A module of actions exports ONLY async functions (a type or a constant
+ * exported from here crashes at run time, and the build does not notice): the
+ * shapes of the answers are in the modules the cores live in.
+ *
+ * THE MODEL IS NOT CALLED FROM HERE. A turn of the agent can take most of a
+ * minute and Next runs the Server Actions of a page one at a time, so a turn
+ * would hold up every save and rating queued behind it: it is the route
+ * `POST /api/dashboard/whatsapp-agent/turn`.
+ *
+ * THERE IS NO DELETE, on purpose: the history is the table, and a version that
+ * is not wanted any more is simply not published. `agent-writes.test.ts` fails
+ * if anything deletes from the agent's tables, or if an action here is named
+ * like a deletion.
+ *
+ * Never throw and never return the database's text: every failure is a key the
+ * screen translates.
+ */
+
+/** The editor's view: the draft, the live prompt, the history. */
+export async function getAgentPrompt(
+  accessToken: string | null,
+): Promise<PromptReadReply> {
+  return readPromptsCore(accessToken);
+}
+
+/** One version with its text, for the history's diff. */
+export async function getAgentPromptVersion(
+  accessToken: string | null,
+  version: number,
+): Promise<PromptVersionReply> {
+  return getPromptVersionCore(accessToken, version);
+}
+
+/**
+ * Saves the text as the draft. The input is `{ body, note?, expected }`:
+ * `expected` is what the view being edited said (`PromptView.expected`), and
+ * the write lands only if the prompt is still as that view read it, else the
+ * answer is `stale`.
+ */
+export async function saveAgentPromptDraft(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromptWriteReply> {
+  return savePromptDraftCore(accessToken, input);
+}
+
+/** Puts the saved draft live (`{ expected }`). */
+export async function publishAgentPrompt(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromptWriteReply> {
+  return publishPromptCore(accessToken, input);
+}
+
+/** Brings an old version back as a new draft (`{ version, expected }`). */
+export async function restoreAgentPrompt(
+  accessToken: string | null,
+  input: unknown,
+): Promise<PromptWriteReply> {
+  return restorePromptCore(accessToken, input);
+}
