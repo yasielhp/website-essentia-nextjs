@@ -738,6 +738,28 @@ function isRetryableStatus(status: number): boolean {
   );
 }
 
+/**
+ * Graph API error codes that mean "try again later" whatever the HTTP status:
+ * Meta answers its rate limits (4, 17, 32, 613, 80007, 130429) and its
+ * temporary errors (1, 2, 341, 368) with 400 as often as with 429 or 5xx, and
+ * a file given up on for one of those would be lost for good (the cron only
+ * retries what is still pending). An error that says `is_transient` is the
+ * same case. Code 100 (a bad parameter) is deliberately not here.
+ */
+const TRANSIENT_GRAPH_CODES = new Set([
+  1, 2, 4, 17, 32, 341, 368, 613, 80007, 130429,
+]);
+
+function isTransientGraphError(
+  error: (MetaError & { is_transient?: unknown }) | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.is_transient === true) return true;
+  return (
+    typeof error.code === "number" && TRANSIENT_GRAPH_CODES.has(error.code)
+  );
+}
+
 export type MediaInfoResult =
   | {
       status: "ok";
@@ -771,7 +793,10 @@ export async function fetchMediaInfo(
     const response = await graphFetch(mediaId, { strictRedirects: true });
     const payload = (await response.json().catch(() => null)) as
       | (MetaResponse & {
-          error?: MetaError & { error_subcode?: number };
+          error?: MetaError & {
+            error_subcode?: number;
+            is_transient?: unknown;
+          };
           url?: unknown;
           mime_type?: unknown;
           sha256?: unknown;
@@ -794,7 +819,9 @@ export async function fetchMediaInfo(
       return {
         status: "failed",
         error: metaErrorMessage(payload, response.status),
-        retryable: isRetryableStatus(response.status),
+        retryable:
+          isRetryableStatus(response.status) ||
+          isTransientGraphError(payload?.error),
       };
     }
 

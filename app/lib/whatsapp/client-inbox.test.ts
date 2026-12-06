@@ -458,6 +458,36 @@ describe("fetchMediaInfo", () => {
     }
   });
 
+  test("a rate limit or a temporary error of the Graph API is retryable even when it comes as a 400", async () => {
+    for (const error of [
+      { message: "(#4) Application request limit reached", code: 4 },
+      { message: "(#17) User request limit reached", code: 17 },
+      {
+        message: "(#613) Calls to this api have exceeded the rate limit",
+        code: 613,
+      },
+      { message: "Rate limit hit", code: 80007 },
+      { message: "An unknown error occurred", code: 1 },
+      { message: "Something went wrong", code: 100, is_transient: true },
+    ]) {
+      mockFetch([json({ error }, 400)]);
+      expect(await withEnv(CONFIGURED, () => fetchMediaInfo("123"))).toEqual({
+        status: "failed",
+        error: error.message,
+        retryable: true,
+      });
+    }
+    // A bad parameter is not transient, and neither is a transient flag that is not `true`.
+    mockFetch([
+      json({ error: { message: "bad", code: 100, is_transient: "yes" } }, 400),
+    ]);
+    expect(await withEnv(CONFIGURED, () => fetchMediaInfo("123"))).toEqual({
+      status: "failed",
+      error: "bad",
+      retryable: false,
+    });
+  });
+
   test("a network error never throws and may be tried again; a redirect is an error", async () => {
     mockFetch([new Error("ECONNRESET")]);
     expect(await withEnv(CONFIGURED, () => fetchMediaInfo("123"))).toEqual({
