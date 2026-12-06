@@ -2,6 +2,8 @@ import type { DetailsState } from "@/types";
 import { readStorage } from "@/storage/booking-storage";
 import { bookableServices, type BookableService } from "@/data/services-data";
 import { buildSteps } from "@/utils/calendar-helpers";
+import { localDateStr } from "@/utils/format";
+import { sessionStartsAt } from "@/lib/bookings/cancellation-window";
 
 /**
  * A booking as the public form fills it in, and how it starts.
@@ -140,6 +142,29 @@ export function resumeStep(savedStep: number | undefined): number {
   return Math.min(savedStep ?? 0, DETAILS_STEP_INDEX);
 }
 
+/**
+ * The day and hour a saved visit comes back with, or neither.
+ *
+ * A visit kept in the browser can be days old: a day and hour that are
+ * already gone (on the Canary clock) are dropped, and she picks them again on
+ * the calendar, with everything else as she left it. Without a time, the day
+ * is kept until it ends. Kept, a past day went on to the last step, which the
+ * server refuses (seen 2026-12-06: a visit from September).
+ */
+export function restoredMoment(
+  savedDate: string | null | undefined,
+  savedTime: string | null | undefined,
+  now: number = Date.now(),
+): { date: Date | null; time: string | null } {
+  if (!savedDate) return { date: null, time: null };
+  const date = new Date(savedDate);
+  if (Number.isNaN(date.getTime())) return { date: null, time: null };
+  const time = savedTime ?? null;
+  const startsAt = sessionStartsAt(localDateStr(date), time ?? "23:59");
+  if (!startsAt || startsAt.getTime() <= now) return { date: null, time: null };
+  return { date, time };
+}
+
 export type InitArg = { slug: string | null; startStep: number };
 
 export function initState({ slug, startStep }: InitArg): BookingState {
@@ -166,6 +191,7 @@ export function initState({ slug, startStep }: InitArg): BookingState {
   const service = saved.serviceId
     ? (bookableServices.find((s) => s.id === saved.serviceId) ?? null)
     : null;
+  const moment = restoredMoment(saved.selectedDate, saved.selectedTime);
   return {
     step: resumeStep(saved.step),
     selectedService: service,
@@ -178,8 +204,8 @@ export function initState({ slug, startStep }: InitArg): BookingState {
     selectedDuration: saved.selectedDuration ?? null,
     staffId: saved.staffId ?? null,
     staffName: saved.staffName ?? null,
-    selectedDate: saved.selectedDate ? new Date(saved.selectedDate) : null,
-    selectedTime: saved.selectedTime ?? null,
+    selectedDate: moment.date,
+    selectedTime: moment.time,
     details: saved.details ?? EMPTY_DETAILS,
     submitted: false,
     loading: false,

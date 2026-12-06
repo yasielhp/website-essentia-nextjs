@@ -64,6 +64,8 @@ export type ConfirmEffects = {
   next: ConfirmNext;
   /** The hour was taken: the calendar's own message, not the step's. */
   slotTaken: boolean;
+  /** The hour is already past: the calendar says so instead of "taken". */
+  hourPassed: boolean;
   problem: ConfirmProblem | null;
   /**
    * The coupon row is brought into view: its notice is about to appear there,
@@ -87,6 +89,7 @@ const NOTHING: ConfirmEffects = {
   bookingId: null,
   next: { to: "stay" },
   slotTaken: false,
+  hourPassed: false,
   problem: null,
   scrollToCoupon: false,
   coupon: { kind: "none" },
@@ -134,6 +137,16 @@ export function effectsOfConfirm(
     // still hers. Back to the calendar, to pick another.
     case "slotTaken":
       return { ...NOTHING, slotTaken: true, next: { to: "datetime" } };
+
+    // The day and hour are already past: back to the calendar, the rest of
+    // her booking as it was, with the calendar's notice saying why.
+    case "hourPassed":
+      return {
+        ...NOTHING,
+        slotTaken: true,
+        hourPassed: true,
+        next: { to: "datetime" },
+      };
 
     // The coupon does not work: nothing written, the draft is still a draft.
     // She stays, the coupon is cleared and the notice says why. The visit is

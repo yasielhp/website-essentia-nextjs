@@ -392,6 +392,18 @@ describe("the calendar sets the day and the hour of a draft, and only of a draft
     expect(only()).toMatchObject({ date: "2099-08-20", time: "10:30" });
   });
 
+  test("a day and hour already past (Canary time) are not written to the draft", async () => {
+    tables.bookings.push(draftRow());
+    expect(
+      await actions.setPublicDraftTime({
+        draftId: DRAFT,
+        date: "2020-09-10",
+        time: "10:15",
+      }),
+    ).toEqual({ ok: false, error: "invalid" });
+    expect(only().time).toBeNull();
+  });
+
   test("a booking that is not a draft is left as it is", async () => {
     tables.bookings.push(
       draftRow({ status: "confirmed", date: "2099-01-01", time: "09:00" }),
@@ -720,14 +732,14 @@ describe("a draft is the browser's that started it", () => {
 });
 
 describe("what the last step checks on the server", () => {
-  test("a day already past (Canary time) is refused", async () => {
+  test("a day already past (Canary time) is refused as past, and nothing is written", async () => {
     tables.bookings.push(draftRow());
     expect(
       await actions.confirmPublicBooking(
         null,
         confirmation({ date: "2020-01-01" }),
       ),
-    ).toEqual({ kind: "invalid" });
+    ).toEqual({ kind: "past" });
     expect(only().status).toBe("draft");
   });
 

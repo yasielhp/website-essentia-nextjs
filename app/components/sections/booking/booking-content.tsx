@@ -106,6 +106,8 @@ type BookingLocalState = {
    * cleared, until she picks another.
    */
   slotTaken: boolean;
+  /** With `slotTaken`: the hour was not taken but is already past. */
+  hourPassed: boolean;
   /** The last step did not go on to the bank, and why, said on the page. */
   confirmProblem: ConfirmProblem | null;
 };
@@ -130,6 +132,7 @@ const INITIAL_LOCAL_STATE: BookingLocalState = {
   checking: false,
   settled: null,
   slotTaken: false,
+  hourPassed: false,
   confirmProblem: null,
 };
 
@@ -231,6 +234,7 @@ function BookingContentInner() {
     checking,
     settled,
     slotTaken,
+    hourPassed,
     confirmProblem,
   } = local;
 
@@ -562,7 +566,7 @@ function BookingContentInner() {
     if (coupon.view.busy) return;
     confirming.current = true;
     dispatch({ type: "CONFIRM_START" });
-    updateLocal({ slotTaken: false, confirmProblem: null });
+    updateLocal({ slotTaken: false, hourPassed: false, confirmProblem: null });
 
     // The coupon whose answer is on screen, with the total shown: the checkout
     // is told to expect exactly that. None when she holds none, it failed or
@@ -610,7 +614,7 @@ function BookingContentInner() {
         ? {}
         : { settled: fx.settled === "reset" ? null : fx.settled }),
       ...(fx.bookingId ? { bookingId: fx.bookingId } : {}),
-      ...(fx.slotTaken ? { slotTaken: true } : {}),
+      ...(fx.slotTaken ? { slotTaken: true, hourPassed: fx.hourPassed } : {}),
       ...(fx.problem ? { confirmProblem: fx.problem } : {}),
     });
     if (fx.coupon.kind === "refused") {
@@ -735,7 +739,7 @@ function BookingContentInner() {
           role="alert"
           className="rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
         >
-          {tConfirmStep("slotTaken")}
+          {hourPassed ? tResume("hourPassed") : tConfirmStep("slotTaken")}
         </p>
       )}
 

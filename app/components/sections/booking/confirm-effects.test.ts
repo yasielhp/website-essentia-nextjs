@@ -61,6 +61,7 @@ describe("an answer that made no booking leaves her saved visit and her beliefs 
       { kind: "busy" },
       { kind: "incomplete", errors: { consent: "consentRequired" } },
       { kind: "slotTaken" },
+      { kind: "hourPassed" },
     ] as ConfirmResult[]) {
       const fx = effectsOfConfirm(result);
       expect(fx.clearVisit).toBe(false);
@@ -418,5 +419,17 @@ describe("`changed` with no coupon in play is not a price she was shown", () => 
       /effectsOfConfirm\(result, \{\s*couponInPlay: couponInPlay !== null,\s*\}\)/,
     );
     expect(CONTENT).toMatch(/coupon: couponInPlay,/);
+  });
+});
+
+describe("an hour already past at the last step", () => {
+  test("goes back to the calendar, with the past-hour notice instead of 'taken'", () => {
+    expect(effectsOfConfirm({ kind: "hourPassed" })).toMatchObject({
+      next: { to: "datetime" },
+      slotTaken: true,
+      hourPassed: true,
+      problem: null,
+    });
+    expect(effectsOfConfirm({ kind: "slotTaken" }).hourPassed).toBe(false);
   });
 });

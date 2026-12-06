@@ -225,6 +225,11 @@ export type ConfirmResult =
    */
   | { kind: "slotTaken" }
   /**
+   * The day and hour she chose are already past (a visit restored from days
+   * ago, or a page left open): nothing was written; she picks another hour.
+   */
+  | { kind: "hourPassed" }
+  /**
    * The booking could not be confirmed (the database did not answer, or the
    * server did not take what was sent): nothing is charged and she may try
    * again from the same step.
@@ -394,6 +399,9 @@ export async function confirmBooking({
       // No payment is opened for an hour she cannot have.
       case "slot_taken":
         return { kind: "slotTaken" };
+      // The day and hour are gone: nothing was written. Back to the calendar.
+      case "past":
+        return { kind: "hourPassed" };
       // Nothing was confirmed: the checkout opens only on a booking that is
       // waiting for its payment, so no payment is opened either.
       case "failed":

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { initState } from "./booking-state";
+import { initState, restoredMoment } from "./booking-state";
 
 /**
  * How an abandoned booking comes back. The required box of the details step IS
@@ -101,5 +101,47 @@ describe("initState: resuming a booking", () => {
     const state = initState({ slug: "manual-therapies", startStep: 1 });
     expect(state.step).toBe(1);
     expect(state.details.consent).toBe(false);
+  });
+});
+
+describe("restoredMoment: a saved visit's day and hour", () => {
+  const NOW = Date.parse("2026-12-06T15:03:00Z");
+  const day = (y: number, m: number, d: number) =>
+    new Date(y, m - 1, d).toISOString();
+
+  test("a day and hour already gone are dropped, both (seen: a visit from September)", () => {
+    expect(restoredMoment(day(2026, 9, 10), "10:15", NOW)).toEqual({
+      date: null,
+      time: null,
+    });
+  });
+
+  test("an hour earlier today is dropped; a later one today is kept", () => {
+    expect(restoredMoment(day(2026, 12, 6), "10:15", NOW).date).toBeNull();
+    const later = restoredMoment(day(2026, 12, 6), "18:00", NOW);
+    expect(later.time).toBe("18:00");
+    expect(later.date).not.toBeNull();
+  });
+
+  test("a day with no hour is kept until it ends", () => {
+    expect(restoredMoment(day(2026, 12, 6), null, NOW).date).not.toBeNull();
+    expect(restoredMoment(day(2026, 12, 5), null, NOW).date).toBeNull();
+  });
+
+  test("a future day and hour come back as they were", () => {
+    const back = restoredMoment(day(2026, 12, 20), "11:00", NOW);
+    expect(back.time).toBe("11:00");
+    expect(back.date?.getDate()).toBe(20);
+  });
+
+  test("nothing, or something that is not a date, is nothing", () => {
+    expect(restoredMoment(null, "10:00", NOW)).toEqual({
+      date: null,
+      time: null,
+    });
+    expect(restoredMoment("not a date", "10:00", NOW)).toEqual({
+      date: null,
+      time: null,
+    });
   });
 });

@@ -183,6 +183,8 @@ export type ConfirmPublicResult =
   | { kind: "not_draft" }
   /** The professional's hour is not free (taken, or not offered any more). */
   | { kind: "slot_taken" }
+  /** The session's day and hour are already past (Canary clock): nothing written. */
+  | { kind: "past" }
   /** The database did not answer: nothing is known. */
   | { kind: "failed" }
   /** Not what the form sends, or a choice the centre does not offer. */
@@ -567,6 +569,12 @@ export async function setPublicDraftTimeCore(
   if (!holdsClaim(deps.visitor.claims, draftId)) {
     return { ok: false, error: "not_yours" };
   }
+  // No hour in the past is written to a draft (Canary clock), the same rule
+  // as the last step's.
+  const startsAt = sessionStartsAt(date, time);
+  if (!startsAt || startsAt.getTime() <= (deps.now?.() ?? Date.now())) {
+    return { ok: false, error: "invalid" };
+  }
   if (!allowed(deps, "time")) return { ok: false, error: "rate_limited" };
   try {
     const { error } = await getAdminClient()
@@ -618,7 +626,11 @@ export async function confirmPublicBookingCore(
 
   // Not in the past, on the Canary clock.
   const startsAt = sessionStartsAt(input.date, input.time);
-  if (!startsAt || startsAt.getTime() <= now) return { kind: "invalid" };
+  if (!startsAt) return { kind: "invalid" };
+  // A day and hour already gone (a visit restored from days ago, or a page
+  // left open past the hour): said as such, so the form sends her back to the
+  // calendar instead of showing a failure she cannot fix by pressing again.
+  if (startsAt.getTime() <= now) return { kind: "past" };
 
   const draftId =
     input.draftId && holdsClaim(deps.visitor.claims, input.draftId)
