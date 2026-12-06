@@ -525,22 +525,28 @@ export function fakeInboxDb(tables: InboxTables, options: Options = {}) {
     const newest =
       conversation.last_message_at === null ||
       compare(sent, String(conversation.last_message_at)) >= 0;
-    conversation.status = "open";
-    conversation.last_inbound_at = later(conversation.last_inbound_at, sent);
+    // A reaction is stored and shown on the list, and is nothing to answer.
+    const answerable = args.p_kind !== "reaction";
+    if (answerable) {
+      conversation.status = "open";
+      conversation.last_inbound_at = later(conversation.last_inbound_at, sent);
+    }
     conversation.last_message_at = later(conversation.last_message_at, sent);
     if (newest) {
       conversation.last_message_preview = preview;
       conversation.last_message_direction = "in";
     }
-    conversation.unread_count = (conversation.unread_count as number) + 1;
-    const wasEmpty =
-      conversation.unanswered_since === null ||
-      conversation.unanswered_since === undefined;
-    conversation.unanswered_since = earlier(
-      conversation.unanswered_since,
-      sent,
-    );
-    if (wasEmpty) conversation.alerted_at = null;
+    if (answerable) {
+      conversation.unread_count = (conversation.unread_count as number) + 1;
+      const wasEmpty =
+        conversation.unanswered_since === null ||
+        conversation.unanswered_since === undefined;
+      conversation.unanswered_since = earlier(
+        conversation.unanswered_since,
+        sent,
+      );
+      if (wasEmpty) conversation.alerted_at = null;
+    }
     conversation.updated_at = now().toISOString();
 
     return [

@@ -58,11 +58,23 @@
 --                            a row was really inserted, moves the conversation:
 --                            `status = 'open'`, `last_inbound_at`, `last_*`,
 --                            `unread_count + 1`, `unanswered_since` (the earlier
---                            of what it was and this message's time). A message Meta sends again changes nothing
---                            and counts once. A message that arrives late
---                            (older than the last one) never shortens the
---                            window nor puts an older preview on the list, and
---                            a NULL never wipes a known contact or profile name.
+--                            of what it was and this message's time). A message
+--                            Meta sends again changes nothing and counts once.
+--                            A message that arrives late (older than the last
+--                            one) never shortens the window nor puts an older
+--                            preview on the list, and a NULL never wipes a
+--                            known contact or profile name.
+--                            A REACTION (a thumbs-up on what we sent: very
+--                            often on a booking notice) is stored and shown on
+--                            the list's line, but it is nothing to answer: it
+--                            does not count as unread, does not start a wait
+--                            (so the office is never emailed about one), does
+--                            not reopen a closed conversation and does not move
+--                            `last_inbound_at`, because nobody has confirmed
+--                            that Meta opens its 24-hour window for one: a
+--                            window judged too short only sends the team to a
+--                            template, one judged too long makes Meta refuse
+--                            the text (131047).
 --                            Parameters, all by name (PostgREST picks the
 --                            function by the names it is sent; the last seven
 --                            default to NULL, so a call that leaves a key out
@@ -257,6 +269,8 @@ DECLARE
   v_message uuid;
   v_sent timestamptz := COALESCE(p_sent_at, now());
   v_preview text := left(COALESCE(p_preview, ''), 200);
+  -- Whether the message is something to answer (see the header): a reaction is not.
+  v_answerable boolean := p_kind IS DISTINCT FROM 'reaction';
 BEGIN
   -- Already recorded: answer with it and touch nothing.
   SELECT m.id, m.conversation_id INTO v_message, v_conversation
@@ -299,8 +313,10 @@ BEGIN
   END IF;
 
   UPDATE public.whatsapp_conversations c SET
-    status = 'open',
-    last_inbound_at = GREATEST(c.last_inbound_at, v_sent),
+    status = CASE WHEN v_answerable THEN 'open' ELSE c.status END,
+    last_inbound_at = CASE
+      WHEN v_answerable THEN GREATEST(c.last_inbound_at, v_sent)
+      ELSE c.last_inbound_at END,
     last_message_at = GREATEST(c.last_message_at, v_sent),
     last_message_preview = CASE
       WHEN c.last_message_at IS NULL OR v_sent >= c.last_message_at THEN v_preview
@@ -308,9 +324,13 @@ BEGIN
     last_message_direction = CASE
       WHEN c.last_message_at IS NULL OR v_sent >= c.last_message_at THEN 'in'
       ELSE c.last_message_direction END,
-    unread_count = c.unread_count + 1,
-    unanswered_since = LEAST(c.unanswered_since, v_sent),
-    alerted_at = CASE WHEN c.unanswered_since IS NULL THEN NULL ELSE c.alerted_at END,
+    unread_count = c.unread_count + CASE WHEN v_answerable THEN 1 ELSE 0 END,
+    unanswered_since = CASE
+      WHEN v_answerable THEN LEAST(c.unanswered_since, v_sent)
+      ELSE c.unanswered_since END,
+    alerted_at = CASE
+      WHEN v_answerable AND c.unanswered_since IS NULL THEN NULL
+      ELSE c.alerted_at END,
     updated_at = now()
   WHERE c.id = v_conversation;
 

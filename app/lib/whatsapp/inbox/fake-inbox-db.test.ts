@@ -73,7 +73,7 @@ describe("`record_whatsapp_inbound`", () => {
     preview?: string;
   };
 
-  const steps: (Step | { answer: string })[] = [
+  const steps: (Step | { answer: string } | { close: true })[] = [
     {
       providerId: "wamid.A",
       body: "uno",
@@ -122,6 +122,27 @@ describe("`record_whatsapp_inbound`", () => {
       sentAt: "2026-12-07T10:31:00.000Z",
       preview: "Foto",
     },
+    // The team answers her again and closes it; then a thumbs-up arrives: shown on
+    // the list, but nothing to answer (no wait, nothing unread, still closed).
+    { answer: "2026-12-07T10:40:00.000Z" },
+    { close: true },
+    {
+      providerId: "wamid.F",
+      kind: "reaction",
+      body: "👍",
+      sentAt: "2026-12-07T10:45:00.000Z",
+      preview: "Reacción: 👍",
+    },
+    // A reaction from a number that never wrote makes a conversation with no
+    // window, nothing unread and no wait.
+    {
+      phone: "+34622000333",
+      providerId: "wamid.G",
+      kind: "reaction",
+      body: "❤️",
+      sentAt: "2026-12-07T10:50:00.000Z",
+      preview: "Reacción: ❤️",
+    },
   ];
 
   const iso = (value: unknown) =>
@@ -154,7 +175,21 @@ describe("`record_whatsapp_inbound`", () => {
     });
 
     for (const step of steps) {
-      if ("answer" in step) {
+      if ("close" in step) {
+        await db.query(
+          "UPDATE whatsapp_conversations SET status = 'closed', unread_count = 0, unanswered_since = NULL, alerted_at = NULL WHERE phone = $1",
+          [P],
+        );
+        Object.assign(
+          tables.whatsapp_conversations.find((c) => c.phone === P)!,
+          {
+            status: "closed",
+            unread_count: 0,
+            unanswered_since: null,
+            alerted_at: null,
+          },
+        );
+      } else if ("answer" in step) {
         await db.query(
           "UPDATE whatsapp_conversations SET unanswered_since = NULL, alerted_at = $1 WHERE phone = $2",
           [step.answer, P],

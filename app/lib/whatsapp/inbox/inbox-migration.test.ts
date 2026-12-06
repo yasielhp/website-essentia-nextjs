@@ -629,6 +629,60 @@ describe("recording a message", () => {
     expect(iso(c.unanswered_since)).toBe("2026-12-07T10:00:00.000Z");
   });
 
+  test("a reaction is stored and shown on the list, but it is nothing to answer: no unread, no wait, no alert, no reopening, no window", async () => {
+    await record({
+      providerId: "wamid.A",
+      preview: "uno",
+      sentAt: "2026-12-07T10:00:00Z",
+    });
+    // The team answered and closed it; an old alert is still on the row.
+    await db.exec(
+      "UPDATE whatsapp_conversations SET status = 'closed', unread_count = 0, unanswered_since = NULL, alerted_at = '2026-12-07T10:20:00Z'",
+    );
+    const reacted = await record({
+      providerId: "wamid.R",
+      kind: "reaction",
+      body: "👍",
+      preview: "Reacción: 👍",
+      sentAt: "2026-12-07T10:30:00Z",
+    });
+    expect(reacted.inserted).toBe(true);
+    const c = await conversation();
+    expect(c.status).toBe("closed");
+    expect(c.unread_count).toBe(0);
+    expect(c.unanswered_since).toBeNull();
+    expect(iso(c.alerted_at)).toBe("2026-12-07T10:20:00.000Z");
+    // Her last MESSAGE is still the first one: the window counts from it.
+    expect(iso(c.last_inbound_at)).toBe("2026-12-07T10:00:00.000Z");
+    // The list's line is the reaction's, and the message is in the thread.
+    expect(c.last_message_preview).toBe("Reacción: 👍");
+    expect(iso(c.last_message_at)).toBe("2026-12-07T10:30:00.000Z");
+    expect(
+      await rows("SELECT kind FROM whatsapp_messages ORDER BY provider_id"),
+    ).toEqual([{ kind: "text" }, { kind: "reaction" }]);
+    // Delivered again, it is still one.
+    expect(
+      (await record({ providerId: "wamid.R", kind: "reaction", body: "👍" }))
+        .inserted,
+    ).toBe(false);
+  });
+
+  test("a reaction from a number that never wrote makes a conversation with no window, nothing unread and nothing to answer", async () => {
+    await record({
+      providerId: "wamid.R",
+      kind: "reaction",
+      body: "❤️",
+      preview: "Reacción: ❤️",
+      sentAt: "2026-12-07T10:00:00Z",
+    });
+    const c = await conversation();
+    expect(c.status).toBe("open");
+    expect(c.unread_count).toBe(0);
+    expect(c.unanswered_since).toBeNull();
+    expect(c.last_inbound_at).toBeNull();
+    expect(c.last_message_preview).toBe("Reacción: ❤️");
+  });
+
   test("numbers do not share a conversation, and two messages of a new number make one", async () => {
     await record({ phone: "+34600000001", providerId: "wamid.1" });
     await record({ phone: "+34600000002", providerId: "wamid.2" });
