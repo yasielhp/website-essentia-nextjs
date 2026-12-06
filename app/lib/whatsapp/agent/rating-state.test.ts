@@ -235,6 +235,12 @@ describe("the window", () => {
     expect(badModalReducer(state, { type: "close" })).toBe(state);
   });
 
+  test("a save that landed closes the window, even while it was saving", () => {
+    let state = badModalReducer(open(), { type: "text", text: "algo" });
+    state = badModalReducer(state, { type: "submit" });
+    expect(badModalReducer(state, { type: "saved" })).toEqual(CLOSED_MODAL);
+  });
+
   test("a problem keeps the text and frees the window; typing again clears it", () => {
     let state = badModalReducer(open(), { type: "text", text: "algo" });
     state = badModalReducer(state, { type: "submit" });

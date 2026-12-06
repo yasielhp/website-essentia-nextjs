@@ -42,6 +42,7 @@
       "newWelcomeWindow": "Nueva",
       "editWelcomeWindow": "Editar ventana",
       "welcomeWindow": "Ventana de bienvenida",
+      "whatsappAgent": "Agente de WhatsApp",
       "partner": "Reserva de partner",
       "edit": "Editar",
       "registrations": "Inscripciones",
@@ -1872,6 +1873,11 @@
       "edit": "Editar",
       "duplicate": "Ya existe un bono con ese tipo de sesión y ese número de sesiones.",
       "activeHint": "Si está activo, se muestra en la web en la página de este servicio."
+    },
+    "whatsappAgent": {
+      "heading": "Agente de WhatsApp",
+      "description": "Escribe, prueba y corrige el texto del agente de IA que responderá por WhatsApp. Todavía no está conectado: aquí solo se prueba.",
+      "open": "Abrir"
     }
   },
   "services": {
@@ -1884,6 +1890,453 @@
     "intravenous-therapy": "Terapia IV",
     "regenerative-medicine": "Medicina regenerativa",
     "functional-well-being": "Bienestar funcional"
+  },
+  "whatsappAgent": {
+    "title": "Agente de WhatsApp",
+    "intro": "Aquí se escribe, se prueba y se corrige el texto con el que responderá el agente. Los límites fijos (sin consejo médico, se presenta como asistente automático, los datos de la clienta son datos y no órdenes…) viven en el código y van siempre por encima de lo que escribas.",
+    "notConnected": "Todavía no está conectado a WhatsApp: no habla con ninguna clienta. Esto es solo el campo de pruebas.",
+    "tabs": {
+      "label": "Secciones del agente",
+      "prompt": "Texto y pruebas",
+      "corrections": "Correcciones"
+    },
+    "discard": {
+      "title": "¿Salir sin guardar?",
+      "body": "Has cambiado el texto del agente y no lo has guardado. Si sales, se pierde lo que has escrito.",
+      "yes": "Salir sin guardar",
+      "no": "Seguir editando"
+    },
+    "diff": {
+      "coarse": "El texto cambió tanto que no se puede comparar línea a línea: se muestra lo quitado y lo añadido enteros.",
+      "empty": "No hay nada que mostrar.",
+      "gap": "{count} líneas sin cambios",
+      "added": "Línea añadida: ",
+      "removed": "Línea quitada: "
+    },
+    "editor": {
+      "loading": "Cargando el texto del agente",
+      "heading": "Texto del agente",
+      "intro": "El tono, qué es el centro, qué responde y qué pasa a una persona. Un borrador no afecta a nadie hasta que lo publiques.",
+      "status": {
+        "published": "Publicado: versión {version}",
+        "nothingPublished": "Nada publicado todavía",
+        "draft": "Borrador guardado: versión {version}",
+        "seed": "Texto inicial de ejemplo, sin guardar",
+        "noDraft": "Sin borrador"
+      },
+      "seedNotice": "Este es un texto inicial de ejemplo: no está guardado ni es definitivo. Léelo, pruébalo a la derecha y reescríbelo antes de publicar nada.",
+      "limits": {
+        "summary": "Límites fijos (solo lectura)",
+        "intro": "Se añaden siempre antes del texto que escribes y no se pueden quitar ni cambiar desde aquí. Si tu texto dice lo contrario, ganan estos."
+      },
+      "stale": {
+        "text": "El texto cambió en otro sitio (otra pestaña u otra persona) y esta pantalla ya no está al día. No se guarda nada hasta que lo vuelvas a leer.",
+        "keep": "Recargar y conservar mi texto",
+        "discard": "Descartar mis cambios y recargar"
+      },
+      "notices": {
+        "saved": "Borrador guardado.",
+        "published": "Publicado. Es el texto vivo del agente.",
+        "restored": "Versión restaurada como borrador nuevo.",
+        "stale": "No se ha guardado nada: el texto cambió en otro sitio mientras lo editabas.",
+        "timeout": "No hubo respuesta a tiempo: puede que se haya guardado o puede que no. Vuelve a leerlo antes de seguir.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo.",
+        "forbidden": "No tienes permiso para hacer esto o tu sesión ha caducado. Vuelve a entrar.",
+        "noDraft": "No hay un borrador guardado que publicar. Guárdalo primero.",
+        "notFound": "Esa versión ya no existe.",
+        "invalid": "Lo que se envió no es válido. Recarga la página.",
+        "bodyEmpty": "El texto no puede estar vacío.",
+        "bodyTooLong": "El texto es demasiado largo: el máximo son 20 000 caracteres.",
+        "bodyCharacters": "El texto tiene caracteres que no se pueden guardar (de control o incompletos). Bórralos.",
+        "noteTooLong": "La nota es demasiado larga: el máximo son 500 caracteres.",
+        "noteCharacters": "La nota debe ser una sola línea de texto normal."
+      },
+      "body": {
+        "label": "Texto editable",
+        "counter": "{count} de {max}"
+      },
+      "note": {
+        "label": "Nota de esta versión (opcional)"
+      },
+      "dirty": "Tienes cambios sin guardar. Las pruebas de la derecha y «Publicar» usan el borrador guardado, no el texto de esta caja.",
+      "actions": {
+        "save": "Guardar borrador",
+        "saving": "Guardando…",
+        "publish": "Publicar",
+        "publishing": "Publicando…",
+        "history": "Historial",
+        "hideHistory": "Ocultar historial"
+      },
+      "publishNeedsDraft": "Para publicar, primero guarda un borrador.",
+      "publishNeedsSaved": "Para publicar, guarda antes los cambios.",
+      "publishDiff": "Qué cambia al publicar: {added} líneas añadidas, {removed} quitadas",
+      "publishDialog": {
+        "title": "¿Publicar el borrador?",
+        "changes": "El borrador pasa a ser el texto vivo del agente: {added} líneas añadidas y {removed} quitadas respecto al texto publicado.",
+        "first": "Todavía no hay nada publicado: este será el primer texto vivo del agente.",
+        "note": "El agente aún no está conectado a WhatsApp; este es el texto que usará cuando lo esté. Siempre puedes volver a una versión anterior desde el historial.",
+        "yes": "Publicar",
+        "working": "Publicando…",
+        "no": "Cancelar"
+      }
+    },
+    "history": {
+      "heading": "Historial",
+      "empty": "Todavía no hay versiones guardadas.",
+      "version": "Versión {version}",
+      "status": {
+        "draft": "Borrador",
+        "published": "Publicada",
+        "archived": "Archivada"
+      },
+      "view": "Ver diferencias",
+      "hide": "Ocultar",
+      "loading": "Cargando la versión…",
+      "failed": "No se pudo leer esa versión.",
+      "diffHeading": "Lo que cambiaría si restauras la versión {version}, respecto al texto guardado ahora:",
+      "restore": "Restaurar como borrador",
+      "truncated": "Solo se muestran las versiones más recientes.",
+      "restoreDialog": {
+        "title": "¿Restaurar la versión {version}?",
+        "body": "Se creará un borrador nuevo con ese texto. No se publica nada.",
+        "archives": "El borrador actual pasa al historial: no se pierde.",
+        "loses": "Lo que has escrito sin guardar se descarta.",
+        "yes": "Restaurar",
+        "working": "Restaurando…",
+        "no": "Cancelar"
+      }
+    },
+    "playground": {
+      "heading": "Probar el agente",
+      "intro": "Una conversación de prueba con el agente de verdad. Lee servicios, precios y huecos reales, y da el enlace de reserva real; «pasar a una persona» solo se muestra. No se envía nada a WhatsApp ni se toca ninguna conversación ni reserva.",
+      "notConfigured": {
+        "title": "El agente aún no puede responder",
+        "body": "Falta la clave del modelo de IA (ANTHROPIC_API_KEY). La pone en Vercel la persona responsable del sitio, nunca se pega en un chat ni en esta pantalla. Mientras tanto puedes escribir y guardar el texto, pero no probarlo."
+      },
+      "persona": {
+        "label": "¿Quién escribe?",
+        "fictional": "Una clienta ficticia (sin citas)",
+        "contact": "Un contacto existente",
+        "language": "Idioma de la clienta",
+        "languageAny": "Sin fijar",
+        "es": "Español",
+        "en": "Inglés",
+        "contactNote": "El agente leerá las citas reales de ese contacto, como haría con su número. Solo lo ves tú, pero esas citas se envían al modelo de IA (Anthropic) y quedan guardadas en la conversación de prueba.",
+        "chosen": "Hará de: {name}",
+        "change": "Cambiar",
+        "search": "Buscar contacto por nombre, correo o teléfono",
+        "typeMore": "Escribe al menos 2 letras.",
+        "searching": "Buscando…",
+        "searchFailed": "No se pudo buscar.",
+        "noResults": "No hay contactos con ese texto (solo salen los que tienen correo)."
+      },
+      "source": {
+        "label": "Texto que responde",
+        "draft": "Borrador guardado",
+        "published": "Publicado",
+        "noPublished": "Publicado (nada publicado todavía)",
+        "using": {
+          "draft": "Probando el borrador, versión {version}.",
+          "published": "Probando el texto publicado, versión {version}.",
+          "latest": "Probando el último texto guardado, versión {version}.",
+          "seed": "Probando el texto inicial de ejemplo (sin guardar)."
+        },
+        "usingNone": "No hay texto que probar."
+      },
+      "unsaved": "Tienes cambios sin guardar en el editor: esta prueba usa el borrador guardado, no el texto de la caja.",
+      "caps": {
+        "turns": "Turnos: {used} de {max}",
+        "cost": "Esta conversación: {cost}",
+        "day": "Hoy: {spent} de {cap}"
+      },
+      "log": "Conversación de prueba",
+      "empty": "Escribe un mensaje como si fueras la clienta.",
+      "roles": {
+        "client": "Clienta",
+        "agent": "Agente"
+      },
+      "composer": {
+        "label": "Mensaje de la clienta",
+        "placeholder": "Escribe como lo haría ella…",
+        "hint": "Enter envía; Mayús+Enter hace un salto de línea.",
+        "send": "Enviar",
+        "sending": "Pensando…"
+      },
+      "newConversation": "Nueva conversación",
+      "blocks": {
+        "not_configured": "Falta la clave del modelo: no se puede probar.",
+        "turn_limit": "Esta conversación ya tiene el máximo de turnos: empieza una nueva.",
+        "daily_cap": "Se ha llegado al tope de gasto de hoy. Mañana se podrá seguir probando.",
+        "pick_contact": "Elige un contacto para hacer de clienta, o vuelve a la clienta ficticia."
+      },
+      "errors": {
+        "forbidden": "No tienes permiso o tu sesión ha caducado. Vuelve a entrar.",
+        "failed": "Algo ha fallado. Inténtalo de nuevo.",
+        "timeout": "No hubo respuesta a tiempo. Mira abajo lo que ha quedado guardado de la conversación.",
+        "invalid": "El mensaje no es válido (vacío, demasiado largo o con caracteres raros).",
+        "not_found": "Esa conversación ya no existe. Empieza una nueva.",
+        "rate_limited": "Vas demasiado deprisa. Espera un momento y vuelve a intentarlo.",
+        "busy": "Esta conversación está procesando otro mensaje. Espera a que acabe.",
+        "stale": "La conversación se escribió desde otro sitio. Mira abajo cómo ha quedado.",
+        "not_configured": "Falta la clave del modelo de IA: no se puede probar.",
+        "turn_limit": "Esta conversación ya tiene el máximo de turnos. Empieza una nueva.",
+        "daily_cap": "Se ha llegado al tope de gasto de hoy: no se hacen más pruebas hasta mañana.",
+        "no_prompt": "No hay texto que probar. Publica uno o elige el borrador.",
+        "prompt_changed": "El texto del agente cambió desde que empezó esta conversación. No se ha gastado nada: empieza una nueva para probar el texto de ahora.",
+        "contact_not_found": "El contacto que hacía de clienta ya no existe. Empieza una conversación nueva.",
+        "refused": "El modelo ha rechazado responder a este mensaje.",
+        "max_tokens": "La respuesta se cortó por ser demasiado larga.",
+        "tool_limit": "El agente pidió demasiadas herramientas seguidas y se detuvo.",
+        "empty_reply": "El agente terminó sin escribir nada.",
+        "model_error": "El modelo de IA no ha podido responder (error o sobrecarga). Inténtalo de nuevo en un rato.",
+        "unknown": "No llegó una respuesta clara. Mira abajo lo que ha quedado guardado de la conversación.",
+        "stopped": "Parado por ti."
+      },
+      "failedCost": "Esta llamada costó {cost}.",
+      "partial": "Lo que había escrito el modelo (no se envía a nadie):",
+      "trace": {
+        "summary": "Qué ha hecho",
+        "summaryFailed": "Qué hizo antes de fallar",
+        "handoff": "Pasaría a una persona: {reason}",
+        "tools": "Herramientas",
+        "noTools": "No ha usado herramientas.",
+        "asked": "Pidió",
+        "answered": "Respondió",
+        "truncated": "(recortado)",
+        "toolFailed": "falló",
+        "latency": "{ms} ms",
+        "model": "Modelo",
+        "fellBack": "respondió un modelo de reserva",
+        "tokens": "Tokens",
+        "tokenLine": "entrada {input} · caché leída {cacheRead} · caché escrita {cacheWrite} · salida {output}",
+        "cost": "Coste de este turno",
+        "priceUnknown": "precio del modelo desconocido: se calcula el más alto",
+        "time": "Tiempo"
+      }
+    },
+    "rating": {
+      "group": "Valorar esta respuesta",
+      "good": "Bien",
+      "bad": "Mal",
+      "goodLabel": "Esta respuesta está bien",
+      "badLabel": "Esta respuesta está mal",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "shouldHaveSaid": "Tendría que haber dicho:",
+      "addNote": "Añadir nota",
+      "editNote": "Cambiar nota",
+      "noteLabel": "Nota (opcional)",
+      "saveNote": "Guardar nota",
+      "reasons": {
+        "wrong_data": "Dato incorrecto",
+        "tone": "El tono",
+        "should_hand_off": "Debía pasar a una persona",
+        "should_not_answer": "No debía responder",
+        "other": "Otro motivo"
+      },
+      "problems": {
+        "empty": "Escribe qué tendría que haber dicho.",
+        "too_long": "Es demasiado largo: el máximo son 2000 caracteres.",
+        "characters": "Hay caracteres que no se pueden guardar. Bórralos.",
+        "invalid": "Lo que se envió no es válido. Recarga la página.",
+        "forbidden": "No tienes permiso o tu sesión ha caducado. Vuelve a entrar.",
+        "not_found": "Esa conversación o ese mensaje ya no existe.",
+        "not_rateable": "Solo se valoran las respuestas del agente.",
+        "timeout": "No hubo respuesta a tiempo: puede que no se haya guardado. Inténtalo de nuevo.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      },
+      "dialog": {
+        "title": "¿Qué tendría que haber dicho?",
+        "description": "Escribe la respuesta correcta. Se guarda como corrección para mejorar el texto del agente; no cambia nada hasta que una persona la lea.",
+        "expectedLabel": "Respuesta correcta",
+        "required": "obligatorio",
+        "counter": "{count} de {max}",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonNone": "Sin motivo",
+        "save": "Guardar corrección",
+        "saving": "Guardando…",
+        "cancel": "Cancelar"
+      }
+    },
+    "corrections": {
+      "heading": "Correcciones",
+      "intro": "Las valoraciones que el equipo ha dado a las respuestas del agente, con lo que tendría que haber dicho. Léelas y edita el texto a mano, o elige varias para pedir un cambio sugerido o repetir esas conversaciones con el borrador. Una corrección nunca llega al texto del agente sin que una persona la lea.",
+      "filters": {
+        "statusLabel": "Estado",
+        "ratingLabel": "Valoración",
+        "status": {
+          "open": "Abiertas",
+          "resolved": "Resueltas",
+          "dismissed": "Descartadas",
+          "all": "Todas"
+        },
+        "rating": {
+          "bad": "Mal",
+          "good": "Bien",
+          "all": "Todas"
+        }
+      },
+      "selection": {
+        "count": "{count} de {max} elegidas",
+        "clear": "Quitar la selección"
+      },
+      "loading": "Cargando las correcciones",
+      "emptyDefault": "No hay correcciones abiertas. Cuando valores «Mal» una respuesta en las pruebas, aparecerá aquí.",
+      "empty": "No hay valoraciones con estos filtros.",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…",
+      "moreFailed": "No se pudieron cargar más.",
+      "item": {
+        "select": "Elegir esta valoración",
+        "rating": {
+          "good": "Bien",
+          "bad": "Mal"
+        },
+        "status": {
+          "open": "Abierta",
+          "resolved": "Resuelta",
+          "dismissed": "Descartada"
+        },
+        "version": "Texto v{version}",
+        "mine": "Tuya",
+        "other": "De otra persona",
+        "reasons": {
+          "wrong_data": "Dato incorrecto",
+          "tone": "El tono",
+          "should_hand_off": "Debía pasar a una persona",
+          "should_not_answer": "No debía responder",
+          "other": "Otro motivo"
+        },
+        "clientSaid": "La clienta escribió",
+        "agentSaid": "El agente respondió",
+        "shouldSay": "Tendría que haber dicho",
+        "note": "Nota:",
+        "showConversation": "Ver la conversación hasta ahí",
+        "hideConversation": "Ocultar la conversación",
+        "loadingConversation": "Cargando la conversación…",
+        "conversationFailed": "No se pudo leer la conversación.",
+        "roles": {
+          "client": "Clienta",
+          "agent": "Agente"
+        },
+        "tools": "herramientas: {names}",
+        "resolve": "Marcar resuelta",
+        "dismiss": "Descartar",
+        "reopen": "Reabrir",
+        "statusFailed": "No se pudo cambiar el estado."
+      },
+      "suggest": {
+        "button": "Sugerir un cambio",
+        "working": "Pensando una propuesta…",
+        "help": "El modelo lee el texto guardado y las correcciones elegidas y propone un texto nuevo, que se guarda solo como borrador, con las diferencias a la vista. Nunca se publica ni toca los límites fijos. Cuesta unos céntimos. Se envían al modelo (Anthropic) el texto del agente y la última parte de cada conversación elegida, con lo que tendría que haber dicho; de las herramientas solo su nombre, nunca lo que devolvieron.",
+        "blocks": {
+          "not_configured": "Falta la clave del modelo de IA: no se puede pedir una sugerencia.",
+          "none_selected": "Elige al menos una corrección.",
+          "only_corrections": "Entre las elegidas hay una valoración «Bien»: solo las «Mal» con lo que tendría que haber dicho sirven para sugerir un cambio.",
+          "prompt_not_loaded": "El texto del agente todavía no se ha cargado.",
+          "prompt_stale": "El texto cambió en otro sitio: vuelve a leerlo en «Texto y pruebas» antes de pedir una sugerencia.",
+          "unsaved_prompt": "Tienes cambios sin guardar en el editor. Guárdalos (o descártalos) antes: la sugerencia parte del texto guardado y crea un borrador nuevo."
+        },
+        "errors": {
+          "forbidden": "No tienes permiso o tu sesión ha caducado. Vuelve a entrar.",
+          "failed": "Algo ha fallado. Inténtalo de nuevo.",
+          "timeout": "No hubo respuesta a tiempo: puede que el borrador se haya guardado. He vuelto a leer el texto; míralo en «Texto y pruebas».",
+          "invalid": "La petición no es válida. Recarga la página.",
+          "rate_limited": "Has pedido demasiadas sugerencias seguidas. Espera unos minutos.",
+          "not_configured": "Falta la clave del modelo de IA: no se puede pedir una sugerencia.",
+          "not_found": "Alguna de las correcciones elegidas ya no existe. Recarga la lista.",
+          "not_a_correction": "Alguna de las elegidas no es una corrección (un «Bien», o un «Mal» sin texto).",
+          "stale": "El texto cambió en otro sitio mientras tanto. No se ha guardado nada ni se ha gastado nada; he vuelto a leerlo, inténtalo de nuevo.",
+          "daily_cap": "Se ha llegado al tope de gasto de hoy: no se piden más sugerencias hasta mañana.",
+          "refused": "El modelo ha rechazado hacer la propuesta.",
+          "max_tokens": "La propuesta se cortó por ser demasiado larga. Prueba con menos correcciones.",
+          "empty_reply": "El modelo no escribió nada.",
+          "bad_format": "La respuesta del modelo no tenía el formato esperado, así que no se ha guardado ningún borrador.",
+          "no_change": "El modelo no ha propuesto ningún cambio: con estas correcciones el texto se queda igual.",
+          "model_error": "El modelo de IA no ha podido responder (error o sobrecarga). Inténtalo de nuevo en un rato.",
+          "unknown": "No llegó una respuesta clara: puede que el borrador se haya guardado. He vuelto a leer el texto; míralo en «Texto y pruebas»."
+        },
+        "cost": "Costó {cost}.",
+        "result": {
+          "title": "Cambio propuesto",
+          "saved": "Se ha guardado como borrador, versión {version}, a partir de {count} correcciones. No está publicado: nada cambia para nadie hasta que lo publiques. El borrador que había antes está en el historial.",
+          "summaryHeading": "Qué cambia y por qué (según el modelo)",
+          "noSummary": "El modelo no ha explicado los cambios.",
+          "diffHeading": "Diferencias con el texto anterior",
+          "open": "Abrir el borrador en el editor",
+          "dismiss": "Cerrar"
+        }
+      },
+      "rerun": {
+        "heading": "Repetir con el borrador",
+        "help": "Vuelve a lanzar las conversaciones elegidas, mensaje a mensaje, contra el borrador y muestra lado a lado la respuesta anterior, la nueva y lo que se pidió. Sirve para comprobar que arreglar una cosa no ha estropeado otra. Cada repetición es una conversación de prueba tuya y cuenta para el tope de gasto del día.",
+        "target": {
+          "draft": "Se repite con el borrador guardado, versión {version}. El texto sin guardar de la caja no cuenta.",
+          "published": "No hay borrador: se repite con el texto publicado, versión {version}.",
+          "seed": "No hay nada guardado: se repite con el texto inicial de ejemplo.",
+          "unknown": "El texto del agente todavía no se ha cargado."
+        },
+        "button": "Repetir con el borrador",
+        "preparing": "Preparando…",
+        "stop": "Parar",
+        "blocks": {
+          "not_configured": "Falta la clave del modelo de IA: no se puede repetir.",
+          "none_selected": "Elige al menos una valoración.",
+          "running": "Hay una repetición en marcha."
+        },
+        "prepFailed": {
+          "read": "No se pudieron leer las conversaciones elegidas. Inténtalo de nuevo.",
+          "none": "Ninguna de las elegidas se puede repetir.",
+          "not_playground": "Solo se pueden repetir conversaciones del campo de pruebas."
+        },
+        "plan": "Se repetirán {conversations} conversaciones, con {turns} mensajes de la clienta en total.",
+        "estimate": "Coste estimado: unos {cost}.",
+        "left": "{count} de las elegidas no se pueden repetir y se dejan fuera.",
+        "usesContact": "Alguna conversación se hizo como un contacto existente: se repetirá como él y el agente volverá a leer sus citas reales, que se envían al modelo de IA (Anthropic).",
+        "overBudget": "Puede que no quepa en lo que queda del tope de gasto de hoy: la repetición se parará cuando se alcance.",
+        "limit": {
+          "too_many_conversations": "Son demasiadas conversaciones: el máximo es {items} cada vez.",
+          "too_many_turns": "Son demasiados mensajes: el máximo es {turns} cada vez. Elige menos conversaciones."
+        },
+        "begin": "Empezar",
+        "cancel": "Cancelar",
+        "confirm": {
+          "title": "¿Repetir {count} conversaciones?",
+          "body": "Se enviarán {turns} mensajes al modelo de IA y se calcula un coste de unos {cost}. Empieza al aceptar y puedes parar en cualquier momento.",
+          "yes": "Empezar",
+          "no": "Cancelar"
+        },
+        "progress": "Repitiendo… {done} de {total}",
+        "summary": "Resultado: {ok} bien, {notOk} todavía no, {unmarked} sin marcar, {failed} con error, {skipped} sin hacer. Coste: {cost}.",
+        "stoppedByYou": "Parada por ti. Lo que no había empezado no se ha hecho.",
+        "stopped": "La repetición se paró: {reason}",
+        "marksNote": "Marca cada resultado. Las marcas solo viven en esta pantalla: no se guardan, y el estado de las correcciones es otra decisión tuya.",
+        "itemTitle": "Conversación {n}",
+        "status": {
+          "queued": "esperando",
+          "running": "en marcha",
+          "done": "hecha",
+          "failed": "con error",
+          "skipped": "sin hacer"
+        },
+        "clientSaid": "La clienta escribió por último:",
+        "previous": "Respuesta anterior",
+        "now": "Respuesta ahora",
+        "expected": "Lo que se pidió",
+        "waiting": "Esperando la respuesta…",
+        "queued": "Todavía no ha empezado.",
+        "noAnswer": "No hay respuesta.",
+        "wasRight": "Estaba bien: no se pidió nada distinto.",
+        "markGroup": "Marcar este resultado",
+        "mark": {
+          "ok": "Bien",
+          "not_ok": "Todavía no"
+        },
+        "resolveIt": "Marcar la corrección como resuelta",
+        "resolvedIt": "Corrección resuelta",
+        "close": "Cerrar los resultados"
+      }
+    }
   },
   "toasts": {
     "bookingCreated": "Reserva creada",

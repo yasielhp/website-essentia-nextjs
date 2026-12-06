@@ -207,6 +207,8 @@ export type BadModalAction =
   | { type: "reason"; reason: FeedbackReason | "" }
   | { type: "submit" }
   | { type: "problem"; problem: RateProblem }
+  /** The save landed: the window closes whatever it was doing. */
+  | { type: "saved" }
   | { type: "close" };
 
 export function badModalReducer(
@@ -238,6 +240,8 @@ export function badModalReducer(
       return { ...state, submitted: true, saving: true, problem: null };
     case "problem":
       return { ...state, saving: false, problem: action.problem };
+    case "saved":
+      return CLOSED_MODAL;
     case "close":
       // Escape and Cancel while it is saving are not honoured: a write begun
       // is finished, and its answer closes the window.

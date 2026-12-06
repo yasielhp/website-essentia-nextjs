@@ -226,3 +226,15 @@ describe("the welcome windows' pages", () => {
     }
   });
 });
+
+describe("the WhatsApp agent's page: Settings, the agent", () => {
+  test("Settings (the page), then the agent by its own name, never the raw segment", () => {
+    expect(getBreadcrumbs("/dashboard/settings/whatsapp-agent")).toEqual([
+      { key: "sections.settings", href: "/dashboard/settings" },
+      { key: "leaves.whatsappAgent" },
+    ]);
+    expect(getBreadcrumbs("/dashboard/settings/whatsapp-agent/")).toHaveLength(
+      2,
+    );
+  });
+});

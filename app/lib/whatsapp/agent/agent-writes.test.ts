@@ -103,6 +103,7 @@ const SCREEN_PURE = [
   "playground-state",
   "corrections-state",
   "rerun",
+  "diff-collapse",
 ].map((name) => `${DIR}${name}.ts`);
 
 /** Test support: it replaces the database and the session check, and is never imported by the app. */

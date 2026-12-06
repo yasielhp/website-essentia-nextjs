@@ -40,6 +40,8 @@ import type {
 
 /** The longest message the pretend client sends: a WhatsApp message's own. */
 export const CHAT_TEXT_MAX = 4096;
+/** Turns in one conversation (the server's own limit, said before the first). */
+export const CHAT_TURN_LIMIT = 30;
 
 export type ChatPersona =
   | { kind: "fictional"; locale: AgentLocale | null }

@@ -14,6 +14,7 @@ import {
   isDirty,
   isUnsavedSeed,
   noticeOfRefusal,
+  promptInUse,
   publishInput,
   publishSummary,
   restoreInput,
@@ -483,5 +484,29 @@ describe("what an answer becomes", () => {
       reply: { ok: false, error: "failed" },
     });
     expect(step(state, { type: "dismiss" }).notice).toBeNull();
+  });
+});
+
+describe("which text a conversation runs on", () => {
+  test("the saved draft, else the live prompt, else the seed, as the server chooses", () => {
+    expect(promptInUse(view(), "draft")).toEqual({ kind: "draft", version: 2 });
+    expect(promptInUse(publishedOnly(), "draft")).toEqual({
+      kind: "published",
+      version: 1,
+    });
+    expect(promptInUse(seedView(), "draft")).toEqual({
+      kind: "seed",
+      version: 1,
+    });
+    expect(promptInUse(null, "draft")).toBeNull();
+  });
+
+  test("the live prompt alone, and nothing when there is none", () => {
+    expect(promptInUse(view(), "published")).toEqual({
+      kind: "published",
+      version: 1,
+    });
+    expect(promptInUse(seedView(), "published")).toBeNull();
+    expect(promptInUse(view({ published: null }), "published")).toBeNull();
   });
 });

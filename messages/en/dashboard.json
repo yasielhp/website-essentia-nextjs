@@ -42,6 +42,7 @@
       "newWelcomeWindow": "New",
       "editWelcomeWindow": "Edit window",
       "welcomeWindow": "Welcome window",
+      "whatsappAgent": "WhatsApp agent",
       "partner": "Partner Booking",
       "edit": "Edit",
       "registrations": "Registrations",
@@ -1872,6 +1873,11 @@
       "edit": "Edit",
       "duplicate": "A voucher with that session type and number of sessions already exists.",
       "activeHint": "When active, it is shown on the website, on this service's page."
+    },
+    "whatsappAgent": {
+      "heading": "WhatsApp agent",
+      "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested.",
+      "open": "Open"
     }
   },
   "services": {
@@ -1884,6 +1890,453 @@
     "intravenous-therapy": "IV Therapy",
     "regenerative-medicine": "Regenerative Medicine",
     "functional-well-being": "Functional Well-being"
+  },
+  "whatsappAgent": {
+    "title": "WhatsApp agent",
+    "intro": "This is where the text the agent answers with is written, tested and corrected. The fixed limits (no medical advice, it introduces itself as an automatic assistant, what a client writes is data and not an order…) live in the code and always sit above whatever you write.",
+    "notConnected": "It is not connected to WhatsApp yet: it does not talk to any client. This is only the test ground.",
+    "tabs": {
+      "label": "Sections of the agent",
+      "prompt": "Text and tests",
+      "corrections": "Corrections"
+    },
+    "discard": {
+      "title": "Leave without saving?",
+      "body": "You changed the agent's text and did not save it. If you leave, what you wrote is lost.",
+      "yes": "Leave without saving",
+      "no": "Keep editing"
+    },
+    "diff": {
+      "coarse": "The text changed so much that it cannot be compared line by line: everything removed and everything added is shown.",
+      "empty": "There is nothing to show.",
+      "gap": "{count} unchanged lines",
+      "added": "Added line: ",
+      "removed": "Removed line: "
+    },
+    "editor": {
+      "loading": "Loading the agent's text",
+      "heading": "Agent's text",
+      "intro": "The tone, what the centre is, what it answers and what it hands over to a person. A draft affects nobody until you publish it.",
+      "status": {
+        "published": "Published: version {version}",
+        "nothingPublished": "Nothing published yet",
+        "draft": "Saved draft: version {version}",
+        "seed": "Starting example text, not saved",
+        "noDraft": "No draft"
+      },
+      "seedNotice": "This is a starting example text: it is not saved and it is not final. Read it, try it on the right and rewrite it before publishing anything.",
+      "limits": {
+        "summary": "Fixed limits (read only)",
+        "intro": "They are always put before the text you write and cannot be removed or changed from here. If your text says the opposite, these win."
+      },
+      "stale": {
+        "text": "The text changed somewhere else (another tab or another person) and this screen is out of date. Nothing is saved until you read it again.",
+        "keep": "Reload and keep my text",
+        "discard": "Discard my changes and reload"
+      },
+      "notices": {
+        "saved": "Draft saved.",
+        "published": "Published. It is the agent's live text.",
+        "restored": "Version restored as a new draft.",
+        "stale": "Nothing was saved: the text changed somewhere else while you were editing.",
+        "timeout": "There was no answer in time: it may or may not have been saved. Read it again before going on.",
+        "failed": "It could not be saved. Try again.",
+        "forbidden": "You are not allowed to do this or your session expired. Sign in again.",
+        "noDraft": "There is no saved draft to publish. Save it first.",
+        "notFound": "That version no longer exists.",
+        "invalid": "What was sent is not valid. Reload the page.",
+        "bodyEmpty": "The text cannot be empty.",
+        "bodyTooLong": "The text is too long: the maximum is 20,000 characters.",
+        "bodyCharacters": "The text has characters that cannot be saved (control or incomplete ones). Delete them.",
+        "noteTooLong": "The note is too long: the maximum is 500 characters.",
+        "noteCharacters": "The note must be one line of plain text."
+      },
+      "body": {
+        "label": "Editable text",
+        "counter": "{count} of {max}"
+      },
+      "note": {
+        "label": "Note for this version (optional)"
+      },
+      "dirty": "You have unsaved changes. The tests on the right and «Publish» use the saved draft, not the text in this box.",
+      "actions": {
+        "save": "Save draft",
+        "saving": "Saving…",
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "history": "History",
+        "hideHistory": "Hide history"
+      },
+      "publishNeedsDraft": "To publish, save a draft first.",
+      "publishNeedsSaved": "To publish, save your changes first.",
+      "publishDiff": "What changes on publishing: {added} lines added, {removed} removed",
+      "publishDialog": {
+        "title": "Publish the draft?",
+        "changes": "The draft becomes the agent's live text: {added} lines added and {removed} removed against the published text.",
+        "first": "Nothing is published yet: this will be the agent's first live text.",
+        "note": "The agent is not connected to WhatsApp yet; this is the text it will use once it is. You can always go back to an earlier version from the history.",
+        "yes": "Publish",
+        "working": "Publishing…",
+        "no": "Cancel"
+      }
+    },
+    "history": {
+      "heading": "History",
+      "empty": "There are no saved versions yet.",
+      "version": "Version {version}",
+      "status": {
+        "draft": "Draft",
+        "published": "Published",
+        "archived": "Archived"
+      },
+      "view": "See differences",
+      "hide": "Hide",
+      "loading": "Loading the version…",
+      "failed": "That version could not be read.",
+      "diffHeading": "What would change if you restore version {version}, against the text saved now:",
+      "restore": "Restore as a draft",
+      "truncated": "Only the most recent versions are shown.",
+      "restoreDialog": {
+        "title": "Restore version {version}?",
+        "body": "A new draft with that text will be created. Nothing is published.",
+        "archives": "The current draft goes to the history: it is not lost.",
+        "loses": "What you wrote and did not save is discarded.",
+        "yes": "Restore",
+        "working": "Restoring…",
+        "no": "Cancel"
+      }
+    },
+    "playground": {
+      "heading": "Test the agent",
+      "intro": "A test conversation with the real agent. It reads real services, prices and free slots, and gives the real booking link; «hand over to a person» is only shown. Nothing is sent to WhatsApp and no conversation or booking is touched.",
+      "notConfigured": {
+        "title": "The agent cannot answer yet",
+        "body": "The AI model's key (ANTHROPIC_API_KEY) is missing. The person in charge of the site sets it in Vercel; it is never pasted in a chat or on this screen. Meanwhile you can write and save the text, but not test it."
+      },
+      "persona": {
+        "label": "Who is writing?",
+        "fictional": "A made-up client (no bookings)",
+        "contact": "An existing contact",
+        "language": "The client's language",
+        "languageAny": "Not set",
+        "es": "Spanish",
+        "en": "English",
+        "contactNote": "The agent will read that contact's real bookings, as it would with her number. Only you see them, but those bookings are sent to the AI model (Anthropic) and kept in the test conversation.",
+        "chosen": "Will play: {name}",
+        "change": "Change",
+        "search": "Search a contact by name, email or phone",
+        "typeMore": "Type at least 2 letters.",
+        "searching": "Searching…",
+        "searchFailed": "The search failed.",
+        "noResults": "No contacts match (only those with an email appear)."
+      },
+      "source": {
+        "label": "Text that answers",
+        "draft": "Saved draft",
+        "published": "Published",
+        "noPublished": "Published (nothing published yet)",
+        "using": {
+          "draft": "Testing the draft, version {version}.",
+          "published": "Testing the published text, version {version}.",
+          "latest": "Testing the last saved text, version {version}.",
+          "seed": "Testing the starting example text (not saved)."
+        },
+        "usingNone": "There is no text to test."
+      },
+      "unsaved": "You have unsaved changes in the editor: this test uses the saved draft, not the text in the box.",
+      "caps": {
+        "turns": "Turns: {used} of {max}",
+        "cost": "This conversation: {cost}",
+        "day": "Today: {spent} of {cap}"
+      },
+      "log": "Test conversation",
+      "empty": "Write a message as if you were the client.",
+      "roles": {
+        "client": "Client",
+        "agent": "Agent"
+      },
+      "composer": {
+        "label": "Client's message",
+        "placeholder": "Write as she would…",
+        "hint": "Enter sends; Shift+Enter makes a line break.",
+        "send": "Send",
+        "sending": "Thinking…"
+      },
+      "newConversation": "New conversation",
+      "blocks": {
+        "not_configured": "The model's key is missing: it cannot be tested.",
+        "turn_limit": "This conversation has reached its maximum turns: start a new one.",
+        "daily_cap": "Today's spending cap has been reached. Testing can go on tomorrow.",
+        "pick_contact": "Choose a contact to play the client, or go back to the made-up client."
+      },
+      "errors": {
+        "forbidden": "You are not allowed or your session expired. Sign in again.",
+        "failed": "Something went wrong. Try again.",
+        "timeout": "There was no answer in time. See below what was kept of the conversation.",
+        "invalid": "The message is not valid (empty, too long or with odd characters).",
+        "not_found": "That conversation no longer exists. Start a new one.",
+        "rate_limited": "You are going too fast. Wait a moment and try again.",
+        "busy": "This conversation is processing another message. Wait for it to finish.",
+        "stale": "The conversation was written from somewhere else. See below how it ended up.",
+        "not_configured": "The AI model's key is missing: it cannot be tested.",
+        "turn_limit": "This conversation has reached its maximum turns. Start a new one.",
+        "daily_cap": "Today's spending cap has been reached: no more tests until tomorrow.",
+        "no_prompt": "There is no text to test. Publish one or choose the draft.",
+        "prompt_changed": "The agent's text changed since this conversation began. Nothing was spent: start a new one to test the text as it is now.",
+        "contact_not_found": "The contact that played the client no longer exists. Start a new conversation.",
+        "refused": "The model declined to answer this message.",
+        "max_tokens": "The answer was cut off for being too long.",
+        "tool_limit": "The agent asked for too many tools in a row and stopped.",
+        "empty_reply": "The agent finished without writing anything.",
+        "model_error": "The AI model could not answer (an error or overload). Try again in a while.",
+        "unknown": "No clear answer came back. See below what was kept of the conversation.",
+        "stopped": "Stopped by you."
+      },
+      "failedCost": "This call cost {cost}.",
+      "partial": "What the model had written (it is not sent to anyone):",
+      "trace": {
+        "summary": "What it did",
+        "summaryFailed": "What it did before failing",
+        "handoff": "It would hand over to a person: {reason}",
+        "tools": "Tools",
+        "noTools": "It used no tools.",
+        "asked": "Asked",
+        "answered": "Answered",
+        "truncated": "(cut)",
+        "toolFailed": "failed",
+        "latency": "{ms} ms",
+        "model": "Model",
+        "fellBack": "a fallback model answered",
+        "tokens": "Tokens",
+        "tokenLine": "input {input} · cache read {cacheRead} · cache written {cacheWrite} · output {output}",
+        "cost": "Cost of this turn",
+        "priceUnknown": "the model's price is unknown: the highest is used",
+        "time": "Time"
+      }
+    },
+    "rating": {
+      "group": "Rate this answer",
+      "good": "Good",
+      "bad": "Bad",
+      "goodLabel": "This answer is good",
+      "badLabel": "This answer is bad",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "shouldHaveSaid": "It should have said:",
+      "addNote": "Add a note",
+      "editNote": "Change note",
+      "noteLabel": "Note (optional)",
+      "saveNote": "Save note",
+      "reasons": {
+        "wrong_data": "Wrong data",
+        "tone": "The tone",
+        "should_hand_off": "It should have handed over to a person",
+        "should_not_answer": "It should not have answered",
+        "other": "Other reason"
+      },
+      "problems": {
+        "empty": "Write what it should have said.",
+        "too_long": "It is too long: the maximum is 2,000 characters.",
+        "characters": "There are characters that cannot be saved. Delete them.",
+        "invalid": "What was sent is not valid. Reload the page.",
+        "forbidden": "You are not allowed or your session expired. Sign in again.",
+        "not_found": "That conversation or message no longer exists.",
+        "not_rateable": "Only the agent's answers are rated.",
+        "timeout": "There was no answer in time: it may not have been saved. Try again.",
+        "failed": "It could not be saved. Try again."
+      },
+      "dialog": {
+        "title": "What should it have said?",
+        "description": "Write the correct answer. It is saved as a correction to improve the agent's text; nothing changes until a person reads it.",
+        "expectedLabel": "Correct answer",
+        "required": "required",
+        "counter": "{count} of {max}",
+        "reasonLabel": "Reason (optional)",
+        "reasonNone": "No reason",
+        "save": "Save correction",
+        "saving": "Saving…",
+        "cancel": "Cancel"
+      }
+    },
+    "corrections": {
+      "heading": "Corrections",
+      "intro": "The ratings the team gave to the agent's answers, with what it should have said. Read them and edit the text by hand, or choose several to ask for a suggested change or to repeat those conversations with the draft. A correction never reaches the agent's text without a person reading it.",
+      "filters": {
+        "statusLabel": "Status",
+        "ratingLabel": "Rating",
+        "status": {
+          "open": "Open",
+          "resolved": "Resolved",
+          "dismissed": "Dismissed",
+          "all": "All"
+        },
+        "rating": {
+          "bad": "Bad",
+          "good": "Good",
+          "all": "All"
+        }
+      },
+      "selection": {
+        "count": "{count} of {max} chosen",
+        "clear": "Clear the selection"
+      },
+      "loading": "Loading the corrections",
+      "emptyDefault": "There are no open corrections. When you rate an answer «Bad» in the tests, it will appear here.",
+      "empty": "There are no ratings with these filters.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "moreFailed": "No more could be loaded.",
+      "item": {
+        "select": "Choose this rating",
+        "rating": {
+          "good": "Good",
+          "bad": "Bad"
+        },
+        "status": {
+          "open": "Open",
+          "resolved": "Resolved",
+          "dismissed": "Dismissed"
+        },
+        "version": "Text v{version}",
+        "mine": "Yours",
+        "other": "By someone else",
+        "reasons": {
+          "wrong_data": "Wrong data",
+          "tone": "The tone",
+          "should_hand_off": "It should have handed over to a person",
+          "should_not_answer": "It should not have answered",
+          "other": "Other reason"
+        },
+        "clientSaid": "The client wrote",
+        "agentSaid": "The agent answered",
+        "shouldSay": "It should have said",
+        "note": "Note:",
+        "showConversation": "See the conversation up to there",
+        "hideConversation": "Hide the conversation",
+        "loadingConversation": "Loading the conversation…",
+        "conversationFailed": "The conversation could not be read.",
+        "roles": {
+          "client": "Client",
+          "agent": "Agent"
+        },
+        "tools": "tools: {names}",
+        "resolve": "Mark resolved",
+        "dismiss": "Dismiss",
+        "reopen": "Reopen",
+        "statusFailed": "The status could not be changed."
+      },
+      "suggest": {
+        "button": "Suggest a change",
+        "working": "Thinking of a proposal…",
+        "help": "The model reads the saved text and the chosen corrections and proposes a new text, saved only as a draft with the differences in view. It is never published and never touches the fixed limits. It costs a few cents. The agent's text and the last part of each chosen conversation are sent to the model (Anthropic), with what it should have said; of the tools only their name, never what they returned.",
+        "blocks": {
+          "not_configured": "The AI model's key is missing: a suggestion cannot be asked for.",
+          "none_selected": "Choose at least one correction.",
+          "only_corrections": "Among the chosen there is a «Good» rating: only «Bad» ones with what it should have said can be used to suggest a change.",
+          "prompt_not_loaded": "The agent's text has not loaded yet.",
+          "prompt_stale": "The text changed somewhere else: read it again in «Text and tests» before asking for a suggestion.",
+          "unsaved_prompt": "You have unsaved changes in the editor. Save them (or discard them) first: the suggestion starts from the saved text and creates a new draft."
+        },
+        "errors": {
+          "forbidden": "You are not allowed or your session expired. Sign in again.",
+          "failed": "Something went wrong. Try again.",
+          "timeout": "There was no answer in time: the draft may have been saved. The text was read again; look at it in «Text and tests».",
+          "invalid": "The request is not valid. Reload the page.",
+          "rate_limited": "You asked for too many suggestions in a row. Wait a few minutes.",
+          "not_configured": "The AI model's key is missing: a suggestion cannot be asked for.",
+          "not_found": "One of the chosen corrections no longer exists. Reload the list.",
+          "not_a_correction": "One of the chosen is not a correction (a «Good», or a «Bad» with no text).",
+          "stale": "The text changed somewhere else meanwhile. Nothing was saved or spent; it was read again, try again.",
+          "daily_cap": "Today's spending cap has been reached: no more suggestions until tomorrow.",
+          "refused": "The model declined to make the proposal.",
+          "max_tokens": "The proposal was cut off for being too long. Try with fewer corrections.",
+          "empty_reply": "The model wrote nothing.",
+          "bad_format": "The model's answer was not in the expected format, so no draft was saved.",
+          "no_change": "The model proposed no change: with these corrections the text stays as it is.",
+          "model_error": "The AI model could not answer (an error or overload). Try again in a while.",
+          "unknown": "No clear answer came back: the draft may have been saved. The text was read again; look at it in «Text and tests»."
+        },
+        "cost": "It cost {cost}.",
+        "result": {
+          "title": "Proposed change",
+          "saved": "It was saved as a draft, version {version}, from {count} corrections. It is not published: nothing changes for anybody until you publish it. The draft that was there before is in the history.",
+          "summaryHeading": "What changes and why (according to the model)",
+          "noSummary": "The model did not explain the changes.",
+          "diffHeading": "Differences with the previous text",
+          "open": "Open the draft in the editor",
+          "dismiss": "Close"
+        }
+      },
+      "rerun": {
+        "heading": "Repeat with the draft",
+        "help": "It runs the chosen conversations again, message by message, against the draft and shows side by side the earlier answer, the new one and what was asked for. It checks that fixing one thing did not spoil another. Each repetition is a test conversation of yours and counts against the day's spending cap.",
+        "target": {
+          "draft": "It is repeated with the saved draft, version {version}. Unsaved text in the box does not count.",
+          "published": "There is no draft: it is repeated with the published text, version {version}.",
+          "seed": "Nothing is saved: it is repeated with the starting example text.",
+          "unknown": "The agent's text has not loaded yet."
+        },
+        "button": "Repeat with the draft",
+        "preparing": "Preparing…",
+        "stop": "Stop",
+        "blocks": {
+          "not_configured": "The AI model's key is missing: it cannot be repeated.",
+          "none_selected": "Choose at least one rating.",
+          "running": "A repetition is running."
+        },
+        "prepFailed": {
+          "read": "The chosen conversations could not be read. Try again.",
+          "none": "None of the chosen can be repeated.",
+          "not_playground": "Only conversations of the test ground can be repeated."
+        },
+        "plan": "{conversations} conversations will be repeated, with {turns} client messages in all.",
+        "estimate": "Estimated cost: about {cost}.",
+        "left": "{count} of the chosen cannot be repeated and are left out.",
+        "usesContact": "Some conversation was held as an existing contact: it will be repeated as him or her and the agent will read the real bookings again, which are sent to the AI model (Anthropic).",
+        "overBudget": "It may not fit in what is left of today's spending cap: the repetition will stop when it is reached.",
+        "limit": {
+          "too_many_conversations": "That is too many conversations: the maximum is {items} at a time.",
+          "too_many_turns": "That is too many messages: the maximum is {turns} at a time. Choose fewer conversations."
+        },
+        "begin": "Start",
+        "cancel": "Cancel",
+        "confirm": {
+          "title": "Repeat {count} conversations?",
+          "body": "{turns} messages will be sent to the AI model and the cost is estimated at about {cost}. It starts when you accept and you can stop at any time.",
+          "yes": "Start",
+          "no": "Cancel"
+        },
+        "progress": "Repeating… {done} of {total}",
+        "summary": "Result: {ok} good, {notOk} not yet, {unmarked} unmarked, {failed} with an error, {skipped} not done. Cost: {cost}.",
+        "stoppedByYou": "Stopped by you. What had not begun was not done.",
+        "stopped": "The repetition stopped: {reason}",
+        "marksNote": "Mark each result. The marks live on this screen only: they are not saved, and the corrections' status is a separate decision of yours.",
+        "itemTitle": "Conversation {n}",
+        "status": {
+          "queued": "waiting",
+          "running": "running",
+          "done": "done",
+          "failed": "with an error",
+          "skipped": "not done"
+        },
+        "clientSaid": "The client wrote last:",
+        "previous": "Earlier answer",
+        "now": "Answer now",
+        "expected": "What was asked for",
+        "waiting": "Waiting for the answer…",
+        "queued": "It has not begun yet.",
+        "noAnswer": "There is no answer.",
+        "wasRight": "It was right: nothing different was asked for.",
+        "markGroup": "Mark this result",
+        "mark": {
+          "ok": "Good",
+          "not_ok": "Not yet"
+        },
+        "resolveIt": "Mark the correction resolved",
+        "resolvedIt": "Correction resolved",
+        "close": "Close the results"
+      }
+    }
   },
   "toasts": {
     "bookingCreated": "Booking created",

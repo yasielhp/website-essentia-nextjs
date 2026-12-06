@@ -11,6 +11,8 @@ import {
   WhatsAppTemplatesSettings,
 } from "./messages-cards";
 import { WelcomeWindowSettings } from "./welcome-window-card";
+import { WhatsAppAgentSettings } from "./whatsapp-agent-card";
+import { WHATSAPP_AGENT_CARD_ID } from "@/lib/whatsapp/agent/routes";
 
 /**
  * One group of settings. Each carries its own heading ("All sessions", "All
@@ -32,7 +34,8 @@ function SettingsCard({ id, children }: { id: string; children: ReactNode }) {
  * vouchers, subscriptions, payments, the welcome windows (the modal visitors
  * see on entering the site: a table of windows, each configured on a page of
  * its own), and then the automatic messages and the WhatsApp templates (which,
- * like the table of windows, load only when they come near the screen). They
+ * like the table of windows, load only when they come near the screen) and,
+ * last, the WhatsApp agent (a card that opens its own page). They
  * were tabs, which hid all but one of them behind a click. Who may see this
  * screen is settled on the server, in `page.tsx`.
  */
@@ -66,6 +69,9 @@ export function SettingsSections() {
         </SettingsCard>
         <SettingsCard id="whatsapp-templates">
           <WhatsAppTemplatesSettings />
+        </SettingsCard>
+        <SettingsCard id={WHATSAPP_AGENT_CARD_ID}>
+          <WhatsAppAgentSettings />
         </SettingsCard>
       </div>
     </div>

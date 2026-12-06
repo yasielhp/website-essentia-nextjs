@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   CHAT_TEXT_MAX,
+  CHAT_TURN_LIMIT,
   chatReducer,
   checkChatText,
   dailyCapReached,
@@ -15,6 +16,7 @@ import {
   type ChatSession,
   type ChatState,
 } from "./playground-state";
+import { MAX_PLAYGROUND_TEXT, MAX_PLAYGROUND_TURNS } from "./playground";
 import type { SessionReply } from "./playground";
 import type { TranscriptEntry, TurnTrace } from "./types";
 
@@ -124,6 +126,11 @@ async function send(
 }
 
 describe("what may be sent", () => {
+  test("the limits are the server's", () => {
+    expect(CHAT_TEXT_MAX).toBe(MAX_PLAYGROUND_TEXT);
+    expect(CHAT_TURN_LIMIT).toBe(MAX_PLAYGROUND_TURNS);
+  });
+
   test("the text is trimmed and must be plain text of 1 to 4096 characters", () => {
     expect(checkChatText("  Hola  ")).toEqual({ ok: true, text: "Hola" });
     expect(checkChatText("   ")).toEqual({ ok: false });

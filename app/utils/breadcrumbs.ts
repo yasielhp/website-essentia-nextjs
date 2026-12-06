@@ -65,6 +65,10 @@ const LEAF_KEYS: Record<string, string> = {
   categories: "leaves.categories",
   staff: "leaves.staff",
   segments: "leaves.segments",
+  // The WhatsApp agent's screen, a page of its own under Settings:
+  // Settings › WhatsApp agent. A fixed word, so the generic leaf would print
+  // the segment as it is.
+  "whatsapp-agent": "leaves.whatsappAgent",
 };
 
 /** Segments that are lists of their own inside a section. */

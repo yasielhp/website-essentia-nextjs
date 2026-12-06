@@ -378,3 +378,28 @@ export function editorReducer(
       return { ...state, notice: null };
   }
 }
+
+/**
+ * Which text a conversation of the playground runs on, said the way the
+ * server chooses it (`resolveRunPrompt`): the draft, else the live prompt, else
+ * the last text there was, else the seed; or the live prompt alone.
+ */
+export function promptInUse(
+  view: PromptView | null,
+  source: "draft" | "published",
+): { kind: "draft" | "published" | "latest" | "seed"; version: number } | null {
+  if (!view) return null;
+  if (source === "published") {
+    return view.published
+      ? { kind: "published", version: view.published.version }
+      : null;
+  }
+  if (view.draft?.saved) return { kind: "draft", version: view.draft.version };
+  if (view.published) {
+    return { kind: "published", version: view.published.version };
+  }
+  if (view.working.source === "seed") {
+    return { kind: "seed", version: view.working.version };
+  }
+  return { kind: "latest", version: view.working.version };
+}
