@@ -1,0 +1,553 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  spyOn,
+  test,
+} from "bun:test";
+import { fakeStorage } from "@/lib/whatsapp/inbox/admin-harness";
+import {
+  fakeInboxDb,
+  uuid,
+  type Row,
+} from "@/lib/whatsapp/inbox/fake-inbox-db";
+import { routeHarness } from "./route-harness";
+
+/**
+ * The four read routes of the WhatsApp inbox, run for real with the session
+ * check and the database replaced (`route-harness.ts`). What matters: they are
+ * for administrators alone and refuse every other way of asking before anything
+ * is read; nothing is cached; the query is strict; what leaves is exactly the
+ * contract's shape; and a failure says one word, never the database's.
+ */
+
+const harness = routeHarness();
+const { state } = harness;
+let quiet: ReturnType<typeof spyOn> | undefined;
+
+type Handler = (
+  request: Request,
+  context?: { params: Promise<Record<string, string>> },
+) => Promise<Response>;
+let summary: Handler;
+let conversations: Handler;
+let messages: Handler;
+let media: Handler;
+
+const MIN = 60_000;
+const HOUR = 3_600_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const C = uuid(101);
+const M = uuid(504);
+
+let tables: {
+  whatsapp_conversations: Row[];
+  whatsapp_messages: Row[];
+  contacts: Row[];
+};
+let log: ReturnType<typeof fakeInboxDb>["log"];
+
+function conversation(n: number, over: Row = {}): Row {
+  return {
+    id: uuid(100 + n),
+    phone: `+3460000${String(1000 + n)}`,
+    contact_id: null,
+    profile_name: null,
+    status: "open",
+    handler: "team",
+    last_inbound_at: ago(n * MIN),
+    last_message_at: ago(n * MIN),
+    last_message_preview: `mensaje ${n}`,
+    last_message_direction: "in",
+    unread_count: 1,
+    unanswered_since: ago(n * MIN),
+    alerted_at: null,
+    created_at: ago(2 * HOUR),
+    updated_at: ago(n * MIN),
+    ...over,
+  };
+}
+
+function message(n: number, conversationId: string, over: Row = {}): Row {
+  return {
+    id: uuid(500 + n),
+    conversation_id: conversationId,
+    direction: "in",
+    author: "client",
+    author_user_id: null,
+    kind: "text",
+    body: `texto ${n}`,
+    media: null,
+    provider_id: `wamid.${n}`,
+    reply_to_provider_id: null,
+    status: "received",
+    error: null,
+    sent_at: ago((100 - n) * MIN),
+    created_at: ago((100 - n) * MIN),
+    ...over,
+  };
+}
+
+function load(
+  data: Partial<typeof tables> = {},
+  options: Parameters<typeof fakeInboxDb>[1] = {},
+) {
+  tables = {
+    whatsapp_conversations: [],
+    whatsapp_messages: [],
+    contacts: [],
+    ...data,
+  };
+  const made = fakeInboxDb(tables, options);
+  log = made.log;
+  state.database = made.db;
+}
+
+beforeAll(async () => {
+  await harness.install();
+  summary = (await import("./summary/route")).GET as Handler;
+  conversations = (await import("./conversations/route")).GET as Handler;
+  messages = (await import("./conversations/[id]/messages/route"))
+    .GET as Handler;
+  media = (await import("./media/[messageId]/route")).GET as Handler;
+});
+
+afterAll(() => harness.restore());
+
+beforeEach(() => {
+  harness.reset();
+  quiet?.mockRestore();
+  quiet = spyOn(console, "error").mockImplementation(() => {});
+  state.storage = fakeStorage().storage;
+  load();
+});
+
+const ORIGIN = "https://admin.test";
+
+/** A request with, or without, the bearer header the dashboard sends. */
+function request(path: string, token: string | null = "good-token") {
+  return new Request(`${ORIGIN}${path}`, {
+    headers: token === null ? {} : { Authorization: `Bearer ${token}` },
+  });
+}
+
+/** Every route, as the way to call it. */
+const ROUTES: {
+  name: string;
+  path: string;
+  call: (req: Request) => Promise<Response>;
+}[] = [
+  {
+    name: "summary",
+    path: "/api/dashboard/whatsapp/summary",
+    call: (r) => summary(r),
+  },
+  {
+    name: "conversations",
+    path: "/api/dashboard/whatsapp/conversations",
+    call: (r) => conversations(r),
+  },
+  {
+    name: "messages",
+    path: `/api/dashboard/whatsapp/conversations/${C}/messages`,
+    call: (r) => messages(r, { params: Promise.resolve({ id: C }) }),
+  },
+  {
+    name: "media",
+    path: `/api/dashboard/whatsapp/media/${M}`,
+    call: (r) => media(r, { params: Promise.resolve({ messageId: M }) }),
+  },
+];
+
+const json = async (response: Response) => (await response.json()) as unknown;
+
+describe("who may ask", () => {
+  for (const route of ROUTES) {
+    describe(route.name, () => {
+      test("an administrator, and nobody else, reaches the database", async () => {
+        load({
+          whatsapp_conversations: [conversation(1)],
+          whatsapp_messages: [message(4, C)],
+        });
+        for (const role of ["staff", "partner", "client"]) {
+          harness.reset();
+          state.role = role;
+          const response = await route.call(request(route.path));
+          expect(response.status).toBe(403);
+          expect(await json(response)).toEqual({ error: "forbidden" });
+          expect(response.headers.get("cache-control")).toBe("no-store");
+        }
+        expect(log).toHaveLength(0);
+        expect(state.clientMade).toBe(false);
+      });
+
+      test("no header, a header that is not a bearer one, an empty bearer and a token that does not check out are all refused with a 401", async () => {
+        load({ whatsapp_conversations: [conversation(1)] });
+        const none = new Request(`${ORIGIN}${route.path}`);
+        const basic = new Request(`${ORIGIN}${route.path}`, {
+          headers: { Authorization: "Basic dXNlcjpwYXNz" },
+        });
+        const empty = new Request(`${ORIGIN}${route.path}`, {
+          headers: { Authorization: "Bearer   " },
+        });
+        for (const req of [none, basic, empty]) {
+          const response = await route.call(req);
+          expect(response.status).toBe(401);
+          expect(await json(response)).toEqual({ error: "forbidden" });
+          expect(response.headers.get("cache-control")).toBe("no-store");
+        }
+        // A token the Auth server does not know is no session at all.
+        state.role = null;
+        const unknown = await route.call(request(route.path));
+        expect(unknown.status).toBe(401);
+        expect(await json(unknown)).toEqual({ error: "forbidden" });
+        expect(log).toHaveLength(0);
+        expect(state.clientMade).toBe(false);
+      });
+
+      test("the role asked for is the administrator's, and no other, every time it is asked", async () => {
+        load({
+          whatsapp_conversations: [conversation(1)],
+          whatsapp_messages: [message(4, C)],
+        });
+        await route.call(request(route.path));
+        expect(state.asked.length).toBeGreaterThan(0);
+        for (const asked of state.asked) {
+          expect(asked.allowed).toEqual(["admin"]);
+        }
+      });
+
+      test("the role is asked before a bad query is even looked at", async () => {
+        state.role = "staff";
+        const response = await route.call(request(`${route.path}?nope=1`));
+        expect(response.status).toBe(403);
+      });
+    });
+  }
+});
+
+describe("what an administrator is given", () => {
+  test("summary: the two numbers and nothing else, never cached", async () => {
+    load({
+      whatsapp_conversations: [
+        conversation(1, { unread_count: 2 }),
+        conversation(2, { unread_count: 3, unanswered_since: null }),
+        conversation(3, { status: "closed", unread_count: 9 }),
+      ],
+    });
+    const response = await summary(request("/api/dashboard/whatsapp/summary"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await json(response)).toEqual({ unread: 5, unanswered: 1 });
+  });
+
+  test("conversations: the page and the way to the next, in the contract's shape", async () => {
+    load({
+      whatsapp_conversations: Array.from({ length: 31 }, (_, i) =>
+        conversation(i + 1),
+      ),
+    });
+    const first = await conversations(
+      request("/api/dashboard/whatsapp/conversations?filter=all"),
+    );
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    const page = (await json(first)) as {
+      conversations: { id: string }[];
+      nextCursor: string | null;
+    };
+    expect(Object.keys(page).sort()).toEqual(["conversations", "nextCursor"]);
+    expect(page.conversations).toHaveLength(30);
+    expect(typeof page.nextCursor).toBe("string");
+
+    const second = await conversations(
+      request(
+        `/api/dashboard/whatsapp/conversations?filter=all&cursor=${encodeURIComponent(page.nextCursor!)}`,
+      ),
+    );
+    const rest = (await json(second)) as {
+      conversations: { id: string }[];
+      nextCursor: string | null;
+    };
+    expect(rest.conversations).toHaveLength(1);
+    expect(rest.nextCursor).toBeNull();
+    const all = [...page.conversations, ...rest.conversations].map((c) => c.id);
+    expect(new Set(all).size).toBe(31);
+  });
+
+  test("conversations: «unanswered» is the default, and a search is read", async () => {
+    load({
+      whatsapp_conversations: [
+        conversation(1, { profile_name: "Ana WA" }),
+        conversation(2, { profile_name: "Luis WA", unanswered_since: null }),
+      ],
+    });
+    const base = "/api/dashboard/whatsapp/conversations";
+    const plain = (await json(await conversations(request(base)))) as {
+      conversations: { id: string }[];
+    };
+    expect(plain.conversations.map((c) => c.id)).toEqual([uuid(101)]);
+    const found = (await json(
+      await conversations(request(`${base}?filter=all&q=Luis`)),
+    )) as { conversations: { id: string }[] };
+    expect(found.conversations.map((c) => c.id)).toEqual([uuid(102)]);
+    // An empty search is no search.
+    const empty = (await json(
+      await conversations(request(`${base}?filter=all&q=`)),
+    )) as { conversations: unknown[] };
+    expect(empty.conversations).toHaveLength(2);
+  });
+
+  test("messages: the conversation, its messages oldest first and whether there are earlier ones", async () => {
+    load({
+      whatsapp_conversations: [conversation(1)],
+      whatsapp_messages: [message(3, C), message(1, C), message(2, C)],
+    });
+    const response = await messages(
+      request(`/api/dashboard/whatsapp/conversations/${C}/messages`),
+      { params: Promise.resolve({ id: C }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = (await json(response)) as {
+      conversation: { id: string };
+      messages: { id: string; text: string }[];
+      hasEarlier: boolean;
+    };
+    expect(Object.keys(body).sort()).toEqual([
+      "conversation",
+      "hasEarlier",
+      "messages",
+    ]);
+    expect(body.conversation.id).toBe(C);
+    expect(body.messages.map((m) => m.text)).toEqual([
+      "texto 1",
+      "texto 2",
+      "texto 3",
+    ]);
+    expect(body.hasEarlier).toBe(false);
+    // Nothing the screen has no use for.
+    expect(JSON.stringify(body)).not.toMatch(
+      /provider|author_user|wamid|conversation_id/,
+    );
+  });
+
+  test("messages: `after` reads only what came since", async () => {
+    load({
+      whatsapp_conversations: [conversation(1)],
+      whatsapp_messages: [message(1, C), message(2, C), message(3, C)],
+    });
+    const response = await messages(
+      request(
+        `/api/dashboard/whatsapp/conversations/${C}/messages?after=${uuid(501)}`,
+      ),
+      { params: Promise.resolve({ id: C }) },
+    );
+    const body = (await json(response)) as { messages: { text: string }[] };
+    expect(body.messages.map((m) => m.text)).toEqual(["texto 2", "texto 3"]);
+  });
+
+  test("media: a signed address of 60 seconds, in the contract's shape, never cached", async () => {
+    const storage = fakeStorage();
+    state.storage = storage.storage;
+    load({
+      whatsapp_conversations: [conversation(1)],
+      whatsapp_messages: [
+        message(4, C, {
+          kind: "image",
+          body: null,
+          media: {
+            path: `${C}/${M}.jpg`,
+            mime: "image/jpeg",
+            size: 10,
+            sha256: "abc",
+            filename: null,
+            metaMediaId: "777",
+            state: "stored",
+          },
+        }),
+      ],
+    });
+    const response = await media(
+      request(`/api/dashboard/whatsapp/media/${M}`),
+      { params: Promise.resolve({ messageId: M }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await json(response)).toEqual({
+      url: `https://storage.test/object/sign/whatsapp-media/${C}/${M}.jpg?token=t`,
+      expiresIn: 60,
+      mime: "image/jpeg",
+      filename: null,
+      inline: true,
+    });
+    expect(storage.signed).toHaveLength(1);
+  });
+
+  test("media: a file not copied (yet) is a 409 that says where its copy stands, and gets no address", async () => {
+    const storage = fakeStorage();
+    state.storage = storage.storage;
+    for (const copy of ["pending", "failed", "too_large"]) {
+      load({
+        whatsapp_conversations: [conversation(1)],
+        whatsapp_messages: [
+          message(4, C, {
+            kind: "document",
+            body: null,
+            media: {
+              path: null,
+              mime: "application/pdf",
+              size: null,
+              sha256: null,
+              filename: "a.pdf",
+              metaMediaId: "777",
+              state: copy,
+            },
+          }),
+        ],
+      });
+      const response = await media(
+        request(`/api/dashboard/whatsapp/media/${M}`),
+        { params: Promise.resolve({ messageId: M }) },
+      );
+      expect(response.status).toBe(409);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await json(response)).toEqual({
+        error: "not_stored",
+        state: copy,
+      });
+    }
+    expect(storage.signed).toEqual([]);
+  });
+});
+
+describe("the query is strict", () => {
+  test("a key a route does not take is refused by every route, and nothing is read", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    for (const route of ROUTES) {
+      const response = await route.call(request(`${route.path}?extra=1`));
+      expect(response.status).toBe(400);
+      expect(await json(response)).toEqual({ error: "invalid" });
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(log).toHaveLength(0);
+  });
+
+  test("a key given twice is refused", async () => {
+    const base = "/api/dashboard/whatsapp/conversations";
+    for (const query of [
+      "?filter=all&filter=closed",
+      "?q=a&q=b",
+      "?cursor=x&cursor=y",
+    ]) {
+      const response = await conversations(request(`${base}${query}`));
+      expect(response.status).toBe(400);
+    }
+    const response = await messages(
+      request(
+        `/api/dashboard/whatsapp/conversations/${C}/messages?after=${uuid(501)}&after=${uuid(502)}`,
+      ),
+      { params: Promise.resolve({ id: C }) },
+    );
+    expect(response.status).toBe(400);
+  });
+
+  test("a value the read does not accept is a 400: a filter, a garbage cursor, an `after` that is no id, a long search", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    const base = "/api/dashboard/whatsapp/conversations";
+    for (const query of [
+      "?filter=nope",
+      "?filter=",
+      "?cursor=%27%29%3Bdrop",
+      "?cursor=e30",
+      `?q=${"a".repeat(201)}`,
+    ]) {
+      const response = await conversations(request(`${base}${query}`));
+      expect({ query, status: response.status }).toEqual({
+        query,
+        status: 400,
+      });
+      expect(await json(response)).toEqual({ error: "invalid" });
+    }
+    for (const after of ["nope", "1;drop", ""]) {
+      const response = await messages(
+        request(
+          `/api/dashboard/whatsapp/conversations/${C}/messages?after=${after}`,
+        ),
+        { params: Promise.resolve({ id: C }) },
+      );
+      expect({ after, status: response.status }).toEqual({
+        after,
+        status: 400,
+      });
+    }
+  });
+
+  test("an id that is no id is a 400, one that is nobody's a 404", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    const bad = await messages(
+      request("/api/dashboard/whatsapp/conversations/nope/messages"),
+      { params: Promise.resolve({ id: "nope" }) },
+    );
+    expect(bad.status).toBe(400);
+    const nobody = await messages(
+      request(`/api/dashboard/whatsapp/conversations/${uuid(777)}/messages`),
+      { params: Promise.resolve({ id: uuid(777) }) },
+    );
+    expect(nobody.status).toBe(404);
+    expect(await json(nobody)).toEqual({ error: "not_found" });
+
+    const badFile = await media(request("/api/dashboard/whatsapp/media/nope"), {
+      params: Promise.resolve({ messageId: "nope" }),
+    });
+    expect(badFile.status).toBe(400);
+    const noFile = await media(
+      request(`/api/dashboard/whatsapp/media/${uuid(777)}`),
+      { params: Promise.resolve({ messageId: uuid(777) }) },
+    );
+    expect(noFile.status).toBe(404);
+  });
+});
+
+describe("a failure says one word", () => {
+  test("a database that fails is a 500 with `failed`, and the body has nothing of the database", async () => {
+    load(
+      {
+        whatsapp_conversations: [conversation(1)],
+        whatsapp_messages: [message(1, C)],
+      },
+      { fail: () => true },
+    );
+    for (const route of ROUTES) {
+      const response = await route.call(request(route.path));
+      expect(response.status).toBe(500);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const body = await json(response);
+      expect(body).toEqual({ error: "failed" });
+    }
+  });
+
+  test("a session check that blows up is a 500 and not a page of text", async () => {
+    // The harness's check throws a plain error: it is not a refusal.
+    const real = state.role;
+    state.role = "admin";
+    const boom = spyOn(console, "error").mockImplementation(() => {});
+    const original = state.asked.push.bind(state.asked);
+    state.asked.push = () => {
+      throw new Error("the auth service is down");
+    };
+    try {
+      const response = await summary(
+        request("/api/dashboard/whatsapp/summary"),
+      );
+      expect(response.status).toBe(500);
+      expect(await json(response)).toEqual({ error: "failed" });
+    } finally {
+      state.asked.push = original;
+      state.role = real;
+      boom.mockRestore();
+    }
+  });
+});
