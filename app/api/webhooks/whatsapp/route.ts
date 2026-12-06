@@ -8,6 +8,12 @@ import {
   type MetaFailure,
 } from "@/lib/whatsapp/failure";
 import { inBatches } from "@/lib/whatsapp/batch";
+import { scheduleMediaStorage } from "@/lib/whatsapp/inbox/media";
+import {
+  recordInboundPayload,
+  recordInboxStatus,
+  withinDeadline,
+} from "@/lib/whatsapp/inbox/store";
 import { matchByPhone } from "@/lib/whatsapp/match";
 import { recordOptOutSuppression } from "@/lib/whatsapp/suppression";
 import { isOptOutMessage, matchOptOut } from "@/lib/whatsapp/optout";
@@ -15,13 +21,25 @@ import { templateStatusFromEvent } from "@/lib/whatsapp/templates";
 
 /**
  * Meta's callbacks: message states for the staff notifications, template
- * reviews, and inbound opt-outs.
+ * reviews, inbound opt-outs, and the WhatsApp inbox (what clients write to the
+ * centre, and the states of what the dashboard answers).
  *
  * `sendTemplate` learns only whether the Cloud API accepted a message. What
  * happened next — delivered, read, or dropped because the number has no
  * WhatsApp — is reported here and nowhere else, so without this route a
  * notification that never reached a handset is indistinguishable from one that
  * did, and the centre finds out when a professional misses a session.
+ *
+ * The INBOX (`app/lib/whatsapp/inbox/`, docs/plans/2026-12-06-whatsapp-inbox-plan.md):
+ * every inbound message with a sender number is stored (`store.ts`, idempotent
+ * by Meta's message id, so a repeated delivery counts once), a STOP among them
+ * too, in a block of its own that cannot cost the opt-outs, the unreachable
+ * clearing or the delivery states. A message with a file is stored with the
+ * file still `pending`; the copy to our private bucket runs after the 200
+ * (`media.ts`, `after()`), because Meta's address for it lives five minutes.
+ * The states of what the dashboard sent arrive in `statuses[]` too: the inbox's
+ * messages are the third place a provider id can live, after campaign
+ * recipients and `booking_events`.
  *
  * Meta's contract, and why the replies look the way they do:
  *
@@ -32,15 +50,23 @@ import { templateStatusFromEvent } from "@/lib/whatsapp/templates";
  *    cannot use is still acknowledged, never 500-ed.
  *
  * The one thing that does *not* get a 200 is an unsigned or wrongly signed
- * body: this endpoint is public and writes to `booking_events`, so without the
- * signature check anyone could mark a lost notification as read.
+ * body: this endpoint is public and writes to `booking_events` and to the
+ * inbox's tables, so without the signature check anyone could mark a lost
+ * notification as read, or put words in a client's mouth in the team's inbox.
  */
 
 // `crypto.timingSafeEqual` and the raw-body read need Node, not the edge.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The copy of a client's file runs after the answer (`after()`), inside this
+// function's own time: an address, a download of up to 25 MB and an upload.
+export const maxDuration = 60;
 
-type Database = ReturnType<typeof getAdminClient>["database"];
+/** The inbox's own time, before the delivery states: a slow database costs it, not them. */
+const INBOX_DEADLINE_MS = 20_000;
+
+type AdminClient = ReturnType<typeof getAdminClient>;
+type Database = AdminClient["database"];
 
 type MetaStatus = {
   id?: string;
@@ -282,8 +308,11 @@ export async function POST(req: NextRequest) {
   }
 
   let db: Database;
+  let storage: AdminClient["storage"];
   try {
-    db = getAdminClient().database;
+    const admin = getAdminClient();
+    db = admin.database;
+    storage = admin.storage;
   } catch (err) {
     console.error("[webhooks/whatsapp] no database client:", err);
     return NextResponse.json({ received: true });
@@ -352,7 +381,8 @@ export async function POST(req: NextRequest) {
   // honoured by the machine: it stamps the contact and every audience from now
   // on leaves them out. The word can be typed or pressed (a template's
   // quick-reply button, an interactive reply): `isOptOutMessage` reads each of
-  // those and nothing else, and nothing inbound is stored.
+  // those and nothing else. The message itself is stored by the inbox block
+  // below, STOP included, so the thread shows it.
   // Everything from here to the `statuses` block must not be able to throw: a
   // STOP that blows up would cost the delivery states in the same payload.
   try {
@@ -485,6 +515,31 @@ export async function POST(req: NextRequest) {
     console.error("[webhooks/whatsapp] could not clear unreachable:", err);
   }
 
+  // The inbox: every inbound message that names a sender is stored, so the team
+  // can read it in the dashboard and answer it. It comes AFTER the opt-outs and
+  // the unreachable clearing (which it must not be able to cost) and BEFORE the
+  // `statuses` early return, because a payload of messages carries no statuses
+  // and would never reach anything placed behind it. Its own try/catch and its
+  // own deadline: whatever happens here, the delivery states below still run
+  // and the answer is still 200. A STOP is stored like any message and has
+  // already been applied above; nothing here changes that.
+  try {
+    const summary = await withinDeadline(
+      recordInboundPayload(
+        db,
+        changes.map((change) => change.value),
+      ),
+      INBOX_DEADLINE_MS,
+      "inbox",
+    );
+    // Only the messages that went in NOW: a repeated delivery is already being
+    // copied, or done, and the cron picks up anything left pending. After the
+    // answer, so the 200 does not wait for a download.
+    await scheduleMediaStorage(db, storage, summary.mediaMessageIds);
+  } catch (err) {
+    console.error("[webhooks/whatsapp] could not store inbox messages:", err);
+  }
+
   const statuses = changes.flatMap((change) =>
     objectsIn<MetaStatus>(change.value?.statuses),
   );
@@ -535,8 +590,8 @@ export async function POST(req: NextRequest) {
         run.map(async ([providerId, { next, at, error, failure }]) => {
           // A message sent by a campaign has its receipt in `campaign_recipients`
           // and no row in `booking_events`. Ask the campaigns first; when it was
-          // not one of theirs (or nothing moved), the staff log below is a no-op
-          // or the update it always was.
+          // not one of theirs (or nothing moved), the inbox and then the staff
+          // log below are a no-op or the update they always were.
           try {
             if (
               typeof providerId === "string" &&
@@ -551,6 +606,28 @@ export async function POST(req: NextRequest) {
           } catch (err) {
             console.error(
               "[webhooks/whatsapp] could not record campaign receipt:",
+              err,
+            );
+          }
+
+          // A message the dashboard sent from the inbox has its receipt in
+          // `whatsapp_messages`, the third place a provider id can live. A
+          // failure here is logged and does not keep the state from the log
+          // below: the two never hold the same id, so asking both is harmless.
+          try {
+            if (
+              typeof providerId === "string" &&
+              (await recordInboxStatus(db, providerId, {
+                next,
+                from: PRECEDING_STATES[next]!,
+                error: describeMetaFailure(failure),
+              }))
+            ) {
+              return;
+            }
+          } catch (err) {
+            console.error(
+              "[webhooks/whatsapp] could not record inbox receipt:",
               err,
             );
           }

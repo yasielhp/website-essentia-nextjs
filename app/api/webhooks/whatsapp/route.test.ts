@@ -13,10 +13,13 @@ import { NextRequest } from "next/server";
 import { argsOf, chainDb, has, type Step } from "@/lib/campaigns/fake-db";
 
 /**
- * The real WhatsApp webhook, signed as Meta signs it, with the database
- * replaced. What matters here: a STOP is remembered by NUMBER even when no
- * contact matches it, and no failure of that write (the table may not exist
- * yet) costs the rest of the payload or turns into a non-200.
+ * The real WhatsApp webhook, signed as Meta signs it, with the database, the
+ * storage and Meta's own server replaced. What matters here: a STOP is
+ * remembered by NUMBER even when no contact matches it, and no failure of that
+ * write (the table may not exist yet) costs the rest of the payload or turns
+ * into a non-200; and the inbox (what clients write, the copy of their files,
+ * the states of what the dashboard answers) is stored in a block of its own
+ * that can cost none of the rest.
  */
 
 const SECRET = "test-app-secret";
@@ -28,6 +31,34 @@ let rpcAnswer: { data: unknown; error: { message: string } | null };
 let rpcCalls: { name: string; args: Record<string, unknown> }[] = [];
 let bookingEventsError: string | null = null;
 let contactsReadError: string | null = null;
+
+// The inbox. `record_whatsapp_inbound` is answered by NAME (the campaigns'
+// `record_campaign_event` keeps its own answer above), and its calls are kept
+// apart so the campaign tests' view of `rpcCalls` is what it always was.
+const INBOX_CONVERSATION = "00000000-0000-4000-8000-0000000000c1";
+type RpcAnswer = { data: unknown; error: { message: string } | null };
+type InboxRpc = (
+  args: Record<string, unknown>,
+) => RpcAnswer | Promise<RpcAnswer>;
+const stored: InboxRpc = (args) => ({
+  data: [
+    {
+      conversation_id: INBOX_CONVERSATION,
+      message_id: `msg-of-${String(args.p_provider_id)}`,
+      inserted: true,
+    },
+  ],
+  error: null,
+});
+let inboxRpc: InboxRpc = stored;
+let inboxCalls: Record<string, unknown>[] = [];
+/** The `whatsapp_messages` row a read finds (the file's copy reads its message). */
+let inboxMessageRow: unknown = null;
+/** Whether an update of a state matches one of the inbox's messages. */
+let inboxStatusMatches = false;
+let inboxStatusError: string | null = null;
+let storageUploads: { bucket: string; path: string; contentType?: string }[] =
+  [];
 
 const real = { admin: { ...(await import("@/lib/insforge-admin")) } };
 let POST: typeof import("./route").POST;
@@ -53,6 +84,20 @@ beforeAll(async () => {
         if (table === "booking_events" && bookingEventsError) {
           return { data: null, error: { message: bookingEventsError } };
         }
+        if (table === "whatsapp_messages") {
+          if (!has(chain, "update"))
+            return { data: inboxMessageRow, error: null };
+          if (inboxStatusError) {
+            return { data: null, error: { message: inboxStatusError } };
+          }
+          const patch = argsOf(chain, "update")?.[0] as Record<string, unknown>;
+          // A state update says which states it follows; the copy of a file
+          // writes the `media` column and always lands.
+          return {
+            data: "media" in patch || inboxStatusMatches ? [{ id: "m-1" }] : [],
+            error: null,
+          };
+        }
         return { data: [], error: null };
       });
       // Share one log across the calls the handler makes.
@@ -64,9 +109,29 @@ beforeAll(async () => {
             return builder;
           },
           rpc: async (name: string, args: Record<string, unknown>) => {
+            if (name === "record_whatsapp_inbound") {
+              inboxCalls.push(args);
+              return inboxRpc(args);
+            }
             rpcCalls.push({ name, args });
             return rpcAnswer;
           },
+        },
+        storage: {
+          from: (bucket: string) => ({
+            upload: async (
+              path: string,
+              _body: Blob,
+              options?: { contentType?: string },
+            ) => {
+              storageUploads.push({
+                bucket,
+                path,
+                contentType: options?.contentType,
+              });
+              return { data: { path }, error: null };
+            },
+          }),
         },
       };
     },
@@ -86,6 +151,12 @@ beforeEach(() => {
   rpcCalls = [];
   bookingEventsError = null;
   contactsReadError = null;
+  inboxRpc = stored;
+  inboxCalls = [];
+  inboxMessageRow = null;
+  inboxStatusMatches = false;
+  inboxStatusError = null;
+  storageUploads = [];
 });
 
 function signed(body: unknown): NextRequest {
@@ -664,5 +735,547 @@ describe("more than a thousand contacts", () => {
     expect(logged).toBeGreaterThan(0);
     expect(optOutUpdates()).toHaveLength(0);
     expect(suppressionWrites()).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The inbox: what clients write, the copy of their files, and the states of
+// what the dashboard answers. (docs/plans/2026-12-06-whatsapp-inbox-plan.md)
+// ---------------------------------------------------------------------------
+
+/** A payload with messages AND states, as Meta batches them. */
+const mixed = (messages: unknown[], statuses: unknown[]) => ({
+  entry: [{ changes: [{ field: "messages", value: { messages, statuses } }] }],
+});
+
+const textMessage = (id: string, from: string, body: string) => ({
+  id,
+  from,
+  type: "text",
+  text: { body },
+  timestamp: "1796637600",
+});
+
+/** `inbound`, but with the message id Meta always sends (the inbox files by it). */
+const said = (from: string, body: string, id = "wamid.IN1") =>
+  inboundMessage(textMessage(id, from, body));
+
+const inboxWrites = () =>
+  log.filter((q) => q.table === "whatsapp_messages" && has(q.chain, "update"));
+
+/** The writes of a copied file: the update that carries `media`. */
+const mediaWrites = () =>
+  inboxWrites().filter(
+    (q) => "media" in ((argsOf(q.chain, "update")?.[0] as object) ?? {}),
+  );
+
+describe("the inbox: what clients write", () => {
+  test("a message is stored by its number and its provider id, all ten arguments by name", async () => {
+    const res = await POST(
+      signed(
+        mixed(
+          [textMessage("wamid.IN1", "34600112233", "¿Tenéis hueco el lunes?")],
+          [],
+        ),
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(inboxCalls).toHaveLength(1);
+    expect(inboxCalls[0]).toMatchObject({
+      p_phone: "+34600112233",
+      p_provider_id: "wamid.IN1",
+      p_kind: "text",
+      p_body: "¿Tenéis hueco el lunes?",
+      p_media: null,
+      p_contact_id: null,
+      p_preview: "¿Tenéis hueco el lunes?",
+    });
+    expect(Object.keys(inboxCalls[0]!)).toHaveLength(10);
+    expect(Object.values(inboxCalls[0]!).includes(undefined)).toBe(false);
+  });
+
+  test("a payload of messages alone, with no states, still reaches the inbox", async () => {
+    await POST(signed(said("34600112233", "Hola")));
+    expect(inboxCalls).toHaveLength(1);
+  });
+
+  test("the conversation is linked to the one contact that owns the number", async () => {
+    contacts = [
+      { id: "c-1", phone: "600 11 22 33" },
+      { id: "c-2", phone: "611000111" },
+    ];
+    await POST(signed(said("34600112233", "Hola")));
+    expect(inboxCalls[0]!.p_contact_id).toBe("c-1");
+  });
+
+  test("two contacts with the number leave it unlinked", async () => {
+    contacts = [
+      { id: "c-1", phone: "600 11 22 33" },
+      { id: "c-2", phone: "+34600112233" },
+    ];
+    await POST(signed(said("34600112233", "Hola")));
+    expect(inboxCalls[0]!.p_contact_id).toBeNull();
+  });
+
+  test("a message Meta delivers again is recorded once: the second delivery moves nothing and copies no file", async () => {
+    const image = {
+      id: "wamid.IMG",
+      from: "34600112233",
+      type: "image",
+      image: { id: "5551234", mime_type: "image/jpeg" },
+    };
+    inboxRpc = () => ({
+      data: [
+        {
+          conversation_id: INBOX_CONVERSATION,
+          message_id: "msg-1",
+          inserted: false,
+        },
+      ],
+      error: null,
+    });
+    const res = await POST(signed(inboundMessage(image)));
+    expect(res.status).toBe(200);
+    // Asked once, answered "already there"; no file is hunted for.
+    expect(inboxCalls).toHaveLength(1);
+    expect(storageUploads).toEqual([]);
+  });
+
+  test("a message with no number is not stored, is warned about as before, and the others of the payload are", async () => {
+    const warned = spyOn(console, "warn").mockImplementation(() => {});
+    const res = await POST(
+      signed(
+        mixed(
+          [
+            { id: "wamid.NONUM", type: "text", text: { body: "¿Hola?" } },
+            textMessage("wamid.OK", "34600112233", "Este sí"),
+          ],
+          [],
+        ),
+      ),
+    );
+    const said = warned.mock.calls.length;
+    warned.mockRestore();
+    expect(res.status).toBe(200);
+    expect(inboxCalls.map((c) => c.p_provider_id)).toEqual(["wamid.OK"]);
+    expect(said).toBe(1);
+  });
+
+  test("a STOP is stored in the thread AND still applied: the number is remembered and the contact opted out", async () => {
+    contacts = [{ id: "c-1", phone: "600 11 22 33" }];
+    const res = await POST(signed(said("34600112233", "STOP")));
+    expect(res.status).toBe(200);
+    expect(inboxCalls).toHaveLength(1);
+    expect(inboxCalls[0]).toMatchObject({ p_kind: "text", p_body: "STOP" });
+    expect(suppressionWrites()).toHaveLength(1);
+    const updates = optOutUpdates();
+    expect(updates).toHaveLength(1);
+    expect(argsOf(updates[0]!.chain, "in")).toEqual(["id", ["c-1"]]);
+  });
+
+  test("the opt-outs and the unreachable clearing are already written when the inbox begins: it cannot cost them", async () => {
+    contacts = [{ id: "c-1", phone: "600 11 22 33" }];
+    const seen: {
+      state: { optOuts: number; suppressions: number; cleared: number } | null;
+    } = { state: null };
+    inboxRpc = (args) => {
+      seen.state = {
+        optOuts: optOutUpdates().length,
+        suppressions: suppressionWrites().length,
+        cleared: log.filter(
+          (q) =>
+            q.table === "contacts" &&
+            "whatsapp_unreachable_at" in
+              ((argsOf(q.chain, "update")?.[0] as object | undefined) ?? {}),
+        ).length,
+      };
+      return stored(args);
+    };
+    await POST(signed(said("34600112233", "STOP")));
+    expect(seen.state).toEqual({ optOuts: 1, suppressions: 1, cleared: 1 });
+  });
+
+  test("and the states come after it: the inbox has been asked before the first one is written", async () => {
+    let bookingWritesWhenAsked = -1;
+    inboxRpc = (args) => {
+      bookingWritesWhenAsked = bookingEventUpdates().length;
+      return stored(args);
+    };
+    await POST(
+      signed(
+        mixed(
+          [textMessage("wamid.IN1", "34600112233", "Hola")],
+          [{ id: "wamid.OUT", status: "delivered" }],
+        ),
+      ),
+    );
+    expect(bookingWritesWhenAsked).toBe(0);
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
+  test("an inbox that fails costs neither the opt-out, nor the states of the same payload, nor the 200", async () => {
+    const loud = spyOn(console, "error").mockImplementation(() => {});
+    contacts = [{ id: "c-1", phone: "600 11 22 33" }];
+    inboxRpc = () => {
+      throw new Error("the function does not exist yet");
+    };
+    const res = await POST(
+      signed(
+        mixed(
+          [textMessage("wamid.IN1", "34600112233", "STOP")],
+          [{ id: "wamid.OUT", status: "delivered", timestamp: T_DELIVERED }],
+        ),
+      ),
+    );
+    const lines = loud.mock.calls.map((call) => String(call[0]));
+    loud.mockRestore();
+    expect(res.status).toBe(200);
+    expect(
+      lines.some((line) => line.includes("could not store inbound message")),
+    ).toBe(true);
+    expect(suppressionWrites()).toHaveLength(1);
+    expect(optOutUpdates()).toHaveLength(1);
+    // The state after the block was still recorded.
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
+  test("an inbox answer that is an error is the same: logged, 200, the rest intact", async () => {
+    const loud = spyOn(console, "error").mockImplementation(() => {});
+    inboxRpc = () => ({ data: null, error: { message: "connection refused" } });
+    const res = await POST(
+      signed(
+        mixed(
+          [textMessage("wamid.IN1", "34600112233", "Hola")],
+          [{ id: "wamid.OUT", status: "read", timestamp: T_READ }],
+        ),
+      ),
+    );
+    loud.mockRestore();
+    expect(res.status).toBe(200);
+    expect(bookingEventUpdates()).toHaveLength(2);
+  });
+
+  test("an unsigned request stores nothing", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(
+      new NextRequest("https://app.example.test/api/webhooks/whatsapp", {
+        method: "POST",
+        body: JSON.stringify(inbound("34600112233", "Hola")),
+        headers: { "x-hub-signature-256": `sha256=${"0".repeat(64)}` },
+      }),
+    );
+    quiet.mockRestore();
+    expect(res.status).toBe(403);
+    expect(inboxCalls).toEqual([]);
+  });
+
+  test("text a client wrote is stored as the plain text it is", async () => {
+    const override = String.fromCharCode(0x202e);
+    const nul = String.fromCharCode(0);
+    await POST(
+      signed(
+        said(
+          "34600112233",
+          `<img src=x onerror=alert(1)>${override} hola${nul}`,
+        ),
+      ),
+    );
+    const body = String(inboxCalls[0]!.p_body);
+    expect(body).toContain("<img src=x onerror=alert(1)>");
+    expect(body).not.toContain(override);
+    expect(body).not.toContain(nul);
+  });
+});
+
+describe("the inbox: a client's file", () => {
+  const MEDIA_ID = "5551234";
+  const INFO_URL = `https://graph.facebook.com/v21.0/${MEDIA_ID}`;
+  const FILE_URL =
+    "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=5551234&hash=secret";
+  const PHOTO = new TextEncoder().encode("a photo, more or less");
+  const image = {
+    id: "wamid.IMG",
+    from: "34600112233",
+    type: "image",
+    image: { id: MEDIA_ID, mime_type: "image/jpeg" },
+  };
+
+  let routes: Record<string, () => Response> = {};
+  let asked: string[] = [];
+  let fetchSpy: ReturnType<typeof spyOn>;
+  const previousToken = process.env.WHATSAPP_ACCESS_TOKEN;
+
+  beforeAll(() => {
+    fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (
+      input: RequestInfo | URL,
+    ) => {
+      const url = typeof input === "string" ? input : String(input);
+      asked.push(url);
+      const route = routes[url];
+      // Nothing here may reach the network: an address the test did not
+      // expect is a bug.
+      if (!route) throw new Error(`unexpected request to ${url}`);
+      return route();
+    }) as unknown as typeof fetch);
+  });
+
+  afterAll(() => {
+    fetchSpy.mockRestore();
+    if (previousToken === undefined) delete process.env.WHATSAPP_ACCESS_TOKEN;
+    else process.env.WHATSAPP_ACCESS_TOKEN = previousToken;
+  });
+
+  beforeEach(() => {
+    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
+    asked = [];
+    inboxMessageRow = {
+      conversation_id: INBOX_CONVERSATION,
+      media: {
+        path: null,
+        mime: "image/jpeg",
+        size: null,
+        sha256: null,
+        filename: null,
+        metaMediaId: MEDIA_ID,
+        state: "pending",
+      },
+    };
+    routes = {
+      [INFO_URL]: () =>
+        new Response(
+          JSON.stringify({
+            url: FILE_URL,
+            mime_type: "image/jpeg",
+            file_size: PHOTO.byteLength,
+          }),
+          { status: 200 },
+        ),
+      [FILE_URL]: () =>
+        new Response(new Uint8Array(PHOTO), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        }),
+    };
+  });
+
+  test("it is recorded as waiting, then copied to the private bucket under its conversation and message", async () => {
+    const res = await POST(signed(inboundMessage(image)));
+    expect(res.status).toBe(200);
+    expect(inboxCalls[0]!.p_media).toMatchObject({
+      metaMediaId: MEDIA_ID,
+      state: "pending",
+      path: null,
+    });
+    expect(storageUploads).toEqual([
+      {
+        bucket: "whatsapp-media",
+        path: `${INBOX_CONVERSATION}/msg-of-wamid.IMG.jpg`,
+        contentType: "image/jpeg",
+      },
+    ]);
+    const written = mediaWrites();
+    expect(written).toHaveLength(1);
+    const media = (
+      argsOf(written[0]!.chain, "update")?.[0] as {
+        media: Record<string, unknown>;
+      }
+    ).media;
+    expect(media).toMatchObject({
+      state: "stored",
+      path: `${INBOX_CONVERSATION}/msg-of-wamid.IMG.jpg`,
+      size: PHOTO.byteLength,
+    });
+  });
+
+  test("only Meta is asked for it", async () => {
+    await POST(signed(inboundMessage(image)));
+    expect(asked).toEqual([INFO_URL, FILE_URL]);
+  });
+
+  test("a download that fails leaves the file pending and costs the rest of the payload nothing", async () => {
+    const quiet = spyOn(console, "warn").mockImplementation(() => {});
+    contacts = [{ id: "c-1", phone: "600 11 22 33" }];
+    routes[INFO_URL] = () =>
+      new Response(JSON.stringify({ error: { message: "down" } }), {
+        status: 503,
+      });
+    const res = await POST(
+      signed(
+        mixed(
+          [
+            image,
+            // A STOP from the same number, in the same payload.
+            textMessage("wamid.STOP", "34600112233", "STOP"),
+          ],
+          [{ id: "wamid.OUT", status: "delivered", timestamp: T_DELIVERED }],
+        ),
+      ),
+    );
+    quiet.mockRestore();
+    expect(res.status).toBe(200);
+    // Both messages are stored; the file is still waiting.
+    expect(inboxCalls.map((c) => c.p_provider_id)).toEqual([
+      "wamid.IMG",
+      "wamid.STOP",
+    ]);
+    expect(storageUploads).toEqual([]);
+    expect(mediaWrites()).toHaveLength(0);
+    // The opt-out and the state were applied all the same.
+    expect(optOutUpdates()).toHaveLength(1);
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
+  test("a client's file that Meta cannot give any more is marked failed, and the answer is still 200", async () => {
+    const quiet = spyOn(console, "warn").mockImplementation(() => {});
+    routes[INFO_URL] = () => new Response("{}", { status: 404 });
+    const res = await POST(signed(inboundMessage(image)));
+    quiet.mockRestore();
+    expect(res.status).toBe(200);
+    const media = (
+      argsOf(mediaWrites()[0]!.chain, "update")?.[0] as {
+        media: Record<string, unknown>;
+      }
+    ).media;
+    expect(media.state).toBe("failed");
+  });
+
+  test("with no WhatsApp token the file waits and nothing is asked", async () => {
+    delete process.env.WHATSAPP_ACCESS_TOKEN;
+    const res = await POST(signed(inboundMessage(image)));
+    expect(res.status).toBe(200);
+    expect(asked).toEqual([]);
+    expect(mediaWrites()).toHaveLength(0);
+  });
+
+  test("a text message copies nothing", async () => {
+    await POST(signed(said("34600112233", "Hola")));
+    expect(asked).toEqual([]);
+    expect(storageUploads).toEqual([]);
+  });
+});
+
+describe("the inbox: the states of what the dashboard sent", () => {
+  test("a state moves the inbox's message on, and nothing else is written for it", async () => {
+    inboxStatusMatches = true;
+    const loud = spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(
+      signed(
+        states({
+          id: "wamid.OUT",
+          status: "delivered",
+          timestamp: T_DELIVERED,
+        }),
+      ),
+    );
+    const logged = loud.mock.calls.length;
+    loud.mockRestore();
+    expect(res.status).toBe(200);
+    expect(logged).toBe(0);
+    const writes = inboxWrites();
+    expect(writes).toHaveLength(1);
+    expect(argsOf(writes[0]!.chain, "update")?.[0]).toEqual({
+      status: "delivered",
+    });
+    expect(argsOf(writes[0]!.chain, "eq")).toEqual([
+      "provider_id",
+      "wamid.OUT",
+    ]);
+    // Never backwards: the database is told which states may precede it.
+    expect(argsOf(writes[0]!.chain, "in")).toEqual(["status", ["sent"]]);
+    expect(bookingEventUpdates()).toHaveLength(0);
+  });
+
+  test("a read may follow a sent or a delivered, and a failure anything", async () => {
+    inboxStatusMatches = true;
+    await POST(
+      signed(
+        states(
+          { id: "wamid.OUT", status: "read" },
+          { id: "wamid.OUT2", status: "failed" },
+        ),
+      ),
+    );
+    const ins = inboxWrites().map((q) => argsOf(q.chain, "in")?.[1]);
+    expect(ins).toEqual([
+      ["sent", "delivered"],
+      ["sent", "delivered", "read"],
+    ]);
+  });
+
+  test("a failure is written with Meta's reason", async () => {
+    inboxStatusMatches = true;
+    await POST(
+      signed({
+        entry: [
+          {
+            changes: [
+              {
+                field: "messages",
+                value: {
+                  statuses: [
+                    {
+                      id: "wamid.OUT",
+                      status: "failed",
+                      errors: [
+                        { code: 131047, message: "Re-engagement message" },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(argsOf(inboxWrites()[0]!.chain, "update")?.[0]).toEqual({
+      status: "failed",
+      error: "131047: Re-engagement message",
+    });
+  });
+
+  test("a message that is not the inbox's falls through to the booking history, as before", async () => {
+    inboxStatusMatches = false;
+    await POST(signed(states({ id: "wamid.1", status: "delivered" })));
+    expect(inboxWrites()).toHaveLength(1);
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
+  test("a campaign's message is the campaign's: the inbox is not even asked", async () => {
+    rpcAnswer = { data: true, error: null };
+    inboxStatusMatches = true;
+    await POST(signed(states({ id: "wamid.1", status: "read" })));
+    expect(inboxWrites()).toHaveLength(0);
+    expect(bookingEventUpdates()).toHaveLength(0);
+  });
+
+  test("an inbox that cannot be written is logged and the booking history is still tried", async () => {
+    const loud = spyOn(console, "error").mockImplementation(() => {});
+    inboxStatusError = "relation does not exist";
+    const res = await POST(
+      signed(states({ id: "wamid.1", status: "delivered" })),
+    );
+    const lines = loud.mock.calls.map((call) => String(call[0]));
+    loud.mockRestore();
+    expect(res.status).toBe(200);
+    expect(
+      lines.some((line) => line.includes("could not record inbox receipt")),
+    ).toBe(true);
+    expect(bookingEventUpdates()).toHaveLength(1);
+  });
+
+  test("a payload that carries a delivered and a read for one message writes the furthest once", async () => {
+    inboxStatusMatches = true;
+    await POST(
+      signed(
+        states(
+          { id: "wamid.OUT", status: "delivered" },
+          { id: "wamid.OUT", status: "read" },
+        ),
+      ),
+    );
+    const writes = inboxWrites();
+    expect(writes).toHaveLength(1);
+    expect(argsOf(writes[0]!.chain, "update")?.[0]).toEqual({ status: "read" });
   });
 });

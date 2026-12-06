@@ -676,6 +676,18 @@ describe("nothing else writes a session type", () => {
     "create_draft_booking",
     "promote_contact_to_client",
     "record_campaign_event",
+    // NOT read from `pg_proc`: `20261207_whatsapp_inbox.sql` is NOT APPLIED
+    // YET, so this was read in the FILE (and run on PGlite by
+    // `app/lib/whatsapp/inbox/inbox-migration.test.ts`), never in the live
+    // database. It is not SECURITY DEFINER, it reads and writes only
+    // `whatsapp_conversations` and `whatsapp_messages`, and none of the three
+    // tables this test watches. Its one caller is the webhook's inbox
+    // (`app/lib/whatsapp/inbox/store.ts`, held to that by `inbox-writes.test.ts`).
+    // After the migration is applied, read it (`SELECT proname, prosecdef,
+    // prosrc FROM pg_proc WHERE proname = 'record_whatsapp_inbound'`), compare
+    // the md5 of its whitespace-normalised `prosrc` with the file's and say
+    // so here.
+    "record_whatsapp_inbound",
     "register_for_education",
     "register_for_race",
     // Read in `pg_proc` on 2026-11-28, right after `20261128_coupons.sql` was
