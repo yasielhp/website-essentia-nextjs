@@ -39,8 +39,6 @@ export type FixedBlocksData = {
   consentUrl?: string | null;
   /** `booking_payment_incomplete`: the link that picks the booking up again. */
   resumeUrl?: string | null;
-  /** `booking_received`: set only when the client pays at the centre. */
-  amountDueEur?: number | null;
   /** `booking_paid`: what this payment charged, and what is still owed. */
   paidEur?: number;
   owedEur?: number;
@@ -114,22 +112,6 @@ function detailsCard(d: FixedBlocksData): string {
 
 function cancelBlock(d: FixedBlocksData): string {
   return d.cancelUrl ? cancellationLink(d.cancelUrl, d.locale) : "";
-}
-
-/** `booking_received`: only when the client chose to pay at the centre. */
-function receivedPaymentNote(d: FixedBlocksData): string {
-  // Printed as it comes, so only ever a number: the caller normalises it
-  // (`notifyBookingCore`), and this is for a caller that one day does not.
-  if (typeof d.amountDueEur !== "number" || !Number.isFinite(d.amountDueEur)) {
-    return "";
-  }
-  return d.locale === "es"
-    ? `<p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
-             Has elegido pagar en el centro: el día de tu sesión abonarás <strong>${d.amountDueEur} €</strong>, el precio íntegro del tratamiento.
-           </p>`
-    : `<p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
-             You chose to pay at the centre: on the day of your session you will pay <strong>€${d.amountDueEur}</strong>, the full price of the treatment.
-           </p>`;
 }
 
 /**
@@ -269,12 +251,6 @@ export function fixedBlocksByKind(
   d: FixedBlocksData,
 ): FixedBlocksByKind {
   switch (key) {
-    case "booking_received":
-      return {
-        details_card: detailsCard(d),
-        payment_note: receivedPaymentNote(d),
-        cancel_link: cancelBlock(d),
-      };
     case "booking_confirmed":
       return {
         details_card: detailsCard(d),

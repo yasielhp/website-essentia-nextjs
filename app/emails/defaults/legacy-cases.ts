@@ -6,16 +6,16 @@ import { bookingCancelledEmail } from "../templates/booking-cancelled";
 import { bookingConfirmationEmail } from "../templates/booking-confirmation";
 import { bookingConfirmedEmail } from "../templates/booking-confirmed";
 import { bookingPaymentIncompleteEmail } from "../templates/booking-payment-incomplete";
-import { bookingReceivedEmail } from "../templates/booking-received";
 import { bookingReminderEmail } from "../templates/booking-reminder";
 import { bookingRescheduledEmail } from "../templates/booking-rescheduled";
 import { consentRequestEmail } from "../templates/consent-request";
 
 /**
  * Sample data and the legacy email for every message, language and variant
- * (prepaid or pay at the centre, consent pending or signed, deposit or paid in
- * full; a deposit is only ever a booking made before 2026-11-24). Shared by the tests that compare the code's own blocks and defaults
- * with what the legacy templates really produce. Test support only.
+ * (consent pending or signed, deposit or paid in full; a deposit is only ever
+ * a booking made before 2026-11-24). Shared by the tests that compare the
+ * code's own blocks and defaults with what the legacy templates really
+ * produce. Test support only.
  */
 
 export const SAMPLE = {
@@ -117,27 +117,6 @@ export function casesFor(key: MessageKey, locale: CampaignLocale): Case[] {
   };
 
   switch (key) {
-    case "booking_received":
-      return [null, 45].map((due) => ({
-        label: due == null ? "prepaid" : "pay at the centre",
-        legacy: bookingReceivedEmail({
-          name: s.name,
-          service: s.service,
-          sessionType: s.sessionType,
-          date: s.date,
-          time: s.time,
-          duration: s.duration,
-          amountDueEur: due,
-          cancelUrl: CANCEL,
-          locale,
-        }),
-        fixed: { ...base, amountDueEur: due, cancelUrl: CANCEL },
-        values: {
-          ...common,
-          amount_due: due == null ? "" : String(due),
-          cancel_url: CANCEL,
-        },
-      }));
     case "booking_confirmed":
       return [CONSENT, null].map((consentUrl) => ({
         label: consentUrl ? "with consent" : "consent signed",

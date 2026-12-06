@@ -45,7 +45,7 @@ describe("the crumbs of a message's own page: Settings, the message", () => {
     for (const path of [
       "/dashboard/settings/messages/email/nope/es",
       "/dashboard/settings/messages/email/booking_reminder/en",
-      "/dashboard/settings/messages/whatsapp/booking_received/es",
+      "/dashboard/settings/messages/whatsapp/booking_rescheduled/es",
     ]) {
       const crumbs = getBreadcrumbs(path);
       expect(crumbs.some((c) => "messageRow" in c)).toBe(false);

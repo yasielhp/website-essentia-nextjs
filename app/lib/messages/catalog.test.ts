@@ -10,31 +10,31 @@ import {
 describe("unknownVariables", () => {
   it("is empty when every token is offered", () => {
     expect(
-      unknownVariables("booking_received", "Hola {{first_name}}, {{service}}"),
+      unknownVariables("booking_confirmed", "Hola {{first_name}}, {{service}}"),
     ).toEqual([]);
   });
 
   it("is empty when the text has no token", () => {
-    expect(unknownVariables("booking_received", "Hola, gracias")).toEqual([]);
+    expect(unknownVariables("booking_confirmed", "Hola, gracias")).toEqual([]);
   });
 
   it("names a token the message does not offer", () => {
     expect(
-      unknownVariables("booking_received", "{{first_name}} {{nope}}"),
+      unknownVariables("booking_confirmed", "{{first_name}} {{nope}}"),
     ).toEqual(["nope"]);
   });
 
   it("names every unknown token once, in order of appearance", () => {
     expect(
-      unknownVariables("booking_received", "{{b}} {{first_name}} {{a}} {{b}}"),
+      unknownVariables("booking_confirmed", "{{b}} {{first_name}} {{a}} {{b}}"),
     ).toEqual(["b", "a"]);
   });
 
   it("reads tokens with spaces inside the braces", () => {
-    expect(unknownVariables("booking_received", "{{ first_name }}")).toEqual(
+    expect(unknownVariables("booking_confirmed", "{{ first_name }}")).toEqual(
       [],
     );
-    expect(unknownVariables("booking_received", "{{ nope }}")).toEqual([
+    expect(unknownVariables("booking_confirmed", "{{ nope }}")).toEqual([
       "nope",
     ]);
   });
@@ -52,10 +52,10 @@ describe("unknownVariables", () => {
   it("reads tokens the way the renderer does: digits and capitals count", () => {
     // The renderer swallows `{{First_Name}}` as an empty token, so it has to
     // be flagged here or the admin ships a blank where the name should be.
-    expect(unknownVariables("booking_received", "{{First_Name}}")).toEqual([
+    expect(unknownVariables("booking_confirmed", "{{First_Name}}")).toEqual([
       "First_Name",
     ]);
-    expect(unknownVariables("booking_received", "{{name2}}")).toEqual([
+    expect(unknownVariables("booking_confirmed", "{{name2}}")).toEqual([
       "name2",
     ]);
   });

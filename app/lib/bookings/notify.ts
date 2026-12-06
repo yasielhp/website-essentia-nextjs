@@ -3,7 +3,6 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import { getAppUrl } from "@/lib/env";
 import { sendEmail } from "@/emails/send";
-import { bookingReceivedEmail } from "@/emails/templates/booking-received";
 import { bookingConfirmedEmail } from "@/emails/templates/booking-confirmed";
 import { bookingCancelledEmail } from "@/emails/templates/booking-cancelled";
 import { bookingRescheduledEmail } from "@/emails/templates/booking-rescheduled";
@@ -22,8 +21,14 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
 import { notifyClientOnWhatsApp } from "@/lib/whatsapp/notify-client";
 
+/**
+ * The team's booking events. There is no public one: the request-received
+ * email of the public form was retired on 2026-12-06 (nothing is written to
+ * the client before her payment arrives), and with it the only event a caller
+ * without a session could send.
+ */
 export type BookingNotificationEvent =
-  "received" | "confirmed" | "cancelled" | "rescheduled";
+  "confirmed" | "cancelled" | "rescheduled";
 
 export type BookingNotificationPayload = {
   bookingId: string;
@@ -34,8 +39,6 @@ export type BookingNotificationPayload = {
   service: string;
   serviceId?: string | null;
   sessionType?: string | null;
-  /** Only for bookings paying at the centre: what is still owed. */
-  amountDueEur?: number | null;
   date: string;
   time: string;
   duration?: string | null;
@@ -51,7 +54,7 @@ const payloadShape = z.object({
   bookingId: z
     .string()
     .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
-  event: z.enum(["received", "confirmed", "cancelled", "rescheduled"]),
+  event: z.enum(["confirmed", "cancelled", "rescheduled"]),
   clientName: z.string(),
   // Never the recipient (that is read from the booking row) and never used:
   // an odd address here is no reason to leave a client without her email.
@@ -62,8 +65,6 @@ const payloadShape = z.object({
   // The booking row's own is preferred anyway.
   serviceId: z.string().max(100).nullish().catch(null),
   sessionType: z.string().nullish(),
-  // Whatever arrives: `amountOrNull` makes a number of it, or nothing.
-  amountDueEur: z.unknown().optional(),
   // Null, or missing, is an empty one: the emails have always taken those.
   date: z
     .string()
@@ -81,8 +82,8 @@ const payloadShape = z.object({
 
 /**
  * The five texts the legacy emails print as they come, and the most each may
- * be: several times what the booking form and the dashboard send (a name, a
- * service title, "60 min", "10:30").
+ * be: several times what the dashboard sends (a name, a service title,
+ * "60 min", "10:30").
  */
 const PRINTED = {
   clientName: 200,
@@ -91,52 +92,6 @@ const PRINTED = {
   time: 20,
   duration: 40,
 } as const;
-
-const MARKUP = /[<>]/g;
-const CONTROL = /[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g;
-const NEEDS_CLEANING = /[<>\u0000-\u001f\u007f\u0085\u2028\u2029]/;
-
-/**
- * A stranger's text as it may be printed: no `<` or `>`, a space where a line
- * break or another control character was, runs of spaces as one, no space at
- * the ends. A text that carries none of those is returned untouched, odd
- * spacing included, so the email it goes into is the one it always was.
- */
-function printable(text: string): string {
-  if (!NEEDS_CLEANING.test(text)) return text;
-  return text
-    .replace(MARKUP, "")
-    .replace(CONTROL, " ")
-    .replace(/ {2,}/g, " ")
-    .trim();
-}
-
-/** More than any treatment costs: an amount above it is not an amount. */
-const MAX_AMOUNT_EUR = 100_000;
-
-/**
- * The amount as the emails may print it: a number, or nothing. The legacy
- * template and the fixed block both set it into HTML as it comes, so whatever
- * is not a number never gets that far, whoever the caller is.
- *
- * A number that arrived as text is read as the number it is (a `numeric`
- * column comes as a string, and a person writes the decimals after a comma):
- * digits, and at most one `.` or `,` with digits after it. Anything else, a
- * negative amount or one no treatment costs, is nothing: the email goes out
- * without the sentence about paying at the centre rather than not at all.
- */
-function amountOrNull(value: unknown): number | null {
-  const amount =
-    typeof value === "string" && /^\d+(?:[.,]\d+)?$/.test(value.trim())
-      ? Number(value.trim().replace(",", "."))
-      : value;
-  return typeof amount === "number" &&
-    Number.isFinite(amount) &&
-    amount >= 0 &&
-    amount <= MAX_AMOUNT_EUR
-    ? amount
-    : null;
-}
 
 /** Why a payload was refused: where and what kind, never what it said. */
 function logRefusal(reasons: string[]): void {
@@ -148,28 +103,25 @@ function logRefusal(reasons: string[]): void {
  * go on, or null when it cannot be made into one.
  *
  * A Server Action is a public endpoint and its TypeScript types are a wish, so
- * this is what stands between a hand-made request and an email signed by the
- * centre. It REPAIRS rather than refuses wherever it can, because refusing is
- * "send nothing" and a client must never be left without her email:
+ * this is read before the session is even looked at. It REPAIRS rather than
+ * refuses wherever it can, because refusing is "send nothing" and a client
+ * must never be left without her email:
  *
- *  - the five printed texts are cut to their ceiling, on every event;
- *  - on `received`, the one event a stranger can send, they are also cleaned
- *    (`printable`): the legacy emails print them as they come, and a line
- *    break in the service would be one in the subject. The team's own events
- *    are not doubted that way;
- *  - the amount is read as a number if it is one in any form, else dropped;
+ *  - the five printed texts are cut to their ceiling (the team writes what it
+ *    wants in them, so they are not otherwise cleaned);
  *  - a phone, a service id or an address that cannot be right is left out
  *    (none of them is printed in the client's email), a language nobody
- *    writes in is no language, and a null date or time is an empty one.
+ *    writes in is no language, and a null date or time is an empty one;
+ *  - any key the payload does not have is dropped.
  *
  * Null only for what cannot be repaired: a booking id that is not one, an
- * event nobody sends, a printed text or a date of the wrong type, a date far
- * beyond any real one, and a `received` with no service left to write about.
- * Every refusal is logged (`console.error`) with the path and the code of
- * each problem and nothing of what was sent, because a refusal is an email
- * that does not go out and nothing else records it. Formats are left loose on
- * purpose (an empty date or time, a time the database wrote as `10:30:00`).
- * What needs no repair goes on exactly as it came.
+ * event nobody sends (`received` included: it is retired), a printed text or
+ * a date of the wrong type, a date far beyond any real one. Every refusal is
+ * logged (`console.error`) with the path and the code of each problem and
+ * nothing of what was sent, because a refusal is an email that does not go
+ * out and nothing else records it. Formats are left loose on purpose (an
+ * empty date or time, a time the database wrote as `10:30:00`). What needs no
+ * repair goes on exactly as it came.
  */
 export function readBookingNotification(
   input: unknown,
@@ -184,28 +136,18 @@ export function readBookingNotification(
     );
     return null;
   }
-  const { amountDueEur, locale, ...rest } = parsed.data;
+  const { locale, ...rest } = parsed.data;
   const payload: BookingNotificationPayload = {
     ...rest,
-    // Only when it was sent, so what needs no repair is not added to.
-    ...(amountDueEur === undefined
-      ? {}
-      : { amountDueEur: amountOrNull(amountDueEur) }),
     ...(locale ? { locale } : {}),
   };
-  const anonymous = payload.event === "received";
   for (const [field, max] of Object.entries(PRINTED) as [
     keyof typeof PRINTED,
     number,
   ][]) {
     const text = payload[field];
     if (typeof text !== "string") continue;
-    const clean = anonymous ? printable(text) : text;
-    payload[field] = clean.length > max ? clean.slice(0, max).trimEnd() : clean;
-  }
-  if (anonymous && payload.service === "") {
-    logRefusal(["service: empty"]);
-    return null;
+    payload[field] = text.length > max ? text.slice(0, max).trimEnd() : text;
   }
   return payload;
 }
@@ -213,9 +155,9 @@ export function readBookingNotification(
 /**
  * Resolves the recipient from the booking row rather than trusting the caller.
  *
- * The public booking flow calls `notifyBooking` anonymously, so the payload is
- * attacker-controlled. Sending to a caller-supplied address would turn this
- * action into an open relay for mail signed by the Essentia domain.
+ * The payload is whatever reached a Server Action. Sending to a
+ * caller-supplied address would turn it into a relay for mail signed by the
+ * Essentia domain.
  */
 async function getBookingRecipient(bookingId: string): Promise<{
   email: string;
@@ -317,8 +259,7 @@ async function getStaffEmail(serviceId: string): Promise<string | null> {
  * Two things it fixes at once. The send used to leave no trace anywhere, so
  * "nobody told me" had nothing to answer it; and `sendEmail` throws on an
  * address the provider rejects, which used to travel all the way up and take
- * the caller down with it — on the public form, the reply to the person who had
- * just booked. Here a failure is a `failed` entry and nothing more.
+ * the caller down with it. Here a failure is a `failed` entry and nothing more.
  */
 async function sendAndRecord(params: {
   bookingId: string;
@@ -387,7 +328,6 @@ export async function notifyBookingCore(
     duration,
     locale = "en",
   } = payload;
-  const amountDueEur = amountOrNull(payload.amountDueEur);
 
   const recipient = await getBookingRecipient(bookingId);
   // Nobody to write to: the client's email did not go.
@@ -410,18 +350,6 @@ export async function notifyBookingCore(
 
   // ── Client emails ──────────────────────────────────────────────
   const clientTemplates: Record<BookingNotificationEvent, () => string> = {
-    received: () =>
-      bookingReceivedEmail({
-        name: clientName,
-        service,
-        sessionType,
-        date,
-        time,
-        duration,
-        amountDueEur,
-        cancelUrl,
-        locale,
-      }),
     confirmed: () =>
       bookingConfirmedEmail({
         name: clientName,
@@ -463,7 +391,6 @@ export async function notifyBookingCore(
   // anything about reading it fails, `legacy` and the email goes out exactly
   // as it always has.
   const messageKey: Record<BookingNotificationEvent, BookingNoticeKey> = {
-    received: "booking_received",
     confirmed: "booking_confirmed",
     cancelled: "booking_cancelled",
     rescheduled: "booking_rescheduled",
@@ -482,14 +409,6 @@ export async function notifyBookingCore(
       date,
       time,
       duration: duration ?? "",
-      // Written the way the legacy email prints it: a bare number with the
-      // currency sign on the side the language puts it.
-      amount_due:
-        amountDueEur == null
-          ? ""
-          : locale === "es"
-            ? `${amountDueEur}\u00a0€`
-            : `€${amountDueEur}`,
       cancel_url: cancelUrl ?? "",
       consent_url: consentUrl ?? "",
     },
@@ -504,7 +423,6 @@ export async function notifyBookingCore(
         dateIso: payload.date,
         cancelUrl,
         consentUrl,
-        amountDueEur,
       }),
   });
 
@@ -536,8 +454,7 @@ export async function notifyBookingCore(
   }
 
   // ── Sync contact record ────────────────────────────────────────
-  // Only on the team's confirmation. The public `received` never writes the
-  // contact: whoever calls it is anonymous, and the form writes its own.
+  // Only on the team's confirmation.
   if (event === "confirmed") {
     const [firstName, ...lastParts] = clientName.trim().split(" ");
     void linkConfirmedContact(
@@ -549,8 +466,8 @@ export async function notifyBookingCore(
   }
 
   // ── Staff notification ───────────────────────────────────────────
-  // Not on `received`: a web booking exists before its payment does, and staff
-  // are told by `notifyStaffOfPaidBooking` once the money is in.
+  // Only on the team's confirmation: a web booking is told to staff by
+  // `notifyStaffOfPaidBooking` once the money is in.
   if (event === "confirmed" && serviceId) {
     const staffEmail = await getStaffEmail(serviceId).catch(() => null);
     if (staffEmail) {

@@ -191,9 +191,7 @@ beforeEach(() => {
   bookingUpdates = 0;
 });
 
-const payload = (
-  event: "received" | "confirmed" | "cancelled" | "rescheduled",
-) => ({
+const payload = (event: "confirmed" | "cancelled" | "rescheduled") => ({
   bookingId: "b-1",
   event,
   clientName: "Ana García",
@@ -220,7 +218,7 @@ describe("confirmation: notifyBookingCore", () => {
   });
 
   test("no other event does", async () => {
-    for (const event of ["received", "cancelled", "rescheduled"] as const) {
+    for (const event of ["cancelled", "rescheduled"] as const) {
       await notifyBookingCore(payload(event), ACTOR);
     }
     expect(calls).toHaveLength(0);

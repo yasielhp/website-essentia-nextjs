@@ -10,7 +10,6 @@ import {
 } from "bun:test";
 import { bookingCancelledEmail } from "@/emails/templates/booking-cancelled";
 import { bookingConfirmedEmail } from "@/emails/templates/booking-confirmed";
-import { bookingReceivedEmail } from "@/emails/templates/booking-received";
 import { bookingRescheduledEmail } from "@/emails/templates/booking-rescheduled";
 import { formatLongDate } from "@/lib/format-date";
 import { fakeDb, type Row } from "@/lib/whatsapp/fake-contacts-db";
@@ -23,10 +22,12 @@ import type {
 
 /**
  * The real `notifyBookingCore`, with its edges replaced: the database, the
- * mailer, the booking history and the consent lookup. What it proves is the
- * promise that matters on a booking somebody has already paid for: with no
- * edited message — or with one that cannot be read — the client receives
- * exactly the email the legacy template builds, same subject, same HTML.
+ * mailer, the booking history, the consent lookup and the session check. What
+ * it proves is the promise that matters on a booking somebody has already
+ * paid for: with no edited message — or with one that cannot be read — the
+ * client receives exactly the email the legacy template builds, same subject,
+ * same HTML. And the Server Action in front of it: every event is the team's,
+ * and the retired request-received event is no event at all.
  *
  * The modules are put back afterwards: `mock.module` is process-wide, and
  * other test files import the real ones.
@@ -45,19 +46,16 @@ type Recorded = {
 
 const CONSENT = "https://example.test/consent?token=c1";
 const TOKEN = "tok-123";
+/** The access token of a member of the team; any other is no session. */
+const STAFF_TOKEN = "staff-token";
+const STAFF_ID = "33333333-3333-4333-8333-333333333333";
 
 let sent: Sent[] = [];
 let recorded: Recorded[] = [];
 // The provider refuses every send.
 let failSend = false;
-/** The booking's row, as the "received" of the public form reads it. */
+/** The booking's row: who the email goes to, and whose booking it is. */
 let bookingRow: Record<string, unknown> = {};
-/** How many times the booking was read. */
-let bookingReads = 0;
-/** The booking's history (`booking_events`). */
-let historyRows: Record<string, unknown>[] = [];
-/** The caller's address, as the action reads it (none outside a request). */
-let visitorIp: string | null = null;
 // What the fake `message_templates` answers with.
 let templates: () => { data: unknown; error: unknown } = () => ({
   data: null,
@@ -108,13 +106,7 @@ const fakeAdmin = {
         }
         return chain(() => {
           if (table === "message_templates") return templates();
-          if (table === "bookings") {
-            bookingReads += 1;
-            return { data: bookingRow, error: null };
-          }
-          if (table === "booking_events") {
-            return { data: historyRows, error: null };
-          }
+          if (table === "bookings") return { data: bookingRow, error: null };
           return { data: null, error: null };
         });
       },
@@ -127,12 +119,12 @@ const real = {
   send: { ...(await import("@/emails/send")) },
   record: { ...(await import("@/lib/booking-events/record")) },
   consent: { ...(await import("@/lib/consent/server")) },
-  visitor: { ...(await import("@/lib/bookings/visitor")) },
+  guard: { ...(await import("@/lib/auth-guard")) },
 };
 
 let notifyBookingCore: typeof NotifyCore;
 let readBookingNotification: typeof ReadNotification;
-// The Server Action, over the same fakes: what the public form really calls.
+// The Server Action, over the same fakes: what the dashboard really calls.
 let notifyBooking: typeof NotifyBooking;
 
 beforeAll(async () => {
@@ -151,14 +143,28 @@ beforeAll(async () => {
     recordBookingEvent: async (e: Recorded) => {
       recorded.push(e);
     },
+    actorFromToken: async (token: unknown) =>
+      token === STAFF_TOKEN
+        ? { actorId: STAFF_ID, actorRole: "staff" }
+        : { actorId: null, actorRole: "system" },
   }));
   mock.module("@/lib/consent/server", () => ({
     ...real.consent,
     pendingConsentUrl: async () => CONSENT,
   }));
-  mock.module("@/lib/bookings/visitor", () => ({
-    ...real.visitor,
-    readVisitor: async () => ({ claims: null, ip: visitorIp }),
+  mock.module("@/lib/auth-guard", () => ({
+    ...real.guard,
+    requireRole: async (token: unknown) => {
+      if (token !== STAFF_TOKEN) {
+        throw new real.guard.AuthError("Authentication required", 401);
+      }
+      return {
+        userId: STAFF_ID,
+        email: null,
+        verifiedEmail: null,
+        role: "staff",
+      };
+    },
   }));
   ({ notifyBookingCore, readBookingNotification } = await import("./notify"));
   ({ notifyBooking } = await import("@/actions/booking-notifications"));
@@ -169,7 +175,7 @@ afterAll(() => {
   mock.module("@/emails/send", () => real.send);
   mock.module("@/lib/booking-events/record", () => real.record);
   mock.module("@/lib/consent/server", () => real.consent);
-  mock.module("@/lib/bookings/visitor", () => real.visitor);
+  mock.module("@/lib/auth-guard", () => real.guard);
 });
 
 beforeEach(() => {
@@ -177,30 +183,16 @@ beforeEach(() => {
   recorded = [];
   failSend = false;
   templates = () => ({ data: null, error: null });
-  // A booking of the public form being made right now: what the form shows
-  // is what the row holds.
   bookingRow = {
     id: "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b10",
     email: "ana@example.test",
     service_id: "svc-1",
     cancel_token: TOKEN,
-    status: "pending",
-    created_at: new Date().toISOString(),
-    first_name: "Ana",
-    last_name: "García",
-    phone: null,
-    service_title: "Drenaje linfático",
-    date: "2026-08-20",
-    time: "10:30",
-    duration: "60 min",
-    service_tiers: { label: "Sesión individual" },
+    partner_id: null,
   };
-  historyRows = [];
-  visitorIp = null;
 });
 
 const EVENTS: BookingNotificationEvent[] = [
-  "received",
   "confirmed",
   "rescheduled",
   "cancelled",
@@ -208,13 +200,11 @@ const EVENTS: BookingNotificationEvent[] = [
 
 const SUBJECTS = {
   es: {
-    received: "Solicitud de reserva recibida — Drenaje linfático",
     confirmed: "Tu reserva ha sido confirmada — Drenaje linfático",
     cancelled: "Reserva cancelada — Drenaje linfático",
     rescheduled: "Sesión reprogramada — Drenaje linfático",
   },
   en: {
-    received: "Booking request received — Drenaje linfático",
     confirmed: "Booking confirmed — Drenaje linfático",
     cancelled: "Booking cancelled — Drenaje linfático",
     rescheduled: "Booking rescheduled — Drenaje linfático",
@@ -231,7 +221,6 @@ const payload = (event: BookingNotificationEvent, locale: "en" | "es") => ({
   date: "2026-08-20",
   time: "10:30",
   duration: "60 min",
-  amountDueEur: event === "received" ? 45 : null,
   locale,
 });
 
@@ -251,8 +240,6 @@ function legacyHtml(event: BookingNotificationEvent, locale: "en" | "es") {
     locale,
   };
   switch (event) {
-    case "received":
-      return bookingReceivedEmail({ ...common, amountDueEur: 45, cancelUrl });
     case "confirmed":
       return bookingConfirmedEmail({
         ...common,
@@ -346,33 +333,6 @@ describe("an edited message is what the client receives", () => {
     });
   }
 
-  for (const [locale, shown] of [
-    ["es", "45\u00a0€"],
-    ["en", "€45"],
-  ] as const) {
-    test(`received/${locale}: {{amount_due}} reads as the legacy email prints it`, async () => {
-      templates = () => ({
-        data: {
-          ...edited,
-          doc: {
-            type: "doc",
-            content: [
-              {
-                type: "paragraph",
-                content: [{ type: "text", text: "Pagarás {{amount_due}}." }],
-              },
-            ],
-          },
-        },
-        error: null,
-      });
-      await notifyBookingCore(payload("received", locale), actor);
-      expect(clientEmail().html).toContain(`Pagarás ${shown}.`);
-      // And the legacy email shows the same amount in the same form.
-      expect(legacyHtml("received", locale)).toContain(shown);
-    });
-  }
-
   for (const event of EVENTS) {
     for (const withText of [true, false]) {
       test(`${event}: switched off ${withText ? "with a text of its own" : "with no text"}, no email goes to the client, nothing throws, and the history says why`, async () => {
@@ -419,192 +379,89 @@ describe("an edited message is what the client receives", () => {
   });
 });
 
-describe("the amount due is a number or it is nothing", () => {
-  // The type says number; a Server Action's caller sends what it likes.
-  const HOSTILE: [string, unknown][] = [
-    ["an image tag", "<img src=x onerror=alert(1)>"],
-    ["a number and a script", "45<script>alert(1)</script>"],
-    ["a string that is not a plain number", "45.500,00"],
-    ["NaN", Number.NaN],
-    ["Infinity", Number.POSITIVE_INFINITY],
-    ["a negative number", -5],
-    ["an absurd number", 1e9],
-    ["an object that prints as HTML", { toString: () => "<b>45</b>" }],
-    ["an array", [45]],
-    ["true", true],
-  ];
-  const withAmount = (amountDueEur: unknown, locale: "en" | "es") =>
-    ({ ...payload("received", locale), amountDueEur }) as ReturnType<
-      typeof payload
-    >;
-  const noAmount = (locale: "en" | "es") =>
-    bookingReceivedEmail({
-      name: "Ana García",
-      service: "Drenaje linfático",
-      sessionType: "Sesión individual",
-      date: formatLongDate("2026-08-20", locale),
-      time: "10:30",
-      duration: "60 min",
-      amountDueEur: null,
-      cancelUrl:
-        locale === "es"
-          ? `https://app.example.test/es/reserva/cancelar?token=${TOKEN}`
-          : `https://app.example.test/booking/cancel?token=${TOKEN}`,
-      locale,
-    });
-
-  for (const locale of ["es", "en"] as const) {
-    for (const [label, hostile] of HOSTILE) {
-      test(`${locale}, legacy: ${label} is the email with no amount`, async () => {
-        await notifyBookingCore(withAmount(hostile, locale), actor);
-        expect(clientEmail().html).toBe(noAmount(locale));
-      });
-
-      test(`${locale}, edited: ${label} reaches neither the fixed block nor {{amount_due}}`, async () => {
-        templates = () => ({
-          data: {
-            subject: "Asunto",
-            preheader: null,
-            title: null,
-            doc: {
-              type: "doc",
-              content: [
-                {
-                  type: "paragraph",
-                  content: [{ type: "text", text: "Pagarás {{amount_due}}." }],
-                },
-              ],
-            },
-            enabled: true,
-          },
-          error: null,
-        });
-        await notifyBookingCore(withAmount(hostile, locale), actor);
-        const { html } = clientEmail();
-        expect(html).toContain("Pagarás.");
-        expect(html).not.toContain("onerror");
-        expect(html).not.toContain("<script");
-        expect(html).not.toContain("<b>45");
-        // The fixed block's sentence about paying at the centre is not there.
-        expect(html).not.toContain("abonarás");
-        expect(html).not.toContain("you will pay");
-      });
-    }
-  }
-
-  test("a number that arrived as text (a numeric column, a decimal comma) is the number", async () => {
-    for (const [text, amount] of [
-      ["45", 45],
-      [" 45.50 ", 45.5],
-      ["45,50", 45.5],
-      ["0", 0],
-    ] as const) {
-      sent = [];
-      await notifyBookingCore(withAmount(text, "es"), actor);
-      expect(clientEmail().html).toBe(
-        bookingReceivedEmail({
-          name: "Ana García",
-          service: "Drenaje linfático",
-          sessionType: "Sesión individual",
-          date: formatLongDate("2026-08-20", "es"),
-          time: "10:30",
-          duration: "60 min",
-          amountDueEur: amount,
-          cancelUrl: `https://app.example.test/es/reserva/cancelar?token=${TOKEN}`,
-          locale: "es",
-        }),
-      );
-    }
-  });
-
-  test("a real amount still reads as it always has, zero included", async () => {
-    for (const amount of [45, 0, 37.5]) {
-      sent = [];
-      await notifyBookingCore(withAmount(amount, "es"), actor);
-      expect(clientEmail().html).toBe(
-        bookingReceivedEmail({
-          name: "Ana García",
-          service: "Drenaje linfático",
-          sessionType: "Sesión individual",
-          date: formatLongDate("2026-08-20", "es"),
-          time: "10:30",
-          duration: "60 min",
-          amountDueEur: amount,
-          cancelUrl: `https://app.example.test/es/reserva/cancelar?token=${TOKEN}`,
-          locale: "es",
-        }),
-      );
-      expect(clientEmail().html).toContain(`<strong>${amount}\u00a0€</strong>`);
-    }
-  });
-});
-
-describe("the Server Action checks what it is handed before anything is sent", () => {
+describe("the Server Action: the team's events only, checked before anything is sent", () => {
   const ID = "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b10";
 
-  /** What the public booking form sends (`booking-submit.ts`). */
-  const fromTheForm = (locale: "en" | "es" = "es") => ({
+  /** What the dashboard sends when the team confirms (`create-booking.ts`). */
+  const fromTheDashboard = (locale: "en" | "es" = "es") => ({
     bookingId: ID,
-    event: "received" as const,
+    event: "confirmed" as const,
     clientName: "Ana García",
     clientEmail: "ana@example.test",
     clientPhone: null,
     service: "Drenaje linfático",
     serviceId: "lymphatic-drainage",
     sessionType: "Sesión individual",
-    amountDueEur: null,
     date: "2026-08-20",
     time: "10:30",
     duration: "60 min",
     locale,
   });
 
-  const legacyReceived = (
-    locale: "en" | "es",
-    amountDueEur: number | null = null,
-  ) =>
-    bookingReceivedEmail({
+  const legacyConfirmed = (locale: "en" | "es") =>
+    bookingConfirmedEmail({
       name: "Ana García",
       service: "Drenaje linfático",
       sessionType: "Sesión individual",
       date: formatLongDate("2026-08-20", locale),
       time: "10:30",
       duration: "60 min",
-      amountDueEur,
+      dateIso: "2026-08-20",
       cancelUrl:
         locale === "es"
           ? `https://app.example.test/es/reserva/cancelar?token=${TOKEN}`
           : `https://app.example.test/booking/cancel?token=${TOKEN}`,
+      consentUrl: CONSENT,
       locale,
     });
 
   for (const locale of ["es", "en"] as const) {
-    test(`${locale}: what the form sends goes out as the legacy email, byte for byte`, async () => {
-      expect(await notifyBooking(null, fromTheForm(locale))).toEqual({
-        ok: true,
-      });
-      expect(sent).toHaveLength(1);
+    test(`${locale}: what the dashboard sends goes out as the legacy email, byte for byte`, async () => {
+      expect(
+        await notifyBooking(STAFF_TOKEN, fromTheDashboard(locale)),
+      ).toEqual({ ok: true });
       expect(clientEmail().to).toBe("ana@example.test");
-      expect(clientEmail().subject).toBe(SUBJECTS[locale].received);
-      expect(clientEmail().html).toBe(legacyReceived(locale));
+      expect(clientEmail().subject).toBe(SUBJECTS[locale].confirmed);
+      expect(clientEmail().html).toBe(legacyConfirmed(locale));
+      // The history names the member of the team who did it.
+      expect(recorded[0]).toMatchObject({
+        actorId: STAFF_ID,
+        actorRole: "staff",
+      });
     });
   }
 
-  test("an amount sent along is not read: a web booking owes nothing at the centre", async () => {
-    await notifyBooking(null, { ...fromTheForm(), amountDueEur: 45 });
-    expect(clientEmail().html).toBe(legacyReceived("es"));
+  test("with no session, every event is turned away, and nothing is sent", async () => {
+    for (const event of EVENTS) {
+      const out = await notifyBooking(null, { ...fromTheDashboard(), event });
+      expect(out).toEqual({ ok: false, error: "unauthorized" });
+    }
+    const out = await notifyBooking("not-a-session", fromTheDashboard());
+    expect(out).toEqual({ ok: false, error: "unauthorized" });
+    expect(sent).toEqual([]);
+    expect(recorded).toEqual([]);
   });
 
-  test("the fields the form leaves empty are fine: no phone, no tier, no duration, no time", async () => {
-    const out = await notifyBooking(null, {
-      ...fromTheForm(),
-      clientPhone: null,
-      sessionType: null,
-      duration: null,
-      time: "",
-    });
-    expect(out).toEqual({ ok: true });
-    expect(sent).toHaveLength(1);
+  test("the retired 'received' is no event: refused with or without a session, before anything is read or sent", async () => {
+    for (const token of [null, STAFF_TOKEN]) {
+      const logged = spyOn(console, "error").mockImplementation(() => {});
+      const tables: string[] = [];
+      tablesAsked = tables;
+      let out: Awaited<ReturnType<typeof notifyBooking>> | undefined;
+      try {
+        out = await notifyBooking(token, {
+          ...fromTheDashboard(),
+          event: "received",
+        } as never);
+      } finally {
+        tablesAsked = null;
+        logged.mockRestore();
+      }
+      expect(out).toEqual({ ok: false, error: "invalidInput" });
+      expect(tables).toEqual([]);
+    }
+    expect(sent).toEqual([]);
+    expect(recorded).toEqual([]);
   });
 
   // What cannot be repaired. Each is logged, with the path and the code of
@@ -613,6 +470,7 @@ describe("the Server Action checks what it is handed before anything is sent", (
     ["a booking id that is not an id", { bookingId: "1 or 1=1" }, "bookingId"],
     ["no booking id", { bookingId: "" }, "bookingId"],
     ["an event nobody sends", { event: "paid" }, "event"],
+    ["the retired request-received event", { event: "received" }, "event"],
     ["a service that is not text", { service: { title: "x" } }, "service"],
     ["a name that is not text", { clientName: ["Ana"] }, "clientName"],
     ["a session type that is not text", { sessionType: 7 }, "sessionType"],
@@ -620,19 +478,12 @@ describe("the Server Action checks what it is handed before anything is sent", (
     ["a duration that is not text", { duration: 60 }, "duration"],
     ["a date too long", { date: "2026-08-20".repeat(10) }, "date"],
     ["a date that is not text", { date: 20260820 }, "date"],
-    // Nothing is left of it once cleaned: there is no service to write about.
-    [
-      "a service that is nothing but markup",
-      { service: "<<>>\r\n" },
-      "service",
-    ],
-    ["an empty service", { service: "" }, "service"],
   ];
   for (const [label, over, path] of INVALID) {
     test(`${label}: refused, nothing sent, nothing thrown, and it is logged`, async () => {
       const logged = spyOn(console, "error").mockImplementation(() => {});
-      const out = await notifyBooking(null, {
-        ...fromTheForm(),
+      const out = await notifyBooking(STAFF_TOKEN, {
+        ...fromTheDashboard(),
         ...over,
       } as never);
       const lines = logged.mock.calls.map((call) => JSON.stringify(call));
@@ -659,7 +510,7 @@ describe("the Server Action checks what it is handed before anything is sent", (
   test("something that is not a payload at all is refused the same way", async () => {
     const logged = spyOn(console, "error").mockImplementation(() => {});
     for (const junk of [null, undefined, "received", 7, []]) {
-      expect(await notifyBooking(null, junk as never)).toEqual({
+      expect(await notifyBooking(STAFF_TOKEN, junk as never)).toEqual({
         ok: false,
         error: "invalidInput",
       });
@@ -669,41 +520,34 @@ describe("the Server Action checks what it is handed before anything is sent", (
     expect(sent).toEqual([]);
   });
 
-  // What used to be refused and can be repaired: a refusal is an email that
-  // does not go out, and nobody is told.
-  const REPAIRED: [string, Record<string, unknown>, number | null][] = [
-    ["an amount that is a numeric string", { amountDueEur: "45" }, 45],
-    ["an amount with a decimal comma", { amountDueEur: "45,50" }, 45.5],
-    ["an amount that is HTML", { amountDueEur: "<img src=x>" }, null],
-    ["an amount that is not finite", { amountDueEur: Infinity }, null],
-    ["an amount that is NaN", { amountDueEur: Number.NaN }, null],
-    ["a negative amount", { amountDueEur: -1 }, null],
-    ["an absurd amount", { amountDueEur: 1e9 }, null],
-    ["an amount that is an object", { amountDueEur: { eur: 45 } }, null],
-    ["a phone far too long", { clientPhone: "6".repeat(500) }, null],
-    ["a phone that is not text", { clientPhone: 600000000 }, null],
-    ["a service id far too long", { serviceId: "s".repeat(500) }, null],
-    ["a service id that is not text", { serviceId: 7 }, null],
-    ["an address that is not text", { clientEmail: null }, null],
-    ["an address far too long", { clientEmail: "a".repeat(999) }, null],
+  // What can be repaired: a refusal is an email that does not go out, and
+  // nobody is told.
+  const REPAIRED: [string, Record<string, unknown>][] = [
+    ["a phone far too long", { clientPhone: "6".repeat(500) }],
+    ["a phone that is not text", { clientPhone: 600000000 }],
+    ["a service id far too long", { serviceId: "s".repeat(500) }],
+    ["a service id that is not text", { serviceId: 7 }],
+    ["an address that is not text", { clientEmail: null }],
+    ["an address far too long", { clientEmail: "a".repeat(999) }],
+    // An old page may still send the amount the retired email printed.
+    ["an amount sent along", { amountDueEur: 45 }],
   ];
   for (const [label, over] of REPAIRED) {
-    test(`${label}: repaired, and the email goes out with the booking's own content`, async () => {
+    test(`${label}: repaired, and the email goes out as it always has`, async () => {
       const logged = spyOn(console, "error").mockImplementation(() => {});
-      const out = await notifyBooking(null, {
-        ...fromTheForm(),
+      const out = await notifyBooking(STAFF_TOKEN, {
+        ...fromTheDashboard(),
         ...over,
       } as never);
       expect(logged).not.toHaveBeenCalled();
       logged.mockRestore();
       expect(out).toEqual({ ok: true });
-      expect(sent).toHaveLength(1);
-      expect(clientEmail().subject).toBe(SUBJECTS.es.received);
-      expect(clientEmail().html).toBe(legacyReceived("es"));
+      expect(clientEmail().subject).toBe(SUBJECTS.es.confirmed);
+      expect(clientEmail().html).toBe(legacyConfirmed("es"));
     });
   }
 
-  test("a time or a date that is null, or missing, is not read: the booking's own go out", async () => {
+  test("a time or a date that is null, or missing, is an empty one: the email still goes", async () => {
     for (const over of [
       { time: null },
       { time: undefined },
@@ -711,138 +555,36 @@ describe("the Server Action checks what it is handed before anything is sent", (
       { time: null, date: null },
     ]) {
       sent = [];
-      const out = await notifyBooking(null, {
-        ...fromTheForm(),
+      const out = await notifyBooking(STAFF_TOKEN, {
+        ...fromTheDashboard(),
         ...over,
       } as never);
       expect(out).toEqual({ ok: true });
-      expect(sent).toHaveLength(1);
-      expect(clientEmail().html).toBe(received({}));
+      expect(clientEmail().to).toBe("ana@example.test");
     }
   });
 
   test("a language nobody writes in is no language: the email goes out in the default one", async () => {
     for (const locale of ["fr", "", 7, null]) {
       sent = [];
-      const out = await notifyBooking(null, {
-        ...fromTheForm(),
+      const out = await notifyBooking(STAFF_TOKEN, {
+        ...fromTheDashboard(),
         locale,
       } as never);
       expect(out).toEqual({ ok: true });
-      expect(clientEmail().subject).toBe(SUBJECTS.en.received);
-      expect(clientEmail().html).toBe(legacyReceived("en"));
+      expect(clientEmail().subject).toBe(SUBJECTS.en.confirmed);
+      expect(clientEmail().html).toBe(legacyConfirmed("en"));
     }
-  });
-
-  test("a staff event with no session is turned away, as before", async () => {
-    for (const event of ["confirmed", "cancelled", "rescheduled"] as const) {
-      const out = await notifyBooking(null, { ...fromTheForm(), event });
-      expect(out).toEqual({ ok: false, error: "unauthorized" });
-    }
-    expect(sent).toEqual([]);
-  });
-
-  // A stranger's text is cleaned and the email still goes: refusing would be
-  // "send nothing", and a client must never be left without her email.
-  const received = (over: Partial<ReturnType<typeof legacyArgs>>) =>
-    bookingReceivedEmail({ ...legacyArgs(), ...over });
-  const legacyArgs = () => ({
-    name: "Ana García",
-    service: "Drenaje linfático",
-    sessionType: "Sesión individual" as string | null,
-    date: formatLongDate("2026-08-20", "es"),
-    time: "10:30",
-    duration: "60 min" as string | null,
-    amountDueEur: null,
-    cancelUrl: `https://app.example.test/es/reserva/cancelar?token=${TOKEN}`,
-    locale: "es" as const,
-  });
-
-  const CLEANED: [
-    string,
-    Record<string, unknown>,
-    Partial<ReturnType<typeof legacyArgs>>,
-  ][] = [
-    [
-      "HTML in the name",
-      { clientName: "Ana <img src=x onerror=alert(1)>" },
-      { name: "Ana img src=x onerror=alert(1)" },
-    ],
-    [
-      "HTML in the service",
-      { service: "<a href=https://evil.test>Paga aquí</a>" },
-      { service: "a href=https://evil.testPaga aquí/a" },
-    ],
-    [
-      "HTML in the session type",
-      { sessionType: "<b>Sesión</b>" },
-      { sessionType: "bSesión/b" },
-    ],
-    ["HTML in the time", { time: "<i>10:30</i>" }, { time: "i10:30/i" }],
-    ["HTML in the duration", { duration: "60 min>" }, { duration: "60 min" }],
-    [
-      "a line break in the name",
-      { clientName: "  Ana\r\n\tGarcía  " },
-      { name: "Ana García" },
-    ],
-    [
-      "a name of ten thousand characters",
-      { clientName: "a".repeat(10_000) },
-      { name: "a".repeat(200) },
-    ],
-    [
-      "a session type, a time and a duration far too long",
-      {
-        sessionType: "s".repeat(500),
-        time: "1".repeat(500),
-        duration: "6".repeat(500),
-      },
-      {
-        sessionType: "s".repeat(200),
-        time: "1".repeat(20),
-        duration: "6".repeat(40),
-      },
-    ],
-    // Nothing to clean: not a byte is touched, odd spacing included.
-    [
-      "a name with spaces of its own",
-      { clientName: " Ana  María  García " },
-      { name: " Ana  María  García " },
-    ],
-    ["a name that is empty", { clientName: "" }, { name: "" }],
-  ];
-  for (const [label, over] of CLEANED) {
-    test(`${label}: a stranger's text never reaches the email, the booking's does`, async () => {
-      const out = await notifyBooking(null, {
-        ...fromTheForm(),
-        ...over,
-      } as never);
-      expect(out).toEqual({ ok: true });
-      expect(sent).toHaveLength(1);
-      expect(clientEmail().html).toBe(received({}));
-      expect(clientEmail().html).not.toContain("<img src=x");
-    });
-  }
-
-  test("a line break in the service sent along never reaches the subject: the booking's service does", async () => {
-    await notifyBooking(null, {
-      ...fromTheForm(),
-      service: "Drenaje\r\nBcc: x@evil.test",
-    });
-    expect(clientEmail().subject).toBe(
-      "Solicitud de reserva recibida — Drenaje linfático",
-    );
-    expect(clientEmail().html).toBe(received({}));
   });
 
   test("the address in the payload is never the recipient, so an odd one costs nobody her email", async () => {
-    const out = await notifyBooking(null, {
-      ...fromTheForm(),
+    const out = await notifyBooking(STAFF_TOKEN, {
+      ...fromTheDashboard(),
       clientEmail: "no es un correo",
     });
     expect(out).toEqual({ ok: true });
     expect(clientEmail().to).toBe("ana@example.test");
-    expect(clientEmail().html).toBe(legacyReceived("es"));
+    expect(clientEmail().html).toBe(legacyConfirmed("es"));
   });
 
   test("what the dashboard sends passes the check, untouched", () => {
@@ -878,7 +620,7 @@ describe("the Server Action checks what it is handed before anything is sent", (
     for (const input of [created, edited]) {
       expect(readBookingNotification(input)).toEqual(input as never);
     }
-    // The team writes what it wants in a name; only a stranger's is cleaned.
+    // The team writes what it wants in a name: it is not cleaned.
     expect(
       readBookingNotification({
         ...created,
@@ -931,103 +673,6 @@ describe("what notifyBookingCore reports about the client's email", () => {
       "failed",
     );
     expect(recorded.some((e) => e.status === "failed")).toBe(true);
-  });
-});
-
-describe("the public 'received': once, for a booking being made now, from its own row", () => {
-  const ID = "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b10";
-  const ask = () =>
-    notifyBooking(null, {
-      bookingId: ID,
-      event: "received",
-      clientName: "Someone Else",
-      clientEmail: "x@evil.test",
-      clientPhone: "+34 611 111 111",
-      service: "Anything",
-      date: "2030-01-01",
-      time: "09:00",
-      locale: "es",
-    });
-  const hoursAgo = (h: number) =>
-    new Date(Date.now() - h * 3_600_000).toISOString();
-
-  test("the content is the booking's, the recipient the booking's, whatever the caller sends", async () => {
-    expect(await ask()).toEqual({ ok: true });
-    expect(clientEmail().to).toBe("ana@example.test");
-    expect(clientEmail().html).toContain("Ana García");
-    expect(clientEmail().html).toContain("Drenaje linfático");
-    expect(clientEmail().html).not.toContain("Someone Else");
-    expect(clientEmail().html).not.toContain("Anything");
-  });
-
-  test("once: a 'received' already in its history is not sent again", async () => {
-    historyRows = [
-      { channel: "email", event: "received", created_at: hoursAgo(0) },
-    ];
-    expect(await ask()).toEqual({ ok: false, error: "refused" });
-    expect(sent).toEqual([]);
-  });
-
-  test("only for a draft or a booking waiting for its payment", async () => {
-    for (const status of ["confirmed", "cancelled", "completed"]) {
-      bookingRow = { ...bookingRow, status };
-      expect(await ask()).toEqual({ ok: false, error: "refused" });
-    }
-    expect(sent).toEqual([]);
-  });
-
-  test("only within half an hour of it being started, or of its payment being opened", async () => {
-    bookingRow = { ...bookingRow, created_at: hoursAgo(2) };
-    expect(await ask()).toEqual({ ok: false, error: "refused" });
-    historyRows = [
-      { channel: "payment", event: "checkout", created_at: hoursAgo(0.1) },
-    ];
-    expect(await ask()).toEqual({ ok: true });
-  });
-
-  test("a booking that is not there is refused", async () => {
-    bookingRow = null as unknown as Record<string, unknown>;
-    expect(await ask()).toEqual({ ok: false, error: "refused" });
-  });
-
-  test("it never writes the contact: only the team's confirmation syncs it", async () => {
-    // Counted on the module's own fake: a spy on it would not reach the code,
-    // which holds the mocked module's function.
-    const tables: string[] = [];
-    tablesAsked = tables;
-    try {
-      await ask();
-    } finally {
-      tablesAsked = null;
-    }
-    expect(tables).toContain("bookings");
-    expect(tables).not.toContain("contacts");
-  });
-
-  test("asked for again and again from one address, it is refused after three per booking", async () => {
-    visitorIp = "203.0.113.9";
-    const OTHER = "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b11";
-    historyRows = [
-      { channel: "email", event: "received", created_at: hoursAgo(0) },
-    ];
-    const answers = [];
-    bookingReads = 0;
-    for (let i = 0; i < 4; i++) {
-      answers.push(
-        await notifyBooking(null, {
-          bookingId: OTHER,
-          event: "received",
-          clientName: "",
-          clientEmail: "",
-          service: "x",
-          date: "",
-          time: "",
-        }),
-      );
-    }
-    // Three are judged (and refused: already sent); the fourth is not even read.
-    expect(answers.every((a) => !a.ok)).toBe(true);
-    expect(bookingReads).toBe(3);
   });
 });
 

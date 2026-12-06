@@ -16,7 +16,7 @@ const catalog = MESSAGE_KEYS.map((key) => ({
 
 const row = (over: Partial<MessageTemplateRowView>) =>
   ({
-    key: "booking_received",
+    key: "booking_rescheduled",
     channel: "email",
     locale: "es",
     enabled: true,
@@ -200,18 +200,18 @@ describe("the rows of the list", () => {
   test("only Spanish edited: some, and the save is that one's", () => {
     const r = emailRows(
       messageListRows(
-        [row({ key: "booking_received", subject: "Mío" })],
+        [row({ key: "booking_rescheduled", subject: "Mío" })],
         catalog,
         [],
       ),
-    ).find((x) => x.key === "booking_received")!;
+    ).find((x) => x.key === "booking_rescheduled")!;
     expect(r.status).toEqual({ kind: "customSome", languages: ["es"] });
     expect(r.updatedAt).toBe("2026-11-17T10:00:00Z");
   });
 
   test("a default message has no save to show", () => {
     const r = emailRows(messageListRows([], catalog, [])).find(
-      (x) => x.key === "booking_received",
+      (x) => x.key === "booking_rescheduled",
     )!;
     expect(r).toMatchObject({
       status: { kind: "default" },

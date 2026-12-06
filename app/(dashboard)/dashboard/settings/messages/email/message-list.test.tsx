@@ -56,7 +56,7 @@ describe("the list of messages", () => {
       ...html.matchAll(/href="(\/dashboard\/settings\/messages\/[^"]+)"/g),
     ].map((m) => m[1]);
     expect(links).toContain(
-      "/dashboard/settings/messages/email/booking_received/es",
+      "/dashboard/settings/messages/email/booking_rescheduled/es",
     );
     expect(links).toContain(
       "/dashboard/settings/messages/email/booking_reminder/es",
@@ -70,6 +70,9 @@ describe("the list of messages", () => {
     // The table and the cards each carry them: ROWS of each, all different.
     expect(links).toHaveLength(ROWS * 2);
     expect(new Set(links).size).toBe(ROWS);
+    // The request-received email was retired: no row, no link, no name.
+    expect(links.some((href) => href.includes("received"))).toBe(false);
+    expect(html).not.toContain("Reserva recibida");
   });
 
   test("no test button and no reset: the switch is the only control a row has", () => {
@@ -79,7 +82,7 @@ describe("the list of messages", () => {
   });
 
   test("each link says which message it is for, with no language", () => {
-    expect(html).toContain('aria-label="Editar Reserva recibida"');
+    expect(html).toContain('aria-label="Editar Reserva cambiada de fecha"');
     expect(html).toContain(
       'aria-label="Configurar el WhatsApp de Reserva confirmada"',
     );
@@ -95,7 +98,7 @@ describe("the list of messages", () => {
   test("a custom text and a default one read as such", () => {
     const custom = render([
       row({
-        key: "booking_received",
+        key: "booking_rescheduled",
         subject: "Hola",
         updated_at: "2026-11-17T10:00:00Z",
       }),
@@ -176,7 +179,9 @@ describe("the list on a phone and on a wide screen", () => {
         new RegExp(`<a [^>]*aria-label="${label}"[^>]*>([^<]*)</a>`),
       )?.[1];
     for (const part of [table, cards]) {
-      expect(link(part, "Editar Reserva recibida")).toBe("Reserva recibida");
+      expect(link(part, "Editar Reserva cambiada de fecha")).toBe(
+        "Reserva cambiada de fecha",
+      );
       expect(link(part, "Configurar el WhatsApp de Reserva confirmada")).toBe(
         "Reserva confirmada",
       );
@@ -241,7 +246,7 @@ describe("the columns: the switch (State), message, type and content", () => {
 
   test("the same message appears once as Email and once as WhatsApp, with the same name", () => {
     expect(table.match(/>Reserva confirmada<\/a>/g)).toHaveLength(2);
-    expect(table.match(/>Reserva recibida<\/a>/g)).toHaveLength(1);
+    expect(table.match(/>Reserva cambiada de fecha<\/a>/g)).toHaveLength(1);
   });
 });
 
@@ -253,19 +258,19 @@ describe("the state of a message, summed over its languages", () => {
 
   test("only Spanish edited: customised, naming Spanish", () => {
     const t = text([
-      row({ key: "booking_received", locale: "es", subject: "Hola" }),
+      row({ key: "booking_rescheduled", locale: "es", subject: "Hola" }),
     ]);
     expect(t).toContain("Personalizado: Español");
   });
   test("only English edited: naming English", () => {
     expect(
-      text([row({ key: "booking_received", locale: "en", subject: "Hi" })]),
+      text([row({ key: "booking_rescheduled", locale: "en", subject: "Hi" })]),
     ).toContain("Personalizado: Inglés");
   });
   test("both edited: just customised", () => {
     const t = text([
-      row({ key: "booking_received", locale: "es", subject: "Hola" }),
-      row({ key: "booking_received", locale: "en", subject: "Hi" }),
+      row({ key: "booking_rescheduled", locale: "es", subject: "Hola" }),
+      row({ key: "booking_rescheduled", locale: "en", subject: "Hi" }),
     ]);
     expect(t).toContain(">Personalizado<");
     expect(t).not.toContain("Personalizado: ");
@@ -289,14 +294,14 @@ describe("the state of a message, summed over its languages", () => {
   test("the save shown is the most recent one, and who made it", () => {
     const t = text([
       row({
-        key: "booking_received",
+        key: "booking_rescheduled",
         locale: "es",
         subject: "Hola",
         updated_at: "2026-11-10T10:00:00Z",
         updated_by_name: "Ana",
       }),
       row({
-        key: "booking_received",
+        key: "booking_rescheduled",
         locale: "en",
         subject: "Hi",
         updated_at: "2026-11-16T10:00:00Z",
@@ -362,7 +367,7 @@ describe("the switch of each row", () => {
     expect(email.some(locked)).toBe(false);
     const names = all.map(label);
     expect(new Set(names).size).toBe(ROWS);
-    expect(names).toContain("Activar Reserva recibida, correo");
+    expect(names).toContain("Activar Reserva cambiada de fecha, correo");
     expect(names).toContain("Activar Reserva confirmada, correo");
   });
 

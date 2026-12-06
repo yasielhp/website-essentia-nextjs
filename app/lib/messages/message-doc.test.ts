@@ -249,24 +249,29 @@ describe("the order of the editor is the order of the email", () => {
 
 describe("a block whose condition does not hold prints nothing", () => {
   test("nothing owed: the notice is in the document and not in the email", async () => {
-    const doc = defaultContent("booking_received", "es").doc;
-    const [prepaid, atCentre] = casesFor("booking_received", "es");
-    const render = (c: NonNullable<typeof prepaid>) =>
+    const doc = defaultContent("booking_paid", "es").doc;
+    expect(
+      doc.content!.some(
+        (n) => n.type === BLOCK_NODE && n.attrs?.kind === "payment_note",
+      ),
+    ).toBe(true);
+    const [paidInFull, deposit] = casesFor("booking_paid", "es");
+    const render = (c: NonNullable<typeof paidInFull>) =>
       composeMessageEmail({
-        key: "booking_received",
+        key: "booking_paid",
         locale: "es",
         row: row({
           subject: "S",
           doc: { ...doc, content: [...doc.content!, para("x")] },
         }),
         vars: c.values,
-        blocks: fixedBlocksByKind("booking_received", c.fixed),
+        blocks: fixedBlocksByKind("booking_paid", c.fixed),
       });
-    expect(visibleText((await render(prepaid!)).html)).not.toContain(
-      "Has elegido pagar en el centro",
+    expect(visibleText((await render(paidInFull!)).html)).not.toContain(
+      "El resto se abona el día de la sesión.",
     );
-    expect(visibleText((await render(atCentre!)).html)).toContain(
-      "Has elegido pagar en el centro",
+    expect(visibleText((await render(deposit!)).html)).toContain(
+      "El resto se abona el día de la sesión.",
     );
   });
 

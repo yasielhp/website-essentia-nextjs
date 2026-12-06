@@ -2638,7 +2638,6 @@
       "heading": "WhatsApp templates"
     },
     "keys": {
-      "booking_received": "Booking received",
       "booking_confirmed": "Booking confirmed",
       "booking_paid": "Booking payment confirmed",
       "booking_rescheduled": "Booking rescheduled",
@@ -2649,7 +2648,6 @@
       "booking_payment_incomplete": "Payment not completed"
     },
     "keyHints": {
-      "booking_received": "The website no longer sends it: nothing is sent to the client until the payment arrives.",
       "booking_confirmed": "When the team confirms the booking.",
       "booking_paid": "When the booking is paid online.",
       "booking_rescheduled": "When the appointment changes date or time.",
@@ -2908,7 +2906,6 @@
           "working": "Switching off…",
           "body": {
             "email": {
-              "booking_received": "Clients who ask for an appointment will not get the email saying their request was received.",
               "booking_confirmed": "Clients will not get the email when the team confirms their booking.",
               "booking_paid": "Clients who pay online will not get the confirmation of their payment.",
               "booking_rescheduled": "Clients will not get the email when the date of their appointment is changed.",

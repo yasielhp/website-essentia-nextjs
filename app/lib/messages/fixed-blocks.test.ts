@@ -69,28 +69,6 @@ describe("hostile values in the booking data", () => {
     });
   }
 
-  test("booking_received: an amount due that is not a number prints no payment sentence", () => {
-    const [c] = casesFor("booking_received", "es");
-    const withAmount = (amountDueEur: unknown) =>
-      fixedBlocksByKind("booking_received", {
-        ...c!.fixed,
-        amountDueEur: amountDueEur as number,
-      }).payment_note;
-    for (const hostile of [
-      "<img src=x onerror=alert(1)>",
-      "45",
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-      { toString: () => "<b>45</b>" },
-    ]) {
-      const html = withAmount(hostile);
-      expect(html).toBe(withAmount(null));
-      expect(html).not.toContain("abonarás");
-    }
-    expect(withAmount(45)).toContain("abonarás <strong>45\u00a0€</strong>");
-    expect(withAmount(0)).toContain("abonarás <strong>0\u00a0€</strong>");
-  });
-
   test("the calendar link carries the raw title once, encoded, not escaped twice", () => {
     const [c] = casesFor("booking_confirmed", "es");
     const html = fixedBlocksByKind("booking_confirmed", {
@@ -116,15 +94,22 @@ describe("the blocks by kind", () => {
   }
 
   test("a block whose condition does not hold is the empty string, not a missing key", () => {
-    const [c] = casesFor("booking_received", "es");
-    const noDebt = fixedBlocksByKind("booking_received", {
-      ...c!.fixed,
-      amountDueEur: null,
-      cancelUrl: null,
+    const [paid] = casesFor("booking_paid", "es");
+    const noDebt = fixedBlocksByKind("booking_paid", {
+      ...paid!.fixed,
+      owedEur: 0,
+      consentUrl: null,
     });
     expect(noDebt.payment_note).toBe("");
-    expect(noDebt.cancel_link).toBe("");
+    expect(noDebt.consent_button).toBe("");
     expect(noDebt.details_card).not.toBe("");
+    const [confirmed] = casesFor("booking_confirmed", "es");
+    const noLink = fixedBlocksByKind("booking_confirmed", {
+      ...confirmed!.fixed,
+      cancelUrl: null,
+    });
+    expect(noLink.cancel_link).toBe("");
+    expect(noLink.details_card).not.toBe("");
   });
 
   test("the legacy order is the document's default order: before the closing sentence, then after it", () => {

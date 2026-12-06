@@ -66,7 +66,7 @@ function shellPieces(key: MessageKey, locale: CampaignLocale): string[] {
   return [visibleText(emailBase({ locale, preheader: "", body: "" }))];
 }
 
-// The four subjects `notifyBookingCore` sends are not copied: they are asked
+// The three subjects `notifyBookingCore` sends are not copied: they are asked
 // of the very functions it calls, with the variable where it puts the service.
 const sent = (key: BookingNoticeKey) => ({
   es: LEGACY_BOOKING_SUBJECTS.es[key]("{{service}}"),
@@ -82,7 +82,6 @@ const LEGACY_SUBJECTS: Record<
   MessageKey,
   Record<CampaignLocale, string | null>
 > = {
-  booking_received: sent("booking_received"),
   booking_confirmed: sent("booking_confirmed"),
   booking_paid: {
     es: "Tu reserva en Essentia está confirmada",
@@ -250,7 +249,6 @@ describe("intro, fixed blocks and closing sentence are in the legacy order", () 
       "booking_confirmed",
       "booking_paid",
       "booking_payment_incomplete",
-      "booking_received",
       "booking_rescheduled",
     ]);
   });

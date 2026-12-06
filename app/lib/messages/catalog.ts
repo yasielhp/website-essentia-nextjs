@@ -11,8 +11,11 @@
  * current text of every email, is `docs/plans/2026-11-17-message-inventory.md`.
  */
 
+// The request-received email was retired on 2026-12-06 (nothing is written to
+// the client before her payment arrives). A row saved for it may still be in
+// `message_templates`; every reader goes by this list, so a key that is not on
+// it is never sent, listed or saved (`retired-keys.test.ts`).
 export const MESSAGE_KEYS = [
-  "booking_received",
   "booking_confirmed",
   "booking_paid",
   "booking_rescheduled",
@@ -40,11 +43,8 @@ export type MessageVariable =
   | "time"
   | "duration"
   /**
-   * What is still owed at the centre. Empty when nothing is. Both messages
-   * print it as their legacy email does: `booking_paid` through `formatPrice`
-   * ("25,00 €"), `booking_received` as the bare number with the sign on the
-   * language's side ("45 €" / "€45"). In `booking_received` the caller passes
-   * null today, so it is always empty.
+   * `booking_paid`: what is still owed at the centre, printed as its legacy
+   * email does, through `formatPrice` ("25,00 €"). Empty when nothing is.
    */
   | "amount_due"
   /**
@@ -122,8 +122,8 @@ export type MessageDefinition = {
   fixed: FixedBlock[];
   /**
    * The blocks (a subset of `fixed`) the email has always printed AFTER its
-   * closing sentence; the rest come before it. Only the request-received email
-   * has one: its cancellation link comes under the closing line.
+   * closing sentence; the rest come before it. No message has one today (the
+   * retired request-received email printed its cancellation link there).
    */
   afterClosing: FixedBlock[];
   /**
@@ -139,23 +139,6 @@ export type MessageDefinition = {
 // nowhere else: that is what a WhatsApp template needs for its button and what
 // an email body could meaningfully quote.
 export const MESSAGE_CATALOG: Record<MessageKey, MessageDefinition> = {
-  booking_received: {
-    variables: [
-      "first_name",
-      "service",
-      "session_type",
-      "date",
-      "time",
-      "duration",
-      "amount_due",
-      "cancel_url",
-    ],
-    fixed: ["details_card", "payment_note", "cancel_link"],
-    afterClosing: ["cancel_link"],
-    // An acknowledgement of a request, not the confirmation the client opted
-    // in to hear about.
-    whatsappEligible: false,
-  },
   booking_confirmed: {
     variables: [
       "first_name",
@@ -298,10 +281,6 @@ export const LEGACY_TEMPLATES: Record<
   MessageKey,
   { file: string; fn: string }
 > = {
-  booking_received: {
-    file: "app/emails/templates/booking-received.ts",
-    fn: "bookingReceivedEmail",
-  },
   booking_confirmed: {
     file: "app/emails/templates/booking-confirmed.ts",
     fn: "bookingConfirmedEmail",

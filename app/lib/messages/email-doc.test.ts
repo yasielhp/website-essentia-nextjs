@@ -59,10 +59,6 @@ describe("which blocks can be taken out", () => {
     }
   });
   test("what each message cannot do without", () => {
-    expect(requiredBlocks("booking_received")).toEqual([
-      "payment_note",
-      "cancel_link",
-    ]);
     expect(requiredBlocks("booking_confirmed")).toEqual([
       "consent_button",
       "cancel_link",
@@ -86,11 +82,9 @@ describe("the layout every message has always had", () => {
       expect([...before, ...after]).toEqual(MESSAGE_CATALOG[key].fixed);
     }
   });
-  test("only the request-received email prints a block after its closing sentence", () => {
+  test("no message prints a block after its closing sentence today", () => {
     for (const key of MESSAGE_KEYS) {
-      expect(layoutOf(key).after).toEqual(
-        key === "booking_received" ? ["cancel_link"] : [],
-      );
+      expect(layoutOf(key).after).toEqual([]);
     }
   });
 });
@@ -117,9 +111,9 @@ describe("the title", () => {
 
 describe("the document a message opens with", () => {
   const intro = doc(p("Uno"), p("Dos"));
-  test("title, text, then the blocks before the closing sentence, the closing sentence, and the blocks after", () => {
+  test("title, text, then the blocks before the closing sentence, and the closing sentence", () => {
     const d = buildMessageDoc({
-      key: "booking_received",
+      key: "booking_confirmed",
       title: "Hola",
       intro,
       outro: doc(p("Cierre")),
@@ -129,9 +123,11 @@ describe("the document a message opens with", () => {
       "paragraph",
       "paragraph",
       "block:details_card",
-      "block:payment_note",
-      "paragraph",
+      "block:location",
+      "block:calendar_button",
+      "block:consent_button",
       "block:cancel_link",
+      "paragraph",
     ]);
   });
   test("a message with no closing sentence has none", () => {

@@ -3,7 +3,6 @@ import { bookingCancelledEmail } from "@/emails/templates/booking-cancelled";
 import { bookingConfirmationEmail } from "@/emails/templates/booking-confirmation";
 import { bookingConfirmedEmail } from "@/emails/templates/booking-confirmed";
 import { bookingPaymentIncompleteEmail } from "@/emails/templates/booking-payment-incomplete";
-import { bookingReceivedEmail } from "@/emails/templates/booking-received";
 import { bookingReminderEmail } from "@/emails/templates/booking-reminder";
 import { bookingRescheduledEmail } from "@/emails/templates/booking-rescheduled";
 import { consentRequestEmail } from "@/emails/templates/consent-request";
@@ -51,13 +50,8 @@ const TEXT = {
   },
 } as const;
 
-/** What the request-received email prints for what is owed: "45 €" / "€45". */
-const owedAtCentre = (eur: number, locale: CampaignLocale) =>
-  locale === "es" ? `${eur} €` : `€${eur}`;
-
 const PAID_EUR = 20;
 const OWED_EUR = 25;
-const DUE_AT_CENTRE_EUR = 45;
 const BONUS_SESSIONS = 5;
 const BONUS_EUR = 180;
 
@@ -75,12 +69,6 @@ export function sampleVars(
     duration: t.duration,
   };
   switch (key) {
-    case "booking_received":
-      return {
-        ...booking,
-        amount_due: owedAtCentre(DUE_AT_CENTRE_EUR, locale),
-        cancel_url: CANCEL_URL,
-      };
     case "booking_confirmed":
       return { ...booking, cancel_url: CANCEL_URL, consent_url: CONSENT_URL };
     case "booking_paid":
@@ -139,8 +127,6 @@ export function sampleFixed(
     consentUrl: CONSENT_URL,
   };
   switch (key) {
-    case "booking_received":
-      return { ...base, consentUrl: null, amountDueEur: DUE_AT_CENTRE_EUR };
     case "booking_paid":
       return {
         ...base,
@@ -197,12 +183,6 @@ export function legacySampleEmail(
     locale,
   };
   switch (key) {
-    case "booking_received":
-      return bookingReceivedEmail({
-        ...booking,
-        amountDueEur: DUE_AT_CENTRE_EUR,
-        cancelUrl: CANCEL_URL,
-      });
     case "booking_confirmed":
       return bookingConfirmedEmail({
         ...booking,

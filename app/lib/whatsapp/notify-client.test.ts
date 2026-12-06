@@ -158,7 +158,6 @@ describe("clientRecipient", () => {
 describe("decideClientWhatsApp — nothing to do", () => {
   it("only the messages the opt-in promises are sent", () => {
     for (const key of [
-      "booking_received",
       "booking_rescheduled",
       "booking_cancelled",
       "consent_request",

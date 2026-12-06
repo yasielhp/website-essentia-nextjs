@@ -52,8 +52,8 @@ describe("sampleVars", () => {
   it("prints amounts with the currency on the language's side", () => {
     expect(sampleVars("booking_paid", "es").amount_paid).toBe("20,00\u00a0€");
     expect(sampleVars("booking_paid", "en").amount_paid).toBe("€20.00");
-    expect(sampleVars("booking_received", "es").amount_due).toBe("45 €");
-    expect(sampleVars("booking_received", "en").amount_due).toBe("€45");
+    expect(sampleVars("booking_paid", "es").amount_due).toBe("25,00\u00a0€");
+    expect(sampleVars("booking_paid", "en").amount_due).toBe("€25.00");
   });
 });
 
@@ -81,7 +81,6 @@ describe("sampleFixed and legacySampleEmail", () => {
     expect(sampleFixed("booking_confirmed", "es").consentUrl).toContain(
       "https://example.com/",
     );
-    expect(sampleFixed("booking_received", "es").amountDueEur).toBe(45);
     expect(sampleFixed("booking_paid", "es").owedEur).toBeGreaterThan(0);
   });
 });

@@ -2638,7 +2638,6 @@
       "heading": "Plantillas de WhatsApp"
     },
     "keys": {
-      "booking_received": "Reserva recibida",
       "booking_confirmed": "Reserva confirmada",
       "booking_paid": "Pago de la reserva confirmado",
       "booking_rescheduled": "Reserva cambiada de fecha",
@@ -2649,7 +2648,6 @@
       "booking_payment_incomplete": "Pago no completado"
     },
     "keyHints": {
-      "booking_received": "La web ya no lo envía: hasta que llega el pago no se escribe a la clienta.",
       "booking_confirmed": "Cuando el equipo confirma la reserva.",
       "booking_paid": "Cuando se cobra la reserva online.",
       "booking_rescheduled": "Cuando la cita cambia de fecha u hora.",
@@ -2908,7 +2906,6 @@
           "working": "Apagando…",
           "body": {
             "email": {
-              "booking_received": "Las clientas que pidan una cita no recibirán el correo que dice que se ha recibido su solicitud.",
               "booking_confirmed": "Las clientas no recibirán el correo cuando el equipo confirme su reserva.",
               "booking_paid": "Las clientas que paguen online no recibirán la confirmación de su pago.",
               "booking_rescheduled": "Las clientas no recibirán el correo cuando se cambie la fecha de su cita.",

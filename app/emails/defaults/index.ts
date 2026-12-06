@@ -7,13 +7,11 @@ import { bookingCancelled } from "./booking-cancelled";
 import { bookingConfirmed } from "./booking-confirmed";
 import { bookingPaymentIncomplete } from "./booking-payment-incomplete";
 import { bookingPaid } from "./booking-paid";
-import { bookingReceived } from "./booking-received";
 import { bookingReminder } from "./booking-reminder";
 import { bookingRescheduled } from "./booking-rescheduled";
 import { consentRequest } from "./consent-request";
 
 const DEFAULTS: Record<MessageKey, MessageDefaults> = {
-  booking_received: bookingReceived,
   booking_confirmed: bookingConfirmed,
   booking_paid: bookingPaid,
   booking_rescheduled: bookingRescheduled,
