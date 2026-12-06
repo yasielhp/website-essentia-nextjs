@@ -450,23 +450,19 @@ describe("the door", () => {
 });
 
 describe("the browser's side", () => {
-  test("nothing the browser loads names a table, the function or the bucket, or calls `.rpc(`", () => {
+  test("nothing the browser loads names a table, the function or the bucket", () => {
     const names = [...TABLES, FUNCTION, BUCKET_NAME];
-    const offenders = [...browser].filter((path) => {
-      const source = read(path);
-      return (
-        names.some((name) => source.includes(name)) || RPC_CALL.test(source)
-      );
-    });
-    // `.rpc(` on the browser's side is refused everywhere (public-definer-functions.test.ts);
-    // here only what the inbox adds is held.
     expect(
-      offenders.filter((path) =>
-        [...TABLES, FUNCTION, BUCKET_NAME].some((name) =>
-          read(path).includes(name),
-        ),
+      [...browser].filter((path) =>
+        names.some((name) => read(path).includes(name)),
       ),
     ).toEqual([]);
+  });
+
+  test("nothing the browser loads calls `.rpc(` of any name (also held, for the whole app, by public-definer-functions.test.ts)", () => {
+    expect([...browser].filter((path) => RPC_CALL.test(read(path)))).toEqual(
+      [],
+    );
   });
 
   test("no server module of the inbox is reachable from the browser's side", () => {
