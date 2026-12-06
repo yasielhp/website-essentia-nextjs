@@ -1,5 +1,7 @@
 # Inventario de mensajes transaccionales (2026-11-17)
 
+> **2026-12-06:** `booking_received` (the public «request received» email) is RETIRED: out of the catalogue, its template and defaults deleted, and the anonymous `received` event of `notifyBooking` closed. Its rows below are history. See CLAUDE.md, "Booking Flow".
+
 Lo escribió la Tarea 17 para que la Tarea 18 convierta cada email en un documento Maily por defecto sin perder una frase. El texto está copiado del código tal como está hoy. Fuente de las claves y variables: `app/lib/messages/catalog.ts`.
 
 Forma común de todos: `emailBase()` (cabecera con logo, tarjeta blanca, pie con el nombre y la dirección del centro) salvo `booking_paid`, que escribe su propio HTML (ver más abajo).
