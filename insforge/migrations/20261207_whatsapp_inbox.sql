@@ -63,7 +63,12 @@
 --                            (older than the last one) never shortens the
 --                            window nor puts an older preview on the list, and
 --                            a NULL never wipes a known contact or profile name.
---                            Parameters, all by name:
+--                            Parameters, all by name (PostgREST picks the
+--                            function by the names it is sent; the last seven
+--                            default to NULL, so a call that leaves a key out
+--                            still finds it, but the caller should send all
+--                            ten, `null` and never `undefined`, which JSON
+--                            drops):
 --                              p_phone text, p_provider_id text, p_kind text,
 --                              p_body text, p_media jsonb,
 --                              p_reply_to_provider_id text,
@@ -234,13 +239,13 @@ CREATE OR REPLACE FUNCTION public.record_whatsapp_inbound(
   p_phone text,
   p_provider_id text,
   p_kind text,
-  p_body text,
-  p_media jsonb,
-  p_reply_to_provider_id text,
-  p_profile_name text,
-  p_contact_id uuid,
-  p_sent_at timestamptz,
-  p_preview text
+  p_body text DEFAULT NULL,
+  p_media jsonb DEFAULT NULL,
+  p_reply_to_provider_id text DEFAULT NULL,
+  p_profile_name text DEFAULT NULL,
+  p_contact_id uuid DEFAULT NULL,
+  p_sent_at timestamptz DEFAULT NULL,
+  p_preview text DEFAULT NULL
 )
 RETURNS TABLE (conversation_id uuid, message_id uuid, inserted boolean)
 LANGUAGE plpgsql

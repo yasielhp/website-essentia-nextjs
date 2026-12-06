@@ -545,6 +545,49 @@ describe("recording a message", () => {
     }
   });
 
+  test("the webhook finds it by the names of its ten arguments, and the optional ones default to NULL", async () => {
+    // PostgREST resolves a function by the argument names it is sent: these
+    // are the names the webhook must use, pinned here.
+    const [proc] = await rows<{
+      names: string[];
+      returns: string;
+      defaults: number;
+    }>(
+      `SELECT proargnames AS names, pronargdefaults AS defaults,
+              pg_get_function_result(oid) AS returns
+         FROM pg_proc WHERE oid = '${SIGNATURE}'::regprocedure`,
+    );
+    expect(proc?.names.slice(0, 10)).toEqual([
+      "p_phone",
+      "p_provider_id",
+      "p_kind",
+      "p_body",
+      "p_media",
+      "p_reply_to_provider_id",
+      "p_profile_name",
+      "p_contact_id",
+      "p_sent_at",
+      "p_preview",
+    ]);
+    expect(proc?.defaults).toBe(7);
+    expect(proc?.returns).toBe(
+      "TABLE(conversation_id uuid, message_id uuid, inserted boolean)",
+    );
+
+    // Named, with only what is required: it is found and recorded.
+    const [result] = await as("service_role", () =>
+      rows<Recorded>(
+        "SELECT * FROM public.record_whatsapp_inbound(p_phone => $1, p_provider_id => $2, p_kind => $3)",
+        [PHONE, "wamid.NAMED", "unsupported"],
+      ),
+    );
+    expect(result?.inserted).toBe(true);
+    const c = await conversation();
+    expect(c.unread_count).toBe(1);
+    expect(c.last_message_preview).toBe("");
+    expect(c.last_inbound_at).not.toBeNull();
+  });
+
   test("another message adds to the unread count and moves the list's line, but the wait keeps its start", async () => {
     await record({
       providerId: "wamid.A",

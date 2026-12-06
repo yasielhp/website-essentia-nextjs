@@ -678,16 +678,21 @@ export async function sendTextMessage(send: TextSend): Promise<TextSendResult> {
  * Where a media file may be fetched from, with our token attached.
  *
  * A CLOSED list, and the token is only ever sent to a host on it, at every
- * step of a redirect. It rests on what Meta documents and what its media
- * links look like: the Cloud API answers `GET /{media-id}` with a `url` on
- * `lookaside.fbsbx.com` (`/whatsapp_business/attachments/?mid=…`), Meta's host
- * for attachments, and Facebook's own CDN (`*.fbcdn.net`) and sites
- * (`*.facebook.com`) are the places such a link can hand over to. Every entry
- * belongs to Meta. A host not listed here makes the download fail (the
- * message says why), which costs one file; widening the list is a decision to
- * make with the new host in front of you, never a pattern. An address is
- * matched on its parsed host, at a dot boundary: `fbcdn.net.evil.com`,
- * `evilfbcdn.net` and `lookaside.fbsbx.com@evil.com` are all refused.
+ * step of a redirect.
+ *
+ * WHAT IT RESTS ON, and what it does not: the host Meta's Cloud API
+ * documentation shows for a media link (`GET /{media-id}` answers with a `url`
+ * on `lookaside.fbsbx.com`, `/whatsapp_business/attachments/?mid=…`), plus
+ * Facebook's own CDN (`*.fbcdn.net`) and sites (`*.facebook.com`) as the
+ * places such a link could hand over to, all of them Meta's. NOBODY HAS SEEN a
+ * real link of the account yet (this was written and tested with no network
+ * and no credentials): the first real photo is the check. A host not listed
+ * here fails CLOSED: that one file is not copied and the failure says why (the
+ * caller should log the host, never the whole URL, whose query carries a
+ * token). Widening the list is a decision to take with the new host in front
+ * of you, never a pattern. An address is matched on its parsed host, at a dot
+ * boundary: `fbcdn.net.evil.com`, `evilfbcdn.net` and
+ * `lookaside.fbsbx.com@evil.com` are all refused.
  */
 const MEDIA_HOSTS = ["lookaside.fbsbx.com"] as const;
 const MEDIA_HOST_SUFFIXES = [".fbcdn.net", ".facebook.com"] as const;
@@ -776,7 +781,10 @@ export async function fetchMediaInfo(
 
     if (!response.ok) {
       // Meta answers an id it does not have (or no longer has) with 404, or
-      // with 400 / code 100 / subcode 33 ("Object … does not exist").
+      // so it is understood (NOT verified against a live account) with 400 /
+      // code 100 / subcode 33 ("Object … does not exist"). The pair is
+      // required: code 100 alone also means a bad parameter, and calling that
+      // `gone` would give up on a file that is still there.
       if (
         response.status === 404 ||
         (payload?.error?.code === 100 && payload.error.error_subcode === 33)
