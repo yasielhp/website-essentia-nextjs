@@ -1939,6 +1939,7 @@
         "published": "Publicado. Es el texto vivo del agente.",
         "restored": "Versión restaurada como borrador nuevo.",
         "stale": "No se ha guardado nada: el texto cambió en otro sitio mientras lo editabas.",
+        "refreshedKept": "Mientras tanto se guardó un borrador nuevo (una sugerencia). Lo que escribías sigue en la caja, sin guardar: si lo guardas, sustituye a ese borrador.",
         "timeout": "No hubo respuesta a tiempo: puede que se haya guardado o puede que no. Vuelve a leerlo antes de seguir.",
         "failed": "No se pudo guardar. Inténtalo de nuevo.",
         "forbidden": "No tienes permiso para hacer esto o tu sesión ha caducado. Vuelve a entrar.",
@@ -2228,7 +2229,7 @@
       "suggest": {
         "button": "Sugerir un cambio",
         "working": "Pensando una propuesta…",
-        "help": "El modelo lee el texto guardado y las correcciones elegidas y propone un texto nuevo, que se guarda solo como borrador, con las diferencias a la vista. Nunca se publica ni toca los límites fijos. Cuesta unos céntimos. Se envían al modelo (Anthropic) el texto del agente y la última parte de cada conversación elegida, con lo que tendría que haber dicho; de las herramientas solo su nombre, nunca lo que devolvieron.",
+        "help": "El modelo lee el texto guardado y las correcciones elegidas y propone un texto nuevo, que se guarda solo como borrador, con las diferencias a la vista. Nunca se publica ni toca los límites fijos. Cuesta unos céntimos. Se envían al modelo (Anthropic) el texto del agente y, de cada corrección elegida, hasta seis líneas anteriores de su conversación y la respuesta valorada, con lo que tendría que haber dicho; de las herramientas solo su nombre, nunca lo que devolvieron (pero el texto de la conversación puede repetir datos de citas si el agente los escribió).",
         "blocks": {
           "not_configured": "Falta la clave del modelo de IA: no se puede pedir una sugerencia.",
           "none_selected": "Elige al menos una corrección.",

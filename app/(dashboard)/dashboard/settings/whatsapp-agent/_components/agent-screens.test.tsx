@@ -162,6 +162,7 @@ function fake(state: EditorState) {
     dispatch: NO_OP,
     retry: NO_OP,
     reload: NO_OP,
+    refresh: NO_OP,
     save: async () => {},
     publish: async () => {},
     restore: async () => {},

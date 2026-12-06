@@ -1939,6 +1939,7 @@
         "published": "Published. It is the agent's live text.",
         "restored": "Version restored as a new draft.",
         "stale": "Nothing was saved: the text changed somewhere else while you were editing.",
+        "refreshedKept": "A new draft was saved meanwhile (a suggestion). What you were typing is still in the box, unsaved: if you save it, it replaces that draft.",
         "timeout": "There was no answer in time: it may or may not have been saved. Read it again before going on.",
         "failed": "It could not be saved. Try again.",
         "forbidden": "You are not allowed to do this or your session expired. Sign in again.",
@@ -2228,7 +2229,7 @@
       "suggest": {
         "button": "Suggest a change",
         "working": "Thinking of a proposal…",
-        "help": "The model reads the saved text and the chosen corrections and proposes a new text, saved only as a draft with the differences in view. It is never published and never touches the fixed limits. It costs a few cents. The agent's text and the last part of each chosen conversation are sent to the model (Anthropic), with what it should have said; of the tools only their name, never what they returned.",
+        "help": "The model reads the saved text and the chosen corrections and proposes a new text, saved only as a draft with the differences in view. It is never published and never touches the fixed limits. It costs a few cents. The agent's text and, of each chosen correction, up to six earlier lines of its conversation and the rated answer are sent to the model (Anthropic), with what it should have said; of the tools only their name, never what they returned (but the text of the conversation may repeat booking details if the agent wrote them).",
         "blocks": {
           "not_configured": "The AI model's key is missing: a suggestion cannot be asked for.",
           "none_selected": "Choose at least one correction.",

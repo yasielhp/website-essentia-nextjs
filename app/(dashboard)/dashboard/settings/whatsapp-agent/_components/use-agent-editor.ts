@@ -36,22 +36,31 @@ export function useAgentEditor() {
   }, [state]);
   const writing = useRef(false);
 
-  const read = useCallback(async (how: "load" | "keep" | "discard") => {
-    try {
-      const reply = await getAgentPrompt(getAccessToken());
-      if (!reply.ok) {
+  const read = useCallback(
+    async (how: "load" | "keep" | "discard" | "refresh") => {
+      try {
+        const reply = await getAgentPrompt(getAccessToken());
+        if (!reply.ok) {
+          dispatch({ type: "loadFailed" });
+          return;
+        }
+        dispatch(
+          how === "load"
+            ? { type: "loaded", view: reply.view }
+            : how === "refresh"
+              ? { type: "refreshed", view: reply.view }
+              : {
+                  type: "reloaded",
+                  view: reply.view,
+                  keepText: how === "keep",
+                },
+        );
+      } catch {
         dispatch({ type: "loadFailed" });
-        return;
       }
-      dispatch(
-        how === "load"
-          ? { type: "loaded", view: reply.view }
-          : { type: "reloaded", view: reply.view, keepText: how === "keep" },
-      );
-    } catch {
-      dispatch({ type: "loadFailed" });
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     void read("load");
@@ -94,6 +103,13 @@ export function useAgentEditor() {
       },
       [read],
     ),
+    /**
+     * Reads the prompt again and lets the reducer decide about the box (it
+     * keeps what was typed since). For after something this screen did.
+     */
+    refresh: useCallback((): void => {
+      void read("refresh");
+    }, [read]),
     save: useCallback(
       () =>
         write("save", (s) =>

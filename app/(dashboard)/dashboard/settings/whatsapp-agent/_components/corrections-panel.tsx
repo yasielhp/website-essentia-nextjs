@@ -177,8 +177,10 @@ export function CorrectionsPanel({
     const outcome =
       raw === null ? { kind: "unknown" as const } : parseSuggestResponse(raw);
     if (outcome.kind === "ok") {
-      // The proposal is the draft now: the editor takes the prompt as it is.
-      editor.dispatch({ type: "loaded", view: outcome.view });
+      // The proposal is the draft now: the editor takes the prompt as it is,
+      // unless somebody typed in it while the model worked (the reducer
+      // decides, on the state as it is now).
+      editor.dispatch({ type: "refreshed", view: outcome.view });
       setSuggest({
         phase: "done",
         summary: outcome.summary,
@@ -193,9 +195,9 @@ export function CorrectionsPanel({
     const key: SuggestNoticeKey =
       outcome.kind === "unknown" ? "unknown" : outcome.error;
     // The prompt may have changed under the editor, or the proposal may have
-    // landed without an answer: read it again (nothing unsaved is at stake,
-    // a suggestion is only allowed on a saved prompt).
-    if (suggestLeavesPromptStale(key)) editor.reload(false);
+    // landed without an answer: read it again. What was typed meanwhile is
+    // never thrown away by it.
+    if (suggestLeavesPromptStale(key)) editor.refresh();
     setSuggest({
       phase: "failed",
       key,

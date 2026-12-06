@@ -37,6 +37,7 @@ export const EDITOR_NOTICE_KEYS = [
   "published",
   "restored",
   "stale",
+  "refreshedKept",
   "timeout",
   "failed",
   "forbidden",
@@ -284,6 +285,16 @@ export type EditorAction =
    * takes the server's text.
    */
   | { type: "reloaded"; view: PromptView; keepText: boolean }
+  /**
+   * The prompt changed under the editor by something this screen did itself
+   * (a suggestion saved a new draft) and was read again. THE REDUCER decides
+   * what happens to the box, because it sees the state as it is NOW and not as
+   * it was when the call began: a box nobody touched takes the server's text;
+   * one that was typed in meanwhile keeps its text and note (now judged
+   * against the new view, so it is still unsaved) and says so. A write in
+   * flight stays in flight: its own answer settles it.
+   */
+  | { type: "refreshed"; view: PromptView }
   | { type: "loadFailed" }
   | { type: "edit"; text?: string; note?: string }
   | { type: "begin"; write: EditorWrite }
@@ -327,6 +338,18 @@ export function editorReducer(
         ...(action.keepText ? { text: state.text, note: state.note } : {}),
         notice: null,
       };
+    }
+    case "refreshed": {
+      const typedIn = isDirty(state);
+      const adopted = { ...adopt(state, action.view), busy: state.busy };
+      return typedIn
+        ? {
+            ...adopted,
+            text: state.text,
+            note: state.note,
+            notice: { tone: "warning", key: "refreshedKept" },
+          }
+        : { ...adopted, notice: null };
     }
     case "loadFailed":
       return { ...state, phase: state.view ? "ready" : "failed", busy: null };

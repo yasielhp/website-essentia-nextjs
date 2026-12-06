@@ -526,13 +526,33 @@ describe("the corrections and the repetition", () => {
     });
     if (parsed.kind === "ok") {
       expect(parsed.view.draft?.body).toBe("Texto nuevo.");
-      // The screen adopts it as the editor's view, and the next write is conditioned on it.
-      const state = editorReducer(INITIAL_EDITOR, {
+      // The screen adopts it as the editor's view (the box was not touched, so
+      // it takes the new text), and the next write is conditioned on it.
+      const before = editorReducer(INITIAL_EDITOR, {
         type: "loaded",
+        view: read.view,
+      });
+      const state = editorReducer(before, {
+        type: "refreshed",
         view: parsed.view,
       });
       expect(state.text).toBe("Texto nuevo.");
+      expect(state.notice).toBeNull();
       expect(saveInput(state).expected).toEqual(parsed.view.expected);
+
+      // Typed in while the model worked: the text stays, unsaved, and the
+      // next write is conditioned on the NEW view all the same.
+      const typed = editorReducer(before, {
+        type: "edit",
+        text: "Lo que escribía yo",
+      });
+      const kept = editorReducer(typed, {
+        type: "refreshed",
+        view: parsed.view,
+      });
+      expect(kept.text).toBe("Lo que escribía yo");
+      expect(kept.notice?.key).toBe("refreshedKept");
+      expect(saveInput(kept).expected).toEqual(parsed.view.expected);
     }
     // The same call again, on the view that was read before: stale.
     const stale = await suggest.suggestChangeCore(

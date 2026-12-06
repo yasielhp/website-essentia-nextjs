@@ -510,3 +510,76 @@ describe("which text a conversation runs on", () => {
     expect(promptInUse(view({ published: null }), "published")).toBeNull();
   });
 });
+
+describe("a prompt that changed under the editor because of something this screen did", () => {
+  const suggested = (): PromptView =>
+    view({
+      draft: entry({
+        version: 3,
+        body: "Texto propuesto",
+        note: "Suggested from 2 corrections",
+      }),
+      latestVersion: 3,
+      working: {
+        source: "draft",
+        version: 3,
+        body: "Texto propuesto",
+        note: "Suggested from 2 corrections",
+      },
+      expected: {
+        draftVersion: 3,
+        draftUpdatedAt: "2026-12-07T11:00:00.456+00:00",
+        latestVersion: 3,
+      },
+    });
+
+  test("a box nobody touched takes the new text, with no notice", () => {
+    const state = step(loaded(), { type: "refreshed", view: suggested() });
+    expect(state).toMatchObject({
+      text: "Texto propuesto",
+      note: "Suggested from 2 corrections",
+      notice: null,
+      stale: false,
+    });
+    expect(isDirty(state)).toBe(false);
+  });
+
+  test("a box that was typed in while the model worked KEEPS its text and note, still unsaved against the new view, and says so", () => {
+    const typed = step(loaded(), {
+      type: "edit",
+      text: "Lo que escribía yo",
+      note: "Mi nota nueva",
+    });
+    const state = step(typed, { type: "refreshed", view: suggested() });
+    expect(state).toMatchObject({
+      text: "Lo que escribía yo",
+      note: "Mi nota nueva",
+      notice: { tone: "warning", key: "refreshedKept" },
+    });
+    expect(isDirty(state)).toBe(true);
+    // The next write is conditioned on the view just read, not the old one.
+    expect(saveInput(state).expected).toEqual(suggested().expected);
+    expect(state.view?.draft?.version).toBe(3);
+  });
+
+  test("a write in flight stays in flight: its own answer settles it", () => {
+    const writing = step(
+      loaded(),
+      { type: "edit", text: "Guardando esto" },
+      { type: "begin", write: "save" },
+    );
+    expect(step(writing, { type: "refreshed", view: suggested() }).busy).toBe(
+      "save",
+    );
+  });
+
+  test("a prompt that was stale is read again and is no longer stale, text kept if there is any", () => {
+    const stale = step(
+      loaded(),
+      { type: "edit", text: "Mío" },
+      { type: "settled", write: "save", reply: { ok: false, error: "stale" } },
+    );
+    const state = step(stale, { type: "refreshed", view: suggested() });
+    expect(state).toMatchObject({ stale: false, text: "Mío" });
+  });
+});
