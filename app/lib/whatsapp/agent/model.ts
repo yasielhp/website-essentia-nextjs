@@ -206,10 +206,18 @@ const usageOf = (usage: UsageLike): TokenUsage => ({
  * that produced the message, so when the request fell back (a declined attempt
  * and the one that served it) the per-attempt entries of `usage.iterations`
  * are the source of truth, each at its own model's price.
+ *
+ * EVERY entry that reports tokens counts, whatever its `type` (`message`,
+ * `fallback_message`, and the `compaction` and `advisor_message` ones this
+ * agent never asks for): the sums feed the spend cap, and an entry that was
+ * billed and left out would be spent for nothing. An entry that names no model
+ * (a declined attempt, a compaction) is priced at the model that answered.
  */
 function attemptsOf(message: SdkMessage): ModelAttempt[] {
   const iterations = (message.usage.iterations ?? []).filter(
-    (entry) => entry.type === "message" || entry.type === "fallback_message",
+    (entry) =>
+      typeof entry.input_tokens === "number" &&
+      typeof entry.output_tokens === "number",
   ) as {
     type: string;
     model?: string | null;

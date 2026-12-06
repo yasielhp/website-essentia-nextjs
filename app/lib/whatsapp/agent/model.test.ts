@@ -529,6 +529,46 @@ describe("the answer", () => {
       raw: expect.objectContaining({ type: "fallback" }),
     });
   });
+
+  test("whatever the API bills counts toward the cap, whatever the kind of entry: none is dropped", async () => {
+    const entry = (type: string, over: Record<string, unknown> = {}) => ({
+      type,
+      input_tokens: 1000,
+      output_tokens: 10,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+      ...over,
+    });
+    const result = await ask(
+      message({
+        usage: {
+          input_tokens: 1000,
+          output_tokens: 10,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+          iterations: [
+            // Not asked for by this agent, billed all the same.
+            entry("compaction"),
+            entry("advisor_message", { model: "claude-opus-5" }),
+            // A declined attempt names no model: it is priced at the answerer's.
+            entry("message", { model: null }),
+            entry("message", { model: "claude-opus-5-5" }),
+          ],
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.response.attempts.map((a) => a.model)).toEqual([
+      "claude-opus-5-5",
+      "claude-opus-5",
+      "claude-opus-5-5",
+      "claude-opus-5-5",
+    ]);
+    expect(
+      result.response.attempts.reduce((n, a) => n + a.usage.inputTokens, 0),
+    ).toBe(4000);
+  });
 });
 
 describe("what goes wrong comes back as a word of ours", () => {
