@@ -46,7 +46,11 @@ export type PlaygroundSessionRow = {
   created_by: string;
   prompt_version: number;
   prompt_source: PromptSource;
-  /** Hash of the whole prompt that went to the model (`promptHash`). */
+  /**
+   * Hash of the STABLE part of the prompt that answered, the fixed limits and
+   * the editable text (`AssembledPrompt.stableHash`): the volatile context is
+   * not in it, so the same prompt on another day has the same hash.
+   */
   prompt_hash: string;
   persona: PlaygroundPersona;
   transcript: TranscriptEntry[];
@@ -176,6 +180,11 @@ export type ModelRequest = {
   system: ModelSystemBlock[];
   tools: ModelToolDefinition[];
   messages: ModelMessage[];
+  /**
+   * How long ONE attempt may take. The loop sets it so that the attempt and
+   * its single retry fit in what is left of the turn's time.
+   */
+  timeoutMs?: number;
 };
 
 export type ModelStopReason =
@@ -234,6 +243,50 @@ export interface AgentModel {
   /** The model's id, as the price table knows it. */
   readonly id: string;
   complete(request: ModelRequest): Promise<ModelResult>;
+}
+
+// ---------------------------------------------------------------------------
+// Tools
+// ---------------------------------------------------------------------------
+
+/**
+ * What the agent knows about WHO it is talking to, decided by the server and
+ * never by the model: nothing the model writes can change it, and no tool
+ * takes a contact, an address or a phone as an argument.
+ */
+export type AgentSession = {
+  /**
+   * Only the rehearsal exists in phase 2a: the tools read, and nothing they do
+   * writes anywhere (a handoff is only recorded in the trace).
+   */
+  mode: "rehearsal";
+  /** The record linked to the conversation's number, or null. */
+  contactId: string | null;
+  /** The client's language, for names and links. */
+  locale: AgentLocale;
+  /** The clock of the call (injected so a test fixes it). */
+  now: () => Date;
+};
+
+export type ToolOutput = {
+  /** What the model reads: JSON text. */
+  content: string;
+  isError: boolean;
+  /** Set by `handoff_to_team`: in rehearsal this is all it does. */
+  handoff?: { reason: string };
+};
+
+export type ToolParse =
+  { ok: true; value: unknown } | { ok: false; error: string };
+
+export interface AgentTool {
+  readonly name: string;
+  readonly description: string;
+  /** The strict JSON Schema the model is shown. */
+  readonly inputSchema: Record<string, unknown>;
+  /** Judges what the model sent. The model's arguments are never trusted. */
+  parse(input: unknown): ToolParse;
+  run(value: unknown, session: AgentSession): Promise<ToolOutput>;
 }
 
 // ---------------------------------------------------------------------------
