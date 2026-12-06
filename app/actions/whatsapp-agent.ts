@@ -10,6 +10,14 @@ import {
   type PromptVersionReply,
   type PromptWriteReply,
 } from "@/lib/whatsapp/agent/prompts";
+import {
+  getSessionCore,
+  listSessionsCore,
+  newConversationCore,
+  startSessionCore,
+  type SessionListReply,
+  type SessionReply,
+} from "@/lib/whatsapp/agent/playground";
 
 /**
  * The administrator's side of the WhatsApp agent's playground (phase 2a):
@@ -83,4 +91,43 @@ export async function restoreAgentPrompt(
   input: unknown,
 ): Promise<PromptWriteReply> {
   return restorePromptCore(accessToken, input);
+}
+
+/**
+ * Starts a test conversation: `{ persona, source }`, where `persona` is
+ * `{ kind: "fictional", locale? }` or `{ kind: "contact", contactId }` (an
+ * existing contact: the agent then reads HER real bookings) and `source` is
+ * `"draft"` or `"published"`.
+ */
+export async function startAgentPlaygroundSession(
+  accessToken: string | null,
+  input: unknown,
+): Promise<SessionReply> {
+  return startSessionCore(accessToken, input);
+}
+
+/**
+ * «Nueva conversación»: `{ fromSessionId }`. A fresh conversation with the
+ * same pretend client and prompt choice, on the text as it is now.
+ */
+export async function newAgentPlaygroundConversation(
+  accessToken: string | null,
+  input: unknown,
+): Promise<SessionReply> {
+  return newConversationCore(accessToken, input);
+}
+
+/** The administrator's recent test conversations, and today's spending. */
+export async function listAgentPlaygroundSessions(
+  accessToken: string | null,
+): Promise<SessionListReply> {
+  return listSessionsCore(accessToken);
+}
+
+/** One of the administrator's test conversations, with its transcript. */
+export async function getAgentPlaygroundSession(
+  accessToken: string | null,
+  sessionId: string,
+): Promise<SessionReply> {
+  return getSessionCore(accessToken, sessionId);
 }
