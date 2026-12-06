@@ -1,3 +1,4 @@
+import { MAX_MEDIA_BYTES } from "@/lib/whatsapp/inbox/types";
 import type {
   WhatsAppSendResult,
   WhatsAppTemplateButton,
@@ -533,4 +534,448 @@ export async function createRemoteTemplate(
     throw new Error("Meta accepted the template but returned no id for it");
   }
   return { id: payload.id, status: payload.status ?? "PENDING" };
+}
+
+// ---------------------------------------------------------------------------
+// The inbox: free text to a client, and the files she sends.
+// (docs/plans/2026-12-06-whatsapp-inbox-plan.md)
+//
+// Same contract as `sendTemplateMessage`: none of these throws, every failure
+// comes back as a value. Without credentials each answers "not configured"
+// before touching the network.
+// ---------------------------------------------------------------------------
+
+/** WhatsApp's own limit for the body of a text message. */
+const TEXT_BODY_MAX = 4096;
+
+/**
+ * Meta's error for free text outside the 24-hour window: "more than 24 hours
+ * have passed since the customer last replied". Only a template goes then.
+ */
+export const WINDOW_CLOSED_CODE = 131047;
+
+/** What one free-text message needs. */
+export type TextSend = {
+  /** E.164 (`+34600112233`); see `toE164`. */
+  to: string;
+  /** 1 to 4096 characters, not only spaces. Sent as it is. */
+  body: string;
+  /** The `wamid` this message answers: Meta shows it as a quote. */
+  replyToProviderId?: string;
+  /** Let WhatsApp draw a preview of the first link. Off unless asked. */
+  previewUrl?: boolean;
+};
+
+/** What `sendTextMessage` answers: a `WhatsAppSendResult`, or that the window is closed. */
+export type TextSendResult =
+  | WhatsAppSendResult
+  | {
+      /** Meta refused it with 131047: write a template, not text. */
+      status: "window_closed";
+      error: string;
+      code: typeof WINDOW_CLOSED_CODE;
+    };
+
+/** The JSON Meta receives for one text message. */
+export type TextMessageBody = {
+  messaging_product: "whatsapp";
+  recipient_type: "individual";
+  to: string;
+  type: "text";
+  text: { preview_url: boolean; body: string };
+  context?: { message_id: string };
+};
+
+/** The JSON Meta receives for one text message. Pure, so a test can pin it. */
+export function buildTextBody(send: TextSend): TextMessageBody {
+  return {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: send.to,
+    type: "text",
+    text: { preview_url: send.previewUrl === true, body: send.body },
+    ...(send.replyToProviderId
+      ? { context: { message_id: send.replyToProviderId } }
+      : {}),
+  };
+}
+
+/** Why a text cannot be sent at all, found before any request is made. */
+function textProblem(send: TextSend): string | null {
+  if (typeof send.body !== "string" || send.body.trim() === "") {
+    return "The message is empty";
+  }
+  // `length` first: counting code points of a huge string is not free.
+  if (
+    send.body.length > TEXT_BODY_MAX * 2 ||
+    Array.from(send.body).length > TEXT_BODY_MAX
+  ) {
+    return `The message is longer than ${TEXT_BODY_MAX} characters`;
+  }
+  if (typeof send.to !== "string" || !/^\+?[0-9]{8,15}$/.test(send.to)) {
+    return "The number is not a valid WhatsApp number";
+  }
+  return null;
+}
+
+/**
+ * Sends one free-text message, which Meta accepts only within 24 hours of the
+ * client's last message.
+ *
+ * Never throws. A refusal that means "the window is closed" (131047) is its
+ * own status, `window_closed`, so the caller can say so and offer a template;
+ * every other refusal is `failed`. As with `sendTemplateMessage`, a `failed`
+ * caused by a timeout, a dropped connection or a 5xx does not prove Meta did
+ * not send the message: it carries `ambiguous: true` and must NOT be sent
+ * again by itself. A problem found before the request (an empty text, one that
+ * is too long, a bad number) is a plain `failed`: nothing left.
+ */
+export async function sendTextMessage(send: TextSend): Promise<TextSendResult> {
+  if (!isWhatsAppConfigured()) return { status: "skipped" };
+
+  const problem = textProblem(send);
+  if (problem) return { status: "failed", error: problem };
+
+  try {
+    const response = await graphFetch(
+      `${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      { method: "POST", body: JSON.stringify(buildTextBody(send)) },
+    );
+
+    if (!response.ok) {
+      const failure = (await response
+        .json()
+        .catch(() => null)) as MetaResponse | null;
+      const error = metaErrorMessage(failure, response.status);
+      const code = failure?.error?.code;
+      if (code === WINDOW_CLOSED_CODE) {
+        return { status: "window_closed", error, code: WINDOW_CLOSED_CODE };
+      }
+      return {
+        status: "failed",
+        error,
+        ...(typeof code === "number" ? { code } : {}),
+        // A server error says nothing about whether the message was queued.
+        ...(response.status >= 500 ? { ambiguous: true } : {}),
+      };
+    }
+
+    const payload = (await response
+      .json()
+      .catch(() => null)) as MetaResponse | null;
+    return { status: "sent", providerId: payload?.messages?.[0]?.id ?? null };
+  } catch (err) {
+    // The request left and no answer came back: Meta may have the message.
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Unknown WhatsApp error",
+      ambiguous: true,
+    };
+  }
+}
+
+/**
+ * Where a media file may be fetched from, with our token attached.
+ *
+ * A CLOSED list, and the token is only ever sent to a host on it, at every
+ * step of a redirect. It rests on what Meta documents and what its media
+ * links look like: the Cloud API answers `GET /{media-id}` with a `url` on
+ * `lookaside.fbsbx.com` (`/whatsapp_business/attachments/?mid=…`), Meta's host
+ * for attachments, and Facebook's own CDN (`*.fbcdn.net`) and sites
+ * (`*.facebook.com`) are the places such a link can hand over to. Every entry
+ * belongs to Meta. A host not listed here makes the download fail (the
+ * message says why), which costs one file; widening the list is a decision to
+ * make with the new host in front of you, never a pattern. An address is
+ * matched on its parsed host, at a dot boundary: `fbcdn.net.evil.com`,
+ * `evilfbcdn.net` and `lookaside.fbsbx.com@evil.com` are all refused.
+ */
+const MEDIA_HOSTS = ["lookaside.fbsbx.com"] as const;
+const MEDIA_HOST_SUFFIXES = [".fbcdn.net", ".facebook.com"] as const;
+
+/**
+ * True for an `https` address with no credentials in it, the default port and
+ * a host of the closed list above. Nothing else is ever fetched with the token.
+ */
+export function isAllowedMediaUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  if (url.username !== "" || url.password !== "") return false;
+  // `URL` drops the default port, so any port left is another one.
+  if (url.port !== "") return false;
+  const host = url.hostname;
+  return (
+    (MEDIA_HOSTS as readonly string[]).includes(host) ||
+    MEDIA_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
+  );
+}
+
+/** Media is fetched with the token alone: no phone number is needed. */
+export function isMediaApiConfigured(): boolean {
+  return Boolean(process.env.WHATSAPP_ACCESS_TOKEN);
+}
+
+/** Meta's media ids are numbers; this accepts only what is safe in a URL path. */
+const MEDIA_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** A later attempt may work: a hiccup of Meta's or of the network, or a credential to be fixed. */
+function isRetryableStatus(status: number): boolean {
+  return (
+    status >= 500 ||
+    status === 408 ||
+    status === 429 ||
+    status === 401 ||
+    status === 403
+  );
+}
+
+export type MediaInfoResult =
+  | {
+      status: "ok";
+      /** Where to download it: valid for about five minutes, on an allowed host. */
+      url: string;
+      mimeType: string | null;
+      sha256: string | null;
+      fileSize: number | null;
+    }
+  | { status: "not_configured" }
+  /** Meta no longer has the file (it keeps them about 30 days) or never did. */
+  | { status: "gone" }
+  | { status: "failed"; error: string; retryable: boolean };
+
+/**
+ * Meta's address for a file, from the id the webhook carried. That address is
+ * short-lived: ask for it right before downloading, never store it.
+ *
+ * Never throws. The address Meta answers with must be on the allowed list, or
+ * the answer is a failure: a strange answer cannot send our token elsewhere.
+ */
+export async function fetchMediaInfo(
+  mediaId: string,
+): Promise<MediaInfoResult> {
+  if (!isMediaApiConfigured()) return { status: "not_configured" };
+  if (typeof mediaId !== "string" || !MEDIA_ID.test(mediaId)) {
+    return { status: "failed", error: "Invalid media id", retryable: false };
+  }
+
+  try {
+    const response = await graphFetch(mediaId, { strictRedirects: true });
+    const payload = (await response.json().catch(() => null)) as
+      | (MetaResponse & {
+          error?: MetaError & { error_subcode?: number };
+          url?: unknown;
+          mime_type?: unknown;
+          sha256?: unknown;
+          file_size?: unknown;
+        })
+      | null;
+
+    if (!response.ok) {
+      // Meta answers an id it does not have (or no longer has) with 404, or
+      // with 400 / code 100 / subcode 33 ("Object … does not exist").
+      if (
+        response.status === 404 ||
+        (payload?.error?.code === 100 && payload.error.error_subcode === 33)
+      ) {
+        return { status: "gone" };
+      }
+      return {
+        status: "failed",
+        error: metaErrorMessage(payload, response.status),
+        retryable: isRetryableStatus(response.status),
+      };
+    }
+
+    const url = typeof payload?.url === "string" ? payload.url : null;
+    if (!url || !isAllowedMediaUrl(url)) {
+      return {
+        status: "failed",
+        error: url
+          ? "Meta returned a media URL on an unexpected host"
+          : "Meta returned no media URL",
+        retryable: false,
+      };
+    }
+    const size = Number(payload?.file_size);
+    return {
+      status: "ok",
+      url,
+      mimeType:
+        typeof payload?.mime_type === "string" ? payload.mime_type : null,
+      sha256: typeof payload?.sha256 === "string" ? payload.sha256 : null,
+      fileSize: Number.isFinite(size) && size >= 0 ? size : null,
+    };
+  } catch (err) {
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Unknown WhatsApp error",
+      retryable: !(err instanceof UnsafeUrlError),
+    };
+  }
+}
+
+export type MediaDownloadResult =
+  | {
+      status: "ok";
+      bytes: Uint8Array;
+      /** What Meta's server said the file is; the webhook's own mime is the better word. */
+      contentType: string | null;
+    }
+  | { status: "not_configured" }
+  /** Bigger than the cap: nothing was kept. */
+  | { status: "too_large" }
+  | { status: "failed"; error: string; retryable: boolean };
+
+/** The whole download, bytes included: a 25 MB file over a slow link. */
+const DOWNLOAD_TIMEOUT_MS = 30_000;
+/** Meta's file links answer directly; a couple of hops is already strange. */
+const MAX_REDIRECTS = 3;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/** Stops a body we are not going to read, so the connection is let go. */
+async function discard(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Nothing to do: the answer is already decided.
+  }
+}
+
+/**
+ * Downloads a file from the address `fetchMediaInfo` gave, with the bearer
+ * token Meta wants on it.
+ *
+ * Never throws, and never trusts the address: every request, the first and
+ * each redirect, must be on the allowed list of hosts (`isAllowedMediaUrl`)
+ * BEFORE it is made, and only then carries the token. A redirect is followed
+ * by hand, at most three times, so it cannot lead anywhere else. The size is
+ * counted WHILE it is read, never taken from `content-length`, which can lie
+ * (a declared size above the cap only saves reading); at `maxBytes` the read
+ * stops and the connection is cancelled, and the answer is `too_large`. The
+ * default cap is 25 MB (`MAX_MEDIA_BYTES`).
+ */
+export async function downloadMedia(
+  url: string,
+  options: { maxBytes?: number } = {},
+): Promise<MediaDownloadResult> {
+  if (!isMediaApiConfigured()) return { status: "not_configured" };
+  const maxBytes = options.maxBytes ?? MAX_MEDIA_BYTES;
+
+  try {
+    let current = url;
+    for (let hops = 0; ; hops += 1) {
+      if (!isAllowedMediaUrl(current)) {
+        return {
+          status: "failed",
+          error: "The media URL is not on a host of Meta's",
+          retryable: false,
+        };
+      }
+      const response = await fetch(new URL(current).href, {
+        headers: {
+          Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+        cache: "no-store",
+      });
+
+      if (REDIRECT_STATUSES.has(response.status)) {
+        await discard(response);
+        const location = response.headers.get("location");
+        if (!location || hops >= MAX_REDIRECTS) {
+          return {
+            status: "failed",
+            error: location
+              ? "The media URL redirected too many times"
+              : "The media URL redirected nowhere",
+            retryable: false,
+          };
+        }
+        try {
+          current = new URL(location, current).href;
+        } catch {
+          return {
+            status: "failed",
+            error: "The media URL redirected to an invalid address",
+            retryable: false,
+          };
+        }
+        continue;
+      }
+
+      if (!response.ok) {
+        await discard(response);
+        return {
+          status: "failed",
+          error: `Meta ${response.status}`,
+          retryable: isRetryableStatus(response.status),
+        };
+      }
+      return await readBounded(response, maxBytes);
+    }
+  } catch (err) {
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Unknown WhatsApp error",
+      retryable: true,
+    };
+  }
+}
+
+/** The body of `response`, read up to `maxBytes`, or `too_large`. */
+async function readBounded(
+  response: Response,
+  maxBytes: number,
+): Promise<MediaDownloadResult> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await discard(response);
+    return { status: "too_large" };
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return {
+      status: "failed",
+      error: "Meta returned no file",
+      retryable: true,
+    };
+  }
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { status: "too_large" };
+    }
+    chunks.push(value);
+  }
+
+  if (total === 0) {
+    return {
+      status: "failed",
+      error: "Meta returned an empty file",
+      retryable: true,
+    };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return {
+    status: "ok",
+    bytes,
+    contentType: response.headers.get("content-type"),
+  };
 }
