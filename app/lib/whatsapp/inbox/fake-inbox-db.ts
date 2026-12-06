@@ -8,7 +8,8 @@
  * `unsupported ...`), so a query built from a step this does not understand
  * fails the test instead of being quietly answered with every row:
  *   select (the columns asked for are all that come back), eq, neq, in, is,
- *   not(col, "is", null), gt, gte, lt, lte, ilike, or (conditions `col.op.value`
+ *   not(col, "is", null), gt, gte, lt, lte, ilike, regexIMatch (a regular expression,
+ *   case blind), or (conditions `col.op.value`
  *   and `and(...)`, ops eq lt lte gt gte is), order (several, `nullsFirst`),
  *   limit, range, maybeSingle, single, insert, update, and `.select()` after
  *   either. There is no delete: the inbox deletes nothing yet.
@@ -276,6 +277,12 @@ function filtersOf(table: string, chain: Step[]): Test[] {
         const regexp = likeToRegExp(pattern);
         return [(row) => regexp.test(String(row[column] ?? ""))];
       }
+      case "regexIMatch": {
+        const [column, pattern] = args as [string, string];
+        checkColumn(table, column);
+        const regexp = new RegExp(pattern, "i");
+        return [(row) => regexp.test(String(row[column] ?? ""))];
+      }
       case "or":
         return [orTest(table, String(args[0]))];
       default:
@@ -298,6 +305,7 @@ const KNOWN_STEPS = new Set([
   "lt",
   "lte",
   "ilike",
+  "regexIMatch",
   "or",
   "order",
   "limit",
