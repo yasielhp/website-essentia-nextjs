@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { mediaResolver } from "../_lib/media-browser";
+import { inboxApi } from "../_lib/client";
 import { openFile } from "../_lib/media-open";
 import { mediaPlan, type MediaPlan } from "../_lib/media-plan";
+import { retryNote, type RetryNote } from "../_lib/media-retry";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
 
 /**
@@ -17,7 +19,11 @@ import type { MessageView } from "@/lib/whatsapp/inbox/types";
  * a button, and the address is asked for when it is pressed, so a thread full
  * of documents signs nothing until somebody opens one. A file that is not in
  * the private store yet says where its copy stands; it fills in by itself when
- * the copy is made (the thread is read again every few seconds).
+ * the copy is made (the thread is read again every few seconds). A copy that
+ * is `pending` or `failed` has a «Reintentar»: the cron takes the pending ones
+ * on its own, and a failed one (Meta no longer has it, a host not on the list)
+ * would otherwise never be copied again, with Meta dropping the file after
+ * about 30 days.
  */
 
 type Address =
@@ -180,6 +186,60 @@ function FileButton({
   );
 }
 
+/** What the notes under a file that is not copied yet say, by what happened when it was asked for again. */
+type Retry = { status: "idle" } | { status: "busy" } | { status: RetryNote };
+
+function NotCopied({
+  message,
+  note,
+}: {
+  message: MessageView;
+  /** What the copy's state says before anybody asks again. */
+  note: string;
+}) {
+  const t = useTranslations("dashboard.whatsappInbox.media");
+  const [retry, setRetry] = useState<Retry>({ status: "idle" });
+
+  const again = () => {
+    setRetry({ status: "busy" });
+    void inboxApi
+      .retryMedia(message.id)
+      .then((result) => setRetry({ status: retryNote(result) }));
+  };
+
+  const words: Record<RetryNote, string> = {
+    stored: t("retryDone"),
+    pending: t("retryPending"),
+    failed: t("retryFailed"),
+    tooLarge: t("tooLarge"),
+    error: t("retryError"),
+  };
+  const line =
+    retry.status === "idle"
+      ? note
+      : retry.status === "busy"
+        ? t("retrying")
+        : words[retry.status];
+  // Saved, or too large for ever: nothing is left to ask for.
+  const done = retry.status === "stored" || retry.status === "tooLarge";
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Note>{line}</Note>
+      {!done && (
+        <button
+          type="button"
+          onClick={again}
+          disabled={retry.status === "busy"}
+          className="border-sand-300 text-petroleum-700 hover:bg-sand-50 inline-flex items-center rounded-full border bg-white px-3 py-1 text-xs disabled:opacity-60"
+        >
+          {t("retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function MediaAttachment({ message }: { message: MessageView }) {
   const t = useTranslations("dashboard.whatsappInbox.media");
   const plan = mediaPlan(message.media);
@@ -188,9 +248,9 @@ export function MediaAttachment({ message }: { message: MessageView }) {
     case "none":
       return null;
     case "pending":
-      return <Note>{t("pending")}</Note>;
+      return <NotCopied message={message} note={t("pending")} />;
     case "failed":
-      return <Note>{t("failed")}</Note>;
+      return <NotCopied message={message} note={t("failed")} />;
     case "too_large":
       return <Note>{t("tooLarge")}</Note>;
     case "file":

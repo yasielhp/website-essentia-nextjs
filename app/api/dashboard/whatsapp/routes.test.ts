@@ -36,6 +36,7 @@ let summary: Handler;
 let conversations: Handler;
 let messages: Handler;
 let media: Handler;
+let retryMedia: Handler;
 let templates: Handler;
 let threadContext: Handler;
 let byContact: Handler;
@@ -128,6 +129,8 @@ beforeAll(async () => {
   messages = (await import("./conversations/[id]/messages/route"))
     .GET as Handler;
   media = (await import("./media/[messageId]/route")).GET as Handler;
+  retryMedia = (await import("./media/[messageId]/retry/route"))
+    .POST as Handler;
   templates = (await import("./conversations/[id]/templates/route"))
     .GET as Handler;
   threadContext = (await import("./conversations/[id]/context/route"))
@@ -155,8 +158,13 @@ beforeEach(() => {
 const ORIGIN = "https://admin.test";
 
 /** A request with, or without, the bearer header the dashboard sends. */
-function request(path: string, token: string | null = "good-token") {
+function request(
+  path: string,
+  token: string | null = "good-token",
+  method = "GET",
+) {
   return new Request(`${ORIGIN}${path}`, {
+    method,
     headers: token === null ? {} : { Authorization: `Bearer ${token}` },
   });
 }
@@ -165,6 +173,10 @@ function request(path: string, token: string | null = "good-token") {
 const ROUTES: {
   name: string;
   path: string;
+  /** The routes that ask for something to be DONE take a POST, not a GET. */
+  method?: "POST";
+  /** False: a database that fails does not make the call fail (see its own test). */
+  failsWithTheDatabase?: false;
   call: (req: Request) => Promise<Response>;
 }[] = [
   {
@@ -186,6 +198,13 @@ const ROUTES: {
     name: "media",
     path: `/api/dashboard/whatsapp/media/${M}`,
     call: (r) => media(r, { params: Promise.resolve({ messageId: M }) }),
+  },
+  {
+    name: "retry a file",
+    path: `/api/dashboard/whatsapp/media/${M}/retry`,
+    method: "POST",
+    failsWithTheDatabase: false,
+    call: (r) => retryMedia(r, { params: Promise.resolve({ messageId: M }) }),
   },
   {
     name: "templates",
@@ -218,7 +237,9 @@ describe("who may ask", () => {
         for (const role of ["staff", "partner", "client"]) {
           harness.reset();
           state.role = role;
-          const response = await route.call(request(route.path));
+          const response = await route.call(
+            request(route.path, "good-token", route.method),
+          );
           expect(response.status).toBe(403);
           expect(await json(response)).toEqual({ error: "forbidden" });
           expect(response.headers.get("cache-control")).toBe("no-store");
@@ -229,11 +250,14 @@ describe("who may ask", () => {
 
       test("no header, a header that is not a bearer one, an empty bearer and a token that does not check out are all refused with a 401", async () => {
         load({ whatsapp_conversations: [conversation(1)] });
-        const none = new Request(`${ORIGIN}${route.path}`);
+        const method = route.method ?? "GET";
+        const none = new Request(`${ORIGIN}${route.path}`, { method });
         const basic = new Request(`${ORIGIN}${route.path}`, {
+          method,
           headers: { Authorization: "Basic dXNlcjpwYXNz" },
         });
         const empty = new Request(`${ORIGIN}${route.path}`, {
+          method,
           headers: { Authorization: "Bearer   " },
         });
         for (const req of [none, basic, empty]) {
@@ -244,7 +268,9 @@ describe("who may ask", () => {
         }
         // A token the Auth server does not know is no session at all.
         state.role = null;
-        const unknown = await route.call(request(route.path));
+        const unknown = await route.call(
+          request(route.path, "good-token", route.method),
+        );
         expect(unknown.status).toBe(401);
         expect(await json(unknown)).toEqual({ error: "forbidden" });
         expect(log).toHaveLength(0);
@@ -256,7 +282,7 @@ describe("who may ask", () => {
           whatsapp_conversations: [conversation(1)],
           whatsapp_messages: [message(4, C)],
         });
-        await route.call(request(route.path));
+        await route.call(request(route.path, "good-token", route.method));
         expect(state.asked.length).toBeGreaterThan(0);
         for (const asked of state.asked) {
           expect(asked.allowed).toEqual(["admin"]);
@@ -265,7 +291,9 @@ describe("who may ask", () => {
 
       test("the role is asked before a bad query is even looked at", async () => {
         state.role = "staff";
-        const response = await route.call(request(`${route.path}?nope=1`));
+        const response = await route.call(
+          request(`${route.path}?nope=1`, "good-token", route.method),
+        );
         expect(response.status).toBe(403);
       });
     });
@@ -615,11 +643,141 @@ describe("what an administrator is given", () => {
   });
 });
 
+describe("copying a file again", () => {
+  const META_INFO = "https://graph.facebook.com/v21.0/777";
+  const META_FILE =
+    "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=777";
+
+  const withFile = (copy: string) =>
+    load({
+      whatsapp_conversations: [conversation(1)],
+      whatsapp_messages: [
+        message(4, C, {
+          kind: "image",
+          body: null,
+          media: {
+            path: null,
+            mime: "image/jpeg",
+            size: null,
+            sha256: null,
+            filename: null,
+            metaMediaId: "777",
+            state: copy,
+          },
+        }),
+      ],
+    });
+
+  const retry = (id = M) =>
+    retryMedia(
+      request(`/api/dashboard/whatsapp/media/${id}/retry`, "t", "POST"),
+      {
+        params: Promise.resolve({ messageId: id }),
+      },
+    );
+
+  test("the module is a POST and nothing a GET could cause", async () => {
+    const route = await import("./media/[messageId]/retry/route");
+    expect(Object.keys(route).sort()).toEqual([
+      "POST",
+      "dynamic",
+      "maxDuration",
+    ]);
+    expect(route.maxDuration).toBe(60);
+  });
+
+  test("a file that failed is copied again, once, and the answer says where it stands", async () => {
+    const asked: string[] = [];
+    const spy = spyOn(globalThis, "fetch").mockImplementation((async (
+      input: RequestInfo | URL,
+    ) => {
+      const url = String(input);
+      asked.push(url);
+      if (url === META_INFO) {
+        return new Response(
+          JSON.stringify({ url: META_FILE, mime_type: "image/jpeg" }),
+          { status: 200 },
+        );
+      }
+      if (url === META_FILE) {
+        return new Response(new TextEncoder().encode("a photo"), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      throw new Error(`unexpected request to ${url}`);
+    }) as unknown as typeof fetch);
+    const previous = process.env.WHATSAPP_ACCESS_TOKEN;
+    process.env.WHATSAPP_ACCESS_TOKEN = "test-token";
+    try {
+      const uploads: string[] = [];
+      state.storage = {
+        from: (bucket: string) => ({
+          upload: async (path: string) => {
+            uploads.push(`${bucket}/${path}`);
+            return { data: { path }, error: null };
+          },
+        }),
+      };
+      withFile("failed");
+      const response = await retry();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await json(response)).toEqual({ state: "stored" });
+      expect(asked).toEqual([META_INFO, META_FILE]);
+      expect(uploads).toEqual([`whatsapp-media/${C}/${M}.jpg`]);
+      expect((tables.whatsapp_messages[0]!.media as Row).state).toBe("stored");
+    } finally {
+      spy.mockRestore();
+      if (previous === undefined) delete process.env.WHATSAPP_ACCESS_TOKEN;
+      else process.env.WHATSAPP_ACCESS_TOKEN = previous;
+    }
+  });
+
+  test("a file that is already final is `skipped` and Meta is not asked", async () => {
+    const spy = spyOn(globalThis, "fetch").mockImplementation((async () => {
+      throw new Error("no network in a test");
+    }) as unknown as typeof fetch);
+    try {
+      withFile("stored");
+      expect(await json(await retry())).toEqual({ state: "skipped" });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("an id that is no id is a 400, one that is nobody's a 404", async () => {
+    withFile("failed");
+    const bad = await retry("nope");
+    expect(bad.status).toBe(400);
+    expect(await json(bad)).toEqual({ error: "invalid" });
+    const nobody = await retry(uuid(777));
+    expect(nobody.status).toBe(404);
+    expect(await json(nobody)).toEqual({ error: "not_found" });
+  });
+
+  test("a database that fails leaves the file waiting, and says nothing of the database", async () => {
+    load(
+      {
+        whatsapp_conversations: [conversation(1)],
+        whatsapp_messages: [message(4, C)],
+      },
+      { fail: () => true },
+    );
+    const response = await retry();
+    expect(response.status).toBe(200);
+    expect(await json(response)).toEqual({ state: "pending" });
+  });
+});
+
 describe("the query is strict", () => {
   test("a key a route does not take is refused by every route, and nothing is read", async () => {
     load({ whatsapp_conversations: [conversation(1)] });
     for (const route of ROUTES) {
-      const response = await route.call(request(`${route.path}?extra=1`));
+      const response = await route.call(
+        request(`${route.path}?extra=1`, "good-token", route.method),
+      );
       expect(response.status).toBe(400);
       expect(await json(response)).toEqual({ error: "invalid" });
       expect(response.headers.get("cache-control")).toBe("no-store");
@@ -712,7 +870,9 @@ describe("a failure says one word", () => {
       },
       { fail: () => true },
     );
-    for (const route of ROUTES) {
+    for (const route of ROUTES.filter(
+      (candidate) => candidate.failsWithTheDatabase !== false,
+    )) {
       const response = await route.call(request(route.path));
       expect(response.status).toBe(500);
       expect(response.headers.get("cache-control")).toBe("no-store");

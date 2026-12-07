@@ -64,6 +64,8 @@ export type TemplateListRead = {
 };
 /** The conversation of a contact, or none: for the link on her page. */
 export type ConversationOfContact = { conversationId: string | null };
+/** Where the copy of a file stands after it was asked for again (`skipped`: it was final already). */
+export type MediaRetry = { state: MediaState | "skipped" };
 export type MediaAddress = {
   url: string;
   expiresIn: number;
@@ -225,6 +227,14 @@ function parseMedia(body: unknown): MediaAddress | null {
   };
 }
 
+function parseRetry(body: unknown): MediaRetry | null {
+  if (!isRecord(body)) return null;
+  const state = body.state;
+  return state === "skipped" || MEDIA_STATES.includes(state)
+    ? { state: state as MediaRetry["state"] }
+    : null;
+}
+
 const KNOWN: readonly string[] = [
   "forbidden",
   "invalid",
@@ -237,13 +247,14 @@ const KNOWN: readonly string[] = [
 export type FilterName = "unanswered" | "all" | "closed";
 
 export function createInboxApi(fetcher: FetchLike) {
-  async function get<T>(
+  async function call<T>(
     path: string,
     parse: (body: unknown) => T | null,
+    init: RequestInit = { cache: "no-store" },
   ): Promise<ApiResult<T>> {
     let response: Response;
     try {
-      response = await fetcher(path, { cache: "no-store" });
+      response = await fetcher(path, init);
     } catch {
       return { ok: false, error: "network" };
     }
@@ -274,6 +285,9 @@ export function createInboxApi(fetcher: FetchLike) {
       ? { ok: false, error: "failed" }
       : { ok: true, value };
   }
+
+  const get = <T>(path: string, parse: (body: unknown) => T | null) =>
+    call(path, parse);
 
   return {
     summary: () => get("/api/dashboard/whatsapp/summary", parseCounts),
@@ -320,6 +334,18 @@ export function createInboxApi(fetcher: FetchLike) {
       get(
         `/api/dashboard/whatsapp/media/${encodeURIComponent(messageId)}`,
         parseMedia,
+      ),
+
+    /**
+     * Copies the file of a message again, now, because somebody asked (a copy
+     * that is `pending` or `failed`). A POST, and a route: a copy can take most
+     * of a minute, and an action would hold up the reply sent from this page.
+     */
+    retryMedia: (messageId: string) =>
+      call(
+        `/api/dashboard/whatsapp/media/${encodeURIComponent(messageId)}/retry`,
+        parseRetry,
+        { method: "POST", cache: "no-store" },
       ),
   };
 }

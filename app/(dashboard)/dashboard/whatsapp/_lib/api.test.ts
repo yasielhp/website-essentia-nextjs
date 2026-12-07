@@ -350,3 +350,52 @@ describe("the templates, the context and the conversation of a contact", () => {
     ).toEqual({ ok: false, error: "forbidden" });
   });
 });
+
+describe("copying a file again", () => {
+  test("it is a POST to the file's own route, never cached, and the state comes back", async () => {
+    const { api: a, calls } = api(json({ state: "stored" }));
+    expect(await a.retryMedia("x y")).toEqual({
+      ok: true,
+      value: { state: "stored" },
+    });
+    expect(calls[0]!.url).toBe("/api/dashboard/whatsapp/media/x%20y/retry");
+    expect(calls[0]!.init).toEqual({ method: "POST", cache: "no-store" });
+  });
+
+  test("each state the route can answer is accepted, and nothing else", async () => {
+    for (const state of [
+      "stored",
+      "pending",
+      "failed",
+      "too_large",
+      "skipped",
+    ] as const) {
+      expect(await api(json({ state })).api.retryMedia("m")).toEqual({
+        ok: true,
+        value: { state },
+      });
+    }
+    for (const body of [{ state: "weird" }, { state: 7 }, {}, null, "x"]) {
+      expect(await api(json(body)).api.retryMedia("m")).toEqual({
+        ok: false,
+        error: "failed",
+      });
+    }
+  });
+
+  test("a refusal is its key, and a connection that dropped is `network`", async () => {
+    expect(
+      await api(json({ error: "forbidden" }, 403)).api.retryMedia("m"),
+    ).toEqual({ ok: false, error: "forbidden" });
+    expect(
+      await api(json({ error: "not_found" }, 404)).api.retryMedia("m"),
+    ).toEqual({ ok: false, error: "not_found" });
+    expect(
+      await api(json({ error: "timeout" }, 504)).api.retryMedia("m"),
+    ).toEqual({ ok: false, error: "timeout" });
+    expect(await api(new Error("offline")).api.retryMedia("m")).toEqual({
+      ok: false,
+      error: "network",
+    });
+  });
+});

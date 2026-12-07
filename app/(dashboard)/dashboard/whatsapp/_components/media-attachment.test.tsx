@@ -43,8 +43,28 @@ describe("a file that is not in the store", () => {
       expect(textOf(html)).toContain(words[state]);
       expect(html).not.toContain("<img");
       expect(html).not.toContain("<audio");
-      expect(html).not.toContain("<button");
+      expect(hasAttribute(html, "src")).toBe(false);
+      expect(hasAttribute(html, "href")).toBe(false);
+      // A copy that is waiting or that failed can be asked for again; one that
+      // is too large never will be copied, so there is nothing to ask.
+      expect(html.includes("<button")).toBe(state !== "too_large");
+      expect(textOf(html).includes("Reintentar")).toBe(state !== "too_large");
     }
+  });
+
+  test("the retry is a button of type button, and says nothing of what the file is called", () => {
+    const html = render(
+      <MediaAttachment
+        message={withMedia({
+          state: "failed",
+          mime: "application/pdf",
+          filename: "<b>informe</b>.pdf",
+          size: null,
+        })}
+      />,
+    );
+    expect(html).toContain('type="button"');
+    expect(html).not.toContain("informe");
   });
 
   test("a message with no file draws nothing", () => {
