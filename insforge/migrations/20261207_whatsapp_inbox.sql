@@ -1,4 +1,4 @@
--- NOT APPLIED YET
+-- APPLIED to the live database on 2026-12-07 (the VPS, as `postgres`, at the owner's go-ahead), and verified: RLS on and no policy in both tables, nothing for `anon` or `authenticated` (not even SELECT), `record_whatsapp_inbound` executable by the service key only. The private bucket `whatsapp-media` was created the same day. (Was: NOT APPLIED YET.)
 --
 -- The WhatsApp inbox (docs/plans/2026-12-06-whatsapp-inbox-plan.md, "Datos"):
 -- what clients write to the centre's number is recorded, and the team answers

@@ -6,10 +6,11 @@ import { PGlite } from "@electric-sql/pglite";
 /**
  * `insforge/migrations/20261207_whatsapp_agent_api_key.sql`, applied as it is
  * (twice: it can be run again) to a Postgres in memory. The roles are the live
- * ones' stand-ins: `anon` and `authenticated` hold SELECT, INSERT, UPDATE and
- * DELETE on every new table (the schema's default privileges), `service_role`
- * BYPASSRLS and NO default privilege at all, so what it can do is only what
- * the file GRANTs.
+ * ones' stand-ins, with the WORST default privileges either database has had:
+ * `anon`, `authenticated` AND `service_role` (BYPASSRLS) are handed SELECT,
+ * INSERT, UPDATE and DELETE on every new table. That is what the live database
+ * does for the service key (seen 2026-12-07: the first apply left it with
+ * DELETE), so what each role ends with is only what the file leaves it.
  *
  * The table holds a secret (sealed), so it is closed harder than the others:
  * the browser's roles cannot even SELECT it, RLS or not.
@@ -65,7 +66,7 @@ beforeAll(async () => {
     GRANT ALL ON SCHEMA public TO app_owner;
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
     ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA public
-      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated, service_role;
     SET ROLE app_owner;
   `);
   await db.exec(source);
@@ -79,7 +80,7 @@ afterAll(async () => {
 describe("the file", () => {
   test("says on its first line whether it was applied", () => {
     expect(source.split("\n")[0]).toMatch(
-      /^-- (NOT APPLIED YET|APPLIED to the live database on 2026-\d\d-\d\d)/,
+      /^-- APPLIED to the live database on 2026-12-07 /,
     );
   });
 

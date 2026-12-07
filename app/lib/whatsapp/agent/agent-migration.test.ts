@@ -182,8 +182,9 @@ describe("the file", () => {
     expect(source.split("\n")[0]).toMatch(
       /^-- (NOT APPLIED YET|APPLIED to the live database on 2026-\d\d-\d\d)/,
     );
-    // Today it is not applied, and nothing in this branch applies it.
-    expect(source.split("\n")[0]).toBe("-- NOT APPLIED YET");
+    expect(source.split("\n")[0]).toMatch(
+      /^-- APPLIED to the live database on 2026-12-07 /,
+    );
   });
 
   test("creates no function, no policy and no extension", () => {

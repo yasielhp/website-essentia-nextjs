@@ -2,6 +2,8 @@
 
 Para la dueña y para quien tenga acceso al servidor. Está escrita con lo que hay en el código de la rama `feat/whatsapp-inbox`. Diseño y decisiones: `docs/plans/2026-12-06-whatsapp-inbox-plan.md`. Detalle técnico: `CLAUDE.md`, apartado «WhatsApp inbox».
 
+**Estado, 2026-12-07.** Hechos, con el visto bueno de la dueña: el paso **B** (la migración, aplicada al servidor y comprobada con las consultas de abajo; la clave pública no tiene ni siquiera lectura sobre las dos tablas) y el paso **C** (el almacén privado `whatsapp-media`, creado y probado con el script contra el servidor real: la clave de servicio sube, lee con dirección firmada y borra; la clave pública no lee, ni lista, ni sube). Quedan **D** (la plantilla), **E** (desplegar) y **F** (probar con el móvil).
+
 **Lo esencial.**
 
 1. El código está hecho y probado con tests que simulan la base de datos y a Meta. La migración se ha probado en una base Postgres en memoria (PGlite), **no** en el servidor. Nadie ha escrito en el servidor, ni ha llamado a Meta, ni ha abierto un navegador: lo que hay que mirar en pantalla está en el apartado 6.

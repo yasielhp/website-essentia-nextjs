@@ -2,6 +2,8 @@
 
 Para la dueña y para Xela. Está escrita con lo que hay en el código de la rama `feat/whatsapp-agent` (fase 2a del plan `docs/plans/2026-12-06-whatsapp-inbox-plan.md`). Para escribirla no se ha leído ni escrito nada en la base de datos viva, no se ha llamado a ningún servicio (ni a Anthropic, ni a Meta, ni a Resend) y nadie ha abierto un navegador. Detalle técnico: `CLAUDE.md`, apartado «WhatsApp agent (playground)».
 
+**Estado, 2026-12-07.** Hechos, con el visto bueno de la dueña: los pasos **A, B y C** (las dos migraciones, aplicadas al servidor y comprobadas: cuatro tablas, seguridad por filas activada, ninguna política, la clave pública sin ningún permiso, y la tabla de la clave sin permiso de borrado ni para la clave de servicio). Quedan **E** (desplegar) y **D** (guardar la clave en la pantalla).
+
 **Lo esencial.**
 
 1. Lo que se construye ahora es el **campo de pruebas**: el texto del agente (su «prompt»), una pantalla para probarlo hablando con él, un botón de «Bien» y «Mal» en cada respuesta, y una lista de correcciones. **El agente NO está conectado a WhatsApp**: no habla con ninguna clienta, no envía nada, no lee ninguna conversación real ni toca ninguna reserva. Conectarlo es el paso 2b y no está hecho.

@@ -1,4 +1,4 @@
--- NOT APPLIED YET
+-- APPLIED to the live database on 2026-12-07 (the VPS, as `postgres`, at the owner's go-ahead), and verified: RLS on and no policy in the three tables, nothing for `anon` or `authenticated` (not even SELECT), everything for the service key. (Was: NOT APPLIED YET.)
 --
 -- The WhatsApp agent's playground (phase 2a of docs/plans/2026-12-06-whatsapp-inbox-plan.md):
 -- the editable prompt and its versions, the test conversations of the

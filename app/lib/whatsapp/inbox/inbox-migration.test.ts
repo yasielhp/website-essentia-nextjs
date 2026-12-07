@@ -191,9 +191,10 @@ afterAll(async () => {
 });
 
 describe("the file", () => {
-  test("says on its first line that it was not applied", () => {
-    // Change this line, and the file's, when it is applied.
-    expect(source.split("\n")[0]).toBe("-- NOT APPLIED YET");
+  test("says on its first line when it was applied", () => {
+    expect(source.split("\n")[0]).toMatch(
+      /^-- APPLIED to the live database on 2026-12-07 /,
+    );
   });
 
   test("has a rollback block, and runs in one transaction", () => {

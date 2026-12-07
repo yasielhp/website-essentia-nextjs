@@ -1,4 +1,4 @@
--- NOT APPLIED YET
+-- APPLIED to the live database on 2026-12-07 (the VPS, as `postgres`, at the owner's go-ahead), and verified: RLS on, no policy, nothing for `anon` or `authenticated`, and SELECT, INSERT and UPDATE (no DELETE) for the service key. (Was: NOT APPLIED YET.)
 --
 -- Where the WhatsApp agent's model key lives (owner's decision, 2026-12-07:
 -- the key is NOT a Vercel variable the developer sets; an administrator types
@@ -29,7 +29,10 @@
 --     included (the other tables leave SELECT to RLS): if RLS were ever turned
 --     off, the browser's roles still could not read the sealed key.
 --   - `service_role` gets SELECT, INSERT and UPDATE only. Nothing deletes a
---     key: it is replaced.
+--     key: it is replaced. Its privileges are REVOKED first and then granted,
+--     because on the live database the schema's default privileges hand the
+--     service key every privilege on a new table, DELETE included (seen on
+--     the first apply, 2026-12-07).
 --   - No function is created, so there is no EXECUTE to revoke.
 --
 -- Can be run again: the table is created if missing (an existing table is NOT
@@ -82,7 +85,7 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_agent_api_keys (
 
 ALTER TABLE public.whatsapp_agent_api_keys ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.whatsapp_agent_api_keys FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.whatsapp_agent_api_keys FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT SELECT, INSERT, UPDATE ON public.whatsapp_agent_api_keys TO service_role;
 
