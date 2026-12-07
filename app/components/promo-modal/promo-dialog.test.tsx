@@ -241,6 +241,7 @@ describe("a window that asks for an address", () => {
     emailPlaceholder: "Tu correo",
     consentPrefix: "Acepto la",
     privacyLink: "Política de Privacidad",
+    privacyHref: "/es/privacy",
     consentSuffix: "y consiento recibir mi código.",
     sending: "Enviando…",
     successTitle: "Revisa tu correo",

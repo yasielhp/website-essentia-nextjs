@@ -19,6 +19,8 @@ export type CaptureLabels = {
   emailPlaceholder: string;
   consentPrefix: string;
   privacyLink: string;
+  /** Where the policy is, in HER language (`/privacy`, `/es/privacy`): built by the container. */
+  privacyHref: string;
   consentSuffix: string;
   sending: string;
   successTitle: string;
@@ -202,7 +204,7 @@ export function PromoCaptureForm({
           >
             {labels.consentPrefix}{" "}
             <Link
-              href="/privacy"
+              href={labels.privacyHref}
               target="_blank"
               rel="noopener noreferrer"
               className="text-petroleum-700 underline underline-offset-2"
@@ -261,7 +263,7 @@ export function PromoCaptureForm({
           </a>
           . {data.fullDetails}{" "}
           <Link
-            href="/privacy"
+            href={labels.privacyHref}
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-2"

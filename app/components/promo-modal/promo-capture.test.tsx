@@ -18,6 +18,7 @@ const LABELS: CaptureLabels = {
   emailPlaceholder: "Tu correo",
   consentPrefix: "Acepto la",
   privacyLink: "Política de Privacidad",
+  privacyHref: "/es/privacy",
   consentSuffix: "y consiento recibir mi código.",
   sending: "Enviando…",
   successTitle: "Revisa tu correo",
@@ -88,7 +89,7 @@ describe("the form as it opens", () => {
   test("the box says what the yes is for and links the privacy policy, opening it elsewhere so the form is not lost", () => {
     expect(html).toContain("Acepto la");
     expect(html).toContain("y consiento recibir mi código.");
-    const links = html.match(/<a [^>]*href="\/privacy"[^>]*>/g) ?? [];
+    const links = html.match(/<a [^>]*href="\/es\/privacy"[^>]*>/g) ?? [];
     // The consent's and the fold's: both open elsewhere and cannot reach back.
     expect(links).toHaveLength(2);
     for (const link of links) {
@@ -96,6 +97,8 @@ describe("the form as it opens", () => {
       expect(link).toContain('rel="noopener noreferrer"');
     }
     expect(html).toContain(">Política de Privacidad</a>");
+    // The policy in the visitor's own language, not a fixed English path.
+    expect(html).not.toContain('href="/privacy"');
   });
 
   test("the button is the administrator's label and sends the form; the small print is theirs too, as text", () => {

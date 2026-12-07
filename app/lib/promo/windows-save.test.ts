@@ -1210,3 +1210,95 @@ describe("the single window of before", () => {
     expect(store.tables.app_settings).toEqual(before);
   });
 });
+
+describe("the row a save writes: the shape production reads", () => {
+  // Production reads `content` and each language with a STRICT schema: a row
+  // with a key it does not know is unreadable to it, and the live site loses
+  // the window. So a button window is written to its row EXACTLY as before.
+  const stray = (over: Record<string, string> = {}) => ({
+    ...text(),
+    topLine: "Antes era una ventana que pide el correo",
+    fineprint: "Letra pequeña de antes",
+    ...over,
+  });
+  const leaks = (row: Row) => {
+    const wire = JSON.stringify(row.content);
+    return {
+      kind: wire.includes('"kind"'),
+      topLine: wire.includes("topLine"),
+      fineprint: wire.includes("fineprint"),
+    };
+  };
+  const clean = { kind: false, topLine: false, fineprint: false };
+
+  test("a window created as a button has no kind, no top line and no small print in its row, even if the request still carries the lines of an earlier capture window", async () => {
+    for (const kind of [undefined, "button" as const]) {
+      windows().length = 0;
+      const reply = await actions.createPromoWindow(
+        "token",
+        form({
+          content: {
+            ...(kind ? { kind } : {}),
+            es: stray(),
+            en: stray({ title: "10 % off", button: "Book" }),
+          },
+        }),
+      );
+      expect(reply.ok).toBe(true);
+      expect(windows()).toHaveLength(1);
+      expect(leaks(windows()[0]!)).toEqual(clean);
+      expect(Object.keys(windows()[0]!.content as object)).toEqual([
+        "es",
+        "en",
+      ]);
+    }
+  });
+
+  test("an edit of a button window writes the same shape: the lines of an earlier capture window are dropped, never kept", async () => {
+    put(saved(W1));
+    const reply = await actions.updatePromoWindow("token", {
+      id: W1,
+      expectedUpdatedAt: SEEN,
+      ...form({ content: { es: stray(), en: stray() } }),
+    });
+    expect(reply.ok).toBe(true);
+    expect(leaks(windows()[0]!)).toEqual(clean);
+  });
+
+  test("a window made a capture window is written with its kind and its two lines, and reads back as a capture window (saving it never turns it into a button)", async () => {
+    const reply = await actions.createPromoWindow(
+      "token",
+      form({
+        content: {
+          kind: "capture",
+          es: stray({ topLine: "Bienvenida a Essentia", fineprint: "Válido." }),
+          en: stray({ topLine: "Welcome", fineprint: "Valid." }),
+        },
+      }),
+    );
+    expect(reply.ok).toBe(true);
+    expect(leaks(windows()[0]!)).toEqual({
+      kind: true,
+      topLine: true,
+      fineprint: true,
+    });
+    const back = await read.readPromoWindowsStrict();
+    expect(back.ok && back.windows[0]!.setting.content.kind).toBe("capture");
+    expect(back.ok && back.windows[0]!.setting.content.es.topLine).toBe(
+      "Bienvenida a Essentia",
+    );
+  });
+
+  test("switching a capture window on with no coupon is refused before anything is written", async () => {
+    const reply = await actions.createPromoWindow(
+      "token",
+      form({
+        couponCode: null,
+        content: { kind: "capture", es: stray(), en: stray() },
+      }),
+    );
+    expect(reply.ok).toBe(false);
+    expect(windows()).toHaveLength(0);
+    expect(writes()).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { subscribeFromWelcomeWindow } from "@/actions/promo-subscribe";
 import { contact } from "@/constants/contact";
+import { getPathname } from "../../../i18n/navigation";
 import { writeAppliedCode } from "@/lib/coupons/applied-code";
 import type { PromoReply } from "@/lib/promo/response";
 import {
@@ -147,6 +148,10 @@ export default function PromoModal({
           emailPlaceholder: t("capture.emailPlaceholder"),
           consentPrefix: tNews("consentLabel"),
           privacyLink: tNews("privacyPolicy"),
+          // The policy in HER language: a plain link to `/privacy` would send a
+          // Spanish visitor to the English page, and this is the link her
+          // consent rests on.
+          privacyHref: getPathname({ locale: lang, href: "/privacy" }),
           consentSuffix: t("capture.consentSuffix"),
           sending: t("capture.sending"),
           successTitle: t("capture.successTitle"),

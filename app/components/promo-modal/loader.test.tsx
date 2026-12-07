@@ -260,6 +260,12 @@ describe("the cookie notice, and what 'answered' leans on", () => {
 describe("the window's container", () => {
   const source = code("components/promo-modal/promo-modal.tsx");
 
+  test("the privacy link of the consent box is built in the visitor's language, as the booking button's address is", () => {
+    expect(source).toContain(
+      'privacyHref: getPathname({ locale: lang, href: "/privacy" })',
+    );
+  });
+
   test("a window that asks for an address: the door takes it, the window is remembered as USED (never merely closed), and the code is never kept by the browser, which never had it", () => {
     expect(source).toContain("subscribeFromWelcomeWindow({");
     // Its only memory of a subscription is `applied`, set when the door says ok.
