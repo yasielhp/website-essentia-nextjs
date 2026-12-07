@@ -318,6 +318,44 @@ export async function storeMediaWithin(
   return done;
 }
 
+/** A file younger than this is left to the copy that is still running after its webhook. */
+export const PENDING_MIN_AGE_MS = 120_000;
+/** Files looked at in one run of the cron: what fits in its time (`MEDIA_START_BUDGET_MS`). */
+export const PENDING_BATCH = 25;
+
+/**
+ * The ids of the messages whose file is still `pending`, newest first, for the
+ * cron to copy again: the webhook's own copy (after its answer) may have been
+ * cut off, or Meta may have hiccuped. Younger than `PENDING_MIN_AGE_MS` it is
+ * not here (the copy that started with the message is probably still
+ * running), and at most `PENDING_BATCH` come back, NEWEST first: a file Meta
+ * will never give (it keeps them about 30 days, and answers "gone", which ends
+ * as `failed`) must not starve the ones that can still be had. An error is an
+ * empty list, said in the log: the next run asks again.
+ */
+export async function findPendingMedia(
+  db: Db,
+  now: Date,
+  limit: number = PENDING_BATCH,
+): Promise<string[]> {
+  const youngest = new Date(now.getTime() - PENDING_MIN_AGE_MS).toISOString();
+  const { data, error } = await db
+    .from("whatsapp_messages")
+    .select("id")
+    .eq("media->>state", "pending")
+    .lte("created_at", youngest)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.error(
+      "[inbox media] could not look for pending files:",
+      error.message,
+    );
+    return [];
+  }
+  return ((data ?? []) as { id: string }[]).map((row) => row.id);
+}
+
 /**
  * Runs `work` after the response has gone, when there is a request to hang it
  * on (`after()` of `next/server`, the platform's `waitUntil`), so the 200 Meta

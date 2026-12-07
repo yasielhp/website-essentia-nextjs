@@ -24,9 +24,17 @@ import { dirname, join, normalize, relative } from "node:path";
  *    `media.ts` (where the copy of a file stands, a conditioned UPDATE); read
  *    by `read.ts` too. `template-send.ts` only READS `whatsapp_conversations`:
  *    the conversation is moved by `send.ts` (`moveAfterAccepted`).
- *  - NOTHING deletes from either table. (Retention, 12 months from the last
- *    message, is the cron of the inbox, a task of its own: whoever writes it
- *    adds its delete and its module to the lists below ON PURPOSE.)
+ *  - ONE module deletes: `retention.ts`, the cron's 12-month retention (from
+ *    the last message of a conversation), which deletes `whatsapp_conversations`
+ *    rows only (their messages go with them by the foreign key's cascade, so it
+ *    never names `whatsapp_messages`) and removes the files of the conversation
+ *    from the bucket first. Nothing else deletes from either table or removes a
+ *    file.
+ *  - `alert.ts` (the email to the office about clients who wait) writes ONE
+ *    thing: `alerted_at` of a conversation, as a claim before it sends, and
+ *    gives it back when Resend refuses. It reads ids, the number, the profile
+ *    name and the start of the wait, and never the text of a message or the
+ *    list's last line. `cron.ts` only runs the jobs of the cron.
  *  - `record_whatsapp_inbound` is called by `store.ts` and by nothing else:
  *    an inbound message enters through one door, idempotent by Meta's id.
  *  - The bucket `whatsapp-media` is named by `bucket.ts` alone (a small module
@@ -101,6 +109,9 @@ const READ = `${DIR}read.ts`;
 const SEND = `${DIR}send.ts`;
 const STATE = `${DIR}state.ts`;
 const STORE = `${DIR}store.ts`;
+const ALERT = `${DIR}alert.ts`;
+const RETENTION = `${DIR}retention.ts`;
+const CRON = `${DIR}cron.ts`;
 const TEMPLATE_SEND = `${DIR}template-send.ts`;
 const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
@@ -118,6 +129,9 @@ const SERVER_MODULES = [
   BUCKET,
   TEMPLATE_SEND,
   TEMPLATE_SOURCE,
+  ALERT,
+  RETENTION,
+  CRON,
 ];
 /**
  * The modules of the inbox a browser MAY load, and all that reaches. They
@@ -140,11 +154,11 @@ const PURE = [
 
 /** Each table and the modules that name it in a `from(`, and the ones that write it. */
 const TOUCHERS: Record<string, string[]> = {
-  whatsapp_conversations: [READ, SEND, STATE, TEMPLATE_SEND],
+  whatsapp_conversations: [ALERT, READ, RETENTION, SEND, STATE, TEMPLATE_SEND],
   whatsapp_messages: [MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
 };
 const WRITERS: Record<string, string[]> = {
-  whatsapp_conversations: [SEND, STATE],
+  whatsapp_conversations: [ALERT, RETENTION, SEND, STATE],
   whatsapp_messages: [MEDIA, SEND, STORE, TEMPLATE_SEND],
 };
 const TABLES = Object.keys(TOUCHERS);
@@ -322,23 +336,55 @@ describe("who names the two tables", () => {
       ),
     ).toEqual([SEND, TEMPLATE_SEND]);
     for (const table of TABLES) {
-      for (const name of ["upsert", "delete"]) {
-        expect({
-          table,
-          name,
-          found: all.filter((path) => verb(table, name).test(read(path))),
-        }).toEqual({ table, name, found: [] });
-      }
+      expect({
+        table,
+        name: "upsert",
+        found: all.filter((path) => verb(table, "upsert").test(read(path))),
+      }).toEqual({ table, name: "upsert", found: [] });
+      // The only delete is the retention's, and of conversations alone.
+      expect({
+        table,
+        name: "delete",
+        found: all.filter((path) => verb(table, "delete").test(read(path))),
+      }).toEqual({
+        table,
+        name: "delete",
+        found: table === "whatsapp_conversations" ? [RETENTION] : [],
+      });
     }
   });
 
-  test("NOTHING deletes: no `.delete(` in any module of the inbox (retention is its own task, and adds itself here)", () => {
-    for (const path of all.filter((p) => p.startsWith(DIR))) {
+  test("only the retention deletes: `.delete(` is in `retention.ts` and in no other module of the inbox", () => {
+    // (The stand-ins of the tests are not the app: a `Set.delete` in one is not a deletion.)
+    for (const path of production.filter((p) => p.startsWith(DIR))) {
       expect({ path, deletes: /\.delete\s*\(/.test(read(path)) }).toEqual({
         path,
-        deletes: false,
+        deletes: path === RETENTION,
       });
     }
+  });
+
+  test("the retention deletes conversations and never names the messages' table: they go with their conversation, by the foreign key", () => {
+    expect(
+      all.filter((path) =>
+        verb("whatsapp_conversations", "delete").test(read(path)),
+      ),
+    ).toEqual([RETENTION]);
+    expect(touches("whatsapp_messages").test(read(RETENTION))).toBe(false);
+  });
+
+  test("only the retention removes a file from the bucket", () => {
+    expect(
+      production.filter(
+        (path) => path.startsWith(DIR) && /\.remove\s*\(/.test(read(path)),
+      ),
+    ).toEqual([RETENTION]);
+  });
+
+  test("the alert never selects the text of a message nor the list's last line", () => {
+    const source = read(ALERT);
+    expect(touches("whatsapp_messages").test(source)).toBe(false);
+    expect(source).not.toMatch(/last_message_preview|\bbody\b/);
   });
 
   test("the webhook's route names neither table: it reaches them through `store.ts` and `media.ts`", () => {
@@ -380,12 +426,12 @@ describe("the private bucket", () => {
     ]);
   });
 
-  test("the bucket is reached through `mediaBucket(` by the copy and by the signed address, and by nothing else", () => {
+  test("the bucket is reached through `mediaBucket(` by the copy, the signed address and the retention, and by nothing else", () => {
     expect(
       all.filter(
         (path) => path !== BUCKET && /\bmediaBucket\s*\(/.test(read(path)),
       ),
-    ).toEqual([MEDIA, READ]);
+    ).toEqual([MEDIA, READ, RETENTION]);
   });
 
   test("the module of the bucket holds no database client, so the scan of `from(` has nothing to count in it", () => {
@@ -415,6 +461,9 @@ describe("the door", () => {
       state: makesClient(read(STATE)),
       templateSend: makesClient(read(TEMPLATE_SEND)),
       templateSource: makesClient(read(TEMPLATE_SOURCE)),
+      alert: makesClient(read(ALERT)),
+      retention: makesClient(read(RETENTION)),
+      cron: makesClient(read(CRON)),
     }).toEqual({
       door: true,
       read: false,
@@ -422,6 +471,9 @@ describe("the door", () => {
       state: false,
       templateSend: false,
       templateSource: false,
+      alert: false,
+      retention: false,
+      cron: false,
     });
     // And none of them even imports it: they are handed `call.db`.
     for (const path of [READ, SEND, STATE, TEMPLATE_SEND, TEMPLATE_SOURCE]) {
@@ -429,8 +481,8 @@ describe("the door", () => {
     }
   });
 
-  test("the webhook's two modules are handed the client, never make it (a type import is all they say of it)", () => {
-    for (const path of [STORE, MEDIA]) {
+  test("the modules of the webhook and of the cron are handed the client, never make it (a type import is all they say of it)", () => {
+    for (const path of [STORE, MEDIA, ALERT, RETENTION, CRON]) {
       expect({ path, makes: /getAdminClient\s*\(/.test(read(path)) }).toEqual({
         path,
         makes: false,
@@ -448,12 +500,20 @@ describe("the door", () => {
       state: door(STATE),
       // The template source is handed the call: it never opens a door itself.
       templateSource: door(TEMPLATE_SOURCE),
+      // Nobody is signed in for the cron: its route holds the secret and hands
+      // the client over; its modules open no door of the dashboard's either.
+      alert: door(ALERT),
+      retention: door(RETENTION),
+      cron: door(CRON),
     }).toEqual({
       read: 5,
       send: 1,
       templateSend: 1,
       state: 3,
       templateSource: 0,
+      alert: 0,
+      retention: 0,
+      cron: 0,
     });
   });
 

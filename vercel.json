@@ -18,6 +18,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/cron/whatsapp-inbox",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/whatsapp-templates",
       "schedule": "40 * * * *"
     }
