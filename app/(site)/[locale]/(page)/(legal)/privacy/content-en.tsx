@@ -402,9 +402,10 @@ export function PrivacyEN() {
           messages and its files are deleted automatically. Encrypted backups
           made before the deletion keep that data until they expire (see below).
           The list of numbers that have sent STOP or BAJA is not touched by that
-          deletion and does not expire, so that we never write to them again. If
-          you want us to delete a conversation before that period, write to us
-          as explained in section 8: today we delete it by hand.
+          deletion and does not expire, so that we never send them notices or
+          campaigns again. If you want us to delete a conversation before that
+          period, write to us as explained in section 8: today we delete it by
+          hand.
         </li>
         <li>
           <strong>Tests and ratings of the automatic assistant:</strong> the

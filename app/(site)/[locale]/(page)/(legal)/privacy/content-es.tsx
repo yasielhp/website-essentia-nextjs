@@ -423,9 +423,9 @@ export function PrivacyES() {
           copias de seguridad cifradas hechas antes del borrado conservan esos
           datos hasta que caducan (véase más abajo). La lista de números que han
           enviado BAJA o STOP no se toca en ese borrado y no caduca, para no
-          volver a escribirles. Si quiere que borremos una conversación antes de
-          ese plazo, escríbanos como se explica en el apartado 8: hoy la
-          borramos a mano.
+          volver a enviarles avisos ni campañas. Si quiere que borremos una
+          conversación antes de ese plazo, escríbanos como se explica en el
+          apartado 8: hoy la borramos a mano.
         </li>
         <li>
           <strong>Pruebas y valoraciones del asistente automático:</strong> las
