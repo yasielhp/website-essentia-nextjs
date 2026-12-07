@@ -4,7 +4,9 @@ import { join, relative } from "node:path";
 import { routing } from "../../../../i18n/routing";
 import { GIFTS_ON_SALE } from "@/constants/gifts";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
+import { giftReturnUrls } from "@/lib/gifts/urls";
 import { staticRoutes, switchedRoutes } from "@/lib/sitemap-data";
+import { giftsPath, noticeFromSearch } from "./gift-links";
 
 /**
  * The gifts page's SURFACES, held to the rules of a dark launch: the page is
@@ -45,6 +47,26 @@ describe("the route", () => {
       es: "/regalos",
     });
   });
+});
+
+describe("where the bank sends the buyer back", () => {
+  // The checkout's return addresses (the contract's `giftReturnUrls`) and this
+  // page's own reading of them must agree, or a buyer lands on a page that
+  // says nothing. Runs against whichever `urls.ts` is in the tree.
+  for (const locale of ["es", "en"] as const) {
+    test(`${locale}: the success and the cancel address are this page, with the word it reads`, () => {
+      const { success, cancel } = giftReturnUrls(locale);
+      const base = "http://localhost";
+      const thanks = new URL(success, base);
+      const cancelled = new URL(cancel, base);
+      expect(thanks.pathname).toBe(giftsPath(locale));
+      expect(cancelled.pathname).toBe(giftsPath(locale));
+      expect(noticeFromSearch(thanks.searchParams.get("gift"))).toBe("thanks");
+      expect(noticeFromSearch(cancelled.searchParams.get("gift"))).toBe(
+        "cancelled",
+      );
+    });
+  }
 });
 
 describe("the page", () => {

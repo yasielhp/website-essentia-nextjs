@@ -1,4 +1,4 @@
-import type { GiftGroup } from "@/lib/gifts/catalog";
+import type { GiftTreatment } from "@/lib/gifts/catalog";
 import { sameTreatment } from "@/lib/treatments/match";
 
 /**
@@ -15,12 +15,7 @@ import { sameTreatment } from "@/lib/treatments/match";
  * without a preselection rather than with the wrong one. Pure.
  */
 
-type Giftable = {
-  tierId: string;
-  serviceId: string;
-  name: string;
-  group: GiftGroup;
-};
+type Giftable = Pick<GiftTreatment, "tierId" | "serviceId" | "name" | "group">;
 
 export type GiftTarget = {
   tierId: string;

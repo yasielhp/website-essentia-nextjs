@@ -1,4 +1,11 @@
-import type { GiftGroup } from "@/lib/gifts/catalog";
+import type { GiftTreatment } from "@/lib/gifts/catalog";
+
+/**
+ * The three groups a treatment can be in. Taken from the catalogue's own type
+ * rather than imported by name: the contract lists `GiftTreatment` and
+ * `giftableTreatments` as what the catalogue exports, and nothing else.
+ */
+export type GiftGroup = GiftTreatment["group"];
 
 /**
  * The gifts catalogue as the page draws it. Pure and browser-safe: the
