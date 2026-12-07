@@ -39,7 +39,6 @@ let media: Handler;
 let retryMedia: Handler;
 let sendMedia: Handler;
 let templates: Handler;
-let threadContext: Handler;
 let byContact: Handler;
 
 const MIN = 60_000;
@@ -136,8 +135,6 @@ beforeAll(async () => {
     .POST as Handler;
   templates = (await import("./conversations/[id]/templates/route"))
     .GET as Handler;
-  threadContext = (await import("./conversations/[id]/context/route"))
-    .GET as Handler;
   byContact = (await import("./by-contact/[contactId]/route")).GET as Handler;
 });
 
@@ -220,11 +217,6 @@ const ROUTES: {
     name: "templates",
     path: `/api/dashboard/whatsapp/conversations/${C}/templates`,
     call: (r) => templates(r, { params: Promise.resolve({ id: C }) }),
-  },
-  {
-    name: "context",
-    path: `/api/dashboard/whatsapp/conversations/${C}/context`,
-    call: (r) => threadContext(r, { params: Promise.resolve({ id: C }) }),
   },
   {
     name: "by-contact",
@@ -511,49 +503,6 @@ describe("what an administrator is given", () => {
       params: Promise.resolve({ id: C }),
     });
     expect(twice.status).toBe(400);
-  });
-
-  test("context: the notices the system already sent to her, in the contract's shape, never cached", async () => {
-    load({
-      whatsapp_conversations: [
-        conversation(1, { phone: "+34600001001", contact_id: uuid(301) }),
-      ],
-      contacts: [{ id: uuid(301), email: "ana@example.test" }],
-      bookings: [
-        { id: uuid(601), contact_id: uuid(301), created_at: ago(HOUR) },
-      ],
-      booking_events: [
-        {
-          id: uuid(701),
-          booking_id: uuid(601),
-          channel: "whatsapp",
-          status: "delivered",
-          summary: "Confirmación enviada por WhatsApp",
-          recipient: "+34600001001",
-          provider_id: "wamid.SECRET",
-          payload: { secret: true },
-          created_at: ago(HOUR),
-        },
-      ],
-    });
-    const response = await threadContext(
-      request(`/api/dashboard/whatsapp/conversations/${C}/context`),
-      { params: Promise.resolve({ id: C }) },
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await json(response)).toEqual({
-      lines: [
-        {
-          id: `booking:${uuid(701)}`,
-          at: expect.any(String),
-          source: "booking",
-          channel: "whatsapp",
-          title: "Confirmación enviada por WhatsApp",
-          status: "delivered",
-        },
-      ],
-    });
   });
 
   test("by-contact: the conversation of a contact, or null, never cached", async () => {

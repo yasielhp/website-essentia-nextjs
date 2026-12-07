@@ -7,15 +7,13 @@ import {
 } from "@/lib/whatsapp/inbox/template-send";
 import {
   markInboxRead as markRead,
-  setInboxConversationStatus as setStatus,
   type MarkReadReply,
-  type SetStatusReply,
 } from "@/lib/whatsapp/inbox/state";
 
 /**
  * What an administrator DOES in the WhatsApp inbox: answer a client (in free
- * text, or with a template once the window has closed), mark her conversation
- * read, close it or open it again. Reading is not here: the list,
+ * text, or with a template once the window has closed), and mark her
+ * conversation read and attended (opening it does). Reading is not here: the list,
  * the thread and the files are routes (`app/api/dashboard/whatsapp/`), because
  * Next runs the actions of a page one at a time and a poll must not queue
  * behind a send.
@@ -73,25 +71,14 @@ export async function sendInboxTemplate(
 }
 
 /**
- * Marks a conversation read. Input: `{ conversationId, seenAt? }`, where
+ * Marks a conversation read and attended (the wait for an answer ends, so
+ * nobody is emailed about it). Input: `{ conversationId, seenAt? }`, where
  * `seenAt` is the time of the last message of hers the screen drew: with it, a
- * message that arrived in the meantime stays unread.
+ * message that arrived in the meantime stays unread and waiting.
  */
 export async function markInboxRead(
   accessToken: string | null,
   input: unknown,
 ): Promise<MarkReadReply> {
   return markRead(accessToken, input);
-}
-
-/**
- * Closes a conversation or opens it again. Input: `{ conversationId, status }`,
- * `status` being `open` or `closed`. Closing says it is dealt with: the wait
- * for an answer ends and nobody is emailed about it.
- */
-export async function setInboxConversationStatus(
-  accessToken: string | null,
-  input: unknown,
-): Promise<SetStatusReply> {
-  return setStatus(accessToken, input);
 }

@@ -23,7 +23,7 @@ import type { PolledStatus } from "../_lib/use-polled";
  */
 
 /** «Todas» first: it is what opens marked, and the order of the list. */
-const FILTERS: FilterName[] = ["all", "unanswered", "closed"];
+const FILTERS: FilterName[] = ["all", "unanswered"];
 
 export function ConversationRow({
   conversation,

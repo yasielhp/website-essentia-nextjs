@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import type { TemplateLocale } from "@/lib/whatsapp/inbox/template-rules";
 import { IconSpinner, IconX } from "@/components/ui/icons";
@@ -19,7 +19,7 @@ import { formatWeight } from "../_lib/photo-size";
 import { preparePhoto, readPickedFile } from "../_lib/send-media";
 import type { ReplyNotice } from "../_lib/send-outcome";
 import type { TemplateSendResult } from "../_lib/template-state";
-import { AttachMenu, type AttachChoice } from "./attach-menu";
+import { AttachButton, AttachTray, type AttachChoice } from "./attach-menu";
 import { TemplateDialog } from "./template-dialog";
 import { TemplateSlot } from "./template-slot";
 
@@ -35,8 +35,9 @@ const CAPTION_MAX = 1024;
  * the box was taken off at the owner's request, 2026-12-07). Closed, it says why instead
  * and offers the way that is left: an approved template (`TemplateSlot`).
  *
- * The clip opens a list (the owner's request, 2026-12-07): a photo, a file (a
- * PDF), an audio, a link and a template. A file is judged by its first bytes
+ * The clip opens a ROW of choices between the line of how long is left (at the
+ * top, on the left) and the box (the owner's requests, 2026-12-07): a photo, a
+ * file (a PDF), an audio, a link and a template. A file is judged by its first bytes
  * at once (a kind WhatsApp does not take is refused there, before any
  * upload) and Send sends it; what is typed goes under a photo or a PDF as its
  * words, and an audio takes none (the text stays in the box). A link is typed
@@ -114,8 +115,35 @@ export function ReplyBox({
   );
   const [templateOpen, setTemplateOpen] = useState(false);
 
-  /** What the list's choice does: open the file picker for that kind, the link field or the template window. */
+  /** The row of what the clip can add, open under the line of how long is left. */
+  const [trayOpen, setTrayOpen] = useState(false);
+  const trayId = useId();
+  const clip = useRef<HTMLButtonElement>(null);
+  const attachBusy = sending || preparing;
+  const trayShown = trayOpen && !attachBusy;
+
+  // A press anywhere else closes the row, as a menu would.
+  useEffect(() => {
+    if (!trayShown) return;
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (document.getElementById(trayId)?.contains(target)) return;
+      if (clip.current?.contains(target)) return;
+      setTrayOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [trayShown, trayId]);
+
+  const closeTray = () => {
+    setTrayOpen(false);
+    clip.current?.focus();
+  };
+
+  /** What a choice of the row does: open the file picker for that kind, the link field or the template window. */
   const choose = (choice: AttachChoice) => {
+    setTrayOpen(false);
     if (choice === "link") {
       setLink({ text: "", invalid: false });
       return;
@@ -239,11 +267,22 @@ export function ReplyBox({
           submit();
         }}
       >
-        <p className="text-petroleum-400 text-center text-xs">
+        {/* How long is left, at the top on the left (the owner's choice,
+            2026-12-07), and under it the row the clip opens. */}
+        <p className="text-petroleum-400 text-left text-xs">
           {state.hours > 0
             ? t("windowLeft", { hours: state.hours, minutes: state.minutes })
             : t("windowLeftMinutes", { minutes: state.minutes })}
         </p>
+        {trayShown && (
+          <AttachTray
+            id={trayId}
+            files={onSendFile !== undefined}
+            templates={template !== undefined}
+            onChoose={choose}
+            onClose={closeTray}
+          />
+        )}
         {preparing && (
           <p role="status" className="text-petroleum-400 text-xs">
             {t("file.preparing")}
@@ -340,11 +379,12 @@ export function ReplyBox({
               }}
             />
           )}
-          <AttachMenu
-            files={onSendFile !== undefined}
-            templates={template !== undefined}
-            disabled={sending || preparing}
-            onChoose={choose}
+          <AttachButton
+            buttonRef={clip}
+            open={trayShown}
+            disabled={attachBusy}
+            trayId={trayId}
+            onToggle={() => setTrayOpen((was) => !was)}
           />
           <textarea
             id={textareaId}

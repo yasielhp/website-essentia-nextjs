@@ -7,16 +7,13 @@ import {
 import { isInstant } from "@/lib/whatsapp/inbox/cursor";
 import { storeInboundMedia } from "@/lib/whatsapp/inbox/media";
 import type { InboxReadError, ReadOptions } from "@/lib/whatsapp/inbox/read";
-import {
-  CONVERSATION_STATUSES,
-  type ConversationStatus,
-  type MediaState,
-} from "@/lib/whatsapp/inbox/types";
+import type { MediaState } from "@/lib/whatsapp/inbox/types";
 
 /**
  * What the team does to a conversation besides answering it: open it (which
- * marks it read), close it, open it again, and ask for a file that was not
- * copied to be copied again.
+ * marks it read AND attended), and ask for a file that was not copied to be
+ * copied again. There is no closing: since 2026-12-07 (the owner's decision)
+ * opening a conversation is what says it is dealt with.
  *
  * SERVER ONLY, for administrators only, through the door of `admin-call.ts`.
  * Each is ONE conditioned write (or a read and one write), so two tabs of the
@@ -39,12 +36,17 @@ const markReadSchema = z.strictObject({
 });
 
 /**
- * Marks a conversation read: its unread count goes to zero.
+ * Marks a conversation read and ATTENDED (the owner's decision, 2026-12-07:
+ * opening it is what says somebody has seen it, there is no «close» button):
+ * its unread count goes to zero and the wait for an answer ends
+ * (`unanswered_since` and its alert are cleared, so the office is not emailed
+ * about it). A new message of hers starts the wait again by itself.
  *
  * With `seenAt` (the `at` of the last message of hers the screen drew) the
  * mark lands only if her last message is not newer than that: a message that
- * arrived while the screen was being read must not be marked read without
- * having been seen, and the next poll marks it. Without `seenAt` it is
+ * arrived while the screen was being read must not be marked read (nor
+ * attended) without having been seen, and the next poll marks it. Without
+ * `seenAt` it is
  * unconditional.
  */
 export async function markInboxRead(
@@ -64,7 +66,12 @@ export async function markInboxRead(
       call.wrote = true;
       let update = call.db
         .from("whatsapp_conversations")
-        .update({ unread_count: 0, updated_at: call.now.toISOString() })
+        .update({
+          unread_count: 0,
+          unanswered_since: null,
+          alerted_at: null,
+          updated_at: call.now.toISOString(),
+        })
         .eq("id", conversationId);
       if (seenAt) update = update.lte("last_inbound_at", seenAt);
       const hit = await call.rows("mark read", update.select("id"));
@@ -83,68 +90,6 @@ export async function markInboxRead(
       );
       return exists
         ? { ok: true, marked: false }
-        : { ok: false, error: "not_found" };
-    },
-    options.clock,
-  );
-  return run.done ? run.value : { ok: false, error: run.error };
-}
-
-export type SetStatusReply =
-  | { ok: true; status: ConversationStatus }
-  | { ok: false; error: InboxStateError };
-
-const setStatusSchema = z.strictObject({
-  conversationId: z.uuid(),
-  status: z.enum(CONVERSATION_STATUSES),
-});
-
-/**
- * Closes or reopens a conversation.
- *
- * CLOSING says it is dealt with: the wait for an answer ends (`unanswered_since`
- * and its alert are cleared, so the office is never emailed about it) and what
- * was unread is read. REOPENING only makes it open again: it does not bring
- * the wait back, because nothing says she is still waiting; a new message of
- * hers does that by itself (it reopens the conversation and starts the wait).
- */
-export async function setInboxConversationStatus(
-  accessToken: string | null,
-  input: unknown,
-  options: ReadOptions = {},
-): Promise<SetStatusReply> {
-  const run = await asInboxAdmin(
-    accessToken,
-    INBOX_CALL_DEADLINE_MS,
-    "set the status of a conversation",
-    async (call): Promise<SetStatusReply> => {
-      const parsed = setStatusSchema.safeParse(input);
-      if (!parsed.success) return { ok: false, error: "invalid" };
-      const { conversationId, status } = parsed.data;
-
-      const stamp = call.now.toISOString();
-      call.wrote = true;
-      const hit = await call.rows(
-        "set the status",
-        call.db
-          .from("whatsapp_conversations")
-          .update(
-            status === "closed"
-              ? {
-                  status,
-                  unanswered_since: null,
-                  alerted_at: null,
-                  unread_count: 0,
-                  updated_at: stamp,
-                }
-              : { status, updated_at: stamp },
-          )
-          .eq("id", conversationId)
-          .select("id"),
-      );
-      call.wrote = false;
-      return Array.isArray(hit) && hit.length > 0
-        ? { ok: true, status }
         : { ok: false, error: "not_found" };
     },
     options.clock,

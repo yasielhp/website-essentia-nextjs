@@ -564,7 +564,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
-  test("say who reads it (administrators only), how a file is opened, what the thread also shows and what the alert email carries", () => {
+  test("say who reads it (administrators only), how a file is opened and what the alert email carries; the thread no longer shows the system's notices (2026-12-07)", () => {
     const { opens, closes } = OPENING_HOURS;
     expect(privacyEs).toContain(
       "Solo lo leen y le responden las personas administradoras",
@@ -572,7 +572,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEs).toContain(
       `un enlace que caduca a los ${SIGNED_URL_SECONDS} segundos`,
     );
-    expect(privacyEs).toContain(
+    expect(privacyEs).not.toContain(
       "los avisos que el sistema ya le ha enviado a usted",
     );
     expect(privacyEs).toContain(
@@ -587,7 +587,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEn).toContain(
       `a link that expires after ${SIGNED_URL_SECONDS} seconds`,
     );
-    expect(privacyEn).toContain(
+    expect(privacyEn).not.toContain(
       "the notices the system has already sent to you",
     );
     expect(privacyEn).toContain(

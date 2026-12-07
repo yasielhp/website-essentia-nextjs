@@ -5,15 +5,13 @@ import { useTranslations } from "next-intl";
 import { IconArrowLeft } from "@/components/ui/icons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import type {
-  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
 import type { SupportedLocale } from "@/utils/format";
-import { groupItemsByDay, isNearBottom, mergeThread } from "../_lib/thread";
+import { groupItemsByDay, isNearBottom, threadItems } from "../_lib/thread";
 import type { PolledStatus } from "../_lib/use-polled";
 import { ContactSheet } from "./contact-sheet";
-import { ContextNotice } from "./context-notice";
 import { MessageBubble } from "./message-bubble";
 
 /**
@@ -22,22 +20,19 @@ import { MessageBubble } from "./message-bubble";
  *
  * The thread scrolls to its end when it opens and when a message arrives while
  * the team is at the end of it; if somebody scrolled up to read, a new message
- * does not drag them down. Closing and reopening are one button.
+ * does not drag them down. There is no «close»: opening a conversation is
+ * what attends it (the owner's decision, 2026-12-07).
  */
 
 export function ThreadPane({
   status,
   conversation,
   messages,
-  context,
   hasEarlier,
   refreshFailed,
   locale,
   now,
-  statusBusy,
-  statusFailed,
   onBack,
-  onToggleStatus,
   onRetry,
   onWriteAgain,
   contact,
@@ -46,16 +41,11 @@ export function ThreadPane({
   status: PolledStatus;
   conversation: ConversationSummary | null;
   messages: MessageView[];
-  /** What the system already sent to her: read only lines between the messages. */
-  context: readonly ContextLine[];
   hasEarlier: boolean;
   refreshFailed: boolean;
   locale: SupportedLocale;
   now: number;
-  statusBusy: boolean;
-  statusFailed: boolean;
   onBack: () => void;
-  onToggleStatus: () => void;
   onRetry: () => void;
   onWriteAgain: (text: string) => void;
   contact: React.ReactNode;
@@ -70,7 +60,7 @@ export function ThreadPane({
   useEffect(() => {
     const box = scroller.current;
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [messages, context]);
+  }, [messages]);
 
   if (status === "missing") {
     return (
@@ -111,14 +101,10 @@ export function ThreadPane({
     );
   }
 
-  const groups = groupItemsByDay(
-    mergeThread(messages, context, hasEarlier),
-    now,
-    locale,
-    { today: t("thread.today"), yesterday: t("thread.yesterday") },
-  );
-  const closed = conversation.status === "closed";
-
+  const groups = groupItemsByDay(threadItems(messages), now, locale, {
+    today: t("thread.today"),
+    yesterday: t("thread.yesterday"),
+  });
   return (
     <>
       <header className="border-sand-200 flex flex-col border-b bg-white">
@@ -145,30 +131,12 @@ export function ThreadPane({
               <span className="text-petroleum-700 truncate text-base font-medium">
                 {conversation.displayName}
               </span>
-              <span className="text-petroleum-400 flex items-center gap-2 text-xs font-normal">
-                <span>{conversation.phone}</span>
-                {closed && (
-                  <span className="bg-sand-200 text-petroleum-500 rounded-full px-2 py-0.5">
-                    {t("thread.closedBadge")}
-                  </span>
-                )}
+              <span className="text-petroleum-400 text-xs font-normal">
+                {conversation.phone}
               </span>
             </button>
           </h2>
-          <button
-            type="button"
-            onClick={onToggleStatus}
-            disabled={statusBusy}
-            className="border-petroleum-700 text-petroleum-700 hover:bg-petroleum-50 shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
-          >
-            {closed ? t("thread.reopen") : t("thread.close")}
-          </button>
         </div>
-        {statusFailed && (
-          <p role="alert" className="px-4 pb-2 text-sm text-red-600">
-            {t("thread.statusFailed")}
-          </p>
-        )}
       </header>
 
       {contactOpen && (
@@ -224,22 +192,14 @@ export function ThreadPane({
                 {group.heading}
               </p>
             )}
-            {group.items.map((item) =>
-              item.type === "message" ? (
-                <MessageBubble
-                  key={item.message.id}
-                  message={item.message}
-                  locale={locale}
-                  onWriteAgain={onWriteAgain}
-                />
-              ) : (
-                <ContextNotice
-                  key={item.line.id}
-                  line={item.line}
-                  locale={locale}
-                />
-              ),
-            )}
+            {group.items.map((item) => (
+              <MessageBubble
+                key={item.message.id}
+                message={item.message}
+                locale={locale}
+                onWriteAgain={onWriteAgain}
+              />
+            ))}
           </div>
         ))}
       </div>

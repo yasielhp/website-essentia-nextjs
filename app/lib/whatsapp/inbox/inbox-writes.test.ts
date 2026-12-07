@@ -115,7 +115,7 @@ const STORE = `${DIR}store.ts`;
 const ALERT = `${DIR}alert.ts`;
 const RETENTION = `${DIR}retention.ts`;
 const CRON = `${DIR}cron.ts`;
-const CONTEXT = `${DIR}context.ts`;
+const CONTEXT = `${DIR}contact-conversation.ts`;
 const TEMPLATE_SEND = `${DIR}template-send.ts`;
 const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
@@ -533,18 +533,19 @@ describe("the door", () => {
       alert: door(ALERT),
       retention: door(RETENTION),
       cron: door(CRON),
-      // Two reads: the thread's context, and the conversation of a contact.
+      // One read: the conversation of a contact.
       context: door(CONTEXT),
     }).toEqual({
       read: 5,
       send: 1,
       templateSend: 1,
-      state: 3,
+      // Mark read (and attended) and copy a file again: nothing closes.
+      state: 2,
       templateSource: 0,
       alert: 0,
       retention: 0,
       cron: 0,
-      context: 2,
+      context: 1,
     });
   });
 
@@ -554,7 +555,7 @@ describe("the door", () => {
     expect(source).not.toMatch(/DASHBOARD_ROLES|"staff"|"partner"/);
   });
 
-  test("`read.ts`, `context.ts` and `template-source.ts` are read only: no write, no function call, no mark that a write was begun", () => {
+  test("`read.ts`, `contact-conversation.ts` and `template-source.ts` are read only: no write, no function call, no mark that a write was begun", () => {
     for (const path of [READ, CONTEXT, TEMPLATE_SOURCE]) {
       const source = read(path);
       expect({

@@ -7,15 +7,11 @@ import {
   markInboxRead,
   sendInboxReply,
   sendInboxTemplate,
-  setInboxConversationStatus,
 } from "@/actions/whatsapp-inbox";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { getAccessToken } from "@/lib/client-session";
 import type { TemplateLocale } from "@/lib/whatsapp/inbox/template-rules";
-import type {
-  ContextLine,
-  ConversationSummary,
-} from "@/lib/whatsapp/inbox/types";
+import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
 import type { FilterName, ThreadRead } from "../_lib/api";
 import { inboxApi } from "../_lib/client";
 import { refreshCounts, useCounts } from "../_lib/counts-browser";
@@ -62,11 +58,6 @@ import { ThreadPane } from "./thread-pane";
 
 /** The wait between two reads of the open thread. */
 const THREAD_INTERVAL_MS = 10_000;
-/**
- * The wait between two reads of what the system already sent her: slowly, it
- * is several queries and a nicety; a failure of it never touches the thread.
- */
-const CONTEXT_INTERVAL_MS = 60_000;
 
 export function InboxScreen() {
   const t = useTranslations("dashboard.whatsappInbox");
@@ -91,13 +82,6 @@ export function InboxScreen() {
     thread.data?.conversation ?? null;
   const messages = thread.data?.messages ?? [];
 
-  // Read apart from the thread: it is read only, and its failure is no news.
-  const context = usePolled<ContextLine[]>({
-    key: selectedId,
-    intervalMs: CONTEXT_INTERVAL_MS,
-    load: () => inboxApi.context(selectedId ?? ""),
-  });
-
   const contactId = conversation?.contact?.id ?? null;
   const { load: contactLoad, retry: retryContact } = useContactPanel(contactId);
 
@@ -116,8 +100,6 @@ export function InboxScreen() {
     id: string;
     key: ReplyNotice;
   } | null>(null);
-  const [statusBusy, setStatusBusy] = useState(false);
-  const [statusFailedId, setStatusFailedId] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
   const draft = selectedId ? (drafts[selectedId] ?? "") : "";
@@ -129,10 +111,12 @@ export function InboxScreen() {
     [selectedId],
   );
 
-  // ── Reading a thread marks it read: only while the tab is looked at, only
+  // ── Reading a thread marks it read AND attended (the owner's decision,
+  //    2026-12-07: there is no «close»): only while the tab is looked at, only
   //    up to the newest message of hers that is on screen.
   const unreadCount = conversation?.unreadCount ?? 0;
-  const seenAt = seenAtOf({ unreadCount, messages, visible });
+  const waiting = (conversation?.unansweredSince ?? null) !== null;
+  const seenAt = seenAtOf({ unreadCount, waiting, messages, visible });
   const marked = useRef<string | null>(null);
   const { patch, reload: reloadThread } = thread;
   const { reload: reloadList } = list;
@@ -151,7 +135,11 @@ export function InboxScreen() {
         if (reply.marked) {
           patch((data) => ({
             ...data,
-            conversation: { ...data.conversation, unreadCount: 0 },
+            conversation: {
+              ...data.conversation,
+              unreadCount: 0,
+              unansweredSince: null,
+            },
           }));
         }
         reloadList();
@@ -305,40 +293,6 @@ export function InboxScreen() {
     [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
   );
 
-  const toggleStatus = useCallback(async () => {
-    if (!selectedId || !conversation || statusBusy) return;
-    const id = selectedId;
-    const next = conversation.status === "closed" ? "open" : "closed";
-    setStatusBusy(true);
-    setStatusFailedId(null);
-    let ok = false;
-    try {
-      ok = (
-        await setInboxConversationStatus(getAccessToken(), {
-          conversationId: id,
-          status: next,
-        })
-      ).ok;
-    } catch {
-      ok = false;
-    }
-    setStatusBusy(false);
-    if (!ok) {
-      setStatusFailedId(id);
-      return;
-    }
-    patch((data) => ({
-      ...data,
-      conversation: {
-        ...data.conversation,
-        status: next,
-        ...(next === "closed" ? { unansweredSince: null, unreadCount: 0 } : {}),
-      },
-    }));
-    reloadList();
-    refreshCounts();
-  }, [selectedId, conversation, statusBusy, patch, reloadList]);
-
   const writeAgain = useCallback(
     (text: string) => {
       if (!selectedId) return;
@@ -403,15 +357,11 @@ export function InboxScreen() {
             status={thread.status}
             conversation={conversation}
             messages={messages}
-            context={context.data ?? []}
             hasEarlier={thread.data?.hasEarlier ?? false}
             refreshFailed={thread.refreshFailed && thread.status === "ready"}
             locale={locale}
             now={now}
-            statusBusy={statusBusy}
-            statusFailed={statusFailedId === selectedId}
             onBack={() => router.push(INBOX_PATH)}
-            onToggleStatus={() => void toggleStatus()}
             onRetry={reloadThread}
             onWriteAgain={writeAgain}
             contact={

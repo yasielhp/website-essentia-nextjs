@@ -173,7 +173,6 @@ afterEach(() => {
 const reply = { body: "Hola Ana, sí tenemos hueco." };
 const SEND = { conversationId: C, ...reply };
 const MARK = { conversationId: C };
-const STATUS = { conversationId: C, status: "closed" };
 const TEMPLATE = {
   conversationId: C,
   templateId: T,
@@ -194,11 +193,6 @@ const ACTIONS = [
     name: "markInboxRead",
     call: (token: string | null) => actions.markInboxRead(token, MARK),
   },
-  {
-    name: "setInboxConversationStatus",
-    call: (token: string | null) =>
-      actions.setInboxConversationStatus(token, STATUS),
-  },
 ];
 
 describe("the module is a thin door", () => {
@@ -212,7 +206,7 @@ describe("the module is a thin door", () => {
   test("a module of actions: it opens with the directive and exports async functions and nothing else", () => {
     expect(source.trimStart().startsWith('"use server"')).toBe(true);
     const exported = code.match(/^export\s+.*$/gm) ?? [];
-    expect(exported.length).toBe(4);
+    expect(exported.length).toBe(3);
     for (const line of exported) {
       expect(line).toMatch(/^export async function \w+\($/);
     }
@@ -226,7 +220,6 @@ describe("the module is a thin door", () => {
       "markInboxRead",
       "sendInboxReply",
       "sendInboxTemplate",
-      "setInboxConversationStatus",
     ]);
   });
 
@@ -234,7 +227,7 @@ describe("the module is a thin door", () => {
     const bodies = [
       ...code.matchAll(/export async function \w+\([\s\S]*?\n\}/g),
     ];
-    expect(bodies).toHaveLength(4);
+    expect(bodies).toHaveLength(3);
     for (const [body] of bodies) {
       expect(body).toMatch(/accessToken: string \| null,\s*input: unknown/);
       expect(body).toMatch(/return \w+\(accessToken, input\);/);
@@ -287,10 +280,6 @@ describe("who may act", () => {
       error: "forbidden",
     });
     expect(await actions.markInboxRead("t", 7)).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
-    expect(await actions.setInboxConversationStatus("t", null)).toEqual({
       ok: false,
       error: "forbidden",
     });
@@ -354,22 +343,6 @@ describe("the input is strict", () => {
       "text",
     ]) {
       expect(await actions.markInboxRead("t", input)).toEqual({
-        ok: false,
-        error: "invalid",
-      });
-    }
-    expect(writesOf(log)).toHaveLength(0);
-  });
-
-  test("setInboxConversationStatus: a status that is neither, a key more, an id that is no id", async () => {
-    for (const input of [
-      { ...STATUS, extra: 1 },
-      { conversationId: C, status: "deleted" },
-      { conversationId: C },
-      { conversationId: "nope", status: "open" },
-      { conversationId: C, status: "CLOSED" },
-    ]) {
-      expect(await actions.setInboxConversationStatus("t", input)).toEqual({
         ok: false,
         error: "invalid",
       });
@@ -561,12 +534,18 @@ describe("sendInboxTemplate", () => {
 });
 
 describe("markInboxRead", () => {
-  test("marks the conversation read", async () => {
+  test("marks the conversation read AND attended: the wait and its alert end", async () => {
+    tables.whatsapp_conversations[0]!.alerted_at = "2026-12-07T09:00:00.000Z";
+    expect(tables.whatsapp_conversations[0]!.unanswered_since).not.toBeNull();
     expect(await actions.markInboxRead("t", MARK)).toEqual({
       ok: true,
       marked: true,
     });
-    expect(tables.whatsapp_conversations[0]!.unread_count).toBe(0);
+    expect(tables.whatsapp_conversations[0]).toMatchObject({
+      unread_count: 0,
+      unanswered_since: null,
+      alerted_at: null,
+    });
   });
 
   test("with `seenAt`, a message that came after what the screen drew stays unread", async () => {
@@ -578,6 +557,8 @@ describe("markInboxRead", () => {
       { ok: true, marked: false },
     );
     expect(tables.whatsapp_conversations[0]!.unread_count).toBe(3);
+    // Still waiting: nobody has seen the newest message.
+    expect(tables.whatsapp_conversations[0]!.unanswered_since).not.toBeNull();
     // And with what it did draw, it lands.
     expect(
       await actions.markInboxRead("t", { ...MARK, seenAt: lastInbound }),
@@ -587,43 +568,6 @@ describe("markInboxRead", () => {
   test("a conversation that does not exist is `not_found`", async () => {
     load([]);
     expect(await actions.markInboxRead("t", MARK)).toEqual({
-      ok: false,
-      error: "not_found",
-    });
-  });
-});
-
-describe("setInboxConversationStatus", () => {
-  test("closing ends the wait and the alert and reads what was unread", async () => {
-    expect(await actions.setInboxConversationStatus("t", STATUS)).toEqual({
-      ok: true,
-      status: "closed",
-    });
-    expect(tables.whatsapp_conversations[0]).toMatchObject({
-      status: "closed",
-      unanswered_since: null,
-      alerted_at: null,
-      unread_count: 0,
-    });
-  });
-
-  test("opening again only opens it", async () => {
-    load([conversation({ status: "closed", unanswered_since: null })]);
-    expect(
-      await actions.setInboxConversationStatus("t", {
-        conversationId: C,
-        status: "open",
-      }),
-    ).toEqual({ ok: true, status: "open" });
-    expect(tables.whatsapp_conversations[0]).toMatchObject({
-      status: "open",
-      unanswered_since: null,
-    });
-  });
-
-  test("a conversation that does not exist is `not_found`", async () => {
-    load([]);
-    expect(await actions.setInboxConversationStatus("t", STATUS)).toEqual({
       ok: false,
       error: "not_found",
     });

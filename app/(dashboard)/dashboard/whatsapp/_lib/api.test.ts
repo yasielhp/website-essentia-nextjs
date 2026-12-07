@@ -241,15 +241,6 @@ describe("the templates, the context and the conversation of a contact", () => {
     paramCount: 1,
     ...over,
   });
-  const line = (over: Record<string, unknown> = {}) => ({
-    id: "booking:1",
-    at: "2026-12-10T10:00:00+00:00",
-    source: "booking",
-    channel: "whatsapp",
-    title: "Confirmación enviada por WhatsApp",
-    status: "delivered",
-    ...over,
-  });
 
   test("each goes to its own route, encoded, and the language is asked for only when it is", async () => {
     const { api: a, calls } = api(
@@ -263,17 +254,12 @@ describe("the templates, the context and the conversation of a contact", () => {
       `/api/dashboard/whatsapp/conversations/${ID}/templates?locale=en`,
       `/api/dashboard/whatsapp/conversations/${ID}/templates`,
     ]);
-    const other = api(json({ lines: [] }));
-    await other.api.context("a/b");
-    expect(other.calls[0]!.url).toBe(
-      "/api/dashboard/whatsapp/conversations/a%2Fb/context",
-    );
     const contact = api(json({ conversationId: null }));
     await contact.api.byContact("c d");
     expect(contact.calls[0]!.url).toBe(
       "/api/dashboard/whatsapp/by-contact/c%20d",
     );
-    for (const call of [...calls, ...other.calls, ...contact.calls]) {
+    for (const call of [...calls, ...contact.calls]) {
       expect(call.init).toEqual({ cache: "no-store" });
     }
   });
@@ -304,28 +290,6 @@ describe("the templates, the context and the conversation of a contact", () => {
     ]) {
       const { api: a } = api(json(body));
       expect(await a.templates(ID)).toEqual({ ok: false, error: "failed" });
-    }
-  });
-
-  test("the context, as it comes", async () => {
-    const { api: a } = api(
-      json({ lines: [line(), line({ source: "campaign", id: "campaign:2" })] }),
-    );
-    const result = await a.context(ID);
-    expect(result.ok && result.value).toHaveLength(2);
-  });
-
-  test("a context that is not what the route promises is a failure: no line is drawn from it", async () => {
-    for (const body of [
-      { lines: [line({ source: "other" })] },
-      { lines: [line({ channel: "sms" })] },
-      { lines: [line({ status: "failed" })] },
-      { lines: [line({ title: 5 })] },
-      { lines: "x" },
-      {},
-    ]) {
-      const { api: a } = api(json(body));
-      expect(await a.context(ID)).toEqual({ ok: false, error: "failed" });
     }
   });
 

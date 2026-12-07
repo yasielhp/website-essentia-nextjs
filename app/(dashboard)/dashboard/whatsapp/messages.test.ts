@@ -162,10 +162,6 @@ describe("every key the screen asks for has a text", () => {
       ...FILTERS_FOR_TEST.ticks.map((tick) => `bubble.ticks.${tick}`),
       ...FILTERS_FOR_TEST.notices.map((notice) => `reply.errors.${notice}`),
       ...FILTERS_FOR_TEST.notices.map((notice) => `template.errors.${notice}`),
-      ...FILTERS_FOR_TEST.contextChannels.map((c) => `context.sentBy.${c}`),
-      ...FILTERS_FOR_TEST.contextStates.map(
-        (state) => `context.states.${state}`,
-      ),
     ];
     for (const key of built) {
       for (const locale of ["es", "en"] as const) {

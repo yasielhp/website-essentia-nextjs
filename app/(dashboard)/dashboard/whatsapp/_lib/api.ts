@@ -4,7 +4,6 @@ import {
   type TemplateLocale,
 } from "@/lib/whatsapp/inbox/template-rules";
 import type {
-  ContextLine,
   ConversationSummary,
   MediaState,
   MessageView,
@@ -185,25 +184,6 @@ function parseTemplates(body: unknown): TemplateListRead | null {
   };
 }
 
-function isContextLine(value: unknown): value is ContextLine {
-  return (
-    isRecord(value) &&
-    isString(value.id) &&
-    isString(value.at) &&
-    (value.source === "booking" || value.source === "campaign") &&
-    (value.channel === "whatsapp" || value.channel === "email") &&
-    isString(value.title) &&
-    (value.status === "sent" ||
-      value.status === "delivered" ||
-      value.status === "read")
-  );
-}
-
-function parseContext(body: unknown): ContextLine[] | null {
-  if (!isRecord(body) || !Array.isArray(body.lines)) return null;
-  return body.lines.every(isContextLine) ? (body.lines as ContextLine[]) : null;
-}
-
 function parseConversationOfContact(
   body: unknown,
 ): ConversationOfContact | null {
@@ -244,7 +224,7 @@ const KNOWN: readonly string[] = [
   "failed",
 ];
 
-export type FilterName = "unanswered" | "all" | "closed";
+export type FilterName = "unanswered" | "all";
 
 export function createInboxApi(fetcher: FetchLike) {
   async function call<T>(
@@ -307,13 +287,6 @@ export function createInboxApi(fetcher: FetchLike) {
       get(
         `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/messages`,
         parseThread,
-      ),
-
-    /** What the system already sent to the person of a conversation, oldest first. */
-    context: (conversationId: string) =>
-      get(
-        `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/context`,
-        parseContext,
       ),
 
     /** The conversation of a contact (null when she has none). Refused to anybody but an administrator. */

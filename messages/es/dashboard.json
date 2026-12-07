@@ -1936,17 +1936,15 @@
     "list": {
       "heading": "Conversaciones",
       "tabs": {
-        "unanswered": "Sin responder",
-        "all": "Todas",
-        "closed": "Cerradas"
+        "unanswered": "Sin leer",
+        "all": "Todas"
       },
       "filter": "Filtrar conversaciones",
       "search": "Buscar por nombre o número",
       "searchClear": "Borrar la búsqueda",
       "empty": {
-        "unanswered": "No hay conversaciones sin responder.",
+        "unanswered": "No hay conversaciones sin leer.",
         "all": "Todavía no ha escrito nadie.",
-        "closed": "No hay conversaciones cerradas.",
         "search": "Ninguna conversación coincide con la búsqueda."
       },
       "loadMore": "Cargar más",
@@ -1955,7 +1953,7 @@
       "unread": "{count, plural, one {# mensaje sin leer} other {# mensajes sin leer}}",
       "you": "Tú: ",
       "noPreview": "Sin mensajes",
-      "waiting": "Esperando respuesta"
+      "waiting": "Sin leer"
     },
     "thread": {
       "none": "Elige una conversación para ver sus mensajes.",
@@ -1969,10 +1967,6 @@
       "empty": "Todavía no hay mensajes.",
       "today": "Hoy",
       "yesterday": "Ayer",
-      "close": "Cerrar conversación",
-      "reopen": "Reabrir conversación",
-      "closedBadge": "Cerrada",
-      "statusFailed": "No se ha podido cambiar el estado de la conversación.",
       "messages": "Mensajes de la conversación"
     },
     "bubble": {
@@ -2128,18 +2122,6 @@
       }
     },
     "contactLink": "Abrir su conversación de WhatsApp",
-    "context": {
-      "sentBy": {
-        "whatsapp": "Enviado por WhatsApp",
-        "email": "Enviado por correo"
-      },
-      "campaign": "Campaña «{name}»",
-      "states": {
-        "sent": "enviado",
-        "delivered": "entregado",
-        "read": "leído"
-      }
-    },
     "contact": {
       "heading": "Ficha",
       "show": "Ver ficha",

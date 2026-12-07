@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { REPLY_MAX } from "../_lib/reply-state";
 import type { ReplyNotice } from "../_lib/send-outcome";
-import { AttachMenu } from "./attach-menu";
+import { AttachTray } from "./attach-menu";
 import { ReplyBox } from "./reply-box";
 import { hasAttribute, render, textOf } from "./test-render";
 
@@ -169,40 +169,41 @@ describe("what is said when a send did not go", () => {
   });
 });
 
-describe("the clip and its list", () => {
+describe("the clip and its row", () => {
   const withFiles = (
     over: Partial<Parameters<typeof ReplyBox>[0]> = {},
     locale: "es" | "en" = "es",
   ) => box({ onSendFile: async () => true, ...over }, locale);
   const menu = (
-    over: Partial<Parameters<typeof AttachMenu>[0]> = {},
+    over: Partial<Parameters<typeof AttachTray>[0]> = {},
     locale: "es" | "en" = "es",
   ) =>
     render(
-      <AttachMenu
+      <AttachTray
+        id="tray"
         files
         templates
-        disabled={false}
         onChoose={() => {}}
-        defaultOpen
+        onClose={() => {}}
         {...over}
       />,
       locale,
     );
   const options = (html: string) =>
-    [...html.matchAll(/<button[^>]*role="option"[^>]*>/g)].length;
+    [...html.matchAll(/<button[^>]*data-attach="/g)].length;
+  const CLIP =
+    /<button[^>]*aria-label="Adjuntar o insertar"[^>]*aria-expanded="false"/;
 
-  test("the clip is a button with a name that opens a list, in both languages", () => {
+  test("the clip is a button with a name that opens a row, closed at first, in both languages", () => {
     const html = withFiles();
-    expect(html).toMatch(
-      /<button[^>]*role="combobox"[^>]*aria-label="Adjuntar o insertar"/,
-    );
+    expect(html).toMatch(CLIP);
+    expect(html).not.toContain('role="toolbar"');
     expect(withFiles({}, "en")).toContain('aria-label="Attach or insert"');
     // One hidden picker, which each choice opens with the kind it wants.
     expect(html.match(/type="file"/g)).toHaveLength(1);
   });
 
-  test("the list: a photo, a file, an audio, a link and a template, each with what it is for", () => {
+  test("the row: a photo, a file, an audio, a link and a template, side by side, each with what it is for", () => {
     const html = menu();
     expect(options(html)).toBe(5);
     const text = textOf(html);
@@ -214,14 +215,28 @@ describe("the clip and its list", () => {
     expect(text).toContain("Un documento PDF");
     expect(text).toContain("Un mensaje aprobado por WhatsApp");
     expect(textOf(menu({}, "en"))).toContain("Template");
-    // Nothing is marked: each option does something when it is pressed.
-    expect(html).not.toContain('aria-selected="true"');
-    // Lined up with the clip at the left, above it, as wide as a menu.
-    const list = /<ul[^>]*role="listbox"[^>]*class="([^"]*)"/.exec(html)?.[1];
-    expect(list).toContain("bottom-full");
-    expect(list).toContain("left-0");
-    expect(list).toContain("w-64");
-    expect(list).not.toContain("right-0");
+    // A horizontal toolbar, not a list over the clip.
+    const row = /<div[^>]*role="toolbar"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(row).toContain('aria-orientation="horizontal"');
+    expect(row).toContain('aria-label="Adjuntar o insertar"');
+    expect(row).toMatch(/class="[^"]*\bflex\b[^"]*overflow-x-auto/);
+    expect(html).not.toContain('role="listbox"');
+    // One Tab stop: the first; the arrows move along the rest.
+    const stops = [...html.matchAll(/<button[^>]*tabindex="(-?\d)"/g)].map(
+      (m) => m[1],
+    );
+    expect(stops).toEqual(["0", "-1", "-1", "-1", "-1"]);
+  });
+
+  test("the line of how long is left is at the top, on the left, not centred", () => {
+    const line = /<p class="([^"]*)">Puedes responder/.exec(box())?.[1];
+    expect(line).toContain("text-left");
+    expect(line).not.toContain("text-center");
+    // Above the box.
+    const html = box();
+    expect(html.indexOf("Puedes responder")).toBeLessThan(
+      html.indexOf("<textarea"),
+    );
   });
 
   test("an option appears only when it can be done: no file without a way to send one, no template without one", () => {
@@ -236,8 +251,8 @@ describe("the clip and its list", () => {
   });
 
   test("the box offers the clip inside the window, and the closed box has none (it says why and offers the template)", () => {
-    expect(box()).toContain('role="combobox"');
-    expect(withFiles({ state: closed })).not.toContain('role="combobox"');
+    expect(box()).toMatch(CLIP);
+    expect(withFiles({ state: closed })).not.toContain("Adjuntar o insertar");
   });
 
   test("the clip, the text and Send sit in ONE bordered box", () => {
@@ -247,7 +262,7 @@ describe("the clip and its list", () => {
         html,
       )?.[1];
     expect(frame).toBeDefined();
-    expect(frame).toContain('role="combobox"');
+    expect(frame).toMatch(CLIP);
     expect(frame).toContain("<textarea");
     expect(frame).toContain('type="submit"');
     // The text has no border of its own.

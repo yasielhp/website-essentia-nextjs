@@ -1,9 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useTranslations } from "next-intl";
 import { IconImage } from "@/components/ui/icons";
-import { OptionSelect } from "@/components/ui/option-select";
 
 /** What the clip can add to a reply. */
 export type AttachChoice = "image" | "document" | "audio" | "link" | "template";
@@ -56,74 +61,159 @@ const ICONS: Record<AttachChoice, ReactNode> = {
   ),
 };
 
+/** What can be added, in order: each only when the screen can do it. */
+export function attachChoices(input: {
+  files: boolean;
+  templates: boolean;
+}): AttachChoice[] {
+  return [
+    ...(input.files ? (["image", "document", "audio"] as const) : []),
+    "link",
+    ...(input.templates ? (["template"] as const) : []),
+  ];
+}
+
 /**
- * The clip of the reply box: a list with what can be added to the message
- * (the owner's request, 2026-12-07), in the dashboard's own select: a photo,
- * a document (PDF), an audio, a link and a template. Each option appears only
- * when the screen can do it: the three files need a way to send a file, the
- * template a way to send one.
- *
- * Choosing is not a value kept here: the list closes and the box does what the
- * choice says, so nothing is ever marked.
+ * The clip of the reply box: it opens and closes the row of what can be added
+ * (`AttachTray`), which the box draws above itself.
  */
-export function AttachMenu({
+export function AttachButton({
+  open,
+  disabled,
+  trayId,
+  onToggle,
+  buttonRef,
+}: {
+  open: boolean;
+  disabled: boolean;
+  /** The id of the row it opens. */
+  trayId: string;
+  onToggle: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  const t = useTranslations("dashboard.whatsappInbox.reply");
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onToggle}
+      disabled={disabled}
+      aria-label={t("attach.label")}
+      title={t("attach.label")}
+      aria-expanded={open}
+      aria-controls={open ? trayId : undefined}
+      className={`focus-visible:ring-petroleum-500 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-50 ${
+        open
+          ? "bg-petroleum-700 text-white"
+          : "text-petroleum-500 hover:bg-sand-100"
+      }`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="size-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * What the clip can add, as ONE ROW of choices under the line of how long is
+ * left and above the box (the owner's request, 2026-12-07, in place of a small
+ * list over the clip): a photo, a document (PDF), an audio, a link and a
+ * template, each with a word of what it is for. Each appears only when the
+ * screen can do it (`attachChoices`).
+ *
+ * A toolbar: the arrows (and Home, End) move along it, Escape closes it and
+ * gives the focus back to the clip, and it takes the focus when it opens.
+ * Choosing is not a value kept here: the row closes and the box does what the
+ * choice says.
+ */
+export function AttachTray({
+  id,
   files,
   templates,
-  disabled,
   onChoose,
-  defaultOpen = false,
+  onClose,
+  autoFocus = true,
 }: {
+  id: string;
   /** The three kinds of file can be sent. */
   files: boolean;
   /** A template can be sent from here. */
   templates: boolean;
-  disabled: boolean;
   onChoose: (choice: AttachChoice) => void;
-  /** For a test of the open list; nothing else needs it. */
-  defaultOpen?: boolean;
+  /** Escape: the box closes the row and gives the focus back to the clip. */
+  onClose: () => void;
+  autoFocus?: boolean;
 }) {
   const t = useTranslations("dashboard.whatsappInbox.reply");
-  const choices: AttachChoice[] = [
-    ...(files ? (["image", "document", "audio"] as const) : []),
-    "link",
-    ...(templates ? (["template"] as const) : []),
-  ];
+  const row = useRef<HTMLDivElement>(null);
+  const choices = attachChoices({ files, templates });
+
+  useEffect(() => {
+    if (autoFocus) row.current?.querySelector("button")?.focus();
+  }, [autoFocus]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const buttons = [
+      ...(row.current?.querySelectorAll("button") ?? []),
+    ] as HTMLButtonElement[];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (index: number) => {
+      event.preventDefault();
+      buttons[(index + buttons.length) % buttons.length]?.focus();
+    };
+    if (event.key === "ArrowRight") go(at + 1);
+    else if (event.key === "ArrowLeft") go(at - 1);
+    else if (event.key === "Home") go(0);
+    else if (event.key === "End") go(buttons.length - 1);
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+    }
+  };
+
   return (
-    <OptionSelect<AttachChoice>
-      // Nothing is "selected": every option does something when it is pressed.
-      value={"" as AttachChoice}
-      onChange={onChoose}
-      ariaLabel={t("attach.label")}
-      disabled={disabled}
-      commitOnArrows={false}
-      placement="top"
-      defaultOpen={defaultOpen}
-      options={choices.map((choice) => ({
-        value: choice,
-        label: t(`attach.${choice}.label`),
-        desc: t(`attach.${choice}.desc`),
-        icon: ICONS[choice],
-      }))}
-      iconTrigger={{
-        title: t("attach.label"),
-        align: "start",
-        className:
-          "text-petroleum-500 hover:bg-sand-100 focus-visible:ring-petroleum-500 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
-        icon: (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-          </svg>
-        ),
-      }}
-    />
+    <div
+      id={id}
+      ref={row}
+      role="toolbar"
+      aria-label={t("attach.label")}
+      aria-orientation="horizontal"
+      onKeyDown={onKeyDown}
+      className="flex gap-2 overflow-x-auto pb-1"
+    >
+      {choices.map((choice, index) => (
+        <button
+          key={choice}
+          type="button"
+          // One stop for Tab: the arrows move inside the row.
+          tabIndex={index === 0 ? 0 : -1}
+          data-attach={choice}
+          onClick={() => onChoose(choice)}
+          className="border-sand-200 hover:bg-sand-100 focus-visible:ring-petroleum-500 flex min-w-40 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3 py-2 text-left transition-colors outline-none focus-visible:ring-2"
+        >
+          <span className="bg-sand-100 text-petroleum-600 inline-flex size-9 shrink-0 items-center justify-center rounded-xl">
+            {ICONS[choice]}
+          </span>
+          <span className="min-w-0">
+            <span className="text-petroleum-700 block text-sm font-medium">
+              {t(`attach.${choice}.label`)}
+            </span>
+            <span className="text-petroleum-400 block text-xs whitespace-nowrap">
+              {t(`attach.${choice}.desc`)}
+            </span>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }

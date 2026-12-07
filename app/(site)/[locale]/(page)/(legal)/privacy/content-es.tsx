@@ -319,8 +319,9 @@ export function PrivacyES() {
       </p>
       {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,
-          the 60 s signed address of a file, the context lines of the thread,
-          the 15-minute alert email without any message text, the 24-hour
+          the 60 s signed address of a file (the thread's lines of the
+          system's notices were taken out on 2026-12-07, and their sentence
+          with them), the 15-minute alert email without any message text, the 24-hour
           window, no template to a number that said BAJA or STOP) and from the
           plan's confirmed decisions (opening hours 08:00 to 17:00 Canary time,
           the alert goes to the centre's own address). */}
@@ -332,22 +333,17 @@ export function PrivacyES() {
         colaboradoras no tienen acceso. Los archivos que nos envía se copian a
         un almacén privado, sin dirección pública, y solo se abren con un enlace
         que caduca a los 60 segundos y que el sistema da únicamente a una
-        persona administradora. En esa misma conversación, el panel muestra
-        también los avisos que el sistema ya le ha enviado a usted (la
-        confirmación y el recordatorio de sus citas, con el asunto del correo o
-        el texto del mensaje de WhatsApp tal como salió, que incluyen los datos
-        de la cita, y los nombres de las campañas de WhatsApp que le hemos
-        enviado). Si una persona espera 15 minutos o más sin respuesta dentro
-        del horario del centro (de 08:00 a 17:00, hora de Canarias), enviamos un
-        correo interno a la oficina, a través de Resend, con cuántas
-        conversaciones esperan, el nombre con el que conocemos a cada persona
-        (el de su ficha, o el de su perfil de WhatsApp, o su número) y desde
-        cuándo; ese correo nunca incluye el texto de sus mensajes. Como todo
-        mensaje de WhatsApp, el suyo pasa por Meta, que lo transporta como
-        encargado del tratamiento y conserva los archivos que usted envía solo
-        de forma temporal, para que podamos recogerlos. El uso que usted hace de
-        la aplicación de WhatsApp se rige además por las condiciones y la
-        política de privacidad de WhatsApp.
+        persona administradora. Si una persona espera 15 minutos o más sin
+        respuesta dentro del horario del centro (de 08:00 a 17:00, hora de
+        Canarias), enviamos un correo interno a la oficina, a través de Resend,
+        con cuántas conversaciones esperan, el nombre con el que conocemos a
+        cada persona (el de su ficha, o el de su perfil de WhatsApp, o su
+        número) y desde cuándo; ese correo nunca incluye el texto de sus
+        mensajes. Como todo mensaje de WhatsApp, el suyo pasa por Meta, que lo
+        transporta como encargado del tratamiento y conserva los archivos que
+        usted envía solo de forma temporal, para que podamos recogerlos. El uso
+        que usted hace de la aplicación de WhatsApp se rige además por las
+        condiciones y la política de privacidad de WhatsApp.
       </p>
       <p>
         Le respondemos con texto libre durante las 24 horas siguientes a su
