@@ -97,7 +97,7 @@ afterAll(async () => {
 describe("the file", () => {
   test("says on its first line whether it was applied", () => {
     expect(source.split("\n")[0]).toMatch(
-      /^-- (NOT APPLIED YET|APPLIED to the live database on 2026-\d\d-\d\d)/,
+      /^-- APPLIED to the live database on 2026-12-07 /,
     );
   });
 

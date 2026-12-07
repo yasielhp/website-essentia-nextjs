@@ -1,4 +1,4 @@
--- NOT APPLIED YET
+-- APPLIED to the live database on 2026-12-07 (the VPS, as `postgres`, at the owner's go-ahead), and verified: the column `visible boolean NOT NULL DEFAULT true` exists and every one of the nine services reads true; RLS, the two read policies and the grants are as before (no write for `anon` or `authenticated`). (Was: NOT APPLIED YET.)
 -- For the owner to decide. It can be applied before or after the code that
 -- uses it is deployed (see "ORDER" below): the code works on both sides.
 --
