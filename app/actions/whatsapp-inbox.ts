@@ -2,6 +2,10 @@
 
 import { sendInboxReplyCore, type SendReply } from "@/lib/whatsapp/inbox/send";
 import {
+  sendInboxTemplateCore,
+  type SendTemplateReply,
+} from "@/lib/whatsapp/inbox/template-send";
+import {
   markInboxRead as markRead,
   setInboxConversationStatus as setStatus,
   type MarkReadReply,
@@ -9,8 +13,9 @@ import {
 } from "@/lib/whatsapp/inbox/state";
 
 /**
- * What an administrator DOES in the WhatsApp inbox: answer a client, mark her
- * conversation read, close it or open it again. Reading is not here: the list,
+ * What an administrator DOES in the WhatsApp inbox: answer a client (in free
+ * text, or with a template once the window has closed), mark her conversation
+ * read, close it or open it again. Reading is not here: the list,
  * the thread and the files are routes (`app/api/dashboard/whatsapp/`), because
  * Next runs the actions of a page one at a time and a poll must not queue
  * behind a send.
@@ -26,12 +31,14 @@ import {
  *
  * The answer is `{ ok: true, ... }` or `{ ok: false, error }`, `error` being a
  * key the screen translates: `forbidden | invalid | window_closed | not_found |
- * failed | timeout | unconfirmed | not_configured`. Nothing here throws, and
+ * failed | timeout | unconfirmed | not_configured`, and for a template also
+ * `opted_out | template_unavailable`. Nothing here throws, and
  * the database's own text never leaves the server.
  *
  * A module of actions exports ONLY async functions (a type or a constant
  * exported from here crashes at run time, and the build does not notice): the
- * shapes of the answers are in `@/lib/whatsapp/inbox/send` and `state`.
+ * shapes of the answers are in `@/lib/whatsapp/inbox/send`, `template-send` and
+ * `state`.
  */
 
 /**
@@ -45,6 +52,24 @@ export async function sendInboxReply(
   input: unknown,
 ): Promise<SendReply> {
   return sendInboxReplyCore(accessToken, input);
+}
+
+/**
+ * Answers a client with an approved TEMPLATE, the one thing WhatsApp lets
+ * through once the 24 hours since her last message have passed. Input:
+ * `{ conversationId, templateId, params, locale? }`, strict: `params` is one
+ * value for each `{{n}}` of the template, each one line and never empty. The
+ * server judges the template (approved, utility, the language) and the number
+ * AGAIN: a number that said STOP is refused (`opted_out`), window open or
+ * closed, and so is a template that stopped being sendable since the list was
+ * drawn (`template_unavailable`). A send that may or may not have gone out is
+ * `unconfirmed`: it is never sent again by itself.
+ */
+export async function sendInboxTemplate(
+  accessToken: string | null,
+  input: unknown,
+): Promise<SendTemplateReply> {
+  return sendInboxTemplateCore(accessToken, input);
 }
 
 /**

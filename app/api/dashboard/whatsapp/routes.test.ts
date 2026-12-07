@@ -36,6 +36,7 @@ let summary: Handler;
 let conversations: Handler;
 let messages: Handler;
 let media: Handler;
+let templates: Handler;
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -47,6 +48,8 @@ let tables: {
   whatsapp_conversations: Row[];
   whatsapp_messages: Row[];
   contacts: Row[];
+  whatsapp_templates: Row[];
+  whatsapp_suppressed_phones: Row[];
 };
 let log: ReturnType<typeof fakeInboxDb>["log"];
 
@@ -99,6 +102,8 @@ function load(
     whatsapp_conversations: [],
     whatsapp_messages: [],
     contacts: [],
+    whatsapp_templates: [],
+    whatsapp_suppressed_phones: [],
     ...data,
   };
   const made = fakeInboxDb(tables, options);
@@ -113,6 +118,8 @@ beforeAll(async () => {
   messages = (await import("./conversations/[id]/messages/route"))
     .GET as Handler;
   media = (await import("./media/[messageId]/route")).GET as Handler;
+  templates = (await import("./conversations/[id]/templates/route"))
+    .GET as Handler;
 });
 
 afterAll(() => harness.restore());
@@ -166,6 +173,11 @@ const ROUTES: {
     name: "media",
     path: `/api/dashboard/whatsapp/media/${M}`,
     call: (r) => media(r, { params: Promise.resolve({ messageId: M }) }),
+  },
+  {
+    name: "templates",
+    path: `/api/dashboard/whatsapp/conversations/${C}/templates`,
+    call: (r) => templates(r, { params: Promise.resolve({ id: C }) }),
   },
 ];
 
@@ -355,6 +367,88 @@ describe("what an administrator is given", () => {
     );
     const body = (await json(response)) as { messages: { text: string }[] };
     expect(body.messages.map((m) => m.text)).toEqual(["texto 2", "texto 3"]);
+  });
+
+  test("templates: what may be offered, in the contract's shape, never cached", async () => {
+    load({
+      whatsapp_conversations: [conversation(1)],
+      whatsapp_templates: [
+        {
+          id: uuid(401),
+          name: "seguimos_por_aqui",
+          language: "es",
+          category: "UTILITY",
+          status: "APPROVED",
+          body: "Hola {{1}}, hemos leído tu mensaje.",
+          param_count: 1,
+          unsupported_reason: null,
+          buttons: [],
+        },
+        {
+          id: uuid(402),
+          name: "oferta",
+          language: "es",
+          category: "MARKETING",
+          status: "APPROVED",
+          body: "Oferta {{1}}",
+          param_count: 1,
+          unsupported_reason: null,
+          buttons: [],
+        },
+      ],
+    });
+    const response = await templates(
+      request(`/api/dashboard/whatsapp/conversations/${C}/templates`),
+      { params: Promise.resolve({ id: C }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await json(response)).toEqual({
+      locale: "es",
+      blocked: false,
+      templates: [
+        {
+          id: uuid(401),
+          name: "seguimos_por_aqui",
+          language: "es",
+          body: "Hola {{1}}, hemos leído tu mensaje.",
+          paramCount: 1,
+        },
+      ],
+    });
+  });
+
+  test("templates: a number that said STOP is `blocked`, with nothing to choose from", async () => {
+    load({
+      whatsapp_conversations: [conversation(1, { phone: "+34600001001" })],
+      whatsapp_suppressed_phones: [{ phone: "+34600001001", reason: "stop" }],
+    });
+    const response = await templates(
+      request(`/api/dashboard/whatsapp/conversations/${C}/templates`),
+      { params: Promise.resolve({ id: C }) },
+    );
+    expect(await json(response)).toEqual({
+      locale: "es",
+      blocked: true,
+      templates: [],
+    });
+  });
+
+  test("templates: the language may be asked for, and only the two the centre writes in", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    const base = `/api/dashboard/whatsapp/conversations/${C}/templates`;
+    const english = await templates(request(`${base}?locale=en`), {
+      params: Promise.resolve({ id: C }),
+    });
+    expect(((await json(english)) as { locale: string }).locale).toBe("en");
+    const french = await templates(request(`${base}?locale=fr`), {
+      params: Promise.resolve({ id: C }),
+    });
+    expect(french.status).toBe(400);
+    const twice = await templates(request(`${base}?locale=en&locale=es`), {
+      params: Promise.resolve({ id: C }),
+    });
+    expect(twice.status).toBe(400);
   });
 
   test("media: a signed address of 60 seconds, in the contract's shape, never cached", async () => {

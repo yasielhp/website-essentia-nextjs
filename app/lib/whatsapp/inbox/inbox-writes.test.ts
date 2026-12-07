@@ -16,10 +16,14 @@ import { dirname, join, normalize, relative } from "node:path";
  *    (`send.ts`, which answers it) and the state changes (`state.ts`: read,
  *    close, reopen). The webhook never names it: it reaches the table only
  *    through `record_whatsapp_inbound`.
- *  - `whatsapp_messages` is written by `send.ts` (the team's reply, the one
- *    INSERT through the client), `store.ts` (the delivery state of what was
- *    sent, a conditioned UPDATE) and `media.ts` (where the copy of a file
- *    stands, a conditioned UPDATE); read by `read.ts` too.
+ *  - `whatsapp_messages` is written by `send.ts` (the team's reply in free
+ *    text, an INSERT through the client), `template-send.ts` (the team's reply
+ *    with a template, the other INSERT: the two are the same act, answering,
+ *    and share how a send is closed, `settleSend` of `send.ts`), `store.ts`
+ *    (the delivery state of what was sent, a conditioned UPDATE) and
+ *    `media.ts` (where the copy of a file stands, a conditioned UPDATE); read
+ *    by `read.ts` too. `template-send.ts` only READS `whatsapp_conversations`:
+ *    the conversation is moved by `send.ts` (`moveAfterAccepted`).
  *  - NOTHING deletes from either table. (Retention, 12 months from the last
  *    message, is the cron of the inbox, a task of its own: whoever writes it
  *    adds its delete and its module to the lists below ON PURPOSE.)
@@ -97,12 +101,24 @@ const READ = `${DIR}read.ts`;
 const SEND = `${DIR}send.ts`;
 const STATE = `${DIR}state.ts`;
 const STORE = `${DIR}store.ts`;
+const TEMPLATE_SEND = `${DIR}template-send.ts`;
+const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
 const BUCKET = `${DIR}bucket.ts`;
 const WEBHOOK = "app/api/webhooks/whatsapp/route.ts";
 
 /** Every server module of the inbox: what a browser must never load. */
-const SERVER_MODULES = [CALL, READ, SEND, STATE, STORE, MEDIA, BUCKET];
+const SERVER_MODULES = [
+  CALL,
+  READ,
+  SEND,
+  STATE,
+  STORE,
+  MEDIA,
+  BUCKET,
+  TEMPLATE_SEND,
+  TEMPLATE_SOURCE,
+];
 /**
  * The modules of the inbox a browser MAY load, and all that reaches. They
  * import no client, no `next/server`, no `node:` module and nothing of the
@@ -119,16 +135,17 @@ const PURE = [
   "cursor",
   "search",
   "inbound",
+  "template-rules",
 ].map((name) => `${DIR}${name}.ts`);
 
 /** Each table and the modules that name it in a `from(`, and the ones that write it. */
 const TOUCHERS: Record<string, string[]> = {
-  whatsapp_conversations: [READ, SEND, STATE],
-  whatsapp_messages: [MEDIA, READ, SEND, STORE],
+  whatsapp_conversations: [READ, SEND, STATE, TEMPLATE_SEND],
+  whatsapp_messages: [MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
 };
 const WRITERS: Record<string, string[]> = {
   whatsapp_conversations: [SEND, STATE],
-  whatsapp_messages: [MEDIA, SEND, STORE],
+  whatsapp_messages: [MEDIA, SEND, STORE, TEMPLATE_SEND],
 };
 const TABLES = Object.keys(TOUCHERS);
 const FUNCTION = "record_whatsapp_inbound";
@@ -290,7 +307,7 @@ describe("who names the two tables", () => {
   });
 
   test("the inbox's modules name every table they use as plain text: no `from(x)` with a name in a variable", () => {
-    for (const path of [CALL, READ, SEND, STATE, STORE, MEDIA, BUCKET]) {
+    for (const path of SERVER_MODULES) {
       expect({ path, found: nonLiteralFroms(read(path)) }).toEqual({
         path,
         found: 0,
@@ -298,12 +315,12 @@ describe("who names the two tables", () => {
     }
   });
 
-  test("the only INSERT through the client is the team's reply", () => {
+  test("the only INSERTs through the client are the team's two ways of replying: free text and a template", () => {
     expect(
       all.filter((path) =>
         TABLES.some((table) => verb(table, "insert").test(read(path))),
       ),
-    ).toEqual([SEND]);
+    ).toEqual([SEND, TEMPLATE_SEND]);
     for (const table of TABLES) {
       for (const name of ["upsert", "delete"]) {
         expect({
@@ -396,9 +413,18 @@ describe("the door", () => {
       read: makesClient(read(READ)),
       send: makesClient(read(SEND)),
       state: makesClient(read(STATE)),
-    }).toEqual({ door: true, read: false, send: false, state: false });
+      templateSend: makesClient(read(TEMPLATE_SEND)),
+      templateSource: makesClient(read(TEMPLATE_SOURCE)),
+    }).toEqual({
+      door: true,
+      read: false,
+      send: false,
+      state: false,
+      templateSend: false,
+      templateSource: false,
+    });
     // And none of them even imports it: they are handed `call.db`.
-    for (const path of [READ, SEND, STATE]) {
+    for (const path of [READ, SEND, STATE, TEMPLATE_SEND, TEMPLATE_SOURCE]) {
       expect(/insforge-admin|getAdminClient/.test(read(path))).toBe(false);
     }
   });
@@ -418,8 +444,17 @@ describe("the door", () => {
     expect({
       read: door(READ),
       send: door(SEND),
+      templateSend: door(TEMPLATE_SEND),
       state: door(STATE),
-    }).toEqual({ read: 4, send: 1, state: 3 });
+      // The template source is handed the call: it never opens a door itself.
+      templateSource: door(TEMPLATE_SOURCE),
+    }).toEqual({
+      read: 5,
+      send: 1,
+      templateSend: 1,
+      state: 3,
+      templateSource: 0,
+    });
   });
 
   test("the role is administrator and nothing else", () => {

@@ -266,3 +266,63 @@ describe("`record_whatsapp_inbound`", () => {
     expect(ours).toEqual(messages);
   });
 });
+
+describe("delete (what the retention job stands on)", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  function two() {
+    const tables = {
+      whatsapp_conversations: [
+        { id: A, last_message_at: "2025-01-01T00:00:00.000Z" } as Row,
+        { id: B, last_message_at: "2026-12-01T00:00:00.000Z" } as Row,
+      ],
+      whatsapp_messages: [
+        { id: "m1", conversation_id: A } as Row,
+        { id: "m2", conversation_id: A } as Row,
+        { id: "m3", conversation_id: B } as Row,
+      ],
+    };
+    return { tables, ...fakeInboxDb(tables) };
+  }
+
+  test("removes the rows that match and answers them, and a conversation takes its messages with it", async () => {
+    const { tables, db } = two();
+    const { data, error } = await db
+      .from("whatsapp_conversations")
+      .delete()
+      .lt("last_message_at", "2026-01-01T00:00:00.000Z")
+      .select("id");
+    expect(error).toBeNull();
+    expect(data).toEqual([{ id: A }]);
+    expect(tables.whatsapp_conversations.map((r) => r.id)).toEqual([B]);
+    expect(tables.whatsapp_messages.map((r) => r.id)).toEqual(["m3"]);
+  });
+
+  test("a condition that no longer holds deletes nothing", async () => {
+    const { tables, db } = two();
+    const { data } = await db
+      .from("whatsapp_conversations")
+      .delete()
+      .eq("id", A)
+      .gt("last_message_at", "2026-01-01T00:00:00.000Z")
+      .select("id");
+    expect(data).toEqual([]);
+    expect(tables.whatsapp_conversations).toHaveLength(2);
+    expect(tables.whatsapp_messages).toHaveLength(3);
+  });
+
+  test("a failure the test asks for is a database error and nothing is removed", async () => {
+    const tables = two().tables;
+    const { db } = fakeInboxDb(tables, {
+      fail: ({ kind }) => kind === "delete",
+    });
+    const { error } = await db
+      .from("whatsapp_conversations")
+      .delete()
+      .eq("id", A)
+      .select("id");
+    expect(error).not.toBeNull();
+    expect(tables.whatsapp_conversations).toHaveLength(2);
+  });
+});

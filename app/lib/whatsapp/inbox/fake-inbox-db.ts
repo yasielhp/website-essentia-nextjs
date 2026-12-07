@@ -11,8 +11,10 @@
  *   not(col, "is", null), gt, gte, lt, lte, ilike, regexIMatch (a regular expression,
  *   case blind), or (conditions `col.op.value`
  *   and `and(...)`, ops eq lt lte gt gte is), order (several, `nullsFirst`),
- *   limit, range, maybeSingle, single, insert, update, and `.select()` after
- *   either. There is no delete: the inbox deletes nothing yet.
+ *   limit, range, maybeSingle, single, insert, update, delete, and `.select()`
+ *   after any of them. A delete of a conversation takes its messages with it,
+ *   as the foreign key (`ON DELETE CASCADE`) does; only the retention job
+ *   deletes.
  * A JSON path on a column (`media->>state`) is read as PostgREST reads it.
  *
  * A column the code names must EXIST, as in Postgres (`TABLE_COLUMNS`, which
@@ -35,6 +37,8 @@ export type InboxTables = {
   whatsapp_conversations: Row[];
   whatsapp_messages: Row[];
   contacts?: Row[];
+  /** The other tables the inbox reads (templates, the STOP list, the notices of the thread's context). */
+  [other: string]: Row[] | undefined;
 };
 
 export const TABLE_COLUMNS: Record<string, readonly string[]> = {
@@ -84,6 +88,31 @@ export const TABLE_COLUMNS: Record<string, readonly string[]> = {
     "newsletter_subscribed",
     "newsletter_unsubscribed_at",
   ],
+  // The tables below are not the inbox's: their columns are copied from the
+  // migrations that make them (20261117a and 20261117e, 20261117l), and only
+  // the ones the inbox reads are listed beyond what the database has.
+  whatsapp_templates: [
+    "id",
+    "meta_id",
+    "name",
+    "language",
+    "category",
+    "status",
+    "header_format",
+    "header_text",
+    "body",
+    "footer_text",
+    "buttons",
+    "param_count",
+    "example_params",
+    "rejection_reason",
+    "unsupported_reason",
+    "synced_at",
+    "created_by",
+    "created_at",
+    "updated_at",
+  ],
+  whatsapp_suppressed_phones: ["phone", "reason", "created_at"],
 };
 
 /** The id the n-th row written gets: a uuid, as the database's would be. */
@@ -92,7 +121,7 @@ export const uuid = (n: number): string =>
 
 export type Failure = {
   table: string;
-  kind: "select" | "insert" | "update";
+  kind: "select" | "insert" | "update" | "delete";
   chain: Step[];
 };
 
@@ -111,12 +140,14 @@ const unsupported = (what: string): never => {
   throw new Error(`unsupported ${what}`);
 };
 
-const kindOf = (chain: Step[]): "select" | "insert" | "update" =>
+const kindOf = (chain: Step[]): "select" | "insert" | "update" | "delete" =>
   chain.some((s) => s.name === "insert")
     ? "insert"
     : chain.some((s) => s.name === "update")
       ? "update"
-      : "select";
+      : chain.some((s) => s.name === "delete")
+        ? "delete"
+        : "select";
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -295,6 +326,7 @@ const KNOWN_STEPS = new Set([
   "select",
   "insert",
   "update",
+  "delete",
   "eq",
   "neq",
   "in",
@@ -424,6 +456,26 @@ export function fakeInboxDb(tables: InboxTables, options: Options = {}) {
       // the moment the statement runs.
       const hit = rows.filter((r) => tests.every((t) => t(r)));
       for (const row of hit) Object.assign(row, patch);
+      const back = hit.map((r) => project(r, columns));
+      return {
+        data: asksBack ? (wantsOne ? (back[0] ?? null) : back) : null,
+        error: null,
+      };
+    }
+
+    if (kind === "delete") {
+      // The rows are matched at the moment the statement runs, as for an update.
+      options.beforeUpdate?.(name);
+      const hit = rows.filter((r) => tests.every((t) => t(r)));
+      for (const row of hit) rows.splice(rows.indexOf(row), 1);
+      if (name === "whatsapp_conversations") {
+        // `ON DELETE CASCADE` of `whatsapp_messages.conversation_id`.
+        const gone = new Set(hit.map((r) => r.id));
+        const messages = table("whatsapp_messages");
+        for (let i = messages.length - 1; i >= 0; i -= 1) {
+          if (gone.has(messages[i]!.conversation_id)) messages.splice(i, 1);
+        }
+      }
       const back = hit.map((r) => project(r, columns));
       return {
         data: asksBack ? (wantsOne ? (back[0] ?? null) : back) : null,

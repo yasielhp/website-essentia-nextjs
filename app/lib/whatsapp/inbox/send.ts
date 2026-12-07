@@ -17,6 +17,7 @@ import { messagePreview } from "@/lib/whatsapp/inbox/preview";
 import { viewOf } from "@/lib/whatsapp/inbox/read";
 import {
   MESSAGE_BODY_MAX,
+  type MessageKind,
   type MessageStatus,
   type MessageView,
 } from "@/lib/whatsapp/inbox/types";
@@ -59,6 +60,10 @@ import { replyWindow } from "@/lib/whatsapp/inbox/window";
  * went away between the two) the answer is still `ok`: it WAS sent, and the
  * row, left at `sending`, is shown as unconfirmed rather than as a lie. The
  * log says so with the message's id.
+ *
+ * Steps 6 and 7 are the same for a reply with a TEMPLATE (`template-send.ts`),
+ * which is why they live here, in `settleSend` and `moveAfterAccepted`, and
+ * not in each: how a send is closed must not drift between the two.
  */
 
 export type SendError =
@@ -104,13 +109,13 @@ export function outgoingText(raw: string): string | null {
 }
 
 /** Meta's reason as it is kept: its code and words, on one line, cut short. */
-function reasonOf(result: { error: string; code?: number }): string {
+export function reasonOf(result: { error: string; code?: number }): string {
   const text = cleanLine(result.error, 280) ?? "WhatsApp error";
   return typeof result.code === "number" ? `${result.code}: ${text}` : text;
 }
 
 /** Closes a `sending` row. One retry: the answer of Meta is already in hand. */
-async function closeMessage(
+export async function closeMessage(
   call: InboxCall,
   messageId: string,
   patch: Record<string, unknown>,
@@ -131,6 +136,157 @@ async function closeMessage(
     );
   }
   return false;
+}
+
+/**
+ * The conversation after a message of the team was ACCEPTED by Meta (a reply
+ * in free text, or a template): it is answered (the wait ends and its alert is
+ * forgotten), its list line is that message, and it is open again if it was
+ * closed. Conditioned on her last message being the one the call read at the
+ * start: a message of hers that came in meanwhile still waits for an answer,
+ * and its line stays on top. Never throws; the message WAS sent, so a failure
+ * here only costs the list its update, and is logged with the message's id.
+ */
+export async function moveAfterAccepted(
+  call: InboxCall,
+  conversation: { id: string; last_inbound_at: string | null },
+  messageId: string,
+  line: { kind: MessageKind; body: string },
+): Promise<void> {
+  const nowIso = call.now.toISOString();
+  // `last_inbound_at` is conditioned with `eq` when she has written and `is`
+  // when she never did (a template that opens a conversation): `eq(col, null)`
+  // would compare with the text "null".
+  const update = call.db
+    .from("whatsapp_conversations")
+    .update({
+      status: "open",
+      unanswered_since: null,
+      alerted_at: null,
+      last_message_at: nowIso,
+      last_message_preview: messagePreview(line.kind, line.body),
+      last_message_direction: "out",
+      updated_at: nowIso,
+    })
+    .eq("id", conversation.id);
+  const { data: moved, error: moveError } = await call.run(
+    "move the conversation",
+    (conversation.last_inbound_at === null
+      ? update.is("last_inbound_at", null)
+      : update.eq("last_inbound_at", conversation.last_inbound_at)
+    ).select("id"),
+  );
+  if (moveError) {
+    console.error(
+      `[inbox] send: message ${messageId} was sent but its conversation could not be moved:`,
+      moveError.message,
+    );
+  } else if (Array.isArray(moved) && moved.length === 0) {
+    // Expected when she wrote again meanwhile. If it ever shows on every
+    // reply, the instant read at the start no longer matches the one the
+    // database holds, and answered conversations keep waiting: look here.
+    console.warn(
+      `[inbox] send: conversation ${conversation.id} was not moved after message ${messageId}: her last message is no longer the one read`,
+    );
+  }
+}
+
+/** What a send came to once Meta had answered. */
+export type Settled =
+  | { ok: true; message: MessageView }
+  | {
+      ok: false;
+      error: "not_configured" | "window_closed" | "unconfirmed" | "failed";
+      message: MessageView;
+    };
+
+/**
+ * Closes the row of a message Meta has answered about, and moves the
+ * conversation if it was accepted: the part of a send that is the same for a
+ * reply in free text and for a template, in ONE place so the rules of what a
+ * send came to cannot drift between them.
+ *
+ *  - ACCEPTED: the row is `sent` with Meta's id (the delivery states arrive
+ *    under it) and the conversation moves. If the row cannot be closed the
+ *    answer is still `ok`: it WAS sent, and the row, left at `sending`, reads
+ *    as unconfirmed rather than as a lie; the log says so with its id.
+ *  - NOT CONFIGURED (`skipped`): failed, nothing left the building.
+ *  - THE WINDOW CLOSED (131047, text only): failed, and the screen offers a
+ *    template.
+ *  - ANY OTHER FAILURE: failed with Meta's reason. One that does not prove
+ *    Meta did not take the message (a timeout, a dropped connection, a 5xx) is
+ *    marked `[unconfirmed]` and is NEVER sent again by itself.
+ */
+export async function settleSend(
+  call: InboxCall,
+  sent: {
+    stored: { id: string };
+    conversation: { id: string; last_inbound_at: string | null };
+    line: { kind: MessageKind; body: string };
+    nowIso: string;
+    /** The message as the thread shows it in a given state. */
+    view: (
+      status: MessageStatus,
+      error: string | null,
+      accepted: boolean,
+    ) => MessageView;
+  },
+  result: TextSendResult,
+): Promise<Settled> {
+  const { stored, conversation, line, nowIso, view } = sent;
+
+  if (result.status === "sent") {
+    const closed = await closeMessage(call, stored.id, {
+      status: "sent",
+      provider_id: result.providerId,
+      sent_at: nowIso,
+    });
+    if (!closed) {
+      console.error(
+        `[inbox] send: message ${stored.id} WAS sent to WhatsApp but its row could not be closed; it stays at "sending" and reads as unconfirmed`,
+      );
+    }
+    // The conversation moves only for an accepted message, and only if her
+    // last message is still the one read.
+    await moveAfterAccepted(call, conversation, stored.id, line);
+    return {
+      ok: true,
+      message: view(closed ? "sent" : "sending", null, closed),
+    };
+  }
+
+  if (result.status === "skipped") {
+    await closeMessage(call, stored.id, {
+      status: "failed",
+      error: "WhatsApp is not configured",
+    });
+    return {
+      ok: false,
+      error: "not_configured",
+      message: view("failed", "WhatsApp is not configured", false),
+    };
+  }
+
+  if (result.status === "window_closed") {
+    const error = reasonOf(result);
+    await closeMessage(call, stored.id, { status: "failed", error });
+    return {
+      ok: false,
+      error: "window_closed",
+      message: view("failed", error, false),
+    };
+  }
+
+  // A failure. One that does not prove Meta did not take the message is
+  // marked, never retried by itself.
+  const reason = reasonOf(result);
+  const error = result.ambiguous ? `${UNCONFIRMED_MARK} ${reason}` : reason;
+  await closeMessage(call, stored.id, { status: "failed", error });
+  return {
+    ok: false,
+    error: result.ambiguous ? "unconfirmed" : "failed",
+    message: view("failed", error, false),
+  };
 }
 
 export async function sendInboxReplyCore(
@@ -233,87 +389,11 @@ export async function sendInboxReplyCore(
         sendText({ to: conversation.phone, body }),
       );
 
-      if (result.status === "sent") {
-        const closed = await closeMessage(call, stored.id, {
-          status: "sent",
-          provider_id: result.providerId,
-          sent_at: nowIso,
-        });
-        if (!closed) {
-          console.error(
-            `[inbox] send: message ${stored.id} WAS sent to WhatsApp but its row could not be closed; it stays at "sending" and reads as unconfirmed`,
-          );
-        }
-        // The conversation moves only for an accepted message, and only if her
-        // last message is still the one read: see the header.
-        const { data: moved, error: moveError } = await call.run(
-          "move the conversation",
-          call.db
-            .from("whatsapp_conversations")
-            .update({
-              status: "open",
-              unanswered_since: null,
-              alerted_at: null,
-              last_message_at: nowIso,
-              last_message_preview: messagePreview("text", body),
-              last_message_direction: "out",
-              updated_at: nowIso,
-            })
-            .eq("id", conversation.id)
-            .eq("last_inbound_at", conversation.last_inbound_at)
-            .select("id"),
-        );
-        if (moveError) {
-          console.error(
-            `[inbox] send: message ${stored.id} was sent but its conversation could not be moved:`,
-            moveError.message,
-          );
-        } else if (Array.isArray(moved) && moved.length === 0) {
-          // Expected when she wrote again meanwhile. If it ever shows on every
-          // reply, the instant read at the start no longer matches the one the
-          // database holds, and answered conversations keep waiting: look here.
-          console.warn(
-            `[inbox] send: conversation ${conversation.id} was not moved after message ${stored.id}: her last message is no longer the one read`,
-          );
-        }
-        return {
-          ok: true,
-          message: view(closed ? "sent" : "sending", null, closed),
-        };
-      }
-
-      if (result.status === "skipped") {
-        await closeMessage(call, stored.id, {
-          status: "failed",
-          error: "WhatsApp is not configured",
-        });
-        return {
-          ok: false,
-          error: "not_configured",
-          message: view("failed", "WhatsApp is not configured", false),
-        };
-      }
-
-      if (result.status === "window_closed") {
-        const error = reasonOf(result);
-        await closeMessage(call, stored.id, { status: "failed", error });
-        return {
-          ok: false,
-          error: "window_closed",
-          message: view("failed", error, false),
-        };
-      }
-
-      // A failure. One that does not prove Meta did not take the message is
-      // marked, never retried by itself.
-      const reason = reasonOf(result);
-      const error = result.ambiguous ? `${UNCONFIRMED_MARK} ${reason}` : reason;
-      await closeMessage(call, stored.id, { status: "failed", error });
-      return {
-        ok: false,
-        error: result.ambiguous ? "unconfirmed" : "failed",
-        message: view("failed", error, false),
-      };
+      return settleSend(
+        call,
+        { stored, conversation, line: { kind: "text", body }, nowIso, view },
+        result,
+      );
     },
     deps.clock,
   );

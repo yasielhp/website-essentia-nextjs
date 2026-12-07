@@ -1969,7 +1969,46 @@
         "timeout": "WhatsApp ha tardado demasiado. Tu texto sigue aquí: mira la conversación antes de volver a enviarlo.",
         "unconfirmed": "No sabemos si el mensaje ha llegado. Míralo en la conversación y, si no está, escríbelo de nuevo.",
         "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
+        "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar una plantilla.",
+        "template_unavailable": "Esa plantilla ya no se puede enviar. Elige otra.",
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que el mensaje haya salido."
+      }
+    },
+    "template": {
+      "heading": "Responder con una plantilla",
+      "intro": "Pasadas 24 horas solo se le puede escribir con una plantilla aprobada. Elige una, rellena sus campos y revisa cómo la leerá.",
+      "language": "Idioma",
+      "languages": {
+        "es": "Español",
+        "en": "English"
+      },
+      "choose": "Plantilla",
+      "choosePlaceholder": "Elige una plantilla…",
+      "field": "Campo {number}",
+      "preview": "Así la leerá",
+      "send": "Enviar plantilla",
+      "sending": "Enviando…",
+      "loading": "Cargando las plantillas…",
+      "loadFailed": "No se han podido cargar las plantillas.",
+      "retry": "Reintentar",
+      "denied": "Tu sesión ha terminado o no tienes permiso. Vuelve a entrar.",
+      "blocked": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar ninguna plantilla.",
+      "empty": "No hay plantillas de utilidad aprobadas en este idioma. Envía una a revisión en Ajustes, en Plantillas de WhatsApp.",
+      "tooLong": "Un campo es demasiado largo (máximo {max} caracteres).",
+      "incomplete": "Rellena todos los campos para poder enviarla.",
+      "counter": "{count} / {max}",
+      "errors": {
+        "forbidden": "Tu sesión ha terminado o no tienes permiso. Vuelve a entrar.",
+        "invalid": "No se puede enviar esa plantilla: revisa los campos.",
+        "window_closed": "La ventana de 24 horas sigue cerrada: solo se puede enviar una plantilla.",
+        "not_found": "Esta conversación ya no existe.",
+        "failed": "No se ha podido enviar. Los campos siguen aquí.",
+        "timeout": "WhatsApp ha tardado demasiado. Los campos siguen aquí: mira la conversación antes de volver a enviarla.",
+        "unconfirmed": "No sabemos si la plantilla ha llegado. Míralo en la conversación y, si no está, envíala de nuevo.",
+        "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
+        "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar ninguna plantilla.",
+        "template_unavailable": "Esa plantilla ya no se puede enviar (Meta la ha pausado o ha cambiado). Elige otra.",
+        "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que la plantilla haya salido."
       }
     },
     "contact": {

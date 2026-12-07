@@ -37,7 +37,12 @@ const HOUR = 3_600_000;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const C = uuid(101);
 
-let tables: { whatsapp_conversations: Row[]; whatsapp_messages: Row[] };
+let tables: {
+  whatsapp_conversations: Row[];
+  whatsapp_messages: Row[];
+  whatsapp_templates: Row[];
+  whatsapp_suppressed_phones: Row[];
+};
 let log: ReturnType<typeof fakeInboxDb>["log"];
 
 function conversation(over: Row = {}): Row {
@@ -69,8 +74,33 @@ const writesOf = (queries: typeof log) =>
     ),
   );
 
-function load(conversations: Row[] = [conversation()]) {
-  tables = { whatsapp_conversations: conversations, whatsapp_messages: [] };
+const T = uuid(401);
+/** An approved utility template in Spanish with two fields. */
+function template(over: Row = {}): Row {
+  return {
+    id: T,
+    name: "seguimos_por_aqui",
+    language: "es",
+    category: "UTILITY",
+    status: "APPROVED",
+    body: "Hola {{1}}, hemos leído tu mensaje. {{2}}",
+    param_count: 2,
+    unsupported_reason: null,
+    buttons: [],
+    ...over,
+  };
+}
+
+function load(
+  conversations: Row[] = [conversation()],
+  more: { templates?: Row[]; suppressed?: Row[] } = {},
+) {
+  tables = {
+    whatsapp_conversations: conversations,
+    whatsapp_messages: [],
+    whatsapp_templates: more.templates ?? [template()],
+    whatsapp_suppressed_phones: more.suppressed ?? [],
+  };
   const made = fakeInboxDb(tables);
   log = made.log;
   state.database = made.db;
@@ -144,12 +174,21 @@ const reply = { body: "Hola Ana, sí tenemos hueco." };
 const SEND = { conversationId: C, ...reply };
 const MARK = { conversationId: C };
 const STATUS = { conversationId: C, status: "closed" };
+const TEMPLATE = {
+  conversationId: C,
+  templateId: T,
+  params: ["Ana", "Escríbenos cuando quieras."],
+};
 
 /** Each action with an input that is valid, to call as anybody. */
 const ACTIONS = [
   {
     name: "sendInboxReply",
     call: (token: string | null) => actions.sendInboxReply(token, SEND),
+  },
+  {
+    name: "sendInboxTemplate",
+    call: (token: string | null) => actions.sendInboxTemplate(token, TEMPLATE),
   },
   {
     name: "markInboxRead",
@@ -173,7 +212,7 @@ describe("the module is a thin door", () => {
   test("a module of actions: it opens with the directive and exports async functions and nothing else", () => {
     expect(source.trimStart().startsWith('"use server"')).toBe(true);
     const exported = code.match(/^export\s+.*$/gm) ?? [];
-    expect(exported.length).toBe(3);
+    expect(exported.length).toBe(4);
     for (const line of exported) {
       expect(line).toMatch(/^export async function \w+\($/);
     }
@@ -186,6 +225,7 @@ describe("the module is a thin door", () => {
     expect(Object.keys(actions).sort()).toEqual([
       "markInboxRead",
       "sendInboxReply",
+      "sendInboxTemplate",
       "setInboxConversationStatus",
     ]);
   });
@@ -194,7 +234,7 @@ describe("the module is a thin door", () => {
     const bodies = [
       ...code.matchAll(/export async function \w+\([\s\S]*?\n\}/g),
     ];
-    expect(bodies).toHaveLength(3);
+    expect(bodies).toHaveLength(4);
     for (const [body] of bodies) {
       expect(body).toMatch(/accessToken: string \| null,\s*input: unknown/);
       expect(body).toMatch(/return \w+\(accessToken, input\);/);
@@ -242,6 +282,10 @@ describe("who may act", () => {
       ok: false,
       error: "forbidden",
     });
+    expect(await actions.sendInboxTemplate("t", { nope: true })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
     expect(await actions.markInboxRead("t", 7)).toEqual({
       ok: false,
       error: "forbidden",
@@ -268,6 +312,30 @@ describe("the input is strict", () => {
       "text",
     ]) {
       expect(await actions.sendInboxReply("t", input)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(network).toEqual([]);
+    expect(writesOf(log)).toHaveLength(0);
+  });
+
+  test("sendInboxTemplate: a key more, a missing one, ids that are no ids, values that are not text, a language that is not one of the two", async () => {
+    for (const input of [
+      { ...TEMPLATE, extra: 1 },
+      { conversationId: C, templateId: T },
+      { conversationId: C, params: [] },
+      { conversationId: "nope", templateId: T, params: [] },
+      { conversationId: C, templateId: "nope", params: [] },
+      { ...TEMPLATE, params: "Ana" },
+      { ...TEMPLATE, params: [1, 2] },
+      { ...TEMPLATE, locale: "fr" },
+      { ...TEMPLATE, params: ["Ana"] },
+      { ...TEMPLATE, params: ["Ana", " "] },
+      null,
+      "text",
+    ]) {
+      expect(await actions.sendInboxTemplate("t", input)).toEqual({
         ok: false,
         error: "invalid",
       });
@@ -391,6 +459,107 @@ describe("sendInboxReply", () => {
   });
 });
 
+describe("sendInboxTemplate", () => {
+  /** Meta's answer to a template sent: the message is accepted. */
+  const accepted = () =>
+    new Response(JSON.stringify({ messages: [{ id: "wamid.OUT2" }] }), {
+      status: 200,
+    });
+
+  test("with the window closed it reaches Meta once with the template, in its own language, and answers the message as sent", async () => {
+    load([conversation({ last_inbound_at: ago(30 * HOUR) })]);
+    meta(accepted());
+    const answer = await actions.sendInboxTemplate("t", TEMPLATE);
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    expect(answer.message).toMatchObject({
+      direction: "out",
+      author: "team",
+      kind: "template",
+      text: "Hola Ana, hemos leído tu mensaje. Escríbenos cuando quieras.",
+      status: "sent",
+    });
+    expect(network).toHaveLength(1);
+    expect(network[0]!.url).toBe(
+      "https://graph.facebook.com/v21.0/111/messages",
+    );
+    expect(network[0]!.body).toEqual({
+      messaging_product: "whatsapp",
+      to: "+34600112233",
+      type: "template",
+      template: {
+        name: "seguimos_por_aqui",
+        language: { code: "es" },
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: "Ana" },
+              { type: "text", text: "Escríbenos cuando quieras." },
+            ],
+          },
+        ],
+      },
+    });
+    // The conversation is answered: its wait ends.
+    expect(tables.whatsapp_conversations[0]).toMatchObject({
+      unanswered_since: null,
+      last_message_direction: "out",
+    });
+  });
+
+  test("a number that said STOP is `opted_out` and Meta is never asked", async () => {
+    load([conversation({ last_inbound_at: ago(30 * HOUR) })], {
+      suppressed: [{ phone: "+34600112233", reason: "stop" }],
+    });
+    expect(await actions.sendInboxTemplate("t", TEMPLATE)).toEqual({
+      ok: false,
+      error: "opted_out",
+    });
+    expect(network).toEqual([]);
+    expect(tables.whatsapp_messages).toHaveLength(0);
+  });
+
+  test("a template that is not approved any more is `template_unavailable` and Meta is never asked", async () => {
+    load([conversation()], { templates: [template({ status: "PAUSED" })] });
+    expect(await actions.sendInboxTemplate("t", TEMPLATE)).toEqual({
+      ok: false,
+      error: "template_unavailable",
+    });
+    expect(network).toEqual([]);
+  });
+
+  test("without WhatsApp credentials it is `not_configured`, before anything is written", async () => {
+    configure(false);
+    expect(await actions.sendInboxTemplate("t", TEMPLATE)).toEqual({
+      ok: false,
+      error: "not_configured",
+    });
+    expect(tables.whatsapp_messages).toHaveLength(0);
+    expect(network).toEqual([]);
+  });
+
+  test("an answer from Meta that does not prove it did not take the template is `unconfirmed`, and it is not sent again", async () => {
+    meta(new Response("bad gateway", { status: 502 }));
+    const answer = await actions.sendInboxTemplate("t", TEMPLATE);
+    expect(answer.ok).toBe(false);
+    if (answer.ok) return;
+    expect(answer.error).toBe("unconfirmed");
+    expect(answer.message?.status).toBe("failed");
+    expect(answer.message?.kind).toBe("template");
+    expect(network).toHaveLength(1);
+  });
+
+  test("a conversation that does not exist is `not_found`", async () => {
+    load([]);
+    expect(await actions.sendInboxTemplate("t", TEMPLATE)).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(network).toEqual([]);
+  });
+});
+
 describe("markInboxRead", () => {
   test("marks the conversation read", async () => {
     expect(await actions.markInboxRead("t", MARK)).toEqual({
@@ -464,7 +633,12 @@ describe("setInboxConversationStatus", () => {
 describe("a failure says one word", () => {
   test("a database that fails is `failed` for each action, with nothing of the database in the answer", async () => {
     const made = fakeInboxDb(
-      { whatsapp_conversations: [conversation()], whatsapp_messages: [] },
+      {
+        whatsapp_conversations: [conversation()],
+        whatsapp_messages: [],
+        whatsapp_templates: [template()],
+        whatsapp_suppressed_phones: [],
+      },
       { fail: () => true },
     );
     state.database = made.db;

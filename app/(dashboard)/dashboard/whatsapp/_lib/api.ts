@@ -1,3 +1,8 @@
+import {
+  isTemplateLocale,
+  type TemplateChoice,
+  type TemplateLocale,
+} from "@/lib/whatsapp/inbox/template-rules";
 import type {
   ConversationSummary,
   MediaState,
@@ -49,6 +54,12 @@ export type ThreadRead = {
   conversation: ConversationSummary;
   messages: MessageView[];
   hasEarlier: boolean;
+};
+export type TemplateListRead = {
+  locale: TemplateLocale;
+  templates: TemplateChoice[];
+  /** The number said STOP: no template may be written to it. */
+  blocked: boolean;
 };
 export type MediaAddress = {
   url: string;
@@ -145,6 +156,30 @@ function parseThread(body: unknown): ThreadRead | null {
   };
 }
 
+function isTemplateChoice(value: unknown): value is TemplateChoice {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.name) &&
+    isString(value.language) &&
+    isString(value.body) &&
+    isCount(value.paramCount) &&
+    Number.isInteger(value.paramCount)
+  );
+}
+
+function parseTemplates(body: unknown): TemplateListRead | null {
+  if (!isRecord(body) || !isTemplateLocale(body.locale)) return null;
+  if (!Array.isArray(body.templates)) return null;
+  if (!body.templates.every(isTemplateChoice)) return null;
+  if (typeof body.blocked !== "boolean") return null;
+  return {
+    locale: body.locale,
+    templates: body.templates as TemplateChoice[],
+    blocked: body.blocked,
+  };
+}
+
 function parseMedia(body: unknown): MediaAddress | null {
   if (!isRecord(body) || !isString(body.url) || body.url === "") return null;
   // Only an address over HTTPS is ever handed to the page.
@@ -226,6 +261,13 @@ export function createInboxApi(fetcher: FetchLike) {
       get(
         `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/messages`,
         parseThread,
+      ),
+
+    /** The templates the team may answer with; `locale` asks for the other language. */
+    templates: (conversationId: string, locale?: TemplateLocale | null) =>
+      get(
+        `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/templates${locale ? `?locale=${locale}` : ""}`,
+        parseTemplates,
       ),
 
     mediaUrl: (messageId: string) =>

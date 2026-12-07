@@ -1969,7 +1969,46 @@
         "timeout": "WhatsApp took too long. Your text is still here: look at the conversation before sending it again.",
         "unconfirmed": "We do not know whether the message arrived. Look at the conversation and, if it is not there, write it again.",
         "not_configured": "WhatsApp is not configured on the server: nothing can be sent.",
+        "opted_out": "This number unsubscribed from WhatsApp (BAJA or STOP): no template can be sent to it.",
+        "template_unavailable": "That template can no longer be sent. Choose another.",
         "unknown": "No answer came back. Look at the conversation before sending again: the message may have gone out."
+      }
+    },
+    "template": {
+      "heading": "Answer with a template",
+      "intro": "After 24 hours she can only be written to with an approved template. Choose one, fill in its fields and check how she will read it.",
+      "language": "Language",
+      "languages": {
+        "es": "Español",
+        "en": "English"
+      },
+      "choose": "Template",
+      "choosePlaceholder": "Choose a template…",
+      "field": "Field {number}",
+      "preview": "How she will read it",
+      "send": "Send template",
+      "sending": "Sending…",
+      "loading": "Loading the templates…",
+      "loadFailed": "The templates could not be loaded.",
+      "retry": "Try again",
+      "denied": "Your session has ended or you do not have permission. Sign in again.",
+      "blocked": "This number unsubscribed from WhatsApp (BAJA or STOP): no template can be sent to it.",
+      "empty": "There are no approved utility templates in this language. Submit one for review in Settings, under WhatsApp templates.",
+      "tooLong": "A field is too long (at most {max} characters).",
+      "incomplete": "Fill in every field to send it.",
+      "counter": "{count} / {max}",
+      "errors": {
+        "forbidden": "Your session has ended or you do not have permission. Sign in again.",
+        "invalid": "That template cannot be sent: check the fields.",
+        "window_closed": "The 24-hour window is still closed: only a template can be sent.",
+        "not_found": "This conversation no longer exists.",
+        "failed": "It could not be sent. The fields are still here.",
+        "timeout": "WhatsApp took too long. The fields are still here: look at the conversation before sending it again.",
+        "unconfirmed": "We do not know whether the template arrived. Look in the conversation and, if it is not there, send it again.",
+        "not_configured": "WhatsApp is not configured on the server: nothing can be sent.",
+        "opted_out": "This number unsubscribed from WhatsApp (BAJA or STOP): no template can be sent to it.",
+        "template_unavailable": "That template can no longer be sent (Meta paused or changed it). Choose another.",
+        "unknown": "No answer came back. Look at the conversation before sending again: the template may have gone out."
       }
     },
     "contact": {

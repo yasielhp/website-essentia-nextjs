@@ -17,6 +17,17 @@ import { isInlineType } from "@/lib/whatsapp/inbox/media-types";
 import { cleanLine } from "@/lib/whatsapp/inbox/plain-text";
 import { parseSearch, type Search } from "@/lib/whatsapp/inbox/search";
 import {
+  isTemplateLocale,
+  TEMPLATE_LOCALES,
+  templateLocaleOf,
+  type TemplateChoice,
+  type TemplateLocale,
+} from "@/lib/whatsapp/inbox/template-rules";
+import {
+  readChoosableTemplates,
+  readNumberContext,
+} from "@/lib/whatsapp/inbox/template-source";
+import {
   MEDIA_STATES,
   type ConversationRow,
   type ConversationSummary,
@@ -28,7 +39,8 @@ import { replyWindow } from "@/lib/whatsapp/inbox/window";
 
 /**
  * What the dashboard reads of the WhatsApp inbox: the list of conversations,
- * one thread, the two numbers of the menu, and the address of a file.
+ * one thread, the two numbers of the menu, the address of a file, and the
+ * templates the team may answer with once a window has closed.
  *
  * SERVER ONLY, and for administrators only, through the door of
  * `admin-call.ts` (role check first, one clock, a deadline). Nothing here
@@ -644,6 +656,80 @@ export async function signMediaUrl(
         mime: typeof media.mime === "string" ? media.mime : null,
         filename: typeof media.filename === "string" ? media.filename : null,
         inline,
+      };
+    },
+    options.clock,
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
+export type TemplateListReply =
+  | {
+      ok: true;
+      /** The language of the list: the one asked for, else the conversation's own. */
+      locale: TemplateLocale;
+      /** The templates that may be offered in it, by name. */
+      templates: TemplateChoice[];
+      /** The number said STOP (or cannot be looked up): no template may be written to it. */
+      blocked: boolean;
+    }
+  | { ok: false; error: InboxReadError };
+
+const templatesInputSchema = z.strictObject({
+  conversationId: z.uuid(),
+  locale: z.enum(TEMPLATE_LOCALES).optional(),
+});
+
+/**
+ * The templates the team may answer a conversation with once its window has
+ * closed: approved by Meta, utility, a version in the language (her contact's
+ * preferred language, Spanish when there is none, unless the screen asks for
+ * the other), nothing the dashboard cannot fill. The send judges all of it
+ * AGAIN on the server by the same rules (`template-rules.ts`): this is what is
+ * offered, never what is trusted.
+ *
+ * `blocked` says the number is not to be written to at all (a STOP, on its
+ * contact or on the list kept by number), so the screen says so instead of
+ * letting somebody fill in a form that can only be refused. A STOP list that
+ * cannot be read fails the whole read: nothing is offered on a list nobody
+ * read.
+ */
+export async function listInboxTemplates(
+  accessToken: string | null,
+  input: unknown,
+  options: ReadOptions = {},
+): Promise<TemplateListReply> {
+  if (noToken(accessToken)) return { ok: false, error: "forbidden" };
+  const run = await asInboxAdmin(
+    accessToken,
+    INBOX_CALL_DEADLINE_MS,
+    "list the templates",
+    async (call): Promise<TemplateListReply> => {
+      const parsed = templatesInputSchema.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+
+      const conversation = (await call.rows(
+        "read the conversation",
+        call.db
+          .from("whatsapp_conversations")
+          .select("id, phone, contact_id")
+          .eq("id", parsed.data.conversationId)
+          .maybeSingle(),
+      )) as { id: string; phone: string; contact_id: string | null } | null;
+      if (!conversation) return { ok: false, error: "not_found" };
+
+      const number = await readNumberContext(call, conversation);
+      const locale: TemplateLocale = isTemplateLocale(parsed.data.locale)
+        ? parsed.data.locale
+        : templateLocaleOf(number.preferredLanguage);
+      if (number.blocked) {
+        return { ok: true, locale, templates: [], blocked: true };
+      }
+      return {
+        ok: true,
+        locale,
+        templates: await readChoosableTemplates(call, locale),
+        blocked: false,
       };
     },
     options.clock,

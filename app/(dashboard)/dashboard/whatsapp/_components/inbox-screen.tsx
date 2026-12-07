@@ -6,10 +6,12 @@ import { useTranslations } from "next-intl";
 import {
   markInboxRead,
   sendInboxReply,
+  sendInboxTemplate,
   setInboxConversationStatus,
 } from "@/actions/whatsapp-inbox";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { getAccessToken } from "@/lib/client-session";
+import type { TemplateLocale } from "@/lib/whatsapp/inbox/template-rules";
 import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
 import type { FilterName, ThreadRead } from "../_lib/api";
 import { inboxApi } from "../_lib/client";
@@ -23,6 +25,10 @@ import {
   type ReplyNotice,
   type SendOutcome,
 } from "../_lib/send-outcome";
+import {
+  templateSendResult,
+  type TemplateSendResult,
+} from "../_lib/template-state";
 import { neverWrote, seenAtOf, withMessage } from "../_lib/thread";
 import { useClock } from "../_lib/use-clock";
 import { useContactPanel } from "../_lib/use-contact-panel";
@@ -85,6 +91,14 @@ export function InboxScreen() {
     id: string;
     key: ReplyNotice;
   } | null>(null);
+  // A template is sent from its own fields, and its notice is its own line.
+  const [templateSendingId, setTemplateSendingId] = useState<string | null>(
+    null,
+  );
+  const [templateNotice, setTemplateNotice] = useState<{
+    id: string;
+    key: ReplyNotice;
+  } | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusFailedId, setStatusFailedId] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -135,7 +149,9 @@ export function InboxScreen() {
 
   const send = useCallback(
     async (text: string) => {
-      if (!selectedId || sendingId !== null) return;
+      if (!selectedId || sendingId !== null || templateSendingId !== null) {
+        return;
+      }
       const id = selectedId;
       setSendingId(id);
       setNotice(null);
@@ -167,7 +183,55 @@ export function InboxScreen() {
       reloadList();
       refreshCounts();
     },
-    [selectedId, sendingId, patch, reloadThread, reloadList],
+    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
+  );
+
+  /**
+   * Answers with a template. One send at a time on the whole screen (a text
+   * going out holds a template back, and the other way round), so two cannot
+   * race for the same conversation. What the picker does with its fields and
+   * its list afterwards is `templateSendResult`: cleared when it was accepted,
+   * kept for any other answer.
+   */
+  const sendTemplate = useCallback(
+    async (input: {
+      templateId: string;
+      params: string[];
+      locale: TemplateLocale;
+    }): Promise<TemplateSendResult> => {
+      if (!selectedId || sendingId !== null || templateSendingId !== null) {
+        return "kept";
+      }
+      const id = selectedId;
+      setTemplateSendingId(id);
+      setTemplateNotice(null);
+      let outcome: SendOutcome;
+      let result: TemplateSendResult = "kept";
+      try {
+        const reply = await sendInboxTemplate(getAccessToken(), {
+          conversationId: id,
+          ...input,
+        });
+        result = templateSendResult(reply);
+        outcome = sendOutcome(reply);
+      } catch {
+        outcome = unansweredOutcome();
+      }
+      setTemplateSendingId(null);
+      const written = outcome.message;
+      if (written) {
+        patch((data) => ({
+          ...data,
+          messages: withMessage(data.messages, written),
+        }));
+      }
+      setTemplateNotice(outcome.notice ? { id, key: outcome.notice } : null);
+      if (outcome.refresh) reloadThread();
+      reloadList();
+      refreshCounts();
+      return result;
+    },
+    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
   );
 
   const toggleStatus = useCallback(async () => {
@@ -301,6 +365,14 @@ export function InboxScreen() {
                   }
                   onSend={(text) => void send(text)}
                   inputRef={input}
+                  template={{
+                    sending: templateSendingId === conversation.id,
+                    notice:
+                      templateNotice && templateNotice.id === conversation.id
+                        ? templateNotice.key
+                        : null,
+                    onSend: sendTemplate,
+                  }}
                 />
               ) : null
             }

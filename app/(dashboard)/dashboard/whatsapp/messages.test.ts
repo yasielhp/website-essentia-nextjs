@@ -70,11 +70,15 @@ describe("the inbox's copy is the same in both languages", () => {
   });
 
   test("the two languages are not the same text: nothing was left untranslated", () => {
-    // The name of the product, and the word «No», are the same in both.
+    // The name of the product, the word «No», and each language's name in its
+    // own language (the picker writes «Español» and «English» the same in both),
+    // are the same in both.
     const same = new Set([
       "title",
       "contact.states.off",
       "contact.states.notStopped",
+      "template.languages.es",
+      "template.languages.en",
     ]);
     for (const key of keys("es")) {
       const bare = key.slice(NAMESPACE.length);
@@ -154,6 +158,7 @@ describe("every key the screen asks for has a text", () => {
       "list.empty.search",
       ...FILTERS_FOR_TEST.ticks.map((tick) => `bubble.ticks.${tick}`),
       ...FILTERS_FOR_TEST.notices.map((notice) => `reply.errors.${notice}`),
+      ...FILTERS_FOR_TEST.notices.map((notice) => `template.errors.${notice}`),
     ];
     for (const key of built) {
       for (const locale of ["es", "en"] as const) {

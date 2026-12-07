@@ -186,7 +186,8 @@ export function MessageBubble({
                 {delivery.reason}
               </span>
             )}
-            {onWriteAgain && text && (
+            {/* Only a text goes back into the box: a template is chosen again, from the picker. */}
+            {onWriteAgain && text && message.kind === "text" && (
               <button
                 type="button"
                 onClick={() => onWriteAgain(text)}

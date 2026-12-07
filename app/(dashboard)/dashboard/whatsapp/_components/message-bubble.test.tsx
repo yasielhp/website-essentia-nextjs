@@ -196,6 +196,43 @@ describe("a message that did not go", () => {
   });
 });
 
+describe("a template that did not go", () => {
+  test("is named as a template and offers NO button to write it again: its text would go to a box that is closed in that state; the template is chosen again from the picker", () => {
+    const html = render(
+      <MessageBubble
+        message={out({
+          kind: "template",
+          status: "failed",
+          error: "132015: Template is paused",
+          text: "Hola Ana, hemos leído tu mensaje.",
+        })}
+        locale="es"
+        onWriteAgain={() => {}}
+      />,
+    );
+    expect(textOf(html)).toContain("Plantilla");
+    expect(textOf(html)).toContain("Hola Ana, hemos leído tu mensaje.");
+    expect(textOf(html)).toContain("132015: Template is paused");
+    expect(textOf(html)).not.toContain("Escribirlo de nuevo");
+  });
+
+  test("one that may have arrived says we do not know, still with no button", () => {
+    const html = render(
+      <MessageBubble
+        message={out({
+          kind: "template",
+          status: "failed",
+          error: "[unconfirmed] timeout",
+        })}
+        locale="es"
+        onWriteAgain={() => {}}
+      />,
+    );
+    expect(textOf(html)).toContain("No sabemos si le ha llegado");
+    expect(textOf(html)).not.toContain("Escribirlo de nuevo");
+  });
+});
+
 describe("what is not text", () => {
   test("a kind with no words of its own is named, in the reader's language", () => {
     const location = { ...base, kind: "location" as const, text: null };

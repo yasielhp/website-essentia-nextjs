@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SendReply } from "@/lib/whatsapp/inbox/send";
+import type { SendTemplateReply } from "@/lib/whatsapp/inbox/template-send";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
 import { draftWithRetry, sendOutcome, unansweredOutcome } from "./send-outcome";
 
@@ -97,6 +98,42 @@ describe("what the screen does with the answer to a reply", () => {
       notice: "unknown",
       refresh: true,
     });
+  });
+});
+
+describe("what the screen does with the answer to a template", () => {
+  test("accepted: the message is in the thread and there is nothing to say", () => {
+    const message = row({ kind: "template", text: "Hola Ana, seguimos aquí." });
+    const reply: SendTemplateReply = { ok: true, message };
+    expect(sendOutcome(reply)).toEqual({
+      clearDraft: true,
+      message,
+      notice: null,
+      refresh: true,
+    });
+  });
+
+  test("a number that said STOP, and a template that stopped being sendable, are named, written nothing, and the list is drawn again", () => {
+    for (const error of ["opted_out", "template_unavailable"] as const) {
+      expect(sendOutcome({ ok: false, error })).toEqual({
+        clearDraft: false,
+        message: null,
+        notice: error,
+        refresh: true,
+      });
+    }
+  });
+
+  test("a template that may have gone out is the same case as a text: the row is in the thread, failed, and the team looks before sending again", () => {
+    const message = row({
+      kind: "template",
+      status: "failed",
+      error: "[unconfirmed] timeout",
+    });
+    const outcome = sendOutcome({ ok: false, error: "unconfirmed", message });
+    expect(outcome.notice).toBe("unconfirmed");
+    expect(outcome.message).toBe(message);
+    expect(outcome.refresh).toBe(true);
   });
 });
 

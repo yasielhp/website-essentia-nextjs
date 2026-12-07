@@ -29,6 +29,8 @@ const notices = [
   "timeout",
   "unconfirmed",
   "not_configured",
+  "opted_out",
+  "template_unavailable",
   "unknown",
 ] as const satisfies readonly ReplyNotice[];
 

@@ -95,6 +95,22 @@ describe("outside the window", () => {
     expect(html).toContain(`data-conversation-id="${ID}"`);
   });
 
+  test("offers the way that is left: the template picker, for this conversation, with its own notice", () => {
+    const html = box({
+      state: closed,
+      template: {
+        sending: false,
+        notice: "opted_out",
+        onSend: async () => "kept" as const,
+      },
+    });
+    // Mounted: it is asking for the templates (the read itself runs in the browser).
+    expect(textOf(html)).toContain("Cargando las plantillas");
+    expect(html).toContain(`data-conversation-id="${ID}"`);
+    // And a refusal that sent the list to be read again still says why.
+    expect(textOf(html)).toContain("se dio de baja de WhatsApp");
+  });
+
   test("a client who never wrote has her own explanation", () => {
     const html = box({ state: { mode: "closed", never: true } });
     expect(textOf(html)).toContain("Todavía no ha escrito");
@@ -118,6 +134,8 @@ describe("what is said when a send did not go", () => {
     "timeout",
     "unconfirmed",
     "not_configured",
+    "opted_out",
+    "template_unavailable",
     "unknown",
   ];
 

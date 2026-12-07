@@ -2,6 +2,7 @@
 
 import type { Ref } from "react";
 import { useTranslations } from "next-intl";
+import type { TemplateLocale } from "@/lib/whatsapp/inbox/template-rules";
 import { IconSpinner } from "@/components/ui/icons";
 import {
   enterSends,
@@ -12,6 +13,7 @@ import {
   type ReplyBoxState,
 } from "../_lib/reply-state";
 import type { ReplyNotice } from "../_lib/send-outcome";
+import type { TemplateSendResult } from "../_lib/template-state";
 import { TemplateSlot } from "./template-slot";
 
 /**
@@ -20,7 +22,7 @@ import { TemplateSlot } from "./template-slot";
  * Open while the 24 hours that follow her last message last: it says how long
  * is left (counted from what the server read, redrawn by the screen's clock),
  * Enter sends and Shift+Enter writes a new line. Closed, it says why instead
- * and leaves the place of the template (`TemplateSlot`).
+ * and offers the way that is left: an approved template (`TemplateSlot`).
  *
  * What was typed is never lost for a message that did not go: the draft is the
  * screen's, kept until the send is accepted. The send button is off while a
@@ -35,6 +37,7 @@ export function ReplyBox({
   notice,
   onSend,
   inputRef,
+  template,
 }: {
   conversationId: string;
   state: ReplyBoxState;
@@ -44,6 +47,16 @@ export function ReplyBox({
   notice: ReplyNotice | null;
   onSend: (text: string) => void;
   inputRef?: Ref<HTMLTextAreaElement>;
+  /** The send of a template, and where it stands: what the closed box offers. */
+  template?: {
+    sending: boolean;
+    notice: ReplyNotice | null;
+    onSend: (input: {
+      templateId: string;
+      params: string[];
+      locale: TemplateLocale;
+    }) => Promise<TemplateSendResult>;
+  };
 }) {
   const t = useTranslations("dashboard.whatsappInbox.reply");
   const check = sendCheck({ draft, state, sending });
@@ -65,7 +78,12 @@ export function ReplyBox({
         <p className="text-petroleum-500 text-sm">
           {state.never ? t("never") : t("closed")}
         </p>
-        <TemplateSlot conversationId={conversationId} />
+        <TemplateSlot
+          conversationId={conversationId}
+          sending={template?.sending ?? false}
+          notice={template?.notice ?? null}
+          onSend={template?.onSend}
+        />
         {line}
       </div>
     );

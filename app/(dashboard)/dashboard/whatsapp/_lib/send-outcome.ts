@@ -1,8 +1,10 @@
 import type { SendReply } from "@/lib/whatsapp/inbox/send";
+import type { SendTemplateReply } from "@/lib/whatsapp/inbox/template-send";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
 
 /**
- * What the screen does with the answer to a reply: PURE.
+ * What the screen does with the answer to a reply (in free text, or with a
+ * template, which answers in the same shape with two more keys): PURE.
  *
  * The one rule behind all of it: a message must never go out twice because of
  * the screen, and what was typed must never be lost for a message that did not
@@ -31,6 +33,10 @@ export type ReplyNotice =
   | "timeout"
   | "unconfirmed"
   | "not_configured"
+  /** A template to a number that said STOP: refused, window open or closed. */
+  | "opted_out"
+  /** A template that stopped being sendable since the list was drawn. */
+  | "template_unavailable"
   | "unknown";
 
 export type SendOutcome = {
@@ -43,7 +49,7 @@ export type SendOutcome = {
   refresh: boolean;
 };
 
-export function sendOutcome(reply: SendReply): SendOutcome {
+export function sendOutcome(reply: SendReply | SendTemplateReply): SendOutcome {
   if (reply.ok) {
     return {
       clearDraft: true,
@@ -84,6 +90,16 @@ export function sendOutcome(reply: SendReply): SendOutcome {
         message,
         notice: reply.error,
         refresh: false,
+      };
+    case "opted_out":
+    case "template_unavailable":
+      // Nothing was written. The list of templates is drawn again: the number
+      // may now be blocked, or the template gone.
+      return {
+        clearDraft: false,
+        message,
+        notice: reply.error,
+        refresh: true,
       };
     default:
       return { clearDraft: false, message, notice: "failed", refresh: true };
