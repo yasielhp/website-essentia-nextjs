@@ -16,6 +16,7 @@ export function BonusOffer({
   plans,
   family,
   slug,
+  intro,
 }: {
   /** The active bonuses of the treatment, read once by the page. */
   plans: PublicBonusPlan[];
@@ -23,6 +24,11 @@ export function BonusOffer({
   family: BonusFamily;
   /** The treatment's slug, the middle of its payment URL. */
   slug: string;
+  /**
+   * The sentence under the heading, for a page that has its own (the Método
+   * Essentia's). Left out, it is the common one, `bonus.offer.intro`.
+   */
+  intro?: string;
 }) {
   const t = useTranslations("bonus.offer");
   const locale = useLocale() as SupportedLocale;
@@ -36,7 +42,9 @@ export function BonusOffer({
           <h2 className="font-display text-petroleum-700 text-3xl md:text-4xl">
             {t("heading")}
           </h2>
-          <p className="text-petroleum-500 leading-relaxed">{t("intro")}</p>
+          <p className="text-petroleum-500 leading-relaxed">
+            {intro ?? t("intro")}
+          </p>
         </div>
 
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">

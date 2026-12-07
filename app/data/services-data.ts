@@ -452,23 +452,23 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
     // it there.
     tierLabels: ["Drenaje Linfático Avanzado", "Drenaje Linfático Integrativo"],
     description:
-      "The Método Essentia brings together precision, rhythm and a therapist's eye to follow processes of inflammation, fluid retention and heaviness, building a greater sense of lightness and balance.",
-    body: "Integrative Lymphatic Drainage — Essentia Method is the fruit of years of study, experience and professional evolution in the field of lymphatic drainage and manual therapies.\n\nWith lymphatic drainage as its foundation, our method brings together different manual techniques, abdominal work, and conscious, diaphragmatic breathing, adding hypopressive exercises when the person's needs call for them.\n\nFrom an integrative view, our method takes into account the close relationship between the lymphatic system, breathing and the autonomic nervous system, widening the approach of traditional lymphatic drainage towards a more global understanding of the body.\n\nOur method starts from an individual understanding of the body. From the first meeting, we carry out an assessment that lets us define a treatment in keeping with each person's needs, context and moment in life.\n\nAs part of our method, we can complement the session with photobiomodulation using red and infrared light, according to individual needs.\n\nLymphatic drainage is our origin. The integration of techniques is our evolution.",
+      "A method of our own that integrates manual lymphatic drainage, complementary body techniques and conscious breathing, from a personalised view of the body, aimed at fostering a sense of lightness, balance and integral wellbeing.",
+    body: "Integrative Lymphatic Drainage — Essentia Method grows out of years of study, experience and professional evolution in the field of lymphatic drainage and manual therapies. With lymphatic drainage as its fundamental basis, we integrate different manual techniques, abdominal work and diaphragmatic breathing, adding hypopressive exercises when individual needs call for them. From an integrative view, we take into account the relationship between the lymphatic system, breathing and the autonomic nervous system. Each session starts from a personalised assessment, respecting each person's needs, rhythms and stage of life. Where appropriate, we complement the manual work with photobiomodulation using red and infrared light.",
     highlights: [
       {
-        title: "Inflammation and retention",
+        title: "Integration of techniques",
         description:
-          "We work with the lymphatic system to move fluid, ease heaviness and reduce that swollen feeling.",
+          "Manual lymphatic drainage as the basis of a methodology that integrates complementary body techniques, abdominal work and conscious breathing.",
       },
       {
-        title: "Therapeutic photobiomodulation",
+        title: "Balance and integral wellbeing",
         description:
-          "The closing phase with red and infrared light is applied over the area worked, to support recovery, tissue and wellbeing.",
+          "A view of the body that takes into account the relationship between the lymphatic system, the nervous system, stress, rest and everyday habits.",
       },
       {
-        title: "A personalised method",
+        title: "Personalisation and continuity",
         description:
-          "We read the tissue, the breathing and how the body responds, so each session fits what it actually needs.",
+          "We adapt each session to individual needs, accompanying each person towards a conscious body care that can be sustained over time.",
       },
     ],
     durations: ["50 min"],

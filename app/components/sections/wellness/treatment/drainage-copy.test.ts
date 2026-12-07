@@ -5,11 +5,16 @@ import en from "../../../../../messages/en/wellness.json";
 import es from "../../../../../messages/es/wellness.json";
 
 /**
- * "About this treatment" on the page of the lymphatic drainage. The Spanish is
- * the text the centre approved (corrections of 20 November 2026, point 06) and
- * is pinned word for word, so it is not reworded by accident; the English is
- * its translation, paragraph for paragraph. The last line is a closing the
- * page sets apart in bold.
+ * "Our methodology" on the page of the lymphatic drainage, kept here too as the
+ * copy of the common treatment view. The Spanish is the text of the centre's
+ * document of 7 December 2026 (page 2: «Cambiar "Sobre este tratamiento" por
+ * "Nuestra metodología"»), which replaces the text approved on 20 November
+ * (point 06), and is pinned word for word so it is not reworded by accident;
+ * the English is its translation. The last line of the old text, a closing the
+ * common view sets apart in bold, is the quote on the method's own page.
+ *
+ * The method's page (`app/components/sections/method/`) reads the same words
+ * from `messages/*\/method.json`; `method-copy.test.ts` holds the two together.
  */
 
 type Detail = { body?: string; closing?: string };
@@ -18,16 +23,12 @@ const details = (messages: typeof es) =>
 const paragraphs = (body: string | undefined) => (body ?? "").split(/\n{2,}/);
 
 const APPROVED = [
-  "El Drenaje Linfático Integrativo — Método Essentia es el fruto de años de estudio, experiencia y evolución profesional en el ámbito del drenaje linfático y las terapias manuales.",
-  "Con el drenaje linfático como base fundamental, nuestro método integra diferentes técnicas manuales, trabajo abdominal, respiración consciente y diafragmática, incorporando ejercicios hipopresivos cuando las necesidades de la persona así lo requieren.",
-  "Desde una visión integrativa, nuestro método tiene en cuenta la estrecha relación entre el sistema linfático, la respiración y el sistema nervioso autónomo, ampliando el enfoque del drenaje linfático tradicional hacia una comprensión más global del cuerpo.",
-  "Nuestro método parte de la comprensión individual del cuerpo. Desde el primer encuentro, realizamos una valoración que nos permite definir un tratamiento coherente con las necesidades, el contexto y el momento vital de cada persona.",
-  "Como parte de nuestro método, podemos complementar la sesión con fotobiomodulación mediante luz roja e infrarroja, según las necesidades individuales.",
+  "El Drenaje Linfático Integrativo — Método Essentia nace de años de estudio, experiencia y evolución profesional en el ámbito del drenaje linfático y las terapias manuales. Con el drenaje linfático como base fundamental, integramos diferentes técnicas manuales, trabajo abdominal y respiración diafragmática, incorporando ejercicios hipopresivos cuando las necesidades individuales así lo requieren. Desde una visión integrativa, tenemos en cuenta la relación entre el sistema linfático, la respiración y el sistema nervioso autónomo. Cada sesión parte de una valoración personalizada, respetando las necesidades, los ritmos y el momento vital de cada persona. Cuando procede, complementamos el trabajo manual con fotobiomodulación mediante luz roja e infrarroja.",
 ];
 const APPROVED_CLOSING =
   "El drenaje linfático es nuestro origen. La integración de técnicas es nuestra evolución.";
 
-describe("the drainage's 'about this treatment'", () => {
+describe("the drainage's 'our methodology'", () => {
   const esDrainage = details(es)["drenaje-linfatico"]!;
   const enDrainage = details(en)["drenaje-linfatico"]!;
 
@@ -43,7 +44,7 @@ describe("the drainage's 'about this treatment'", () => {
   test("the English follows it paragraph for paragraph, with its own closing", () => {
     expect(paragraphs(enDrainage.body)).toHaveLength(APPROVED.length);
     expect(paragraphs(enDrainage.body)[0]).toStartWith(
-      "Integrative Lymphatic Drainage — Essentia Method is the fruit of",
+      "Integrative Lymphatic Drainage — Essentia Method grows out of",
     );
     expect(enDrainage.closing).toBe(
       "Lymphatic drainage is our origin. The integration of techniques is our evolution.",
@@ -54,7 +55,7 @@ describe("the drainage's 'about this treatment'", () => {
   test("nothing of the text it replaces is left in either language", () => {
     for (const drainage of [esDrainage, enDrainage]) {
       expect(drainage.body).not.toMatch(
-        /la estética empieza en la salud|aesthetics begin with health|Avanzado|Advanced/,
+        /la estética empieza en la salud|aesthetics begin with health|Avanzado|Advanced|es el fruto de|is the fruit of/,
       );
     }
   });

@@ -79,8 +79,8 @@
       },
       "drenaje-linfatico": {
         "title": "Drenaje Linfático Integrativo — Método Essentia",
-        "description": "El Método Essentia combina precisión, ritmo y mirada terapéutica para acompañar procesos de inflamación, retención y pesadez corporal, favoreciendo una mayor sensación de ligereza y equilibrio.",
-        "metaDescription": "Drenaje linfático con el Método Essentia: precisión, ritmo y mirada terapéutica para acompañar inflamación, retención de líquidos y pesadez corporal."
+        "description": "Un método propio que integra el drenaje linfático manual, técnicas corporales complementarias y respiración consciente, desde una visión personalizada del cuerpo, orientada a favorecer la sensación de ligereza, el equilibrio y el bienestar integral.",
+        "metaDescription": "Método propio que integra el drenaje linfático manual, técnicas corporales complementarias y respiración consciente, desde una visión personalizada."
       },
       "essentia-active": {
         "title": "Essentia Active",
@@ -165,21 +165,21 @@
       },
       "drenaje-linfatico": {
         "title": "Drenaje Linfático Integrativo — Método Essentia",
-        "description": "Un protocolo avanzado que combina drenaje linfático manual, valoración personalizada y fotobiomodulación terapéutica integrada para acompañar procesos de inflamación, retención, recuperación y equilibrio corporal.",
-        "body": "El Drenaje Linfático Integrativo — Método Essentia es el fruto de años de estudio, experiencia y evolución profesional en el ámbito del drenaje linfático y las terapias manuales.\n\nCon el drenaje linfático como base fundamental, nuestro método integra diferentes técnicas manuales, trabajo abdominal, respiración consciente y diafragmática, incorporando ejercicios hipopresivos cuando las necesidades de la persona así lo requieren.\n\nDesde una visión integrativa, nuestro método tiene en cuenta la estrecha relación entre el sistema linfático, la respiración y el sistema nervioso autónomo, ampliando el enfoque del drenaje linfático tradicional hacia una comprensión más global del cuerpo.\n\nNuestro método parte de la comprensión individual del cuerpo. Desde el primer encuentro, realizamos una valoración que nos permite definir un tratamiento coherente con las necesidades, el contexto y el momento vital de cada persona.\n\nComo parte de nuestro método, podemos complementar la sesión con fotobiomodulación mediante luz roja e infrarroja, según las necesidades individuales.",
+        "description": "Un método propio que integra el drenaje linfático manual, técnicas corporales complementarias y respiración consciente, desde una visión personalizada del cuerpo, orientada a favorecer la sensación de ligereza, el equilibrio y el bienestar integral.",
+        "body": "El Drenaje Linfático Integrativo — Método Essentia nace de años de estudio, experiencia y evolución profesional en el ámbito del drenaje linfático y las terapias manuales. Con el drenaje linfático como base fundamental, integramos diferentes técnicas manuales, trabajo abdominal y respiración diafragmática, incorporando ejercicios hipopresivos cuando las necesidades individuales así lo requieren. Desde una visión integrativa, tenemos en cuenta la relación entre el sistema linfático, la respiración y el sistema nervioso autónomo. Cada sesión parte de una valoración personalizada, respetando las necesidades, los ritmos y el momento vital de cada persona. Cuando procede, complementamos el trabajo manual con fotobiomodulación mediante luz roja e infrarroja.",
         "closing": "El drenaje linfático es nuestro origen. La integración de técnicas es nuestra evolución.",
         "highlights": {
           "0": {
-            "title": "Inflamación y retención",
-            "description": "Acompañamos el sistema linfático para movilizar líquidos, aliviar la pesadez y reducir la sensación de hinchazón corporal."
+            "title": "Integración de técnicas",
+            "description": "El drenaje linfático manual como base de una metodología que integra técnicas corporales complementarias, trabajo abdominal y respiración consciente."
           },
           "1": {
-            "title": "Fotobiomodulación terapéutica",
-            "description": "La fase final con luz roja e infrarroja se aplica sobre la zona trabajada para acompañar recuperación, tejido y bienestar."
+            "title": "Equilibrio y bienestar integral",
+            "description": "Una visión del cuerpo que tiene en cuenta la relación entre el sistema linfático, el sistema nervioso, el estrés, el descanso y los hábitos de vida."
           },
           "2": {
-            "title": "Método personalizado",
-            "description": "Observamos tejido, respiración y respuesta corporal para adaptar cada sesión a lo que el cuerpo realmente necesita."
+            "title": "Personalización y continuidad",
+            "description": "Adaptamos cada sesión a las necesidades individuales, acompañando a cada persona hacia un cuidado corporal consciente y sostenible en el tiempo."
           }
         }
       },
@@ -414,11 +414,11 @@
       "essentia-iv-signature": {
         "title": "Essentia IV Signature",
         "description": "Drenaje Linfático Integrativo — Método Essentia combinado con una fórmula específica desarrollada junto a VitalDrip con NAD+, magnesio, vitamina C y L-carnitina.",
-        "body": "El protocolo propio de la casa: una sesión de Drenaje Linfático Integrativo — Método Essentia seguida de una fórmula intravenosa desarrollada junto a VitalDrip.\n\nPrimero el trabajo manual, que moviliza líquidos y acompaña el sistema linfático. Después la vía intravenosa, con NAD+, magnesio, vitamina C y L-carnitina, para sostener desde dentro lo que el drenaje ha puesto en marcha.\n\nEs la sesión más larga del catálogo y también la más completa. Como el resto, se decide tras la valoración: si no es el momento adecuado, te propondremos otra.",
+        "body": "El protocolo propio de la casa: una sesión de Drenaje Linfático Integrativo — Método Essentia seguida de una fórmula intravenosa desarrollada junto a VitalDrip.\n\nPrimero el trabajo manual, con el drenaje linfático como base. Después la vía intravenosa, con NAD+, magnesio, vitamina C y L-carnitina.\n\nEs la sesión más larga del catálogo y también la más completa. Como el resto, se decide tras la valoración: si no es el momento adecuado, te propondremos otra.",
         "highlights": {
           "0": {
             "title": "Dos técnicas, una sesión",
-            "description": "El drenaje manual y la fórmula intravenosa se refuerzan: uno moviliza, la otra nutre."
+            "description": "El drenaje manual y la fórmula intravenosa se reúnen en una misma sesión, una detrás de otra."
           },
           "1": {
             "title": "Fórmula propia",
