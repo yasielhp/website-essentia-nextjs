@@ -18,6 +18,7 @@ import { matchByPhone } from "@/lib/whatsapp/match";
 import { recordOptOutSuppression } from "@/lib/whatsapp/suppression";
 import { isOptOutMessage, matchOptOut } from "@/lib/whatsapp/optout";
 import { templateStatusFromEvent } from "@/lib/whatsapp/templates";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * Meta's callbacks: message states for the staff notifications, template
@@ -537,7 +538,10 @@ export async function POST(req: NextRequest) {
     // answer, so the 200 does not wait for a download.
     await scheduleMediaStorage(db, storage, summary.mediaMessageIds);
   } catch (err) {
-    console.error("[webhooks/whatsapp] could not store inbox messages:", err);
+    console.error(
+      "[webhooks/whatsapp] could not store inbox messages:",
+      loggable(err),
+    );
   }
 
   const statuses = changes.flatMap((change) =>

@@ -16,6 +16,7 @@ import {
   seedPrompt,
 } from "./prompt";
 import type { PromptSource, PromptStatus } from "./types";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * The editable prompt of the WhatsApp agent, versioned: read it, save a
@@ -755,7 +756,7 @@ export async function publishPromptCore(
       if (archived.error) {
         console.error(
           "[whatsapp-agent] the replaced prompts could not be archived (the highest published version is live):",
-          archived.error,
+          loggable(archived.error),
         );
       }
       return { ok: true, view: await loadPromptView(call) };

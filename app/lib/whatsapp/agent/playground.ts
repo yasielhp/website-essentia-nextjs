@@ -33,6 +33,7 @@ import type {
   TranscriptEntry,
   TurnTrace,
 } from "./types";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * The agent's playground (phase 2a): a test conversation with the real loop
@@ -626,7 +627,7 @@ export async function recordSpend(
     if (databaseAnswered(error)) call.wrote = false;
     console.error(
       `[whatsapp-agent] a suggestion cost ${entry.costCents} cents and its spending could not be recorded`,
-      error,
+      loggable(error),
     );
     return false;
   }
@@ -1066,7 +1067,10 @@ export async function runTurnCore(
     // 3. The save.
     return await save(accessToken, gate, turn, deps);
   } catch (error) {
-    console.error("[whatsapp-agent] a playground turn failed:", error);
+    console.error(
+      "[whatsapp-agent] a playground turn failed:",
+      loggable(error),
+    );
     return { ok: false, error: "failed" };
   } finally {
     if (claim.id) running.delete(claim.id);

@@ -6,6 +6,7 @@ import {
   requireApiRole,
 } from "@/lib/auth-guard";
 import { runTurnCore, type TurnReply } from "@/lib/whatsapp/agent/playground";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * POST /api/dashboard/whatsapp-agent/turn  { sessionId, text }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
     }
     console.error(
       "[whatsapp-agent] the session check of a turn failed:",
-      error,
+      loggable(error),
     );
     return answer({ ok: false, error: "failed" });
   }
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
     return answer(await runTurnCore(getBearerToken(request), body));
   } catch (error) {
     // `runTurnCore` does not throw; this is the net under it.
-    console.error("[whatsapp-agent] a turn threw:", error);
+    console.error("[whatsapp-agent] a turn threw:", loggable(error));
     return answer({ ok: false, error: "failed" });
   }
 }

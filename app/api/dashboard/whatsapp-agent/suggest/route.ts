@@ -9,6 +9,7 @@ import {
   suggestChangeCore,
   type SuggestReply,
 } from "@/lib/whatsapp/agent/suggest";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * POST /api/dashboard/whatsapp-agent/suggest  { feedbackIds, expected }
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
     }
     console.error(
       "[whatsapp-agent] the session check of a suggestion failed:",
-      error,
+      loggable(error),
     );
     return answer({ ok: false, error: "failed" });
   }
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
     return answer(await suggestChangeCore(getBearerToken(request), body));
   } catch (error) {
     // `suggestChangeCore` does not throw; this is the net under it.
-    console.error("[whatsapp-agent] a suggestion threw:", error);
+    console.error("[whatsapp-agent] a suggestion threw:", loggable(error));
     return answer({ ok: false, error: "failed" });
   }
 }

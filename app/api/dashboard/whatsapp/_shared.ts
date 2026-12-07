@@ -4,6 +4,7 @@ import {
   getBearerToken,
   requireApiRole,
 } from "@/lib/auth-guard";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * What the four read routes of the WhatsApp inbox have in common
@@ -80,7 +81,10 @@ export async function guardAdmin(
     if (error instanceof AuthError) {
       return { response: reply({ error: "forbidden" }, error.status) };
     }
-    console.error("[inbox] a route could not check who was asking:", error);
+    console.error(
+      "[inbox] a route could not check who was asking:",
+      loggable(error),
+    );
     return { response: failure("failed") };
   }
   const token = getBearerToken(request);

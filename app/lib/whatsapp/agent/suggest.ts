@@ -29,6 +29,7 @@ import {
   type SuggestCorrection,
 } from "./suggest-prompt";
 import type { AgentModel, ModelFailure, ModelResponse } from "./types";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * «Sugerir un cambio»: the model reads the editable prompt and the corrections
@@ -334,7 +335,10 @@ export async function suggestChangeCore(
     // 3. The save.
     return await save(accessToken, gate, answered.response, deps);
   } catch (error) {
-    console.error("[whatsapp-agent] a prompt suggestion failed:", error);
+    console.error(
+      "[whatsapp-agent] a prompt suggestion failed:",
+      loggable(error),
+    );
     return { ok: false, error: "failed" };
   }
 }

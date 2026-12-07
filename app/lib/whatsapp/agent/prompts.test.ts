@@ -4,6 +4,7 @@ import {
   beforeEach,
   describe,
   expect,
+  spyOn,
   test,
 } from "bun:test";
 import { fakeAgentDb, type Answer } from "./fake-agent-db";
@@ -928,6 +929,57 @@ describe("publishing", () => {
     ).toEqual([1, 2]);
     if (!reply.ok) return;
     expect(reply.view.published!.version).toBe(2);
+  });
+
+  test("the log of an archive that failed keeps the code and the message, never the row the database refused", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const now = ticking();
+      const v1 = await draft(now, "first");
+      await m.publishPromptCore(TOKEN, { expected: v1.expected }, { now });
+      const saved = await m.savePromptDraftCore(
+        TOKEN,
+        {
+          body: "second",
+          expected: {
+            draftVersion: null,
+            draftUpdatedAt: null,
+            latestVersion: 1,
+          },
+        },
+        { now },
+      );
+      if (!saved.ok) throw new Error("setup");
+      h.store = fakeAgentDb(h.store.tables, {
+        answer: (table, kind, chain) =>
+          kind === "update" &&
+          (
+            chain.find((step) => step.name === "update")!.args[0] as {
+              status: string;
+            }
+          ).status === "archived"
+            ? {
+                data: null,
+                error: {
+                  code: "23514",
+                  message: "new row violates check constraint",
+                  details: "Failing row contains (el texto del prompt)",
+                } as { message: string; code: string },
+              }
+            : undefined,
+      });
+      const reply = await m.publishPromptCore(
+        TOKEN,
+        { expected: saved.view.expected },
+        { now },
+      );
+      expect(reply.ok).toBe(true);
+      const logged = JSON.stringify(quiet.mock.calls);
+      expect(logged).toContain("23514");
+      expect(logged).not.toContain("el texto del prompt");
+    } finally {
+      quiet.mockRestore();
+    }
   });
 
   test("with no saved draft there is nothing to publish (the unsaved seed included)", async () => {

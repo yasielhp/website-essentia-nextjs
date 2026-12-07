@@ -9,6 +9,7 @@ import { messagePreview } from "@/lib/whatsapp/inbox/preview";
 import type { MessageMedia } from "@/lib/whatsapp/inbox/types";
 import { matchByPhone } from "@/lib/whatsapp/match";
 import { toE164 } from "@/lib/whatsapp/phone";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * What the webhook records of the WhatsApp inbox: the messages clients write,
@@ -144,7 +145,7 @@ async function readLinkableContacts(db: Db): Promise<LinkableContact[] | null> {
     // less than the message.
     console.error(
       "[webhooks/whatsapp] could not read the contacts to link conversations:",
-      err,
+      loggable(err),
     );
     return null;
   }

@@ -36,6 +36,7 @@ import {
   type MessageView,
 } from "@/lib/whatsapp/inbox/types";
 import { replyWindow } from "@/lib/whatsapp/inbox/window";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * What the dashboard reads of the WhatsApp inbox: the list of conversations,
@@ -646,7 +647,10 @@ export async function signMediaUrl(
         ),
       );
       if (error || !data?.signedUrl) {
-        console.error("[inbox] sign a file: the storage refused", error);
+        console.error(
+          "[inbox] sign a file: the storage refused",
+          loggable(error),
+        );
         return { ok: false, error: "failed" };
       }
       return {

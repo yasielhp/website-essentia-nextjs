@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth-guard";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { readAllPages } from "@/lib/campaigns/paged-read";
+import { loggable } from "@/lib/whatsapp/safe-log";
 
 /**
  * The one door every administrator's call about the WhatsApp agent goes
@@ -228,9 +229,14 @@ export async function asAdmin<T>(
       return { done: false, error: "too_large", wrote };
     }
     // The database's own text stays here: it names columns and constraints.
+    // Only its code and message: a refused row's `details` print the row
+    // itself ("Failing row contains (...)"), and a row of the agent holds what
+    // an administrator typed and a real contact's bookings.
     console.error(
       `[whatsapp-agent] ${what}: could not finish`,
-      error instanceof Broke ? [error.message, error.detail] : error,
+      error instanceof Broke
+        ? [error.message, loggable(error.detail)]
+        : loggable(error),
     );
     return { done: false, error: "failed", wrote };
   } finally {
