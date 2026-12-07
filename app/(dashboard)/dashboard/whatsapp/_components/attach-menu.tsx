@@ -3,6 +3,7 @@
 import {
   useEffect,
   useRef,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -124,6 +125,20 @@ export function AttachButton({
   );
 }
 
+/** Under Tailwind's `sm` the choices stand one under another (a phone). */
+const NARROW = "(max-width: 639.98px)";
+
+function subscribeNarrow(onChange: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const query = window.matchMedia(NARROW);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function isNarrow(): boolean {
+  return typeof window !== "undefined" && !!window.matchMedia?.(NARROW).matches;
+}
+
 /**
  * What the clip can add, as ONE ROW of choices under the line of how long is
  * left and above the box (the owner's request, 2026-12-07, in place of a small
@@ -131,7 +146,12 @@ export function AttachButton({
  * template, each with a word of what it is for. Each appears only when the
  * screen can do it (`attachChoices`).
  *
- * A toolbar: the arrows (and Home, End) move along it, Escape closes it and
+ * On a phone (under `sm`) the same choices stand one under another, as a list
+ * the width of the box (the owner's request, 2026-12-07): a row would hide the
+ * last ones off the screen.
+ *
+ * A toolbar: the arrows (left and right, up and down, Home, End) move along
+ * it whichever way it stands, Escape closes it and
  * gives the focus back to the clip, and it takes the focus when it opens.
  * Choosing is not a value kept here: the row closes and the box does what the
  * choice says.
@@ -157,6 +177,7 @@ export function AttachTray({
   const t = useTranslations("dashboard.whatsappInbox.reply");
   const row = useRef<HTMLDivElement>(null);
   const choices = attachChoices({ files, templates });
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
 
   useEffect(() => {
     if (autoFocus) row.current?.querySelector("button")?.focus();
@@ -171,8 +192,8 @@ export function AttachTray({
       event.preventDefault();
       buttons[(index + buttons.length) % buttons.length]?.focus();
     };
-    if (event.key === "ArrowRight") go(at + 1);
-    else if (event.key === "ArrowLeft") go(at - 1);
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") go(at + 1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") go(at - 1);
     else if (event.key === "Home") go(0);
     else if (event.key === "End") go(buttons.length - 1);
     else if (event.key === "Escape") {
@@ -187,9 +208,9 @@ export function AttachTray({
       ref={row}
       role="toolbar"
       aria-label={t("attach.label")}
-      aria-orientation="horizontal"
+      aria-orientation={narrow ? "vertical" : "horizontal"}
       onKeyDown={onKeyDown}
-      className="flex gap-2 overflow-x-auto pb-1"
+      className="flex flex-col gap-2 sm:flex-row sm:overflow-x-auto sm:pb-1"
     >
       {choices.map((choice, index) => (
         <button
@@ -199,7 +220,7 @@ export function AttachTray({
           tabIndex={index === 0 ? 0 : -1}
           data-attach={choice}
           onClick={() => onChoose(choice)}
-          className="border-sand-200 hover:bg-sand-100 focus-visible:ring-petroleum-500 flex min-w-40 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3 py-2 text-left transition-colors outline-none focus-visible:ring-2"
+          className="border-sand-200 hover:bg-sand-100 focus-visible:ring-petroleum-500 flex w-full cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3 py-2 text-left transition-colors outline-none focus-visible:ring-2 sm:w-auto sm:min-w-40 sm:shrink-0"
         >
           <span className="bg-sand-100 text-petroleum-600 inline-flex size-9 shrink-0 items-center justify-center rounded-xl">
             {ICONS[choice]}
