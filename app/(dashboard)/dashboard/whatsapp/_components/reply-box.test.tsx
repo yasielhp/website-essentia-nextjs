@@ -228,10 +228,10 @@ describe("the clip and its row", () => {
     expect(stops).toEqual(["0", "-1", "-1", "-1", "-1"]);
   });
 
-  test("the line of how long is left is at the top, on the left, not centred", () => {
+  test("the line of how long is left is at the top, centred", () => {
     const line = /<p class="([^"]*)">Puedes responder/.exec(box())?.[1];
-    expect(line).toContain("text-left");
-    expect(line).not.toContain("text-center");
+    expect(line).toContain("text-center");
+    expect(line).not.toContain("text-left");
     // Above the box.
     const html = box();
     expect(html.indexOf("Puedes responder")).toBeLessThan(

@@ -269,7 +269,7 @@ export function ReplyBox({
       >
         {/* How long is left, at the top on the left (the owner's choice,
             2026-12-07), and under it the row the clip opens. */}
-        <p className="text-petroleum-400 text-left text-xs">
+        <p className="text-petroleum-400 text-center text-xs">
           {state.hours > 0
             ? t("windowLeft", { hours: state.hours, minutes: state.minutes })
             : t("windowLeftMinutes", { minutes: state.minutes })}
