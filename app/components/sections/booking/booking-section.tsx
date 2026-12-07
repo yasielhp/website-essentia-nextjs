@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { BookingStepper } from "./booking-stepper";
+import { BookingWays } from "./booking-ways";
 
 /**
  * The heading is rendered on the server, the stepper is not.
@@ -22,6 +23,7 @@ export default async function BookingSection() {
           </h1>
           <p className="text-petroleum-400">{t("subheading")}</p>
         </div>
+        <BookingWays />
         <BookingStepper />
       </div>
     </section>

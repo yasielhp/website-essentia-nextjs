@@ -81,6 +81,7 @@ import { resumePlan } from "./resume-plan";
 import { Button } from "@components/ui/button";
 import { startAgainPlan, stepsLocked } from "./booking-lock";
 import { COUPON_ROW_ID } from "./steps/coupon-line";
+import { BookingHelpButton } from "./help-button";
 
 type BookingLocalState = {
   contactId: string | null;
@@ -710,6 +711,7 @@ function BookingContentInner() {
         >
           {tResume("loading")}
         </p>
+        <BookingHelpButton stepId={currentStepId} />
       </div>
     );
   }
@@ -858,6 +860,10 @@ function BookingContentInner() {
           onClose={() => setRedsysForm(null)}
         />
       )}
+
+      {/* Out of the flow (fixed, bottom right) and over nothing the form
+          decides: it only says which step she is on. */}
+      <BookingHelpButton stepId={currentStepId} />
     </div>
   );
 }
