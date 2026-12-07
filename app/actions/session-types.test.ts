@@ -511,7 +511,10 @@ describe("nothing else writes a session type", () => {
    * `service_tiers` (the prices), `staff_tiers` (who performs each one, saved
    * in the same call) and `service_settings` (the services: deleting one takes
    * its session types with it, through the foreign key, whatever the session
-   * types' own protection says).
+   * types' own protection says). Each has ONE module that writes it: the
+   * session types' save for the first two, and the services' own for the
+   * third, which writes one thing only (a service's two switches, «Se puede
+   * reservar» and «Se ve en la web»; `service-state.test.ts` holds it to that).
    *
    * THIS IS A REMINDER, NOT THE BARRIER. Being text, it cannot see a table
    * name put together at run time (a template literal, a value that arrives
@@ -547,13 +550,16 @@ describe("nothing else writes a session type", () => {
   const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
   const SAVE = "app/lib/session-types/save.ts";
+  const SERVICE_SAVE = "app/lib/services/save-state.ts";
   /** Each table and the only modules that may write it. */
   const WRITERS: Record<string, string[]> = {
     service_tiers: [SAVE],
     staff_tiers: [SAVE],
-    // Nothing writes a service: its name and whether it is offered are set in
-    // the database. A screen for it needs its own server action first.
-    service_settings: [],
+    // A service's two switches (`active` and `visible`), from Settings, through
+    // its own server action (`setServiceState`). Nothing else of a service is
+    // written by the code: its name and its row are set in the database, and
+    // nothing creates or deletes one.
+    service_settings: [SERVICE_SAVE],
   };
   const TABLES = Object.keys(WRITERS);
   const named = (table: string) => `["'\`]${table}["'\`]`;
@@ -582,6 +588,7 @@ describe("nothing else writes a session type", () => {
     expect(all).toContain("app/llms.txt/route.ts");
     expect(all).toContain("i18n/request.ts");
     expect(all).toContain(SAVE);
+    expect(all).toContain(SERVICE_SAVE);
     expect(all.some((path) => path.includes(".test."))).toBe(false);
     expect(all.length).toBeGreaterThan(500);
   });
@@ -591,25 +598,44 @@ describe("nothing else writes a session type", () => {
     (table) => {
       // If a list grows (a way to create or delete one, a tool that edits
       // prices), the new writer has to be on the server, check who is asking,
-      // and tell the site afterwards, as this one does.
+      // and tell the site afterwards, as these two do.
       const writers = all.filter((path) => notARead(table).test(read(path)));
       expect(writers).toEqual(WRITERS[table]!);
     },
   );
 
-  test("the module that writes them is the server's: service key, administrators, no browser client", () => {
-    const source = read(SAVE);
-    expect({
-      client: /^\s*["']use client["']/m.test(source),
-      browserClient: BROWSER_CLIENT.test(source),
-      serviceKey: source.includes("getAdminClient()"),
-      administrators: source.includes("requireRole(accessToken, ADMIN_ROLES)"),
-    }).toEqual({
-      client: false,
-      browserClient: false,
-      serviceKey: true,
-      administrators: true,
-    });
+  test.each([SAVE, SERVICE_SAVE])(
+    "the module that writes them is the server's: service key, administrators, no browser client (%s)",
+    (writer) => {
+      const source = read(writer);
+      expect({
+        client: /^\s*["']use client["']/m.test(source),
+        browserClient: BROWSER_CLIENT.test(source),
+        serviceKey: source.includes("getAdminClient()"),
+        administrators: source.includes(
+          "requireRole(accessToken, ADMIN_ROLES)",
+        ),
+      }).toEqual({
+        client: false,
+        browserClient: false,
+        serviceKey: true,
+        administrators: true,
+      });
+    },
+  );
+
+  test("the services' writer asks who is calling BEFORE it makes the client or looks at what was sent", () => {
+    const source = read(SERVICE_SAVE);
+    const who = source.indexOf("requireRole(accessToken, ADMIN_ROLES)");
+    expect(who).toBeGreaterThan(-1);
+    expect(source.indexOf("getAdminClient()")).toBeGreaterThan(who);
+    expect(source.indexOf("serviceStateInput.safeParse(")).toBeGreaterThan(who);
+    // One write: an update of the row named, never an insert or a delete.
+    expect(source.match(/\.from\(/g)).toHaveLength(1);
+    expect(source).toMatch(
+      /from\("service_settings"\)\s*\.update\(patch\)\s*\.eq\("id", serviceId\)/,
+    );
+    expect(source).not.toMatch(/\.(insert|upsert|delete)\s*\(/);
   });
 
   test("nothing that runs in the browser, or holds its client, writes any of them", () => {
@@ -755,6 +781,27 @@ describe("nothing else writes a session type", () => {
     const refresh = source.indexOf("refreshTierPrices(", write);
     expect(write).toBeGreaterThan(-1);
     expect(refresh).toBeGreaterThan(write);
+  });
+
+  test("the switches' action tells the site after the write, in the same call", () => {
+    const source = read("app/actions/service-state.ts");
+    const write = source.indexOf("saveServiceStateCore(");
+    const refresh = source.indexOf("refreshSite(", write);
+    expect(write).toBeGreaterThan(-1);
+    expect(refresh).toBeGreaterThan(write);
+  });
+
+  test("the switches of Settings save through the action, and only read the table", () => {
+    const source = read(
+      "app/components/dashboard/settings/service-switches.tsx",
+    );
+    expect({
+      callsTheAction: source.includes("setServiceState("),
+      // It holds the browser's client: the read of the two switches, with the
+      // team's own session, and nothing else of the table.
+      reads: /readServiceStates\(insforge\.database\)/.test(source),
+      namesTheTable: source.includes("service_settings"),
+    }).toEqual({ callsTheAction: true, reads: true, namesTheTable: false });
   });
 
   test("the form of Settings saves through the action", () => {
