@@ -201,6 +201,8 @@ describe("the list", () => {
     expect(by.a!.receiptPending).toBe(false);
     expect(by.d!.expired).toBe(true);
     expect(by.a!.expired).toBe(false);
+    // The bank's order is, to match a card against the Redsys portal.
+    expect(by.a!.redsysOrder).toBe("12345678G001");
     // The dedication is not for the list.
     expect(JSON.stringify(reply)).not.toContain("cariño");
   });

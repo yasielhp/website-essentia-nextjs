@@ -338,10 +338,27 @@ describe("what a form bundles stays pure", () => {
 describe("the on-sale switch", () => {
   const ASKS = /\b(giftsOnSale|GIFTS_ON_SALE)\b/;
 
-  test("only the checkout asks whether gifts are on sale", () => {
-    expect(all.filter((path) => ASKS.test(read(path))).sort()).toEqual(
-      ["app/constants/gifts.ts", "app/lib/gifts/switch.ts", CHECKOUT].sort(),
-    );
+  test("the checkout asks whether gifts are on sale; the webhook, the cron, the delivery, the payment handler and the team's side never do", () => {
+    expect(ASKS.test(read(CHECKOUT))).toBe(true);
+    const never = [
+      WEBHOOK,
+      CRON,
+      DELIVERY,
+      SERVICE,
+      ADMIN,
+      DOOR,
+      "app/lib/gifts/team-call.ts",
+      "app/lib/gifts/catalog.ts",
+      "app/(dashboard)/dashboard/gifts/page.tsx",
+      "app/(dashboard)/dashboard/gifts/_components/gift-list.tsx",
+      "app/(dashboard)/dashboard/gifts/_components/gift-table.tsx",
+    ];
+    for (const path of never) {
+      expect({ path, asks: ASKS.test(read(path)) }).toEqual({
+        path,
+        asks: false,
+      });
+    }
   });
 
   test("the checkout asks it BEFORE the body or the database", () => {

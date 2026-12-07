@@ -68,7 +68,15 @@ export async function handleGiftPaid(
       status: string;
       price_cents: number;
     } | null;
-    if (error || !order) {
+    if (error) {
+      // The webhook found this gift a moment ago, so a read that fails here is
+      // money taken and nothing recorded, not an unknown order.
+      console.error(
+        `[handleGiftPaid] PAYMENT NOT RECORDED: the gift of Redsys order ${redsysOrder} could not be read: settle it by hand`,
+      );
+      return;
+    }
+    if (!order) {
       console.error("[handleGiftPaid] no gift for the order", redsysOrder);
       return;
     }

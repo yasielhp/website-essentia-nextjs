@@ -63,6 +63,9 @@ export function GiftTable({
             >
               <td className="px-3 py-3 font-mono whitespace-nowrap">
                 {card.code ?? "—"}
+                <span className="text-petroleum-400 block font-sans text-xs">
+                  {card.redsysOrder}
+                </span>
               </td>
               <td className="px-3 py-3">
                 {card.treatmentName}

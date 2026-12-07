@@ -25,6 +25,7 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
   recipientName: "Lucía Destinataria",
   recipientEmail: "lucia@example.test",
   locale: "es",
+  redsysOrder: "12345678G001",
   deliverOn: null,
   expiresOn: "2027-12-07",
   paidAt: "2026-12-07T10:00:00.000Z",
@@ -58,6 +59,7 @@ describe("the gift cards table", () => {
       const copy = GIFT_COPY[locale];
       for (const text of [
         "ESS-ABCDEFGH",
+        "12345678G001",
         "Espira",
         "30 min",
         "Ana Remitente",

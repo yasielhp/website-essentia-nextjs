@@ -38,6 +38,12 @@ export type GiftCardView = {
   recipientName: string;
   recipientEmail: string;
   locale: "es" | "en";
+  /**
+   * The bank's order number: the one thing to match a card against the Redsys
+   * portal by hand (a card still `pending` long after its purchase may be a
+   * payment the webhook never recorded). Not personal data.
+   */
+  redsysOrder: string;
   /** The Canary day it is to be delivered; null is right after the payment. */
   deliverOn: string | null;
   /** The last day it works (Canary, inclusive). */
@@ -87,6 +93,7 @@ type Row = {
   recipient_name: string;
   recipient_email: string;
   locale: "es" | "en";
+  redsys_order: string;
   deliver_on: string | null;
   expires_at: string | null;
   paid_at: string | null;
@@ -99,7 +106,7 @@ type Row = {
 };
 
 const LIST_FIELDS =
-  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at";
+  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at";
 
 const PAID_STATES = ["paid", "delivered", "redeemed"];
 
@@ -116,6 +123,7 @@ export function toGiftView(row: Row, today: string): GiftCardView {
     recipientName: row.recipient_name,
     recipientEmail: row.recipient_email,
     locale: row.locale,
+    redsysOrder: row.redsys_order,
     deliverOn: row.deliver_on,
     expiresOn: row.expires_at,
     paidAt: row.paid_at,

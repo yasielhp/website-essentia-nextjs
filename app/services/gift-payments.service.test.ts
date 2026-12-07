@@ -209,6 +209,18 @@ describe("handleGiftPaid: recording the payment", () => {
     expect(card().status).toBe("delivered");
   });
 
+  test("a read that FAILS is not an unknown order: it says the payment was not recorded", async () => {
+    boot([pending()], { failAll: { code: "57P01", message: "Ana" } });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    await handleGiftPaid(ORDER, 7000, NOON);
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(logged).toContain("PAYMENT NOT RECORDED");
+    expect(logged).toContain(ORDER);
+    expect(logged).not.toContain("Ana");
+    expect(sent).toEqual([]);
+  });
+
   test("an unknown order is traced by its number and writes nothing", async () => {
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     await handleGiftPaid("00000000G000", 7000, NOON);
