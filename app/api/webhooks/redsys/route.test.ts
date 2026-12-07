@@ -73,6 +73,8 @@ let bookingRow: Record<string, unknown> | null = null;
 let earlierCheckout: string | null = null;
 let bonusRow: Record<string, unknown> | null = null;
 let giftRow: Record<string, unknown> | null = null;
+/** The gift lookup fails (the table is not there yet): PostgREST answers an error, it does not throw. */
+let giftError: { code: string; message: string } | null = null;
 /** Every table the route asked about, in order: the lookups' order is pinned. */
 let queried: string[] = [];
 let writes: Write[] = [];
@@ -104,7 +106,11 @@ function chain(table: string): unknown {
       };
     }
     if (table === "bonus_orders") return { data: bonusRow, error: null };
-    if (table === "gift_cards") return { data: giftRow, error: null };
+    if (table === "gift_cards") {
+      return giftError
+        ? { data: null, error: giftError }
+        : { data: giftRow, error: null };
+    }
     return { data: null, error: null };
   };
   const proxy: unknown = new Proxy(() => {}, {
@@ -197,6 +203,7 @@ beforeEach(() => {
   bookingRow = { id: "b-1", payment_status: "paid" };
   bonusRow = null;
   giftRow = null;
+  giftError = null;
   queried = [];
   earlierCheckout = null;
   writes = [];
@@ -334,6 +341,32 @@ describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
       "bonus_orders",
       "gift_cards",
     ]);
+  });
+
+  test("the gift table not being there yet (a read that errors) is an unknown order: acknowledged, traced, and nothing is paid or written", async () => {
+    // The code can be deployed dark BEFORE the migration is applied. A payment
+    // for a booking or a bonus never reaches this lookup (the tests below), and
+    // one that is neither ends here with Redsys told "OK" so it stops retrying.
+    bookingRow = null;
+    giftError = {
+      code: "42P01",
+      message: 'relation "gift_cards" does not exist',
+    };
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({
+      Ds_Order: GIFT_ORDER,
+      Ds_TransactionType: "0",
+      Ds_Response: "0000",
+      Ds_Amount: "7000",
+    });
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(res).toEqual({ status: 200, body: "OK" });
+    expect(logged).toContain("no booking, bonus or gift for order");
+    expect(giftPaid).toEqual([]);
+    expect(paid).toEqual([]);
+    expect(bonusPaid).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
   test("a booking is found first and the gift table is never asked", async () => {

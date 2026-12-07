@@ -111,6 +111,17 @@ Un tercero, trivial: `app/constants/gifts.ts` citaba el nombre de la tabla en un
 
 ---
 
+### Desplegar apagado antes de aplicar la migración: qué está probado y qué no
+
+El encabezado de la migración dice «aplicar primero, desplegar después», pero el código está hecho para poder desplegarse apagado **antes** que la tabla. Lo que sigue es lo que hay **probado con un error de base de datos simulado** (`42P01`, tabla inexistente) y lo que es solo lectura del código:
+
+- **Checkout** (`gift-session`): con `GIFTS_ON_SALE` apagado responde 404 antes de leer nada (probado); si se activara sin tabla, el insert falla y responde `order_failed` sin abrir ningún pago (probado).
+- **Webhook de Redsys:** un pedido de reserva o de bono nunca llega a la consulta de regalos (probado: «la tabla de regalos no se pregunta»). Un pedido que no es de ninguno, con la tabla ausente, se da por pedido desconocido: responde «OK» (para que Redsys no reintente), deja la traza «no booking, bonus or gift for order» y no escribe nada (**probado en la integración**: la consulta de `gift_cards` que devuelve error no lanza, PostgREST responde un error, y el código no lo mira).
+- **Cron `gift-delivery`:** una lectura que falla responde **500 y no envía nada** (probado). Hasta que se aplique la migración, el cron horario dejará un 500 por hora en los registros de Vercel. No hace daño, pero es ruido que puede esconder un fallo real: si el despliegue va a ir por delante de la migración, conviene que sea un rato corto.
+- **Panel `/dashboard/gifts`:** una base que falla responde «failed», nunca una lista vacía (probado), y la página lo dice. La entrada del menú lateral se ve igualmente para administradores.
+- **Páginas públicas:** en producción `giftsShown()` es falso, así que la página responde 404, no hay entrada de menú ni sección de portada, y **no se lee ninguna tabla**.
+- **No probado:** la forma real del error de un PostgREST/Supabase sin la tabla (`PGRST205` o `42P01`); el código trata cualquier error igual, sin distinguirlo.
+
 ## 4. Textos provisionales (placeholders)
 
 Todo el **inglés** es una propuesta nuestra para que Alex la revise antes de publicar (T1: hero, Sobre nosotros, introducción de bonos, «Essentia Method»; T2: `ways.*`, `help.*`, `payInFull.*`; T3: `messages/en/method.json` y el inglés reescrito de `wellness.json` y `services-data.ts`; T4a: correos y panel; T4b: `messages/en/gifts.json`).
