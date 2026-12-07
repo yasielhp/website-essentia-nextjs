@@ -1653,7 +1653,16 @@
         "when": "When it shows",
         "coupon": "Coupon",
         "text": "Text",
-        "name": "Name"
+        "name": "Name",
+        "kind": "Kind of window"
+      },
+      "kind": {
+        "description": "What the window does with the person who sees it.",
+        "label": "Kind",
+        "button": "With a button: announces the coupon and leads to booking",
+        "capture": "Asks for the email: sends the code by email",
+        "buttonHelp": "The window as it has always been: it says the coupon, keeps its code and leads to booking (or to the address you set).",
+        "captureHelp": "It asks for an email address and subscribes whoever gives it to the news, with their consent. The coupon code is NOT shown in the window: it arrives by email at that address, with the link to unsubscribe. Whoever unsubscribed before is not subscribed again."
       },
       "name": {
         "label": "Window name",
@@ -1710,6 +1719,7 @@
         "none": "No coupon",
         "noneHelp": "With no coupon, the window only announces: its button leads to the address you enter or, if you enter none, to booking.",
         "conditionsHelp": "The button keeps the code for the payment step wherever it leads; the discount is applied at payment. If the coupon has conditions (new clients, newsletter subscribers), say so in the text: they are checked at payment, once there is an email address.",
+        "captureHelp": "It is the code that is emailed to whoever leaves an address: the window does not show it. Needed for the window to show. If the coupon has conditions (new clients, newsletter subscribers), say so in the text: they are checked at payment.",
         "loading": "Loading the coupons…",
         "failed": "The coupons could not be loaded. The saved coupon is kept as it is.",
         "retry": "Try again",
@@ -1743,6 +1753,10 @@
           "label": "Button",
           "help": "Needed for the window to show. What the button says, for example “Book”."
         },
+        "buttonCapture": {
+          "label": "Send button",
+          "help": "Needed for the window to show. What the button that sends the email says, for example “ACTIVATE YOUR 10%”."
+        },
         "topLine": {
           "label": "First line",
           "help": "The line above everything, for example «Welcome to Essentia». Optional."
@@ -1766,7 +1780,10 @@
         "leadsToNewTab": "Leads to: {address} (opens in a new tab)",
         "leadsToBooking": "Leads to: booking (the default)",
         "leadsToInvalid": "The address is not valid: it cannot be saved",
-        "keepsCoupon": "Keeps the coupon {code} for the payment step"
+        "keepsCoupon": "Keeps the coupon {code} for the payment step",
+        "captureSends": "When they give their email, the code {code} is emailed to them. The window does not show it.",
+        "captureNoCoupon": "The coupon is still to be chosen: with none there is no code to send and the window does not show.",
+        "emailField": "Email"
       },
       "warnings": {
         "heading": "Warnings",

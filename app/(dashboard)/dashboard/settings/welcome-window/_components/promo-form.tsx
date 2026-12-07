@@ -58,9 +58,11 @@ import {
 } from "@/lib/promo/form-warnings";
 import {
   codePointLength,
+  PROMO_KINDS,
   PROMO_LIMITS,
   PROMO_LOCALES,
   type PromoField as PromoFieldName,
+  type PromoKind,
   type PromoLocale,
   type PromoModal,
   type PromoTextKey,
@@ -336,20 +338,34 @@ export function PromoForm({
   const shownDiscount =
     options.find((o) => o.code === state.couponCode.trim().toUpperCase())
       ?.discount ?? null;
+  const capture = state.kind === "capture";
   const textFields: {
     key: PromoTextKey;
+    /** The words of the label and the help, when they are not the key's own. */
+    words?: string;
     multiline?: boolean;
     required?: boolean;
     /** An address, not words: no capitals, no spell check, the address keyboard. */
     address?: boolean;
-  }[] = [
-    { key: "eyebrow" },
-    { key: "title", required: true },
-    { key: "body", multiline: true },
-    { key: "button", required: true },
-    // Where the button leads, under the button's own text (optional).
-    { key: "url", address: true },
-  ];
+  }[] = capture
+    ? // The composition of a window that asks for an address, in the order the
+      // visitor reads it. It has no address of its own: it leads nowhere.
+      [
+        { key: "topLine" },
+        { key: "eyebrow" },
+        { key: "title", required: true },
+        { key: "body", multiline: true },
+        { key: "button", words: "buttonCapture", required: true },
+        { key: "fineprint", multiline: true },
+      ]
+    : [
+        { key: "eyebrow" },
+        { key: "title", required: true },
+        { key: "body", multiline: true },
+        { key: "button", required: true },
+        // Where the button leads, under the button's own text (optional).
+        { key: "url", address: true },
+      ];
 
   // The page of a window that exists is titled with its name as saved (what the
   // list in Settings calls it); a new one says it is new.
@@ -549,6 +565,38 @@ export function PromoForm({
               </PromoField>
             </Section>
 
+            <Section
+              title={t("sections.kind")}
+              description={t("kind.description")}
+            >
+              <PromoField
+                id="promo-kind"
+                label={t("kind.label")}
+                help={t(capture ? "kind.captureHelp" : "kind.buttonHelp")}
+                error={errors["content.kind"]}
+              >
+                <select
+                  id="promo-kind"
+                  name="content.kind"
+                  value={state.kind}
+                  onChange={(e) =>
+                    change({ kind: e.target.value as PromoKind }, [
+                      "content.kind",
+                      "couponCode",
+                    ])
+                  }
+                  disabled={submitting}
+                  className={SELECT_CLASS}
+                >
+                  {PROMO_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t(`kind.${kind}`)}
+                    </option>
+                  ))}
+                </select>
+              </PromoField>
+            </Section>
+
             {warnings.length > 0 && (
               // A plain group, not a live region: the warnings change as the
               // fields are typed in, and a live region would read each one
@@ -691,9 +739,11 @@ export function PromoForm({
               )}
               <p className="text-petroleum-400 text-xs">
                 {t(
-                  state.couponCode === ""
-                    ? "coupon.noneHelp"
-                    : "coupon.conditionsHelp",
+                  capture
+                    ? "coupon.captureHelp"
+                    : state.couponCode === ""
+                      ? "coupon.noneHelp"
+                      : "coupon.conditionsHelp",
                 )}
               </p>
             </Section>
@@ -718,68 +768,70 @@ export function PromoForm({
                   {t("text.languageHint")}
                 </p>
               </div>
-              {textFields.map(({ key, multiline, required, address }) => {
-                const id = `promo-${language}-${key}`;
-                const field: PromoFieldName = `content.${language}.${key}`;
-                const props = {
-                  id,
-                  name: field,
-                  value: text[key],
-                  onChange: (
-                    e: React.ChangeEvent<
-                      HTMLInputElement | HTMLTextAreaElement
-                    >,
-                  ) => setText(language, key, e.target.value),
-                  disabled: submitting,
-                  autoComplete: "off",
-                };
-                return (
-                  <PromoField
-                    key={id}
-                    id={id}
-                    label={t(`text.${key}.label`)}
-                    help={t(`text.${key}.help`)}
-                    error={errors[field]}
-                    required={required}
-                    counter={{
-                      used: codePointLength(text[key].trim()),
-                      max: PROMO_LIMITS[key],
-                    }}
-                  >
-                    {multiline ? (
-                      <textarea
-                        {...props}
-                        rows={4}
-                        // One paragraph: Enter does not add a line break (a
-                        // pasted one is refused on save, by its field).
-                        onKeyDown={(e) => {
-                          if (
-                            keyAddsLineBreak({
-                              key: e.key,
-                              composing: e.nativeEvent.isComposing,
-                            })
-                          ) {
-                            e.preventDefault();
-                          }
-                        }}
-                        className={TEXTAREA_CLASS}
-                      />
-                    ) : address ? (
-                      <input
-                        {...props}
-                        type="text"
-                        inputMode="url"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        placeholder={PROMO_URL_EXAMPLES[language]}
-                        className={INPUT_CLASS}
-                      />
-                    ) : (
-                      <input {...props} type="text" className={INPUT_CLASS} />
-                    )}
-                  </PromoField>
-                );
-              })}
+              {textFields.map(
+                ({ key, words, multiline, required, address }) => {
+                  const id = `promo-${language}-${key}`;
+                  const field: PromoFieldName = `content.${language}.${key}`;
+                  const props = {
+                    id,
+                    name: field,
+                    value: text[key],
+                    onChange: (
+                      e: React.ChangeEvent<
+                        HTMLInputElement | HTMLTextAreaElement
+                      >,
+                    ) => setText(language, key, e.target.value),
+                    disabled: submitting,
+                    autoComplete: "off",
+                  };
+                  return (
+                    <PromoField
+                      key={id}
+                      id={id}
+                      label={t(`text.${words ?? key}.label`)}
+                      help={t(`text.${words ?? key}.help`)}
+                      error={errors[field]}
+                      required={required}
+                      counter={{
+                        used: codePointLength(text[key].trim()),
+                        max: PROMO_LIMITS[key],
+                      }}
+                    >
+                      {multiline ? (
+                        <textarea
+                          {...props}
+                          rows={4}
+                          // One paragraph: Enter does not add a line break (a
+                          // pasted one is refused on save, by its field).
+                          onKeyDown={(e) => {
+                            if (
+                              keyAddsLineBreak({
+                                key: e.key,
+                                composing: e.nativeEvent.isComposing,
+                              })
+                            ) {
+                              e.preventDefault();
+                            }
+                          }}
+                          className={TEXTAREA_CLASS}
+                        />
+                      ) : address ? (
+                        <input
+                          {...props}
+                          type="text"
+                          inputMode="url"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          placeholder={PROMO_URL_EXAMPLES[language]}
+                          className={INPUT_CLASS}
+                        />
+                      ) : (
+                        <input {...props} type="text" className={INPUT_CLASS} />
+                      )}
+                    </PromoField>
+                  );
+                },
+              )}
             </Section>
           </div>
 
@@ -789,6 +841,7 @@ export function PromoForm({
             </p>
             <PromoPreview
               text={text}
+              kind={state.kind}
               code={shownCode}
               discount={shownDiscount}
               language={language}

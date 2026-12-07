@@ -450,8 +450,19 @@ export function shapeWelcomeWindow(
           title: text.title,
           body: text.body,
           button: text.button,
-          // Empty is the booking page of the visitor's language.
-          url: text.url === "" ? null : text.url,
+          // Empty is the booking page of the visitor's language. A window that
+          // asks for an address leads nowhere.
+          url:
+            setting.content.kind === "capture" || text.url === ""
+              ? null
+              : text.url,
+          // The two lines only a window that asks for an address has.
+          ...(setting.content.kind === "capture"
+            ? {
+                top_line: text.topLine ?? "",
+                fineprint: text.fineprint ?? "",
+              }
+            : {}),
         },
       ];
     }),
@@ -463,6 +474,10 @@ export function shapeWelcomeWindow(
     unreadable: false,
     updated_at: versionOf(read),
     enabled: setting.enabled,
+    // `button` (it shows the coupon's code and leads to booking) or `capture`
+    // (it asks for an address and e-mails the code: the code is NOT in the
+    // window and not in what the site answers).
+    kind: setting.content.kind ?? "button",
     delay_seconds: setting.delaySeconds,
     ...datesOf(setting),
     dates_state: promoDatesState(setting, now),
@@ -492,6 +507,7 @@ export function shapeWindowListItem(
       id: read.id,
       name: read.name,
       enabled: null,
+      kind: null,
       starts_at: null,
       ends_at: null,
       starts_on: null,
@@ -511,6 +527,7 @@ export function shapeWindowListItem(
     id: read.id,
     name: setting.name,
     enabled: setting.enabled,
+    kind: setting.content.kind ?? "button",
     ...datesOf(setting),
     dates_state: promoDatesState(setting, now),
     complete_languages: PROMO_LOCALES.filter((locale) =>

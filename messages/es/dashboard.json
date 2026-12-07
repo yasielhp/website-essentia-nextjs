@@ -1653,7 +1653,16 @@
         "when": "Cuándo sale",
         "coupon": "Cupón",
         "text": "Texto",
-        "name": "Nombre"
+        "name": "Nombre",
+        "kind": "Tipo de ventana"
+      },
+      "kind": {
+        "description": "Qué hace la ventana con quien la ve.",
+        "label": "Tipo",
+        "button": "Con botón: anuncia el cupón y lleva a reservar",
+        "capture": "Pide el correo: envía el código por correo",
+        "buttonHelp": "La ventana de siempre: dice el cupón, guarda su código y lleva a reservar (o a la dirección que pongas).",
+        "captureHelp": "Pide el correo y suscribe a las novedades a quien lo da, con su consentimiento. El código del cupón NO se ve en la ventana: llega por correo a esa dirección, con el enlace para darse de baja. Quien se dio de baja antes no se vuelve a suscribir."
       },
       "name": {
         "label": "Nombre de la ventana",
@@ -1710,6 +1719,7 @@
         "none": "Sin cupón",
         "noneHelp": "Sin cupón, la ventana solo anuncia: su botón lleva a la dirección que pongas o, si no pones ninguna, a reservar.",
         "conditionsHelp": "El botón guarda el código para el paso de pago, lleve a donde lleve; el descuento se aplica al pagar. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban al pagar, cuando ya hay correo.",
+        "captureHelp": "Es el código que se envía por correo a quien deja su dirección: la ventana no lo enseña. Necesaria para que la ventana salga. Si el cupón tiene condiciones (clientas nuevas, suscritas a la newsletter), dilo en el texto: se comprueban al pagar.",
         "loading": "Cargando los cupones…",
         "failed": "No se pudieron cargar los cupones. El cupón guardado se conserva tal como está.",
         "retry": "Reintentar",
@@ -1743,6 +1753,10 @@
           "label": "Botón",
           "help": "Necesario para que se muestre la ventana. Lo que dice el botón, por ejemplo «Reservar»."
         },
+        "buttonCapture": {
+          "label": "Botón de enviar",
+          "help": "Necesario para que se muestre la ventana. Lo que dice el botón que envía el correo, por ejemplo «ACTIVA TU 10 %»."
+        },
         "topLine": {
           "label": "Primera línea",
           "help": "La línea de arriba de todo, por ejemplo «Bienvenida a Essentia». Opcional."
@@ -1766,7 +1780,10 @@
         "leadsToNewTab": "Lleva a: {address} (se abre en una pestaña nueva)",
         "leadsToBooking": "Lleva a: reservar (por defecto)",
         "leadsToInvalid": "La dirección no es válida: no se podrá guardar",
-        "keepsCoupon": "Guarda el cupón {code} para el paso de pago"
+        "keepsCoupon": "Guarda el cupón {code} para el paso de pago",
+        "captureSends": "Al dar su correo, se le envía el código {code} por correo. La ventana no lo enseña.",
+        "captureNoCoupon": "Falta elegir el cupón: sin él no hay código que enviar y la ventana no sale.",
+        "emailField": "Correo electrónico"
       },
       "warnings": {
         "heading": "Avisos",

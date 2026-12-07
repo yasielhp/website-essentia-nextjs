@@ -153,8 +153,8 @@ describe("what the copy promises, which the public side has to keep", () => {
     );
   });
 
-  test("the title and the button say what their asterisk means", () => {
-    for (const key of ["title", "button"]) {
+  test("the title and the button say what their asterisk means (the send button of a window that asks for an address too)", () => {
+    for (const key of ["title", "button", "buttonCapture"]) {
       expect(flat.es[`settings.welcomeWindow.text.${key}.help`]).toContain(
         "Necesario para que se muestre la ventana",
       );
@@ -175,6 +175,27 @@ describe("what the copy promises, which the public side has to keep", () => {
       "Settings › Welcome window",
     );
     expect(flat.en["coupons.validation.codeInWindow"]).not.toContain("'");
+  });
+
+  test("the window that asks for an address says its code is not in the window and that an address that unsubscribed stays off, and the validation key says why a coupon is needed", () => {
+    expect(flat.es["settings.welcomeWindow.kind.captureHelp"]).toContain(
+      "NO se ve en la ventana",
+    );
+    expect(flat.en["settings.welcomeWindow.kind.captureHelp"]).toContain(
+      "NOT shown in the window",
+    );
+    expect(flat.es["settings.welcomeWindow.kind.captureHelp"]).toContain(
+      "no se vuelve a suscribir",
+    );
+    expect(flat.en["settings.welcomeWindow.kind.captureHelp"]).toContain(
+      "not subscribed again",
+    );
+    expect(
+      flat.es["settings.welcomeWindow.validation.couponRequired"],
+    ).toContain("necesita un cupón");
+    expect(
+      flat.en["settings.welcomeWindow.validation.couponRequired"],
+    ).toContain("needs a coupon");
   });
 
   test("a text refused as not plain says invisible characters are refused too", () => {
@@ -221,6 +242,25 @@ describe("every key the code builds has a text", () => {
       (key) =>
         [`settings.welcomeWindow.text.${key}`, ["label", "help"]] as const,
     ),
+    // The kind of window and what only a window that asks for an address uses.
+    [
+      "settings.welcomeWindow.kind",
+      [
+        "description",
+        "label",
+        "button",
+        "capture",
+        "buttonHelp",
+        "captureHelp",
+      ],
+    ],
+    ["settings.welcomeWindow.sections", ["kind"]],
+    ["settings.welcomeWindow.text.buttonCapture", ["label", "help"]],
+    ["settings.welcomeWindow.coupon", ["captureHelp"]],
+    [
+      "settings.welcomeWindow.preview",
+      ["captureSends", "captureNoCoupon", "emailField"],
+    ],
     ["settings.welcomeWindow.delete.errors", PROMO_DELETE_ERROR_KEYS],
     ["settings.welcomeWindow.card.switchErrors", WELCOME_SWITCH_ERROR_KEYS],
     // `t(state)` of the row's pill, every state `card-status.ts` can give.

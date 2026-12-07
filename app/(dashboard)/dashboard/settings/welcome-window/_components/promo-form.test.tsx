@@ -1451,3 +1451,138 @@ describe("while the window's page loads", () => {
     expect(html).toContain('id="promo-form"');
   });
 });
+
+describe("the kind of window", () => {
+  const captureSetting = (over: Partial<PromoModal> = {}): PromoModal =>
+    setting({
+      content: {
+        kind: "capture",
+        es: {
+          topLine: "Bienvenida a Essentia",
+          eyebrow: "TU PRIMER MOMENTO DE BIENESTAR",
+          title: "−10 % en tu primera experiencia",
+          body: "Suscríbete a nuestras novedades.",
+          button: "ACTIVA TU 10 %",
+          fineprint: "Válido en sesiones individuales. No aplicable a bonos.",
+          url: "",
+        },
+        en: {
+          topLine: "",
+          eyebrow: "",
+          title: "",
+          body: "",
+          button: "",
+          fineprint: "",
+          url: "",
+        },
+      },
+      ...over,
+    });
+
+  test("a select with both kinds, set to the window's own: a button for a window that has none", () => {
+    const button = render();
+    expect(button).toContain("Tipo de ventana");
+    expect(button).toMatch(
+      /<select[^>]*id="promo-kind"[^>]*name="content.kind"/,
+    );
+    expect(button).toMatch(
+      /<option[^>]*value="button"[^>]*selected=""[^>]*>Con botón/,
+    );
+    expect(option(button, "capture")).toContain("Pide el correo");
+    const capture = render({ setting: captureSetting() });
+    expect(capture).toMatch(
+      /<option[^>]*value="capture"[^>]*selected=""[^>]*>Pide el correo/,
+    );
+  });
+
+  test("the help says what each kind does: the capture's says the code is NOT in the window, comes by e-mail, and an unsubscribed address stays off", () => {
+    expect(render()).toContain("lleva a reservar");
+    const html = render({ setting: captureSetting() });
+    expect(html).toContain("El código del cupón NO se ve en la ventana");
+    expect(html).toContain("llega por correo");
+    expect(html).toContain(
+      "Quien se dio de baja antes no se vuelve a suscribir",
+    );
+  });
+
+  test("a capture window's fields are the composition of the document, in its order, and it has no address of its own", () => {
+    const html = render({ setting: captureSetting() });
+    const order = [
+      'id="promo-es-topLine"',
+      'id="promo-es-eyebrow"',
+      'id="promo-es-title"',
+      'id="promo-es-body"',
+      'id="promo-es-button"',
+      'id="promo-es-fineprint"',
+    ].map((id) => html.indexOf(id));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).not.toContain('id="promo-es-url"');
+    // The button is the one that SENDS the address.
+    expect(html).toContain("Botón de enviar");
+    expect(html).toContain("Primera línea");
+    expect(html).toContain("Letra pequeña");
+  });
+
+  test("a button window has no top line, no small print: its fields are the ones it always had", () => {
+    const html = render();
+    expect(html).not.toContain('id="promo-es-topLine"');
+    expect(html).not.toContain('id="promo-es-fineprint"');
+    expect(html).toContain('id="promo-es-url"');
+    expect(html).not.toContain("Botón de enviar");
+  });
+
+  test("the coupon's help says it is the code that is e-mailed, and that the window does not show it", () => {
+    const html = render({ setting: captureSetting() });
+    expect(html).toContain("el código que se envía por correo");
+    expect(html).toContain("la ventana no lo enseña");
+    expect(html).not.toContain("El botón guarda el código");
+  });
+
+  test("in English too", () => {
+    const html = render({ setting: captureSetting(), locale: "en" });
+    expect(html).toContain("Kind of window");
+    expect(html).toContain("Asks for the email");
+    expect(html).toContain("Send button");
+    expect(html).toContain("The coupon code is NOT shown in the window");
+  });
+
+  test("the picture of a capture window: its composition, the field and the consent line, the code NOWHERE, and a line that says the code is e-mailed", () => {
+    const html = render({ setting: captureSetting() });
+    const picture = html.slice(html.indexOf("Vista previa"));
+    for (const word of [
+      "Bienvenida a Essentia",
+      "TU PRIMER MOMENTO DE BIENESTAR",
+      "−10 % en tu primera experiencia",
+      "Correo electrónico",
+      "Acepto la",
+      "ACTIVA TU 10 %",
+      "Válido en sesiones individuales. No aplicable a bonos.",
+    ]) {
+      expect(picture).toContain(word);
+    }
+    // The chip with the code is the button window's.
+    expect(picture).not.toContain("border-dashed px-4 py-1");
+    expect(picture).toContain(
+      "Al dar su correo, se le envía el código BIENVENIDA10 por correo. La ventana no lo enseña.",
+    );
+    // Nowhere to lead to: no «Lleva a».
+    expect(picture).not.toContain("Lleva a:");
+  });
+
+  test("a capture window with no coupon says so under the picture: without it there is no code to send and it does not show", () => {
+    const html = render({
+      setting: captureSetting({ couponCode: null, enabled: false }),
+    });
+    expect(html).toContain("Falta elegir el cupón");
+  });
+
+  test("the kind is saved as part of the form: the page's state holds it", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "promo-form.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('name="content.kind"');
+    expect(source).toMatch(/change\(\{ kind: e\.target\.value as PromoKind \}/);
+  });
+});

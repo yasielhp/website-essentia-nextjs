@@ -3,7 +3,7 @@
 import { createTranslator, useTranslations } from "next-intl";
 import { discountLine } from "@/components/promo-modal/decide";
 import type { DiscountLabel } from "@/lib/coupons/list-view";
-import type { PromoText } from "@/lib/promo/schema";
+import type { PromoKind, PromoText } from "@/lib/promo/schema";
 import { targetCaption } from "@/lib/promo/target-caption";
 import enCommon from "../../../../../../messages/en/common.json";
 import esCommon from "../../../../../../messages/es/common.json";
@@ -43,16 +43,25 @@ const COMMON = { es: esCommon, en: enCommon } as const;
  * it opens in a new tab) and, when the window names a coupon, that the button
  * keeps it for the payment step: text nodes only, decided by `targetCaption`.
  *
+ * A window that ASKS FOR AN ADDRESS (`kind: "capture"`) is drawn in the order
+ * of its composition (first line, caps line, headline, text, the field, her
+ * consent line, the button, the small print) and shows NO code: the code
+ * is not in the window, it is e-mailed. Under the frame a line says so, or says
+ * the coupon is still to be chosen, since without it the window does not show.
+ *
  * The real component lives on the public site and is built by its own task:
  * this is the dashboard's reading of it, and it is kept simple on purpose.
  */
 export function PromoPreview({
   text,
+  kind = "button",
   code,
   discount = null,
   language,
 }: {
   text: PromoText;
+  /** Whether the window has a button that leads somewhere, or asks for an address. */
+  kind?: PromoKind;
   /** The coupon's code, or null for a window with no coupon. */
   code: string | null;
   /** What that coupon takes off, when the list knows it: shown in the chip as on the site. */
@@ -66,6 +75,14 @@ export function PromoPreview({
     messages: COMMON[language],
     namespace: "promoModal",
   });
+  const tNews = createTranslator({
+    locale: language,
+    messages: COMMON[language],
+    namespace: "newsletter",
+  });
+  const capture = kind === "capture";
+  const topLine = (text.topLine ?? "").trim();
+  const fineprint = (text.fineprint ?? "").trim();
   const eyebrow = text.eyebrow.trim();
   const title = text.title.trim();
   const body = text.body.trim();
@@ -94,6 +111,9 @@ export function PromoPreview({
         className="bg-petroleum-700/70 relative flex min-h-[26rem] items-center justify-center overflow-hidden rounded-2xl p-5"
       >
         <div className="bg-sand-100 flex w-full max-w-xs flex-col items-center gap-3 rounded-3xl px-6 py-8 text-center break-words shadow-xl">
+          {capture && topLine !== "" && (
+            <p className="text-petroleum-500 text-xs">{topLine}</p>
+          )}
           {eyebrow !== "" && (
             <p className="text-petroleum-500 text-[0.65rem] font-medium tracking-[0.18em] uppercase">
               {eyebrow}
@@ -109,7 +129,7 @@ export function PromoPreview({
           {body !== "" && (
             <p className="text-petroleum-500 text-sm leading-relaxed">{body}</p>
           )}
-          {code !== null && (
+          {!capture && code !== null && (
             <p className="border-petroleum-300 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1 text-sm">
               <span className="font-mono tracking-wide break-all">{code}</span>
               {discountText !== null && (
@@ -120,6 +140,20 @@ export function PromoPreview({
               )}
             </p>
           )}
+          {capture && (
+            <>
+              <span className="border-petroleum-200 text-petroleum-400 flex h-10 w-full items-center rounded-full border bg-white px-4 text-left text-xs">
+                {tPromo("capture.emailPlaceholder")}
+              </span>
+              <span className="text-petroleum-500 flex w-full items-start gap-2 text-left text-[0.65rem] leading-snug">
+                <span className="border-petroleum-300 mt-px size-3.5 shrink-0 rounded-sm border bg-white" />
+                <span>
+                  {tNews("consentLabel")} {tNews("privacyPolicy")}{" "}
+                  {tPromo("capture.consentSuffix")}
+                </span>
+              </span>
+            </>
+          )}
           <span
             className={`mt-1 inline-flex rounded-full px-6 py-2.5 text-sm font-medium ${
               button === ""
@@ -129,25 +163,38 @@ export function PromoPreview({
           >
             {button === "" ? t("emptyButton") : button}
           </span>
+          {capture && fineprint !== "" && (
+            <p className="text-petroleum-500 text-[0.65rem] leading-snug">
+              {fineprint}
+            </p>
+          )}
         </div>
       </div>
       {/* Under the frame, as plain text a screen reader reads: where the button
           leads (the address as typed is a text node and never a link) and the
           coupon it keeps. */}
       <div className="flex flex-col gap-1">
-        <p className="text-petroleum-400 max-w-full text-xs break-words">
-          {where.kind === "address"
-            ? t(where.newTab ? "leadsToNewTab" : "leadsTo", {
-                address: where.address,
-              })
-            : where.kind === "invalid"
-              ? t("leadsToInvalid")
-              : t("leadsToBooking")}
-        </p>
-        {where.keepsCode !== null && (
+        {capture ? (
           <p className="text-petroleum-400 max-w-full text-xs break-words">
-            {t("keepsCoupon", { code: where.keepsCode })}
+            {code === null ? t("captureNoCoupon") : t("captureSends", { code })}
           </p>
+        ) : (
+          <>
+            <p className="text-petroleum-400 max-w-full text-xs break-words">
+              {where.kind === "address"
+                ? t(where.newTab ? "leadsToNewTab" : "leadsTo", {
+                    address: where.address,
+                  })
+                : where.kind === "invalid"
+                  ? t("leadsToInvalid")
+                  : t("leadsToBooking")}
+            </p>
+            {where.keepsCode !== null && (
+              <p className="text-petroleum-400 max-w-full text-xs break-words">
+                {t("keepsCoupon", { code: where.keepsCode })}
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

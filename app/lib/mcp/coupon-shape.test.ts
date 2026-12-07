@@ -748,6 +748,7 @@ describe("shapeWelcomeWindow", () => {
       "ends_at",
       "ends_on",
       "id",
+      "kind",
       "languages",
       "name",
       "shows_now",
@@ -959,6 +960,7 @@ describe("shapeWindowListItem", () => {
     "ends_at",
     "ends_on",
     "id",
+    "kind",
     "name",
     "shows_now",
     "starts_at",
@@ -982,6 +984,7 @@ describe("shapeWindowListItem", () => {
       id: W1,
       name: "Bienvenida",
       enabled: true,
+      kind: "button",
       starts_at: "2026-12-01T00:00:00.000Z",
       ends_at: "2026-12-31T23:59:59.999Z",
       starts_on: "2026-12-01",
@@ -1006,6 +1009,7 @@ describe("shapeWindowListItem", () => {
       id: W1,
       name: "Rota",
       enabled: null,
+      kind: null,
       starts_at: null,
       ends_at: null,
       starts_on: null,
@@ -1079,5 +1083,64 @@ describe("shapeNoWindowShowing", () => {
     const some = shapeNoWindowShowing(3, NOW);
     expect(Object.keys(some).sort()).toEqual(["as_of", "note", "shows_now"]);
     expect(some.note).toContain("list_welcome_windows");
+  });
+});
+
+describe("the kind of window, as the assistants read it", () => {
+  const shape = (read: WindowRead, coupon: WindowCoupon, now = NOW) =>
+    shapeWelcomeWindow(read, coupon, now) as Shaped;
+  const item = (read: WindowRead, coupon: WindowCoupon, now = NOW) =>
+    shapeWindowListItem(read, coupon, now) as Shaped;
+  const captureSetting = () =>
+    setting({
+      content: {
+        kind: "capture",
+        es: {
+          eyebrow: "TU PRIMER MOMENTO DE BIENESTAR",
+          title: "−10 %",
+          body: "",
+          button: "ACTIVA TU 10 %",
+          url: "/es/bienestar",
+          topLine: "Bienvenida a Essentia",
+          fineprint: "Válido en sesiones individuales.",
+        },
+        en: { eyebrow: "", title: "", body: "", button: "", url: "" },
+      },
+    });
+
+  test("a window with no kind is a button, and says so", () => {
+    expect(shape(saved(setting()), found()).kind).toBe("button");
+    expect(item(saved(setting()), found()).kind).toBe("button");
+  });
+
+  test("a capture window says capture, shows its two lines, leads nowhere (an address left in the row is not reported) and its languages carry no code", () => {
+    const shaped = shape(saved(captureSetting()), found()) as unknown as {
+      kind: string;
+      languages: Record<
+        string,
+        { url: string | null; top_line?: string; fineprint?: string }
+      >;
+    };
+    expect(shaped.kind).toBe("capture");
+    expect(shaped.languages.es!.top_line).toBe("Bienvenida a Essentia");
+    expect(shaped.languages.es!.fineprint).toBe(
+      "Válido en sesiones individuales.",
+    );
+    expect(shaped.languages.es!.url).toBeNull();
+    expect(item(saved(captureSetting()), found()).kind).toBe("capture");
+  });
+
+  test("a button window's languages have no top line or small print keys: its answer is the one it always was", () => {
+    const shaped = shape(saved(setting()), found()) as unknown as {
+      languages: Record<string, Record<string, unknown>>;
+    };
+    expect("top_line" in shaped.languages.es!).toBe(false);
+    expect("fineprint" in shaped.languages.es!).toBe(false);
+  });
+
+  test("a row that cannot be read has a kind of null: nothing is guessed", () => {
+    expect(
+      item(saved(null, { name: "Rota" }), { kind: "none" }).kind,
+    ).toBeNull();
   });
 });
