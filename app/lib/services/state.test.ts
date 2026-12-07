@@ -251,6 +251,46 @@ describe("the menus without the services that are off the site", () => {
     menuWithoutRoutes(maiMenu, Object.values(SERVICE_ROUTES));
     expect(JSON.stringify(maiMenu)).toBe(before);
   });
+
+  test("a section that is ONE page of a hidden service goes with it: the Essentia Method is a treatment of the manual therapies", () => {
+    const names = (menu: readonly { name: string }[]) =>
+      menu.map((section) => section.name);
+    expect(names(menuWithoutRoutes(maiMenu, []))).toContain("Essentia Method");
+    expect(
+      names(menuWithoutRoutes(maiMenu, [SERVICE_ROUTES["manual-therapies"]])),
+    ).not.toContain("Essentia Method");
+    // Only the service it hangs from takes it: not the other two.
+    for (const other of ["facial-therapies", "intravenous-therapy"] as const) {
+      expect(
+        names(menuWithoutRoutes(maiMenu, [SERVICE_ROUTES[other]])),
+      ).toContain("Essentia Method");
+    }
+  });
+
+  test("the hubs are not pages of a service: hiding a service leaves Wellness, Medicine, Experiences and Essentia in place", () => {
+    const menu = menuWithoutRoutes(maiMenu, Object.values(SERVICE_ROUTES));
+    expect(menu.map((section) => section.href)).toEqual(
+      maiMenu
+        .map((section) => section.href)
+        .filter((href) => !href.startsWith("/wellness/")),
+    );
+  });
+
+  test("a section is under a route only by whole segments: the manual-therapies-extra page of nobody is not one of the manual therapies", () => {
+    const menu = menuWithoutRoutes(
+      [
+        { href: "/wellness/manual-therapies-extra", itemMenu: [] },
+        { href: "/wellness/manual-therapies/x", itemMenu: [] },
+        { href: "/wellness/manual-therapies", itemMenu: [] },
+        { itemMenu: [] },
+      ],
+      ["/wellness/manual-therapies"],
+    );
+    expect(menu.map((section) => section.href)).toEqual([
+      "/wellness/manual-therapies-extra",
+      undefined,
+    ]);
+  });
 });
 
 describe("a read refused because the column is not there yet", () => {

@@ -146,24 +146,37 @@ export function hiddenServiceRoutes(states: ServiceStates): string[] {
   return hiddenServiceIds(states).map((id) => SERVICE_ROUTES[id]);
 }
 
+/** Whether an address is a hidden list page or a page that hangs from one. */
+function isUnderRoute(href: string, hidden: readonly string[]): boolean {
+  return hidden.some((route) => href === route || href.startsWith(`${route}/`));
+}
+
 /**
  * A menu without the entries of the services that are off the site. Every
  * other entry stays ("coming soon" pages, the pages that are no service), and
- * a section keeps its place even when it is left with none.
+ * a section that opens a panel keeps its place even when it is left with none.
+ *
+ * A section that is itself ONE page of such a service (a treatment's own
+ * address, as «Método Essentia» is: it hangs from the manual therapies) is a
+ * link that would answer 404, so it goes with its service. The sections that
+ * are a hub (`/wellness`, `/medicine`) are not under a service's address and
+ * stay.
  */
 export function menuWithoutRoutes<
-  M extends { itemMenu: readonly { href: string }[] },
+  M extends { href?: string; itemMenu: readonly { href: string }[] },
 >(menu: readonly M[], hidden: readonly string[]): M[] {
   if (hidden.length === 0) return [...menu];
-  return menu.map(
-    (section) =>
-      ({
-        ...section,
-        itemMenu: section.itemMenu.filter(
-          (item) => !hidden.includes(item.href),
-        ),
-      }) as M,
-  );
+  return menu
+    .filter((section) => !section.href || !isUnderRoute(section.href, hidden))
+    .map(
+      (section) =>
+        ({
+          ...section,
+          itemMenu: section.itemMenu.filter(
+            (item) => !hidden.includes(item.href),
+          ),
+        }) as M,
+    );
 }
 
 /**

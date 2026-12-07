@@ -1,7 +1,8 @@
 {
   "wellness": "Bienestar",
   "medicine": "Medicina",
-  "community": "Metodología",
+  "method": "Método Essentia",
+  "community": "Experiencias",
   "essentia": "Essentia",
   "about": "Sobre nosotros",
   "reviews": "Testimonios",
@@ -38,7 +39,7 @@
       "description": "Protocolos clínicos que integran la ciencia regenerativa y la medicina integrativa para abordar las causas raíz del desequilibrio."
     },
     "community": {
-      "title": "Metodología",
+      "title": "Experiencias",
       "description": "Un ecosistema vivo de personas unidas por un compromiso compartido con la salud, el movimiento, el aprendizaje y la conexión auténtica."
     },
     "manualTherapies": {
