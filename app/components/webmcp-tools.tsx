@@ -9,6 +9,14 @@ import {
   fetchHiddenTreatments,
   fetchTreatmentPrices,
 } from "@/actions/treatment-prices";
+import { fetchServiceStates } from "@/actions/service-states-public";
+import {
+  ALL_SERVICES_ON,
+  isOffered,
+  isServiceId,
+  isShown,
+  offeredServiceIds,
+} from "@/lib/services/state";
 import { getAvailableStartTimes } from "@/utils/calendar-helpers";
 import { contact } from "@/constants/contact";
 import { serviceCatalogue } from "@/lib/treatments/catalogue";
@@ -22,6 +30,12 @@ import { registerWebMcpTools } from "@/lib/webmcp";
  * on someone's behalf without them seeing the form. The agent can find out
  * what Essentia offers and when it is free, then hand the person the booking
  * page — which is the same page a visitor uses.
+ *
+ * They are the VISITORS' tools, so they follow the two switches each service
+ * has in Settings, asked of the server when a tool is used
+ * (`fetchServiceStates`): a service that cannot be booked from the website is
+ * not listed and its calendar is not looked at. A read that fails blocks
+ * nothing; the booking form's own last step is what decides.
  */
 
 type BusyInterval = { start: string; end: string };
@@ -51,11 +65,16 @@ export function WebMcpTools({ locale }: { locale: string }) {
           const hidden = await fetchHiddenTreatments("manual-therapies").catch(
             () => [],
           );
+          // Only the services that can be booked from the website today.
+          const states = await fetchServiceStates().catch(
+            () => ALL_SERVICES_ON,
+          );
           return {
             services: serviceCatalogue(
               prices,
               locale === "es" ? "es" : "en",
               hidden,
+              offeredServiceIds(states),
             ),
             bookingUrl: bookingUrl(locale),
           };
@@ -102,9 +121,23 @@ export function WebMcpTools({ locale }: { locale: string }) {
 
           const baseId = serviceId.split(":")[0];
           const service = bookableServices.find((s) => s.id === baseId);
-          if (!service) {
+          // A service switched off the site is, to a visitor's agent, a
+          // service that does not exist: the same answer as an unknown id.
+          const states = await fetchServiceStates().catch(
+            () => ALL_SERVICES_ON,
+          );
+          const state = isServiceId(baseId) ? states[baseId] : null;
+          if (!service || (state && !isShown(state))) {
             return {
               error: `Unknown service "${serviceId}". Call essentia_list_services for the ids that exist.`,
+            };
+          }
+          // On the site, but not bookable from it: its calendar is not looked
+          // at, and the agent is told why instead of being handed free hours
+          // nobody can book.
+          if (state && !isOffered(state)) {
+            return {
+              error: `${service.title} cannot be booked online right now. Call essentia_list_services for what can be, or reach Essentia on ${contact.phone} or ${contact.email}.`,
             };
           }
 

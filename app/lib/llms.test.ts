@@ -19,7 +19,11 @@ import {
  * them that way: what the builder writes must be what the site offers today,
  * with no price, nothing of the centre's past, and no treatment whose session
  * type is switched off. They are served by two route handlers, which hand the
- * builder the treatments switched off at the time (`listAllHiddenTreatments`).
+ * builder the treatments switched off at the time (`listAllHiddenTreatments`)
+ * and the services that can be booked from the website (`listServiceStates`:
+ * a service switched off in Settings is left out whole; that side of them is
+ * held by `app/lib/services/site-surfaces.test.ts`). Here every service is on
+ * offer, which is also what the builders default to.
  */
 
 const ROOT = join(import.meta.dir, "../..");

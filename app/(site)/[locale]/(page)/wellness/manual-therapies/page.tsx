@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import TreatmentSection from "@components/sections/wellness/treatment/treatment-section";
 import { treatments } from "@components/sections/wellness/treatment/data";
@@ -21,6 +22,10 @@ import {
   listHiddenTreatments,
   listPublicTierPrices,
 } from "@/lib/treatments/public-prices";
+import {
+  isServiceShown,
+  publicServiceState,
+} from "@/lib/services/public-state";
 
 // The cards print the price of each session type, which the centre changes
 // from the dashboard: the page is rebuilt at most every five minutes so a new
@@ -34,6 +39,9 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  // A service switched off the site has no page while it is off: no title or
+  // description of its own on the 404 either.
+  if (!(await isServiceShown("manual-therapies"))) return {};
   const t = await getTranslations({
     locale,
     namespace: "wellness.pages.manual-therapies",
@@ -66,6 +74,14 @@ export default async function ManualTherapiesPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  // The service's two switches in Settings, read on the server. «Se ve en la
+  // web» off: 404 while it is off, not a redirect (the page comes back by
+  // itself, and a redirect to the hub would read as a soft 404). On the site
+  // but not bookable online: the page stays and its cards lose «Reservar».
+  // Never throws; a read that fails hides nothing and blocks nothing.
+  const { shown, offered } = await publicServiceState("manual-therapies");
+  if (!shown) notFound();
 
   const t = await getTranslations("wellness.pages");
   const service = bookableServices.find((s) => s.id === "manual-therapies");
@@ -113,6 +129,7 @@ export default async function ManualTherapiesPage({
         data={treatments["manual-therapies"]}
         cardLines={lines}
         hiddenIds={hidden}
+        bookable={offered}
       />
       <ServiceFaq faqs={faqs} />
     </>

@@ -15,6 +15,7 @@ import gsap from "gsap";
 import { useTranslations } from "next-intl";
 
 import { maiMenu } from "@/constants/menu";
+import { useSiteMenu } from "@/components/service-states";
 import { contact } from "@/constants/contact";
 
 import { Button } from "@components/ui/button";
@@ -317,6 +318,10 @@ function MobileMenu({
 }: MobileMenuProps) {
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
+  // Without the services switched off the site (their pages answer 404). A
+  // section is only a label here, so one left with nothing to open is not
+  // drawn.
+  const siteMenu = useSiteMenu();
   const isAdmin = userRole === "admin" || userRole === "staff";
   // Member items are user-facing → translated via `nav.account.*`.
   // Admin items live under /dashboard and are intentionally untranslated.
@@ -333,7 +338,8 @@ function MobileMenu({
       style={{ height: 0, opacity: 0 }}
     >
       <Accordion.Group>
-        {maiMenu.slice(0, 3).map((menu) => {
+        {siteMenu.slice(0, 3).map((menu) => {
+          if (menu.itemMenu.length === 0) return null;
           const menuKey = menuNameKeyByHref[menu.href];
           const sectionKey = sectionKeyByMenuHref[menu.href];
           return (
@@ -512,10 +518,14 @@ function DesktopNav({
   onMouseLeave,
 }: DesktopNavProps) {
   const tNav = useTranslations("nav");
+  // Without the services switched off the site: the panel a section opens
+  // lists only the pages that exist. The section itself stays, since it is a
+  // link to its own page.
+  const siteMenu = useSiteMenu();
   return (
     <nav className="hidden md:flex">
       <ul className="flex gap-2">
-        {maiMenu.slice(0, 3).map((menu) => {
+        {siteMenu.slice(0, 3).map((menu) => {
           const isActive = activeMenu?.href === menu.href;
           const isDimmed = activeMenu !== null && !isActive;
           const menuKey = menuNameKeyByHref[menu.href];

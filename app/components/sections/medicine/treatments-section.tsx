@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { treatments, type MedicineTreatment } from "./data";
+import { useServiceStates } from "@/components/service-states";
+import { hiddenServiceRoutes } from "@/lib/services/state";
 
 // Extract slug from href like "/medicine/hyperbaric-chambers"
 function slugFromHref(href: string): string {
@@ -75,6 +77,12 @@ function TreatmentCard({ treatment }: { treatment: MedicineTreatment }) {
 
 export default function TreatmentsSection() {
   const t = useTranslations("medicine.treatments");
+  // A service switched off the site in Settings («Se ve en la web») has no
+  // page, so it has no card here either (read by the layout on the server).
+  // With none left there is nothing to head: the section is not drawn.
+  const hidden = hiddenServiceRoutes(useServiceStates());
+  const shown = treatments.filter((entry) => !hidden.includes(entry.href));
+  if (shown.length === 0) return null;
 
   return (
     <section id="treatments" className="bg-sand-50">
@@ -93,8 +101,8 @@ export default function TreatmentsSection() {
 
             {/* ── Grid ── */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {treatments.map((t) => (
-                <TreatmentCard key={t.href} treatment={t} />
+              {shown.map((entry) => (
+                <TreatmentCard key={entry.href} treatment={entry} />
               ))}
             </div>
           </div>

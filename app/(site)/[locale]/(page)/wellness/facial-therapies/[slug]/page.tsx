@@ -10,6 +10,10 @@ import {
   isTreatmentHidden,
   listPublicTierPrices,
 } from "@/lib/treatments/public-prices";
+import {
+  isServiceShown,
+  publicServiceState,
+} from "@/lib/services/public-state";
 
 // The page prints the price of its session type, which the centre changes
 // from the dashboard: it is rebuilt at most every five minutes so a new price
@@ -34,6 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // A treatment whose session type is switched off has no page while it is
   // off: no title or description of its own on the 404 either.
   if (!facial || (await isTreatmentHidden("facial-therapies", slug))) return {};
+  // Nor has any treatment of a service that is switched off the site.
+  if (!(await isServiceShown("facial-therapies"))) return {};
 
   const t = await getTranslations({ locale, namespace: "wellness.treatments" });
   const cardKey = `facialCards.${slug}`;
@@ -76,6 +82,12 @@ export default async function FacialDetailPage({ params }: Props) {
   // as a soft 404 (or, permanent, be kept by browsers after it is back).
   if (!facial || (await isTreatmentHidden("facial-therapies", slug)))
     notFound();
+  // The whole service's two switches in Settings. Off the site («Se ve en la
+  // web»): none of its treatments has a page, the same 404. On the site but
+  // not bookable online: the page stays, with no booking button. Never
+  // throws; a read that fails hides and blocks nothing.
+  const { shown, offered } = await publicServiceState("facial-therapies");
+  if (!shown) notFound();
 
   const t = await getTranslations("wellness.pages");
   // The same line as its card on the list, read on the server. A ritual with
@@ -109,7 +121,11 @@ export default async function FacialDetailPage({ params }: Props) {
       />
       <ServiceDetailView
         service={facial}
-        bookingHref={`/booking?service=facial-therapies&treatment=${facial.id}`}
+        bookingHref={
+          offered
+            ? `/booking?service=facial-therapies&treatment=${facial.id}`
+            : null
+        }
         backHref="/wellness/facial-therapies#treatments"
         metaLine={metaLine}
       />

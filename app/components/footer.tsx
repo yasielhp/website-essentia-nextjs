@@ -3,7 +3,8 @@
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
 
-import { legalMenu, maiMenu } from "@/constants/menu";
+import { legalMenu } from "@/constants/menu";
+import { useSiteMenu } from "@/components/service-states";
 
 import LanguageSelector from "@components/languageSelector";
 import { contact } from "@/constants/contact";
@@ -61,6 +62,12 @@ export const Footer = () => {
   const tNav = useTranslations("nav");
   const tCommon = useTranslations("common");
   const tFooter = useTranslations("footer");
+  // Without the services switched off the site (their pages answer 404), and
+  // without a section left with no page to link: here a section is a heading
+  // over its links, not a link itself.
+  const siteMenu = useSiteMenu().filter(
+    (section) => section.itemMenu.length > 0,
+  );
 
   const translateMenuName = (href: string, fallback: string) => {
     const key = menuNameKeyByHref[href];
@@ -84,7 +91,7 @@ export const Footer = () => {
       <section className="flex w-full items-center justify-center pt-4 md:px-5 md:py-10">
         <div className="mx-auto flex w-full max-w-4xl flex-col items-start justify-between gap-3 md:flex-row">
           {/* Desktop Menu */}
-          {maiMenu.map((item) => (
+          {siteMenu.map((item) => (
             <div key={item.name} className="hidden flex-col gap-2 md:flex">
               <span className="text-sand-700 text-base font-semibold">
                 {translateMenuName(item.href, item.name)}
@@ -114,7 +121,7 @@ export const Footer = () => {
           {/* Desktop Menu */}
           <div className="flex w-full md:hidden">
             <Accordion.Group ref={accordionRef} className="w-full">
-              {maiMenu.map((menu) => (
+              {siteMenu.map((menu) => (
                 <nav
                   key={menu.href}
                   data-menu-item
