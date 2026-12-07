@@ -809,7 +809,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       "con un texto fijo que escribe una persona administradora",
     );
     expect(privacyEs).toContain(
-      "no usa ningún dato suyo y no incluye su nombre; y no se envía a quien haya escrito BAJA o STOP",
+      "no incluye su nombre ni ningún otro dato suyo, y para enviarlo solo se tienen en cuenta su número y, si tiene ficha, el idioma que consta en ella para elegir el texto; y no se envía a quien haya escrito BAJA o STOP",
     );
     expect(privacyEn).toContain("Automatic welcome message.");
     expect(privacyEn).toContain(
@@ -819,7 +819,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       "with a fixed text that an administrator writes",
     );
     expect(privacyEn).toContain(
-      "it uses no data of yours and does not include your name; and it is not sent to anybody who has written BAJA or STOP",
+      "it contains neither your name nor any other data of yours, and to send it only your number is taken into account and, if you have a record, the language on it to choose the text; and it is not sent to anybody who has written BAJA or STOP",
     );
     // The sentence that says the assistant is not connected is still true:
     // the welcome is a rule, not the assistant.

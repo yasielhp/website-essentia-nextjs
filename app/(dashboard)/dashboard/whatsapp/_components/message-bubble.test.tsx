@@ -244,7 +244,7 @@ describe("what is not text", () => {
     ).toContain("Location");
   });
 
-  test("a message from the assistant or the system says who wrote it", () => {
+  test("a message from the assistant or the system says it is automatic, so nobody takes the welcome for an answer of the team", () => {
     expect(
       textOf(
         render(
@@ -259,6 +259,17 @@ describe("what is not text", () => {
           "en",
         ),
       ),
-    ).toContain("System");
+    ).toContain("Automatic message");
+    expect(
+      textOf(
+        render(
+          <MessageBubble message={out({ author: "system" })} locale="es" />,
+        ),
+      ),
+    ).toContain("Mensaje automático");
+    // A message of the team carries no such label.
+    expect(
+      textOf(render(<MessageBubble message={out({})} locale="es" />)),
+    ).not.toContain("automático");
   });
 });

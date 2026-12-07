@@ -64,10 +64,12 @@ import { loadSuppressedPhones } from "@/lib/whatsapp/suppression";
  *     processing messages of one number at once cannot both send it. If the
  *     column does not exist yet (the migration is applied by hand) the update
  *     fails and NOTHING is sent. The claim is given back only when Meta
- *     explicitly refused the message (or nothing was written); when the outcome
- *     is unknown it is kept: a second welcome is worse than a missing one, and
- *     a message that may or may not have gone out is NEVER sent again by
- *     itself.
+ *     explicitly refused the message (or nothing was written), so that
+ *     `welcomed_at` tells the truth: no welcome went out. (It is not retried by
+ *     itself: her next message is no longer the first of the conversation, and
+ *     the team answers by hand.) When the outcome is unknown the claim is
+ *     kept: a second welcome is worse than a missing one, and a message that
+ *     may or may not have gone out is NEVER sent again by itself.
  *
  * THE WELCOME IS NOT AN ANSWER. The row is written (`author: 'system'`, a
  * text, `sending` before it leaves and closed by one update after), but the

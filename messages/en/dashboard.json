@@ -2017,7 +2017,7 @@
       "retry": "Write it again",
       "authorTeam": "Team",
       "authorAgent": "Automatic assistant",
-      "authorSystem": "System"
+      "authorSystem": "Automatic message"
     },
     "media": {
       "pending": "Downloading the file…",

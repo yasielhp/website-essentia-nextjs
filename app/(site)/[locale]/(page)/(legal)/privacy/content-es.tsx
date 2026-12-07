@@ -31,7 +31,9 @@ import Link from "next/link";
  *    2026-12-07, Cloud API media reference): the text gives no figure.
  *  - The inbox's automatic welcome (one fixed text an administrator writes,
  *    sent by a rule to a number that writes for the first time or after 30
- *    days of silence) uses no data of the person and is not the assistant;
+ *    days of silence) contains no name and no personal data, only reads the
+ *    number (to send it) and the language of her record (to pick the text),
+ *    and is not the assistant;
  *    it is stored like any message and never goes to a STOP or a BAJA. It
  *    is off until an administrator turns it on.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
@@ -377,10 +379,11 @@ export function PrivacyES() {
         entre usted y nosotros, el sistema le responde por sí solo, una vez, con
         un texto fijo que escribe una persona administradora y que es igual para
         todas las personas que usan su mismo idioma. No es una respuesta
-        personal, no usa ningún dato suyo y no incluye su nombre; y no se envía
-        a quien haya escrito BAJA o STOP. Se guarda en la conversación como
-        cualquier otro mensaje y una persona del equipo sigue atendiendo su
-        mensaje como siempre.
+        personal: no incluye su nombre ni ningún otro dato suyo, y para enviarlo
+        solo se tienen en cuenta su número y, si tiene ficha, el idioma que
+        consta en ella para elegir el texto; y no se envía a quien haya escrito
+        BAJA o STOP. Se guarda en la conversación como cualquier otro mensaje y
+        una persona del equipo sigue atendiendo su mensaje como siempre.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): the assistant of phase 2a
           (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no

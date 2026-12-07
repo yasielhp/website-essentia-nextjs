@@ -214,7 +214,10 @@ describe("the first message of a number", () => {
     expect(w.sent).toHaveLength(1);
   });
 
-  test("two webhooks processing one number at the same instant send one welcome", async () => {
+  test("two webhooks that see the same history at the same instant: both pass every check and only one claim lands", async () => {
+    // Both messages are stored at the very same instant, so neither is before
+    // the other and the silence rule lets both through: only the claim (one
+    // compare-and-set on `welcomed_at`) can tell them apart.
     const w = world();
     const second: WelcomeCandidate = { ...w.candidate, messageId: uuid(3) };
     w.tables.whatsapp_messages.push({
@@ -225,13 +228,33 @@ describe("the first message of a number", () => {
       kind: "text",
       body: "Otra",
       status: "received",
-      // The older one is the first; this one is a heartbeat later.
-      created_at: ago(900),
+      created_at: w.tables.whatsapp_messages[0]!.created_at,
     });
     const outcomes = await Promise.all([run(w), run(w, SETTING, second)]);
+    expect([...outcomes].sort()).toEqual(["claimed_elsewhere", "sent"]);
     expect(w.sent).toHaveLength(1);
-    expect(outcomes.filter((o) => o === "sent")).toHaveLength(1);
     expect(welcomes(w)).toHaveLength(1);
+    expect(w.tables.whatsapp_conversations[0]!.welcomed_at).toBe(
+      NOW.toISOString(),
+    );
+  });
+
+  test("a second message a heartbeat later is not welcomed: the first is before it", async () => {
+    const w = world();
+    const second: WelcomeCandidate = { ...w.candidate, messageId: uuid(3) };
+    w.tables.whatsapp_messages.push({
+      id: second.messageId,
+      conversation_id: w.candidate.conversationId,
+      direction: "in",
+      author: "client",
+      kind: "text",
+      body: "Otra",
+      status: "received",
+      created_at: ago(900),
+    });
+    expect(await run(w)).toBe("sent");
+    expect(await run(w, SETTING, second)).toBe("recent");
+    expect(w.sent).toHaveLength(1);
   });
 
   test("the second message of a burst is not welcomed: the first one is before it", async () => {
@@ -441,7 +464,7 @@ describe("the silence", () => {
 });
 
 describe("what Meta answers", () => {
-  test("a refusal closes the row as failed and gives the claim back, so the next message can try again", async () => {
+  test("a refusal closes the row as failed and gives the claim back, so welcomed_at tells the truth: no welcome went out", async () => {
     const w = world();
     w.answers.push({ status: "failed", error: "Invalid parameter", code: 100 });
     expect(await run(w)).toBe("failed");
@@ -450,8 +473,21 @@ describe("what Meta answers", () => {
       error: "100: Invalid parameter",
     });
     expect(w.tables.whatsapp_conversations[0]!.welcomed_at).toBeNull();
-    w.sent.length = 0;
-    expect(await run(w)).toBe("sent");
+    // A later message of hers is no longer the first of the conversation, so
+    // a refusal is not retried by itself: the team answers by hand.
+    const later: WelcomeCandidate = { ...w.candidate, messageId: uuid(4) };
+    w.tables.whatsapp_messages.push({
+      id: later.messageId,
+      conversation_id: w.candidate.conversationId,
+      direction: "in",
+      author: "client",
+      kind: "text",
+      body: "¿Hola?",
+      status: "received",
+      created_at: ago(500),
+    });
+    expect(await run(w, SETTING, later)).toBe("recent");
+    expect(w.sent).toHaveLength(1);
   });
 
   test("an answer that proves nothing (a timeout) is marked unconfirmed, keeps the claim and is never sent again by itself", async () => {
