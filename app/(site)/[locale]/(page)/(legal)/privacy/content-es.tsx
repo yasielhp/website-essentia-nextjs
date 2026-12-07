@@ -29,6 +29,12 @@ import Link from "next/link";
  *  - Meta (WhatsApp) is a processor under WhatsApp's Business Data Processing
  *    Terms and keeps a received file only for a short time (7 days on
  *    2026-12-07, Cloud API media reference): the text gives no figure.
+ *  - The buttons of the booking page that open WhatsApp (wa.me) are only
+ *    a link with the centre's number and a first message written in the
+ *    translations; the one thing that varies is the name of the booking
+ *    step, never anything typed in the form. The site sends nothing: the
+ *    visitor sends the message from WhatsApp, and then it is one of the
+ *    conversations above.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
  *    Commercial Terms (no signature needed), the contracting entity for an EEA
  *    customer is Anthropic Ireland, Limited, transfers are under the standard
@@ -352,6 +358,27 @@ export function PrivacyES() {
         aviso ni campaña, pasen las horas que pasen; solo podemos responderle
         con texto libre, dentro de esas 24 horas, a un mensaje que usted nos
         haya escrito.
+      </p>
+      {/* REVIEWED 2026-12-07 (see the header): the buttons of the booking
+          page that open WhatsApp (app/components/sections/booking/
+          booking-ways.tsx and help-button.tsx, address built by
+          app/lib/whatsapp-link.ts). Facts read from the code: each is only a
+          link to wa.me with the centre's number and a first message written
+          in the translations; the one thing that varies is the NAME of the
+          booking step the visitor is on, and nothing she typed in the form
+          reaches it. The site sends no message: she does, from WhatsApp. */}
+      <p>
+        <strong>Botones que abren WhatsApp.</strong> En la página de reserva hay
+        botones («Consultar por WhatsApp» y «¿Necesitas ayuda?») que abren
+        WhatsApp en una pestaña nueva, con el número del centro y un primer
+        mensaje ya escrito: una petición de asesoramiento o, en el botón de
+        ayuda, el nombre del paso de la reserva en el que está. Son solo un
+        enlace (wa.me, un servicio de WhatsApp que pertenece a Meta y se rige
+        por sus propias condiciones y política de privacidad): nuestra web no
+        envía ese mensaje ni incluye en él nada de lo que usted haya escrito en
+        el formulario, y no sale hasta que usted lo envía desde la aplicación de
+        WhatsApp. Si lo envía, es un mensaje como cualquier otro de los
+        descritos en esta sección y se trata igual.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): the assistant of phase 2a
           (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no

@@ -798,6 +798,33 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
+  test("name the buttons that open WhatsApp: only a link, the step's name and nothing typed, sent by the visitor herself", () => {
+    expect(privacyEs).toContain("Botones que abren WhatsApp.");
+    expect(privacyEs).toContain(
+      "el nombre del paso de la reserva en el que está",
+    );
+    expect(privacyEs).toContain(
+      "wa.me, un servicio de WhatsApp que pertenece a Meta",
+    );
+    expect(privacyEs).toContain(
+      "nuestra web no envía ese mensaje ni incluye en él nada de lo que usted haya escrito en el formulario",
+    );
+    expect(privacyEs).toContain(
+      "no sale hasta que usted lo envía desde la aplicación de WhatsApp",
+    );
+    expect(privacyEn).toContain("Buttons that open WhatsApp.");
+    expect(privacyEn).toContain("the name of the booking step you are on");
+    expect(privacyEn).toContain(
+      "wa.me, a WhatsApp service that belongs to Meta",
+    );
+    expect(privacyEn).toContain(
+      "our website does not send that message nor puts into it anything you have typed in the form",
+    );
+    expect(privacyEn).toContain(
+      "it does not go out until you send it from the WhatsApp application",
+    );
+  });
+
   test("the sources mark every one of these paragraphs as reviewed on 2026-12-07, equally in both languages, say whose review it is and leave no proposal mark", () => {
     const code = (file: string) =>
       readFileSync(join(import.meta.dir, "privacy", file), "utf8");
@@ -805,8 +832,8 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       src.match(/\{\/\* REVIEWED 2026-12-07[^]*?\*\/\}/g) ?? [];
     const es = code("content-es.tsx");
     const en = code("content-en.tsx");
-    expect(reviewed(es).length).toBe(5);
-    expect(reviewed(en).length).toBe(5);
+    expect(reviewed(es).length).toBe(6);
+    expect(reviewed(en).length).toBe(6);
     for (const src of [es, en]) {
       expect(src).toContain(" * REVIEWED 2026-12-07, by the same reviewer");
       expect(src).toContain("not a lawyer's opinion");

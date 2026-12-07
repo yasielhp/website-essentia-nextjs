@@ -29,6 +29,12 @@ import Link from "next/link";
  *  - Meta (WhatsApp) is a processor under WhatsApp's Business Data Processing
  *    Terms and keeps a received file only for a short time (7 days on
  *    2026-12-07, Cloud API media reference): the text gives no figure.
+ *  - The buttons of the booking page that open WhatsApp (wa.me) are only
+ *    a link with the centre's number and a first message written in the
+ *    translations; the one thing that varies is the name of the booking
+ *    step, never anything typed in the form. The site sends nothing: the
+ *    visitor sends the message from WhatsApp, and then it is one of the
+ *    conversations above.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
  *    Commercial Terms (no signature needed), the contracting entity for an EEA
  *    customer is Anthropic Ireland, Limited, transfers are under the standard
@@ -338,6 +344,27 @@ export function PrivacyEN() {
         have sent STOP or BAJA, we send you no template, notice or campaign, no
         matter how much time passes; we can only answer you in free text, within
         those 24 hours, to a message you have written to us.
+      </p>
+      {/* REVIEWED 2026-12-07 (see the header): the buttons of the booking
+          page that open WhatsApp (app/components/sections/booking/
+          booking-ways.tsx and help-button.tsx, address built by
+          app/lib/whatsapp-link.ts). Facts read from the code: each is only a
+          link to wa.me with the centre's number and a first message written
+          in the translations; the one thing that varies is the NAME of the
+          booking step the visitor is on, and nothing she typed in the form
+          reaches it. The site sends no message: she does, from WhatsApp. */}
+      <p>
+        <strong>Buttons that open WhatsApp.</strong> On the booking page there
+        are buttons (&quot;Ask us on WhatsApp&quot; and &quot;Need help?&quot;)
+        that open WhatsApp in a new tab, with the centre&apos;s number and a
+        first message already written: a request for personalised advice or, on
+        the help button, the name of the booking step you are on. They are only
+        a link (wa.me, a WhatsApp service that belongs to Meta and is governed
+        by its own terms and privacy policy): our website does not send that
+        message nor puts into it anything you have typed in the form, and it
+        does not go out until you send it from the WhatsApp application. If you
+        send it, it is a message like any other described in this section and is
+        treated the same way.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): the assistant of phase 2a
           (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no
