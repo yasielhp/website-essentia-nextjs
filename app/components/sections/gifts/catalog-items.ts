@@ -62,6 +62,7 @@ export function toCatalogItems(
       name: name.trim(),
       group,
       minutes,
+      priceCents,
       priceText: cardPrice(priceCents / 100, locale),
       copyKey: copyKeyFor(name),
     });

@@ -102,7 +102,12 @@ export function GiftStudio({
   }
 
   async function pay() {
-    const verdict = validateGiftForm(values, tierId, locale);
+    const verdict = validateGiftForm(
+      values,
+      tierId,
+      locale,
+      item?.priceCents ?? null,
+    );
     setErrors(verdict.ok ? {} : verdict.errors);
     setConsentError(!consent);
     setCheckoutError(null);

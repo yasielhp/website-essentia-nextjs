@@ -17,6 +17,7 @@ const valid = {
   message: "Para ti",
   deliverOn: null,
   locale: "es" as const,
+  expectedPriceCents: 7000,
 };
 
 const parse = (over: Record<string, unknown>) =>
@@ -53,6 +54,13 @@ describe("giftPurchaseSchema", () => {
       { code: "ESS-AAAAAAAA" },
     ]) {
       expect(parse(extra).success).toBe(false);
+    }
+  });
+
+  test("the price she was shown is required, in whole positive cents", () => {
+    expect(parse({}).success).toBe(true);
+    for (const bad of [undefined, null, 0, -1, 70.5, "7000", NaN, Infinity]) {
+      expect(parse({ expectedPriceCents: bad }).success).toBe(false);
     }
   });
 

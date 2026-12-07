@@ -15,6 +15,7 @@ const item = (
   name: tierId,
   group,
   minutes: 60,
+  priceCents: 7000,
   priceText: "70 €",
   copyKey: null,
 });

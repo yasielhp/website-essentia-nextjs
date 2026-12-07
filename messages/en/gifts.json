@@ -91,6 +91,7 @@
       "notOnSale": "Gifts are not on sale yet.",
       "rateLimited": "Too many attempts. Wait a few minutes and try again.",
       "notGiftable": "This treatment can no longer be given. Choose another.",
+      "priceChanged": "The price of this treatment has changed. Reload the page to see the current price and try again.",
       "invalid": "Check the details in the form and try again.",
       "generic": "We could not open the payment. Try again in a few minutes."
     }

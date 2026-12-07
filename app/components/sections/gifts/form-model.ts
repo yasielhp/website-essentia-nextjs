@@ -44,6 +44,11 @@ export type GiftPayload = {
   message?: string;
   deliverOn: string | null;
   locale: "es" | "en";
+  /**
+   * The price the buyer was shown, in whole cents. The checkout charges the
+   * treatment's price of the moment and refuses when it is not this one.
+   */
+  expectedPriceCents: number;
 };
 
 /** The fields an error can sit on, in the order the form draws them. */
@@ -79,6 +84,7 @@ export function buildGiftPayload(
   values: GiftFormValues,
   tierId: string,
   locale: "es" | "en",
+  priceCents: number,
 ): GiftPayload {
   const message = values.message.trim();
   return {
@@ -90,6 +96,7 @@ export function buildGiftPayload(
     ...(message ? { message } : {}),
     deliverOn: values.delivery === "date" ? values.deliverOn.trim() : null,
     locale,
+    expectedPriceCents: priceCents,
   };
 }
 
@@ -133,6 +140,8 @@ export function validateGiftForm(
   values: GiftFormValues,
   tierId: string | null,
   locale: "es" | "en",
+  /** The chosen treatment's price as the page showed it, in cents. */
+  priceCents: number | null,
 ): { ok: true; payload: GiftPayload } | { ok: false; errors: GiftFormErrors } {
   const errors: GiftFormErrors = {};
   const typed: Record<GiftField, string> = {
@@ -162,7 +171,14 @@ export function validateGiftForm(
     errors.deliverOn = "required";
   }
 
-  const payload = buildGiftPayload(values, tierId ?? "", locale);
+  // With no treatment the price is meaningless: the missing treatment is the
+  // error the buyer reads, and the price's own issue is not a field of hers.
+  const payload = buildGiftPayload(
+    values,
+    tierId ?? "",
+    locale,
+    priceCents ?? 0,
+  );
   const parsed = giftPurchaseSchema.safeParse(payload);
   if (!parsed.success) {
     for (const issue of parsed.error.issues as Issue[]) {

@@ -101,8 +101,8 @@ Las fases **1, 2.1 a 2.3, 3 y 4A** están construidas. Los regalos van **apagado
    - Detalle en la sección 9 de las notas.
 2. **Conservación de los datos:** nada borra ni anonimiza `gift_cards`, que guarda el nombre y el correo de un tercero. Hace falta decidir un plazo (decisión 5) y un trabajo que lo cumpla.
 3. **Contabilidad del canje:** «Canjear» marca la tarjeta como usada pero **no** deja la reserva pagada por regalo ni toca su dinero. Hay que decir cómo se apunta (decisión 4). El IVA de la tarjeta se paga al venderla.
-4. **Precio que vio la clienta:** el checkout cobra el precio vigente. Si cambia en Ajustes con la página abierta, cobra el nuevo sin avisar. El checkout de reservas con cupón sí lo comprueba (`expectedChargeCents`, 409 `changed`). Copiar esa regla.
-5. **Botón «Regalar» en las fichas de IV:** sale aunque los sueros no son regalables, y abre `/regalos` sin nada elegido. Quitarlo ahí, o decidir que los IV se regalan (decisión 3).
+4. **HECHO:** precio que vio la clienta. El checkout recibe `expectedPriceCents` (obligatorio) y, si el precio de Ajustes ya es otro, responde 409 `price_changed` antes de escribir nada; la página pide recargar y, como se lee en vivo en cada visita, el reintento cobra el precio nuevo que ella ya ha visto.
+5. **HECHO:** el botón «Regalar» ya no sale en las fichas de IV (solo en los servicios de `GIFT_SERVICE_IDS`). Si se decide que los sueros se regalan (decisión 3), hay que meter `intravenous-therapy` en esa lista y en el catálogo.
 6. **Probarlo de verdad.** En una preview la página se ve, pero el checkout responde 404 porque el interruptor está apagado, así que no se puede comprar. Las notas proponen probar en una preview, y ese paso no funciona tal como está escrito. Además, las previews usan el Redsys de producción, así que cualquier prueba es un cobro real.
    - **Opción A:** una compra real pequeña con vuestros datos, ya en producción, nada más encender.
    - **Opción B:** un interruptor solo para previews (variable de entorno) y la misma compra real en la preview.

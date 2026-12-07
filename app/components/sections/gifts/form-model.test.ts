@@ -11,6 +11,7 @@ import {
 } from "./form-model";
 
 const TIER = "5b0a6a0e-3f3b-4c53-8f4e-0c7f0a1d2b3c";
+const PRICE = 7000;
 
 const FILLED: GiftFormValues = {
   senderName: "  Ana ",
@@ -24,7 +25,7 @@ const FILLED: GiftFormValues = {
 
 describe("buildGiftPayload", () => {
   test("sends exactly the contract's keys, trimmed", () => {
-    expect(buildGiftPayload(FILLED, TIER, "es")).toEqual({
+    expect(buildGiftPayload(FILLED, TIER, "es", PRICE)).toEqual({
       tierId: TIER,
       senderName: "Ana",
       senderEmail: "ana@example.com",
@@ -33,6 +34,7 @@ describe("buildGiftPayload", () => {
       message: "Feliz cumpleaños",
       deliverOn: null,
       locale: "es",
+      expectedPriceCents: PRICE,
     });
   });
 
@@ -41,11 +43,13 @@ describe("buildGiftPayload", () => {
       { ...FILLED, message: "  \n " },
       TIER,
       "en",
+      PRICE,
     );
     expect("message" in payload).toBe(false);
     expect(Object.keys(payload).sort()).toEqual(
       [
         "deliverOn",
+        "expectedPriceCents",
         "locale",
         "recipientEmail",
         "recipientName",
@@ -62,26 +66,30 @@ describe("buildGiftPayload", () => {
       delivery: "date" as const,
       deliverOn: " 2027-01-05 ",
     };
-    expect(buildGiftPayload(scheduled, TIER, "es").deliverOn).toBe(
+    expect(buildGiftPayload(scheduled, TIER, "es", PRICE).deliverOn).toBe(
       "2027-01-05",
     );
     // The day typed before switching back to "now" is not sent.
     expect(
-      buildGiftPayload({ ...FILLED, deliverOn: "2027-01-05" }, TIER, "es")
-        .deliverOn,
+      buildGiftPayload(
+        { ...FILLED, deliverOn: "2027-01-05" },
+        TIER,
+        "es",
+        PRICE,
+      ).deliverOn,
     ).toBeNull();
   });
 });
 
 describe("validateGiftForm", () => {
   test("a complete form is the payload to send", () => {
-    const result = validateGiftForm(FILLED, TIER, "es");
+    const result = validateGiftForm(FILLED, TIER, "es", PRICE);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.payload.senderName).toBe("Ana");
   });
 
   test("an empty form says what is missing, field by field", () => {
-    const result = validateGiftForm(EMPTY_GIFT_FORM, null, "es");
+    const result = validateGiftForm(EMPTY_GIFT_FORM, null, "es", null);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors).toEqual({
@@ -95,9 +103,9 @@ describe("validateGiftForm", () => {
   });
 
   test("the dedication is optional", () => {
-    expect(validateGiftForm({ ...FILLED, message: "" }, TIER, "en").ok).toBe(
-      true,
-    );
+    expect(
+      validateGiftForm({ ...FILLED, message: "" }, TIER, "en", PRICE).ok,
+    ).toBe(true);
   });
 
   test("a mistyped address is an address problem, never the schema's words", () => {
@@ -105,6 +113,7 @@ describe("validateGiftForm", () => {
       { ...FILLED, recipientEmail: "luis@" },
       TIER,
       "es",
+      PRICE,
     );
     expect(result.ok).toBe(false);
     if (!result.ok)
@@ -116,6 +125,7 @@ describe("validateGiftForm", () => {
       { ...FILLED, message: "x".repeat(GIFT_MESSAGE_MAX + 1) },
       TIER,
       "es",
+      PRICE,
     );
     expect(long.ok).toBe(false);
     if (!long.ok) expect(long.errors).toEqual({ message: "tooLong" });
@@ -124,6 +134,7 @@ describe("validateGiftForm", () => {
       { ...FILLED, message: "hola <b>tú</b>" },
       TIER,
       "es",
+      PRICE,
     );
     expect(markup.ok).toBe(false);
     if (!markup.ok) expect(markup.errors).toEqual({ message: "invalidText" });
@@ -137,18 +148,18 @@ describe("validateGiftForm", () => {
       deliverOn: day,
     });
 
-    expect(validateGiftForm(scheduled(min), TIER, "es").ok).toBe(true);
-    expect(validateGiftForm(scheduled(max), TIER, "es").ok).toBe(true);
+    expect(validateGiftForm(scheduled(min), TIER, "es", PRICE).ok).toBe(true);
+    expect(validateGiftForm(scheduled(max), TIER, "es", PRICE).ok).toBe(true);
 
-    const none = validateGiftForm(scheduled(""), TIER, "es");
+    const none = validateGiftForm(scheduled(""), TIER, "es", PRICE);
     expect(none.ok).toBe(false);
     if (!none.ok) expect(none.errors).toEqual({ deliverOn: "required" });
 
-    const past = validateGiftForm(scheduled("2020-01-01"), TIER, "es");
+    const past = validateGiftForm(scheduled("2020-01-01"), TIER, "es", PRICE);
     expect(past.ok).toBe(false);
     if (!past.ok) expect(past.errors).toEqual({ deliverOn: "dateInvalid" });
 
-    const far = validateGiftForm(scheduled("2999-01-01"), TIER, "es");
+    const far = validateGiftForm(scheduled("2999-01-01"), TIER, "es", PRICE);
     expect(far.ok).toBe(false);
     if (!far.ok) expect(far.errors).toEqual({ deliverOn: "dateInvalid" });
   });
@@ -159,12 +170,13 @@ describe("validateGiftForm", () => {
         { ...FILLED, delivery: "now", deliverOn: "2020-01-01" },
         TIER,
         "es",
+        PRICE,
       ).ok,
     ).toBe(true);
   });
 
   test("a treatment that is not a session type id is refused", () => {
-    const result = validateGiftForm(FILLED, "not-an-id", "es");
+    const result = validateGiftForm(FILLED, "not-an-id", "es", PRICE);
     expect(result.ok).toBe(false);
     if (!result.ok)
       expect(result.errors).toEqual({ tierId: "chooseTreatment" });

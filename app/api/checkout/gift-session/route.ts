@@ -18,7 +18,10 @@ import { giftsOnSale } from "@/lib/gifts/switch";
  * for a session type that can be given right now (`findGiftableTier`: active,
  * its service on offer, its treatment shown), and is copied onto the order, so
  * a price changed afterwards cannot alter what this client is charged. The
- * whole price: no online discount, no coupon, no bonus on a gift.
+ * whole price: no online discount, no coupon, no bonus on a gift. The body
+ * also says the price she was shown (`expectedPriceCents`); when the price of
+ * the day is another one the order is refused (409 `price_changed`), the
+ * structural form of "never charge a total she did not see".
  *
  * The order is written `pending` with the bank's order number BEFORE the client
  * reaches the bank; the webhook completes it (`handleGiftPaid`).
@@ -90,6 +93,13 @@ export async function POST(req: NextRequest) {
   }
   if (!tier) {
     return NextResponse.json({ error: "not_giftable" }, { status: 400 });
+  }
+  // The price she was shown must be the price she is charged: Settings can
+  // change it while her page is open, and a new figure is never charged
+  // without her seeing it. Judged before anything is written; the page, which
+  // is read live on every visit, shows the new price on a reload.
+  if (tier.priceCents !== input.expectedPriceCents) {
+    return NextResponse.json({ error: "price_changed" }, { status: 409 });
   }
 
   // The order, with the bank's number written WITH the row: the webhook finds

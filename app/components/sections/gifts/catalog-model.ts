@@ -33,6 +33,12 @@ export type GiftCatalogItem = {
   group: GiftGroup;
   minutes: number;
   /**
+   * Its price in whole cents, the figure the page showed: the checkout is told
+   * it (`expectedPriceCents`) and refuses to charge anything else. It is never
+   * drawn from here (see `priceText`); it only travels back to the server.
+   */
+  priceCents: number;
+  /**
    * Its price as text (`350 €`), made once on the server. The browser never
    * formats a price: two engines can disagree on a space and React would
    * throw the server's markup away.

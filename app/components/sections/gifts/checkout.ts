@@ -7,8 +7,9 @@ import type { GiftPayload } from "./form-model";
  *
  * The route answers the form and nothing else (no order echo), and refuses
  * with a short `error` word: a switch that is off (404 `gifts_not_on_sale`),
- * a treatment that cannot be given (400 `not_giftable`), a caller that asked
- * too often (429 `rate_limited`), a body it will not take (400 `invalid`).
+ * a treatment that cannot be given (400 `not_giftable`), a price that is no
+ * longer the one she was shown (409 `price_changed`), a caller that asked too
+ * often (429 `rate_limited`), a body it will not take (400 `invalid`).
  * Each is its own message on the page; anything else is the generic one.
  * Pure but for the `fetch` it is handed, and it never logs what it sends: the
  * recipient's name and address belong to somebody who never filled this in.
@@ -18,7 +19,12 @@ export const GIFT_CHECKOUT_PATH = "/api/checkout/gift-session";
 
 /** Each is a key of `gifts.form.checkoutErrors`. */
 export type GiftCheckoutError =
-  "notOnSale" | "rateLimited" | "notGiftable" | "invalid" | "generic";
+  | "notOnSale"
+  | "rateLimited"
+  | "notGiftable"
+  | "priceChanged"
+  | "invalid"
+  | "generic";
 
 /** The message a refusal comes to, from its status and its `error` word. */
 export function checkoutErrorKey(
@@ -32,6 +38,7 @@ export function checkoutErrorKey(
   if (status === 404 && word === "gifts_not_on_sale") return "notOnSale";
   if (status === 429 && word === "rate_limited") return "rateLimited";
   if (status === 400 && word === "not_giftable") return "notGiftable";
+  if (status === 409 && word === "price_changed") return "priceChanged";
   if (status === 400 && word === "invalid") return "invalid";
   return "generic";
 }

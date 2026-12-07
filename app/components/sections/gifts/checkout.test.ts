@@ -15,6 +15,7 @@ const PAYLOAD: GiftPayload = {
   recipientEmail: "luis@example.com",
   deliverOn: null,
   locale: "es",
+  expectedPriceCents: 7000,
 };
 
 const FORM = {
@@ -43,6 +44,9 @@ describe("checkoutErrorKey", () => {
     expect(checkoutErrorKey(400, { error: "not_giftable" })).toBe(
       "notGiftable",
     );
+    expect(checkoutErrorKey(409, { error: "price_changed" })).toBe(
+      "priceChanged",
+    );
     expect(checkoutErrorKey(400, { error: "invalid" })).toBe("invalid");
   });
 
@@ -52,6 +56,8 @@ describe("checkoutErrorKey", () => {
       "generic",
     );
     expect(checkoutErrorKey(404, { error: "other" })).toBe("generic");
+    // The word under another status is not the refusal it names.
+    expect(checkoutErrorKey(400, { error: "price_changed" })).toBe("generic");
     expect(checkoutErrorKey(404, null)).toBe("generic");
     expect(checkoutErrorKey(404, "gifts_not_on_sale")).toBe("generic");
   });

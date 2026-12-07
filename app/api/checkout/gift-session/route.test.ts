@@ -15,8 +15,9 @@ import { chainDb, filters, has, type Respond } from "@/lib/campaigns/fake-db";
  * The real gift checkout and the real Redsys provider (Redsys' public test
  * key), with the database and the switch replaced. What it pins: the switch
  * answers before the body or the database is touched; the price is the session
- * type's and nothing the body says; a session type that cannot be given is
- * refused; the order is written `pending` with the bank's number and a
+ * type's and nothing the body says; a price that is no longer the one the
+ * buyer was shown is refused before anything is written; a session type that
+ * cannot be given is refused; the order is written `pending` with the bank's number and a
  * snapshot of what was bought; a caller has a brake; and nothing of the two
  * people's personal data reaches a log.
  */
@@ -153,6 +154,8 @@ const purchase = {
   message: "Para ti, con cariño",
   deliverOn: null,
   locale: "es",
+  // What the page showed: 70 €.
+  expectedPriceCents: 7000,
 };
 
 let nextCaller = 0;
@@ -194,6 +197,13 @@ describe("POST /api/checkout/gift-session", () => {
       {},
       { ...purchase, priceCents: 1 },
       { ...purchase, status: "paid" },
+      // The price she was shown is required, whole cents and positive.
+      { ...purchase, expectedPriceCents: undefined },
+      { ...purchase, expectedPriceCents: null },
+      { ...purchase, expectedPriceCents: 0 },
+      { ...purchase, expectedPriceCents: -7000 },
+      { ...purchase, expectedPriceCents: 70.5 },
+      { ...purchase, expectedPriceCents: "7000" },
       { ...purchase, tierId: "nope" },
       { ...purchase, senderEmail: "x" },
       { ...purchase, message: "<b>hi</b>" },
@@ -273,9 +283,47 @@ describe("POST /api/checkout/gift-session", () => {
 
   test("the centre's price wins over the web's, and the body's cannot override it", async () => {
     tiers = [{ ...tiers[0]!, price_center_eur: 65 }];
-    const res = await POST(request(purchase));
+    // The page showed the centre's price, 65 €.
+    const res = await POST(request({ ...purchase, expectedPriceCents: 6500 }));
     expect(paramsOf(await res.json()).DS_MERCHANT_AMOUNT).toBe("6500");
     expect(inserted[0]!.price_cents).toBe(6500);
+  });
+
+  test("a price that is no longer the one she was shown opens no payment and writes nothing", async () => {
+    // She saw 70 €; Settings has since made it 80 €.
+    tiers = [{ ...tiers[0]!, price_eur: 80 }];
+    const res = await POST(request(purchase));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "price_changed" });
+    expect(inserted).toEqual([]);
+    expect(updates).toEqual([]);
+  });
+
+  test("a lower price than the one she saw is refused too, never charged quietly", async () => {
+    tiers = [{ ...tiers[0]!, price_eur: 60 }];
+    const res = await POST(request(purchase));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "price_changed" });
+    expect(inserted).toEqual([]);
+  });
+
+  test("after a reload she is shown the new price and it is charged", async () => {
+    tiers = [{ ...tiers[0]!, price_eur: 80 }];
+    expect((await POST(request(purchase))).status).toBe(409);
+    const again = await POST(
+      request({ ...purchase, expectedPriceCents: 8000 }),
+    );
+    expect(again.status).toBe(200);
+    expect(paramsOf(await again.json()).DS_MERCHANT_AMOUNT).toBe("8000");
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]!.price_cents).toBe(8000);
+  });
+
+  test("a session type that cannot be given answers not_giftable, not a price change", async () => {
+    tiers = [{ ...tiers[0]!, active: false, price_eur: 80 }];
+    const res = await POST(request(purchase));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "not_giftable" });
   });
 
   test("writes the order pending, with the bank's number and a snapshot", async () => {

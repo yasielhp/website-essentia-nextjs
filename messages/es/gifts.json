@@ -91,6 +91,7 @@
       "notOnSale": "Los regalos todavía no están a la venta.",
       "rateLimited": "Has hecho demasiados intentos. Espera unos minutos y vuelve a probar.",
       "notGiftable": "Este tratamiento ya no se puede regalar. Elige otro.",
+      "priceChanged": "El precio de este tratamiento ha cambiado. Recarga la página para ver el precio actual y vuelve a intentarlo.",
       "invalid": "Revisa los datos del formulario e inténtalo de nuevo.",
       "generic": "No hemos podido abrir el pago. Inténtalo de nuevo en unos minutos."
     }

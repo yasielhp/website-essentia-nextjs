@@ -169,6 +169,7 @@ describe("the keys the code builds at run time", () => {
     notOnSale: true,
     rateLimited: true,
     notGiftable: true,
+    priceChanged: true,
     invalid: true,
     generic: true,
   } satisfies Record<GiftCheckoutError, true>;

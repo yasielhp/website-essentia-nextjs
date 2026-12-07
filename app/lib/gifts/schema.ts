@@ -6,8 +6,9 @@ import { addMonthsToDay, canaryToday } from "@/lib/gifts/rules";
  * What a gift purchase is made of, as the form sends it and the server judges
  * it again (`POST /api/checkout/gift-session`). STRICT: any other key refuses
  * the whole call, so nothing the browser invents (a price, a status, a code)
- * can ride along. The price is never in it: the server reads it from
- * `service_tiers` for `tierId`.
+ * can ride along. The price charged is never in it: the server reads it from
+ * `service_tiers` for `tierId`. What the body carries is the price the buyer
+ * SAW (`expectedPriceCents`), only to be compared with that one, never used.
  *
  * Pure and browser-safe (the form imports it for its own validation): no
  * database, no server module. Not a `"use server"` module.
@@ -86,6 +87,13 @@ export const giftPurchaseSchema = z.strictObject({
         ctx.addIssue({ code: "custom", message: "tooLate" });
     }),
   locale: z.enum(["es", "en"]),
+  /**
+   * The price the buyer was shown, in whole cents. REQUIRED: the only caller
+   * is the gifts page, and a missing figure must never read as "no check".
+   * The checkout charges the treatment's price of the moment and refuses the
+   * order (409 `price_changed`) when it is not this one.
+   */
+  expectedPriceCents: z.int().positive(),
 });
 
 export type GiftPurchaseInput = z.output<typeof giftPurchaseSchema>;

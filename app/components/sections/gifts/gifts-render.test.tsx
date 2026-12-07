@@ -77,6 +77,7 @@ const facial: GiftCatalogItem = {
   name: "Anesis",
   group: "facial",
   minutes: 60,
+  priceCents: 7000,
   priceText: "PRICE-FACIAL",
   copyKey: "anesis",
 };
@@ -85,6 +86,7 @@ const body: GiftCatalogItem = {
   name: "Espira",
   group: "body",
   minutes: 90,
+  priceCents: 9000,
   priceText: "PRICE-BODY",
   copyKey: null,
 };
@@ -93,6 +95,7 @@ const signature: GiftCatalogItem = {
   name: "Essentia Signature",
   group: "experience",
   minutes: 120,
+  priceCents: 35000,
   priceText: "PRICE-SIGNATURE",
   copyKey: "essentia-signature",
 };
