@@ -155,6 +155,27 @@ describe("what a failure says", () => {
     expect(JSON.stringify(quiet.mock.calls)).toContain("whatsapp_messages");
   });
 
+  test("the log gets the code and the message of a database error, never the row it refused", async () => {
+    await asInboxAdmin("token", 1_000, "t", async (call) =>
+      call.rows(
+        "write",
+        Promise.resolve({
+          data: null,
+          error: {
+            code: "23514",
+            message: 'new row violates check constraint "x"',
+            details: "Failing row contains (a, in, client, 'dolor de espalda')",
+            hint: "una pista con 'dolor de espalda'",
+          },
+        }),
+      ),
+    );
+    const logged = JSON.stringify(quiet.mock.calls);
+    expect(logged).toContain("23514");
+    expect(logged).toContain("violates check constraint");
+    expect(logged).not.toContain("dolor de espalda");
+  });
+
   test("a step that throws is `failed`", async () => {
     const run = await asInboxAdmin("token", 1_000, "t", async (call) =>
       call.run("boom", Promise.reject(new Error("socket hang up"))),

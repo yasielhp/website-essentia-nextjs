@@ -87,6 +87,21 @@ class Broke extends Error {
 
 const TIMEOUT = Symbol("timeout");
 
+/** The longest piece of a database error that is logged. */
+const LOGGED_MAX = 300;
+
+/**
+ * What of a database error may reach the log: its code and its message, cut.
+ * Never its `details` or `hint`, which can carry the row that was refused.
+ */
+export function loggable(detail: unknown): unknown {
+  if (detail === null || typeof detail !== "object") return detail;
+  const { code, message } = detail as { code?: unknown; message?: unknown };
+  const text = (value: unknown) =>
+    typeof value === "string" ? value.slice(0, LOGGED_MAX) : undefined;
+  return { code: text(code), message: text(message) };
+}
+
 export type InboxCall = {
   /** The administrator, from the verified session. */
   admin: AuthContext;
@@ -187,9 +202,12 @@ export async function asInboxAdmin<T>(
       return { done: false, error: "timeout", wrote };
     }
     // The database's own text stays here: it names columns and constraints.
+    // Only its code and message: a refused row's `details` print the row
+    // itself ("Failing row contains (...)"), and a row of the inbox holds what
+    // somebody wrote.
     console.error(
       `[inbox] ${what}: could not finish`,
-      error instanceof Broke ? [error.message, error.detail] : error,
+      error instanceof Broke ? [error.message, loggable(error.detail)] : error,
     );
     return { done: false, error: "failed", wrote };
   } finally {
