@@ -175,7 +175,22 @@ describe("the centre's number is written once", () => {
   });
 
   test("and the wa.me address is built in one place", () => {
-    expect(holding(/wa\.me/)).toEqual(["app/lib/whatsapp-link.ts"]);
+    // The two privacy pages NAME the service in words (`wa.me`), to tell the
+    // visitor where a button leads; they build no address, and say so here.
+    const PROSE = [
+      "app/(site)/[locale]/(page)/(legal)/privacy/content-en.tsx",
+      "app/(site)/[locale]/(page)/(legal)/privacy/content-es.tsx",
+    ];
+    const holders = holding(/wa\.me/);
+    expect(holders.filter((path) => !PROSE.includes(path))).toEqual([
+      "app/lib/whatsapp-link.ts",
+    ]);
+    for (const path of PROSE) {
+      expect(holders).toContain(path);
+      expect(readFileSync(join(ROOT, path), "utf8")).not.toMatch(
+        /https?:\/\/wa\.me|wa\.me\/\d/,
+      );
+    }
   });
 });
 
