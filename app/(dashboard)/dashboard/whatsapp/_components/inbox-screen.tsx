@@ -21,7 +21,8 @@ import { inboxApi } from "../_lib/client";
 import { refreshCounts, useCounts } from "../_lib/counts-browser";
 import { replyBoxState } from "../_lib/reply-state";
 import { INBOX_PATH, parseSelected } from "../_lib/selection";
-import { photoToSend, postMedia } from "../_lib/send-media";
+import { postMedia } from "../_lib/send-media";
+import { OUTGOING_MAX_BYTES } from "@/lib/whatsapp/inbox/outgoing-media";
 import {
   draftWithRetry,
   sendOutcome,
@@ -222,8 +223,9 @@ export function InboxScreen() {
       setNotice(null);
       let outcome: SendOutcome;
       let accepted = false;
-      // A photo straight from a phone is made smaller first.
-      const ready = kind === "image" ? await photoToSend(file) : file;
+      // A photo was made light when it was picked (`preparePhoto`); what is
+      // still over the limit is refused here rather than by the server.
+      const ready = file.size <= OUTGOING_MAX_BYTES ? file : null;
       if (ready === null) {
         outcome = sendOutcome({ ok: false, error: "too_large" });
       } else {

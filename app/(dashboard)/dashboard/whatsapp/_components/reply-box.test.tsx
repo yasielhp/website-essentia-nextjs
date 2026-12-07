@@ -173,11 +173,11 @@ describe("a photo or an audio", () => {
     locale: "es" | "en" = "es",
   ) => box({ onSendFile: async () => true, ...over }, locale);
 
-  test("the clip is in the box, with a name, and picks a photo or an audio only", () => {
+  test("the clip is in the box, with a name, and picks a photo (of any kind: it is made a light JPEG) or an audio", () => {
     const html = withFiles();
     expect(html).toContain('aria-label="Adjuntar una foto o un audio"');
     expect(html).toMatch(
-      /<input[^>]*type="file"[^>]*accept="image\/jpeg,image\/png,audio\/\*/,
+      /<input[^>]*type="file"[^>]*accept="image\/\*,audio\/\*/,
     );
     expect(withFiles({}, "en")).toContain(
       'aria-label="Attach a photo or an audio"',

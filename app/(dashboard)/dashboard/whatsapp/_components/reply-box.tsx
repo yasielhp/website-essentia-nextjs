@@ -15,7 +15,7 @@ import {
   type ReplyBoxState,
 } from "../_lib/reply-state";
 import { formatWeight } from "../_lib/photo-size";
-import { readPickedFile } from "../_lib/send-media";
+import { preparePhoto, readPickedFile } from "../_lib/send-media";
 import type { ReplyNotice } from "../_lib/send-outcome";
 import type { TemplateSendResult } from "../_lib/template-state";
 import { TemplateSlot } from "./template-slot";
@@ -90,7 +90,11 @@ export function ReplyBox({
   const [picked, setPicked] = useState<{
     file: File;
     kind: "image" | "audio";
+    /** What the photo weighed before it was made lighter; null when it went as it was. */
+    from: number | null;
   } | null>(null);
+  /** A photo is being made lighter: Send waits for it. */
+  const [preparing, setPreparing] = useState(false);
   /** Why the file that was chosen cannot go: said under the box. */
   const [refused, setRefused] = useState<"unsupported" | "too_large" | null>(
     null,
@@ -100,25 +104,50 @@ export function ReplyBox({
     setRefused(null);
     if (!file) return;
     const what = await readPickedFile(file);
+    // A photo, whatever its kind, is made light at once, so the box shows
+    // what will really go; an audio is judged and sent as it is.
+    if (what?.kind === "image" || (!what && file.type.startsWith("image/"))) {
+      setPicked(null);
+      setPreparing(true);
+      const photo = await preparePhoto(file);
+      setPreparing(false);
+      if (!photo) {
+        setRefused(what ? "too_large" : "unsupported");
+        return;
+      }
+      const name = file.name.replace(/\.[^.]+$/, "") || "foto";
+      setPicked({
+        file:
+          photo.blob === file
+            ? file
+            : new File([photo.blob], `${name}.jpg`, { type: "image/jpeg" }),
+        kind: "image",
+        from: photo.blob === file ? null : photo.from,
+      });
+      return;
+    }
     if (!what) {
       setPicked(null);
       setRefused("unsupported");
       return;
     }
-    // A photo is made smaller before it goes; an audio is sent as it is.
-    if (what.kind === "audio" && file.size > OUTGOING_MAX_BYTES) {
+    if (file.size > OUTGOING_MAX_BYTES) {
       setPicked(null);
       setRefused("too_large");
       return;
     }
-    setPicked({ file, kind: what.kind });
+    setPicked({ file, kind: what.kind, from: null });
   };
 
   /** The words under a photo: the draft, when it fits a caption. */
   const caption = picked?.kind === "image" ? draft.trim() : "";
   const captionTooLong = Array.from(caption).length > CAPTION_MAX;
   const canSendFile =
-    picked !== null && !sending && !captionTooLong && onSendFile !== undefined;
+    picked !== null &&
+    !preparing &&
+    !sending &&
+    !captionTooLong &&
+    onSendFile !== undefined;
 
   const submit = () => {
     if (picked) {
@@ -168,6 +197,11 @@ export function ReplyBox({
           ? t("windowLeft", { hours: state.hours, minutes: state.minutes })
           : t("windowLeftMinutes", { minutes: state.minutes })}
       </p>
+      {preparing && (
+        <p role="status" className="text-petroleum-400 text-xs">
+          {t("file.preparing")}
+        </p>
+      )}
       {picked && (
         <div className="bg-sand-100 text-petroleum-700 flex items-center gap-3 self-start rounded-2xl py-1.5 pr-1.5 pl-3 text-sm">
           <span className="min-w-0">
@@ -177,6 +211,8 @@ export function ReplyBox({
             <span className="text-petroleum-400 block text-xs">
               {t(`file.${picked.kind}`)} ·{" "}
               {formatWeight(picked.file.size, locale)}
+              {picked.from !== null &&
+                ` ${t("file.optimized", { from: formatWeight(picked.from, locale) })}`}
             </span>
           </span>
           <button
@@ -199,7 +235,7 @@ export function ReplyBox({
             <input
               ref={picker}
               type="file"
-              accept="image/jpeg,image/png,audio/*,.mp3,.m4a,.aac,.amr,.ogg,.opus"
+              accept="image/*,audio/*,.mp3,.m4a,.aac,.amr,.ogg,.opus,.heic"
               className="hidden"
               tabIndex={-1}
               aria-hidden="true"
@@ -213,7 +249,7 @@ export function ReplyBox({
             <button
               type="button"
               onClick={() => picker.current?.click()}
-              disabled={sending}
+              disabled={sending || preparing}
               aria-label={t("file.attach")}
               title={t("file.attach")}
               className="text-petroleum-500 hover:bg-sand-100 focus-visible:ring-petroleum-500 inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"

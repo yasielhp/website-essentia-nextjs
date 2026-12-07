@@ -1978,6 +1978,8 @@
       "file": {
         "attach": "Adjuntar una foto o un audio",
         "remove": "Quitar el archivo",
+        "preparing": "Optimizando la foto…",
+        "optimized": "(optimizada, antes {from})",
         "image": "Foto",
         "audio": "Audio",
         "captionPlaceholder": "Añade un texto a la foto (opcional)…",

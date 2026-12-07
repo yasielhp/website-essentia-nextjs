@@ -7,7 +7,13 @@ import {
   type OutgoingFile,
 } from "@/lib/whatsapp/inbox/outgoing-media";
 import type { MediaSendReply } from "@/lib/whatsapp/inbox/media-send";
-import { fitWithin, MAX_PHOTO_SIDE } from "./photo-size";
+import {
+  choosePhoto,
+  fitWithin,
+  MAX_PHOTO_SIDE,
+  PHOTO_QUALITIES,
+  TARGET_PHOTO_BYTES,
+} from "./photo-size";
 
 /**
  * A photo or an audio on its way from the browser to the inbox's route.
@@ -28,13 +34,28 @@ export async function readPickedFile(file: Blob): Promise<OutgoingFile | null> {
 }
 
 /**
- * A photo small enough to send: as it is when it already fits, else drawn
- * again as a JPEG no larger than `MAX_PHOTO_SIDE` on its long side. A photo
- * straight from a phone weighs more than the host lets through, and WhatsApp
- * makes it smaller on its side anyway. Null when the browser cannot draw it.
+ * A photo made light before it is sent (the owner's request, 2026-12-07: no
+ * heavy files): drawn again as a JPEG no larger than `MAX_PHOTO_SIDE` on its
+ * long side, at the best quality that brings it under a few hundred
+ * kilobytes. A photo from a phone weighs 3 to 10 MB; what goes is usually 200
+ * to 600 KB, and WhatsApp would make it smaller on its side anyway.
+ *
+ * Drawing it again also drops what the file carries besides the picture
+ * (the place it was taken, the phone), and turns any photo the browser can
+ * show (a WebP, an iPhone's HEIC in Safari) into one WhatsApp takes. A
+ * transparent PNG gets a white background. If drawing it gained nothing, the
+ * original goes. Null when the browser cannot draw it.
  */
-export async function photoToSend(file: Blob): Promise<Blob | null> {
-  if (file.size <= OUTGOING_MAX_BYTES * 0.75) return file;
+export async function preparePhoto(
+  file: Blob,
+): Promise<{ blob: Blob; from: number } | null> {
+  const what = await readPickedFile(file);
+  const original = {
+    blob: file,
+    size: file.size,
+    sendable: what?.kind === "image",
+  };
+  let made: { blob: Blob; size: number }[] = [];
   try {
     const bitmap = await createImageBitmap(file);
     const size = fitWithin(bitmap.width, bitmap.height, MAX_PHOTO_SIDE);
@@ -42,19 +63,26 @@ export async function photoToSend(file: Blob): Promise<Blob | null> {
     canvas.width = size.width;
     canvas.height = size.height;
     const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.drawImage(bitmap, 0, 0, size.width, size.height);
-    bitmap.close();
-    for (const quality of [0.85, 0.7, 0.55]) {
-      const made = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", quality),
-      );
-      if (made && made.size <= OUTGOING_MAX_BYTES) return made;
+    if (context) {
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, size.width, size.height);
+      context.drawImage(bitmap, 0, 0, size.width, size.height);
+      for (const quality of PHOTO_QUALITIES) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", quality),
+        );
+        if (!blob) break;
+        made = [...made, { blob, size: blob.size }];
+        // The best quality under the target is the one: stop there.
+        if (blob.size <= TARGET_PHOTO_BYTES) break;
+      }
     }
-    return null;
+    bitmap.close();
   } catch {
-    return null;
+    // The browser cannot draw it: only the original can go, if it is one.
   }
+  const chosen = choosePhoto(made, original, OUTGOING_MAX_BYTES);
+  return chosen ? { blob: chosen.blob, from: file.size } : null;
 }
 
 /** The route's answer, held to its shape: anything else is "no answer". */
