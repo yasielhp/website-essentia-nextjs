@@ -37,6 +37,7 @@ let conversations: Handler;
 let messages: Handler;
 let media: Handler;
 let retryMedia: Handler;
+let sendMedia: Handler;
 let templates: Handler;
 let threadContext: Handler;
 let byContact: Handler;
@@ -131,6 +132,8 @@ beforeAll(async () => {
   media = (await import("./media/[messageId]/route")).GET as Handler;
   retryMedia = (await import("./media/[messageId]/retry/route"))
     .POST as Handler;
+  sendMedia = (await import("./conversations/[id]/media/route"))
+    .POST as Handler;
   templates = (await import("./conversations/[id]/templates/route"))
     .GET as Handler;
   threadContext = (await import("./conversations/[id]/context/route"))
@@ -205,6 +208,13 @@ const ROUTES: {
     method: "POST",
     failsWithTheDatabase: false,
     call: (r) => retryMedia(r, { params: Promise.resolve({ messageId: M }) }),
+  },
+  {
+    name: "send a file",
+    path: `/api/dashboard/whatsapp/conversations/${C}/media`,
+    method: "POST",
+    failsWithTheDatabase: false,
+    call: (r) => sendMedia(r, { params: Promise.resolve({ id: C }) }),
   },
   {
     name: "templates",
@@ -899,5 +909,85 @@ describe("a failure says one word", () => {
       state.asked.push = original;
       state.role = real;
     }
+  });
+});
+
+describe("sending a file: the door", () => {
+  const PATH = `/api/dashboard/whatsapp/conversations/${C}/media`;
+  const JPEG = (() => {
+    const file = new Uint8Array(64);
+    file.set([0xff, 0xd8, 0xff, 0xe0]);
+    return file;
+  })();
+  const call = (form: FormData | null, headers: Record<string, string> = {}) =>
+    sendMedia(
+      new Request(`${ORIGIN}${PATH}`, {
+        method: "POST",
+        headers: { Authorization: "Bearer good-token", ...headers },
+        ...(form ? { body: form } : {}),
+      }),
+      { params: Promise.resolve({ id: C }) },
+    );
+  const formWith = (fields: [string, string | Blob][]) => {
+    const form = new FormData();
+    for (const [key, value] of fields) form.append(key, value);
+    return form;
+  };
+
+  test("no form, a form with another field, two files, or no file are all refused (400) before anything is read", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    for (const form of [
+      null,
+      formWith([
+        ["file", new Blob([JPEG])],
+        ["to", "+34600000000"],
+      ]),
+      formWith([
+        ["file", new Blob([JPEG])],
+        ["file", new Blob([JPEG])],
+      ]),
+      formWith([["caption", "solo texto"]]),
+      formWith([["file", "not a file"]]),
+    ]) {
+      const response = await call(form);
+      expect(response.status).toBe(400);
+      expect(await json(response)).toEqual({ ok: false, error: "invalid" });
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(log).toHaveLength(0);
+  });
+
+  test("a body that says it is too heavy is not even read (413)", async () => {
+    const response = await call(formWith([["file", new Blob([JPEG])]]), {
+      "content-length": String(6 * 1024 * 1024),
+    });
+    expect(response.status).toBe(413);
+    expect(await json(response)).toEqual({ ok: false, error: "too_large" });
+  });
+
+  test("a file that is not a photo or an audio is 415 `unsupported`, whatever type the form states", async () => {
+    const form = formWith([
+      ["file", new Blob(["%PDF-1.7"], { type: "image/jpeg" })],
+    ]);
+    const response = await call(form);
+    expect(response.status).toBe(415);
+    expect(await json(response)).toEqual({ ok: false, error: "unsupported" });
+    expect(log).toHaveLength(0);
+  });
+
+  test("a real photo reaches the core: with WhatsApp not configured here it says so (503) and has written nothing", async () => {
+    load({ whatsapp_conversations: [conversation(1)] });
+    const response = await call(
+      formWith([
+        ["file", new Blob([JPEG])],
+        ["caption", "Hola"],
+      ]),
+    );
+    expect(response.status).toBe(503);
+    expect(await json(response)).toEqual({
+      ok: false,
+      error: "not_configured",
+    });
+    expect(tables.whatsapp_messages).toEqual([]);
   });
 });

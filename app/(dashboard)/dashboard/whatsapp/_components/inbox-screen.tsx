@@ -21,6 +21,7 @@ import { inboxApi } from "../_lib/client";
 import { refreshCounts, useCounts } from "../_lib/counts-browser";
 import { replyBoxState } from "../_lib/reply-state";
 import { INBOX_PATH, parseSelected } from "../_lib/selection";
+import { photoToSend, postMedia } from "../_lib/send-media";
 import {
   draftWithRetry,
   sendOutcome,
@@ -197,6 +198,59 @@ export function InboxScreen() {
       if (outcome.refresh) reloadThread();
       reloadList();
       refreshCounts();
+    },
+    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
+  );
+
+  /**
+   * Sends a photo or an audio. One send at a time on the whole screen, like a
+   * text. The words under a photo are the draft, cleared only when the photo
+   * was accepted; an audio takes none, so the draft is left alone. Answers
+   * whether it was accepted, so the box lets go of the file.
+   */
+  const sendFile = useCallback(
+    async (
+      file: File,
+      kind: "image" | "audio",
+      caption: string,
+    ): Promise<boolean> => {
+      if (!selectedId || sendingId !== null || templateSendingId !== null) {
+        return false;
+      }
+      const id = selectedId;
+      setSendingId(id);
+      setNotice(null);
+      let outcome: SendOutcome;
+      let accepted = false;
+      // A photo straight from a phone is made smaller first.
+      const ready = kind === "image" ? await photoToSend(file) : file;
+      if (ready === null) {
+        outcome = sendOutcome({ ok: false, error: "too_large" });
+      } else {
+        const reply = await postMedia(
+          id,
+          ready,
+          kind === "image" && caption !== "" ? caption : null,
+        );
+        outcome = reply ? sendOutcome(reply) : unansweredOutcome();
+        accepted = reply?.ok === true;
+      }
+      setSendingId(null);
+      if (outcome.clearDraft && kind === "image") {
+        setDrafts((prev) => ({ ...prev, [id]: "" }));
+      }
+      const written = outcome.message;
+      if (written) {
+        patch((data) => ({
+          ...data,
+          messages: withMessage(data.messages, written),
+        }));
+      }
+      setNotice(outcome.notice ? { id, key: outcome.notice } : null);
+      if (outcome.refresh) reloadThread();
+      reloadList();
+      refreshCounts();
+      return accepted;
     },
     [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
   );
@@ -380,6 +434,7 @@ export function InboxScreen() {
                     notice && notice.id === conversation.id ? notice.key : null
                   }
                   onSend={(text) => void send(text)}
+                  onSendFile={sendFile}
                   inputRef={input}
                   template={{
                     sending: templateSendingId === conversation.id,

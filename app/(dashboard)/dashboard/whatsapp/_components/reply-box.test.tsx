@@ -166,3 +166,40 @@ describe("what is said when a send did not go", () => {
     expect(hasAttribute(box(), "role")).toBe(false);
   });
 });
+
+describe("a photo or an audio", () => {
+  const withFiles = (
+    over: Partial<Parameters<typeof ReplyBox>[0]> = {},
+    locale: "es" | "en" = "es",
+  ) => box({ onSendFile: async () => true, ...over }, locale);
+
+  test("the clip is in the box, with a name, and picks a photo or an audio only", () => {
+    const html = withFiles();
+    expect(html).toContain('aria-label="Adjuntar una foto o un audio"');
+    expect(html).toMatch(
+      /<input[^>]*type="file"[^>]*accept="image\/jpeg,image\/png,audio\/\*/,
+    );
+    expect(withFiles({}, "en")).toContain(
+      'aria-label="Attach a photo or an audio"',
+    );
+  });
+
+  test("the clip, the text and Send sit in ONE bordered box", () => {
+    const html = withFiles();
+    const frame =
+      /<div class="[^"]*rounded-\[1\.75rem\] border[^"]*">([\s\S]*?)<\/form>/.exec(
+        html,
+      )?.[1];
+    expect(frame).toBeDefined();
+    expect(frame).toContain('type="file"');
+    expect(frame).toContain("<textarea");
+    expect(frame).toContain('type="submit"');
+    // The text has no border of its own.
+    expect(/<textarea[^>]*class="[^"]*\bborder\b/.test(html)).toBe(false);
+  });
+
+  test("without a way to send one there is no clip, and outside the window there is none either", () => {
+    expect(box()).not.toContain('type="file"');
+    expect(withFiles({ state: closed })).not.toContain('type="file"');
+  });
+});

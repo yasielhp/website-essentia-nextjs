@@ -32,6 +32,8 @@ const notices = [
   "not_configured",
   "opted_out",
   "template_unavailable",
+  "unsupported",
+  "too_large",
   "unknown",
 ] as const satisfies readonly ReplyNotice[];
 

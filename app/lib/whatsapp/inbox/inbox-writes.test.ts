@@ -17,9 +17,10 @@ import { dirname, join, normalize, relative } from "node:path";
  *    close, reopen). The webhook never names it: it reaches the table only
  *    through `record_whatsapp_inbound`.
  *  - `whatsapp_messages` is written by `send.ts` (the team's reply in free
- *    text, an INSERT through the client), `template-send.ts` (the team's reply
- *    with a template, the other INSERT: the two are the same act, answering,
- *    and share how a send is closed, `settleSend` of `send.ts`), `store.ts`
+ *    text, an INSERT through the client), `media-send.ts` (the team's reply
+ *    with a photo or an audio, since 2026-12-07) and `template-send.ts` (the
+ *    team's reply with a template): three INSERTs for the same act, answering,
+ *    which share how a send is closed, `settleSend` of `send.ts`), `store.ts`
  *    (the delivery state of what was sent, a conditioned UPDATE) and
  *    `media.ts` (where the copy of a file stands, a conditioned UPDATE); read
  *    by `read.ts` too. `template-send.ts` only READS `whatsapp_conversations`:
@@ -39,7 +40,9 @@ import { dirname, join, normalize, relative } from "node:path";
  *    an inbound message enters through one door, idempotent by Meta's id.
  *  - The bucket `whatsapp-media` is named by `bucket.ts` alone (a small module
  *    handed the storage), and reached through `mediaBucket(` by `media.ts` (the
- *    copy) and `read.ts` (the signed address). Nothing else holds it.
+ *    copy of what a client sent), `media-send.ts` (the copy of what the team
+ *    sends, kept before it goes), `read.ts` (the signed address) and
+ *    `retention.ts`. Nothing else holds it.
  *  - `admin-call.ts` is the only module that makes the database client for the
  *    dashboard's calls: `read.ts`, `send.ts` and `state.ts` get it through
  *    `call.db`, after the role check, inside the deadline. The webhook is
@@ -116,6 +119,7 @@ const CONTEXT = `${DIR}context.ts`;
 const TEMPLATE_SEND = `${DIR}template-send.ts`;
 const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
+const MEDIA_SEND = `${DIR}media-send.ts`;
 const BUCKET = `${DIR}bucket.ts`;
 const WEBHOOK = "app/api/webhooks/whatsapp/route.ts";
 
@@ -159,17 +163,18 @@ const TOUCHERS: Record<string, string[]> = {
   whatsapp_conversations: [
     ALERT,
     CONTEXT,
+    MEDIA_SEND,
     READ,
     RETENTION,
     SEND,
     STATE,
     TEMPLATE_SEND,
   ],
-  whatsapp_messages: [MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
+  whatsapp_messages: [MEDIA_SEND, MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
 };
 const WRITERS: Record<string, string[]> = {
   whatsapp_conversations: [ALERT, RETENTION, SEND, STATE],
-  whatsapp_messages: [MEDIA, SEND, STORE, TEMPLATE_SEND],
+  whatsapp_messages: [MEDIA_SEND, MEDIA, SEND, STORE, TEMPLATE_SEND],
 };
 const TABLES = Object.keys(TOUCHERS);
 const FUNCTION = "record_whatsapp_inbound";
@@ -339,12 +344,12 @@ describe("who names the two tables", () => {
     }
   });
 
-  test("the only INSERTs through the client are the team's two ways of replying: free text and a template", () => {
+  test("the only INSERTs through the client are the team's three ways of replying: free text, a photo or an audio, and a template", () => {
     expect(
       all.filter((path) =>
         TABLES.some((table) => verb(table, "insert").test(read(path))),
       ),
-    ).toEqual([SEND, TEMPLATE_SEND]);
+    ).toEqual([MEDIA_SEND, SEND, TEMPLATE_SEND]);
     for (const table of TABLES) {
       expect({
         table,
@@ -383,12 +388,16 @@ describe("who names the two tables", () => {
     expect(touches("whatsapp_messages").test(read(RETENTION))).toBe(false);
   });
 
-  test("only the retention removes a file from the bucket", () => {
+  test("only the retention removes a conversation's files; a file send that did not go takes its own copy out again, and nothing else removes one", () => {
     expect(
       production.filter(
         (path) => path.startsWith(DIR) && /\.remove\s*\(/.test(read(path)),
       ),
-    ).toEqual([RETENTION]);
+    ).toEqual([MEDIA_SEND, RETENTION]);
+    // The send removes ONE path, the one it has just written, and only on the
+    // ways out where no message was written.
+    expect(read(MEDIA_SEND).match(/\.remove\s*\(/g)).toHaveLength(1);
+    expect(read(MEDIA_SEND)).toContain("bucket.remove([path])");
   });
 
   test("the alert never selects the text of a message nor the list's last line", () => {
@@ -436,12 +445,12 @@ describe("the private bucket", () => {
     ]);
   });
 
-  test("the bucket is reached through `mediaBucket(` by the copy, the signed address and the retention, and by nothing else", () => {
+  test("the bucket is reached through `mediaBucket(` by the copy, the team's file send, the signed address and the retention, and by nothing else", () => {
     expect(
       all.filter(
         (path) => path !== BUCKET && /\bmediaBucket\s*\(/.test(read(path)),
       ),
-    ).toEqual([MEDIA, READ, RETENTION]);
+    ).toEqual([MEDIA_SEND, MEDIA, READ, RETENTION]);
   });
 
   test("the module of the bucket holds no database client, so the scan of `from(` has nothing to count in it", () => {
@@ -449,12 +458,12 @@ describe("the private bucket", () => {
     expect(queriesATable(read(BUCKET))).toBe(false);
   });
 
-  test("a file is uploaded by the copy alone (`media.ts`), never from the browser's side", () => {
+  test("a file is uploaded by the copy (`media.ts`) and by the team's file send (`media-send.ts`), never from the browser's side", () => {
     expect(
       all.filter(
         (path) => /\.upload\s*\(/.test(read(path)) && path.startsWith(DIR),
       ),
-    ).toEqual([MEDIA]);
+    ).toEqual([MEDIA_SEND, MEDIA]);
   });
 });
 

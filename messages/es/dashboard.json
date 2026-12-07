@@ -1975,6 +1975,15 @@
       "never": "Todavía no ha escrito: WhatsApp solo deja escribirle primero con una plantilla aprobada.",
       "counter": "{count} / {max}",
       "tooLong": "El mensaje es demasiado largo.",
+      "file": {
+        "attach": "Adjuntar una foto o un audio",
+        "remove": "Quitar el archivo",
+        "image": "Foto",
+        "audio": "Audio",
+        "captionPlaceholder": "Añade un texto a la foto (opcional)…",
+        "audioNote": "El audio se envía sin texto: lo que has escrito se queda en la caja.",
+        "captionTooLong": "El texto de la foto es demasiado largo: el máximo son {max} caracteres."
+      },
       "errors": {
         "forbidden": "Tu sesión ha terminado o no tienes permiso. Vuelve a entrar.",
         "invalid": "No se puede enviar ese mensaje.",
@@ -1986,6 +1995,8 @@
         "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
         "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar una plantilla.",
         "template_unavailable": "Esa plantilla ya no se puede enviar. Elige otra.",
+        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos JPG o PNG y audios MP3, M4A, AAC, AMR u OGG (Opus).",
+        "too_large": "El archivo pesa demasiado: el máximo son 4 MB.",
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que el mensaje haya salido."
       }
     },
@@ -2023,6 +2034,8 @@
         "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
         "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar ninguna plantilla.",
         "template_unavailable": "Esa plantilla ya no se puede enviar (Meta la ha pausado o ha cambiado). Elige otra.",
+        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos JPG o PNG y audios MP3, M4A, AAC, AMR u OGG (Opus).",
+        "too_large": "El archivo pesa demasiado: el máximo son 4 MB.",
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que la plantilla haya salido."
       }
     },

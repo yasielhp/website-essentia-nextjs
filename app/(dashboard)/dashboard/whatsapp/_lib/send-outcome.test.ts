@@ -152,3 +152,16 @@ describe("writing a message again by hand", () => {
     expect(draftWithRetry("Antes", null)).toBe("Antes");
   });
 });
+
+describe("a file that cannot go", () => {
+  test("refused for what it is or what it weighs: nothing was written, the draft stays and the thread is not read again", () => {
+    for (const error of ["unsupported", "too_large"] as const) {
+      expect(sendOutcome({ ok: false, error })).toEqual({
+        clearDraft: false,
+        message: null,
+        notice: error,
+        refresh: false,
+      });
+    }
+  });
+});

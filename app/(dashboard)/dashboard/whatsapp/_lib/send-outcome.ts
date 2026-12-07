@@ -1,3 +1,4 @@
+import type { MediaSendReply } from "@/lib/whatsapp/inbox/media-send";
 import type { SendReply } from "@/lib/whatsapp/inbox/send";
 import type { SendTemplateReply } from "@/lib/whatsapp/inbox/template-send";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
@@ -12,7 +13,8 @@ import type { MessageView } from "@/lib/whatsapp/inbox/types";
  *
  *  - ACCEPTED (`ok`): the draft is cleared and the message is in the thread.
  *  - NOT SENT FOR SURE (`window_closed`, `failed`, `not_configured`, `invalid`,
- *    `forbidden`, `not_found`, `timeout` before anything was written): the
+ *    `forbidden`, `not_found`, `timeout` before anything was written, and a
+ *    file that is `unsupported` or `too_large`): the
  *    draft stays, so the text is not lost, and the line under the box says why.
  *  - MAY HAVE GONE OUT (`unconfirmed`): the draft is cleared (a send of it is
  *    on record, as a failed message in the thread) and the thread says "we do
@@ -37,6 +39,10 @@ export type ReplyNotice =
   | "opted_out"
   /** A template that stopped being sendable since the list was drawn. */
   | "template_unavailable"
+  /** A file that is not a photo or an audio WhatsApp takes. */
+  | "unsupported"
+  /** A file over the weight a send may have. */
+  | "too_large"
   | "unknown";
 
 export type SendOutcome = {
@@ -49,7 +55,9 @@ export type SendOutcome = {
   refresh: boolean;
 };
 
-export function sendOutcome(reply: SendReply | SendTemplateReply): SendOutcome {
+export function sendOutcome(
+  reply: SendReply | SendTemplateReply | MediaSendReply,
+): SendOutcome {
   if (reply.ok) {
     return {
       clearDraft: true,
@@ -85,6 +93,9 @@ export function sendOutcome(reply: SendReply | SendTemplateReply): SendOutcome {
     case "forbidden":
     case "invalid":
     case "not_configured":
+    // A file refused for what it is or what it weighs: nothing was written.
+    case "unsupported":
+    case "too_large":
       return {
         clearDraft: false,
         message,

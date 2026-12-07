@@ -116,7 +116,14 @@ function assertGraphUrl(raw: string): void {
  */
 function graphFetch(
   target: string,
-  init: { method?: "POST"; body?: string; strictRedirects?: boolean } = {},
+  init: {
+    method?: "POST";
+    /** JSON as text, or a form (a file to upload: the browser's own boundary). */
+    body?: string | FormData;
+    strictRedirects?: boolean;
+    /** Longer than the usual ten seconds: an upload of a few megabytes. */
+    timeoutMs?: number;
+  } = {},
 ): Promise<Response> {
   const version = process.env.WHATSAPP_API_VERSION || DEFAULT_API_VERSION;
   const isAbsolute = /^https?:/i.test(target);
@@ -127,12 +134,13 @@ function graphFetch(
     ...(init.method ? { method: init.method } : {}),
     headers: {
       Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
-      ...(init.body === undefined
-        ? {}
-        : { "Content-Type": "application/json" }),
+      // A form sets its own content type, with its boundary.
+      ...(typeof init.body === "string"
+        ? { "Content-Type": "application/json" }
+        : {}),
     },
     ...(init.body === undefined ? {} : { body: init.body }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(init.timeoutMs ?? TIMEOUT_MS),
     cache: "no-store",
     ...(init.strictRedirects ? { redirect: "error" as const } : {}),
   });
@@ -666,6 +674,197 @@ export async function sendTextMessage(send: TextSend): Promise<TextSendResult> {
     return { status: "sent", providerId: payload?.messages?.[0]?.id ?? null };
   } catch (err) {
     // The request left and no answer came back: Meta may have the message.
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Unknown WhatsApp error",
+      ambiguous: true,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The inbox: a photo or an audio to a client.
+//
+// Two requests: the file is handed to Meta (`uploadMedia`, which answers an
+// id), and a message that names that id is sent (`sendMediaMessage`). The
+// first one sends nothing to anybody: a failure there is a plain "not sent".
+// The second one has the contract of `sendTextMessage`, 24-hour window
+// included.
+// ---------------------------------------------------------------------------
+
+/** The kinds of file the team can send from the inbox. */
+export type OutgoingMediaKind = "image" | "audio";
+
+/** WhatsApp's own limit for the words under a photo. */
+export const MEDIA_CAPTION_MAX = 1024;
+
+/** An upload of a few megabytes gets longer than a message does. */
+const UPLOAD_TIMEOUT_MS = 25_000;
+
+export type MediaUpload = {
+  bytes: Uint8Array;
+  /** The file's real type (decided from its bytes by the caller). */
+  mime: string;
+  filename: string;
+};
+
+export type MediaUploadResult =
+  | { status: "uploaded"; mediaId: string }
+  | { status: "skipped" }
+  | { status: "failed"; error: string; code?: number };
+
+/**
+ * Hands a file to Meta, which keeps it to be sent: the answer is its id.
+ * Never throws. NOTHING REACHES THE CLIENT HERE, so every failure, a timeout
+ * included, means "not sent".
+ */
+export async function uploadMedia(
+  file: MediaUpload,
+): Promise<MediaUploadResult> {
+  if (!isWhatsAppConfigured()) return { status: "skipped" };
+  try {
+    const form = new FormData();
+    form.set("messaging_product", "whatsapp");
+    form.set("type", file.mime);
+    form.set(
+      "file",
+      new Blob([new Uint8Array(file.bytes)], { type: file.mime }),
+      file.filename,
+    );
+    const response = await graphFetch(
+      `${process.env.WHATSAPP_PHONE_NUMBER_ID}/media`,
+      { method: "POST", body: form, timeoutMs: UPLOAD_TIMEOUT_MS },
+    );
+    const payload = (await response.json().catch(() => null)) as {
+      id?: unknown;
+      error?: MetaError;
+    } | null;
+    if (!response.ok) {
+      const code = payload?.error?.code;
+      return {
+        status: "failed",
+        error: metaErrorMessage(payload, response.status),
+        ...(typeof code === "number" ? { code } : {}),
+      };
+    }
+    const id = payload?.id;
+    if (typeof id !== "string" || !MEDIA_ID.test(id)) {
+      return {
+        status: "failed",
+        error: "Meta took the file but returned no id for it",
+      };
+    }
+    return { status: "uploaded", mediaId: id };
+  } catch (err) {
+    return {
+      status: "failed",
+      error: err instanceof Error ? err.message : "Unknown WhatsApp error",
+    };
+  }
+}
+
+/** What one photo or audio message needs. */
+export type MediaSend = {
+  /** E.164 (`+34600112233`); see `toE164`. */
+  to: string;
+  kind: OutgoingMediaKind;
+  /** The id `uploadMedia` answered. */
+  mediaId: string;
+  /** The words under a photo (an audio takes none): at most 1024 characters. */
+  caption?: string | null;
+};
+
+export type MediaMessageBody = {
+  messaging_product: "whatsapp";
+  recipient_type: "individual";
+  to: string;
+} & (
+  | { type: "image"; image: { id: string; caption?: string } }
+  | { type: "audio"; audio: { id: string } }
+);
+
+/** The JSON Meta receives for one photo or audio. Pure, so a test can pin it. */
+export function buildMediaBody(send: MediaSend): MediaMessageBody {
+  const base = {
+    messaging_product: "whatsapp" as const,
+    recipient_type: "individual" as const,
+    to: send.to,
+  };
+  if (send.kind === "audio") {
+    // An audio has no caption: Meta refuses one.
+    return { ...base, type: "audio", audio: { id: send.mediaId } };
+  }
+  const caption = send.caption?.trim();
+  return {
+    ...base,
+    type: "image",
+    image: { id: send.mediaId, ...(caption ? { caption } : {}) },
+  };
+}
+
+/** Why a file message cannot be sent at all, found before any request. */
+function mediaProblem(send: MediaSend): string | null {
+  if (send.kind !== "image" && send.kind !== "audio") {
+    return "That kind of file cannot be sent";
+  }
+  if (typeof send.mediaId !== "string" || !MEDIA_ID.test(send.mediaId)) {
+    return "The file has no valid id";
+  }
+  if (
+    typeof send.caption === "string" &&
+    Array.from(send.caption).length > MEDIA_CAPTION_MAX
+  ) {
+    return `The caption is longer than ${MEDIA_CAPTION_MAX} characters`;
+  }
+  if (typeof send.to !== "string" || !/^\+?[0-9]{8,15}$/.test(send.to)) {
+    return "The number is not a valid WhatsApp number";
+  }
+  return null;
+}
+
+/**
+ * Sends one photo or audio that `uploadMedia` already handed to Meta. The
+ * contract is `sendTextMessage`'s, word for word: never throws, 131047 is
+ * `window_closed`, and a `failed` that does not prove Meta did not take the
+ * message (a timeout, a dropped connection, a 5xx) carries `ambiguous: true`
+ * and must NOT be sent again by itself.
+ */
+export async function sendMediaMessage(
+  send: MediaSend,
+): Promise<TextSendResult> {
+  if (!isWhatsAppConfigured()) return { status: "skipped" };
+
+  const problem = mediaProblem(send);
+  if (problem) return { status: "failed", error: problem };
+
+  try {
+    const response = await graphFetch(
+      `${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      { method: "POST", body: JSON.stringify(buildMediaBody(send)) },
+    );
+
+    if (!response.ok) {
+      const failure = (await response
+        .json()
+        .catch(() => null)) as MetaResponse | null;
+      const error = metaErrorMessage(failure, response.status);
+      const code = failure?.error?.code;
+      if (code === WINDOW_CLOSED_CODE) {
+        return { status: "window_closed", error, code: WINDOW_CLOSED_CODE };
+      }
+      return {
+        status: "failed",
+        error,
+        ...(typeof code === "number" ? { code } : {}),
+        ...(response.status >= 500 ? { ambiguous: true } : {}),
+      };
+    }
+
+    const payload = (await response
+      .json()
+      .catch(() => null)) as MetaResponse | null;
+    return { status: "sent", providerId: payload?.messages?.[0]?.id ?? null };
+  } catch (err) {
     return {
       status: "failed",
       error: err instanceof Error ? err.message : "Unknown WhatsApp error",

@@ -70,11 +70,12 @@ describe("the inbox's copy is the same in both languages", () => {
   });
 
   test("the two languages are not the same text: nothing was left untranslated", () => {
-    // The name of the product, the word «No», and each language's name in its
-    // own language (the picker writes «Español» and «English» the same in both),
-    // are the same in both.
+    // The name of the product, the word «No», the word «Audio», and each
+    // language's name in its own language (the picker writes «Español» and
+    // «English» the same in both), are the same in both.
     const same = new Set([
       "title",
+      "reply.file.audio",
       "contact.states.off",
       "contact.states.notStopped",
       "template.languages.es",

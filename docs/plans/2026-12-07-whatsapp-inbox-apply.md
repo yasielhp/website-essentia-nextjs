@@ -20,7 +20,8 @@ Para la dueña y para quien tenga acceso al servidor. Está escrita con lo que h
 - **Aviso por correo**: un cron nuevo, `/api/cron/whatsapp-inbox`, cada 5 minutos. Si una clienta lleva **15 minutos o más** sin respuesta y el centro está abierto (08:00 a 17:00, hora de Canarias), manda **un** correo a `info@essentiawellnessclub.com` con cuántas esperan, de quién y desde cuándo, y el enlace a la bandeja. **Nunca lleva el texto de los mensajes** y no va con copia oculta. Lo que entra de noche se avisa al abrir.
 - **Archivos pendientes**: el mismo cron vuelve a copiar a nuestro almacén los archivos que no terminaron de copiarse (Meta da la dirección de descarga 5 minutos y guarda el archivo 7 días).
 - **Retención**: el mismo cron **borra** las conversaciones cuyo último mensaje tiene más de **12 meses**, con sus mensajes y sus archivos.
-- **No entra en esta fase**: enviar fotos o audios, notas internas, asignar conversaciones, respuestas guardadas, el doble check azul en su WhatsApp, acceso para staff o partners, y el agente de IA (fase 2).
+- **Enviar una foto o un audio** (añadido el 2026-12-07, a petición de la dueña): el clip de la caja de respuesta elige el archivo y «Enviar» lo manda, dentro de las mismas 24 horas. Valen fotos JPG o PNG y audios MP3, M4A, AAC, AMR u OGG (Opus), de hasta 4 MB; una foto más pesada se reduce sola antes de salir. Lo escrito en la caja va como texto de la foto; un audio va sin texto. El archivo se guarda en el mismo almacén privado, en la carpeta de la conversación, y se borra con ella.
+- **No entra en esta fase**: enviar vídeos o documentos, notas internas, asignar conversaciones, respuestas guardadas, el doble check azul en su WhatsApp, acceso para staff o partners, y el agente de IA (fase 2).
 
 ## 2. Orden
 
