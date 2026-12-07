@@ -215,11 +215,26 @@ describe("the clip and its row", () => {
     expect(text).toContain("Un documento PDF");
     expect(text).toContain("Un mensaje aprobado por WhatsApp");
     expect(textOf(menu({}, "en"))).toContain("Template");
-    // A horizontal toolbar, not a list over the clip.
+    // A toolbar, not a list over the clip: one under another on a phone, a
+    // row from `sm` up (drawn on the server as the row).
     const row = /<div[^>]*role="toolbar"[^>]*>/.exec(html)?.[0] ?? "";
     expect(row).toContain('aria-orientation="horizontal"');
     expect(row).toContain('aria-label="Adjuntar o insertar"');
-    expect(row).toMatch(/class="[^"]*\bflex\b[^"]*overflow-x-auto/);
+    const rowClass = /class="([^"]*)"/.exec(row)?.[1]?.split(" ") ?? [];
+    expect(rowClass).toEqual(
+      expect.arrayContaining([
+        "flex",
+        "flex-col",
+        "sm:flex-row",
+        "sm:overflow-x-auto",
+      ]),
+    );
+    // Each choice the box's width on a phone, its own width in the row.
+    const choice =
+      /<button[^>]*data-attach="image"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(choice).toMatch(/\bw-full\b/);
+    expect(choice).toContain("sm:w-auto");
+    expect(choice).toContain("sm:shrink-0");
     expect(html).not.toContain('role="listbox"');
     // One Tab stop: the first; the arrows move along the rest.
     const stops = [...html.matchAll(/<button[^>]*tabindex="(-?\d)"/g)].map(
