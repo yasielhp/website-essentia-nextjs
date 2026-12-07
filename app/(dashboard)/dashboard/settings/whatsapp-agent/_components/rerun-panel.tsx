@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,6 +91,16 @@ export function RerunPanel({
   const [resolved, setResolved] = useState<ReadonlySet<string>>(new Set());
   const stopRequested = useRef(false);
   const running = run.phase === "running";
+
+  // Leaving the page is «Parar»: a run is driven from this component, one
+  // request at a time, and nobody would be watching what it spends. The call in
+  // flight is finished; nothing more is begun.
+  useEffect(
+    () => () => {
+      stopRequested.current = true;
+    },
+    [],
+  );
 
   const block = rerunBlock({
     chosen,

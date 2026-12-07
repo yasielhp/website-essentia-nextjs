@@ -70,15 +70,27 @@ export function BadRatingDialog({
     dialog.showModal();
     textRef.current?.focus();
 
+    // A click closes it only when the button went DOWN on the backdrop too: a
+    // drag that selects text in the box and lets go outside the window also
+    // ends in a `click` on the dialog, and that must not throw away what was
+    // written (this is the one dialog of the panel that holds typed text).
+    let pressedOnBackdrop = false;
+    const rememberPress = (event: MouseEvent) => {
+      pressedOnBackdrop = event.target === dialog;
+    };
     const closeOnBackdrop = (event: MouseEvent) => {
-      if (event.target === dialog && !savingRef.current) {
+      const onBackdrop = event.target === dialog && pressedOnBackdrop;
+      pressedOnBackdrop = false;
+      if (onBackdrop && !savingRef.current) {
         dispatchRef.current({ type: "close" });
       }
     };
+    dialog.addEventListener("mousedown", rememberPress);
     dialog.addEventListener("click", closeOnBackdrop);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      dialog.removeEventListener("mousedown", rememberPress);
       dialog.removeEventListener("click", closeOnBackdrop);
       document.body.style.overflow = previousOverflow;
       if (dialog.open) dialog.close();
@@ -90,7 +102,12 @@ export function BadRatingDialog({
 
   // A refusal of the text puts the cursor back in the box, so it can be fixed.
   useEffect(() => {
-    if (state.problem && !state.saving) textRef.current?.focus();
+    if (!state.problem || state.saving) return;
+    // Escape pressed twice while it was saving closes a native dialog whatever
+    // `cancel` says; the window comes back so the refusal can be read.
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    textRef.current?.focus();
   }, [state.problem, state.saving]);
 
   const view = expectedView(state);
