@@ -6,6 +6,16 @@ import { IconInstagram } from "@/components/ui/icons";
  */
 export const OPENING_HOURS = { opens: "08:00", closes: "17:00" };
 
+/**
+ * The centre's WhatsApp number (+34 711 51 00 31, the line the inbox answers
+ * on), as digits only: the country code first, no `+`, no spaces, which is the
+ * form `https://wa.me/<digits>` takes. It is NOT in `contact`, which several
+ * places walk to publish the centre's details (the telephone is the other
+ * line). The ONE place it is written: every link to it is built from it by
+ * `whatsappLink` (`app/lib/whatsapp-link.ts`).
+ */
+export const WHATSAPP_NUMBER = "34711510031";
+
 export const contact = {
   address: "Rambla de Santa Cruz, 83, 38004 Santa Cruz de Tenerife",
   /** Google Maps search for `address`; swap for the short share link once the listing exists. */
