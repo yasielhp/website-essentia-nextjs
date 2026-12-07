@@ -85,13 +85,28 @@ export function BadRatingDialog({
         dispatchRef.current({ type: "close" });
       }
     };
+    // The browser can close a modal dialog on its own (a second Escape with no
+    // other interaction in between closes it whatever `cancel` said), and the
+    // state would go on saying it is open: the page locked behind a window
+    // nobody can see. A native close is read as what it is, a close, except
+    // while a save is in flight, when the window stays until its answer.
+    const onNativeClose = () => {
+      if (savingRef.current) {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dispatchRef.current({ type: "close" });
+      }
+    };
     dialog.addEventListener("mousedown", rememberPress);
     dialog.addEventListener("click", closeOnBackdrop);
+    dialog.addEventListener("close", onNativeClose);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       dialog.removeEventListener("mousedown", rememberPress);
       dialog.removeEventListener("click", closeOnBackdrop);
+      // Before `close()` below, which would otherwise answer itself.
+      dialog.removeEventListener("close", onNativeClose);
       document.body.style.overflow = previousOverflow;
       if (dialog.open) dialog.close();
       document.getElementById(returnTo)?.focus();
@@ -102,12 +117,7 @@ export function BadRatingDialog({
 
   // A refusal of the text puts the cursor back in the box, so it can be fixed.
   useEffect(() => {
-    if (!state.problem || state.saving) return;
-    // Escape pressed twice while it was saving closes a native dialog whatever
-    // `cancel` says; the window comes back so the refusal can be read.
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    textRef.current?.focus();
+    if (state.problem && !state.saving) textRef.current?.focus();
   }, [state.problem, state.saving]);
 
   const view = expectedView(state);

@@ -535,6 +535,62 @@ describe("the corrections and the repetition", () => {
     expect(h.store.tables.whatsapp_agent_feedback![0]!.status).toBe("open");
   });
 
+  test("a draft edited IN PLACE between two conversations stops the run: the second is not run on another text", async () => {
+    const id = await rated(scripted(), ["Hola"], "Debía decir X.");
+    const detail = await feedback.getFeedbackCore(TOKEN, id);
+    if (!detail.ok) throw new Error("could not read");
+    const built = planOf(detail.feedback);
+    if (!built.ok) throw new Error("no plan");
+
+    const deps = { model: scripted(), now: ticking(), env: {}, ...limits() };
+    const sessionsBefore =
+      h.store.tables.whatsapp_agent_playground_sessions!.length;
+    let edited = false;
+    let state: RerunRun = IDLE_RUN;
+    await runRerun(
+      {
+        start: (input) =>
+          playground.startSessionCore(
+            TOKEN,
+            { persona: input.persona, source: input.source },
+            deps,
+          ),
+        turn: async (input) => {
+          const reply = JSON.stringify(
+            await playground.runTurnCore(TOKEN, input, deps),
+          );
+          if (!edited) {
+            // Somebody saves the draft (same version number, new text) after
+            // the first conversation has been answered.
+            edited = true;
+            const read = await prompts.readPromptsCore(TOKEN);
+            if (!read.ok) throw new Error("could not read");
+            const saved = await prompts.savePromptDraftCore(TOKEN, {
+              body: "Otro texto del borrador",
+              note: null,
+              expected: read.view.expected,
+            });
+            if (!saved.ok) throw new Error("could not edit");
+          }
+          return reply;
+        },
+        sleep: async () => {},
+        stopped: () => false,
+      },
+      [built.plan, { ...built.plan, feedbackId: "second" }],
+      (action: RerunAction) => (state = rerunReducer(state, action)),
+    );
+
+    expect(state.items.map((item) => item.status)).toEqual(["done", "failed"]);
+    expect(state.items[1]).toMatchObject({ error: "prompt_changed" });
+    expect(state.stoppedBy).toBe("prompt_changed");
+    // The second conversation was opened and left empty: nothing was asked of
+    // the model on the new text.
+    const sessions =
+      h.store.tables.whatsapp_agent_playground_sessions!.slice(sessionsBefore);
+    expect(sessions.map((session) => session.turns)).toEqual([1, 0]);
+  });
+
   test("a real suggestion is read by the screen, and so is a real refusal", async () => {
     const id = await rated(scripted(), ["Hola"], "Debía decir X.");
     const read = await prompts.readPromptsCore(TOKEN);

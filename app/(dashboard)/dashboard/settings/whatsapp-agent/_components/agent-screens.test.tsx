@@ -292,6 +292,17 @@ describe("what only a browser would show, read from the source", () => {
     expect(dialog).toMatch(/event\.target === dialog && pressedOnBackdrop/);
   });
 
+  test("a close the browser makes on its own is a close of the window (or, while it saves, brings it back), so the page is never left locked behind an invisible one", () => {
+    const dialog = source("bad-rating-dialog.tsx");
+    expect(dialog).toContain('addEventListener("close", onNativeClose)');
+    expect(dialog).toContain('removeEventListener("close", onNativeClose)');
+    // It is taken off BEFORE the window is closed on purpose.
+    expect(dialog.indexOf('removeEventListener("close"')).toBeLessThan(
+      dialog.indexOf("dialog.close()"),
+    );
+    expect(dialog).toMatch(/if \(!dialog\.open\) dialog\.showModal\(\)/);
+  });
+
   test("leaving the page stops a repetition, which is driven from the browser one turn at a time", () => {
     const panel = source("rerun-panel.tsx");
     expect(panel).toMatch(

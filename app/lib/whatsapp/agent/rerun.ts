@@ -374,6 +374,11 @@ export async function runRerun(
   dispatch: (action: RerunAction) => void,
 ): Promise<void> {
   dispatch({ type: "begin", plans });
+  // The text the first conversation was made on. A turn already refuses a
+  // conversation whose own text changed, but a NEW conversation takes the draft
+  // as it is when it starts, so an edit between two of them would put the
+  // results side by side on two texts and prove nothing.
+  let promptHash: string | null = null;
   try {
     for (const [index, plan] of plans.entries()) {
       if (deps.stopped()) {
@@ -386,6 +391,15 @@ export async function runRerun(
         persona: plan.persona,
         source: "draft",
       });
+      if (started.ok && typeof started.session.promptHash === "string") {
+        if (promptHash === null) {
+          promptHash = started.session.promptHash;
+        } else if (started.session.promptHash !== promptHash) {
+          dispatch({ type: "itemFailed", index, error: "prompt_changed" });
+          dispatch({ type: "stop", by: "prompt_changed" });
+          break;
+        }
+      }
       const result = started.ok
         ? await replay(deps, started.session.id, plan, (costCents, ok) =>
             dispatch({ type: "itemTurn", index, costCents, ok }),

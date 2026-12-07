@@ -71,6 +71,7 @@ const sessionReply = (over: Record<string, unknown> = {}): SessionReply =>
       persona: { kind: "fictional", locale: null },
       promptSource: "draft",
       promptVersion: 2,
+      promptHash: "0123456789abcdef",
       turns: 0,
       turnsLeft: 30,
       costCents: 0,

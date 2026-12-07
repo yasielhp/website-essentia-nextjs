@@ -174,6 +174,12 @@ export type SessionSummary = {
   persona: PersonaView;
   promptSource: PromptSource;
   promptVersion: number;
+  /**
+   * Identity of the text that answers (the limits and the editable text, 16 hex
+   * characters): a draft edited in place keeps its version number, so this is
+   * what tells two conversations were made on the same text.
+   */
+  promptHash: string;
   turns: number;
   turnsLeft: number;
   /** Fractional cents. */
@@ -521,6 +527,7 @@ function summaryOf(
     persona,
     promptSource: record.promptSource,
     promptVersion: record.promptVersion,
+    promptHash: record.promptHash,
     turns: record.turns,
     turnsLeft: Math.max(0, MAX_PLAYGROUND_TURNS - record.turns),
     costCents: record.costCents,
