@@ -1,6 +1,7 @@
 import {
   siteBase,
   shownStaticRoutes,
+  switchedRoutes,
   getTreatmentPaths,
   fetchBlogPosts,
 } from "@/lib/sitemap-data";
@@ -46,7 +47,7 @@ export async function GET() {
   // treatments' pages answer 404. One that only cannot be booked stays.
   const offSite = hiddenServiceIds(states);
 
-  const staticEntries = shownStaticRoutes(offSite)
+  const staticEntries = [...shownStaticRoutes(offSite), ...switchedRoutes()]
     .map((r) =>
       urlEntry(r.path, r.esPath, undefined, r.changeFrequency, r.priority),
     )
