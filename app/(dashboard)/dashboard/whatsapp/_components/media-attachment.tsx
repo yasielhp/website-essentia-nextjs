@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { mediaResolver } from "../_lib/media-browser";
+import { openFile } from "../_lib/media-open";
 import { mediaPlan, type MediaPlan } from "../_lib/media-plan";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
 
@@ -151,15 +152,13 @@ function FileButton({
       }
       setState("idle");
       // A document that is not shown in the browser comes with a download
-      // header: opening it downloads it, in this tab, without leaving the page.
-      const opened = window.open(
-        result.value.url,
-        "_blank",
-        "noopener,noreferrer",
-      );
-      if (opened === null && plan.inline === false) {
-        window.location.assign(result.value.url);
-      }
+      // header: it is downloaded from this tab without leaving the page, and
+      // only a PDF gets a new tab (`openFile` says why the answer of
+      // `window.open` is never read).
+      openFile(result.value.url, plan.inline, {
+        open: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
+        assign: (url) => window.location.assign(url),
+      });
     });
   };
 

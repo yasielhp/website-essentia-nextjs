@@ -116,6 +116,11 @@ describe("nothing a client wrote is ever markup", () => {
     }
   });
 
+  test("the answer of window.open is never read: a tab opened with noopener always answers null, so it says nothing", () => {
+    expect(offenders(/=\s*window\.open\(/)).toEqual([]);
+    expect(offenders(/\bopened\b\s*===\s*null/)).toEqual([]);
+  });
+
   test("a picture is loaded lazily and without telling the file's host where the page is", () => {
     for (const file of PRODUCTION) {
       for (const tag of file.source.matchAll(/<img\b[^>]*>/g)) {
