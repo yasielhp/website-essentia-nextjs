@@ -280,6 +280,26 @@ describe("the page's source", () => {
   });
 });
 
+describe("what only a browser would show, read from the source", () => {
+  // No DOM here: these are reminders of two behaviours the markup cannot say.
+  const source = (name: string) =>
+    readFileSync(join(import.meta.dir, name), "utf8");
+
+  test("the correction window closes on its backdrop only when the press also began there, so a drag out of the text box keeps what was written", () => {
+    const dialog = source("bad-rating-dialog.tsx");
+    expect(dialog).toContain('addEventListener("mousedown"');
+    expect(dialog).toContain("pressedOnBackdrop");
+    expect(dialog).toMatch(/event\.target === dialog && pressedOnBackdrop/);
+  });
+
+  test("leaving the page stops a repetition, which is driven from the browser one turn at a time", () => {
+    const panel = source("rerun-panel.tsx");
+    expect(panel).toMatch(
+      /useEffect\(\s*\(\) => \(\) => \{\s*stopRequested\.current = true;/,
+    );
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The editor
 // ---------------------------------------------------------------------------
