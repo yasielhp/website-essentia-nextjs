@@ -72,12 +72,17 @@ let bookingRow: Record<string, unknown> | null = null;
  */
 let earlierCheckout: string | null = null;
 let bonusRow: Record<string, unknown> | null = null;
+let giftRow: Record<string, unknown> | null = null;
+/** Every table the route asked about, in order: the lookups' order is pinned. */
+let queried: string[] = [];
 let writes: Write[] = [];
 let paid: [string, number, string | undefined][] = [];
 let bonusPaid: [string, number][] = [];
+let giftPaid: [string, number][] = [];
 let recorded: { summary?: string; event?: string }[] = [];
 
 function chain(table: string): unknown {
+  queried.push(table);
   const ops: string[] = [];
   let patch: unknown = null;
   const result = () => {
@@ -99,6 +104,7 @@ function chain(table: string): unknown {
       };
     }
     if (table === "bonus_orders") return { data: bonusRow, error: null };
+    if (table === "gift_cards") return { data: giftRow, error: null };
     return { data: null, error: null };
   };
   const proxy: unknown = new Proxy(() => {}, {
@@ -127,6 +133,7 @@ const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
   bookingPaid: { ...(await import("@/services/booking-payments.service")) },
   bonusPaid: { ...(await import("@/services/bonus-payments.service")) },
+  giftPaid: { ...(await import("@/services/gift-payments.service")) },
   record: { ...(await import("@/lib/booking-events/record")) },
 };
 const ENV = {
@@ -159,6 +166,12 @@ beforeAll(async () => {
       bonusPaid.push([order, cents]);
     },
   }));
+  mock.module("@/services/gift-payments.service", () => ({
+    ...real.giftPaid,
+    handleGiftPaid: async (order: string, cents: number) => {
+      giftPaid.push([order, cents]);
+    },
+  }));
   mock.module("@/lib/booking-events/record", () => ({
     ...real.record,
     recordBookingEvent: async (e: { summary?: string; event?: string }) => {
@@ -172,6 +185,7 @@ afterAll(() => {
   mock.module("@/lib/insforge-admin", () => real.admin);
   mock.module("@/services/booking-payments.service", () => real.bookingPaid);
   mock.module("@/services/bonus-payments.service", () => real.bonusPaid);
+  mock.module("@/services/gift-payments.service", () => real.giftPaid);
   mock.module("@/lib/booking-events/record", () => real.record);
   for (const [key, value] of Object.entries(ENV)) {
     if (value === undefined) delete process.env[key];
@@ -182,10 +196,13 @@ afterAll(() => {
 beforeEach(() => {
   bookingRow = { id: "b-1", payment_status: "paid" };
   bonusRow = null;
+  giftRow = null;
+  queried = [];
   earlierCheckout = null;
   writes = [];
   paid = [];
   bonusPaid = [];
+  giftPaid = [];
   recorded = [];
 });
 
@@ -289,5 +306,112 @@ describe("POST /api/webhooks/redsys", () => {
     quiet.mockRestore();
     expect(await res.text()).toBe("KO");
     expect(paid).toEqual([]);
+  });
+});
+
+describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
+  const GIFT_ORDER = "12345678G001";
+
+  test("an order no booking and no bonus has is looked up as a gift, in that order, and handed to handleGiftPaid", async () => {
+    bookingRow = null;
+    giftRow = { id: "g-1" };
+    const res = await post({
+      Ds_Order: GIFT_ORDER,
+      Ds_TransactionType: "0",
+      Ds_Response: "0000",
+      Ds_Amount: "7000",
+    });
+    expect(res).toEqual({ status: 200, body: "OK" });
+    expect(giftPaid).toEqual([[GIFT_ORDER, 7000]]);
+    expect(paid).toEqual([]);
+    expect(bonusPaid).toEqual([]);
+    expect(writes).toEqual([]);
+    // The booking by order, the booking's history of orders, the bonus, and
+    // only then the gift.
+    expect(queried).toEqual([
+      "bookings",
+      "booking_events",
+      "bonus_orders",
+      "gift_cards",
+    ]);
+  });
+
+  test("a booking is found first and the gift table is never asked", async () => {
+    bookingRow = { id: "b-1", payment_status: "pending" };
+    giftRow = { id: "g-1" };
+    await post({ Ds_TransactionType: "0", Ds_Response: "0000" });
+    expect(paid).toEqual([["b-1", 13000, ORDER]]);
+    expect(giftPaid).toEqual([]);
+    expect(queried).not.toContain("gift_cards");
+    expect(queried).not.toContain("bonus_orders");
+  });
+
+  test("a bonus is found before a gift: the bonus path still runs, unchanged", async () => {
+    bookingRow = null;
+    bonusRow = { id: "o-1" };
+    giftRow = { id: "g-1" };
+    await post({
+      Ds_Order: "1234B5678901",
+      Ds_TransactionType: "0",
+      Ds_Response: "0000",
+      Ds_Amount: "45000",
+    });
+    expect(bonusPaid).toEqual([["1234B5678901", 45000]]);
+    expect(giftPaid).toEqual([]);
+    expect(queried).not.toContain("gift_cards");
+  });
+
+  test("a refused payment only moves a PENDING gift to failed", async () => {
+    bookingRow = null;
+    giftRow = { id: "g-1" };
+    await post({
+      Ds_Order: GIFT_ORDER,
+      Ds_TransactionType: "0",
+      Ds_Response: "0190",
+    });
+    expect(giftPaid).toEqual([]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.table).toBe("gift_cards");
+    expect(writes[0]!.patch).toMatchObject({ status: "failed" });
+    expect(writes[0]!.ops).toContain(`eq(["redsys_order","${GIFT_ORDER}"])`);
+    expect(writes[0]!.ops).toContain('eq(["status","pending"])');
+  });
+
+  test("a refund of a paid gift (type 3, 0900) changes nothing", async () => {
+    bookingRow = null;
+    giftRow = { id: "g-1" };
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    await post({
+      Ds_Order: GIFT_ORDER,
+      Ds_TransactionType: "3",
+      Ds_Response: "0900",
+    });
+    warn.mockRestore();
+    expect(giftPaid).toEqual([]);
+    expect(writes).toEqual([]);
+    expect(queried).toEqual([]);
+  });
+
+  test("an order nobody has is acknowledged and traced", async () => {
+    bookingRow = null;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({
+      Ds_Order: "99999999G999",
+      Ds_TransactionType: "0",
+      Ds_Response: "0000",
+    });
+    expect(quiet).toHaveBeenCalled();
+    quiet.mockRestore();
+    expect(res).toEqual({ status: 200, body: "OK" });
+    expect(giftPaid).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
+  test("the webhook never looks at whether gifts are on sale", async () => {
+    const source = await Bun.file(
+      new URL("./route.ts", import.meta.url).pathname,
+    ).text();
+    expect(source).not.toContain("giftsOnSale");
+    expect(source).not.toContain("GIFTS_ON_SALE");
   });
 });

@@ -3,6 +3,7 @@ import { getRedsysProvider } from "@/lib/payments";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { handleBookingPaid } from "@/services/booking-payments.service";
 import { handleBonusPaid } from "@/services/bonus-payments.service";
+import { handleGiftPaid } from "@/services/gift-payments.service";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 
 /** The payment states a refused payment may move to `failed`. */
@@ -112,8 +113,37 @@ export async function POST(req: NextRequest) {
         return redsysReply("OK");
       }
 
+      // Nor a bonus: it may be a gift card (their order numbers carry a `G`).
+      // The THIRD case, asked only after the other two missed, and never
+      // looking at whether gifts are on sale: a gift paid before the switch
+      // went off must still be recorded.
+      const { data: giftOrder } = await db
+        .from("gift_cards")
+        .select("id")
+        .eq("redsys_order", orderId)
+        .maybeSingle();
+
+      if (giftOrder) {
+        if (event.type === "payment.succeeded") {
+          // Never throws: it logs what it could not do and leaves the rest to
+          // the delivery cron.
+          await handleGiftPaid(orderId, Number(payload.Ds_Amount));
+        } else {
+          // Only a pending order can fail; a paid one stays paid.
+          await db
+            .from("gift_cards")
+            .update({ status: "failed", updated_at: new Date().toISOString() })
+            .eq("redsys_order", orderId)
+            .eq("status", "pending");
+        }
+        return redsysReply("OK");
+      }
+
       // Unknown order: acknowledge so Redsys stops retrying, but leave a trace.
-      console.error("[webhooks/redsys] no booking or bonus for order", orderId);
+      console.error(
+        "[webhooks/redsys] no booking, bonus or gift for order",
+        orderId,
+      );
       return redsysReply("OK");
     }
 
