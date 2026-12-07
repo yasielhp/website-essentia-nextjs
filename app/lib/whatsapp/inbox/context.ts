@@ -30,11 +30,14 @@ import { toCampaignPhone } from "@/lib/whatsapp/phone";
  *  - the CAMPAIGNS that wrote to her number on WhatsApp (`campaign_recipients`
  *    by phone, with the campaign's name), the ones that left.
  *
- * WHAT IT NEVER CARRIES: the payload of an entry, provider ids, errors, the
- * body of a campaign or its template: only the line the history kept (its
- * `summary`, written when the notice went, in the centre's words) or the
- * campaign's name, when, by which channel and how far it got. Both are the
- * centre's own words, never hers, and are drawn as plain text.
+ * WHAT IT NEVER CARRIES: the payload of an entry (the template's name and its
+ * parameters), provider ids, errors, a campaign's template or body: only the
+ * line the history kept (its `summary`, written when the notice went: for an
+ * email the subject she saw, for a WhatsApp notice the message as it went out,
+ * which is the system's own sentence to her with her booking in it, the same
+ * the booking's history shows to an administrator) or the campaign's name,
+ * when, by which channel and how far it got. Both are the centre's own words,
+ * never hers, and are drawn as plain text.
  *
  * Without a contact there is no booking history to read: the campaigns, which
  * are found by number, still show. A conversation is read as of its latest

@@ -8,7 +8,7 @@ import { failure, guardAdmin, readQuery, reply } from "../../../_shared";
  * confirmations and reminders of her bookings, the campaigns that wrote to her
  * number), as read-only lines to show in her thread, oldest first. Each line is
  * `{ id, at, source, channel, title, status }`: the line the history kept or
- * the campaign's name, never the text of a template and never what she wrote.
+ * the campaign's name, never the internal data of a send (a template's name and parameters, provider ids) and never what she wrote.
  *
  * Its own route, read slowly: it is several queries and a nicety, and a
  * failure of it must not take the thread with it. Administrators only.

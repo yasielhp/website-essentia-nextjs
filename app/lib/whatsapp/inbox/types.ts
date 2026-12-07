@@ -208,9 +208,9 @@ export type MessageView = {
 /**
  * A notice the SYSTEM already sent to the person of a conversation, shown in
  * her thread as a read-only line so the team knows what she is answering
- * (a booking's confirmation or reminder, a campaign). Never her own words and
- * never what a template says of her: only the line the history kept, or the
- * campaign's name, and how far it got.
+ * (a booking's confirmation or reminder, a campaign). Never her own words:
+ * only the line the history kept (the subject of an email, the message of a
+ * WhatsApp notice as it went out) or the campaign's name, and how far it got.
  */
 export type ContextLine = {
   /** `booking:<id>` or `campaign:<id>`: never a message's id. */

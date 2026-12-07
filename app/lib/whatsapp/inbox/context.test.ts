@@ -16,7 +16,7 @@ import { fakeInboxDb, uuid, type Row } from "./fake-inbox-db";
  * matters: only an administrator reads it; only notices that went to HER (not
  * the professionals' or the office's), only the ones that left; the line the
  * history kept or a campaign's name and nothing else (no payload, no
- * provider id, no template); and what the link on a contact's page is.
+ * provider id, no error); and what the link on a contact's page is.
  */
 
 const harness = adminHarness();
@@ -352,7 +352,7 @@ describe("the whole context", () => {
     expect(reply.lines.filter((l) => l.source === "booking")).toHaveLength(10);
   });
 
-  test("nothing but the line, when, where and how far: no payload, no provider id, no error, no template", async () => {
+  test("nothing but the line, when, where and how far: no payload, no provider id, no error", async () => {
     load({
       booking_events: [event()],
       campaign_recipients: [recipient()],
