@@ -230,7 +230,11 @@ describe("the page of each treatment shows its price from the first screen", () 
       const source = readFileSync(join(SITE, path, "[slug]/page.tsx"), "utf8");
       expect(source).toContain(`export const revalidate = ${KEPT_FOR};`);
       expect(source).toContain(`await listPublicTierPrices("${service}")`);
-      expect(source).toMatch(/<ServiceDetailView[^>]*metaLine=\{metaLine\}/);
+      // The manual therapies page chooses between the common view and the
+      // Método Essentia's own (`const View`); both are handed the line.
+      expect(source).toMatch(
+        /<(?:ServiceDetailView|View)[^>]*metaLine=\{metaLine\}/,
+      );
     });
   }
 

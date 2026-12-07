@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { manualTherapyTreatments } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
+import { MethodTreatmentView } from "@components/sections/method/method-treatment-view";
+import { METHOD_TREATMENT_ID } from "@/constants/method";
 import { breadcrumbSchema, treatmentMetaTitle } from "@/lib/seo";
 import { withoutTierLabels } from "@/lib/treatments/match";
 import { cardMeta } from "@/lib/treatments/prices";
@@ -109,6 +111,13 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
 
   const t = await getTranslations("wellness.pages");
 
+  // The Método Essentia's treatment has a composition of its own; every other
+  // treatment keeps the common view. Both take the same props.
+  const View =
+    service.id === METHOD_TREATMENT_ID
+      ? MethodTreatmentView
+      : ServiceDetailView;
+
   return (
     <>
       <JsonLd
@@ -125,7 +134,7 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
           },
         ])}
       />
-      <ServiceDetailView
+      <View
         service={service}
         bookingHref={
           offered
