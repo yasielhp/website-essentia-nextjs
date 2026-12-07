@@ -1,0 +1,187 @@
+import { giftPurchaseSchema } from "@/lib/gifts/schema";
+import { isValidEmail } from "@/utils/email";
+
+/**
+ * The personalisation form as pure functions: what the buyer typed, what is
+ * sent to the checkout, and which of her fields is wrong and why.
+ *
+ * The checkout's own schema (`giftPurchaseSchema`, strict) is the judge, and
+ * the server judges again. What this adds is the words: the schema's messages
+ * are never shown (they are not translated), so each failing field is mapped
+ * to a KEY of the page's own copy (`gifts.form.errors.*`) from the field and
+ * what is wrong with it, never from the schema's text. Pure and browser-safe.
+ */
+
+export type GiftFormValues = {
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  message: string;
+  /** `now`: right after the payment; `date`: on the day in `deliverOn`. */
+  delivery: "now" | "date";
+  /** A `YYYY-MM-DD` day; read only when `delivery` is `date`. */
+  deliverOn: string;
+};
+
+export const EMPTY_GIFT_FORM: GiftFormValues = {
+  senderName: "",
+  senderEmail: "",
+  recipientName: "",
+  recipientEmail: "",
+  message: "",
+  delivery: "now",
+  deliverOn: "",
+};
+
+/** Exactly the keys the checkout takes: any other one refuses the call. */
+export type GiftPayload = {
+  tierId: string;
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  message?: string;
+  deliverOn: string | null;
+  locale: "es" | "en";
+};
+
+/** The fields an error can sit on, in the order the form draws them. */
+export const GIFT_FIELDS = [
+  "tierId",
+  "senderName",
+  "senderEmail",
+  "recipientName",
+  "recipientEmail",
+  "message",
+  "deliverOn",
+] as const;
+
+export type GiftField = (typeof GIFT_FIELDS)[number];
+
+/** What is wrong with a field: each is a key of `gifts.form.errors`. */
+export type GiftErrorKey =
+  | "required"
+  | "emailInvalid"
+  | "tooLong"
+  | "invalidText"
+  | "dateInvalid"
+  | "chooseTreatment";
+
+export type GiftFormErrors = Partial<Record<GiftField, GiftErrorKey>>;
+
+/**
+ * What the checkout is sent. Every string is trimmed, an empty dedication is
+ * left out (not sent as an empty string), and the delivery day is null for
+ * "right after the payment".
+ */
+export function buildGiftPayload(
+  values: GiftFormValues,
+  tierId: string,
+  locale: "es" | "en",
+): GiftPayload {
+  const message = values.message.trim();
+  return {
+    tierId,
+    senderName: values.senderName.trim(),
+    senderEmail: values.senderEmail.trim(),
+    recipientName: values.recipientName.trim(),
+    recipientEmail: values.recipientEmail.trim(),
+    ...(message ? { message } : {}),
+    deliverOn: values.delivery === "date" ? values.deliverOn.trim() : null,
+    locale,
+  };
+}
+
+type Issue = { code: string; path: PropertyKey[] };
+
+/** The words a failing field needs, from the field and what is wrong. */
+function errorKeyFor(
+  field: GiftField,
+  value: string,
+  code: string,
+): GiftErrorKey {
+  if (field === "tierId") return "chooseTreatment";
+  if (field === "message")
+    return code === "too_big" ? "tooLong" : "invalidText";
+  if (value.trim() === "" && field !== "deliverOn") return "required";
+  if (field === "deliverOn") {
+    return value.trim() === "" ? "required" : "dateInvalid";
+  }
+  if (code === "too_big") return "tooLong";
+  return field === "senderEmail" || field === "recipientEmail"
+    ? "emailInvalid"
+    : "invalidText";
+}
+
+/**
+ * Judges the form. On success, the payload to send; on failure, one error key
+ * per field that is wrong. The things that are plainly missing are found here
+ * (an empty name, a missing address, a date left empty), so they read the same
+ * whatever the schema thinks of an empty string; everything else is the
+ * schema's call.
+ */
+export function validateGiftForm(
+  values: GiftFormValues,
+  tierId: string | null,
+  locale: "es" | "en",
+): { ok: true; payload: GiftPayload } | { ok: false; errors: GiftFormErrors } {
+  const errors: GiftFormErrors = {};
+  const typed: Record<GiftField, string> = {
+    tierId: tierId ?? "",
+    senderName: values.senderName,
+    senderEmail: values.senderEmail,
+    recipientName: values.recipientName,
+    recipientEmail: values.recipientEmail,
+    message: values.message,
+    deliverOn: values.deliverOn,
+  };
+
+  if (!tierId) errors.tierId = "chooseTreatment";
+  for (const field of [
+    "senderName",
+    "senderEmail",
+    "recipientName",
+    "recipientEmail",
+  ] as const) {
+    if (typed[field].trim() === "") errors[field] = "required";
+  }
+  for (const field of ["senderEmail", "recipientEmail"] as const) {
+    const value = typed[field].trim();
+    if (!errors[field] && !isValidEmail(value)) errors[field] = "emailInvalid";
+  }
+  if (values.delivery === "date" && values.deliverOn.trim() === "") {
+    errors.deliverOn = "required";
+  }
+
+  const payload = buildGiftPayload(values, tierId ?? "", locale);
+  const parsed = giftPurchaseSchema.safeParse(payload);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues as Issue[]) {
+      const field = issue.path[0];
+      if (
+        typeof field !== "string" ||
+        !(GIFT_FIELDS as readonly string[]).includes(field)
+      ) {
+        continue;
+      }
+      const known = field as GiftField;
+      if (errors[known]) continue;
+      errors[known] = errorKeyFor(known, typed[known], issue.code);
+    }
+  }
+
+  return Object.keys(errors).length > 0
+    ? { ok: false, errors }
+    : { ok: true, payload };
+}
+
+/** The first field with an error, in the order the form draws them. */
+export function firstInvalidField(errors: GiftFormErrors): GiftField | null {
+  return GIFT_FIELDS.find((field) => errors[field]) ?? null;
+}
+
+/** The element id of a field's control, for the label and for the focus. */
+export function fieldId(field: GiftField): string {
+  return `gift-${field}`;
+}

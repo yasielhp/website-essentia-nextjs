@@ -1,0 +1,190 @@
+import { describe, expect, test } from "bun:test";
+import { deliverOnBounds, GIFT_MESSAGE_MAX } from "@/lib/gifts/schema";
+import {
+  buildGiftPayload,
+  EMPTY_GIFT_FORM,
+  fieldId,
+  firstInvalidField,
+  GIFT_FIELDS,
+  validateGiftForm,
+  type GiftFormValues,
+} from "./form-model";
+
+const TIER = "5b0a6a0e-3f3b-4c53-8f4e-0c7f0a1d2b3c";
+
+const FILLED: GiftFormValues = {
+  senderName: "  Ana ",
+  senderEmail: " ana@example.com ",
+  recipientName: "Luis",
+  recipientEmail: "luis@example.com",
+  message: "  Feliz cumpleaños  ",
+  delivery: "now",
+  deliverOn: "",
+};
+
+describe("buildGiftPayload", () => {
+  test("sends exactly the contract's keys, trimmed", () => {
+    expect(buildGiftPayload(FILLED, TIER, "es")).toEqual({
+      tierId: TIER,
+      senderName: "Ana",
+      senderEmail: "ana@example.com",
+      recipientName: "Luis",
+      recipientEmail: "luis@example.com",
+      message: "Feliz cumpleaños",
+      deliverOn: null,
+      locale: "es",
+    });
+  });
+
+  test("leaves an empty dedication out instead of sending an empty string", () => {
+    const payload = buildGiftPayload(
+      { ...FILLED, message: "  \n " },
+      TIER,
+      "en",
+    );
+    expect("message" in payload).toBe(false);
+    expect(Object.keys(payload).sort()).toEqual(
+      [
+        "deliverOn",
+        "locale",
+        "recipientEmail",
+        "recipientName",
+        "senderEmail",
+        "senderName",
+        "tierId",
+      ].sort(),
+    );
+  });
+
+  test("a scheduled card carries its day, an immediate one carries none", () => {
+    const scheduled = {
+      ...FILLED,
+      delivery: "date" as const,
+      deliverOn: " 2027-01-05 ",
+    };
+    expect(buildGiftPayload(scheduled, TIER, "es").deliverOn).toBe(
+      "2027-01-05",
+    );
+    // The day typed before switching back to "now" is not sent.
+    expect(
+      buildGiftPayload({ ...FILLED, deliverOn: "2027-01-05" }, TIER, "es")
+        .deliverOn,
+    ).toBeNull();
+  });
+});
+
+describe("validateGiftForm", () => {
+  test("a complete form is the payload to send", () => {
+    const result = validateGiftForm(FILLED, TIER, "es");
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.payload.senderName).toBe("Ana");
+  });
+
+  test("an empty form says what is missing, field by field", () => {
+    const result = validateGiftForm(EMPTY_GIFT_FORM, null, "es");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toEqual({
+        tierId: "chooseTreatment",
+        senderName: "required",
+        senderEmail: "required",
+        recipientName: "required",
+        recipientEmail: "required",
+      });
+    }
+  });
+
+  test("the dedication is optional", () => {
+    expect(validateGiftForm({ ...FILLED, message: "" }, TIER, "en").ok).toBe(
+      true,
+    );
+  });
+
+  test("a mistyped address is an address problem, never the schema's words", () => {
+    const result = validateGiftForm(
+      { ...FILLED, recipientEmail: "luis@" },
+      TIER,
+      "es",
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors).toEqual({ recipientEmail: "emailInvalid" });
+  });
+
+  test("text that is too long, or not plain, is told apart", () => {
+    const long = validateGiftForm(
+      { ...FILLED, message: "x".repeat(GIFT_MESSAGE_MAX + 1) },
+      TIER,
+      "es",
+    );
+    expect(long.ok).toBe(false);
+    if (!long.ok) expect(long.errors).toEqual({ message: "tooLong" });
+
+    const markup = validateGiftForm(
+      { ...FILLED, message: "hola <b>tú</b>" },
+      TIER,
+      "es",
+    );
+    expect(markup.ok).toBe(false);
+    if (!markup.ok) expect(markup.errors).toEqual({ message: "invalidText" });
+  });
+
+  test("a scheduled delivery needs a day inside the bounds", () => {
+    const { min, max } = deliverOnBounds(new Date());
+    const scheduled = (day: string): GiftFormValues => ({
+      ...FILLED,
+      delivery: "date",
+      deliverOn: day,
+    });
+
+    expect(validateGiftForm(scheduled(min), TIER, "es").ok).toBe(true);
+    expect(validateGiftForm(scheduled(max), TIER, "es").ok).toBe(true);
+
+    const none = validateGiftForm(scheduled(""), TIER, "es");
+    expect(none.ok).toBe(false);
+    if (!none.ok) expect(none.errors).toEqual({ deliverOn: "required" });
+
+    const past = validateGiftForm(scheduled("2020-01-01"), TIER, "es");
+    expect(past.ok).toBe(false);
+    if (!past.ok) expect(past.errors).toEqual({ deliverOn: "dateInvalid" });
+
+    const far = validateGiftForm(scheduled("2999-01-01"), TIER, "es");
+    expect(far.ok).toBe(false);
+    if (!far.ok) expect(far.errors).toEqual({ deliverOn: "dateInvalid" });
+  });
+
+  test("a day typed before choosing 'now' does not make an immediate card wrong", () => {
+    expect(
+      validateGiftForm(
+        { ...FILLED, delivery: "now", deliverOn: "2020-01-01" },
+        TIER,
+        "es",
+      ).ok,
+    ).toBe(true);
+  });
+
+  test("a treatment that is not a session type id is refused", () => {
+    const result = validateGiftForm(FILLED, "not-an-id", "es");
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors).toEqual({ tierId: "chooseTreatment" });
+  });
+});
+
+describe("the form's order", () => {
+  test("the first invalid field follows the order the form draws", () => {
+    expect(firstInvalidField({})).toBeNull();
+    expect(
+      firstInvalidField({ message: "tooLong", senderEmail: "required" }),
+    ).toBe("senderEmail");
+    expect(
+      firstInvalidField({ deliverOn: "required", tierId: "chooseTreatment" }),
+    ).toBe("tierId");
+  });
+
+  test("every field has its own element id", () => {
+    const ids = GIFT_FIELDS.map(fieldId);
+    expect(new Set(ids).size).toBe(GIFT_FIELDS.length);
+    expect(ids.every((id) => id.startsWith("gift-"))).toBe(true);
+  });
+});

@@ -100,6 +100,9 @@ export const routing = defineRouting({
     // Reviews
     "/reviews": { en: "/reviews", es: "/testimonios" },
 
+    // Gifts (the page is drawn only while `giftsShown()`: see its page)
+    "/gifts": { en: "/gifts", es: "/regalos" },
+
     // Untranslated routes (same in both locales)
     "/privacy": "/privacy",
     "/terms": "/terms",
