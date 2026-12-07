@@ -227,6 +227,105 @@ describe("the window's markup", () => {
   });
 });
 
+describe("a window that asks for an address", () => {
+  const CAPTURE_TEXT = {
+    topLine: "Bienvenida a Essentia",
+    eyebrow: "TU PRIMER MOMENTO DE BIENESTAR",
+    title: "−10 % en tu primera experiencia",
+    body: "Suscríbete a nuestras novedades.",
+    button: "ACTIVA TU 10 %",
+    fineprint: "Válido en sesiones individuales. No aplicable a bonos.",
+  };
+  const labels = {
+    emailLabel: "Correo electrónico",
+    emailPlaceholder: "Tu correo",
+    consentPrefix: "Acepto la",
+    privacyLink: "Política de Privacidad",
+    consentSuffix: "y consiento recibir mi código.",
+    sending: "Enviando…",
+    successTitle: "Revisa tu correo",
+    successBody: "Si la dirección es correcta, te enviaremos tu código.",
+    done: "Entendido",
+    errors: {
+      emailRequired: "a",
+      emailInvalid: "b",
+      consentRequired: "c",
+      rateLimited: "d",
+      unavailable: "e",
+      failed: "f",
+    },
+    data: {
+      toggle: "Información sobre protección de datos",
+      controller: "Responsable",
+      controllerValue: "Essentia",
+      purpose: "Finalidad",
+      purposeValue: "enviarte tu código",
+      legalBasis: "Base jurídica",
+      legalBasisValue: "tu consentimiento",
+      rights: "Tus derechos",
+      rightsValue: "escribe a",
+      fullDetails: "Más información en nuestra",
+      contactEmail: "hola@example.test",
+    },
+  };
+  const capture = render({
+    text: CAPTURE_TEXT,
+    code: null,
+    discountLine: null,
+    target: null,
+    capture: {
+      labels,
+      subscribe: async () => "ok",
+      onSubscribed: () => {},
+    },
+  });
+
+  test("draws the composition of the document in its order: first line, caps line, headline, text, then the field and the button, then the small print", () => {
+    const order = [
+      "Bienvenida a Essentia",
+      "TU PRIMER MOMENTO DE BIENESTAR",
+      "−10 % en tu primera experiencia",
+      "Suscríbete a nuestras novedades.",
+      'type="email"',
+      "ACTIVA TU 10 %",
+      "Válido en sesiones individuales. No aplicable a bonos.",
+    ].map((word) => capture.indexOf(word));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  test("shows NO code, no chip and no link: there is nothing to copy and nowhere to go before an address is given", () => {
+    expect(capture).not.toContain("BIENVENIDA10");
+    expect(capture).not.toContain("border-dashed");
+    expect(capture).not.toContain("Código");
+    expect(capture).not.toMatch(/<a [^>]*href="\/(es\/)?(reserva|booking)/);
+  });
+
+  test("is still a modal dialog named by its title, with the close button", () => {
+    expect(capture).toContain('role="dialog"');
+    expect(capture).toContain('aria-modal="true"');
+    expect(capture).toContain('aria-label="Cerrar"');
+  });
+
+  test("a button window is drawn exactly as before: its code and its link, and no form", () => {
+    const button = render();
+    expect(button).toContain("BIENVENIDA10");
+    expect(button).not.toContain("<form");
+    expect(button).not.toContain('type="email"');
+    // The two extra lines of a capture window are not drawn for a button one,
+    // even when the text carries them.
+    const stray = render({
+      text: { ...TEXT, topLine: "Primera línea", fineprint: "Letra pequeña" },
+    });
+    expect(stray).not.toContain("Primera línea");
+  });
+
+  test("a capture window with no link target is still drawn; a button window with none is not", () => {
+    expect(capture).toContain("<dialog");
+    expect(render({ target: null })).toBe("");
+  });
+});
+
 describe("the window's source", () => {
   const source = readFileSync(
     join(import.meta.dir, "promo-dialog.tsx"),
@@ -266,7 +365,7 @@ describe("the window's source", () => {
   test("an address of this site goes through next/link as the path it is, not through the locale-aware link that would prefix the language again", () => {
     expect(source).toContain('import Link from "next/link";');
     expect(code).not.toMatch(/i18n\/navigation|next-intl/);
-    expect(code).toContain("<Link href={target.href}");
+    expect(code).toContain("<Link href={link.href}");
   });
 
   test("the outside link opens a new tab and cannot reach back, and the check comes before any link is made", () => {

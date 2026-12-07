@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { subscribeFromWelcomeWindow } from "@/actions/promo-subscribe";
+import { contact } from "@/constants/contact";
 import { writeAppliedCode } from "@/lib/coupons/applied-code";
 import type { PromoReply } from "@/lib/promo/response";
 import {
@@ -13,7 +15,8 @@ import {
   type PromoDismissal,
 } from "./decide";
 import { pageDismissals } from "./dismissals";
-import { PromoDialog } from "./promo-dialog";
+import type { CaptureOutcome } from "./capture";
+import { PromoDialog, type PromoCapture } from "./promo-dialog";
 import { PromoPill } from "./promo-pill";
 import { browserScheduleEnv, startPromoScheduler } from "./schedule";
 import { promoTarget } from "./target";
@@ -42,6 +45,14 @@ import { promoTarget } from "./target";
  * costs only the memory of the choice across visits (this visit keeps its own,
  * `dismissals.ts`), never the page.
  *
+ * A CAPTURE WINDOW (`reply.kind`) draws a form where the others draw a code and
+ * a button: her address and a box for her consent go to the server's door
+ * (`subscribeFromWelcomeWindow`), which e-mails the code; the browser never
+ * has the code. When the door takes the address the window is remembered as
+ * USED (`applied`, which also keeps the pill away) and, whenever she closes the
+ * thanks, it stays used; closed without having sent an address it is `closed`
+ * as any window, and the pill brings it back.
+ *
  * THE BUTTON TO OPEN IT AGAIN. Once she has CLOSED it, a small pill at the
  * bottom of the screen opens it again (`PromoPill`, shown by `promoPillShows`),
  * on this page and the next ones (the loader keeps this component mounted for
@@ -65,7 +76,12 @@ export default function PromoModal({
   const pathname = usePathname();
   const t = useTranslations("common.promoModal");
   const tCommon = useTranslations("common");
+  const tNews = useTranslations("common.newsletter");
   const [open, setOpen] = useState(false);
+  // The door took her address in this visit: closing the thanks is using the
+  // window, never just closing it.
+  const [captured, setCaptured] = useState(false);
+  const isCapture = reply.kind === "capture";
   // What the pill reads is not React state (`pageDismissals`): hiding it draws
   // again through this.
   const [, redraw] = useState(0);
@@ -86,23 +102,28 @@ export default function PromoModal({
     return scheduler.stop;
   }, [reply, answered, answeredAtMs, pathname, open]);
 
-  const pill = promoPillShows({
-    pathname,
-    reply,
-    consentAnswered: answered,
-    stateOf: pageDismissals.stateOf,
-  });
+  const pill =
+    !captured &&
+    promoPillShows({
+      pathname,
+      reply,
+      consentAnswered: answered,
+      stateOf: pageDismissals.stateOf,
+    });
   if (!open && !pill) return null;
 
   // Where the button goes: the booking page by default, or the address the
   // administrator typed for this language. A reply that got here with an
-  // address that is not one (`parsePromoReply` refuses them first) is not drawn.
-  const target = promoTarget({
-    href: reply.href,
-    code: reply.code,
-    locale: lang,
-  });
-  if (target === null) return null;
+  // address that is not one (`parsePromoReply` refuses them first) is not
+  // drawn. A capture window has no button that leads anywhere.
+  const target = isCapture
+    ? null
+    : promoTarget({
+        href: reply.href,
+        code: reply.code,
+        locale: lang,
+      });
+  if (!isCapture && target === null) return null;
 
   const remember = (state: PromoDismissal) => {
     pageDismissals.add(reply.version, state);
@@ -110,6 +131,69 @@ export default function PromoModal({
   };
 
   const line = reply.discount ? discountLine(reply.discount, lang) : null;
+  // The floating button of a capture window names the welcome, not a price
+  // list: «−10 % de bienvenida».
+  const welcomeText =
+    line === null
+      ? null
+      : line.key === "discountPercent"
+        ? t("reopen.welcomePercent", line.values)
+        : t("reopen.welcomeFixed", line.values);
+
+  const capture: PromoCapture | null = isCapture
+    ? {
+        labels: {
+          emailLabel: t("capture.emailLabel"),
+          emailPlaceholder: t("capture.emailPlaceholder"),
+          consentPrefix: tNews("consentLabel"),
+          privacyLink: tNews("privacyPolicy"),
+          consentSuffix: t("capture.consentSuffix"),
+          sending: t("capture.sending"),
+          successTitle: t("capture.successTitle"),
+          successBody: t("capture.successBody"),
+          done: t("capture.done"),
+          errors: {
+            emailRequired: tNews("emailValidationRequired"),
+            emailInvalid: tNews("emailValidationInvalid"),
+            consentRequired: tNews("consentValidationRequired"),
+            rateLimited: t("capture.errors.rateLimited"),
+            unavailable: t("capture.errors.unavailable"),
+            failed: tNews("errorMessage"),
+          },
+          data: {
+            toggle: tNews("dataProtectionToggle"),
+            controller: tNews("dataController"),
+            controllerValue: tNews("dataControllerValue"),
+            purpose: tNews("dataPurpose"),
+            purposeValue: t("capture.purposeValue"),
+            legalBasis: tNews("dataLegalBasis"),
+            legalBasisValue: tNews("dataLegalBasisValue"),
+            rights: tNews("dataRights"),
+            rightsValue: tNews("dataRightsValue"),
+            fullDetails: tNews("dataFullDetails"),
+            contactEmail: contact.email,
+          },
+        },
+        subscribe: async (email, consent): Promise<CaptureOutcome> => {
+          try {
+            const answer = await subscribeFromWelcomeWindow({
+              email,
+              consent,
+              locale: lang,
+            });
+            return answer.ok ? "ok" : answer.error;
+          } catch {
+            return "failed";
+          }
+        },
+        onSubscribed: () => {
+          // Used, not closed: she is getting the code, and the pill has
+          // nothing left to offer her.
+          pageDismissals.add(reply.version, "applied");
+          setCaptured(true);
+        },
+      }
+    : null;
   const discountText =
     line === null
       ? null
@@ -130,7 +214,11 @@ export default function PromoModal({
     <>
       {pill && (
         <PromoPill
-          label={discountText ?? t("reopen.offer")}
+          label={
+            isCapture && welcomeText !== null
+              ? welcomeText
+              : (discountText ?? t("reopen.offer"))
+          }
           context={discountText === null ? null : t("reopen.context")}
           hideLabel={t("reopen.hide")}
           concealed={open}
@@ -150,7 +238,8 @@ export default function PromoModal({
           closeLabel={tCommon("close")}
           newTabLabel={t("newTab")}
           target={target}
-          onClose={() => remember("closed")}
+          capture={capture}
+          onClose={() => remember(captured ? "applied" : "closed")}
           onApply={() => {
             if (reply.code === null) {
               remember("closed");

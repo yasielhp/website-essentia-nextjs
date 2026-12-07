@@ -6,7 +6,21 @@ import { X } from "lucide-react";
 import type { PromoReplyText } from "@/lib/promo/response";
 import { createBackdropGuard } from "./backdrop-guard";
 import { lockScroll } from "./scroll-lock";
+import { PromoCaptureForm, type CaptureLabels } from "./promo-capture";
+import type { CaptureOutcome } from "./capture";
 import { isDrawableTarget, type PromoTarget } from "./target";
+
+/**
+ * What a `capture` window brings in place of its code and its button: the
+ * site's words, the door that takes the address and the two callbacks. Null
+ * is a `button` window, drawn exactly as it always was.
+ */
+export type PromoCapture = {
+  labels: CaptureLabels;
+  subscribe: (email: string, consent: boolean) => Promise<CaptureOutcome>;
+  /** The door took the address: the container remembers the window as used. */
+  onSubscribed: () => void;
+};
 
 /**
  * The window itself, as a modal dialog. Everything it shows arrives as props
@@ -53,6 +67,7 @@ export function PromoDialog({
   closeLabel,
   newTabLabel,
   target,
+  capture = null,
   onClose,
   onApply,
 }: {
@@ -65,8 +80,10 @@ export function PromoDialog({
   closeLabel: string;
   /** «se abre en una pestaña nueva»: said to a screen reader after an outside link's text. */
   newTabLabel: string;
-  /** Where the button goes (`promoTarget`). */
-  target: PromoTarget;
+  /** Where the button goes (`promoTarget`); not read by a `capture` window, which has no link. */
+  target: PromoTarget | null;
+  /** A window that asks for an address; null for the button window. */
+  capture?: PromoCapture | null;
   onClose: () => void;
   onApply: () => void;
 }) {
@@ -117,8 +134,13 @@ export function PromoDialog({
       .join(" ") || undefined;
 
   // Never a link to an address nobody checked: the hooks above have run, and
-  // nothing is drawn (the effect finds no dialog to open).
-  if (!isDrawableTarget(target)) return null;
+  // nothing is drawn (the effect finds no dialog to open). A capture window
+  // has no link to check.
+  if (capture === null && (target === null || !isDrawableTarget(target))) {
+    return null;
+  }
+  const link = target !== null && isDrawableTarget(target) ? target : null;
+  const topLine = text.topLine.trim();
 
   const buttonClass =
     "bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 py-3 text-center text-base font-medium break-words text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none sm:w-auto sm:px-8";
@@ -161,6 +183,9 @@ export function PromoDialog({
           <X aria-hidden="true" className="size-5" />
         </button>
 
+        {capture !== null && topLine !== "" && (
+          <p className="text-petroleum-500 text-sm break-words">{topLine}</p>
+        )}
         {eyebrow !== "" && (
           <p className="text-petroleum-500 text-xs font-medium tracking-[0.18em] break-words uppercase">
             {eyebrow}
@@ -180,7 +205,7 @@ export function PromoDialog({
             {body}
           </p>
         )}
-        {code !== null && (
+        {capture === null && code !== null && (
           <p
             id={chipId}
             className="border-petroleum-400 text-petroleum-700 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full border border-dashed px-4 py-1.5 text-sm"
@@ -200,9 +225,20 @@ export function PromoDialog({
             )}
           </p>
         )}
-        {target.external ? (
+        {capture !== null ? (
+          <PromoCaptureForm
+            buttonText={text.button}
+            fineprint={text.fineprint}
+            labels={capture.labels}
+            subscribe={capture.subscribe}
+            onSubscribed={capture.onSubscribed}
+            onDone={onClose}
+            buttonClass={buttonClass}
+            describedBy={body !== "" ? bodyId : undefined}
+          />
+        ) : link !== null && link.external ? (
           <a
-            href={target.href}
+            href={link.href}
             target="_blank"
             rel="noopener noreferrer"
             onClick={onApply}
@@ -211,11 +247,11 @@ export function PromoDialog({
             {text.button}
             <span className="sr-only"> ({newTabLabel})</span>
           </a>
-        ) : (
-          <Link href={target.href} onClick={onApply} className={buttonClass}>
+        ) : link !== null ? (
+          <Link href={link.href} onClick={onApply} className={buttonClass}>
             {text.button}
           </Link>
-        )}
+        ) : null}
       </div>
     </dialog>
   );

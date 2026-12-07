@@ -70,7 +70,23 @@
     "reopen": {
       "offer": "Ver la oferta",
       "context": "Volver a abrir la oferta",
-      "hide": "No mostrar más"
+      "hide": "No mostrar más",
+      "welcomePercent": "−{value} % de bienvenida",
+      "welcomeFixed": "{amount} de bienvenida"
+    },
+    "capture": {
+      "emailLabel": "Correo electrónico",
+      "emailPlaceholder": "Correo electrónico",
+      "consentSuffix": "y consiento recibir mi código de bienvenida y las novedades de Essentia por correo.",
+      "sending": "Enviando…",
+      "successTitle": "Revisa tu correo",
+      "successBody": "Si la dirección es correcta, te enviaremos tu código en unos minutos. Mira también en la carpeta de spam.",
+      "done": "Entendido",
+      "purposeValue": "enviarte tu código de bienvenida y nuestro boletín",
+      "errors": {
+        "rateLimited": "Has hecho demasiados intentos. Espera unos minutos y vuelve a probar.",
+        "unavailable": "Esta oferta ya no está disponible."
+      }
     }
   }
 }

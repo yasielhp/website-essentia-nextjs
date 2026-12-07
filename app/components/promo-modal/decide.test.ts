@@ -119,7 +119,6 @@ describe("the pages where it never shows", () => {
     "/blog/some-post",
     "/shop",
     "/reviews",
-    "/privacy",
     "/experiences",
     "/experiences/running-club",
   ])("%s may show it", (path) => {
@@ -157,6 +156,13 @@ describe("the pages where it never shows", () => {
     expect(normalisePath("/en/booking")).toBe("/booking");
   });
 
+  test("the legal pages are never covered: the consent box of a window that asks for an address sends her to read the policy", () => {
+    for (const path of ["/privacy", "/terms", "/cookies", "/es/privacy"]) {
+      expect(isPromoPath(path)).toBe(false);
+    }
+    expect(isPromoPath("/wellness")).toBe(true);
+  });
+
   test("every excluded route of the list exists in the routing table, in both languages", () => {
     for (const key of EXCLUDED_ROUTES) {
       expect(Object.keys(routing.pathnames)).toContain(key);
@@ -187,7 +193,7 @@ describe("the pages where it never shows", () => {
     expect(pages.length).toBeGreaterThan(30);
 
     const flow =
-      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account|contact|gifts)(\/|$)|\/bonus\/|\/register$/;
+      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account|contact|gifts|privacy|terms|cookies)(\/|$)|\/bonus\/|\/register$/;
     const flows = pages.filter((page) => flow.test(page));
     // The ones the brief names are among them.
     for (const page of [

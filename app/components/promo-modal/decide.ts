@@ -73,6 +73,11 @@ export const EXCLUDED_ROUTES = [
   "/newsletter/unsubscribe",
   "/contact",
   "/gifts",
+  // The pages the consent box of a capture window sends her to read: the
+  // window must not cover the very policy she opened to decide.
+  "/privacy",
+  "/terms",
+  "/cookies",
   "/experiences/running-club/register",
   "/experiences/education-programs/register",
   "/sign-in",

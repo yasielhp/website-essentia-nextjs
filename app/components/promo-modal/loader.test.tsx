@@ -260,6 +260,27 @@ describe("the cookie notice, and what 'answered' leans on", () => {
 describe("the window's container", () => {
   const source = code("components/promo-modal/promo-modal.tsx");
 
+  test("a window that asks for an address: the door takes it, the window is remembered as USED (never merely closed), and the code is never kept by the browser, which never had it", () => {
+    expect(source).toContain("subscribeFromWelcomeWindow({");
+    // Its only memory of a subscription is `applied`, set when the door says ok.
+    expect(source).toMatch(
+      /onSubscribed: \(\) => \{[^}]*pageDismissals\.add\(reply\.version, "applied"\);\s*setCaptured\(true\);/,
+    );
+    // Closing the thanks is using the window; closing it unused is closing it.
+    expect(source).toContain('remember(captured ? "applied" : "closed")');
+    // The pill never comes back for an address that was given.
+    expect(source).toMatch(/const pill =\s*!captured &&/);
+    // The only place a code reaches storage is the button window's own button.
+    expect(source.match(/writeAppliedCode\(/g)).toHaveLength(1);
+    expect(source).toMatch(
+      /onApply=\{\(\) => \{[\s\S]*?writeAppliedCode\(reply\.code\)/,
+    );
+    // What it sends is the address, her yes and the language: no code, no id.
+    expect(source).toMatch(
+      /subscribeFromWelcomeWindow\(\{\s*email,\s*consent,\s*locale: lang,\s*\}\)/,
+    );
+  });
+
   test("takes the reply and the consent as props and never asks the route itself", () => {
     expect(source).toContain("reply: Extract<PromoReply, { show: true }>;");
     expect(source).toContain("consent: ConsentGate;");
@@ -298,7 +319,7 @@ describe("the window's container", () => {
     );
     expect(source).toContain("target={target}");
     // A window whose address is not one is not drawn.
-    expect(source).toMatch(/if \(target === null\) return null;/);
+    expect(source).toMatch(/if \(!isCapture && target === null\) return null;/);
     expect(source).not.toContain("promoBookingHref");
     expect(code("components/promo-modal/target.ts")).toContain(
       "promoBookingHref(locale, code)",
@@ -325,7 +346,7 @@ describe("the window's container", () => {
     expect(source).toContain('pageDismissals.add(reply.version, "hidden");');
     // Its words: the discount when there is one, else «Ver la oferta», and
     // what a screen reader hears before a discount.
-    expect(source).toContain('label={discountText ?? t("reopen.offer")}');
+    expect(source).toContain('(discountText ?? t("reopen.offer"))');
     expect(source).toContain(
       'context={discountText === null ? null : t("reopen.context")}',
     );

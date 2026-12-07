@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, X } from "lucide-react";
+import { X } from "lucide-react";
 
 /**
  * The small button that opens the window again, for a visitor who closed it
@@ -11,8 +11,11 @@ import { Gift, X } from "lucide-react";
  *
  *  - Two buttons, never a link: the first opens the window (it never opens by
  *    itself), the second (✕) hides the pill for good for this version.
+ *  - No icon: the gift that used to stand before the words was taken off
+ *    (the owner's correction of 2026-12-07). The words stand alone.
  *  - Its words: the discount («10 % de descuento») when the window has a
- *    coupon, else «Ver la oferta». A screen reader hears what it does before a
+ *    coupon, «−10 % de bienvenida» for a window that asks for an address, else
+ *    «Ver la oferta». A screen reader hears what it does before a
  *    discount (`context`, a hidden prefix, so the visible words are still part
  *    of its name); «Ver la oferta» says it already.
  *  - Under the overlays of the site (`z-50`: a picker, a review) and over the
@@ -60,7 +63,6 @@ export function PromoPill({
         onClick={onOpen}
         className={`hover:bg-petroleum-800 flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-l-full py-2 pr-3 pl-4 text-sm font-medium transition-colors motion-reduce:transition-none ${focusRing}`}
       >
-        <Gift aria-hidden="true" className="size-4 shrink-0" />
         {context !== null && <span className="sr-only">{context}: </span>}
         <span className="truncate">{label}</span>
       </button>

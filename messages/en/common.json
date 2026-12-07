@@ -70,7 +70,23 @@
     "reopen": {
       "offer": "See the offer",
       "context": "Open the offer again",
-      "hide": "Don't show again"
+      "hide": "Don't show again",
+      "welcomePercent": "−{value}% welcome offer",
+      "welcomeFixed": "{amount} welcome offer"
+    },
+    "capture": {
+      "emailLabel": "Email",
+      "emailPlaceholder": "Email",
+      "consentSuffix": "and consent to receive my welcome code and Essentia's news by email.",
+      "sending": "Sending…",
+      "successTitle": "Check your email",
+      "successBody": "If the address is right, we will send you your code in a few minutes. Check your spam folder too.",
+      "done": "Got it",
+      "purposeValue": "to send you your welcome code and our newsletter",
+      "errors": {
+        "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+        "unavailable": "This offer is no longer available."
+      }
     }
   }
 }

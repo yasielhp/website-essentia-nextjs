@@ -78,9 +78,10 @@ describe("the button that opens the window again", () => {
     expect(plain).not.toContain("sr-only");
   });
 
-  test("its icons are decoration only", () => {
+  test("its icons are decoration only, and the gift is not one of them (taken off on 2026-12-07): only the ✕ is left", () => {
     const icons = html.match(/<svg[^>]*>/g) ?? [];
-    expect(icons).toHaveLength(2);
+    expect(icons).toHaveLength(1);
+    expect(html).not.toMatch(/lucide-gift|<svg[^>]*gift/i);
     for (const icon of icons) expect(icon).toContain('aria-hidden="true"');
   });
 

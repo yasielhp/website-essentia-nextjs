@@ -32,6 +32,16 @@ describe("the words of the public window", () => {
         .sort();
     expect(keys(es.promoModal)).toEqual(keys(en.promoModal));
     expect(keys(es.promoModal)).toEqual([
+      "capture.consentSuffix",
+      "capture.done",
+      "capture.emailLabel",
+      "capture.emailPlaceholder",
+      "capture.errors.rateLimited",
+      "capture.errors.unavailable",
+      "capture.purposeValue",
+      "capture.sending",
+      "capture.successBody",
+      "capture.successTitle",
       "chipFixed",
       "chipPercent",
       "code",
@@ -41,6 +51,8 @@ describe("the words of the public window", () => {
       "reopen.context",
       "reopen.hide",
       "reopen.offer",
+      "reopen.welcomeFixed",
+      "reopen.welcomePercent",
     ]);
     for (const [, text] of [
       ...leaves(es.promoModal),
@@ -69,7 +81,7 @@ describe("the words of the public window", () => {
       "utf8",
     );
     expect(source).toContain("discountLine={chipText}");
-    expect(source).toContain('label={discountText ?? t("reopen.offer")}');
+    expect(source).toContain('(discountText ?? t("reopen.offer"))');
   });
 
   test("a link to another site says it opens a new tab, in the visitor's language", () => {
@@ -82,12 +94,55 @@ describe("the words of the public window", () => {
       offer: "Ver la oferta",
       context: "Volver a abrir la oferta",
       hide: "No mostrar más",
+      welcomePercent: "−{value} % de bienvenida",
+      welcomeFixed: "{amount} de bienvenida",
     });
     expect(en.promoModal.reopen).toEqual({
       offer: "See the offer",
       context: "Open the offer again",
       hide: "Don't show again",
+      welcomePercent: "−{value}% welcome offer",
+      welcomeFixed: "{amount} welcome offer",
     });
+  });
+
+  test("the window that asks for an address: the floating button says «−10 % de bienvenida», the words never say «descuento» in the window itself, and the form's own words say what happens next", () => {
+    // The owner's text (the document, page 1), copied word for word.
+    expect(es.promoModal.reopen.welcomePercent.replace("{value}", "10")).toBe(
+      "−10 % de bienvenida",
+    );
+    for (const text of [
+      es.promoModal.capture.successBody,
+      es.promoModal.capture.successTitle,
+      es.promoModal.capture.consentSuffix,
+    ]) {
+      expect(text.toLowerCase()).not.toContain("descuento");
+    }
+    // The same thanks for every address: it says what happens IF it is right.
+    expect(es.promoModal.capture.successBody).toContain("Si la dirección");
+    expect(en.promoModal.capture.successBody).toContain("If the address");
+    // The consent says what the yes is for, and the privacy link's text and
+    // the validation sentences are the footer's own (not copied here).
+    expect(es.promoModal.capture.consentSuffix).toContain(
+      "código de bienvenida",
+    );
+    const source = readFileSync(
+      join(import.meta.dir, "promo-modal.tsx"),
+      "utf8",
+    );
+    for (const key of [
+      "consentLabel",
+      "privacyPolicy",
+      "emailValidationRequired",
+      "emailValidationInvalid",
+      "consentValidationRequired",
+      "errorMessage",
+      "dataProtectionToggle",
+    ]) {
+      expect(source).toContain(`tNews("${key}")`);
+      expect((es.newsletter as Record<string, string>)[key]).toBeTruthy();
+      expect((en.newsletter as Record<string, string>)[key]).toBeTruthy();
+    }
   });
 
   test("the close button's name is the site's own, in both languages", () => {
