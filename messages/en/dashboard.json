@@ -1926,6 +1926,41 @@
       "duplicate": "A voucher with that session type and number of sessions already exists.",
       "activeHint": "When active, it is shown on the website, on this service's page."
     },
+    "whatsappWelcome": {
+      "heading": "Automatic WhatsApp welcome",
+      "description": "When somebody writes to the centre's number for the first time, or after {days} days of silence, the inbox answers by itself, once, with this text. It does not count as an answer: the conversation stays unread for the team and the 15-minute alert still goes out. It is not sent to anybody who wrote BAJA or STOP, nor in reply to a reaction or a button. When the AI agent is connected it will replace this message.",
+      "loading": "Loading…",
+      "retry": "Try again",
+      "switch": "Send the automatic welcome",
+      "fields": {
+        "es": {
+          "label": "Text in Spanish",
+          "help": "Sent to people with no language on their record, or Spanish. No name and no variables: the same text for everybody."
+        },
+        "en": {
+          "label": "Text in English",
+          "help": "Sent to people whose record says English. If you leave it empty, nothing is sent to them."
+        }
+      },
+      "languages": {
+        "es": "Spanish",
+        "en": "English"
+      },
+      "count": "{count} / {max}",
+      "warnEmpty": "It is on, but the text is missing in: {languages}. Nothing is sent in that language.",
+      "save": "Save",
+      "saving": "Saving…",
+      "notice": {
+        "saved": "Saved.",
+        "invalid": "The text is not valid: check that it is not over 1000 characters.",
+        "failed": "It could not be saved. Try again.",
+        "forbidden": "You do not have permission to change this."
+      },
+      "errors": {
+        "failed": "The automatic welcome could not be read.",
+        "unreadable": "What is saved cannot be read. Nothing is sent until you save it again."
+      }
+    },
     "whatsappAgent": {
       "heading": "WhatsApp agent",
       "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested.",
@@ -1984,7 +2019,7 @@
       "retry": "Write it again",
       "authorTeam": "Team",
       "authorAgent": "Automatic assistant",
-      "authorSystem": "System"
+      "authorSystem": "Automatic message"
     },
     "media": {
       "pending": "Downloading the file…",

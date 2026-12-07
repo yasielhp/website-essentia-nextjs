@@ -35,6 +35,13 @@ import Link from "next/link";
  *    step, never anything typed in the form. The site sends nothing: the
  *    visitor sends the message from WhatsApp, and then it is one of the
  *    conversations above.
+ *  - The inbox's automatic welcome (one fixed text an administrator writes,
+ *    sent by a rule to a number that writes for the first time or after 30
+ *    days of silence) contains no name and no personal data, only reads the
+ *    number (to send it) and the language of her record (to pick the text),
+ *    and is not the assistant;
+ *    it is stored like any message and never goes to a STOP or a BAJA. It
+ *    is off until an administrator turns it on.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
  *    Commercial Terms (no signature needed), the contracting entity for an EEA
  *    customer is Anthropic Ireland, Limited, transfers are under the standard
@@ -365,6 +372,31 @@ export function PrivacyEN() {
         does not go out until you send it from the WhatsApp application. If you
         send it, it is a message like any other described in this section and is
         treated the same way.
+      </p>
+      {/* REVIEWED 2026-12-07 (see the header): the inbox's automatic welcome
+          (app/lib/whatsapp/inbox/welcome.ts and welcome-rules.ts). Facts read
+          from the code: one fixed text written by an administrator in
+          Settings, the same for everybody of a language, sent by a rule and
+          not by the assistant; no name and no variable in it; only to a
+          number that writes for the first time or after
+          WELCOME_AFTER_SILENCE_DAYS days without any message either way (the
+          figure is pinned by payment-policy.test.tsx); never to a number on
+          the STOP list or whose contact opted out; always inside the 24 hours
+          (she wrote first); it is stored in the conversation like any message
+          and it does not count as an answer. It is switched off until an
+          administrator writes the text and turns it on. */}
+      <p>
+        <strong>Automatic welcome message.</strong> The centre may have a
+        welcome message switched on: if you write to our number for the first
+        time, or after 30 days with no message at all between you and us, the
+        system answers you by itself, once, with a fixed text that an
+        administrator writes and that is the same for everybody who uses your
+        language. It is not a personal answer: it contains neither your name nor
+        any other data of yours, and to send it only your number is taken into
+        account and, if you have a record, the language on it to choose the
+        text; and it is not sent to anybody who has written BAJA or STOP. It is
+        stored in the conversation like any other message, and a member of the
+        team goes on looking after your message as usual.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): the assistant of phase 2a
           (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no

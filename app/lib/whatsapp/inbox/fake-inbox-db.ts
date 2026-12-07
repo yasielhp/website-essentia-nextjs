@@ -56,6 +56,8 @@ export const TABLE_COLUMNS: Record<string, readonly string[]> = {
     "unread_count",
     "unanswered_since",
     "alerted_at",
+    // 20261207_whatsapp_welcome.sql, a migration of its own on top of the inbox's.
+    "welcomed_at",
     "created_at",
     "updated_at",
   ],
@@ -113,6 +115,8 @@ export const TABLE_COLUMNS: Record<string, readonly string[]> = {
     "updated_at",
   ],
   whatsapp_suppressed_phones: ["phone", "reason", "created_at"],
+  // The automatic welcome's text and switch live in one row of `app_settings`.
+  app_settings: ["key", "value", "updated_at", "updated_by"],
   // For the thread's context: 20260814b (booking_events), 20260905 and the
   // later migrations of the campaigns (campaign_recipients, campaigns).
   bookings: ["id", "contact_id", "created_at"],
@@ -585,6 +589,7 @@ export function fakeInboxDb(tables: InboxTables, options: Options = {}) {
         unread_count: 0,
         unanswered_since: null,
         alerted_at: null,
+        welcomed_at: null,
         created_at: now().toISOString(),
         updated_at: now().toISOString(),
       };

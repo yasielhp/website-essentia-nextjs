@@ -21,6 +21,7 @@ import { OPENING_HOURS } from "@/constants/contact";
 import { UNANSWERED_AFTER_MS } from "@/lib/whatsapp/inbox/alert";
 import { SIGNED_URL_SECONDS } from "@/lib/whatsapp/inbox/bucket";
 import { RETENTION_MONTHS } from "@/lib/whatsapp/inbox/retention";
+import { WELCOME_AFTER_SILENCE_DAYS } from "@/lib/whatsapp/inbox/welcome-rules";
 import { CookiesEN } from "./cookies/content-en";
 import { CookiesES } from "./cookies/content-es";
 import { PrivacyEN } from "./privacy/content-en";
@@ -825,6 +826,33 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
+  test("say that the centre may have an automatic welcome on: a fixed text by a rule, after the figure of days the code holds, never to a STOP, and not the assistant", () => {
+    expect(WELCOME_AFTER_SILENCE_DAYS).toBe(30);
+    expect(privacyEs).toContain("Mensaje de bienvenida automático.");
+    expect(privacyEs).toContain(
+      `o después de ${WELCOME_AFTER_SILENCE_DAYS} días sin que haya habido ningún mensaje entre usted y nosotros`,
+    );
+    expect(privacyEs).toContain(
+      "con un texto fijo que escribe una persona administradora",
+    );
+    expect(privacyEs).toContain(
+      "no incluye su nombre ni ningún otro dato suyo, y para enviarlo solo se tienen en cuenta su número y, si tiene ficha, el idioma que consta en ella para elegir el texto; y no se envía a quien haya escrito BAJA o STOP",
+    );
+    expect(privacyEn).toContain("Automatic welcome message.");
+    expect(privacyEn).toContain(
+      `or after ${WELCOME_AFTER_SILENCE_DAYS} days with no message at all between you and us`,
+    );
+    expect(privacyEn).toContain(
+      "with a fixed text that an administrator writes",
+    );
+    expect(privacyEn).toContain(
+      "it contains neither your name nor any other data of yours, and to send it only your number is taken into account and, if you have a record, the language on it to choose the text; and it is not sent to anybody who has written BAJA or STOP",
+    );
+    // The sentence that says the assistant is not connected is still true:
+    // the welcome is a rule, not the assistant.
+    expect(privacyEs).toContain("Hoy no está conectado a WhatsApp");
+  });
+
   test("the sources mark every one of these paragraphs as reviewed on 2026-12-07, equally in both languages, say whose review it is and leave no proposal mark", () => {
     const code = (file: string) =>
       readFileSync(join(import.meta.dir, "privacy", file), "utf8");
@@ -832,8 +860,8 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       src.match(/\{\/\* REVIEWED 2026-12-07[^]*?\*\/\}/g) ?? [];
     const es = code("content-es.tsx");
     const en = code("content-en.tsx");
-    expect(reviewed(es).length).toBe(6);
-    expect(reviewed(en).length).toBe(6);
+    expect(reviewed(es).length).toBe(7);
+    expect(reviewed(en).length).toBe(7);
     for (const src of [es, en]) {
       expect(src).toContain(" * REVIEWED 2026-12-07, by the same reviewer");
       expect(src).toContain("not a lawyer's opinion");

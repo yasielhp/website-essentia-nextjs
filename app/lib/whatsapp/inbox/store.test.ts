@@ -213,6 +213,18 @@ describe("recording the messages of a payload", () => {
       unreadable: 0,
       failed: 0,
       mediaMessageIds: [],
+      // The one message of a new number: a text, so it may earn the welcome
+      // (`welcome.ts` decides the rest, after the answer).
+      welcomeCandidates: [
+        {
+          conversationId: tables.whatsapp_conversations[0]!.id as string,
+          messageId: tables.whatsapp_messages[0]!.id as string,
+          phone: "+34600112233",
+          contactId: null,
+          kind: "text",
+          body: "¿A qué hora es mi cita?",
+        },
+      ],
     });
     expect(tables.whatsapp_conversations).toHaveLength(1);
     expect(tables.whatsapp_conversations[0]).toMatchObject({

@@ -1926,6 +1926,41 @@
       "duplicate": "Ya existe un bono con ese tipo de sesión y ese número de sesiones.",
       "activeHint": "Si está activo, se muestra en la web en la página de este servicio."
     },
+    "whatsappWelcome": {
+      "heading": "Bienvenida automática de WhatsApp",
+      "description": "Cuando alguien escribe por primera vez al número del centro, o después de {days} días sin hablar, la bandeja le responde sola, una vez, con este texto. No cuenta como respuesta: la conversación sigue sin leer para el equipo y el aviso de los 15 minutos sale igual. No se envía a quien ha escrito BAJA o STOP, ni como respuesta a una reacción o a un botón. Cuando el agente de IA se conecte, sustituirá a este mensaje.",
+      "loading": "Cargando…",
+      "retry": "Reintentar",
+      "switch": "Enviar la bienvenida automática",
+      "fields": {
+        "es": {
+          "label": "Texto en español",
+          "help": "Se envía a quien no tiene idioma en su ficha o lo tiene en español. Sin nombre ni variables: el mismo texto para todo el mundo."
+        },
+        "en": {
+          "label": "Texto en inglés",
+          "help": "Se envía a quien tiene el inglés como idioma en su ficha. Si lo dejas vacío, a esa persona no se le envía nada."
+        }
+      },
+      "languages": {
+        "es": "español",
+        "en": "inglés"
+      },
+      "count": "{count} / {max}",
+      "warnEmpty": "Está encendida, pero falta el texto en: {languages}. A ese idioma no se le envía nada.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "notice": {
+        "saved": "Guardado.",
+        "invalid": "El texto no es válido: revisa que no pase de 1000 caracteres.",
+        "failed": "No se ha podido guardar. Vuelve a intentarlo.",
+        "forbidden": "No tienes permiso para cambiar esto."
+      },
+      "errors": {
+        "failed": "No se ha podido leer la bienvenida automática.",
+        "unreadable": "Lo guardado no se puede leer. No se envía nada hasta que lo guardes de nuevo."
+      }
+    },
     "whatsappAgent": {
       "heading": "Agente de WhatsApp",
       "description": "Escribe, prueba y corrige el texto del agente de IA que responderá por WhatsApp. Todavía no está conectado: aquí solo se prueba.",
@@ -1984,7 +2019,7 @@
       "retry": "Escribirlo de nuevo",
       "authorTeam": "Equipo",
       "authorAgent": "Asistente automático",
-      "authorSystem": "Sistema"
+      "authorSystem": "Mensaje automático"
     },
     "media": {
       "pending": "Descargando el archivo…",

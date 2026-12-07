@@ -4,6 +4,11 @@ import {
   DEFAULT_PAYMENT_SETTINGS,
   type PaymentSettings,
 } from "@/lib/payments/amounts";
+import {
+  welcomeSettingSchema,
+  WELCOME_OFF,
+  type WelcomeSetting,
+} from "@/lib/whatsapp/inbox/welcome-rules";
 
 /**
  * SERVER ONLY. One row per key in `app_settings`; a missing or malformed row,
@@ -40,6 +45,70 @@ export async function writePaymentSettings(
   const { error } = await getAdminClient().database.from("app_settings").upsert(
     {
       key: "payments",
+      value,
+      updated_at: new Date().toISOString(),
+      updated_by: userId,
+    },
+    { onConflict: "key" },
+  );
+  if (error) throw new Error(error.message);
+}
+
+/** The key of the inbox's automatic welcome in `app_settings`. */
+const WELCOME_KEY = "whatsapp_welcome";
+
+type Db = ReturnType<typeof getAdminClient>["database"];
+
+/** What a read of the welcome says: the setting, or that it could not be read. */
+export type WelcomeRead =
+  { kind: "ok"; setting: WelcomeSetting } | { kind: "unreadable" };
+
+/**
+ * The inbox's automatic welcome (see `welcome-rules.ts`). A row that was never
+ * saved is the dark default (switched off, no text). A row the schema refuses
+ * or a read that fails is `unreadable`: the webhook treats that as off (it
+ * never guesses a text to send), and the card says so instead of showing a
+ * default that a save would then quietly write over somebody's text. The
+ * database is handed in by the webhook (one client per request); the card's
+ * action lets it make its own.
+ */
+export async function readWelcomeSetting(
+  db: Db = getAdminClient().database,
+): Promise<WelcomeRead> {
+  try {
+    const { data, error } = await db
+      .from("app_settings")
+      .select("value")
+      .eq("key", WELCOME_KEY)
+      .maybeSingle();
+    if (error) {
+      console.error("[app-settings] welcome unreadable:", error.message);
+      return { kind: "unreadable" };
+    }
+    if (data === null) return { kind: "ok", setting: WELCOME_OFF };
+    const parsed = welcomeSettingSchema.safeParse(
+      (data as { value: unknown }).value,
+    );
+    return parsed.success
+      ? { kind: "ok", setting: parsed.data }
+      : { kind: "unreadable" };
+  } catch (err) {
+    console.error(
+      "[app-settings] welcome unreadable:",
+      err instanceof Error ? err.message : "unknown error",
+    );
+    return { kind: "unreadable" };
+  }
+}
+
+/** Saves the welcome. The caller has checked who is asking and the schema. Throws on a database error. */
+export async function writeWelcomeSetting(
+  value: WelcomeSetting,
+  userId: string,
+): Promise<void> {
+  const { error } = await getAdminClient().database.from("app_settings").upsert(
+    {
+      key: WELCOME_KEY,
       value,
       updated_at: new Date().toISOString(),
       updated_by: userId,
