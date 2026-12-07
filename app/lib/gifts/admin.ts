@@ -1,0 +1,360 @@
+import { z } from "zod";
+import { bookingAccess } from "@/lib/bookings/booking-access";
+import { recordBookingEvent } from "@/lib/booking-events/record";
+import { createRateLimiter } from "@/lib/campaigns/rate-limit";
+import { readGift, resendCard } from "@/lib/gifts/delivery";
+import { canaryToday } from "@/lib/gifts/rules";
+import { asTeam, type TeamFailure } from "@/lib/gifts/team-call";
+
+/**
+ * What the team does with gift cards in the dashboard: see them, mark one
+ * redeemed, and send a card again. Admin and staff only (`asTeam`), decided on
+ * the server in every call. The thin Server Actions are in
+ * `app/actions/gifts.ts`; this is the logic, so a test can run it.
+ *
+ * SERVER ONLY. THE ONLY WRITER of `gift_cards` besides the checkout, the
+ * Redsys webhook's handler and the delivery (a guard test lists them). There is
+ * NO DELETE: a card that was sold is history, and the table grants none.
+ *
+ * Nothing here logs a name, an address, a dedication or a code.
+ */
+
+const CALL_DEADLINE_MS = 8_000;
+/** A send waits on Resend: a little longer than a read. */
+const SEND_DEADLINE_MS = 15_000;
+/** The list stops here, newest first, and says so. */
+const LIST_CAP = 500;
+
+// ── The list ──────────────────────────────────────────────────────────────
+
+export type GiftCardView = {
+  id: string;
+  code: string | null;
+  status: string;
+  treatmentName: string;
+  minutes: number;
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  locale: "es" | "en";
+  /** The Canary day it is to be delivered; null is right after the payment. */
+  deliverOn: string | null;
+  /** The last day it works (Canary, inclusive). */
+  expiresOn: string | null;
+  paidAt: string | null;
+  deliveredAt: string | null;
+  redeemedAt: string | null;
+  priceCents: number;
+  amountPaidCents: number | null;
+  /** The bank collected another amount than the price: the office checks. */
+  paymentFlag: "amount_mismatch" | "amount_unreadable" | null;
+  /**
+   * The card was claimed for sending and never marked delivered: a send whose
+   * fate is unknown, or one that stopped half-way. NOTHING sends it again by
+   * itself (a duplicate is worse than a late card): the team checks and uses
+   * «Reenviar».
+   */
+  stuck: boolean;
+  /** The sender's receipt has not gone out yet. */
+  receiptPending: boolean;
+  /** Paid, not redeemed, and past its last day. */
+  expired: boolean;
+};
+
+export type GiftListReply =
+  | {
+      ok: true;
+      cards: GiftCardView[];
+      /** Cards beyond the cap, which the list does not show. */
+      truncated: boolean;
+      /** Orders never paid (`pending`, `failed`), left out unless asked for. */
+      hiddenUnpaid: number;
+    }
+  | { ok: false; error: TeamFailure };
+
+const listInput = z.strictObject({ includeUnpaid: z.boolean().optional() });
+
+type Row = {
+  id: string;
+  code: string | null;
+  status: string;
+  treatment_name: string;
+  treatment_minutes: number;
+  price_cents: number;
+  sender_name: string;
+  sender_email: string;
+  recipient_name: string;
+  recipient_email: string;
+  locale: "es" | "en";
+  deliver_on: string | null;
+  expires_at: string | null;
+  paid_at: string | null;
+  delivered_at: string | null;
+  redeemed_at: string | null;
+  amount_paid_cents: number | null;
+  payment_flag: GiftCardView["paymentFlag"];
+  receipt_claimed_at: string | null;
+  delivery_claimed_at: string | null;
+};
+
+const LIST_FIELDS =
+  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at";
+
+const PAID_STATES = ["paid", "delivered", "redeemed"];
+
+/** One row as the screen gets it (what is derived is decided here, once). */
+export function toGiftView(row: Row, today: string): GiftCardView {
+  return {
+    id: row.id,
+    code: row.code,
+    status: row.status,
+    treatmentName: row.treatment_name,
+    minutes: row.treatment_minutes,
+    senderName: row.sender_name,
+    senderEmail: row.sender_email,
+    recipientName: row.recipient_name,
+    recipientEmail: row.recipient_email,
+    locale: row.locale,
+    deliverOn: row.deliver_on,
+    expiresOn: row.expires_at,
+    paidAt: row.paid_at,
+    deliveredAt: row.delivered_at,
+    redeemedAt: row.redeemed_at,
+    priceCents: row.price_cents,
+    amountPaidCents: row.amount_paid_cents,
+    paymentFlag: row.payment_flag,
+    stuck:
+      row.status === "paid" &&
+      row.delivery_claimed_at !== null &&
+      row.delivered_at === null,
+    receiptPending:
+      PAID_STATES.includes(row.status) && row.receipt_claimed_at === null,
+    expired:
+      (row.status === "paid" || row.status === "delivered") &&
+      row.expires_at !== null &&
+      row.expires_at < today,
+  };
+}
+
+/** The cards, newest first. Unpaid orders are left out unless `includeUnpaid`. */
+export async function listGiftCardsCore(
+  accessToken: string | null,
+  input: unknown = {},
+): Promise<GiftListReply> {
+  const parsed = listInput.safeParse(input ?? {});
+  const includeUnpaid = parsed.success && parsed.data.includeUnpaid === true;
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "list",
+    async ({ db }) => {
+      const query = db.from("gift_cards").select(LIST_FIELDS);
+      const read = await (
+        includeUnpaid
+          ? query
+          : query.in("status", [...PAID_STATES, "cancelled"])
+      )
+        .order("created_at", { ascending: false })
+        .limit(LIST_CAP + 1);
+      if (read.error || !Array.isArray(read.data)) throw new Error("read");
+
+      const hidden = includeUnpaid
+        ? { data: [], error: null }
+        : await db
+            .from("gift_cards")
+            .select("id")
+            .in("status", ["pending", "failed"])
+            .limit(1000);
+      if (hidden.error) throw new Error("read");
+
+      const rows = read.data as Row[];
+      const today = canaryToday();
+      return {
+        cards: rows.slice(0, LIST_CAP).map((row) => toGiftView(row, today)),
+        truncated: rows.length > LIST_CAP,
+        hiddenUnpaid: ((hidden.data ?? []) as unknown[]).length,
+      };
+    },
+  );
+  return run.done
+    ? { ok: true, ...run.value }
+    : { ok: false, error: run.error };
+}
+
+// ── Redeeming ─────────────────────────────────────────────────────────────
+
+const redeemInput = z.strictObject({
+  id: z.guid(),
+  /** The booking the team made for the card, if they say. */
+  bookingId: z.guid().nullable().optional(),
+});
+
+export type RedeemReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | TeamFailure
+        | "invalid"
+        | "not_found"
+        | "not_redeemable"
+        | "already_redeemed"
+        | "expired"
+        | "booking_not_found";
+    };
+
+/**
+ * Marks a card redeemed, once, in ONE conditional update (a card that is still
+ * `paid` or `delivered`), with its time written in the same statement because
+ * the table's CHECK demands it. Refuses a card that is not paid, that was
+ * already redeemed, or whose last day has passed (decision, 2026-12-07: an
+ * expired card is not redeemed here; the owner has not said whether reception
+ * may honour one, and one line below is where an override would go).
+ *
+ * `bookingId` is optional: the team has made the booking at the desk («Nueva
+ * reserva») and says which. It must exist and be one this person may act on
+ * (`bookingAccess`), and the booking's history gets one line. THE BOOKING'S
+ * MONEY FIELDS ARE NOT TOUCHED: it still reads as unpaid at the desk until the
+ * team marks it paid by gift as they see fit. That accounting decision is the
+ * owner's and is open (see the plan, 4A).
+ */
+export async function redeemGiftCardCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RedeemReply> {
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "redeem",
+    async (call): Promise<RedeemReply> => {
+      const parsed = redeemInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      const { id, bookingId } = parsed.data;
+
+      const { data, error } = await call.db
+        .from("gift_cards")
+        .select("id, code, status, expires_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error("read");
+      const card = data as {
+        id: string;
+        code: string | null;
+        status: string;
+        expires_at: string | null;
+      } | null;
+      if (!card) return { ok: false, error: "not_found" };
+      if (card.status === "redeemed") {
+        return { ok: false, error: "already_redeemed" };
+      }
+      if (card.status !== "paid" && card.status !== "delivered") {
+        return { ok: false, error: "not_redeemable" };
+      }
+      if (card.expires_at && card.expires_at < canaryToday()) {
+        return { ok: false, error: "expired" };
+      }
+
+      if (bookingId) {
+        const access = await bookingAccess(call.team, bookingId);
+        if (!access.ok) {
+          return {
+            ok: false,
+            error:
+              access.error === "not_found"
+                ? "booking_not_found"
+                : access.error === "forbidden"
+                  ? "forbidden"
+                  : access.error === "invalid"
+                    ? "invalid"
+                    : "failed",
+          };
+        }
+      }
+
+      call.wrote = true;
+      const now = new Date().toISOString();
+      const { data: taken, error: writeError } = await call.db
+        .from("gift_cards")
+        .update({
+          status: "redeemed",
+          redeemed_at: now,
+          redeemed_booking_id: bookingId ?? null,
+          updated_at: now,
+        })
+        .eq("id", id)
+        .in("status", ["paid", "delivered"])
+        .select("id");
+      if (writeError) throw new Error("write");
+      // Somebody redeemed it between the read and the write.
+      if (((taken ?? []) as unknown[]).length === 0) {
+        return { ok: false, error: "already_redeemed" };
+      }
+
+      if (bookingId) {
+        // Never throws: a history line that fails is not worth undoing a
+        // redemption for.
+        await recordBookingEvent({
+          bookingId,
+          channel: "system",
+          event: "edited",
+          actorId: call.team.userId,
+          actorRole: call.team.role === "admin" ? "admin" : "staff",
+          summary: `Tarjeta regalo canjeada${card.code ? ` (${card.code})` : ""}`,
+          payload: { giftCardId: id },
+        });
+      }
+      return { ok: true };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
+// ── Sending a card again ──────────────────────────────────────────────────
+
+const resendInput = z.strictObject({ id: z.guid() });
+
+export type ResendReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        TeamFailure | "invalid" | "not_found" | "not_sendable" | "rate_limited";
+    };
+
+/** Per member of the team: a brake on a stuck button, in memory. */
+const resendBrake = createRateLimiter({ max: 10, windowMs: 10 * 60_000 });
+
+/**
+ * Sends the recipient's card again, to the address on the card. A person
+ * decides, so no stamp: the same email as the first time (no price), with the
+ * team never BCC'd (the code is worth a session). Marks the card delivered if
+ * it was not. Ten a member of the team in ten minutes.
+ */
+export async function resendGiftCardCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<ResendReply> {
+  const run = await asTeam(
+    accessToken,
+    SEND_DEADLINE_MS,
+    "resend",
+    async (call): Promise<ResendReply> => {
+      const parsed = resendInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      // After the role check (a stranger cannot spend anybody's turn).
+      if (!resendBrake.take(call.team.userId)) {
+        return { ok: false, error: "rate_limited" };
+      }
+      const row = await readGift(call.db, parsed.data.id);
+      if (!row) return { ok: false, error: "not_found" };
+      call.wrote = true;
+      const outcome = await resendCard(call.db, row);
+      if (outcome === "not_sendable") {
+        return { ok: false, error: "not_sendable" };
+      }
+      return outcome === "sent" ? { ok: true } : { ok: false, error: "failed" };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}

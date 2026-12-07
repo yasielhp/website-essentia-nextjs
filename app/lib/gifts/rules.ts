@@ -1,7 +1,8 @@
-import { randomInt } from "node:crypto";
-
 /**
- * Rules of a gift card, pure and free of any database or bank.
+ * Rules of a gift card, pure and free of any database or bank. PURE ALSO MEANS
+ * BROWSER-SAFE: the purchase schema (`schema.ts`) imports this file and the
+ * gift form bundles that, so nothing here may import a server module or
+ * `node:*` (the code is DRAWN in `code.ts`; a test follows the imports).
  *
  * The card gives ONE session of ONE treatment (never an amount): it is bought
  * at the treatment's price of the day, which is the price it keeps whatever
@@ -67,21 +68,6 @@ export function giftExpiry(paidAt: Date): string {
 /** No 0 O 1 I L: what is read aloud or copied by hand is not confused. */
 export const GIFT_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const GIFT_CODE_LENGTH = 8;
-
-/**
- * A fresh code, `ESS-XXXXXXXX`, drawn with the operating system's random
- * source (never `Math.random`: a code is the card's whole secret). `draw` is
- * for tests.
- */
-export function generateGiftCode(
-  draw: (maxExclusive: number) => number = (max) => randomInt(max),
-): string {
-  let body = "";
-  for (let i = 0; i < GIFT_CODE_LENGTH; i++) {
-    body += GIFT_CODE_ALPHABET[draw(GIFT_CODE_ALPHABET.length)];
-  }
-  return `ESS-${body}`;
-}
 
 const GIFT_CODE_PATTERN = new RegExp(
   `^ESS-[${GIFT_CODE_ALPHABET}]{${GIFT_CODE_LENGTH}}$`,

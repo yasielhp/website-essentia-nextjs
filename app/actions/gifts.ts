@@ -1,0 +1,56 @@
+"use server";
+
+import {
+  listGiftCardsCore,
+  redeemGiftCardCore,
+  resendGiftCardCore,
+  type GiftListReply,
+  type RedeemReply,
+  type ResendReply,
+} from "@/lib/gifts/admin";
+
+/**
+ * The team's side of gift cards: the list, redeeming a card and sending a card
+ * again. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
+ * (who may ask, the strict inputs, one conditional write, an answer within
+ * eight seconds whatever the database does). These are public endpoints like
+ * every Server Action: the access token is checked on the server, never taken
+ * on the browser's word, and an anonymous caller, a partner and a client all
+ * get the same `forbidden`.
+ *
+ * A module of actions exports ONLY async functions (a type or a constant
+ * exported from here crashes at run time, and the build does not notice): the
+ * shapes of the answers are in `@/lib/gifts/admin`.
+ *
+ * THERE IS NO DELETE and no action to create a card or to mark one paid: a
+ * card exists because Redsys said so (the webhook), and a card that was sold
+ * is history. `gifts-writes.test.ts` fails if an action here is named like
+ * either.
+ *
+ * Never throw and never return the database's text: every failure is a key the
+ * screen translates.
+ */
+
+/** The cards, newest first (unpaid orders left out unless asked for). */
+export async function listGiftCards(
+  accessToken: string | null,
+  input: unknown = {},
+): Promise<GiftListReply> {
+  return listGiftCardsCore(accessToken, input);
+}
+
+/** Marks a card redeemed; optionally says which booking was made for it. */
+export async function redeemGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RedeemReply> {
+  return redeemGiftCardCore(accessToken, input);
+}
+
+/** Sends the recipient's card again, to the address on the card. */
+export async function resendGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<ResendReply> {
+  return resendGiftCardCore(accessToken, input);
+}

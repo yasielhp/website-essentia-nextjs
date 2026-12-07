@@ -1,5 +1,5 @@
 import { getAdminClient } from "@/lib/insforge-admin";
-import { sendEmail } from "@/emails/send";
+import { sendEmailBatch } from "@/emails/send";
 import { giftCardEmail, giftCardSubject } from "@/emails/templates/gift-card";
 import {
   giftReceiptEmail,
@@ -38,6 +38,7 @@ import { DELIVERY_HOUR_CANARY, canaryHour, canaryToday } from "./rules";
  */
 
 type Db = ReturnType<typeof getAdminClient>["database"];
+type Email = Parameters<typeof sendEmailBatch>[0][number];
 
 export type GiftRow = {
   id: string;
@@ -84,29 +85,6 @@ export function isCardDue(
 /** What became of one send. */
 export type SendOutcome = "sent" | "refused" | "unknown" | "skipped";
 
-type SendResult = { error?: unknown } | undefined;
-
-/**
- * Whether a send failure is Resend itself turning the message down (a 4xx):
- * then nothing left. Anything else (no answer, a 5xx, an exception) may have.
- */
-function isRefusal(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { statusCode, name } = error as {
-    statusCode?: unknown;
-    name?: unknown;
-  };
-  return (
-    typeof statusCode === "number" &&
-    statusCode >= 400 &&
-    statusCode < 500 &&
-    // A 409 about the idempotency key speaks of another request that may have
-    // gone out.
-    name !== "concurrent_idempotent_requests" &&
-    name !== "invalid_idempotent_request"
-  );
-}
-
 async function stamp(
   db: Db,
   id: string,
@@ -140,21 +118,34 @@ async function giveBack(
   }
 }
 
-/** Sends one email and says what became of it. Never throws. */
+/**
+ * Sends one email and says what became of it. Never throws.
+ *
+ * Through `sendEmailBatch` (a lot of one), NOT `sendEmail`: the single sender
+ * prints the recipient's ADDRESS in its log when Resend refuses, and here the
+ * address is a stranger's, given by somebody else. The batch sender logs only
+ * what Resend said, and tells apart the two things this code must tell apart:
+ * `rejected` is Resend itself turning the message down with a 4xx (nothing
+ * left: the stamp goes back), and an error that is not that (no answer, a 5xx,
+ * an exception) may have gone out all the same (the stamp stays). No id and no
+ * error is nothing sent either (no address, no key): refused, as in the
+ * reminder cron's one-by-one path.
+ */
 async function send(
-  email: Parameters<typeof sendEmail>[0],
+  email: Email,
   id: string,
   what: "receipt" | "card",
 ): Promise<"sent" | "refused" | "unknown"> {
-  let result: SendResult;
+  let result: Awaited<ReturnType<typeof sendEmailBatch>>;
   try {
-    result = await sendEmail(email);
+    result = await sendEmailBatch([email]);
   } catch {
     console.error(`[gifts] the ${what} of ${id} may not have been sent`);
     return "unknown";
   }
-  if (!result?.error) return "sent";
-  return isRefusal(result.error) ? "refused" : "unknown";
+  if (result.ids[0]) return "sent";
+  if (result.error && !result.rejected) return "unknown";
+  return "refused";
 }
 
 /** The receipt to the sender: once, stamped first. */
@@ -211,7 +202,7 @@ export async function sendReceipt(db: Db, row: GiftRow): Promise<SendOutcome> {
 }
 
 /** The card email itself: no stamp, no state. */
-function cardEmail(row: GiftRow): Parameters<typeof sendEmail>[0] {
+function cardEmail(row: GiftRow): Email {
   const locale = row.locale;
   return {
     to: row.recipient_email,

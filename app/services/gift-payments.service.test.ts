@@ -71,12 +71,14 @@ beforeAll(async () => {
   }));
   mock.module("@/emails/send", () => ({
     ...real.send,
-    sendEmail: async (email: {
-      to: string;
-      subject: string;
-      html: string;
-      blindCopy?: boolean;
-    }) => {
+    sendEmailBatch: async ([email]: [
+      {
+        to: string;
+        subject: string;
+        html: string;
+        blindCopy?: boolean;
+      },
+    ]) => {
       const row = current.rows[0] ?? {};
       sent.push({
         to: email.to,
@@ -91,18 +93,12 @@ beforeAll(async () => {
       const answer = answers.shift() ?? "ok";
       if (answer === "throw") throw new Error("boom");
       if (answer === "refused") {
-        return {
-          error: { name: "validation_error", message: "no", statusCode: 422 },
-          id: null,
-        };
+        return { sent: 0, ids: [null], error: "refused", rejected: true };
       }
       if (answer === "unknown") {
-        return {
-          error: { name: "application_error", message: "?", statusCode: 500 },
-          id: null,
-        };
+        return { sent: 0, ids: [null], error: "no answer", rejected: false };
       }
-      return { error: null, id: "email-1" };
+      return { sent: 1, ids: ["email-1"], error: null, rejected: false };
     },
   }));
   ({ handleGiftPaid } = await import("./gift-payments.service"));
@@ -170,12 +166,30 @@ describe("handleGiftPaid: recording the payment", () => {
   });
 
   test("a card already paid, delivered or redeemed is left alone", async () => {
-    for (const status of ["paid", "delivered", "redeemed", "cancelled"]) {
+    for (const status of ["paid", "delivered", "redeemed"]) {
       boot([paidGift({ status, code: "ESS-KEEPKEEP" })]);
+      const quiet = spyOn(console, "error").mockImplementation(() => {});
       await handleGiftPaid(ORDER, 7000, NOON);
+      // A repeat is routine: it says nothing.
+      expect(quiet).not.toHaveBeenCalled();
+      quiet.mockRestore();
       expect(card().code).toBe("ESS-KEEPKEEP");
       expect(sent).toEqual([]);
     }
+  });
+
+  test("money for a CANCELLED card is not recorded and is said, by id and order, for the office", async () => {
+    boot([paidGift({ status: "cancelled", code: "ESS-KEEPKEEP" })]);
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    await handleGiftPaid(ORDER, 7000, NOON);
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(logged).toContain("NOT recorded");
+    expect(logged).toContain("g-1");
+    expect(logged).toContain(ORDER);
+    expect(logged).not.toContain("example.test");
+    expect(card().status).toBe("cancelled");
+    expect(sent).toEqual([]);
   });
 
   test("a clash of codes is retried with another code", async () => {

@@ -42,6 +42,7 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
     let single: "maybe" | "one" | null = null;
     let max = Infinity;
     let sortBy: string | null = null;
+    let descending = false;
     const tests: ((row: Row) => boolean)[] = [];
     const filters: string[] = [];
 
@@ -101,6 +102,9 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
               break;
             case "order":
               sortBy = String(args[0]);
+              descending =
+                (args[1] as { ascending?: boolean } | undefined)?.ascending ===
+                false;
               break;
             case "limit":
               max = Number(args[0]);
@@ -139,8 +143,10 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
       let matched = rows.filter((row) => tests.every((test) => test(row)));
       if (sortBy) {
         const key = sortBy;
-        matched = [...matched].sort((a, b) =>
-          String(a[key] ?? "").localeCompare(String(b[key] ?? "")),
+        matched = [...matched].sort(
+          (a, b) =>
+            String(a[key] ?? "").localeCompare(String(b[key] ?? "")) *
+            (descending ? -1 : 1),
         );
       }
       matched = matched.slice(0, max);

@@ -7,7 +7,6 @@ import {
   canaryHour,
   canaryToday,
   eurosToCents,
-  generateGiftCode,
   giftExpiry,
   isGiftCode,
 } from "./rules";
@@ -59,47 +58,12 @@ describe("giftExpiry", () => {
   });
 });
 
-describe("generateGiftCode and isGiftCode", () => {
-  test("ESS- and eight characters of the alphabet", () => {
-    for (let i = 0; i < 200; i++) {
-      const code = generateGiftCode();
-      expect(isGiftCode(code)).toBe(true);
-      expect(code).toMatch(/^ESS-[A-Z2-9]{8}$/);
-    }
-  });
-
+describe("isGiftCode and the alphabet", () => {
   test("the alphabet has no 0 O 1 I L", () => {
     for (const confusing of ["0", "O", "1", "I", "L"]) {
       expect(GIFT_CODE_ALPHABET).not.toContain(confusing);
     }
     expect(new Set(GIFT_CODE_ALPHABET).size).toBe(GIFT_CODE_ALPHABET.length);
-  });
-
-  test("draws with the injected source, one character per draw", () => {
-    const seen: number[] = [];
-    const code = generateGiftCode((max) => {
-      seen.push(max);
-      return 0;
-    });
-    expect(code).toBe("ESS-AAAAAAAA");
-    expect(seen).toEqual(Array(8).fill(GIFT_CODE_ALPHABET.length));
-  });
-
-  test("never uses Math.random", () => {
-    const original = Math.random;
-    Math.random = () => {
-      throw new Error("Math.random must not be used for a code");
-    };
-    try {
-      expect(isGiftCode(generateGiftCode())).toBe(true);
-    } finally {
-      Math.random = original;
-    }
-  });
-
-  test("codes are not all the same", () => {
-    const codes = new Set(Array.from({ length: 50 }, () => generateGiftCode()));
-    expect(codes.size).toBeGreaterThan(45);
   });
 
   test("isGiftCode refuses everything else", () => {

@@ -1,6 +1,7 @@
 import { getAdminClient } from "@/lib/insforge-admin";
 import { deliverPaidGift } from "@/lib/gifts/delivery";
-import { generateGiftCode, giftExpiry } from "@/lib/gifts/rules";
+import { generateGiftCode } from "@/lib/gifts/code";
+import { giftExpiry } from "@/lib/gifts/rules";
 
 /**
  * Records a gift card paid on the website, and starts its delivery.
@@ -38,6 +39,9 @@ import { generateGiftCode, giftExpiry } from "@/lib/gifts/rules";
 
 type Db = ReturnType<typeof getAdminClient>["database"];
 
+/** The states of a card that already holds its payment: a repeat changes nothing. */
+const SETTLED = ["paid", "delivered", "redeemed"];
+
 /** How many fresh codes to try before giving up (a clash is a one-in-a-billion event). */
 const CODE_ATTEMPTS = 5;
 
@@ -69,7 +73,16 @@ export async function handleGiftPaid(
       return;
     }
     // A repeat of a notification, or a card already settled: nothing to do.
-    if (order.status !== "pending" && order.status !== "failed") return;
+    if (SETTLED.includes(order.status)) return;
+    // Any other state is money that arrived for a card the code does not
+    // expect to be paid (a CANCELLED one): nothing is recorded, so it is said
+    // by the card's id and the bank's order, for the office to settle by hand.
+    if (order.status !== "pending" && order.status !== "failed") {
+      console.error(
+        `[handleGiftPaid] a payment arrived for gift ${order.id} (Redsys order ${redsysOrder}) in state "${order.status}": NOT recorded, check it by hand`,
+      );
+      return;
+    }
 
     const readable =
       Number.isInteger(amountCents) && amountCents >= 0 ? amountCents : null;
