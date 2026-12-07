@@ -53,7 +53,6 @@
   "form": {
     "heading": "Personaliza tu tarjeta",
     "chooseFirst": "Elige un tratamiento para personalizar la tarjeta.",
-    "treatment": "Tratamiento",
     "fields": {
       "senderName": "Tu nombre",
       "senderEmail": "Tu correo",

@@ -53,7 +53,6 @@
   "form": {
     "heading": "Personalise your card",
     "chooseFirst": "Choose a treatment to personalise the card.",
-    "treatment": "Treatment",
     "fields": {
       "senderName": "Your name",
       "senderEmail": "Your email",
