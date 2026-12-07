@@ -42,6 +42,11 @@ import Link from "next/link";
  *    and is not the assistant;
  *    it is stored like any message and never goes to a STOP or a BAJA. It
  *    is off until an administrator turns it on.
+ *  - Subscribing from the welcome window (a window of kind `capture`): only an
+ *    e-mail address and a ticked box are asked; the address is subscribed
+ *    unless it unsubscribed before (then nothing is sent); the coupon's code
+ *    goes by e-mail and is never in the window; the e-mail carries the
+ *    unsubscribe link and is not copied to the office.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
  *    Commercial Terms (no signature needed), the contracting entity for an EEA
  *    customer is Anthropic Ireland, Limited, transfers are under the standard
@@ -329,6 +334,33 @@ export function PrivacyES() {
         formulario. Conservamos su consentimiento y su número mientras no se dé
         de baja, y la lista de exclusión mientras sea necesaria para respetar su
         decisión.
+      </p>
+      {/* REVIEWED 2026-12-07 (see the header): subscribing from the welcome
+          window (app/lib/promo/subscribe.ts and welcome-code.ts). Facts read
+          from the code: a window of kind `capture` asks for an e-mail address
+          and a ticked box; the address goes through subscribeUnlessUnsubscribed
+          (an unsubscribed address stays off and is e-mailed nothing); the
+          coupon's code is e-mailed to it, never shown in the window; the
+          e-mail carries the unsubscribe link and is not copied to the office;
+          nothing else (no name, no phone) is asked; WhatsApp marketing consent
+          is not touched. The footer's form is the other way in. */}
+      <p>
+        <strong>Suscribirse desde la web.</strong> También puede suscribirse a
+        nuestras novedades dándonos su correo electrónico y marcando la casilla
+        de consentimiento en el pie de la web o, cuando está activa, en la
+        ventana de bienvenida. Tratamos entonces su correo para suscribirle al
+        boletín y, si la ventana lo ofrece, para enviarle por correo el código
+        de bienvenida que anuncia: el código no se muestra en la ventana, se
+        envía solo a esa dirección. No le pedimos su nombre ni ningún otro dato.
+        La base jurídica es su consentimiento (art. 6.1.a y art. 21 de la Ley
+        34/2002, LSSI), que puede retirar en cualquier momento con el enlace de
+        baja que lleva cada correo, también el del código, o escribiéndonos a{" "}
+        <a href="mailto:info@essentiawellnessclub.com">
+          info@essentiawellnessclub.com
+        </a>
+        ; quien se dio de baja antes no se vuelve a suscribir por esta vía ni
+        recibe el código. El envío lo hace Resend, como encargado del
+        tratamiento.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,

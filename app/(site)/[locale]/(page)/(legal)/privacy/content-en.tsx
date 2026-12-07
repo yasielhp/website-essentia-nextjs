@@ -42,6 +42,11 @@ import Link from "next/link";
  *    and is not the assistant;
  *    it is stored like any message and never goes to a STOP or a BAJA. It
  *    is off until an administrator turns it on.
+ *  - Subscribing from the welcome window (a window of kind `capture`): only an
+ *    e-mail address and a ticked box are asked; the address is subscribed
+ *    unless it unsubscribed before (then nothing is sent); the coupon's code
+ *    goes by e-mail and is never in the window; the e-mail carries the
+ *    unsubscribe link and is not copied to the office.
  *  - Anthropic is a processor: its Data Processing Addendum is part of its
  *    Commercial Terms (no signature needed), the contracting entity for an EEA
  *    customer is Anthropic Ireland, Limited, transfers are under the standard
@@ -317,6 +322,32 @@ export function PrivacyEN() {
         do not write to it again, even if somebody else later enters it in a
         form. We keep your consent and your number until you opt out, and the
         suppression list for as long as it is needed to respect your decision.
+      </p>
+      {/* REVIEWED 2026-12-07 (see the header): subscribing from the welcome
+          window (app/lib/promo/subscribe.ts and welcome-code.ts). Facts read
+          from the code: a window of kind `capture` asks for an e-mail address
+          and a ticked box; the address goes through subscribeUnlessUnsubscribed
+          (an unsubscribed address stays off and is e-mailed nothing); the
+          coupon's code is e-mailed to it, never shown in the window; the
+          e-mail carries the unsubscribe link and is not copied to the office;
+          nothing else (no name, no phone) is asked; WhatsApp marketing consent
+          is not touched. The footer's form is the other way in. */}
+      <p>
+        <strong>Subscribing from the website.</strong> You can also subscribe to
+        our news by giving us your email address and ticking the consent box in
+        the website&apos;s footer or, when it is on, in the welcome window. We
+        then process your email to subscribe you to the newsletter and, if the
+        window offers it, to email you the welcome code it announces: the code
+        is not shown in the window, it is sent only to that address. We do not
+        ask for your name or any other data. The legal basis is your consent
+        (Art. 6(1)(a) GDPR and Art. 21 of Law 34/2002, LSSI), which you can
+        withdraw at any time with the unsubscribe link in every email, the one
+        with the code included, or by writing to us at{" "}
+        <a href="mailto:info@essentiawellnessclub.com">
+          info@essentiawellnessclub.com
+        </a>
+        ; somebody who unsubscribed before is not subscribed again this way and
+        does not receive the code. Resend sends it, as a data processor.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,

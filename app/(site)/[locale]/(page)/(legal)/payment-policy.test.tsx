@@ -853,6 +853,33 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEs).toContain("Hoy no está conectado a WhatsApp");
   });
 
+  test("say how an address is taken from the website: footer or welcome window, only the address and a ticked box, the code by e-mail and never in the window, an unsubscribed address stays off", () => {
+    expect(privacyEs).toContain("Suscribirse desde la web.");
+    expect(privacyEs).toContain(
+      "en el pie de la web o, cuando está activa, en la ventana de bienvenida",
+    );
+    expect(privacyEs).toContain(
+      "el código no se muestra en la ventana, se envía solo a esa dirección",
+    );
+    expect(privacyEs).toContain("No le pedimos su nombre ni ningún otro dato.");
+    expect(privacyEs).toContain(
+      "quien se dio de baja antes no se vuelve a suscribir por esta vía ni recibe el código",
+    );
+    expect(privacyEn).toContain("Subscribing from the website.");
+    expect(privacyEn).toContain(
+      "in the website's footer or, when it is on, in the welcome window",
+    );
+    expect(privacyEn).toContain(
+      "the code is not shown in the window, it is sent only to that address",
+    );
+    expect(privacyEn).toContain(
+      "We do not ask for your name or any other data.",
+    );
+    expect(privacyEn).toContain(
+      "somebody who unsubscribed before is not subscribed again this way and does not receive the code",
+    );
+  });
+
   test("the sources mark every one of these paragraphs as reviewed on 2026-12-07, equally in both languages, say whose review it is and leave no proposal mark", () => {
     const code = (file: string) =>
       readFileSync(join(import.meta.dir, "privacy", file), "utf8");
@@ -860,8 +887,8 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       src.match(/\{\/\* REVIEWED 2026-12-07[^]*?\*\/\}/g) ?? [];
     const es = code("content-es.tsx");
     const en = code("content-en.tsx");
-    expect(reviewed(es).length).toBe(7);
-    expect(reviewed(en).length).toBe(7);
+    expect(reviewed(es).length).toBe(8);
+    expect(reviewed(en).length).toBe(8);
     for (const src of [es, en]) {
       expect(src).toContain(" * REVIEWED 2026-12-07, by the same reviewer");
       expect(src).toContain("not a lawyer's opinion");
