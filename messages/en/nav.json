@@ -1,7 +1,7 @@
 {
   "wellness": "Wellness",
   "medicine": "Medicine",
-  "community": "Experiences",
+  "community": "Methodology",
   "essentia": "Essentia",
   "about": "About",
   "reviews": "Reviews",
@@ -38,7 +38,7 @@
       "description": "Clinical protocols bridging regenerative science and integrative medicine to address the root causes of imbalance."
     },
     "community": {
-      "title": "Experiences",
+      "title": "Methodology",
       "description": "A living ecosystem of people united by a shared commitment to health, movement, learning, and meaningful connection."
     },
     "manualTherapies": {
