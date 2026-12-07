@@ -2035,10 +2035,10 @@
     "contact": {
       "heading": "Contact",
       "show": "Show contact",
-      "hide": "Hide contact",
       "loading": "Loading the contact…",
       "loadFailed": "The contact could not be loaded.",
       "unlinked": "This number is not linked to any contact: none has that phone, or several do.",
+      "details": "Details",
       "phone": "Phone",
       "email": "Email",
       "open": "Open the contact's page",

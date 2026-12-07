@@ -79,6 +79,23 @@ describe("a linked contact", () => {
     expect(text).toContain("Abrir la ficha del contacto");
   });
 
+  test("it is drawn as cards, each with its heading: her details, her consents, her next session", () => {
+    const html = view(linked, ready());
+    const headings = [...html.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map(
+      (m) => m[1],
+    );
+    expect(headings).toEqual(["Datos", "Consentimientos", "Próxima cita"]);
+    // A yes is green and a no is grey: read before a word is.
+    expect(html).toMatch(/bg-green-100 text-green-800[^>]*>Sí</);
+    expect(html).toMatch(/bg-sand-100 text-petroleum-500[^>]*>No</);
+    // In English too.
+    expect(
+      [...view(linked, ready(), "en").matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map(
+        (m) => m[1],
+      ),
+    ).toEqual(["Details", "Consents", "Next session"]);
+  });
+
   test("a client who sent her BAJA is said to have, with the date, and both uses blocked", () => {
     const html = view(
       linked,

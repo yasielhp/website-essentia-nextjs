@@ -2035,10 +2035,10 @@
     "contact": {
       "heading": "Ficha",
       "show": "Ver ficha",
-      "hide": "Ocultar ficha",
       "loading": "Cargando la ficha…",
       "loadFailed": "No se ha podido cargar la ficha.",
       "unlinked": "Este número no está enlazado a ningún contacto: ninguno tiene ese teléfono, o lo tienen varios.",
+      "details": "Datos",
       "phone": "Teléfono",
       "email": "Correo",
       "open": "Abrir la ficha del contacto",

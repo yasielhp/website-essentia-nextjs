@@ -21,16 +21,64 @@ import type { ContactPanelLoad } from "../_lib/use-contact-panel";
  * drawn from the contact's own record, never guessed from the conversation. A
  * number that no contact (or more than one) has is said to be unlinked: the
  * conversation still works, with her WhatsApp name and her number.
+ *
+ * It is drawn inside the sheet her name opens (`contact-sheet.tsx`), as cards:
+ * her details, her consents (a yes, a no and a block each in its own colour)
+ * and her next session, then the way to her page.
  */
+
+const CARD = "border-sand-200 rounded-2xl border bg-white p-4";
+const CARD_TITLE =
+  "text-petroleum-500 mb-3 text-xs font-medium tracking-wide uppercase";
+
+/** One block of the sheet: her details, what she agreed to, her next session. */
+function Card({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={CARD}>
+      <h3 className={CARD_TITLE}>{title}</h3>
+      {children}
+    </section>
+  );
+}
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-sm">
+    <div className="flex items-center justify-between gap-3 text-sm">
       <dt className="text-petroleum-400">{label}</dt>
       <dd className="text-petroleum-700 text-right [overflow-wrap:anywhere]">
         {value}
       </dd>
     </div>
+  );
+}
+
+/** What a yes, a no and a block look like: read at a glance before answering. */
+const TONE = {
+  yes: "bg-green-100 text-green-800",
+  no: "bg-sand-100 text-petroleum-500",
+  partial: "bg-yellow-100 text-yellow-800",
+  blocked: "bg-red-100 text-red-700",
+} as const;
+
+function Pill({
+  tone,
+  children,
+}: {
+  tone: keyof typeof TONE;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -43,33 +91,41 @@ export function ConsentRows({
 }) {
   const t = useTranslations("dashboard.whatsappInbox.contact");
   const appointments =
-    consents.appointments === "on"
-      ? t("states.on")
-      : consents.appointments === "blocked"
-        ? t("states.blocked")
-        : t("states.off");
+    consents.appointments === "on" ? (
+      <Pill tone="yes">{t("states.on")}</Pill>
+    ) : consents.appointments === "blocked" ? (
+      <Pill tone="blocked">{t("states.blocked")}</Pill>
+    ) : (
+      <Pill tone="no">{t("states.off")}</Pill>
+    );
   const marketing =
-    consents.marketing === "on"
-      ? t("states.on")
-      : consents.marketing === "email_only"
-        ? t("states.emailOnly")
-        : consents.marketing === "whatsapp_only"
-          ? t("states.whatsappOnly")
-          : consents.marketing === "opted_out"
-            ? t("states.blocked")
-            : t("states.off");
+    consents.marketing === "on" ? (
+      <Pill tone="yes">{t("states.on")}</Pill>
+    ) : consents.marketing === "email_only" ? (
+      <Pill tone="partial">{t("states.emailOnly")}</Pill>
+    ) : consents.marketing === "whatsapp_only" ? (
+      <Pill tone="partial">{t("states.whatsappOnly")}</Pill>
+    ) : consents.marketing === "opted_out" ? (
+      <Pill tone="blocked">{t("states.blocked")}</Pill>
+    ) : (
+      <Pill tone="no">{t("states.off")}</Pill>
+    );
   return (
-    <dl className="flex flex-col gap-1.5">
+    <dl className="flex flex-col gap-2.5">
       <Row label={t("appointments")} value={appointments} />
       <Row label={t("marketing")} value={marketing} />
       <Row
         label={t("stop")}
         value={
-          consents.stoppedAt
-            ? t("states.stopped", {
+          consents.stoppedAt ? (
+            <Pill tone="blocked">
+              {t("states.stopped", {
                 date: formatMediumDate(consents.stoppedAt, locale),
-              })
-            : t("states.notStopped")
+              })}
+            </Pill>
+          ) : (
+            <Pill tone="no">{t("states.notStopped")}</Pill>
+          )
         }
       />
     </dl>
@@ -92,37 +148,35 @@ export function ContactPanel({
 
   if (conversation.contact === null) {
     return (
-      <section
-        aria-label={t("heading")}
-        className="flex flex-col gap-2 px-4 py-3"
-      >
-        <dl className="flex flex-col gap-1.5">
-          <Row label={t("phone")} value={conversation.phone} />
-        </dl>
-        <p className="text-petroleum-400 text-sm">{t("unlinked")}</p>
-      </section>
+      <div className="flex flex-col gap-3">
+        <Card title={t("details")}>
+          <dl className="flex flex-col gap-2.5">
+            <Row label={t("phone")} value={conversation.phone} />
+          </dl>
+        </Card>
+        <p className="text-petroleum-400 px-1 text-sm">{t("unlinked")}</p>
+      </div>
     );
   }
 
   return (
-    <section
-      aria-label={t("heading")}
-      className="flex flex-col gap-3 px-4 py-3"
-    >
-      <dl className="flex flex-col gap-1.5">
-        <Row label={t("phone")} value={conversation.phone} />
-        {load.status === "ready" && load.panel.email && (
-          <Row label={t("email")} value={load.panel.email} />
-        )}
-      </dl>
+    <div className="flex flex-col gap-3">
+      <Card title={t("details")}>
+        <dl className="flex flex-col gap-2.5">
+          <Row label={t("phone")} value={conversation.phone} />
+          {load.status === "ready" && load.panel.email && (
+            <Row label={t("email")} value={load.panel.email} />
+          )}
+        </dl>
+      </Card>
 
       {load.status === "loading" && (
-        <p role="status" className="text-petroleum-400 text-sm">
+        <p role="status" className="text-petroleum-400 px-1 text-sm">
           {t("loading")}
         </p>
       )}
       {load.status === "failed" && (
-        <div className="flex items-center justify-between gap-3">
+        <div className={`${CARD} flex items-center justify-between gap-3`}>
           <p role="alert" className="text-petroleum-400 text-sm">
             {t("loadFailed")}
           </p>
@@ -137,44 +191,41 @@ export function ContactPanel({
       )}
       {load.status === "ready" && (
         <>
-          <div>
-            <h3 className="text-petroleum-500 mb-1.5 text-xs font-medium tracking-wide uppercase">
-              {t("consents")}
-            </h3>
+          <Card title={t("consents")}>
             <ConsentRows consents={load.panel.consents} locale={locale} />
-          </div>
-          <div>
-            <h3 className="text-petroleum-500 mb-1.5 text-xs font-medium tracking-wide uppercase">
-              {t("nextBooking")}
-            </h3>
+          </Card>
+          <Card title={t("nextBooking")}>
             {load.panel.next ? (
-              <p className="text-petroleum-700 text-sm [overflow-wrap:anywhere]">
-                {serviceNameIn(locale, {
-                  id: load.panel.next.serviceId,
-                  title: load.panel.next.serviceTitle,
-                })}
-                <br />
-                {load.panel.next.time
-                  ? t("bookingAt", {
-                      date: formatBookingDate(load.panel.next.date, locale),
-                      time: load.panel.next.time,
-                    })
-                  : formatBookingDate(load.panel.next.date, locale)}
-              </p>
+              <div className="flex flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
+                <p className="text-petroleum-700 font-medium">
+                  {serviceNameIn(locale, {
+                    id: load.panel.next.serviceId,
+                    title: load.panel.next.serviceTitle,
+                  })}
+                </p>
+                <p className="text-petroleum-500">
+                  {load.panel.next.time
+                    ? t("bookingAt", {
+                        date: formatBookingDate(load.panel.next.date, locale),
+                        time: load.panel.next.time,
+                      })
+                    : formatBookingDate(load.panel.next.date, locale)}
+                </p>
+              </div>
             ) : (
               <p className="text-petroleum-400 text-sm">{t("noNextBooking")}</p>
             )}
-          </div>
+          </Card>
         </>
       )}
 
       <Link
         href={`/dashboard/contacts/${conversation.contact.id}`}
         prefetch={false}
-        className="text-petroleum-700 text-sm font-medium underline"
+        className="border-petroleum-700 text-petroleum-700 hover:bg-petroleum-50 focus-visible:ring-petroleum-500 mt-1 inline-flex h-10 items-center justify-center rounded-full border px-5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
       >
         {t("open")}
       </Link>
-    </section>
+    </div>
   );
 }

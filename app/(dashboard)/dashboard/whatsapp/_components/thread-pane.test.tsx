@@ -4,6 +4,7 @@ import type {
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
+import { ContactSheet } from "./contact-sheet";
 import { render, textOf } from "./test-render";
 import { ThreadPane } from "./thread-pane";
 
@@ -170,7 +171,7 @@ describe("the notices the system already sent to her", () => {
 });
 
 describe("an open thread", () => {
-  test("the header, the days, the messages in order, the contact and the box", () => {
+  test("the header, the days, the messages in order and the box", () => {
     const html = pane();
     const text = textOf(html);
     expect(text).toContain("Ana Pérez");
@@ -178,10 +179,24 @@ describe("an open thread", () => {
     expect(text).toContain("Ayer");
     expect(text).toContain("Hoy");
     expect(text.indexOf("texto a")).toBeLessThan(text.indexOf("texto b"));
-    expect(text).toContain("FICHA");
     expect(text).toContain("CAJA");
     expect(html).toContain('role="log"');
     expect(html).toContain('aria-label="Mensajes de la conversación"');
+  });
+
+  test("her details are NOT above the messages: her name is a button that opens them in a sheet", () => {
+    const html = pane();
+    // Nothing of the record is drawn until the sheet is opened.
+    expect(textOf(html)).not.toContain("FICHA");
+    expect(html).not.toContain('role="dialog"');
+    // No «Ver ficha / Ocultar ficha» toggle any more.
+    expect(html).not.toContain("aria-expanded");
+    expect(textOf(html)).not.toContain("Ocultar ficha");
+    // The heading holds the button, and the button her name and her number.
+    expect(html).toMatch(
+      /<h2[^>]*><button type="button" aria-haspopup="dialog" title="Ver ficha"[^>]*><span[^>]*>Ana Pérez<\/span>/,
+    );
+    expect(pane({}, "en")).toContain('title="Show contact"');
   });
 
   test("an open conversation offers to close it; a closed one says so and offers to reopen it", () => {
@@ -257,5 +272,50 @@ describe("a thread that is not there", () => {
     expect(
       textOf(pane({ status: "denied", conversation: null, messages: [] })),
     ).toContain("Tu sesión ha terminado");
+  });
+});
+
+describe("the sheet with her details", () => {
+  const sheet = () =>
+    render(
+      <ContactSheet
+        label="Ficha"
+        title="Ana Pérez"
+        subtitle="+34600112233"
+        closeLabel="Cerrar"
+        onClose={() => {}}
+      >
+        <p>FICHA</p>
+      </ContactSheet>,
+    );
+
+  test("is a modal dialog with a name, her name as its title, and what it was handed inside", () => {
+    const html = sheet();
+    expect(html).toMatch(
+      /<aside role="dialog" aria-modal="true" aria-label="Ficha"/,
+    );
+    expect(html).toMatch(/<h2[^>]*>Ana Pérez<\/h2>/);
+    expect(textOf(html)).toContain("+34600112233");
+    expect(textOf(html)).toContain("FICHA");
+  });
+
+  test("has a close button with a name", () => {
+    expect(sheet()).toMatch(/<button type="button" aria-label="Cerrar"/);
+  });
+
+  test("a name that is a stranger's text is drawn as text", () => {
+    const html = render(
+      <ContactSheet
+        label="Ficha"
+        title={'<img src=x onerror="alert(1)">'}
+        subtitle="+34600112233"
+        closeLabel="Cerrar"
+        onClose={() => {}}
+      >
+        <p>x</p>
+      </ContactSheet>,
+    );
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
   });
 });

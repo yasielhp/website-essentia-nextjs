@@ -12,6 +12,7 @@ import type {
 import type { SupportedLocale } from "@/utils/format";
 import { groupItemsByDay, isNearBottom, mergeThread } from "../_lib/thread";
 import type { PolledStatus } from "../_lib/use-polled";
+import { ContactSheet } from "./contact-sheet";
 import { ContextNotice } from "./context-notice";
 import { MessageBubble } from "./message-bubble";
 
@@ -61,6 +62,7 @@ export function ThreadPane({
   footer: React.ReactNode;
 }) {
   const t = useTranslations("dashboard.whatsappInbox");
+  const tCommon = useTranslations("dashboard.common");
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [contactOpen, setContactOpen] = useState(false);
@@ -129,27 +131,30 @@ export function ThreadPane({
           >
             <IconArrowLeft className="size-5" />
           </button>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-petroleum-700 truncate text-base font-medium">
-              {conversation.displayName}
-            </h2>
-            <p className="text-petroleum-400 flex items-center gap-2 text-xs">
-              <span>{conversation.phone}</span>
-              {closed && (
-                <span className="bg-sand-200 text-petroleum-500 rounded-full px-2 py-0.5">
-                  {t("thread.closedBadge")}
-                </span>
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setContactOpen((open) => !open)}
-            aria-expanded={contactOpen}
-            className="text-petroleum-500 hover:bg-sand-100 rounded-full px-3 py-1.5 text-sm lg:hidden"
-          >
-            {contactOpen ? t("contact.hide") : t("contact.show")}
-          </button>
+          {/* Her name opens her details in a sheet at the side (the owner's
+              choice, 2026-12-07): above the messages there is only who she
+              is, never the whole record. */}
+          <h2 className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setContactOpen(true)}
+              aria-haspopup="dialog"
+              title={t("contact.show")}
+              className="hover:bg-sand-100 focus-visible:ring-petroleum-500 -mx-2 flex w-full min-w-0 flex-col rounded-xl px-2 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <span className="text-petroleum-700 truncate text-base font-medium">
+                {conversation.displayName}
+              </span>
+              <span className="text-petroleum-400 flex items-center gap-2 text-xs font-normal">
+                <span>{conversation.phone}</span>
+                {closed && (
+                  <span className="bg-sand-200 text-petroleum-500 rounded-full px-2 py-0.5">
+                    {t("thread.closedBadge")}
+                  </span>
+                )}
+              </span>
+            </button>
+          </h2>
           <button
             type="button"
             onClick={onToggleStatus}
@@ -164,12 +169,19 @@ export function ThreadPane({
             {t("thread.statusFailed")}
           </p>
         )}
-        <div
-          className={`border-sand-100 max-h-[40vh] overflow-y-auto border-t ${contactOpen ? "block" : "hidden"} lg:block`}
+      </header>
+
+      {contactOpen && (
+        <ContactSheet
+          label={t("contact.heading")}
+          title={conversation.displayName}
+          subtitle={conversation.phone}
+          closeLabel={tCommon("close")}
+          onClose={() => setContactOpen(false)}
         >
           {contact}
-        </div>
-      </header>
+        </ContactSheet>
+      )}
 
       {status === "denied" && (
         <p role="alert" className="bg-sand-100 px-4 py-2 text-xs text-red-600">
