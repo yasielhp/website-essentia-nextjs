@@ -1,0 +1,91 @@
+import { z } from "zod";
+import { codePointLength, isPlainText } from "@/lib/promo/schema";
+import { addMonthsToDay, canaryToday } from "@/lib/gifts/rules";
+
+/**
+ * What a gift purchase is made of, as the form sends it and the server judges
+ * it again (`POST /api/checkout/gift-session`). STRICT: any other key refuses
+ * the whole call, so nothing the browser invents (a price, a status, a code)
+ * can ride along. The price is never in it: the server reads it from
+ * `service_tiers` for `tierId`.
+ *
+ * Pure and browser-safe (the form imports it for its own validation): no
+ * database, no server module. Not a `"use server"` module.
+ *
+ * PLAIN TEXT: the names and the dedication go into an email and onto a card,
+ * so what could be markup (`<`, `>`), every control character (a line break
+ * included: the dedication is one paragraph), invisible format characters and
+ * lone surrogates are REFUSED, never cleaned up into something else (the same
+ * rule as the welcome window's texts).
+ */
+
+export const GIFT_NAME_MAX = 80;
+export const GIFT_MESSAGE_MAX = 500;
+export const GIFT_EMAIL_MAX = 254;
+
+/** How far ahead a delivery may be set: one year. */
+export const GIFT_DELIVERY_MAX_MONTHS = 12;
+
+/**
+ * The first and last Canary day a delivery may be set for: from today to a
+ * year ahead (`YYYY-MM-DD`, both inclusive).
+ */
+export function deliverOnBounds(now: Date = new Date()): {
+  min: string;
+  max: string;
+} {
+  const min = canaryToday(now);
+  return { min, max: addMonthsToDay(min, GIFT_DELIVERY_MAX_MONTHS) };
+}
+
+/** A day of the calendar, `YYYY-MM-DD`: 2099-02-31 is not one. */
+function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+const plainName = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((text) => codePointLength(text) <= GIFT_NAME_MAX, "tooLong")
+  .refine(isPlainText, "plainTextOnly");
+
+const address = z.string().trim().pipe(z.email().max(GIFT_EMAIL_MAX));
+
+export const giftPurchaseSchema = z.strictObject({
+  tierId: z.guid(),
+  senderName: plainName,
+  senderEmail: address,
+  recipientName: plainName,
+  recipientEmail: address,
+  /** The dedication. Empty or absent is none. */
+  message: z
+    .string()
+    .trim()
+    .refine((text) => codePointLength(text) <= GIFT_MESSAGE_MAX, "tooLong")
+    .refine(isPlainText, "plainTextOnly")
+    .optional(),
+  /** The Canary day to deliver the card; null is right after payment. */
+  deliverOn: z
+    .string()
+    .nullable()
+    .superRefine((value, ctx) => {
+      if (value === null) return;
+      if (!isCalendarDay(value)) {
+        ctx.addIssue({ code: "custom", message: "invalidDay" });
+        return;
+      }
+      const { min, max } = deliverOnBounds();
+      if (value < min) ctx.addIssue({ code: "custom", message: "tooEarly" });
+      else if (value > max)
+        ctx.addIssue({ code: "custom", message: "tooLate" });
+    }),
+  locale: z.enum(["es", "en"]),
+});
+
+export type GiftPurchaseInput = z.output<typeof giftPurchaseSchema>;

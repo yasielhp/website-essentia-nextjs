@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test";
+import {
+  DELIVERY_HOUR_CANARY,
+  GIFT_CODE_ALPHABET,
+  GIFT_VALID_MONTHS,
+  addMonthsToDay,
+  canaryHour,
+  canaryToday,
+  eurosToCents,
+  generateGiftCode,
+  giftExpiry,
+  isGiftCode,
+} from "./rules";
+
+describe("the constants of the owner's decisions", () => {
+  test("12 months and 08:00 until somebody says otherwise", () => {
+    expect(GIFT_VALID_MONTHS).toBe(12);
+    expect(DELIVERY_HOUR_CANARY).toBe(8);
+  });
+});
+
+describe("canaryToday and canaryHour", () => {
+  test("winter: the Canaries are on UTC", () => {
+    const now = new Date("2026-12-07T23:30:00Z");
+    expect(canaryToday(now)).toBe("2026-12-07");
+    expect(canaryHour(now)).toBe(23);
+  });
+
+  test("summer: UTC+1, so a late evening is already the next day", () => {
+    const now = new Date("2026-07-14T23:30:00Z");
+    expect(canaryToday(now)).toBe("2026-07-15");
+    expect(canaryHour(now)).toBe(0);
+  });
+
+  test("midnight is hour 0, never 24", () => {
+    expect(canaryHour(new Date("2026-12-08T00:00:00Z"))).toBe(0);
+  });
+});
+
+describe("giftExpiry", () => {
+  test("is the Canary day of the payment plus twelve months", () => {
+    expect(giftExpiry(new Date("2026-12-07T10:00:00Z"))).toBe("2027-12-07");
+  });
+
+  test("counts the Canary day, not the UTC one", () => {
+    // 23:30 UTC in July is already the 15th in the Canaries.
+    expect(giftExpiry(new Date("2026-07-14T23:30:00Z"))).toBe("2027-07-15");
+  });
+
+  test("the 29th of February falls on the 28th, never in March", () => {
+    expect(giftExpiry(new Date("2027-02-28T12:00:00Z"))).toBe("2028-02-28");
+    expect(addMonthsToDay("2024-02-29", 12)).toBe("2025-02-28");
+    expect(addMonthsToDay("2023-08-31", 6)).toBe("2024-02-29");
+  });
+
+  test("crosses a year and is padded", () => {
+    expect(addMonthsToDay("2026-11-30", 3)).toBe("2027-02-28");
+    expect(addMonthsToDay("2026-01-05", 0)).toBe("2026-01-05");
+  });
+});
+
+describe("generateGiftCode and isGiftCode", () => {
+  test("ESS- and eight characters of the alphabet", () => {
+    for (let i = 0; i < 200; i++) {
+      const code = generateGiftCode();
+      expect(isGiftCode(code)).toBe(true);
+      expect(code).toMatch(/^ESS-[A-Z2-9]{8}$/);
+    }
+  });
+
+  test("the alphabet has no 0 O 1 I L", () => {
+    for (const confusing of ["0", "O", "1", "I", "L"]) {
+      expect(GIFT_CODE_ALPHABET).not.toContain(confusing);
+    }
+    expect(new Set(GIFT_CODE_ALPHABET).size).toBe(GIFT_CODE_ALPHABET.length);
+  });
+
+  test("draws with the injected source, one character per draw", () => {
+    const seen: number[] = [];
+    const code = generateGiftCode((max) => {
+      seen.push(max);
+      return 0;
+    });
+    expect(code).toBe("ESS-AAAAAAAA");
+    expect(seen).toEqual(Array(8).fill(GIFT_CODE_ALPHABET.length));
+  });
+
+  test("never uses Math.random", () => {
+    const original = Math.random;
+    Math.random = () => {
+      throw new Error("Math.random must not be used for a code");
+    };
+    try {
+      expect(isGiftCode(generateGiftCode())).toBe(true);
+    } finally {
+      Math.random = original;
+    }
+  });
+
+  test("codes are not all the same", () => {
+    const codes = new Set(Array.from({ length: 50 }, () => generateGiftCode()));
+    expect(codes.size).toBeGreaterThan(45);
+  });
+
+  test("isGiftCode refuses everything else", () => {
+    for (const bad of [
+      "",
+      "ESS-ABCDEFG",
+      "ESS-ABCDEFGHJ",
+      "ESS-abcdefgh",
+      "ESS-ABCDEF0H",
+      "ESS-ABCDEFOH",
+      "ESS-ABCDEF1H",
+      "ESS-ABCDEFIH",
+      "ESS-ABCDEFLH",
+      "ess-ABCDEFGH",
+      " ESS-ABCDEFGH",
+      "ESS-ABCDEFGH ",
+      null,
+      undefined,
+      42,
+    ]) {
+      expect(isGiftCode(bad)).toBe(false);
+    }
+  });
+});
+
+describe("eurosToCents", () => {
+  test("rounds to the cent", () => {
+    expect(eurosToCents(350)).toBe(35000);
+    expect(eurosToCents(79.99)).toBe(7999);
+    expect(eurosToCents(0.1 + 0.2)).toBe(30);
+  });
+});
