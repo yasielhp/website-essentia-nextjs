@@ -76,6 +76,8 @@ describe("the inbox's copy is the same in both languages", () => {
     const same = new Set([
       "title",
       "reply.file.audio",
+      "reply.attach.audio.label",
+      "reply.link.placeholder",
       "contact.states.off",
       "contact.states.notStopped",
       "template.languages.es",

@@ -52,7 +52,10 @@ const MP3 = (() => {
   file.set([0x49, 0x44, 0x33, 3, 0, 0]);
   return file;
 })();
-const PDF = new TextEncoder().encode("%PDF-1.7 not a photo, not an audio");
+const PDF = new TextEncoder().encode(
+  "%PDF-1.7\n% a real document's first bytes",
+);
+const HTML = new TextEncoder().encode("<html><script>alert(1)</script>");
 
 let tables: { whatsapp_conversations: Row[]; whatsapp_messages: Row[] };
 
@@ -151,7 +154,11 @@ function meta(
 const send = (
   bytes: Uint8Array,
   deps: Parameters<typeof core.sendInboxMediaCore>[2],
-  over: { caption?: string | null; conversationId?: string } = {},
+  over: {
+    caption?: string | null;
+    conversationId?: string;
+    filename?: string | null;
+  } = {},
 ) =>
   core.sendInboxMediaCore(
     "token",
@@ -159,6 +166,7 @@ const send = (
       conversationId: over.conversationId ?? C,
       bytes,
       caption: over.caption ?? null,
+      filename: over.filename ?? null,
     },
     deps,
   );
@@ -205,6 +213,7 @@ describe("a photo that goes out", () => {
       kind: "image",
       mediaId: "777001",
       caption: "Así queda.",
+      filename: null,
     });
     expect(m.sends[0]!.rowsThen).toHaveLength(1);
     expect(m.sends[0]!.rowsThen[0]).toMatchObject({
@@ -259,6 +268,7 @@ describe("a photo that goes out", () => {
       kind: "audio",
       mediaId: "777001",
       caption: null,
+      filename: null,
     });
     expect(tables.whatsapp_messages[0]).toMatchObject({
       kind: "audio",
@@ -285,10 +295,10 @@ describe("what never leaves, and leaves nothing behind", () => {
     },
   );
 
-  test("a file that is not a photo or an audio WhatsApp takes is `unsupported`, whatever it is called", async () => {
+  test("a file that is not a photo, a PDF or an audio WhatsApp takes is `unsupported`, whatever it is called", async () => {
     const store = bucket();
     const m = meta();
-    expect(await send(PDF, m.deps)).toEqual({
+    expect(await send(HTML, m.deps)).toEqual({
       ok: false,
       error: "unsupported",
     });
@@ -424,5 +434,92 @@ describe("a send Meta answered badly about", () => {
     const result = await send(JPEG, m.deps);
     expect(result).toMatchObject({ ok: false, error: "window_closed" });
     expect(tables.whatsapp_messages[0]).toMatchObject({ status: "failed" });
+  });
+});
+
+describe("a PDF that goes out", () => {
+  test("goes as a document under the file's own name, with its words, and is kept and written like the rest", async () => {
+    const store = bucket();
+    const m = meta();
+    const result = await send(PDF, m.deps, {
+      caption: "Las tarifas de enero",
+      filename: "Tarifas enero.pdf",
+    });
+    expect(result.ok).toBe(true);
+    expect(m.uploads[0]).toMatchObject({
+      mime: "application/pdf",
+      filename: "Tarifas enero.pdf",
+    });
+    expect(m.sends[0]!.send).toEqual({
+      to: PHONE,
+      kind: "document",
+      mediaId: "777001",
+      caption: "Las tarifas de enero",
+      filename: "Tarifas enero.pdf",
+    });
+    expect(tables.whatsapp_messages[0]).toMatchObject({
+      kind: "document",
+      body: "Las tarifas de enero",
+      status: "sent",
+      media: {
+        mime: "application/pdf",
+        filename: "Tarifas enero.pdf",
+        path: `${C}/${M}.pdf`,
+      },
+    });
+    expect(store.removed).toEqual([]);
+    if (result.ok) {
+      expect(result.message).toMatchObject({
+        kind: "document",
+        media: { mime: "application/pdf", filename: "Tarifas enero.pdf" },
+      });
+    }
+  });
+
+  test("its name is cleaned: no folder, nothing odd, always .pdf, and a plain one when there is none", () => {
+    const { outgoingFilename } = core;
+    expect(outgoingFilename("Tarifas enero.pdf")).toBe("Tarifas enero.pdf");
+    expect(outgoingFilename("C:\\Users\\ana\\Mis cosas\\ficha.PDF")).toBe(
+      "ficha.pdf",
+    );
+    expect(outgoingFilename("../../etc/passwd")).toBe("passwd.pdf");
+    expect(outgoingFilename("ficha<script>.pdf")).toBe("fichascript.pdf");
+    expect(outgoingFilename("  ..  ")).toBe("Documento.pdf");
+    expect(outgoingFilename("")).toBe("Documento.pdf");
+    expect(outgoingFilename(null)).toBe("Documento.pdf");
+    expect(outgoingFilename(42)).toBe("Documento.pdf");
+    expect(outgoingFilename("ñandú y más (2).pdf")).toBe("ñandú y más (2).pdf");
+    expect(outgoingFilename(`${"a".repeat(200)}.pdf`)).toHaveLength(84);
+  });
+
+  test("with no name it is «Documento.pdf», and a closed window sends nothing", async () => {
+    bucket();
+    const m = meta();
+    await send(PDF, m.deps);
+    expect(m.sends[0]!.send).toMatchObject({ filename: "Documento.pdf" });
+
+    load([conversation({ last_inbound_at: ago(25 * HOUR) })]);
+    const store = bucket();
+    const n = meta();
+    expect(await send(PDF, n.deps)).toEqual({
+      ok: false,
+      error: "window_closed",
+    });
+    expect(store.asked).toEqual([]);
+    expect(n.uploads).toEqual([]);
+  });
+});
+
+describe("a text with a link", () => {
+  test("is told apart from one without", async () => {
+    const { hasLink } = await import("./send");
+    expect(
+      hasLink("Reserva aquí: https://www.essentiawellnessclub.com/es/reserva"),
+    ).toBe(true);
+    expect(hasLink("http://ejemplo.es")).toBe(true);
+    expect(hasLink("escribe a info@essentiawellnessclub.com")).toBe(false);
+    expect(hasLink("www.ejemplo.es sin esquema")).toBe(false);
+    expect(hasLink("https://")).toBe(false);
+    expect(hasLink("")).toBe(false);
   });
 });

@@ -212,7 +212,7 @@ export function InboxScreen() {
   const sendFile = useCallback(
     async (
       file: File,
-      kind: "image" | "audio",
+      kind: "image" | "document" | "audio",
       caption: string,
     ): Promise<boolean> => {
       if (!selectedId || sendingId !== null || templateSendingId !== null) {
@@ -232,13 +232,13 @@ export function InboxScreen() {
         const reply = await postMedia(
           id,
           ready,
-          kind === "image" && caption !== "" ? caption : null,
+          kind !== "audio" && caption !== "" ? caption : null,
         );
         outcome = reply ? sendOutcome(reply) : unansweredOutcome();
         accepted = reply?.ok === true;
       }
       setSendingId(null);
-      if (outcome.clearDraft && kind === "image") {
+      if (outcome.clearDraft && kind !== "audio") {
         setDrafts((prev) => ({ ...prev, [id]: "" }));
       }
       const written = outcome.message;

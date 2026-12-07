@@ -965,9 +965,9 @@ describe("sending a file: the door", () => {
     expect(await json(response)).toEqual({ ok: false, error: "too_large" });
   });
 
-  test("a file that is not a photo or an audio is 415 `unsupported`, whatever type the form states", async () => {
+  test("a file that is not a photo, a PDF or an audio is 415 `unsupported`, whatever type the form states", async () => {
     const form = formWith([
-      ["file", new Blob(["%PDF-1.7"], { type: "image/jpeg" })],
+      ["file", new Blob(["<html><script>"], { type: "image/jpeg" })],
     ]);
     const response = await call(form);
     expect(response.status).toBe(415);

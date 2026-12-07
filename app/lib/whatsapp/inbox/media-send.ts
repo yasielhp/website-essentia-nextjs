@@ -71,8 +71,10 @@ export type MediaSendReply =
 export type MediaSendInput = {
   conversationId: string;
   bytes: Uint8Array;
-  /** The words under a photo; ignored for an audio. */
+  /** The words under a photo or a document; ignored for an audio. */
   caption?: string | null;
+  /** A document's name as the file had it; cleaned here, and a plain `Documento.pdf` when missing. */
+  filename?: string | null;
 };
 
 /** What a test may stand in for. The route passes nothing. */
@@ -102,6 +104,25 @@ export function outgoingCaption(raw: unknown): string | null | false {
   return caption === "" ? null : caption;
 }
 
+/**
+ * The name a document goes under: the file's own with no folder, no control
+ * character and nothing that is not a letter, a digit or one of `._ -()`,
+ * cut at 80 characters, always ending in `.pdf`. A name that leaves nothing
+ * is `Documento.pdf`.
+ */
+export function outgoingFilename(raw: unknown): string {
+  const base = typeof raw === "string" ? (raw.split(/[\\/]/).pop() ?? "") : "";
+  const stem = base
+    .replace(/\.pdf$/i, "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}._ ()-]+/gu, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s]+|[.\s]+$/g, "")
+    .slice(0, 80)
+    .trim();
+  return `${stem === "" ? "Documento" : stem}.pdf`;
+}
+
 export async function sendInboxMediaCore(
   accessToken: string | null,
   input: MediaSendInput,
@@ -129,8 +150,10 @@ export async function sendInboxMediaCore(
       const file = readOutgoingFile(bytes);
       if (!file) return { ok: false, error: "unsupported" };
       const caption =
-        file.kind === "image" ? outgoingCaption(input.caption) : null;
+        file.kind === "audio" ? null : outgoingCaption(input.caption);
       if (caption === false) return { ok: false, error: "invalid" };
+      const filename =
+        file.kind === "document" ? outgoingFilename(input.filename) : null;
 
       if (!configured()) return { ok: false, error: "not_configured" };
 
@@ -189,7 +212,7 @@ export async function sendInboxMediaCore(
         upload({
           bytes,
           mime: file.mime,
-          filename: `${messageId}.${file.ext}`,
+          filename: filename ?? `${messageId}.${file.ext}`,
         }),
       );
       if (uploaded.status !== "uploaded") {
@@ -209,7 +232,7 @@ export async function sendInboxMediaCore(
         mime: file.mime,
         size: bytes.byteLength,
         sha256: null,
-        filename: null,
+        filename,
         metaMediaId: uploaded.mediaId,
         state: "stored",
       };
@@ -273,6 +296,7 @@ export async function sendInboxMediaCore(
           kind: file.kind,
           mediaId: uploaded.mediaId,
           caption,
+          filename,
         }),
       );
 

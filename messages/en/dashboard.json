@@ -2028,13 +2028,46 @@
       "never": "She has not written yet: WhatsApp only lets you message her first with an approved template.",
       "counter": "{count} / {max}",
       "tooLong": "The message is too long.",
+      "attach": {
+        "label": "Attach or insert",
+        "image": {
+          "label": "Photo",
+          "desc": "It is optimised when picked"
+        },
+        "document": {
+          "label": "File",
+          "desc": "A PDF document"
+        },
+        "audio": {
+          "label": "Audio",
+          "desc": "MP3, M4A, AAC, AMR or OGG"
+        },
+        "link": {
+          "label": "Link",
+          "desc": "Adds a web address to the message"
+        },
+        "template": {
+          "label": "Template",
+          "desc": "A message approved by WhatsApp"
+        }
+      },
+      "link": {
+        "label": "Link address",
+        "placeholder": "https://…",
+        "add": "Add",
+        "cancel": "Cancel",
+        "invalid": "That does not look like a valid web address."
+      },
+      "templateDialog": {
+        "title": "Send a template"
+      },
       "file": {
-        "attach": "Attach a photo or an audio",
         "remove": "Remove the file",
         "preparing": "Optimising the photo…",
         "optimized": "(optimised, was {from})",
         "image": "Photo",
         "audio": "Audio",
+        "document": "Document",
         "captionPlaceholder": "Add a text to the photo (optional)…",
         "audioNote": "An audio is sent without text: what you wrote stays in the box.",
         "captionTooLong": "The photo's text is too long: the limit is {max} characters."
@@ -2050,7 +2083,7 @@
         "not_configured": "WhatsApp is not configured on the server: nothing can be sent.",
         "opted_out": "This number unsubscribed from WhatsApp (BAJA or STOP): no template can be sent to it.",
         "template_unavailable": "That template can no longer be sent. Choose another.",
-        "unsupported": "That file cannot be sent over WhatsApp. JPG or PNG photos and MP3, M4A, AAC, AMR or OGG (Opus) audio work.",
+        "unsupported": "That file cannot be sent over WhatsApp. Photos (JPG, PNG, WebP, HEIC), PDF documents and MP3, M4A, AAC, AMR or OGG (Opus) audio work.",
         "too_large": "The file is too heavy: the limit is 4 MB.",
         "unknown": "No answer came back. Look at the conversation before sending again: the message may have gone out."
       }
@@ -2089,7 +2122,7 @@
         "not_configured": "WhatsApp is not configured on the server: nothing can be sent.",
         "opted_out": "This number unsubscribed from WhatsApp (BAJA or STOP): no template can be sent to it.",
         "template_unavailable": "That template can no longer be sent (Meta paused or changed it). Choose another.",
-        "unsupported": "That file cannot be sent over WhatsApp. JPG or PNG photos and MP3, M4A, AAC, AMR or OGG (Opus) audio work.",
+        "unsupported": "That file cannot be sent over WhatsApp. Photos (JPG, PNG, WebP, HEIC), PDF documents and MP3, M4A, AAC, AMR or OGG (Opus) audio work.",
         "too_large": "The file is too heavy: the limit is 4 MB.",
         "unknown": "No answer came back. Look at the conversation before sending again: the template may have gone out."
       }

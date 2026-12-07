@@ -87,6 +87,7 @@ export async function POST(
     conversationId: id,
     bytes: new Uint8Array(await file.arrayBuffer()),
     caption: caption ?? null,
+    filename: file instanceof File ? file.name : null,
   });
   return reply(result, result.ok ? 200 : (STATUS[result.error] ?? 500));
 }

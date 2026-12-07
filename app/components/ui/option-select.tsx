@@ -66,19 +66,20 @@ export function nextEnabledIndex<T extends string>(
 }
 
 /**
- * The list of an icon trigger: anchored to the button's right edge and as wide
- * as a menu (`left-0` of the usual list is what makes it as wide as the
- * button), never wider than the screen.
+ * The list of an icon trigger: as wide as a menu (the usual list takes the
+ * button's width, which here is a circle), never wider than the screen, and
+ * lined up with the button's right edge (`end`) or its left edge (`start`).
  */
-const MENU_LIST_CLASS: Record<Side, string> = {
-  bottom: LIST_CLASS.bottom.replace(
-    "left-0",
-    "left-auto w-64 max-w-[calc(100vw-2rem)]",
-  ),
-  top: LIST_CLASS.top.replace(
-    "left-0",
-    "left-auto w-64 max-w-[calc(100vw-2rem)]",
-  ),
+const MENU_WIDTH = "w-64 max-w-[calc(100vw-2rem)]";
+const MENU_LIST_CLASS: Record<"start" | "end", Record<Side, string>> = {
+  end: {
+    bottom: LIST_CLASS.bottom.replace("left-0", `left-auto ${MENU_WIDTH}`),
+    top: LIST_CLASS.top.replace("left-0", `left-auto ${MENU_WIDTH}`),
+  },
+  start: {
+    bottom: LIST_CLASS.bottom.replace("right-0", `right-auto ${MENU_WIDTH}`),
+    top: LIST_CLASS.top.replace("right-0", `right-auto ${MENU_WIDTH}`),
+  },
 };
 
 /** The picture's box: the same size on the trigger and in the list. */
@@ -114,7 +115,13 @@ type Props<T extends string> = {
    * aligned to its right edge and as wide as a menu, not as the button.
    * `className` is the button's whole look; `title` is its tooltip.
    */
-  iconTrigger?: { icon: ReactNode; className: string; title?: string };
+  iconTrigger?: {
+    icon: ReactNode;
+    className: string;
+    title?: string;
+    /** Which edge of the button the list lines up with: `end` (the default, a button at the right) or `start` (a button at the left). */
+    align?: "start" | "end";
+  };
   /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
   invalid?: boolean;
   /**
@@ -358,7 +365,11 @@ export function OptionSelect<T extends string>({
             e.preventDefault();
             moveFocus(e.key === "ArrowDown" ? 1 : -1);
           }}
-          className={iconTrigger ? MENU_LIST_CLASS[side] : LIST_CLASS[side]}
+          className={
+            iconTrigger
+              ? MENU_LIST_CLASS[iconTrigger.align ?? "end"][side]
+              : LIST_CLASS[side]
+          }
           // An "auto" list that did not fit anywhere is shortened to the room
           // it has and scrolls inside itself.
           style={

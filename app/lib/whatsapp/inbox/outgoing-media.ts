@@ -6,15 +6,18 @@
  * person's computer says: neither is trusted. The first bytes say what it is,
  * and only the kinds WhatsApp takes as a photo or an audio are let through:
  *
- *   photo   JPEG, PNG
- *   audio   MP3, M4A (AAC in MP4), AAC, AMR, OGG with the Opus codec
+ *   photo      JPEG, PNG
+ *   audio      MP3, M4A (AAC in MP4), AAC, AMR, OGG with the Opus codec
+ *   document   PDF (the owner asked for «archivo» in the attach menu,
+ *              2026-12-07; the PDF is what a centre sends: a price list, a
+ *              preparation sheet)
  *
- * An OGG that is not Opus (Vorbis), a video in an MP4 box, a WebP, a GIF, a
- * PDF and everything else are refused: WhatsApp would refuse them, or show
- * them as something else.
+ * An OGG that is not Opus (Vorbis), a video in an MP4 box, a WebP, a GIF and
+ * everything else are refused: WhatsApp would refuse them, or show them as
+ * something else.
  */
 
-export type OutgoingKind = "image" | "audio";
+export type OutgoingKind = "image" | "audio" | "document";
 
 export type OutgoingFile = {
   kind: OutgoingKind;
@@ -51,6 +54,9 @@ const AUDIO_BRANDS = new Set(["M4A ", "M4B ", "M4P "]);
 
 /** What the file is, by its bytes; null when it is not something to send. */
 export function readOutgoingFile(bytes: Uint8Array): OutgoingFile | null {
+  if (ascii(bytes, 0, "%PDF-")) {
+    return { kind: "document", mime: "application/pdf", ext: "pdf" };
+  }
   if (starts(bytes, 0xff, 0xd8, 0xff)) {
     return { kind: "image", mime: "image/jpeg", ext: "jpg" };
   }

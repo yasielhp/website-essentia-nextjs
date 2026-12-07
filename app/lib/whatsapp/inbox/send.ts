@@ -108,6 +108,16 @@ export function outgoingText(raw: string): string | null {
   return body === "" ? null : body;
 }
 
+/**
+ * Whether a text carries a web address, which WhatsApp then draws with its
+ * preview (the page's picture and title): that is why a link is worth sending
+ * (the owner's «Enlace» of the attach menu, 2026-12-07). Only `http(s)://`, as
+ * Meta's own preview takes.
+ */
+export function hasLink(text: string): boolean {
+  return /\bhttps?:\/\/[^\s<>"]{4,}/i.test(text);
+}
+
 /** Meta's reason as it is kept: its code and words, on one line, cut short. */
 export function reasonOf(result: { error: string; code?: number }): string {
   const text = cleanLine(result.error, 280) ?? "WhatsApp error";
@@ -386,7 +396,11 @@ export async function sendInboxReplyCore(
 
       const result = await call.run(
         "send to WhatsApp",
-        sendText({ to: conversation.phone, body }),
+        sendText({
+          to: conversation.phone,
+          body,
+          ...(hasLink(body) ? { previewUrl: true } : {}),
+        }),
       );
 
       return settleSend(

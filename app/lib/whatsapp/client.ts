@@ -693,7 +693,7 @@ export async function sendTextMessage(send: TextSend): Promise<TextSendResult> {
 // ---------------------------------------------------------------------------
 
 /** The kinds of file the team can send from the inbox. */
-export type OutgoingMediaKind = "image" | "audio";
+export type OutgoingMediaKind = "image" | "audio" | "document";
 
 /** WhatsApp's own limit for the words under a photo. */
 export const MEDIA_CAPTION_MAX = 1024;
@@ -770,8 +770,10 @@ export type MediaSend = {
   kind: OutgoingMediaKind;
   /** The id `uploadMedia` answered. */
   mediaId: string;
-  /** The words under a photo (an audio takes none): at most 1024 characters. */
+  /** The words under a photo or a document (an audio takes none): at most 1024 characters. */
   caption?: string | null;
+  /** A document's name as the client sees it (`Tarifas.pdf`). */
+  filename?: string | null;
 };
 
 export type MediaMessageBody = {
@@ -781,6 +783,10 @@ export type MediaMessageBody = {
 } & (
   | { type: "image"; image: { id: string; caption?: string } }
   | { type: "audio"; audio: { id: string } }
+  | {
+      type: "document";
+      document: { id: string; caption?: string; filename?: string };
+    }
 );
 
 /** The JSON Meta receives for one photo or audio. Pure, so a test can pin it. */
@@ -795,6 +801,18 @@ export function buildMediaBody(send: MediaSend): MediaMessageBody {
     return { ...base, type: "audio", audio: { id: send.mediaId } };
   }
   const caption = send.caption?.trim();
+  if (send.kind === "document") {
+    const filename = send.filename?.trim();
+    return {
+      ...base,
+      type: "document",
+      document: {
+        id: send.mediaId,
+        ...(caption ? { caption } : {}),
+        ...(filename ? { filename } : {}),
+      },
+    };
+  }
   return {
     ...base,
     type: "image",
@@ -804,7 +822,11 @@ export function buildMediaBody(send: MediaSend): MediaMessageBody {
 
 /** Why a file message cannot be sent at all, found before any request. */
 function mediaProblem(send: MediaSend): string | null {
-  if (send.kind !== "image" && send.kind !== "audio") {
+  if (
+    send.kind !== "image" &&
+    send.kind !== "audio" &&
+    send.kind !== "document"
+  ) {
     return "That kind of file cannot be sent";
   }
   if (typeof send.mediaId !== "string" || !MEDIA_ID.test(send.mediaId)) {

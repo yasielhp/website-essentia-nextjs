@@ -110,6 +110,27 @@ describe("buildMediaBody", () => {
     ).toBe(false);
   });
 
+  test("a document names its file and carries its words", () => {
+    expect(
+      buildMediaBody({
+        to: "+34600112233",
+        kind: "document",
+        mediaId: "999",
+        caption: " Las tarifas ",
+        filename: " Tarifas.pdf ",
+      }),
+    ).toEqual({
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: "+34600112233",
+      type: "document",
+      document: { id: "999", caption: "Las tarifas", filename: "Tarifas.pdf" },
+    });
+    expect(
+      buildMediaBody({ to: "+34600112233", kind: "document", mediaId: "999" }),
+    ).toMatchObject({ document: { id: "999" } });
+  });
+
   test("an audio never carries words: Meta refuses a caption on one", () => {
     expect(
       buildMediaBody({

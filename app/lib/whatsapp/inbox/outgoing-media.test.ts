@@ -57,6 +57,17 @@ describe("what a file is, by its bytes", () => {
     });
   });
 
+  test("a PDF is a document, by its first bytes and whatever it is called", () => {
+    expect(readOutgoingFile(pad(bytes("%PDF-1.7\n")))).toEqual({
+      kind: "document",
+      mime: "application/pdf",
+      ext: "pdf",
+    });
+    // Looking like one is not being one: a page that only mentions it.
+    expect(readOutgoingFile(pad(bytes("<html>%PDF-1.7")))).toBeNull();
+    expect(readOutgoingFile(pad(bytes(" %PDF-1.7")))).toBeNull();
+  });
+
   test("what WhatsApp would refuse, or show as something else, is not let through", () => {
     const vorbis = pad(bytes("OggS", 0, 2), 128);
     vorbis.set(bytes(1, "vorbis"), 28);
@@ -66,7 +77,6 @@ describe("what a file is, by its bytes", () => {
       ["a QuickTime video", pad(bytes(0, 0, 0, 0x14, "ftyp", "qt  "))],
       ["a WebP", pad(bytes("RIFF", 0, 0, 0, 0, "WEBP"))],
       ["a GIF", pad(bytes("GIF89a"))],
-      ["a PDF", pad(bytes("%PDF-1.7"))],
       ["a page of HTML", pad(bytes("<html><script>"))],
       ["a program", pad(bytes("MZ", 0x90, 0))],
       ["a WAV", pad(bytes("RIFF", 0, 0, 0, 0, "WAVE"))],

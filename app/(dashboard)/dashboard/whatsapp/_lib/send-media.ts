@@ -114,7 +114,12 @@ export async function postMedia(
 ): Promise<MediaSendReply | null> {
   try {
     const form = new FormData();
-    form.set("file", file, "file");
+    // A PDF goes under its own name (the client sees it); a photo's does not matter.
+    form.set(
+      "file",
+      file,
+      file instanceof File && file.name ? file.name : "file",
+    );
     if (caption) form.set("caption", caption);
     const response = await authFetch(
       `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/media`,

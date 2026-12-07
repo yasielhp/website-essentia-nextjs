@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { REPLY_MAX } from "../_lib/reply-state";
 import type { ReplyNotice } from "../_lib/send-outcome";
+import { AttachMenu } from "./attach-menu";
 import { ReplyBox } from "./reply-box";
 import { hasAttribute, render, textOf } from "./test-render";
 
@@ -163,25 +164,80 @@ describe("what is said when a send did not go", () => {
   });
 
   test("no notice, no alert", () => {
-    expect(hasAttribute(box(), "role")).toBe(false);
+    expect(hasAttribute(box(), 'role="alert"')).toBe(false);
+    expect(box()).not.toContain('role="alert"');
   });
 });
 
-describe("a photo or an audio", () => {
+describe("the clip and its list", () => {
   const withFiles = (
     over: Partial<Parameters<typeof ReplyBox>[0]> = {},
     locale: "es" | "en" = "es",
   ) => box({ onSendFile: async () => true, ...over }, locale);
+  const menu = (
+    over: Partial<Parameters<typeof AttachMenu>[0]> = {},
+    locale: "es" | "en" = "es",
+  ) =>
+    render(
+      <AttachMenu
+        files
+        templates
+        disabled={false}
+        onChoose={() => {}}
+        defaultOpen
+        {...over}
+      />,
+      locale,
+    );
+  const options = (html: string) =>
+    [...html.matchAll(/<button[^>]*role="option"[^>]*>/g)].length;
 
-  test("the clip is in the box, with a name, and picks a photo (of any kind: it is made a light JPEG) or an audio", () => {
+  test("the clip is a button with a name that opens a list, in both languages", () => {
     const html = withFiles();
-    expect(html).toContain('aria-label="Adjuntar una foto o un audio"');
     expect(html).toMatch(
-      /<input[^>]*type="file"[^>]*accept="image\/\*,audio\/\*/,
+      /<button[^>]*role="combobox"[^>]*aria-label="Adjuntar o insertar"/,
     );
-    expect(withFiles({}, "en")).toContain(
-      'aria-label="Attach a photo or an audio"',
+    expect(withFiles({}, "en")).toContain('aria-label="Attach or insert"');
+    // One hidden picker, which each choice opens with the kind it wants.
+    expect(html.match(/type="file"/g)).toHaveLength(1);
+  });
+
+  test("the list: a photo, a file, an audio, a link and a template, each with what it is for", () => {
+    const html = menu();
+    expect(options(html)).toBe(5);
+    const text = textOf(html);
+    const order = ["Foto", "Archivo", "Audio", "Enlace", "Plantilla"].map(
+      (word) => text.indexOf(word),
     );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(text).toContain("Un documento PDF");
+    expect(text).toContain("Un mensaje aprobado por WhatsApp");
+    expect(textOf(menu({}, "en"))).toContain("Template");
+    // Nothing is marked: each option does something when it is pressed.
+    expect(html).not.toContain('aria-selected="true"');
+    // Lined up with the clip at the left, above it, as wide as a menu.
+    const list = /<ul[^>]*role="listbox"[^>]*class="([^"]*)"/.exec(html)?.[1];
+    expect(list).toContain("bottom-full");
+    expect(list).toContain("left-0");
+    expect(list).toContain("w-64");
+    expect(list).not.toContain("right-0");
+  });
+
+  test("an option appears only when it can be done: no file without a way to send one, no template without one", () => {
+    expect(options(menu({ files: false }))).toBe(2);
+    expect(textOf(menu({ files: false }))).not.toContain("Foto");
+    expect(options(menu({ templates: false }))).toBe(4);
+    expect(textOf(menu({ templates: false }))).not.toContain("Plantilla");
+    expect(options(menu({ files: false, templates: false }))).toBe(1);
+    expect(textOf(menu({ files: false, templates: false }))).toContain(
+      "Enlace",
+    );
+  });
+
+  test("the box offers the clip inside the window, and the closed box has none (it says why and offers the template)", () => {
+    expect(box()).toContain('role="combobox"');
+    expect(withFiles({ state: closed })).not.toContain('role="combobox"');
   });
 
   test("the clip, the text and Send sit in ONE bordered box", () => {
@@ -191,15 +247,22 @@ describe("a photo or an audio", () => {
         html,
       )?.[1];
     expect(frame).toBeDefined();
-    expect(frame).toContain('type="file"');
+    expect(frame).toContain('role="combobox"');
     expect(frame).toContain("<textarea");
     expect(frame).toContain('type="submit"');
     // The text has no border of its own.
     expect(/<textarea[^>]*class="[^"]*\bborder\b/.test(html)).toBe(false);
   });
 
-  test("without a way to send one there is no clip, and outside the window there is none either", () => {
-    expect(box()).not.toContain('type="file"');
-    expect(withFiles({ state: closed })).not.toContain('type="file"');
+  test("the link field and the template window start closed", () => {
+    const html = withFiles({
+      template: {
+        sending: false,
+        notice: null,
+        onSend: async () => "kept" as const,
+      },
+    });
+    expect(html).not.toContain('type="url"');
+    expect(html).not.toContain('role="dialog"');
   });
 });

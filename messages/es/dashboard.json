@@ -2028,13 +2028,46 @@
       "never": "Todavía no ha escrito: WhatsApp solo deja escribirle primero con una plantilla aprobada.",
       "counter": "{count} / {max}",
       "tooLong": "El mensaje es demasiado largo.",
+      "attach": {
+        "label": "Adjuntar o insertar",
+        "image": {
+          "label": "Foto",
+          "desc": "Se optimiza al elegirla"
+        },
+        "document": {
+          "label": "Archivo",
+          "desc": "Un documento PDF"
+        },
+        "audio": {
+          "label": "Audio",
+          "desc": "MP3, M4A, AAC, AMR u OGG"
+        },
+        "link": {
+          "label": "Enlace",
+          "desc": "Añade una dirección web al mensaje"
+        },
+        "template": {
+          "label": "Plantilla",
+          "desc": "Un mensaje aprobado por WhatsApp"
+        }
+      },
+      "link": {
+        "label": "Dirección del enlace",
+        "placeholder": "https://…",
+        "add": "Añadir",
+        "cancel": "Cancelar",
+        "invalid": "Esa no parece una dirección web válida."
+      },
+      "templateDialog": {
+        "title": "Enviar una plantilla"
+      },
       "file": {
-        "attach": "Adjuntar una foto o un audio",
         "remove": "Quitar el archivo",
         "preparing": "Optimizando la foto…",
         "optimized": "(optimizada, antes {from})",
         "image": "Foto",
         "audio": "Audio",
+        "document": "Documento",
         "captionPlaceholder": "Añade un texto a la foto (opcional)…",
         "audioNote": "El audio se envía sin texto: lo que has escrito se queda en la caja.",
         "captionTooLong": "El texto de la foto es demasiado largo: el máximo son {max} caracteres."
@@ -2050,7 +2083,7 @@
         "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
         "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar una plantilla.",
         "template_unavailable": "Esa plantilla ya no se puede enviar. Elige otra.",
-        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos JPG o PNG y audios MP3, M4A, AAC, AMR u OGG (Opus).",
+        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos (JPG, PNG, WebP, HEIC), documentos PDF y audios MP3, M4A, AAC, AMR u OGG (Opus).",
         "too_large": "El archivo pesa demasiado: el máximo son 4 MB.",
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que el mensaje haya salido."
       }
@@ -2089,7 +2122,7 @@
         "not_configured": "WhatsApp no está configurado en el servidor: no se puede enviar.",
         "opted_out": "Este número se dio de baja de WhatsApp (BAJA o STOP): no se le puede enviar ninguna plantilla.",
         "template_unavailable": "Esa plantilla ya no se puede enviar (Meta la ha pausado o ha cambiado). Elige otra.",
-        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos JPG o PNG y audios MP3, M4A, AAC, AMR u OGG (Opus).",
+        "unsupported": "Ese archivo no se puede enviar por WhatsApp. Valen fotos (JPG, PNG, WebP, HEIC), documentos PDF y audios MP3, M4A, AAC, AMR u OGG (Opus).",
         "too_large": "El archivo pesa demasiado: el máximo son 4 MB.",
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que la plantilla haya salido."
       }
