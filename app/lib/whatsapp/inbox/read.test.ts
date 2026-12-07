@@ -196,7 +196,7 @@ describe("the list", () => {
     expect(reply.ok && ids(reply)).toEqual([uuid(101)]);
   });
 
-  test("«all» is every open conversation and «closed» the closed ones", async () => {
+  test("«all» is every open conversation, and «closed» is no filter any more", async () => {
     load({
       whatsapp_conversations: [
         conversation(1),
@@ -206,12 +206,9 @@ describe("the list", () => {
     });
     const all = await read.listConversations("t", { filter: "all" }, { clock });
     expect(all.ok && ids(all)).toEqual([uuid(101), uuid(102)]);
-    const closed = await read.listConversations(
-      "t",
-      { filter: "closed" },
-      { clock },
-    );
-    expect(closed.ok && ids(closed)).toEqual([uuid(103)]);
+    expect(
+      await read.listConversations("t", { filter: "closed" }, { clock }),
+    ).toEqual({ ok: false, error: "invalid" });
   });
 
   test("each one says who it is, what was last said, how many are unread and whether she can be answered freely", async () => {

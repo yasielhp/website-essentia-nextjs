@@ -94,34 +94,33 @@ describe("the filters and the search", () => {
       );
     const html = open({ unanswered: 4 });
     const options = [...html.matchAll(/<button[^>]*role="option"[^>]*>/g)];
-    expect(options).toHaveLength(3);
+    // No «Cerradas» since 2026-12-07: opening a conversation attends it.
+    expect(options).toHaveLength(2);
     const text = textOf(html);
-    expect(text.indexOf("Todas")).toBeLessThan(text.indexOf("Sin responder"));
-    expect(text.indexOf("Sin responder")).toBeLessThan(
-      text.indexOf("Cerradas"),
-    );
+    expect(text.indexOf("Todas")).toBeLessThan(text.indexOf("Sin leer"));
+    expect(text).not.toContain("Cerradas");
     // Todas is the one marked, and only it.
     expect(options[0]![0]).toContain('aria-selected="true"');
     expect(options[1]![0]).toContain('aria-selected="false"');
-    expect(options[2]![0]).toContain('aria-selected="false"');
-    expect(text).toContain("Sin responder 4");
-    expect(textOf(open({ unanswered: 0 }))).not.toContain("Sin responder 0");
+    expect(text).toContain("Sin leer 4");
+    expect(textOf(open({ unanswered: 0 }))).not.toContain("Sin leer 0");
     // The choice made is the one that is marked.
     expect(
       [
-        ...open({ filter: "closed" }).matchAll(
+        ...open({ filter: "unanswered" }).matchAll(
           /<button[^>]*role="option"[^>]*>/g,
         ),
-      ][2]![0],
+      ][1]![0],
     ).toContain('aria-selected="true"');
-    for (const word of ["All", "Unanswered", "Closed"]) {
+    expect(textOf(open({}, "en"))).not.toContain("Closed");
+    for (const word of ["All", "Unread"]) {
       expect(textOf(open({}, "en"))).toContain(word);
     }
   });
 
   test("the icon is filled while the list is narrowed, and says which filter is on", () => {
     const narrowed = list({ filter: "unanswered" });
-    expect(narrowed).toMatch(/title="Sin responder"[^>]*bg-petroleum-700/);
+    expect(narrowed).toMatch(/title="Sin leer"[^>]*bg-petroleum-700/);
     const everything = list({ filter: "all" });
     expect(everything).toMatch(/title="Todas"[^>]*bg-white/);
     expect(everything).not.toMatch(/title="Todas"[^>]*bg-petroleum-700/);
@@ -177,9 +176,9 @@ describe("a row", () => {
         conversation({ unansweredSince: "2026-12-10T09:05:00+00:00" }),
       ],
     });
-    expect(waiting).toContain('aria-label="Esperando respuesta"');
+    expect(waiting).toContain('aria-label="Sin leer"');
     const calm = list();
-    expect(calm).not.toContain("Esperando respuesta");
+    expect(calm).not.toContain("Sin leer");
     expect(calm).not.toContain("sin leer");
   });
 
@@ -217,13 +216,10 @@ describe("when there is nothing to show", () => {
   test("each filter has its own words, and a search has its own", () => {
     const none = { conversations: [] as ConversationSummary[] };
     expect(textOf(list({ ...none, filter: "unanswered" }))).toContain(
-      "No hay conversaciones sin responder",
+      "No hay conversaciones sin leer",
     );
     expect(textOf(list({ ...none, filter: "all" }))).toContain(
       "Todavía no ha escrito nadie",
-    );
-    expect(textOf(list({ ...none, filter: "closed" }))).toContain(
-      "No hay conversaciones cerradas",
     );
     expect(textOf(list({ ...none, search: "zzz" }))).toContain(
       "Ninguna conversación coincide",

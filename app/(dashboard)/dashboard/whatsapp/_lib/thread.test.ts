@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import type {
-  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
@@ -12,8 +11,8 @@ import {
   isNearBottom,
   neverWrote,
   mergeConversations,
-  mergeThread,
   seenAtOf,
+  threadItems,
   withMessage,
 } from "./thread";
 
@@ -226,6 +225,25 @@ describe("what may be reported as seen", () => {
     ).toBe("not a time");
   });
 
+  test("a conversation already read but still waiting is reported too: seeing it attends it", () => {
+    expect(
+      seenAtOf({
+        unreadCount: 0,
+        waiting: true,
+        messages: thread,
+        visible: true,
+      }),
+    ).toBe(thread[0]!.at);
+    expect(
+      seenAtOf({
+        unreadCount: 0,
+        waiting: true,
+        messages: thread,
+        visible: false,
+      }),
+    ).toBeNull();
+  });
+
   test("nothing when the page is hidden, nothing is unread or nothing of hers is on screen", () => {
     expect(
       seenAtOf({ unreadCount: 2, messages: thread, visible: false }),
@@ -290,7 +308,7 @@ describe("whether she has ever written", () => {
   });
 });
 
-describe("the thread with the system's notices", () => {
+describe("the thread's items", () => {
   const message = (id: string, at: string): MessageView => ({
     id,
     direction: "in",
@@ -302,107 +320,24 @@ describe("the thread with the system's notices", () => {
     error: null,
     at,
   });
-  const line = (id: string, at: string): ContextLine => ({
-    id,
-    at,
-    source: "booking",
-    channel: "whatsapp",
-    title: id,
-    status: "sent",
-  });
-  const names = (items: ReturnType<typeof mergeThread>) =>
-    items.map((item) =>
-      item.type === "message" ? item.message.id : item.line.id,
-    );
 
-  test("each notice goes before the first message that is later than it, the last ones at the end", () => {
-    const items = mergeThread(
-      [
-        message("m1", "2026-12-09T10:00:00Z"),
-        message("m2", "2026-12-09T12:00:00Z"),
-      ],
-      [
-        line("late", "2026-12-09T13:00:00Z"),
-        line("mid", "2026-12-09T11:00:00Z"),
-        line("early", "2026-12-09T09:00:00Z"),
-      ],
-    );
-    expect(names(items)).toEqual(["early", "m1", "mid", "m2", "late"]);
-  });
-
-  test("the messages keep the order they came in, even when their times do not agree with it", () => {
-    const items = mergeThread(
-      [
-        message("m1", "2026-12-09T12:00:00Z"),
-        message("m2", "2026-12-09T10:00:00Z"),
-      ],
-      [line("n", "2026-12-09T11:00:00Z")],
-    );
-    expect(names(items).filter((n) => n.startsWith("m"))).toEqual(["m1", "m2"]);
-  });
-
-  test("a notice at the very instant of a message comes after it", () => {
-    expect(
-      names(
-        mergeThread(
-          [message("m1", "2026-12-09T10:00:00Z")],
-          [line("n", "2026-12-09T10:00:00Z")],
-        ),
-      ),
-    ).toEqual(["m1", "n"]);
-  });
-
-  test("a thread cut short drops the notices older than its first message; a whole thread keeps them", () => {
-    const messages = [message("m1", "2026-12-09T10:00:00Z")];
-    const lines = [
-      line("old", "2026-12-01T10:00:00Z"),
-      line("new", "2026-12-09T11:00:00Z"),
-    ];
-    expect(names(mergeThread(messages, lines, true))).toEqual(["m1", "new"]);
-    expect(names(mergeThread(messages, lines, false))).toEqual([
-      "old",
-      "m1",
-      "new",
+  test("only her and the team's messages, in the order they came in, grouped by day", () => {
+    const items = threadItems([
+      message("m2", "2026-12-09T10:00:00Z"),
+      message("m1", "2026-12-09T09:00:00Z"),
+      message("m3", "2026-12-10T09:00:00Z"),
     ]);
-  });
-
-  test("a notice with a time that cannot be read is left out; no messages leave the notices alone", () => {
-    expect(
-      names(
-        mergeThread(
-          [message("m1", "2026-12-09T10:00:00Z")],
-          [line("bad", "x")],
-        ),
-      ),
-    ).toEqual(["m1"]);
-    expect(names(mergeThread([], [line("a", "2026-12-09T10:00:00Z")]))).toEqual(
-      ["a"],
-    );
-    // With nothing shown and more before, nothing is left to anchor a notice to: they all stay.
-    expect(
-      names(mergeThread([], [line("a", "2026-12-09T10:00:00Z")], true)),
-    ).toEqual(["a"]);
-  });
-
-  test("grouped by the Canary day, notices and messages together", () => {
-    const items = mergeThread(
-      [
-        message("m1", "2026-12-09T10:00:00Z"),
-        message("m2", "2026-12-10T09:00:00Z"),
-      ],
-      [line("n", "2026-12-09T12:00:00Z")],
-    );
+    expect(items.map((item) => item.message.id)).toEqual(["m2", "m1", "m3"]);
+    expect(items.every((item) => item.type === "message")).toBe(true);
     const groups = groupItemsByDay(
       items,
-      Date.parse("2026-12-10T15:00:00Z"),
+      Date.parse("2026-12-10T12:00:00Z"),
       "es",
-      { today: "Hoy", yesterday: "Ayer" },
+      WORDS,
     );
-    expect(groups.map((g) => g.heading)).toEqual(["Ayer", "Hoy"]);
-    expect(
-      groups.map((g) =>
-        g.items.map((i) => (i.type === "message" ? i.message.id : i.line.id)),
-      ),
-    ).toEqual([["m1", "n"], ["m2"]]);
+    expect(groups.map((g) => g.items.map((i) => i.message.id))).toEqual([
+      ["m2", "m1"],
+      ["m3"],
+    ]);
   });
 });

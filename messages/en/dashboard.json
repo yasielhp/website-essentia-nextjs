@@ -1938,17 +1938,15 @@
     "list": {
       "heading": "Conversations",
       "tabs": {
-        "unanswered": "Unanswered",
-        "all": "All",
-        "closed": "Closed"
+        "unanswered": "Unread",
+        "all": "All"
       },
       "filter": "Filter conversations",
       "search": "Search by name or number",
       "searchClear": "Clear the search",
       "empty": {
-        "unanswered": "There are no unanswered conversations.",
+        "unanswered": "There are no unread conversations.",
         "all": "Nobody has written yet.",
-        "closed": "There are no closed conversations.",
         "search": "No conversation matches the search."
       },
       "loadMore": "Load more",
@@ -1957,7 +1955,7 @@
       "unread": "{count, plural, one {# unread message} other {# unread messages}}",
       "you": "You: ",
       "noPreview": "No messages",
-      "waiting": "Waiting for an answer"
+      "waiting": "Unread"
     },
     "thread": {
       "none": "Choose a conversation to see its messages.",
@@ -1971,10 +1969,6 @@
       "empty": "There are no messages yet.",
       "today": "Today",
       "yesterday": "Yesterday",
-      "close": "Close conversation",
-      "reopen": "Reopen conversation",
-      "closedBadge": "Closed",
-      "statusFailed": "The status of the conversation could not be changed.",
       "messages": "Messages of the conversation"
     },
     "bubble": {
@@ -2130,18 +2124,6 @@
       }
     },
     "contactLink": "Open her WhatsApp conversation",
-    "context": {
-      "sentBy": {
-        "whatsapp": "Sent by WhatsApp",
-        "email": "Sent by email"
-      },
-      "campaign": "Campaign “{name}”",
-      "states": {
-        "sent": "sent",
-        "delivered": "delivered",
-        "read": "read"
-      }
-    },
     "contact": {
       "heading": "Contact",
       "show": "Show contact",

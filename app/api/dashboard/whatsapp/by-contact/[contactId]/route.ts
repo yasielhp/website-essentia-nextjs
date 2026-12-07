@@ -1,4 +1,4 @@
-import { findConversationOfContact } from "@/lib/whatsapp/inbox/context";
+import { findConversationOfContact } from "@/lib/whatsapp/inbox/contact-conversation";
 import { failure, guardAdmin, readQuery, reply } from "../../_shared";
 
 /**

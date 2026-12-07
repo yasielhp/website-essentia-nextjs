@@ -212,8 +212,8 @@ describe("every request carries the session", () => {
     )!;
     for (const action of [
       "sendInboxReply",
+      "sendInboxTemplate",
       "markInboxRead",
-      "setInboxConversationStatus",
     ]) {
       expect(screen.source).toMatch(
         new RegExp(`${action}\\(\\s*getAccessToken\\(\\)`),

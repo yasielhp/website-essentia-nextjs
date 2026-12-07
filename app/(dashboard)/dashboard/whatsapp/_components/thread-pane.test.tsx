@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
-  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
@@ -11,8 +10,8 @@ import { render, textOf } from "./test-render";
 import { ThreadPane } from "./thread-pane";
 
 /**
- * The thread, drawn to markup: the header with its close/reopen button, the
- * messages grouped under the day, and the ways the thread can fail to be
+ * The thread, drawn to markup: the header (her name and number, no «close»:
+ * opening a conversation attends it), the messages grouped under the day, and the ways the thread can fail to be
  * there. The box to answer and the contact panel are handed in.
  */
 
@@ -64,15 +63,11 @@ function pane(
         message("a", "2026-12-09T10:00:00+00:00"),
         message("b", "2026-12-10T09:00:00+00:00"),
       ]}
-      context={[]}
       hasEarlier={false}
       refreshFailed={false}
       locale={locale}
       now={NOW}
-      statusBusy={false}
-      statusFailed={false}
       onBack={() => {}}
-      onToggleStatus={() => {}}
       onRetry={() => {}}
       onWriteAgain={() => {}}
       contact={<p>FICHA</p>}
@@ -82,95 +77,6 @@ function pane(
     locale,
   );
 }
-
-const notice = (over: Partial<ContextLine> = {}): ContextLine => ({
-  id: "booking:1",
-  at: "2026-12-09T12:00:00+00:00",
-  source: "booking",
-  channel: "whatsapp",
-  title: "Recordatorio de la cita enviado por WhatsApp",
-  status: "delivered",
-  ...over,
-});
-
-describe("the notices the system already sent to her", () => {
-  test("are read only lines between the messages, in time order, apart from the bubbles", () => {
-    const html = pane({ context: [notice()] });
-    const text = textOf(html);
-    expect(text).toContain("Recordatorio de la cita enviado por WhatsApp");
-    expect(text).toContain("Enviado por WhatsApp");
-    expect(text).toContain("entregado");
-    // After her first message (09 Dec 10:00), before her second (10 Dec 09:00).
-    expect(text.indexOf("texto a")).toBeLessThan(
-      text.indexOf("Recordatorio de la cita"),
-    );
-    expect(text.indexOf("Recordatorio de la cita")).toBeLessThan(
-      text.indexOf("texto b"),
-    );
-    expect(html).toContain('data-context-line="booking"');
-    // Not a bubble: it has no direction.
-    expect(html.match(/data-direction/g)).toHaveLength(2);
-  });
-
-  test("a campaign is named as one, by its name", () => {
-    const html = pane({
-      context: [
-        notice({
-          id: "campaign:9",
-          source: "campaign",
-          title: "Navidad",
-          status: "read",
-        }),
-      ],
-    });
-    expect(textOf(html)).toContain("Campaña «Navidad»");
-    expect(textOf(html)).toContain("leído");
-    expect(html).toContain('data-context-line="campaign"');
-  });
-
-  test("in English too", () => {
-    const html = pane(
-      { context: [notice({ channel: "email", status: "sent" })] },
-      "en",
-    );
-    expect(textOf(html)).toContain("Sent by email");
-    expect(textOf(html)).toContain("sent");
-  });
-
-  test("what they say is text: markup in a campaign's name or a line stays characters", () => {
-    const html = pane({
-      context: [
-        notice({
-          title: `<img src=x onerror=alert(1)>`,
-          source: "campaign",
-          id: "campaign:2",
-        }),
-      ],
-    });
-    expect(html).not.toContain("<img");
-    expect(html).toContain("&lt;img");
-  });
-
-  test("none of them is no change to the thread", () => {
-    expect(pane({ context: [] })).not.toContain("data-context-line");
-  });
-
-  test("a thread cut short leaves out what came before its first message", () => {
-    const html = pane({
-      hasEarlier: true,
-      context: [
-        notice({
-          id: "booking:old",
-          at: "2026-12-01T10:00:00+00:00",
-          title: "Antiguo",
-        }),
-        notice(),
-      ],
-    });
-    expect(textOf(html)).not.toContain("Antiguo");
-    expect(textOf(html)).toContain("Recordatorio de la cita");
-  });
-});
 
 describe("an open thread", () => {
   test("the header, the days, the messages in order and the box", () => {
@@ -201,25 +107,19 @@ describe("an open thread", () => {
     expect(pane({}, "en")).toContain('title="Show contact"');
   });
 
-  test("an open conversation offers to close it; a closed one says so and offers to reopen it", () => {
-    expect(textOf(pane())).toContain("Cerrar conversación");
-    expect(textOf(pane())).not.toContain("Cerrada");
-    const closed = textOf(
-      pane({ conversation: conversation({ status: "closed" }) }),
-    );
-    expect(closed).toContain("Reabrir conversación");
-    expect(closed).toContain("Cerrada");
-    expect(textOf(pane({}, "en"))).toContain("Close conversation");
-  });
-
-  test("the button waits while the status is being changed, and a failure to change it is said", () => {
-    expect(pane({ statusBusy: true })).toMatch(
-      /<button[^>]*\sdisabled=""[^>]*>Cerrar conversación/,
-    );
-    expect(pane({ statusFailed: true })).toContain('role="alert"');
-    expect(textOf(pane({ statusFailed: true }))).toContain(
-      "No se ha podido cambiar el estado",
-    );
+  test("there is nothing to close: no «Cerrar conversación», no «Cerrada», and no notice of the system between the messages", () => {
+    for (const locale of ["es", "en"] as const) {
+      const html = pane(
+        { conversation: conversation({ status: "closed" }) },
+        locale,
+      );
+      expect(textOf(html)).not.toMatch(
+        /Cerrar conversación|Reabrir|Cerrada|Close conversation|Reopen/,
+      );
+      expect(html).not.toContain("data-context-line");
+    }
+    // Only the two messages are drawn, as bubbles.
+    expect(pane().match(/data-direction/g)).toHaveLength(2);
   });
 
   test("a thread longer than what was read says earlier messages are not shown", () => {

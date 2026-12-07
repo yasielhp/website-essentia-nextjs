@@ -85,10 +85,6 @@ describe("who may", () => {
         ok: false,
         error: "forbidden",
       });
-      expect(await core.setInboxConversationStatus("t", null)).toEqual({
-        ok: false,
-        error: "forbidden",
-      });
       expect(await core.retryInboxMedia("t", 5)).toEqual({
         ok: false,
         error: "forbidden",
@@ -100,7 +96,7 @@ describe("who may", () => {
 });
 
 describe("marking a conversation read", () => {
-  test("its unread count goes to zero and nothing else changes", async () => {
+  test("opening it is attending it: unread to zero, the wait and its alert end, the conversation stays open", async () => {
     const result = await core.markInboxRead(
       "t",
       { conversationId: C },
@@ -110,9 +106,9 @@ describe("marking a conversation read", () => {
     expect(tables.whatsapp_conversations[0]).toMatchObject({
       unread_count: 0,
       updated_at: NOW.toISOString(),
-      // Reading is not answering.
-      unanswered_since: ago(30 * MIN),
-      alerted_at: ago(5 * MIN),
+      // The owner's decision, 2026-12-07: seen is attended (no «close»).
+      unanswered_since: null,
+      alerted_at: null,
       status: "open",
     });
   });
@@ -124,7 +120,12 @@ describe("marking a conversation read", () => {
       { clock },
     );
     expect(result).toEqual({ ok: true, marked: false });
-    expect(tables.whatsapp_conversations[0]!.unread_count).toBe(3);
+    expect(tables.whatsapp_conversations[0]).toMatchObject({
+      unread_count: 3,
+      // Nor attended: nobody has seen the newest message.
+      unanswered_since: ago(30 * MIN),
+      alerted_at: ago(5 * MIN),
+    });
   });
 
   test("with her last message in view it is marked", async () => {
@@ -134,7 +135,22 @@ describe("marking a conversation read", () => {
       { clock },
     );
     expect(result).toEqual({ ok: true, marked: true });
-    expect(tables.whatsapp_conversations[0]!.unread_count).toBe(0);
+    expect(tables.whatsapp_conversations[0]).toMatchObject({
+      unread_count: 0,
+      unanswered_since: null,
+      alerted_at: null,
+    });
+  });
+
+  test("a conversation already read but still waiting (read before 2026-12-07) is attended when opened", async () => {
+    load([conversation({ unread_count: 0 })]);
+    const result = await core.markInboxRead(
+      "t",
+      { conversationId: C, seenAt: ago(10 * MIN) },
+      { clock },
+    );
+    expect(result).toEqual({ ok: true, marked: true });
+    expect(tables.whatsapp_conversations[0]!.unanswered_since).toBeNull();
   });
 
   test("a conversation that is not there is `not_found`, with or without the mark", async () => {
@@ -163,66 +179,6 @@ describe("marking a conversation read", () => {
       });
     }
     expect(tables.whatsapp_conversations[0]!.unread_count).toBe(3);
-  });
-});
-
-describe("closing and reopening", () => {
-  test("closing ends the wait and its alert, and reads what was unread", async () => {
-    const result = await core.setInboxConversationStatus(
-      "t",
-      { conversationId: C, status: "closed" },
-      { clock },
-    );
-    expect(result).toEqual({ ok: true, status: "closed" });
-    expect(tables.whatsapp_conversations[0]).toMatchObject({
-      status: "closed",
-      unanswered_since: null,
-      alerted_at: null,
-      unread_count: 0,
-      updated_at: NOW.toISOString(),
-    });
-  });
-
-  test("reopening only opens it: the wait does not come back by itself", async () => {
-    load([
-      conversation({
-        status: "closed",
-        unanswered_since: null,
-        alerted_at: null,
-        unread_count: 0,
-      }),
-    ]);
-    const result = await core.setInboxConversationStatus(
-      "t",
-      { conversationId: C, status: "open" },
-      { clock },
-    );
-    expect(result).toEqual({ ok: true, status: "open" });
-    expect(tables.whatsapp_conversations[0]).toMatchObject({
-      status: "open",
-      unanswered_since: null,
-      unread_count: 0,
-    });
-  });
-
-  test("a conversation that is not there, a status that does not exist, an extra key", async () => {
-    expect(
-      await core.setInboxConversationStatus(
-        "t",
-        { conversationId: uuid(777), status: "closed" },
-        { clock },
-      ),
-    ).toEqual({ ok: false, error: "not_found" });
-    for (const input of [
-      { conversationId: C, status: "archived" },
-      { conversationId: C },
-      { conversationId: C, status: "closed", handler: "agent" },
-    ]) {
-      expect(
-        await core.setInboxConversationStatus("t", input, { clock }),
-      ).toEqual({ ok: false, error: "invalid" });
-    }
-    expect(tables.whatsapp_conversations[0]!.status).toBe("open");
   });
 });
 

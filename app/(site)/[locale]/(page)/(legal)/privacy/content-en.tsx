@@ -307,8 +307,9 @@ export function PrivacyEN() {
       </p>
       {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,
-          the 60 s signed address of a file, the context lines of the thread,
-          the 15-minute alert email without any message text, the 24-hour
+          the 60 s signed address of a file (the thread's lines of the
+          system's notices were taken out on 2026-12-07, and their sentence
+          with them), the 15-minute alert email without any message text, the 24-hour
           window, no template to a number that said BAJA or STOP) and from the
           plan's confirmed decisions (opening hours 08:00 to 17:00 Canary time,
           the alert goes to the centre's own address). */}
@@ -319,22 +320,17 @@ export function PrivacyEN() {
         them, from our management panel; the rest of the staff and our partners
         have no access. The files you send us are copied to a private store with
         no public address, and are opened only through a link that expires after
-        60 seconds and that the system gives only to an administrator. In that
-        same conversation the panel also shows the notices the system has
-        already sent to you (the confirmation and the reminder of your
-        appointments, with the subject of the email or the text of the WhatsApp
-        message as it went out, which include the details of the appointment,
-        and the names of the WhatsApp campaigns we have sent you). If a person
-        waits 15 minutes or more for an answer during the centre&apos;s opening
-        hours (08:00 to 17:00, Canary Islands time), we send an internal email
-        to the office, through Resend, with how many conversations are waiting,
-        the name we know each person by (the one on her record, or her WhatsApp
-        profile name, or her number) and since when; that email never includes
-        the text of your messages. Like any WhatsApp message, yours passes
-        through Meta, which carries it as a data processor and keeps the files
-        you send only temporarily, so that we can collect them. Your own use of
-        the WhatsApp application is also governed by WhatsApp&apos;s terms and
-        privacy policy.
+        60 seconds and that the system gives only to an administrator. If a
+        person waits 15 minutes or more for an answer during the centre&apos;s
+        opening hours (08:00 to 17:00, Canary Islands time), we send an internal
+        email to the office, through Resend, with how many conversations are
+        waiting, the name we know each person by (the one on her record, or her
+        WhatsApp profile name, or her number) and since when; that email never
+        includes the text of your messages. Like any WhatsApp message, yours
+        passes through Meta, which carries it as a data processor and keeps the
+        files you send only temporarily, so that we can collect them. Your own
+        use of the WhatsApp application is also governed by WhatsApp&apos;s
+        terms and privacy policy.
       </p>
       <p>
         We answer you in free text during the 24 hours that follow your last

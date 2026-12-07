@@ -62,7 +62,11 @@ export type InboxReadError = InboxFailure | "invalid" | "not_found";
 /** What a test may stand in for: the clock of the call. The routes pass nothing. */
 export type ReadOptions = { clock?: () => Date };
 
-export const INBOX_FILTERS = ["unanswered", "all", "closed"] as const;
+/**
+ * No «closed» since 2026-12-07 (the owner's decision): nothing closes a
+ * conversation any more, opening it is what attends it.
+ */
+export const INBOX_FILTERS = ["unanswered", "all"] as const;
 export type InboxFilter = (typeof INBOX_FILTERS)[number];
 
 /** Conversations per page of the list. */
@@ -328,9 +332,10 @@ export type ConversationListReply =
 /**
  * One page of the list, newest message first.
  *
- * `filter`: `unanswered` (open, with a message of hers nobody has answered),
- * `all` (every open conversation) or `closed`. A new message of hers reopens a
- * closed one, and answering one reopens it too. `q` searches by name or
+ * `filter`: `unanswered` (open, with a message of hers nobody has opened or
+ * answered since) or `all` (every open conversation). Nothing closes a
+ * conversation any more; one closed before 2026-12-07 is out of both, and a
+ * new message of hers or an answer reopens it. `q` searches by name or
  * number (at most 90 matches in all, so a search is for finding a person, not
  * for paging the whole inbox). `cursor` is the one a page gave back.
  */
@@ -365,10 +370,7 @@ export async function listConversations(
       let query = call.db
         .from("whatsapp_conversations")
         .select(CONVERSATION_COLUMNS);
-      query =
-        filter === "closed"
-          ? query.eq("status", "closed")
-          : query.eq("status", "open");
+      query = query.eq("status", "open");
       if (filter === "unanswered") {
         query = query.not("unanswered_since", "is", null);
       }
