@@ -826,6 +826,147 @@ describe("what the last step checks on the server", () => {
   });
 });
 
+describe("a service that is not on offer on the website (its two switches in Settings)", () => {
+  // «Se puede reservar» is `active`, «Se ve en la web» is `visible`; on offer
+  // is BOTH. The form's writes read the row themselves, every time: what a
+  // page showed, or what the site has kept, decides nothing here.
+  const SWITCHED_OFF: [string, Row][] = [
+    ["not bookable", { active: false, visible: true }],
+    ["off the website", { active: true, visible: false }],
+    ["both off", { active: false, visible: false }],
+  ];
+  const service = () => tables.service_settings[0]!;
+
+  test.each(SWITCHED_OFF)(
+    "%s: the last step refuses it with the answer of a service switched off, and nothing is written",
+    async (_label, switches) => {
+      tables.bookings.push(draftRow());
+      Object.assign(service(), switches);
+      expect(await actions.confirmPublicBooking(null, confirmation())).toEqual({
+        kind: "invalid",
+      });
+      expect(only().status).toBe("draft");
+      expect(events).toEqual([]);
+      expect(queried.filter((q) => /\.(insert|update)$/.test(q))).toEqual([]);
+    },
+  );
+
+  test.each(SWITCHED_OFF)(
+    "%s: nor is a booking written afresh when she has no draft",
+    async (_label, switches) => {
+      Object.assign(service(), switches);
+      expect(
+        await actions.confirmPublicBooking(
+          null,
+          confirmation({ draftId: null }),
+        ),
+      ).toEqual({ kind: "invalid" });
+      expect(tables.bookings).toEqual([]);
+    },
+  );
+
+  test.each(SWITCHED_OFF)(
+    "%s: it starts no draft",
+    async (_label, switches) => {
+      Object.assign(service(), switches);
+      expect(await actions.savePublicDraft(null, details())).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+      expect(tables.bookings).toEqual([]);
+    },
+  );
+
+  test.each(SWITCHED_OFF)(
+    "%s: nor a draft with no session type chosen yet (the path that used to skip the service)",
+    async (_label, switches) => {
+      Object.assign(service(), switches);
+      expect(
+        await actions.savePublicDraft(
+          null,
+          details({ tierId: null, staffId: null }),
+        ),
+      ).toEqual({ ok: false, error: "invalid" });
+      expect(tables.bookings).toEqual([]);
+      // The service's row was read, and nothing else was asked or written.
+      expect(queried).toEqual(["service_settings.select"]);
+    },
+  );
+
+  test("a service on offer still starts a draft before a session type is chosen, and its row is read on that path too", async () => {
+    Object.assign(service(), { active: true, visible: true });
+    const answer = await actions.savePublicDraft(
+      null,
+      details({ tierId: null, staffId: null }),
+    );
+    expect(answer.ok).toBe(true);
+    expect(only()).toMatchObject({
+      status: "draft",
+      service_id: "manual-therapies",
+    });
+    expect(queried[0]).toBe("service_settings.select");
+  });
+
+  test("a service with no row is not on offer, on either path", async () => {
+    tables.service_settings = [];
+    expect(await actions.savePublicDraft(null, details())).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(
+      await actions.savePublicDraft(
+        null,
+        details({ tierId: null, staffId: null }),
+      ),
+    ).toEqual({ ok: false, error: "invalid" });
+    expect(
+      await actions.confirmPublicBooking(null, confirmation({ draftId: null })),
+    ).toEqual({ kind: "invalid" });
+    expect(tables.bookings).toEqual([]);
+  });
+
+  test("a row read without the `visible` column (the database before the migration) is a service on the website", async () => {
+    // The rows of these tests carry no `visible` at all, as a database that
+    // has not been given the column answers once it is asked without it.
+    expect("visible" in service()).toBe(false);
+    tables.bookings.push(draftRow());
+    const answer = await actions.confirmPublicBooking(null, confirmation());
+    expect(answer.kind).toBe("promoted");
+    expect(only().status).toBe("pending");
+  });
+
+  test("another service being switched off does not touch this one", async () => {
+    Object.assign(tables.service_settings[1]!, {
+      active: false,
+      visible: false,
+    });
+    tables.bookings.push(draftRow());
+    const answer = await actions.confirmPublicBooking(null, confirmation());
+    expect(answer.kind).toBe("promoted");
+  });
+
+  test("switches that cannot be read are a failure: not a refusal, and never a pass", async () => {
+    failure = { table: "service_settings", kind: "select" };
+    expect(
+      await actions.savePublicDraft(
+        null,
+        details({ tierId: null, staffId: null }),
+      ),
+    ).toEqual({ ok: false, error: "failed" });
+    failure = { table: "service_settings", kind: "select" };
+    expect(await actions.savePublicDraft(null, details())).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    tables.bookings.push(draftRow());
+    failure = { table: "service_settings", kind: "select" };
+    expect(await actions.confirmPublicBooking(null, confirmation())).toEqual({
+      kind: "failed",
+    });
+    expect(only().status).toBe("draft");
+  });
+});
+
 describe("the rate limits, per address", () => {
   const deps = () => ({
     visitor: { claims: jar, ip: "203.0.113.7" },

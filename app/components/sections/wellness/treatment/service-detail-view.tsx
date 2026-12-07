@@ -19,8 +19,15 @@ type DetailService = ManualTherapyTreatment | FacialTreatment | IvProtocol;
 
 type DetailProps = {
   service: DetailService;
-  /** Where the booking buttons point — the two families differ. */
-  bookingHref: string;
+  /**
+   * Where the booking buttons point — the families differ. `null` while the
+   * service cannot be booked from the website (switched off in Settings: the
+   * page reads it on the server, `publicServiceState`): there is then no
+   * booking button anywhere on the page, a line where the main one was says
+   * that online booking is not available right now, and no voucher is offered
+   * (its checkout answers 404 while the service is not bookable online).
+   */
+  bookingHref: string | null;
   /** Back to the list this treatment belongs to. */
   backHref: string;
   /**
@@ -47,6 +54,7 @@ function ServiceHero({
 }: DetailProps & { hasBonuses: boolean }) {
   const t = useTranslations("wellness.treatments.serviceDetail");
   const tBonus = useTranslations("bonus.offer");
+  const tCommon = useTranslations("common");
   const heroRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,10 +104,20 @@ function ServiceHero({
         <p className="text-sand-500 mx-auto mt-6 max-w-xl leading-relaxed text-balance">
           {t(`${service.id}.description`)}
         </p>
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button variant="white" size="md" href={bookingHref}>
-            {t("bookSession")}
-          </Button>
+        {/* Where the main call to book was, while it cannot be booked online. */}
+        {!bookingHref && (
+          <p role="note" className="text-sand-100 mt-10 text-sm">
+            {tCommon("noOnlineBooking")}
+          </p>
+        )}
+        <div
+          className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row`}
+        >
+          {bookingHref && (
+            <Button variant="white" size="md" href={bookingHref}>
+              {t("bookSession")}
+            </Button>
+          )}
           <Button
             variant="outline-white"
             size="md"
@@ -193,6 +211,7 @@ function ServiceDetails({ service }: DetailProps) {
 
 function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
   const t = useTranslations("wellness.treatments.serviceDetail");
+  const tCommon = useTranslations("common");
   return (
     <section className="bg-petroleum-700">
       <div className="overflow-hidden">
@@ -201,14 +220,24 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
             <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
               {t("ctaHeading")}
             </h2>
+            {/* The line invites to book online: while that cannot be done it
+                says so instead, and the way back to the list is what is left. */}
             <p className="text-sand-500 max-w-md leading-relaxed">
-              {t("ctaBody", { service: t(`${service.id}.title`) })}
+              {bookingHref
+                ? t("ctaBody", { service: t(`${service.id}.title`) })
+                : tCommon("noOnlineBooking")}
             </p>
             <div className="flex flex-col items-center gap-3 sm:flex-row">
-              <Button variant="white" size="md" href={bookingHref}>
-                {t("bookSession")}
-              </Button>
-              <Button variant="outline-white" size="md" href={backHref}>
+              {bookingHref && (
+                <Button variant="white" size="md" href={bookingHref}>
+                  {t("bookSession")}
+                </Button>
+              )}
+              <Button
+                variant={bookingHref ? "outline-white" : "white"}
+                size="md"
+                href={backHref}
+              >
                 {t("viewAll")}
               </Button>
             </div>
@@ -228,8 +257,12 @@ export function ServiceDetailView({
   bonusFamily,
   metaLine,
 }: DetailProps) {
+  // A service that cannot be booked from the website sells no voucher on it
+  // either: the plans are not even read, so neither the hero's button nor the
+  // offer at the bottom shows one.
+  const family = bookingHref ? bonusFamily : undefined;
   // One read feeds the hero's button and the offer at the bottom.
-  const plans = useBonusPlans(service.title, Boolean(bonusFamily));
+  const plans = useBonusPlans(service.title, Boolean(family));
   return (
     <>
       <ServiceHero
@@ -245,9 +278,7 @@ export function ServiceDetailView({
         backHref={backHref}
       />
       {/* The bonuses; nothing at all if the treatment has none. */}
-      {bonusFamily && (
-        <BonusOffer plans={plans} family={bonusFamily} slug={service.id} />
-      )}
+      {family && <BonusOffer plans={plans} family={family} slug={service.id} />}
       <ServiceCta
         service={service}
         bookingHref={bookingHref}

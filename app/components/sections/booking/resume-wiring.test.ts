@@ -16,11 +16,13 @@ const CONTENT = readFileSync(
   "utf8",
 );
 const start = CONTENT.indexOf("const resumeHandled = useRef(false);");
-const EFFECT = CONTENT.slice(start, CONTENT.indexOf("}, [firstStep]);", start));
+const end = CONTENT.indexOf("}, [firstStep, offered]);", start);
+const EFFECT = CONTENT.slice(start, end);
 
 describe("on load, the link of the email rebuilds the booking", () => {
   test("it is read once, and the token leaves the address before the server is asked", () => {
     expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
     expect(EFFECT).toMatch(/if \(resumeHandled\.current\) return;/);
     expect(EFFECT).toMatch(/resumeHandled\.current = true;/);
     expect(EFFECT).toContain("window.history.replaceState(");
@@ -38,13 +40,28 @@ describe("on load, the link of the email rebuilds the booking", () => {
   });
 
   test("a booking that comes back is a NEW one: no draft, no contact of before; its coupon is kept where the payment step reads it", () => {
-    expect(EFFECT).toContain("resumePlan(answer)");
+    expect(EFFECT).toContain("resumePlan(answer, offeredServices(offered))");
     expect(EFFECT).toContain("setLocal(INITIAL_LOCAL_STATE)");
     expect(EFFECT).toContain('dispatch({ type: "RESUME", state: plan.state })');
     expect(EFFECT).toContain("writeAppliedCode(plan.couponCode)");
     expect(EFFECT).toContain("clearUsedCode()");
     expect(EFFECT.indexOf("writeAppliedCode(")).toBeLessThan(
       EFFECT.indexOf('type: "RESUME"'),
+    );
+  });
+
+  test("only into a service the form offers: the plan is handed the services that can be booked from the website today", () => {
+    // The states come from the site's layout (read on the server); the form
+    // asks nothing of its own. A booking of a service that is not among them
+    // is an invalid link (`resumePlan`), never the step that pays.
+    expect(CONTENT).toContain("const serviceStates = useServiceStates();");
+    expect(CONTENT).toMatch(
+      /const offered = useMemo\(\s*\(\) => offeredServiceIds\(serviceStates\),\s*\[serviceStates\],\s*\);/,
+    );
+    // And the same list decides what a link preselects and what a saved
+    // visit comes back with (`initState`).
+    expect(CONTENT).toMatch(
+      /\{ slug, startStep: treatmentId \? 1 : 0, offered \},\s*initState,/,
     );
   });
 

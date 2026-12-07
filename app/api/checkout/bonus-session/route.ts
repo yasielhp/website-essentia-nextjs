@@ -5,14 +5,19 @@ import { getAppUrl } from "@/lib/env";
 import { bonusCheckoutSchema } from "@/lib/schemas";
 import { bonusOrderId, toCents } from "@/lib/bonuses/orders";
 import { bonusCheckoutHref, bonusRouteForTier } from "@/lib/bonuses/routes";
+import { readServiceState } from "@/lib/services/read-state";
+import { isOffered } from "@/lib/services/state";
 
 /**
  * Starts the payment for a bonus bought on the public site.
  *
  * Anonymous by nature, so it trusts nothing but the plan's id: the price,
  * sessions and validity are read from the database, and only for a plan that is
- * active on a session type that is active. They are copied onto the order, so
- * a price changed afterwards cannot alter what this client is charged.
+ * active on a session type that is active, of a service that can be booked
+ * from the website (its two switches in Settings: one switched off sells no
+ * voucher online, and this is where that is decided, on a read of its own).
+ * They are copied onto the order, so a price changed afterwards cannot alter
+ * what this client is charged.
  *
  * The response is the Redsys form and nothing else; the order is not echoed
  * back, and personal data is never logged.
@@ -71,6 +76,16 @@ export async function POST(req: NextRequest) {
   // payment page is not for sale online, whatever the plan says.
   const route = bonusRouteForTier(tier.label);
   if (!route) {
+    return NextResponse.json({ error: "Bonus not available" }, { status: 404 });
+  }
+
+  // Nor is the voucher of a service that cannot be booked from the website
+  // (not bookable, or off the site): the same answer as a plan that is off,
+  // which says nothing about why. Read here, not taken from what the site has
+  // kept: a page left open from before the switch still pays through this.
+  // A read that fails sells nothing, as the reads above.
+  const service = await readServiceState(db, route.family);
+  if (!service || service === "failed" || !isOffered(service)) {
     return NextResponse.json({ error: "Bonus not available" }, { status: 404 });
   }
 

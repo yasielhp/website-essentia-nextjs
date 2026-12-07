@@ -9,6 +9,7 @@ import { bookableServices } from "@/data/services-data";
 import type { ColorSettings } from "@/utils/color-settings";
 import type { TierRow, ModalState } from "@/types/settings";
 import { TierModal } from "@/components/dashboard/settings/tier-modal";
+import { ServiceSwitches } from "@/components/dashboard/settings/service-switches";
 import { Button } from "@/components/ui/button";
 import { TierThumbnail } from "@/components/ui/tier-thumbnail";
 
@@ -210,50 +211,55 @@ export function BookingsSettings() {
     void init();
   }, []);
 
-  // ── Skeleton ──
-
-  if (!data.mounted) {
-    return (
-      <div className="flex flex-col gap-4">
-        {/* Same shape as the loaded page: one list of rows. */}
-        <div className="flex h-10 items-center">
-          <div className="bg-sand-100 h-7 w-48 animate-pulse rounded" />
-        </div>
-        <div className="flex flex-col gap-2">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="border-sand-200 flex items-center gap-4 rounded-2xl border bg-white p-3"
-            >
-              <div className="bg-sand-100 size-16 shrink-0 animate-pulse rounded-xl" />
-              <div className="flex flex-1 flex-col gap-1.5">
-                <div className="bg-sand-100 h-4 w-40 animate-pulse rounded" />
-                <div className="bg-sand-100 h-3 w-28 animate-pulse rounded" />
-              </div>
-              <div className="bg-sand-100 h-10 w-24 animate-pulse rounded-full" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
+  // The services' own switches («Se puede reservar», «Se ve en la web») come
+  // first, over the session types, and load on their own: they are the same
+  // element whether the list under them has arrived or not, so they are read
+  // once.
   return (
-    <div>
-      <ServicesContent
-        serviceTiers={data.serviceTiers}
-        onEditTier={(serviceId, tier) =>
-          dispatch({ type: "SET_MODAL", modal: { serviceId, tier } })
-        }
-      />
+    <div className="flex flex-col gap-8">
+      <ServiceSwitches />
 
-      {data.modal && (
-        <TierModal
-          modal={data.modal}
-          onClose={() => dispatch({ type: "SET_MODAL", modal: null })}
-          onSaved={reloadServiceTiers}
-          onRefresh={loadServiceTiers}
-        />
+      {!data.mounted ? (
+        // ── Skeleton ──
+        <div className="flex flex-col gap-4">
+          {/* Same shape as the loaded list: one list of rows. */}
+          <div className="flex h-10 items-center">
+            <div className="bg-sand-100 h-7 w-48 animate-pulse rounded" />
+          </div>
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="border-sand-200 flex items-center gap-4 rounded-2xl border bg-white p-3"
+              >
+                <div className="bg-sand-100 size-16 shrink-0 animate-pulse rounded-xl" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <div className="bg-sand-100 h-4 w-40 animate-pulse rounded" />
+                  <div className="bg-sand-100 h-3 w-28 animate-pulse rounded" />
+                </div>
+                <div className="bg-sand-100 h-10 w-24 animate-pulse rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <ServicesContent
+            serviceTiers={data.serviceTiers}
+            onEditTier={(serviceId, tier) =>
+              dispatch({ type: "SET_MODAL", modal: { serviceId, tier } })
+            }
+          />
+
+          {data.modal && (
+            <TierModal
+              modal={data.modal}
+              onClose={() => dispatch({ type: "SET_MODAL", modal: null })}
+              onSaved={reloadServiceTiers}
+              onRefresh={loadServiceTiers}
+            />
+          )}
+        </div>
       )}
     </div>
   );

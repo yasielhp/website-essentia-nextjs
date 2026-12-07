@@ -14,6 +14,10 @@ import {
  *
  *  - `invalid`: the link does not work (any reason; the server never says
  *    which). She is told so and gets the form as it would be without the link.
+ *    So is a booking of a service the form does not offer (`services`: the
+ *    form hands in the ones that can be booked from the website today): it is
+ *    not brought back to the step that pays. The server refuses it as well
+ *    (`resumeBookingCore` reads the service's switches itself).
  *  - `resume`: the form is rebuilt with the booking's values on the step that
  *    PAYS, as a NEW booking (the caller drops any draft id: the last step then
  *    writes a booking afresh). The coupon's code, when the booking carried one,

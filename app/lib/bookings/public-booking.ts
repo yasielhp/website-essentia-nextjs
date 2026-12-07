@@ -16,6 +16,8 @@ import {
 } from "@/lib/coupons/booking-judge";
 import type { ConfirmCouponRefused } from "@/lib/coupons/types";
 import { normalizeEmail } from "@/utils/contact";
+import { readServiceState } from "@/lib/services/read-state";
+import { isOffered } from "@/lib/services/state";
 import { isSlotTaken } from "./slot-taken";
 import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
@@ -276,23 +278,34 @@ export async function publicSession(
 /**
  * The session type, checked against the service, and the professional,
  * checked against the session type. Only what the form could have offered:
- * a service the site books and the centre has switched on, a session type of
- * that service that is on sale, a professional assigned to it. `null` when
- * any is not; `"failed"` when the database did not answer.
+ * a service the site books and the centre OFFERS on the website (both of its
+ * switches in Settings: on the site, and bookable; `isOffered`), a session
+ * type of that service that is on sale, a professional assigned to it. `null`
+ * when any is not; `"failed"` when the database did not answer.
+ *
+ * THIS is where a service that is not on offer is refused, whatever a page
+ * showed: the service's row is read here, every time, and never taken from
+ * what the site has kept. It is read on EVERY path, also when no session type
+ * was sent (a draft may be started before one is chosen): a service that is
+ * switched off starts no draft and makes no booking.
  */
 async function readChoice(
   db: Db,
   input: { serviceId: string; tierId: string | null; staffId: string | null },
 ): Promise<{ tier: TierRow | null; staffIds: string[] } | null | "failed"> {
   if (!bookableServices.some((s) => s.id === input.serviceId)) return null;
-  if (!input.tierId) return input.staffId ? null : { tier: null, staffIds: [] };
+  // A professional with no session type is nothing the form could send.
+  if (!input.tierId && input.staffId) return null;
+
+  if (!input.tierId) {
+    const service = await readServiceState(db, input.serviceId);
+    if (service === "failed") return "failed";
+    if (!service || !isOffered(service)) return null;
+    return { tier: null, staffIds: [] };
+  }
 
   const [service, tierRead, staffRead] = await Promise.all([
-    db
-      .from("service_settings")
-      .select("id, active")
-      .eq("id", input.serviceId)
-      .maybeSingle(),
+    readServiceState(db, input.serviceId),
     db
       .from("service_tiers")
       .select(
@@ -302,10 +315,11 @@ async function readChoice(
       .maybeSingle(),
     db.from("staff_tiers").select("staff_id").eq("tier_id", input.tierId),
   ]);
-  if (service.error || tierRead.error || staffRead.error) return "failed";
-  if ((service.data as { active: boolean | null } | null)?.active !== true) {
-    return null;
+  if (service === "failed" || tierRead.error || staffRead.error) {
+    return "failed";
   }
+  // No row, not bookable, or not on the website: not on offer.
+  if (!service || !isOffered(service)) return null;
   const tier = tierRead.data as TierRow | null;
   // A session type of another service would price this one by its rate, and
   // one switched off is not on sale.

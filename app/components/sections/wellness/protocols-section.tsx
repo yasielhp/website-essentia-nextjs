@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { treatments, type Treatment } from "./data";
+import { useServiceStates } from "@/components/service-states";
+import { hiddenServiceRoutes } from "@/lib/services/state";
 
 // Extract slug from href like "/wellness/contrast-therapy"
 function slugFromHref(href: string): string {
@@ -84,9 +86,14 @@ function TreatmentCard({
 
 export default function ProtocolsSection() {
   const t = useTranslations("wellness.protocols");
+  // A service switched off the site in Settings («Se ve en la web») has no
+  // page, so it has no card here either (read by the layout on the server).
+  const hidden = hiddenServiceRoutes(useServiceStates());
   // Bookable first and larger; what is still coming sits below in a smaller
   // row. Split by the flag rather than by position, so the list can grow.
-  const bookable = treatments.filter((t) => !t.comingSoon);
+  const bookable = treatments.filter(
+    (t) => !t.comingSoon && !hidden.includes(t.href),
+  );
   const upcoming = treatments.filter((t) => t.comingSoon);
 
   return (
@@ -106,15 +113,17 @@ export default function ProtocolsSection() {
 
             {/* ── Grid ── */}
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {bookable.map((treatment) => (
-                  <TreatmentCard
-                    key={treatment.href}
-                    treatment={treatment}
-                    tall
-                  />
-                ))}
-              </div>
+              {bookable.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {bookable.map((treatment) => (
+                    <TreatmentCard
+                      key={treatment.href}
+                      treatment={treatment}
+                      tall
+                    />
+                  ))}
+                </div>
+              )}
               {upcoming.length > 0 && (
                 <div
                   className={`grid grid-cols-1 gap-4 ${

@@ -45,6 +45,11 @@ afterAll(() => {
 
 let booking: Record<string, unknown> | null;
 let tier: Record<string, unknown> | null;
+/** The service's row of `service_settings`: its two switches. */
+let service: Record<string, unknown> | null;
+let serviceError: unknown;
+/** Whether the table has the `visible` column yet (migration 20261207). */
+let hasVisibleColumn: boolean;
 let couponRow: { coupon_id: string | null } | null;
 let couponError: unknown;
 let coupon: Record<string, unknown> | null;
@@ -62,6 +67,18 @@ const respond = (table: string, chain: Step[]) => {
         : { data: booking, error: null };
     case "service_tiers":
       return { data: tier, error: null };
+    case "service_settings":
+      if (serviceError) return { data: null, error: serviceError };
+      if (/\bvisible\b/.test(select) && !hasVisibleColumn) {
+        return {
+          data: null,
+          error: {
+            code: "42703",
+            message: "column service_settings.visible does not exist",
+          },
+        };
+      }
+      return { data: service, error: null };
     case "coupons":
       return { data: coupon, error: null };
     case "profiles":
@@ -112,6 +129,9 @@ beforeEach(() => {
     price_center_eur: "80.00",
     active: true,
   };
+  service = { id: SERVICE, active: true, visible: true };
+  serviceError = null;
+  hasVisibleColumn = true;
   couponRow = { coupon_id: null };
   couponError = null;
   coupon = null;
@@ -244,6 +264,59 @@ describe("what is answered `{ ok: false }`, and only that", () => {
     }
   });
 
+  test("a service that can no longer be booked from the website: not bookable, off the site, both, or with no row", async () => {
+    for (const row of [
+      { id: SERVICE, active: false, visible: true },
+      { id: SERVICE, active: true, visible: false },
+      { id: SERVICE, active: false, visible: false },
+      null,
+    ]) {
+      beforeEachReset();
+      service = row;
+      expect({
+        row,
+        answer: await resumeBookingCore({ token: token() }, deps()),
+      }).toEqual({ row, answer: { ok: false } });
+    }
+  });
+
+  test("the switches are read from the database itself, by the service's id, and only read", async () => {
+    await resumeBookingCore({ token: token() }, deps());
+    const reads = log.filter((q) => q.table === "service_settings");
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.chain.map((s) => s.name)).toEqual([
+      "select",
+      "eq",
+      "maybeSingle",
+    ]);
+    expect(reads[0]!.chain[0]!.args).toEqual(["id, active, visible"]);
+    expect(reads[0]!.chain[1]!.args).toEqual(["id", SERVICE]);
+  });
+
+  test("a database without the `visible` column yet: asked again without it, and the booking is resumed", async () => {
+    hasVisibleColumn = false;
+    service = { id: SERVICE, active: true };
+    expect((await resumeBookingCore({ token: token() }, deps())).ok).toBe(true);
+    expect(
+      log
+        .filter((q) => q.table === "service_settings")
+        .map((q) => q.chain[0]!.args[0]),
+    ).toEqual(["id, active, visible", "id, active"]);
+
+    // «Se puede reservar» is the column that was already there: it counts.
+    service = { id: SERVICE, active: false };
+    expect(await resumeBookingCore({ token: token() }, deps())).toEqual({
+      ok: false,
+    });
+  });
+
+  test("switches that cannot be read resume nothing", async () => {
+    serviceError = { message: "boom" };
+    expect(await resumeBookingCore({ token: token() }, deps())).toEqual({
+      ok: false,
+    });
+  });
+
   test("an expired token and a tampered one, refused before anything is read", async () => {
     const expired = token(new Date(NOW.getTime() - RESUME_TOKEN_TTL_MS - 1));
     const d = deps();
@@ -350,4 +423,7 @@ function beforeEachReset() {
     price_center_eur: "80.00",
     active: true,
   };
+  service = { id: SERVICE, active: true, visible: true };
+  serviceError = null;
+  hasVisibleColumn = true;
 }

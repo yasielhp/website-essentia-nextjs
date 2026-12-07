@@ -1814,6 +1814,58 @@
       "disconnecting": "Desconectando…",
       "connect": "Conectar Google Calendar"
     },
+    "serviceSwitches": {
+      "heading": "Servicios",
+      "intro": "Decide, para cada servicio, si las clientas lo ven en la web y si pueden reservarlo desde ella. El equipo puede reservarlo siempre desde el panel, y las reservas que ya existen no cambian.",
+      "loading": "Cargando los servicios…",
+      "failed": "No se pudo leer el estado de los servicios.",
+      "retry": "Reintentar",
+      "fields": {
+        "active": "Se puede reservar",
+        "visible": "Se ve en la web"
+      },
+      "switchLabel": {
+        "active": "Se puede reservar: {name}",
+        "visible": "Se ve en la web: {name}"
+      },
+      "status": {
+        "offered": "Se ve en la web y las clientas pueden reservarlo desde ella.",
+        "notBookable": "Se ve en la web, pero las clientas no pueden reservarlo desde ella.",
+        "hidden": "No se ve en la web, así que tampoco se puede reservar desde ella, diga lo que diga «Se puede reservar»."
+      },
+      "offDialog": {
+        "active": {
+          "title": "¿Dejar de aceptar reservas online de «{name}»?",
+          "body": "Las clientas no podrán reservarlo desde la web: desaparecen sus botones de reserva y deja de salir en el formulario. Sus páginas siguen en la web, con un aviso de que ahora mismo no se puede reservar online."
+        },
+        "visible": {
+          "title": "¿Quitar «{name}» de la web?",
+          "body": "Sus páginas desaparecen de la web (el listado, cada tratamiento y su entrada en el menú) y tampoco se podrá reservar desde ella."
+        },
+        "note": "El equipo puede seguir reservándolo desde el panel, y las reservas que ya existen no cambian.",
+        "yes": "Apagar",
+        "working": "Apagando…",
+        "no": "Cancelar"
+      },
+      "saved": {
+        "active": {
+          "on": "«{name}» ya se puede reservar desde la web",
+          "off": "«{name}» ya no se puede reservar desde la web"
+        },
+        "visible": {
+          "on": "«{name}» ya se ve en la web",
+          "off": "«{name}» ya no se ve en la web"
+        }
+      },
+      "errors": {
+        "forbidden": "Solo una persona administradora puede cambiarlo, o tu sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
+        "invalid": "No se pudo cambiar «{name}»: la petición no es válida. Recarga la página e inténtalo de nuevo.",
+        "not_found": "«{name}» no está en la base de datos, así que no hay nada que cambiar.",
+        "failed": "No se pudo guardar el cambio de «{name}». Inténtalo de nuevo.",
+        "timeout": "El servidor no contestó a tiempo: puede que el cambio de «{name}» se haya guardado o no. El estado se vuelve a leer para que lo compruebes.",
+        "generic": "Algo ha fallado al cambiar «{name}». El estado se vuelve a leer; compruébalo antes de intentarlo de nuevo."
+      }
+    },
     "services": {
       "heading": "Todas las sesiones",
       "edit": "Editar",

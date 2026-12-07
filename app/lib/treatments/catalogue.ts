@@ -34,22 +34,36 @@ export type CatalogueEntry = {
  * less the ones whose session type is switched off (`hidden`, the ids from
  * `listHiddenTreatments`): the site has no page for them while they are off,
  * so an assistant is not told of them either.
+ *
+ * `offered` is for the VISITORS' door only (WebMCP): the ids of the services
+ * that can be booked from the website (their two switches in Settings,
+ * `offeredServiceIds`). A service that is not among them is left out with its
+ * treatments. Left out (the centre's own assistants, who book for the team
+ * whatever the switches say), every service is listed.
  */
 export function serviceCatalogue(
   prices: readonly TierPrice[],
   locale: SupportedLocale,
   hidden: readonly string[] = [],
+  offered?: readonly string[],
 ): CatalogueEntry[] {
+  const listed = (serviceId: string) =>
+    offered === undefined || offered.includes(serviceId);
   return [
-    ...bookableServices.map((service) => ({
-      id: service.id,
-      category: service.category,
-      title: service.title,
-      description: service.description,
-      durations: service.durations,
-    })),
+    ...bookableServices
+      .filter((service) => listed(service.id))
+      .map((service) => ({
+        id: service.id,
+        category: service.category,
+        title: service.title,
+        description: service.description,
+        durations: service.durations,
+      })),
     ...manualTherapyTreatments
-      .filter((treatment) => !hidden.includes(treatment.id))
+      .filter(
+        (treatment) =>
+          listed("manual-therapies") && !hidden.includes(treatment.id),
+      )
       .map((treatment) => {
         const price = priceText(
           prices,

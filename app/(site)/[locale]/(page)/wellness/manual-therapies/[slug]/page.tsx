@@ -10,6 +10,10 @@ import {
   isTreatmentHidden,
   listPublicTierPrices,
 } from "@/lib/treatments/public-prices";
+import {
+  isServiceShown,
+  publicServiceState,
+} from "@/lib/services/public-state";
 
 // The page prints the price of its session type, which the centre changes
 // from the dashboard: it is rebuilt at most every five minutes so a new price
@@ -38,6 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // off: no title or description of its own on the 404 either.
   if (!service || (await isTreatmentHidden("manual-therapies", slug)))
     return {};
+  // Nor has any treatment of a service that is switched off the site.
+  if (!(await isServiceShown("manual-therapies"))) return {};
 
   const t = await getTranslations({ locale, namespace: "wellness.treatments" });
   const cardKey = `manualTherapiesCards.${slug}`;
@@ -81,6 +87,12 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
   // engine to drop it until then, where a redirect to the list would be read
   // as a soft 404 (or, permanent, be kept by browsers after it is back).
   if (!found || (await isTreatmentHidden("manual-therapies", slug))) notFound();
+  // The whole service's two switches in Settings. Off the site («Se ve en la
+  // web»): none of its treatments has a page, the same 404. On the site but
+  // not bookable online: the page stays, with no booking button and no
+  // voucher offer. Never throws; a read that fails hides and blocks nothing.
+  const { shown, offered } = await publicServiceState("manual-therapies");
+  if (!shown) notFound();
   // The view is a client component, so what it is handed is written into the
   // page: without the labels its session type has carried, which are for the
   // server to find it by and not for the page to show.
@@ -115,7 +127,11 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
       />
       <ServiceDetailView
         service={service}
-        bookingHref={`/booking?service=manual-therapies&treatment=${service.id}`}
+        bookingHref={
+          offered
+            ? `/booking?service=manual-therapies&treatment=${service.id}`
+            : null
+        }
         backHref="/wellness/manual-therapies#treatments"
         bonusFamily="manual-therapies"
         metaLine={metaLine}

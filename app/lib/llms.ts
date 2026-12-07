@@ -11,6 +11,7 @@ import {
   NOTHING_HIDDEN,
   type HiddenTreatments,
 } from "@/lib/treatments/visibility";
+import { SERVICE_IDS } from "@/lib/services/state";
 
 /**
  * The two files the site publishes for assistants, `/llms.txt` and
@@ -25,7 +26,9 @@ import {
  *
  * So: nothing here is a figure or a name typed for these files. Only what can
  * be booked today is listed (a service that is announced and not open has no
- * place in them, nor a treatment whose session type the centre switched off),
+ * place in them, nor a treatment whose session type the centre switched off,
+ * nor a service the centre switched off in Settings: one that cannot be booked
+ * from the website, or is not on it at all, is left out whole, `offered`),
  * and NO PRICE: the centre changes its prices itself, and each treatment's own
  * page prints the current one.
  *
@@ -35,7 +38,8 @@ import {
  * `listAllHiddenTreatments`), and a file written at build time would go on
  * listing a treatment after it was switched off, or leave it out after it was
  * switched back on, until somebody rebuilt it and deployed. Pure: the hidden
- * treatments are handed in, and nothing hidden is the default.
+ * treatments and the services on offer are handed in (`listServiceStates`),
+ * and nothing hidden, every service offered, is the default.
  */
 
 const SITE = `https://${contact.domain}`;
@@ -82,11 +86,13 @@ function family(id: string, entries: Entry[], note?: string): Family {
 }
 
 /**
- * The services that can be booked today, each with its treatments, less those
+ * The services that can be booked today (`offered`: the ids of those that are
+ * on the website AND bookable from it), each with its treatments, less those
  * whose session type is switched off (`hidden`).
  */
 export function llmsFamilies(
   hidden: HiddenTreatments = NOTHING_HIDDEN,
+  offered: readonly string[] = SERVICE_IDS,
 ): Family[] {
   const manualUrl = `${SITE}/wellness/manual-therapies`;
   const facialUrl = `${SITE}/wellness/facial-therapies`;
@@ -128,11 +134,34 @@ export function llmsFamilies(
       })),
       enMedicine.iv.disclaimer,
     ),
-  ];
+  ].filter((f) => offered.includes(f.id));
 }
 
-const SUMMARY =
-  "Essentia is a longevity centre and social wellness club in Santa Cruz de Tenerife, Canary Islands, Spain. Today it offers manual therapies, therapeutic facials and IV therapy, booked online and given at the centre.";
+const ABOUT =
+  "Essentia is a longevity centre and social wellness club in Santa Cruz de Tenerife, Canary Islands, Spain.";
+
+/** Said in place of the services while none can be booked from the website. */
+const NO_ONLINE_BOOKING = "Online booking is not available right now.";
+
+/** Each service as the summary names it, inside a sentence. */
+const IN_A_SENTENCE: Record<string, string> = {
+  "manual-therapies": "manual therapies",
+  "facial-therapies": "therapeutic facials",
+  "intravenous-therapy": "IV therapy",
+};
+
+/** "a", "a and b", "a, b and c". */
+function listed(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** What the centre is and what it offers today: only the services listed. */
+function summary(families: Family[]): string {
+  if (families.length === 0) return `${ABOUT} ${NO_ONLINE_BOOKING}`;
+  const names = families.map((f) => IN_A_SENTENCE[f.id] ?? f.title);
+  return `${ABOUT} Today it offers ${listed(names)}, booked online and given at the centre.`;
+}
 
 const NO_PRICES =
   "Prices are not listed in this file. The centre changes them, and the current price of each treatment is on its own page, under its name, next to how long it lasts.";
@@ -175,22 +204,32 @@ const LEGAL: { label: string; path: string }[] = [
 const social = () =>
   contact.socialMedia.map((s) => `- ${s.name}: ${s.url}`).join("\n");
 
+/**
+ * The pages to list: without the booking page while nothing can be booked
+ * from the website (the page is there, and says so, but it is not a place to
+ * send anybody).
+ */
+const pagesFor = (bookable: boolean) =>
+  PAGES.filter((p) => bookable || p.path !== "/booking");
+
 /** `/llms.txt`: the short index. */
 export function buildLlmsTxt(
   hidden: HiddenTreatments = NOTHING_HIDDEN,
+  offered: readonly string[] = SERVICE_IDS,
 ): string {
-  const families = llmsFamilies(hidden);
+  const families = llmsFamilies(hidden, offered);
+  const bookable = families.length > 0;
   return [
     "# Essentia Wellness Club",
     "",
-    `> ${SUMMARY}`,
+    `> ${summary(families)}`,
     "",
     `- Website: ${SITE}`,
     `- Address: ${ADDRESS}`,
     `- Map: ${contact.mapsUrl}`,
     `- Email: ${contact.email}`,
     `- Phone: ${contact.phone}`,
-    `- Booking: ${SITE}/booking`,
+    ...(bookable ? [`- Booking: ${SITE}/booking`] : []),
     social(),
     "- Languages: English and Spanish (the Spanish pages are under /es/)",
     "",
@@ -200,7 +239,7 @@ export function buildLlmsTxt(
     "",
     "## Services",
     "",
-    "Bookable online, given at the centre.",
+    bookable ? "Bookable online, given at the centre." : NO_ONLINE_BOOKING,
     "",
     ...families.map(
       (f) =>
@@ -215,7 +254,9 @@ export function buildLlmsTxt(
     "",
     "## Pages",
     "",
-    ...PAGES.map((p) => `- [${p.label}](${SITE}${p.path}): ${p.note}`),
+    ...pagesFor(bookable).map(
+      (p) => `- [${p.label}](${SITE}${p.path}): ${p.note}`,
+    ),
     "",
     "## Optional",
     "",
@@ -228,12 +269,14 @@ export function buildLlmsTxt(
 /** `/llms-full.txt`: every treatment, with its description. */
 export function buildLlmsFullTxt(
   hidden: HiddenTreatments = NOTHING_HIDDEN,
+  offered: readonly string[] = SERVICE_IDS,
 ): string {
-  const families = llmsFamilies(hidden);
+  const families = llmsFamilies(hidden, offered);
+  const bookable = families.length > 0;
   return [
     "# Essentia Wellness Club — Complete Reference",
     "",
-    `> ${SUMMARY}`,
+    `> ${summary(families)}`,
     "",
     "---",
     "",
@@ -252,7 +295,9 @@ export function buildLlmsFullTxt(
     "",
     "## Booking and prices",
     "",
-    `- **Booking:** ${SITE}/booking — choose the service, the treatment, the day and the hour, and pay the full price online.`,
+    bookable
+      ? `- **Booking:** ${SITE}/booking — choose the service, the treatment, the day and the hour, and pay the full price online.`
+      : `- **Booking:** ${NO_ONLINE_BOOKING}`,
     "- **Where:** every session takes place at the centre.",
     `- **Prices:** ${NO_PRICES}`,
     `- **Payment and cancellation:** ${PAYMENT_POLICY}`,
@@ -279,7 +324,9 @@ export function buildLlmsFullTxt(
     "",
     "## Other pages",
     "",
-    ...PAGES.map((p) => `- **${p.label}:** ${SITE}${p.path} — ${p.note}`),
+    ...pagesFor(bookable).map(
+      (p) => `- **${p.label}:** ${SITE}${p.path} — ${p.note}`,
+    ),
     ...LEGAL.map((p) => `- **${p.label}:** ${SITE}${p.path}`),
     "",
   ].join("\n");

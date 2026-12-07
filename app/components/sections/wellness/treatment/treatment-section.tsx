@@ -89,6 +89,26 @@ function TreatmentHero({ data }: { data: TreatmentData }) {
   );
 }
 
+// ─── When the service cannot be booked online ────────────────
+
+/**
+ * Said ONCE over the cards of a service that is on the site and cannot be
+ * booked from it («Se puede reservar» switched off in Settings): each card
+ * then has no «Reservar» button, and this line is the reason. Not on every
+ * card: the same sentence twelve times says nothing more.
+ */
+function NoOnlineBookingNote() {
+  const t = useTranslations("common");
+  return (
+    <p
+      role="note"
+      className="border-sand-200 text-petroleum-500 mx-auto mb-8 max-w-2xl rounded-xl border bg-white px-4 py-3 text-center text-sm"
+    >
+      {t("noOnlineBooking")}
+    </p>
+  );
+}
+
 // ─── Manual Therapies — treatment grid ───────────────────────
 
 /**
@@ -100,13 +120,18 @@ function TreatmentHero({ data }: { data: TreatmentData }) {
  * shows its length alone; so does every card when the read failed. One whose
  * session type the centre switched off has no card at all while it is off
  * (`hidden`), and is back on the list when it is switched on again.
+ *
+ * `bookable` is the whole service's (`TreatmentSection`): while it cannot be
+ * booked from the website no card links to the booking form.
  */
 function ManualTherapiesSection({
   lines,
   hidden,
+  bookable,
 }: {
   lines: Record<string, string>;
   hidden: readonly string[];
+  bookable: boolean;
 }) {
   const t = useTranslations("wellness.treatments");
 
@@ -130,6 +155,8 @@ function ManualTherapiesSection({
         <p className="border-sand-200 text-petroleum-500 mx-auto mb-12 max-w-2xl border-y py-6 text-center text-sm leading-relaxed">
           {t("aromaNote")}
         </p>
+
+        {!bookable && <NoOnlineBookingNote />}
 
         <div className="flex flex-col gap-4">
           {manualServices.map((service) => (
@@ -156,14 +183,16 @@ function ManualTherapiesSection({
                 </p>
 
                 <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
-                  <Button
-                    variant="solid"
-                    size="sm"
-                    href={`/booking?service=manual-therapies&treatment=${service.id}`}
-                    className="w-full md:w-auto"
-                  >
-                    {t("bookSession")}
-                  </Button>
+                  {bookable && (
+                    <Button
+                      variant="solid"
+                      size="sm"
+                      href={`/booking?service=manual-therapies&treatment=${service.id}`}
+                      className="w-full md:w-auto"
+                    >
+                      {t("bookSession")}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -201,7 +230,13 @@ function ManualTherapiesSection({
  * them, and stacked full-width rows would turn the page into a scroll. Each
  * card deep-links into the booking form with its own tier.
  */
-function IvProtocolsSection({ hidden }: { hidden: readonly string[] }) {
+function IvProtocolsSection({
+  hidden,
+  bookable,
+}: {
+  hidden: readonly string[];
+  bookable: boolean;
+}) {
   const t = useTranslations("medicine.iv");
   const protocols = ivProtocols.filter(
     (protocol) => !hidden.includes(protocol.id),
@@ -225,6 +260,7 @@ function IvProtocolsSection({ hidden }: { hidden: readonly string[] }) {
         {/* Same card as the manual therapies and the facial rituals: copy on
             one side, photo on the other. Twelve of them make a long page, and
             that is the trade for a card that can hold a real description. */}
+        {!bookable && <NoOnlineBookingNote />}
         <div className="flex flex-col gap-4">
           {protocols.map((protocol) => (
             <article
@@ -246,14 +282,16 @@ function IvProtocolsSection({ hidden }: { hidden: readonly string[] }) {
                 </p>
 
                 <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
-                  <Button
-                    variant="solid"
-                    size="sm"
-                    href={`/booking?service=intravenous-therapy&treatment=${protocol.id}`}
-                    className="w-full md:w-auto"
-                  >
-                    {t("book")}
-                  </Button>
+                  {bookable && (
+                    <Button
+                      variant="solid"
+                      size="sm"
+                      href={`/booking?service=intravenous-therapy&treatment=${protocol.id}`}
+                      className="w-full md:w-auto"
+                    >
+                      {t("book")}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -294,9 +332,11 @@ function IvProtocolsSection({ hidden }: { hidden: readonly string[] }) {
 function FacialTreatmentsSection({
   lines,
   hidden,
+  bookable,
 }: {
   lines: Record<string, string>;
   hidden: readonly string[];
+  bookable: boolean;
 }) {
   const t = useTranslations("wellness.treatments");
   const facials = facialTreatments.filter(
@@ -314,6 +354,8 @@ function FacialTreatmentsSection({
             {t("facialsSubtitle")}
           </p>
         </div>
+
+        {!bookable && <NoOnlineBookingNote />}
 
         <div className="flex flex-col gap-4">
           {facials.map((facial) => (
@@ -345,14 +387,16 @@ function FacialTreatmentsSection({
                     off has no card here (`hidden`); an old link to it lands on
                     the list of the others, with none chosen. */}
                 <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
-                  <Button
-                    variant="solid"
-                    size="sm"
-                    href={`/booking?service=facial-therapies&treatment=${facial.id}`}
-                    className="w-full md:w-auto"
-                  >
-                    {t("bookSession")}
-                  </Button>
+                  {bookable && (
+                    <Button
+                      variant="solid"
+                      size="sm"
+                      href={`/booking?service=facial-therapies&treatment=${facial.id}`}
+                      className="w-full md:w-auto"
+                    >
+                      {t("bookSession")}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -481,6 +525,7 @@ export default function TreatmentSection({
   data,
   cardLines = {},
   hiddenIds = [],
+  bookable = true,
 }: {
   data: TreatmentData;
   /**
@@ -495,18 +540,34 @@ export default function TreatmentSection({
    * server). Empty when the read failed: then every card is shown.
    */
   hiddenIds?: readonly string[];
+  /**
+   * Whether the service can be booked from the website (both of its switches
+   * in Settings: `publicServiceState`, read by the page on the server). While
+   * it cannot, the cards keep their page link and lose «Reservar», and one
+   * line over them says that online booking is not available right now. True
+   * when left out, and when the read failed: nothing is blocked on a guess.
+   */
+  bookable?: boolean;
 }) {
   return (
     <>
       <TreatmentHero data={data} />
       {data.slug === "manual-therapies" && (
-        <ManualTherapiesSection lines={cardLines} hidden={hiddenIds} />
+        <ManualTherapiesSection
+          lines={cardLines}
+          hidden={hiddenIds}
+          bookable={bookable}
+        />
       )}
       {data.slug === "facial-therapies" && (
-        <FacialTreatmentsSection lines={cardLines} hidden={hiddenIds} />
+        <FacialTreatmentsSection
+          lines={cardLines}
+          hidden={hiddenIds}
+          bookable={bookable}
+        />
       )}
       {data.slug === "intravenous-therapy" && (
-        <IvProtocolsSection hidden={hiddenIds} />
+        <IvProtocolsSection hidden={hiddenIds} bookable={bookable} />
       )}
       <BenefitsSection data={data} />
       <SessionSection data={data} hidden={hiddenIds} />

@@ -114,6 +114,50 @@ describe("a link that works", () => {
   });
 });
 
+describe("a booking of a service that can no longer be booked from the website", () => {
+  // The form hands in the services on offer (`offeredServices`, from the two
+  // switches each service has in Settings). The server refuses such a booking
+  // itself (`resume-booking.test.ts`); this is the form's own check.
+  const others = bookableServices.filter((s) => s.id !== SERVICE.id);
+
+  test("is not brought back to the step that pays: the link is invalid", () => {
+    expect(resumePlan({ ok: true, booking: booking() }, others)).toEqual({
+      kind: "invalid",
+    });
+    // Not even to the calendar, when its hour has passed.
+    expect(
+      resumePlan({ ok: true, booking: booking({ hourPassed: true }) }, others),
+    ).toEqual({ kind: "invalid" });
+    expect(resumePlan({ ok: true, booking: booking() }, [])).toEqual({
+      kind: "invalid",
+    });
+  });
+
+  test("so she lands on the service step: the form she falls back to has no service chosen, and nothing to pay", () => {
+    // An invalid link leaves the form as it would be without it. The link
+    // carries no `?service=`, and a visit saved with a service that is not on
+    // offer is dropped (`booking-state.test.ts`), so that form starts by
+    // asking which service.
+    const offered = others.map((s) => s.id);
+    expect(resumePlan({ ok: true, booking: booking() }, others).kind).toBe(
+      "invalid",
+    );
+    const fallback = initState({ slug: null, startStep: 0, offered });
+    expect(fallback.step).toBe(0);
+    expect(fallback.step).not.toBe(CONFIRM_STEP_INDEX);
+    expect(fallback.selectedService).toBeNull();
+    expect(fallback.selectedTierId).toBeNull();
+  });
+
+  test("one of a service that IS on offer comes back as ever, also when another service is off", () => {
+    const plan = resumePlan({ ok: true, booking: booking() }, [SERVICE]);
+    expect(plan.kind).toBe("resume");
+    if (plan.kind !== "resume") return;
+    expect(plan.state.step).toBe(CONFIRM_STEP_INDEX);
+    expect(plan.state.selectedService).toEqual(SERVICE);
+  });
+});
+
 describe("a link that does not work", () => {
   test("any refusal of the server, or no answer, is the same: invalid", () => {
     for (const answer of [{ ok: false } as const, null, undefined]) {

@@ -9,7 +9,10 @@ import { ConsentManager } from "@components/consent-manager";
 import { AuthProvider } from "@components/auth-provider";
 import { WebMcpTools } from "@components/webmcp-tools";
 import { JsonLd } from "@/components/json-ld";
+import { ServiceStatesProvider } from "@/components/service-states";
 import { metadataBase, siteUrl } from "@/lib/site-url";
+import { listServiceStates } from "@/lib/services/public-state";
+import { shownServiceIds, type ServiceId } from "@/lib/services/state";
 
 /**
  * The public site's root layout.
@@ -56,7 +59,12 @@ export async function generateMetadata({
   };
 }
 
-function buildSchemaOrg(locale: string) {
+/**
+ * `shown` is the services that are on the site today («Se ve en la web» in
+ * Settings, read by the layout): one switched off the site is not listed as a
+ * service the centre has, since its pages answer 404.
+ */
+function buildSchemaOrg(locale: string, shown: readonly ServiceId[]) {
   const isEs = locale === "es";
   return {
     "@context": "https://schema.org",
@@ -134,17 +142,40 @@ function buildSchemaOrg(locale: string) {
         // What can be booked today, and nothing that is only announced: the
         // hyperbaric chamber, regenerative medicine, contrast and red light
         // therapy are "coming soon" pages (`UNLAUNCHED_ROUTES`).
-        availableService: isEs
-          ? [
-              { "@type": "MedicalTherapy", name: "Terapias Manuales" },
-              { "@type": "MedicalTherapy", name: "Faciales Terapéuticos" },
-              { "@type": "MedicalTherapy", name: "Terapia IV" },
-            ]
-          : [
-              { "@type": "MedicalTherapy", name: "Manual Therapies" },
-              { "@type": "MedicalTherapy", name: "Therapeutic Facials" },
-              { "@type": "MedicalTherapy", name: "IV Therapy" },
-            ],
+        // Each beside the service it is, so the ones switched off the site
+        // (`shown`) can be left out.
+        availableService: (isEs
+          ? ([
+              [
+                "manual-therapies",
+                { "@type": "MedicalTherapy", name: "Terapias Manuales" },
+              ],
+              [
+                "facial-therapies",
+                { "@type": "MedicalTherapy", name: "Faciales Terapéuticos" },
+              ],
+              [
+                "intravenous-therapy",
+                { "@type": "MedicalTherapy", name: "Terapia IV" },
+              ],
+            ] as const)
+          : ([
+              [
+                "manual-therapies",
+                { "@type": "MedicalTherapy", name: "Manual Therapies" },
+              ],
+              [
+                "facial-therapies",
+                { "@type": "MedicalTherapy", name: "Therapeutic Facials" },
+              ],
+              [
+                "intravenous-therapy",
+                { "@type": "MedicalTherapy", name: "IV Therapy" },
+              ],
+            ] as const)
+        )
+          .filter(([id]) => shown.includes(id))
+          .map(([, service]) => service),
       },
     ],
   };
@@ -154,7 +185,13 @@ export default async function SiteLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
 
-  const schemaOrg = buildSchemaOrg(locale);
+  // Whether each service is on the site and can be booked there, read ONCE
+  // here for the whole page: the schema below, and (handed down) the menus,
+  // the hubs' cards and the booking form. Never throws; a read that fails
+  // hides nothing. Kept for five minutes under the `service-states` tag, which
+  // a switch pressed in Settings drops, and with it every page that used it.
+  const states = await listServiceStates();
+  const schemaOrg = buildSchemaOrg(locale, shownServiceIds(states));
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
@@ -168,10 +205,12 @@ export default async function SiteLayout({ children, params }: Props) {
         <JsonLd data={schemaOrg} />
       </head>
       <body className="antialiased">
-        <AuthProvider>
-          <ConsentManager locale={locale}>{children}</ConsentManager>
-        </AuthProvider>
-        <WebMcpTools locale={locale} />
+        <ServiceStatesProvider states={states}>
+          <AuthProvider>
+            <ConsentManager locale={locale}>{children}</ConsentManager>
+          </AuthProvider>
+          <WebMcpTools locale={locale} />
+        </ServiceStatesProvider>
       </body>
     </html>
   );

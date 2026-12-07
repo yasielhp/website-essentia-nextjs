@@ -165,14 +165,37 @@ export function restoredMoment(
   return { date, time };
 }
 
-export type InitArg = { slug: string | null; startStep: number };
+/**
+ * The services the form lists: the ones that can be booked from the website
+ * today (`offered`, the ids from the two switches each service has in
+ * Settings, read by the site's layout on the server). With no list handed in,
+ * every service the site books.
+ */
+export function offeredServices(
+  offered?: readonly string[],
+): BookableService[] {
+  return offered === undefined
+    ? bookableServices
+    : bookableServices.filter((service) => offered.includes(service.id));
+}
 
-export function initState({ slug, startStep }: InitArg): BookingState {
+export type InitArg = {
+  slug: string | null;
+  startStep: number;
+  /** The ids of the services on offer (`offeredServices`); all when left out. */
+  offered?: readonly string[];
+};
+
+export function initState({ slug, startStep, offered }: InitArg): BookingState {
   const saved = readStorage();
+  const services = offeredServices(offered);
   if (slug) {
-    const service = bookableServices.find((s) => s.id === slug) ?? null;
+    // A link that names a service the form does not offer (switched off in
+    // Settings, or no service at all) preselects nothing: she starts on the
+    // service step, whatever step the link asked for.
+    const service = services.find((s) => s.id === slug) ?? null;
     return {
-      step: startStep,
+      step: service ? startStep : 0,
       selectedService: service,
       selectedTierId: null,
       selectedTierLabel: null,
@@ -189,8 +212,30 @@ export function initState({ slug, startStep }: InitArg): BookingState {
     };
   }
   const service = saved.serviceId
-    ? (bookableServices.find((s) => s.id === saved.serviceId) ?? null)
+    ? (services.find((s) => s.id === saved.serviceId) ?? null)
     : null;
+  // The service of the visit she left can no longer be booked from the
+  // website: what she had chosen of it (the session type, the professional,
+  // the day) goes with it, and she starts by choosing a service. Her details
+  // stay as she left them.
+  if (saved.serviceId && !service) {
+    return {
+      step: 0,
+      selectedService: null,
+      selectedTierId: null,
+      selectedTierLabel: null,
+      selectedTierPrice: null,
+      selectedTierPriceOnline: null,
+      selectedDuration: null,
+      staffId: null,
+      staffName: null,
+      selectedDate: null,
+      selectedTime: null,
+      details: saved.details ?? EMPTY_DETAILS,
+      submitted: false,
+      loading: false,
+    };
+  }
   const moment = restoredMoment(saved.selectedDate, saved.selectedTime);
   return {
     step: resumeStep(saved.step),

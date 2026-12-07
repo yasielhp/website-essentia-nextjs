@@ -1,10 +1,12 @@
 import {
   siteBase,
-  staticRoutes,
+  shownStaticRoutes,
   getTreatmentPaths,
   fetchBlogPosts,
 } from "@/lib/sitemap-data";
 import { listAllHiddenTreatments } from "@/lib/treatments/public-prices";
+import { listServiceStates } from "@/lib/services/public-state";
+import { hiddenServiceIds } from "@/lib/services/state";
 
 export const revalidate = 3600;
 
@@ -33,19 +35,24 @@ function urlEntry(
 }
 
 export async function GET() {
-  const [blogPosts, hidden] = await Promise.all([
+  const [blogPosts, hidden, states] = await Promise.all([
     fetchBlogPosts(),
     // Never throws; a read that fails hides nothing.
     listAllHiddenTreatments(),
+    // The same: with no answer every service is on the site.
+    listServiceStates(),
   ]);
+  // The services switched off the site in Settings: their list page and their
+  // treatments' pages answer 404. One that only cannot be booked stays.
+  const offSite = hiddenServiceIds(states);
 
-  const staticEntries = staticRoutes
+  const staticEntries = shownStaticRoutes(offSite)
     .map((r) =>
       urlEntry(r.path, r.esPath, undefined, r.changeFrequency, r.priority),
     )
     .join("");
 
-  const treatmentEntries = getTreatmentPaths(hidden)
+  const treatmentEntries = getTreatmentPaths(hidden, offSite)
     .map(({ path, esPath }) =>
       urlEntry(path, esPath, undefined, "monthly", 0.7),
     )

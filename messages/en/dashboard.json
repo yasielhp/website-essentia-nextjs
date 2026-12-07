@@ -1814,6 +1814,58 @@
       "disconnecting": "Disconnecting…",
       "connect": "Connect Google Calendar"
     },
+    "serviceSwitches": {
+      "heading": "Services",
+      "intro": "Decide, for each service, whether clients see it on the website and whether they can book it from there. The team can always book it from the dashboard, and existing bookings do not change.",
+      "loading": "Loading the services…",
+      "failed": "The state of the services could not be read.",
+      "retry": "Retry",
+      "fields": {
+        "active": "Can be booked",
+        "visible": "Shown on the website"
+      },
+      "switchLabel": {
+        "active": "Can be booked: {name}",
+        "visible": "Shown on the website: {name}"
+      },
+      "status": {
+        "offered": "It is on the website and clients can book it from there.",
+        "notBookable": "It is on the website, but clients cannot book it from there.",
+        "hidden": "It is not on the website, so it cannot be booked from there either, whatever “Can be booked” says."
+      },
+      "offDialog": {
+        "active": {
+          "title": "Stop taking online bookings for “{name}”?",
+          "body": "Clients will not be able to book it from the website: its booking buttons disappear and it is no longer listed in the form. Its pages stay on the website, with a note that online booking is not available right now."
+        },
+        "visible": {
+          "title": "Take “{name}” off the website?",
+          "body": "Its pages disappear from the website (the list, each treatment and its entry in the menu) and it cannot be booked from there either."
+        },
+        "note": "The team can still book it from the dashboard, and existing bookings do not change.",
+        "yes": "Switch off",
+        "working": "Switching off…",
+        "no": "Cancel"
+      },
+      "saved": {
+        "active": {
+          "on": "“{name}” can now be booked from the website",
+          "off": "“{name}” can no longer be booked from the website"
+        },
+        "visible": {
+          "on": "“{name}” is now on the website",
+          "off": "“{name}” is no longer on the website"
+        }
+      },
+      "errors": {
+        "forbidden": "Only an administrator can change this, or your session has expired. Sign in again and try again.",
+        "invalid": "“{name}” could not be changed: the request is not valid. Reload the page and try again.",
+        "not_found": "“{name}” is not in the database, so there is nothing to change.",
+        "failed": "The change to “{name}” could not be saved. Try again.",
+        "timeout": "The server did not answer in time: the change to “{name}” may or may not have been saved. The state is being read again so you can check.",
+        "generic": "Something went wrong changing “{name}”. The state is being read again; check it before trying again."
+      }
+    },
     "services": {
       "heading": "All sessions",
       "edit": "Edit",

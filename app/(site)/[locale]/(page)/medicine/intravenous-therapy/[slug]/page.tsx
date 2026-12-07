@@ -10,6 +10,10 @@ import {
   isTreatmentHidden,
   listPublicTierPrices,
 } from "@/lib/treatments/public-prices";
+import {
+  isServiceShown,
+  publicServiceState,
+} from "@/lib/services/public-state";
 
 // The page prints the price of its session type, which the centre changes
 // from the dashboard: it is rebuilt at most every five minutes so a new price
@@ -35,6 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // off: no title or description of its own on the 404 either.
   if (!protocol || (await isTreatmentHidden("intravenous-therapy", slug)))
     return {};
+  // Nor has any treatment of a service that is switched off the site.
+  if (!(await isServiceShown("intravenous-therapy"))) return {};
 
   const t = await getTranslations({ locale, namespace: "medicine.iv" });
   const cardKey = `protocols.${slug}`;
@@ -77,6 +83,12 @@ export default async function IvProtocolPage({ params }: Props) {
   // as a soft 404 (or, permanent, be kept by browsers after it is back).
   if (!protocol || (await isTreatmentHidden("intravenous-therapy", slug)))
     notFound();
+  // The whole service's two switches in Settings. Off the site («Se ve en la
+  // web»): none of its treatments has a page, the same 404. On the site but
+  // not bookable online: the page stays, with no booking button. Never
+  // throws; a read that fails hides and blocks nothing.
+  const { shown, offered } = await publicServiceState("intravenous-therapy");
+  if (!shown) notFound();
 
   const t = await getTranslations("medicine.pages");
   // The line of its card on the list (its length, in words) and, after it,
@@ -110,7 +122,11 @@ export default async function IvProtocolPage({ params }: Props) {
       />
       <ServiceDetailView
         service={protocol}
-        bookingHref={`/booking?service=intravenous-therapy&treatment=${protocol.id}`}
+        bookingHref={
+          offered
+            ? `/booking?service=intravenous-therapy&treatment=${protocol.id}`
+            : null
+        }
         backHref="/medicine/intravenous-therapy#protocols"
         metaLine={metaLine}
       />

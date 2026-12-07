@@ -7,6 +7,7 @@ import {
   bonusCheckoutMetadata,
 } from "@/components/sections/bonus/bonus-checkout-page";
 import { bonusCheckoutHref } from "@/lib/bonuses/routes";
+import { isServiceOffered } from "@/lib/services/public-state";
 
 type Props = {
   params: Promise<{ locale: string; slug: string; planId: string }>;
@@ -31,6 +32,12 @@ export default async function ManualTherapyBonusCheckoutPage({
 
   const treatment = manualTherapyTreatments.find((s) => s.id === slug);
   if (!treatment) notFound();
+  // While the service cannot be booked from the website (either of its
+  // switches in Settings is off) its vouchers are not sold on it either. A
+  // 404 that says nothing about why, as for a plan that is not on sale. Never
+  // throws; a read that fails blocks nothing, and the payment itself asks
+  // again (`/api/checkout/bonus-session`).
+  if (!(await isServiceOffered("manual-therapies"))) notFound();
 
   return (
     <BonusCheckoutPage

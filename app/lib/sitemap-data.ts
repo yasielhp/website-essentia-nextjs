@@ -14,6 +14,7 @@ import {
   NOTHING_HIDDEN,
   type HiddenTreatments,
 } from "@/lib/treatments/visibility";
+import { SERVICE_ROUTES, type ServiceId } from "@/lib/services/state";
 
 export const siteBase =
   process.env.NEXT_PUBLIC_APP_URL ?? `https://${contact.domain}`;
@@ -182,17 +183,31 @@ export const staticRoutes = allStaticRoutes.filter(
 );
 
 /**
+ * The same routes, less the list page of every service that is switched off
+ * the site in Settings (`offSite`: «Se ve en la web» off, from
+ * `listServiceStates`): its page answers 404 while it is off. A service that
+ * is on the site and merely cannot be booked online stays: its page exists.
+ * With nothing handed in (no read, or one that failed) every route is listed.
+ */
+export function shownStaticRoutes(offSite: readonly ServiceId[] = []) {
+  const gone: string[] = offSite.map((id) => SERVICE_ROUTES[id]);
+  return staticRoutes.filter((r) => !gone.includes(r.path));
+}
+
+/**
  * The page of every treatment, less those whose session type is switched off
- * (`hidden`, from `listAllHiddenTreatments`): their page answers 404 while it
+ * (`hidden`, from `listAllHiddenTreatments`) and every treatment of a service
+ * that is switched off the site (`offSite`): their page answers 404 while it
  * is off, and a sitemap lists only pages worth indexing.
  */
 export function getTreatmentPaths(
   hidden: HiddenTreatments = NOTHING_HIDDEN,
+  offSite: readonly ServiceId[] = [],
 ): { path: string; esPath: string }[] {
   const shown =
     (family: keyof HiddenTreatments) =>
     (t: { id: string }): boolean =>
-      !hidden[family].includes(t.id);
+      !offSite.includes(family) && !hidden[family].includes(t.id);
   return [
     ...manualTherapyTreatments.filter(shown("manual-therapies")).map((t) => ({
       path: `/wellness/manual-therapies/${t.id}`,

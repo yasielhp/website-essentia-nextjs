@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getOgImage } from "@/constants/metadata";
 import { bookableServices } from "@/data/services-data";
@@ -14,6 +15,10 @@ import {
   medicalTherapySchema,
 } from "@/lib/seo";
 import { listHiddenTreatments } from "@/lib/treatments/public-prices";
+import {
+  isServiceShown,
+  publicServiceState,
+} from "@/lib/services/public-state";
 
 // A protocol whose session type is switched off in Settings has no card, and
 // one switched back on has its card again: read from the database, so the page
@@ -27,6 +32,9 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  // A service switched off the site has no page while it is off: no title or
+  // description of its own on the 404 either.
+  if (!(await isServiceShown("intravenous-therapy"))) return {};
   const t = await getTranslations({
     locale,
     namespace: "medicine.pages.intravenous-therapy",
@@ -59,6 +67,14 @@ export default async function IvTherapyPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  // The service's two switches in Settings, read on the server. «Se ve en la
+  // web» off: 404 while it is off, not a redirect (the page comes back by
+  // itself, and a redirect to the hub would read as a soft 404). On the site
+  // but not bookable online: the page stays and its cards lose «Reservar».
+  // Never throws; a read that fails hides nothing and blocks nothing.
+  const { shown, offered } = await publicServiceState("intravenous-therapy");
+  if (!shown) notFound();
 
   const t = await getTranslations("medicine.pages");
 
@@ -98,6 +114,7 @@ export default async function IvTherapyPage({
       <TreatmentSection
         data={treatments["intravenous-therapy"]!}
         hiddenIds={hidden}
+        bookable={offered}
       />
       <ServiceFaq faqs={faqs} />
     </>

@@ -8,6 +8,8 @@ import {
 import { callerKey } from "@/lib/coupons/preview";
 import { normalizeCouponCode } from "@/lib/coupons/rules";
 import { holdsMoney } from "@/lib/payments/checkout-order";
+import { readServiceState } from "@/lib/services/read-state";
+import { isOffered } from "@/lib/services/state";
 import { ownNotesOf } from "./booking-notes";
 import { sessionStartsAt } from "./cancellation-window";
 import type { ResumedBooking, ResumeResult } from "./resume-link";
@@ -34,8 +36,9 @@ import type { Visitor } from "./visitor";
  * last step, through the same action as any other (`confirmPublicBooking`),
  * which judges the hour, the price and the coupon again. Anything else (a bad
  * or expired token, a booking that is paid, confirmed, still waiting, made at
- * the desk, gone, a session type switched off) is `{ ok: false }`, the one
- * answer that says nothing about whether a booking exists.
+ * the desk, gone, a session type switched off, a service that can no longer be
+ * booked from the website) is `{ ok: false }`, the one answer that says
+ * nothing about whether a booking exists.
  *
  * Public on purpose (the link is opened by a guest): a strict input (one key),
  * one brake per CALLER, and a deadline of its own, because Next runs a page's
@@ -199,6 +202,12 @@ async function work(
     // A service the form still offers, and a session type that is on sale.
     const serviceId = row.service_id ?? "";
     if (!bookableServices.some((s) => s.id === serviceId)) return NO;
+    // "Still offers" is the service's two switches in Settings, read here and
+    // not taken from what the site has kept: one that is not bookable, or not
+    // on the website, is not brought back to the step that pays (the last
+    // step would refuse it anyway). A read that fails resumes nothing.
+    const service = await readServiceState(db, serviceId);
+    if (!service || service === "failed" || !isOffered(service)) return NO;
     if (!row.tier_id) return NO;
     const { data: tierData, error: tierError } = await db
       .from("service_tiers")
