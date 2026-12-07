@@ -8,7 +8,9 @@ import { ConsentManager } from "@components/consent-manager";
 import { Header } from "@components/header";
 import { Footer } from "@components/footer";
 import { ScrollReset } from "@components/scroll-reset";
+import { ServiceStatesProvider } from "@components/service-states";
 import { metadataBase } from "@/lib/site-url";
+import { listServiceStates } from "@/lib/services/public-state";
 
 /**
  * The account area's root layout.
@@ -34,6 +36,11 @@ export default async function AccountLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
   const messages = await getMessages({ locale });
+  // This area draws the public site's header and footer, so it hands them
+  // what the site's own layout does: which services are on the website (one
+  // switched off in Settings has no page, and no menu entry may link to it).
+  // Never throws; a read that fails hides nothing.
+  const serviceStates = await listServiceStates();
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
@@ -41,10 +48,12 @@ export default async function AccountLayout({
         <AuthProvider requireSession>
           <ConsentManager locale={locale} thirdPartyScripts={false}>
             <NextIntlClientProvider messages={messages} locale={locale}>
-              <ScrollReset />
-              <Header />
-              <main>{children}</main>
-              <Footer />
+              <ServiceStatesProvider states={serviceStates}>
+                <ScrollReset />
+                <Header />
+                <main>{children}</main>
+                <Footer />
+              </ServiceStatesProvider>
             </NextIntlClientProvider>
           </ConsentManager>
         </AuthProvider>

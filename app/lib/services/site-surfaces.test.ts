@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import {
   facialTreatments,
   ivProtocols,
@@ -195,6 +195,41 @@ describe("the site's layout reads the states once and hands them down", () => {
         );
       }
     }
+  });
+
+  test("the account area draws the same header and footer, so its layout hands them the states too", () => {
+    const account = read(APP, "(account)/layout.tsx");
+    expect(account).toContain(
+      "const serviceStates = await listServiceStates();",
+    );
+    const provided = account.slice(
+      account.indexOf("<ServiceStatesProvider states={serviceStates}>"),
+      account.indexOf("</ServiceStatesProvider>"),
+    );
+    expect(provided).toContain("<Header />");
+    expect(provided).toContain("<Footer />");
+  });
+
+  test("every layout that draws the public menus is one of those two: nothing draws them without the states", () => {
+    const menus = /from\s+["']@\/?components\/(header|footer)["']/;
+    const under = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return under(path);
+        return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+          ? [path]
+          : [];
+      });
+    const users = under(APP)
+      .filter((path) => menus.test(readFileSync(path, "utf8")))
+      .map((path) => relative(APP, path))
+      .sort();
+    expect(users).toEqual([
+      "(account)/layout.tsx",
+      "(site)/[locale]/(page)/layout.tsx",
+    ]);
+    // The second sits inside the site's root layout, which provides them.
+    expect(layout).toContain("<ServiceStatesProvider states={states}>");
   });
 
   test("the context's own module reads nothing: it is handed the states", () => {
