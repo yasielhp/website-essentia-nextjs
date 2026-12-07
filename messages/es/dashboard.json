@@ -1954,6 +1954,14 @@
       "image": "Foto enviada por la clienta",
       "audio": "Audio enviado por la clienta",
       "video": "Vídeo enviado por la clienta",
+      "enlarge": "Ver la foto en grande",
+      "playVideo": "Ver el vídeo en grande",
+      "viewerImage": "Foto ampliada",
+      "viewerVideo": "Vídeo ampliado",
+      "play": "Reproducir el audio",
+      "pause": "Pausar el audio",
+      "seek": "Posición del audio",
+      "speed": "Velocidad: {speed}×. Pulsa para cambiarla.",
       "file": "Archivo"
     },
     "reply": {
@@ -1961,7 +1969,6 @@
       "placeholder": "Escribe una respuesta…",
       "send": "Enviar",
       "sending": "Enviando…",
-      "hint": "Intro envía · Mayús + Intro, salto de línea",
       "windowLeft": "Puedes responder con texto libre durante {hours} h {minutes} min más.",
       "windowLeftMinutes": "Puedes responder con texto libre durante {minutes} min más.",
       "closed": "Han pasado más de 24 horas desde su último mensaje: WhatsApp solo deja enviarle una plantilla aprobada.",

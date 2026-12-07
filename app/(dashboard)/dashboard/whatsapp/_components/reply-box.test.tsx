@@ -79,9 +79,9 @@ describe("inside the window", () => {
     expect(over).toMatch(SUBMIT_DISABLED);
   });
 
-  test("says how to send and how to break a line", () => {
-    expect(textOf(box())).toContain("Intro envía");
-    expect(textOf(box({}, "en"))).toContain("Enter sends");
+  test("no line about the keys under the box (the owner had it taken off)", () => {
+    expect(textOf(box())).not.toContain("Intro envía");
+    expect(textOf(box({}, "en"))).not.toContain("Enter sends");
   });
 });
 

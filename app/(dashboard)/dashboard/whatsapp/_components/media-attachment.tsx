@@ -8,14 +8,18 @@ import { openFile } from "../_lib/media-open";
 import { mediaPlan, type MediaPlan } from "../_lib/media-plan";
 import { retryNote, type RetryNote } from "../_lib/media-retry";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
+import { AudioPlayer } from "./audio-player";
+import { MediaViewer } from "./media-viewer";
 
 /**
  * The file of a message, as the thread shows it.
  *
- * What a client sends is DATA: nothing here draws it as markup. A picture, a
- * sound or a video of a type a browser plays safely is drawn from an address
- * the server signs for 60 seconds (asked for once and reused for 45:
- * `media-url.ts`); anything else (a document, a type the browser could run) is
+ * What a client sends is DATA: nothing here draws it as markup. A picture or
+ * a video of a type a browser plays safely is drawn from an address the server
+ * signs for 60 seconds (asked for once and reused for 45: `media-url.ts`), and
+ * pressing it shows it large over the page (`media-viewer.tsx`); a sound has
+ * the inbox's own player (`audio-player.tsx`), which asks for its address only
+ * when play is pressed; anything else (a document, a type the browser could run) is
  * a button, and the address is asked for when it is pressed, so a thread full
  * of documents signs nothing until somebody opens one. A file that is not in
  * the private store yet says where its copy stands; it fills in by itself when
@@ -85,56 +89,100 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 function Drawn({
-  plan,
+  kind,
   message,
 }: {
-  plan: Extract<MediaPlan, { kind: "image" | "audio" | "video" }>;
+  kind: "image" | "video";
   message: MessageView;
 }) {
   const t = useTranslations("dashboard.whatsappInbox.media");
+  const tCommon = useTranslations("dashboard.common");
   const { address, failed } = useAddress(message.id);
+  // Pressed, it is shown large over the page (`MediaViewer`).
+  const [large, setLarge] = useState(false);
 
   if (address.status === "loading") return <Note>{t("loading")}</Note>;
   if (address.status === "error") return <Note>{t("error")}</Note>;
 
-  if (plan.kind === "image") {
+  const viewer = large && (
+    <MediaViewer
+      messageId={message.id}
+      kind={kind}
+      label={kind === "image" ? t("viewerImage") : t("viewerVideo")}
+      closeLabel={tCommon("close")}
+      loadingLabel={t("loading")}
+      errorLabel={t("error")}
+      onClose={() => setLarge(false)}
+    />
+  );
+  const FRAME =
+    "focus-visible:ring-petroleum-500 relative block max-w-full cursor-zoom-in overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
+
+  if (kind === "image") {
     return (
-      // A plain <img>: the address is signed, private and lives 60 seconds, so
-      // it must not go through the image optimiser (which would fetch and keep
-      // a copy of a client's photo under a public address).
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={address.url}
-        alt={t("image")}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={failed}
-        className="max-h-72 max-w-full rounded-xl object-contain"
-      />
-    );
-  }
-  if (plan.kind === "audio") {
-    return (
-      <audio
-        controls
-        preload="none"
-        src={address.url}
-        aria-label={t("audio")}
-        onError={failed}
-        className="max-w-full"
-      />
+      <>
+        <button
+          type="button"
+          onClick={() => setLarge(true)}
+          aria-label={t("enlarge")}
+          aria-haspopup="dialog"
+          className={FRAME}
+        >
+          {/* A plain <img>: the address is signed, private and lives 60
+              seconds, so it must not go through the image optimiser (which
+              would fetch and keep a copy of a client's photo under a public
+              address). */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={address.url}
+            alt={t("image")}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={failed}
+            className="max-h-72 max-w-full rounded-xl object-contain"
+          />
+        </button>
+        {viewer}
+      </>
     );
   }
   return (
-    <video
-      controls
-      preload="metadata"
-      src={address.url}
-      aria-label={t("video")}
-      onError={failed}
-      className="max-h-72 max-w-full rounded-xl"
-    />
+    <>
+      <button
+        type="button"
+        onClick={() => setLarge(true)}
+        aria-label={t("playVideo")}
+        aria-haspopup="dialog"
+        className={FRAME}
+      >
+        {/* Its first frame, still and silent: it plays large, in the viewer. */}
+        <video
+          muted
+          playsInline
+          preload="metadata"
+          src={address.url}
+          aria-label={t("video")}
+          onError={failed}
+          className="max-h-72 max-w-full rounded-xl bg-black"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center bg-black/25"
+        >
+          <span className="text-petroleum-700 flex size-12 items-center justify-center rounded-full bg-white/90 shadow">
+            <svg
+              viewBox="0 0 24 24"
+              className="size-5 translate-x-px"
+              fill="currentColor"
+            >
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z" />
+            </svg>
+          </span>
+        </span>
+      </button>
+      {viewer}
+    </>
   );
 }
 
@@ -256,6 +304,10 @@ export function MediaAttachment({ message }: { message: MessageView }) {
     case "file":
       return <FileButton plan={plan} message={message} />;
     default:
-      return <Drawn plan={plan} message={message} />;
+      return plan.kind === "audio" ? (
+        <AudioPlayer messageId={message.id} />
+      ) : (
+        <Drawn kind={plan.kind} message={message} />
+      );
   }
 }

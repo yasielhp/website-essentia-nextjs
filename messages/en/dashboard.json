@@ -1954,6 +1954,14 @@
       "image": "Photo sent by the client",
       "audio": "Audio sent by the client",
       "video": "Video sent by the client",
+      "enlarge": "View the photo full size",
+      "playVideo": "Play the video full size",
+      "viewerImage": "Photo, full size",
+      "viewerVideo": "Video, full size",
+      "play": "Play the audio",
+      "pause": "Pause the audio",
+      "seek": "Position in the audio",
+      "speed": "Speed: {speed}×. Press to change it.",
       "file": "File"
     },
     "reply": {
@@ -1961,7 +1969,6 @@
       "placeholder": "Write a reply…",
       "send": "Send",
       "sending": "Sending…",
-      "hint": "Enter sends · Shift + Enter, new line",
       "windowLeft": "You can reply with free text for {hours} h {minutes} min more.",
       "windowLeftMinutes": "You can reply with free text for {minutes} min more.",
       "closed": "More than 24 hours have passed since her last message: WhatsApp only lets you send her an approved template.",

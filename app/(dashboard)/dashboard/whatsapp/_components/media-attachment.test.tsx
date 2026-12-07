@@ -122,9 +122,9 @@ describe("a document", () => {
   });
 });
 
-describe("a picture, a sound, a video", () => {
+describe("a picture and a video", () => {
   test("they wait for their address and draw nothing of the file until it is there", () => {
-    for (const mime of ["image/jpeg", "audio/ogg", "video/mp4"]) {
+    for (const mime of ["image/jpeg", "video/mp4"]) {
       const html = render(
         <MediaAttachment
           message={withMedia({
@@ -138,5 +138,44 @@ describe("a picture, a sound, a video", () => {
       expect(textOf(html)).toContain("Cargando");
       expect(hasAttribute(html, "src")).toBe(false);
     }
+  });
+});
+
+describe("a sound", () => {
+  const audio = (locale: "es" | "en" = "es") =>
+    render(
+      <MediaAttachment
+        message={withMedia({
+          state: "stored",
+          mime: "audio/ogg",
+          filename: null,
+          size: 10,
+        })}
+      />,
+      locale,
+    );
+
+  test("has the inbox's own player, not the browser's: a play button, where it is, and a speed", () => {
+    const html = audio();
+    expect(html).toContain('aria-label="Reproducir el audio"');
+    expect(html).toMatch(
+      /<input type="range"[^>]*aria-label="Posición del audio"/,
+    );
+    expect(textOf(html)).toContain("0:00");
+    expect(textOf(html)).toContain("1×");
+    // The browser's own controls are not drawn.
+    expect(html).not.toMatch(/<audio[^>]*controls/);
+    expect(audio("en")).toContain('aria-label="Play the audio"');
+  });
+
+  test("nothing is asked of the server until play is pressed: no address in the page, and nothing preloaded", () => {
+    const html = audio();
+    expect(hasAttribute(html, "src")).toBe(false);
+    expect(html).toMatch(/<audio[^>]*preload="none"/);
+    expect(textOf(html)).not.toContain("Cargando");
+  });
+
+  test("where it is cannot be moved until its length is known", () => {
+    expect(audio()).toMatch(/<input type="range"[^>]*disabled=""/);
   });
 });

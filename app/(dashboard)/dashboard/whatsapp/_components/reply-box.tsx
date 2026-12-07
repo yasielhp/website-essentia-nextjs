@@ -21,7 +21,8 @@ import { TemplateSlot } from "./template-slot";
  *
  * Open while the 24 hours that follow her last message last: it says how long
  * is left (counted from what the server read, redrawn by the screen's clock),
- * Enter sends and Shift+Enter writes a new line. Closed, it says why instead
+ * Enter sends and Shift+Enter writes a new line (the line that said so under
+ * the box was taken off at the owner's request, 2026-12-07). Closed, it says why instead
  * and offers the way that is left: an approved template (`TemplateSlot`).
  *
  * What was typed is never lost for a message that did not go: the draft is the
@@ -135,14 +136,13 @@ export function ReplyBox({
           {sending ? t("sending") : t("send")}
         </button>
       </div>
-      <div className="text-petroleum-300 flex items-center justify-between gap-3 text-xs">
-        <span>{t("hint")}</span>
-        {showsCounter(length) && (
-          <span className={length > REPLY_MAX ? "text-red-600" : undefined}>
-            {t("counter", { count: length, max: REPLY_MAX })}
-          </span>
-        )}
-      </div>
+      {showsCounter(length) && (
+        <p
+          className={`text-right text-xs ${length > REPLY_MAX ? "text-red-600" : "text-petroleum-300"}`}
+        >
+          {t("counter", { count: length, max: REPLY_MAX })}
+        </p>
+      )}
       {!check.ok && check.reason === "too_long" && (
         <p role="alert" className="text-sm text-red-600">
           {t("tooLong")}
