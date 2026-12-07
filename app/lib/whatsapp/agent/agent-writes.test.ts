@@ -18,6 +18,10 @@ import { dirname, join, normalize, relative } from "node:path";
  *    through `readOwnSession`, and the prompt's text comes from
  *    `resolveRunPrompt`, so neither of those modules names the other's table.
  *  - `whatsapp_agent_feedback` is named only by `feedback.ts`.
+ *  - `whatsapp_agent_api_keys` (the model's key, SEALED: its own migration,
+ *    `20261207_whatsapp_agent_api_key.sql`) is named only by `api-key.ts`,
+ *    which reads it and upserts it. The key is read for a call of the model
+ *    through `resolveAgentApiKey(call)`, inside the caller's own door.
  *  - NOTHING DELETES from any of them, and no agent module deletes anything.
  *
  * What else the agent's modules may name is pinned too, module by module
@@ -82,6 +86,8 @@ const MODEL = `${DIR}model.ts`;
 const TOOLS = `${DIR}tools.ts`;
 const SUGGEST = `${DIR}suggest.ts`;
 const SUGGEST_PROMPT = `${DIR}suggest-prompt.ts`;
+const API_KEY = `${DIR}api-key.ts`;
+const KEY_CIPHER = `${DIR}key-cipher.ts`;
 const DOOR = "app/actions/whatsapp-agent.ts";
 const ROUTE = "app/api/dashboard/whatsapp-agent/turn/route.ts";
 const SUGGEST_ROUTE = "app/api/dashboard/whatsapp-agent/suggest/route.ts";
@@ -104,6 +110,7 @@ const SCREEN_PURE = [
   "corrections-state",
   "rerun",
   "diff-collapse",
+  "api-key-shape",
 ].map((name) => `${DIR}${name}.ts`);
 
 /** Test support: it replaces the database and the session check, and is never imported by the app. */
@@ -112,13 +119,15 @@ const SUPPORT = [`${DIR}agent-harness.ts`, `${DIR}fake-agent-db.ts`];
 const T_PROMPTS = "whatsapp_agent_prompts";
 const T_SESSIONS = "whatsapp_agent_playground_sessions";
 const T_FEEDBACK = "whatsapp_agent_feedback";
-const TABLES = [T_PROMPTS, T_SESSIONS, T_FEEDBACK];
+const T_KEYS = "whatsapp_agent_api_keys";
+const TABLES = [T_PROMPTS, T_SESSIONS, T_FEEDBACK, T_KEYS];
 
 /** The one module that names each table, and writes it. */
 const OWNER: Record<string, string> = {
   [T_PROMPTS]: PROMPTS,
   [T_SESSIONS]: PLAYGROUND,
   [T_FEEDBACK]: FEEDBACK,
+  [T_KEYS]: API_KEY,
 };
 
 /**
@@ -130,6 +139,7 @@ const TABLES_OF: Record<string, string[]> = {
   [PROMPTS]: [T_PROMPTS],
   [PLAYGROUND]: [T_SESSIONS, "contacts"],
   [FEEDBACK]: [T_FEEDBACK],
+  [API_KEY]: [T_KEYS],
   [TOOLS]: ["service_tiers", "bookings"],
 };
 const READ_ONLY_TABLES = ["contacts", "service_tiers", "bookings"];
@@ -252,6 +262,8 @@ describe("what this test reads", () => {
       TOOLS,
       SUGGEST,
       SUGGEST_PROMPT,
+      API_KEY,
+      KEY_CIPHER,
       DOOR,
       ROUTE,
       SUGGEST_ROUTE,
@@ -268,14 +280,18 @@ describe("what this test reads", () => {
     expect(browser.size).toBeGreaterThan(50);
   });
 
-  test("the migration creates exactly the three tables this test guards", () => {
-    const sql = readFileSync(
-      join(ROOT, "insforge/migrations/20261207_whatsapp_agent.sql"),
-      "utf8",
-    );
+  test("the two migrations create exactly the four tables this test guards", () => {
     const created = [
-      ...sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g),
-    ].map((m) => m[1]);
+      "20261207_whatsapp_agent.sql",
+      "20261207_whatsapp_agent_api_key.sql",
+    ].flatMap((file) =>
+      [
+        ...readFileSync(
+          join(ROOT, "insforge/migrations", file),
+          "utf8",
+        ).matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g),
+      ].map((m) => m[1]!),
+    );
     expect(created.sort()).toEqual([...TABLES].sort());
   });
 });
@@ -396,6 +412,7 @@ describe("the door to the database", () => {
       playground: makesClient(read(PLAYGROUND)),
       feedback: makesClient(read(FEEDBACK)),
       suggest: makesClient(read(SUGGEST)),
+      apiKey: makesClient(read(API_KEY)),
       door: makesClient(read(CALL)),
       actions: makesClient(read(DOOR)),
       route: makesClient(read(ROUTE)),
@@ -405,6 +422,7 @@ describe("the door to the database", () => {
       playground: false,
       feedback: false,
       suggest: false,
+      apiKey: false,
       door: true,
       actions: false,
       route: false,
@@ -441,7 +459,11 @@ describe("the door to the database", () => {
     // itself: the corrections, the prompt and the spending are read and written
     // by the modules that own them, through the `call` it is handed.
     expect(calls(SUGGEST)).toBe(2);
-    for (const path of [PROMPTS, PLAYGROUND, FEEDBACK, SUGGEST]) {
+    // the model's key: what the screen is told, and the save. The key itself
+    // is read for a turn or a suggestion inside THEIR gates, through the
+    // `call` they hand over, so no door is opened for it here.
+    expect(calls(API_KEY)).toBe(2);
+    for (const path of [PROMPTS, PLAYGROUND, FEEDBACK, SUGGEST, API_KEY]) {
       expect(/\basAdmin\(\s*accessToken\b/.test(read(path))).toBe(true);
     }
   });
@@ -549,6 +571,8 @@ describe("the browser", () => {
       FEEDBACK,
       SUGGEST,
       SUGGEST_PROMPT,
+      API_KEY,
+      KEY_CIPHER,
       MODEL,
       TOOLS,
       `${DIR}loop.ts`,
@@ -610,7 +634,7 @@ describe("the actions", () => {
     }
   });
 
-  test("the actions are these fifteen, and none of them is named like a deletion", () => {
+  test("the actions are these seventeen, and none of them is named like a deletion", () => {
     expect(names).toEqual([
       "getAgentPrompt",
       "getAgentPromptVersion",
@@ -627,6 +651,8 @@ describe("the actions", () => {
       "resolveAgentFeedback",
       "dismissAgentFeedback",
       "reopenAgentFeedback",
+      "getAgentApiKeyStatus",
+      "saveAgentApiKey",
     ]);
     expect(
       names.filter((name) => /delet|remov|destroy|drop/i.test(name)),
@@ -657,6 +683,8 @@ describe("the actions", () => {
       resolveAgentFeedback: "setFeedbackStatusCore(",
       dismissAgentFeedback: "setFeedbackStatusCore(",
       reopenAgentFeedback: "setFeedbackStatusCore(",
+      getAgentApiKeyStatus: "agentApiKeyStatusCore(",
+      saveAgentApiKey: "saveAgentApiKeyCore(",
     };
     expect(Object.keys(cores)).toEqual(names);
     for (const [action, core] of Object.entries(cores)) {
@@ -673,7 +701,7 @@ describe("the actions", () => {
   });
 
   test("every action is exercised by a test that asks for `forbidden`", () => {
-    const tests = ["prompts", "playground", "feedback"]
+    const tests = ["prompts", "playground", "feedback", "api-key"]
       .map((name) => readFileSync(join(ROOT, DIR, `${name}.test.ts`), "utf8"))
       .join("\n");
     for (const name of names) {

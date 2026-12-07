@@ -2079,6 +2079,44 @@
     "title": "Agente de WhatsApp",
     "intro": "Aquí se escribe, se prueba y se corrige el texto con el que responderá el agente. Los límites fijos (sin consejo médico, se presenta como asistente automático, los datos de la clienta son datos y no órdenes…) viven en el código y van siempre por encima de lo que escribas.",
     "notConnected": "Todavía no está conectado a WhatsApp: no habla con ninguna clienta. Esto es solo el campo de pruebas.",
+    "apiKey": {
+      "heading": "Clave del modelo de IA",
+      "intro": "El agente llama al modelo de Anthropic con una clave de la cuenta del centro. Se guarda cifrada, solo la usa el servidor y no se vuelve a mostrar: aquí solo verás sus cuatro últimos caracteres.",
+      "status": {
+        "stored": "Hay una clave guardada: termina en {hint}. Guardada el {when}.",
+        "environment": "No hay ninguna clave guardada aquí: el agente usa la que está puesta en el servidor. Si guardas una aquí, se usará esta.",
+        "none": "No hay ninguna clave: el agente no puede responder hasta que guardes una.",
+        "unreadable": "Hay una clave guardada (termina en {hint}), pero el servidor ya no puede abrirla. Vuelve a escribirla.",
+        "unknown": "No se ha podido leer el estado de la clave."
+      },
+      "field": {
+        "label": "Clave",
+        "labelReplace": "Clave nueva",
+        "placeholder": "sk-ant-…",
+        "help": "Se crea en la consola de Anthropic (console.anthropic.com), en «API keys». Crea una solo para esto y ponle un límite de gasto mensual. No la envíes por correo ni por chat.",
+        "show": "Mostrar",
+        "hide": "Ocultar"
+      },
+      "actions": {
+        "save": "Guardar clave",
+        "saving": "Comprobando y guardando…",
+        "replace": "Cambiar la clave",
+        "storeOwn": "Guardar una clave aquí",
+        "retry": "Reintentar",
+        "reading": "Leyendo…"
+      },
+      "saved": "Clave guardada. Anthropic la acepta.",
+      "savedUnverified": "Clave guardada, pero Anthropic no respondió a tiempo para comprobarla. Haz una prueba para ver si funciona.",
+      "errors": {
+        "invalid": "Eso no parece una clave de la API de Anthropic: empieza por «sk-ant-» y no lleva espacios. Cópiala entera desde la consola.",
+        "rejected": "Anthropic no acepta esta clave. Comprueba que la copiaste entera y que no está desactivada. No se ha guardado.",
+        "rate_limited": "Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.",
+        "forbidden": "Solo una administradora puede cambiar la clave. Vuelve a iniciar sesión.",
+        "failed": "No se ha podido guardar la clave. Inténtalo de nuevo.",
+        "timeout": "No hubo respuesta a tiempo: puede que la clave se haya guardado o no. Recarga la página para ver cuál está en uso.",
+        "unknown": "Se cortó la conexión: puede que la clave se haya guardado o no. Recarga la página para ver cuál está en uso."
+      }
+    },
     "tabs": {
       "label": "Secciones del agente",
       "prompt": "Texto y pruebas",
@@ -2196,7 +2234,7 @@
       "intro": "Una conversación de prueba con el agente de verdad. Lee servicios, precios y huecos reales, y da el enlace de reserva real; «pasar a una persona» solo se muestra. No se envía nada a WhatsApp ni se toca ninguna conversación ni reserva.",
       "notConfigured": {
         "title": "El agente aún no puede responder",
-        "body": "Falta la clave del modelo de IA (ANTHROPIC_API_KEY). La pone en Vercel la persona responsable del sitio, nunca se pega en un chat ni en esta pantalla. Mientras tanto puedes escribir y guardar el texto, pero no probarlo."
+        "body": "Falta la clave del modelo de IA. Guárdala arriba, en «Clave del modelo de IA». Mientras tanto puedes escribir y guardar el texto, pero no probarlo."
       },
       "persona": {
         "label": "¿Quién escribe?",
@@ -2206,7 +2244,7 @@
         "languageAny": "Sin fijar",
         "es": "Español",
         "en": "Inglés",
-        "contactNote": "El agente leerá las citas reales de ese contacto, como haría con su número. Solo lo ves tú, pero esas citas se envían al modelo de IA (Anthropic) y quedan guardadas en la conversación de prueba.",
+        "contactNote": "El agente leerá las citas reales de ese contacto, como haría con su número, y esas citas se envían al modelo de IA (Anthropic) y quedan guardadas en la conversación de prueba. Elige solo tu propia ficha o la de alguien del equipo; la de otra persona, solo si te ha dado permiso antes (lo dice la Política de Privacidad).",
         "chosen": "Hará de: {name}",
         "change": "Cambiar",
         "search": "Buscar contacto por nombre, correo o teléfono",

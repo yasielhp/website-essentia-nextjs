@@ -988,7 +988,7 @@ describe("a turn", () => {
       expect(transcriptOf(sessions()[0]!)).toEqual([]);
     });
 
-    test("with no key for the model it says so BEFORE reading anything", async () => {
+    test("with no key for the model it says so before reading anything but the stored key", async () => {
       const s = setup();
       const id = await start(s);
       const before = h.store.log.length;
@@ -998,7 +998,10 @@ describe("a turn", () => {
         { ...s.deps, model: undefined },
       );
       expect(reply).toEqual({ ok: false, error: "not_configured" });
-      expect(h.store.log).toHaveLength(before);
+      // One question, "is a key stored?", and nothing of the conversation.
+      expect(h.store.log.slice(before).map((query) => query.table)).toEqual([
+        "whatsapp_agent_api_keys",
+      ]);
     });
 
     test("a brake per administrator", async () => {

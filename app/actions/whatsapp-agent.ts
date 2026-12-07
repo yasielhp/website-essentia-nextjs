@@ -21,6 +21,14 @@ import {
   type StatusReply,
 } from "@/lib/whatsapp/agent/feedback";
 import {
+  agentApiKeyStatusCore,
+  saveAgentApiKeyCore,
+} from "@/lib/whatsapp/agent/api-key";
+import type {
+  AgentKeySaveReply,
+  AgentKeyStatusReply,
+} from "@/lib/whatsapp/agent/api-key-shape";
+import {
   getSessionCore,
   listSessionsCore,
   newConversationCore,
@@ -48,7 +56,9 @@ import {
  * THE MODEL IS NOT CALLED FROM HERE. A turn of the agent can take most of a
  * minute and Next runs the Server Actions of a page one at a time, so a turn
  * would hold up every save and rating queued behind it: it is the route
- * `POST /api/dashboard/whatsapp-agent/turn`.
+ * `POST /api/dashboard/whatsapp-agent/turn`. The one request to the provider
+ * made from here is `saveAgentApiKey`'s question "do you accept this key?"
+ * (a free request with a five-second limit, asked once per save).
  *
  * THERE IS NO DELETE, on purpose: the history is the table, and a version that
  * is not wanted any more is simply not published. `agent-writes.test.ts` fails
@@ -209,4 +219,27 @@ export async function reopenAgentFeedback(
     id: feedbackId,
     status: "open",
   });
+}
+
+/**
+ * What the screen says about the model's key: which one the agent would call
+ * with (the stored one, the server's variable, none), the stored key's last
+ * four characters and when it was saved. NEVER the key.
+ */
+export async function getAgentApiKeyStatus(
+  accessToken: string | null,
+): Promise<AgentKeyStatusReply> {
+  return agentApiKeyStatusCore(accessToken);
+}
+
+/**
+ * Stores the model's key (`{ key }`), replacing the one there was. The
+ * provider is asked first whether it accepts it: a key it refuses is not
+ * saved. The answer carries the new status, never the key.
+ */
+export async function saveAgentApiKey(
+  accessToken: string | null,
+  input: unknown,
+): Promise<AgentKeySaveReply> {
+  return saveAgentApiKeyCore(accessToken, input);
 }

@@ -82,7 +82,8 @@ beforeAll(async () => {
   mock.module("@/lib/whatsapp/agent/model", () => ({
     ...realModel,
     createAnthropicModel: () => fakeModel,
-    isAgentConfigured: () => configured,
+    // No key is stored in these tests' database: the server's own decides.
+    agentApiKeyFromEnv: () => (configured ? "sk-ant-test-key" : null),
   }));
   prompts = await import("@/lib/whatsapp/agent/prompts");
   route = await import("./route");

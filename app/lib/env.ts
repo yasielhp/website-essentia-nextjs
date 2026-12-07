@@ -26,8 +26,12 @@ export function getAppUrl(): string {
   return "http://localhost:3000";
 }
 
-/** What a signing secret is for. */
-export type SigningPurpose = "booking-claim" | "oauth-state";
+/**
+ * What a signing secret is for. `agent-key` does not sign: it is the secret
+ * the key that SEALS the WhatsApp agent's model key is derived from
+ * (`app/lib/whatsapp/agent/key-cipher.ts`).
+ */
+export type SigningPurpose = "booking-claim" | "oauth-state" | "agent-key";
 
 /**
  * The variables each purpose reads, in the order it reads them. The first is
@@ -52,7 +56,28 @@ export const SIGNING_SECRET_VARIABLES: Record<
     "BOOKING_CLAIM_SECRET",
     "SUPABASE_SERVICE_ROLE_KEY",
   ],
+  "agent-key": [
+    "OAUTH_STATE_SECRET",
+    "BOOKING_CLAIM_SECRET",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  ],
 };
+
+/**
+ * EVERY secret of a purpose's chain that is set, in the chain's order (the
+ * first is what `signingSecret` answers), without repeats. For what must still
+ * be read after the environment changed: something sealed with the service
+ * key, on a deployment that later sets `OAUTH_STATE_SECRET`, is still opened
+ * by trying each. Empty when none is set; it never throws.
+ */
+export function signingSecretCandidates(purpose: SigningPurpose): string[] {
+  const found: string[] = [];
+  for (const name of SIGNING_SECRET_VARIABLES[purpose]) {
+    const value = process.env[name];
+    if (value && !found.includes(value)) found.push(value);
+  }
+  return found;
+}
 
 /**
  * The secret that signs the cookie tying a public booking to its browser

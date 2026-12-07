@@ -4,7 +4,9 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "../../messages/email/confirm-dialog";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import type { AgentKeyStatus } from "@/lib/whatsapp/agent/api-key-shape";
 import { isDirty } from "@/lib/whatsapp/agent/editor-state";
+import { ApiKeyCard } from "./api-key-card";
 import { CorrectionsPanel } from "./corrections-panel";
 import { PlaygroundPanel } from "./playground-panel";
 import { PromptEditor } from "./prompt-editor";
@@ -23,11 +25,23 @@ const TABS: readonly Tab[] = ["prompt", "corrections"];
  *
  * Unsaved text is protected: a link that would leave the page asks first, and
  * the browser asks before the tab is closed.
+ *
+ * What is known about the model's key comes from the server with the page
+ * (`keyStatus`, never the key) and is kept here, because saving a key in its
+ * card is what lets the playground and the corrections call the model. A
+ * status nobody could read (`null`) is not "no key": the screens stay usable
+ * and the server says so if a call finds none.
  */
-export function AgentWorkspace({ configured }: { configured: boolean }) {
+export function AgentWorkspace({
+  keyStatus: initialKeyStatus,
+}: {
+  keyStatus: AgentKeyStatus | null;
+}) {
   const t = useTranslations("dashboard.whatsappAgent");
   const id = useId();
   const editor = useAgentEditor();
+  const [keyStatus, setKeyStatus] = useState(initialKeyStatus);
+  const configured = keyStatus === null || keyStatus.source !== "none";
   const [tab, setTab] = useState<Tab>("prompt");
   // The corrections are read the first time they are opened, not before.
   const [visited, setVisited] = useState(false);
@@ -70,6 +84,8 @@ export function AgentWorkspace({ configured }: { configured: boolean }) {
       >
         {t("notConnected")}
       </p>
+
+      <ApiKeyCard status={keyStatus} onStatus={setKeyStatus} />
 
       <div
         role="tablist"

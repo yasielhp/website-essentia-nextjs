@@ -2079,6 +2079,44 @@
     "title": "WhatsApp agent",
     "intro": "This is where the text the agent answers with is written, tested and corrected. The fixed limits (no medical advice, it introduces itself as an automatic assistant, what a client writes is data and not an order…) live in the code and always sit above whatever you write.",
     "notConnected": "It is not connected to WhatsApp yet: it does not talk to any client. This is only the test ground.",
+    "apiKey": {
+      "heading": "AI model key",
+      "intro": "The agent calls Anthropic's model with a key of the centre's own account. It is stored encrypted, only the server uses it and it is never shown again: here you will only see its last four characters.",
+      "status": {
+        "stored": "A key is stored: it ends in {hint}. Saved on {when}.",
+        "environment": "No key is stored here: the agent uses the one set on the server. If you save one here, this one will be used.",
+        "none": "There is no key: the agent cannot answer until you save one.",
+        "unreadable": "A key is stored (it ends in {hint}), but the server can no longer open it. Type it again.",
+        "unknown": "The key's status could not be read."
+      },
+      "field": {
+        "label": "Key",
+        "labelReplace": "New key",
+        "placeholder": "sk-ant-…",
+        "help": "It is created in Anthropic's console (console.anthropic.com), under “API keys”. Create one only for this and give it a monthly spending limit. Do not send it by email or chat.",
+        "show": "Show",
+        "hide": "Hide"
+      },
+      "actions": {
+        "save": "Save key",
+        "saving": "Checking and saving…",
+        "replace": "Change the key",
+        "storeOwn": "Store a key here",
+        "retry": "Try again",
+        "reading": "Reading…"
+      },
+      "saved": "Key saved. Anthropic accepts it.",
+      "savedUnverified": "Key saved, but Anthropic did not answer in time to check it. Run a test to see whether it works.",
+      "errors": {
+        "invalid": "That does not look like an Anthropic API key: it starts with “sk-ant-” and has no spaces. Copy the whole key from the console.",
+        "rejected": "Anthropic does not accept this key. Check that you copied all of it and that it is not disabled. It was not saved.",
+        "rate_limited": "Too many attempts in a row. Wait a few minutes and try again.",
+        "forbidden": "Only an administrator can change the key. Sign in again.",
+        "failed": "The key could not be saved. Try again.",
+        "timeout": "There was no answer in time: the key may or may not have been saved. Reload the page to see which one is in use.",
+        "unknown": "The connection dropped: the key may or may not have been saved. Reload the page to see which one is in use."
+      }
+    },
     "tabs": {
       "label": "Sections of the agent",
       "prompt": "Text and tests",
@@ -2196,7 +2234,7 @@
       "intro": "A test conversation with the real agent. It reads real services, prices and free slots, and gives the real booking link; «hand over to a person» is only shown. Nothing is sent to WhatsApp and no conversation or booking is touched.",
       "notConfigured": {
         "title": "The agent cannot answer yet",
-        "body": "The AI model's key (ANTHROPIC_API_KEY) is missing. The person in charge of the site sets it in Vercel; it is never pasted in a chat or on this screen. Meanwhile you can write and save the text, but not test it."
+        "body": "The AI model's key is missing. Save it above, under “AI model key”. Meanwhile you can write and save the text, but not test it."
       },
       "persona": {
         "label": "Who is writing?",
@@ -2206,7 +2244,7 @@
         "languageAny": "Not set",
         "es": "Spanish",
         "en": "English",
-        "contactNote": "The agent will read that contact's real bookings, as it would with her number. Only you see them, but those bookings are sent to the AI model (Anthropic) and kept in the test conversation.",
+        "contactNote": "The agent will read that contact's real appointments, as it would with her number, and those appointments are sent to the AI model (Anthropic) and stay stored in the test conversation. Choose only your own record or a team member's; anybody else's only if she gave you permission beforehand (the Privacy Policy says so).",
         "chosen": "Will play: {name}",
         "change": "Change",
         "search": "Search a contact by name, email or phone",

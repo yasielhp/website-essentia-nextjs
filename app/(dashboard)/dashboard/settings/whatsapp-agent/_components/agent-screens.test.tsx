@@ -37,6 +37,7 @@ afterAll(() => {
   mock.module("next/navigation", () => realNavigation);
 });
 const { AgentWorkspace } = await import("./workspace");
+const { ApiKeyCard } = await import("./api-key-card");
 const { PromptEditor } = await import("./prompt-editor");
 const { PlaygroundPanel } = await import("./playground-panel");
 const { BadRatingDialog } = await import("./bad-rating-dialog");
@@ -234,10 +235,23 @@ const item = (over: Partial<FeedbackListItem> = {}): FeedbackListItem => ({
 // The page
 // ---------------------------------------------------------------------------
 
+const STORED_KEY = {
+  source: "stored",
+  hint: "1234",
+  updatedAt: "2026-12-07T10:00:00.000Z",
+  unreadable: false,
+} as const;
+const NO_KEY = {
+  source: "none",
+  hint: null,
+  updatedAt: null,
+  unreadable: false,
+} as const;
+
 describe("the page", () => {
   test("both languages: the title, the tabs as tabs, and the corrections not even read until they are opened", () => {
     for (const locale of ["es", "en"] as const) {
-      const html = render(<AgentWorkspace configured />, locale);
+      const html = render(<AgentWorkspace keyStatus={STORED_KEY} />, locale);
       expect(html).toContain(
         locale === "es" ? ">Agente de WhatsApp<" : ">WhatsApp agent<",
       );
@@ -252,16 +266,16 @@ describe("the page", () => {
   });
 
   test("it says plainly that the agent is not connected to WhatsApp yet", () => {
-    expect(render(<AgentWorkspace configured />)).toContain(
+    expect(render(<AgentWorkspace keyStatus={STORED_KEY} />)).toContain(
       "no habla con ninguna clienta",
     );
-    expect(render(<AgentWorkspace configured />, "en")).toContain(
+    expect(render(<AgentWorkspace keyStatus={STORED_KEY} />, "en")).toContain(
       "does not talk to any client",
     );
   });
 
   test("the editor is on its way in: a loading shape, never an empty box that could be saved", () => {
-    const html = render(<AgentWorkspace configured />);
+    const html = render(<AgentWorkspace keyStatus={STORED_KEY} />);
     expect(html).toContain('aria-label="Cargando el texto del agente"');
     expect(html).not.toContain("Texto editable");
     expect(html).not.toContain("Guardar borrador");
@@ -274,9 +288,84 @@ describe("the page's source", () => {
   test("only an administrator gets in, decided on the server, and the key is a plain yes or no", () => {
     expect(page).toContain('role !== "admin"');
     expect(page).toContain('redirect("/dashboard")');
-    expect(page).toContain("configured={isAgentConfigured()}");
+    // What goes down is the key's STATUS, read behind the role check.
+    expect(page).toContain("agentApiKeyStatusCore(accessToken)");
+    expect(page).toContain("keyStatus={reply.ok ? reply.status : null}");
     expect(page).not.toContain('"use client"');
     expect(page).not.toContain("process.env");
+  });
+});
+
+describe("the model key's card", () => {
+  const card = (status: Parameters<typeof ApiKeyCard>[0]["status"]) =>
+    render(<ApiKeyCard status={status} onStatus={NO_OP} />);
+
+  test("a stored key: its last four characters and when, and the field folded away under «Cambiar la clave»", () => {
+    const html = card(STORED_KEY);
+    expect(html).toContain("Clave del modelo de IA");
+    expect(html).toContain("termina en 1234");
+    expect(html).toContain("7 dic");
+    expect(html).toMatch(/<details[^>]*><summary[^>]*>Cambiar la clave</);
+    expect(html).toContain(">Clave nueva<");
+  });
+
+  test("no key: says the agent cannot answer, and the field is open, not folded", () => {
+    const html = card(NO_KEY);
+    expect(html).toContain(
+      "el agente no puede responder hasta que guardes una",
+    );
+    expect(html).not.toContain("<details");
+    expect(html).toContain(">Clave<");
+    expect(isOff(html, "Guardar clave")).toBe(true);
+  });
+
+  test("the field hides what is typed, is not offered to autofill and is never spell-checked", () => {
+    const html = card(NO_KEY);
+    const input = /<input[^>]*name="agent-model-key"[^>]*>/.exec(html)![0];
+    expect(input).toContain('type="password"');
+    expect(input).toContain('autoComplete="off"');
+    expect(input).toContain('spellCheck="false"');
+    // The card is handed a status and never a key: there is nothing to prefill.
+    expect(input).toContain('value=""');
+  });
+
+  test("the server's own variable in use: says so, and offers to store one here", () => {
+    const html = card({ ...NO_KEY, source: "environment" });
+    expect(html).toContain("el agente usa la que está puesta en el servidor");
+    expect(html).toMatch(/<summary[^>]*>Guardar una clave aquí</);
+  });
+
+  test("a stored key the server cannot open: says to type it again, with the field open", () => {
+    const html = card({ ...STORED_KEY, source: "none", unreadable: true });
+    expect(html).toContain("ya no puede abrirla");
+    expect(html).not.toContain("<details");
+  });
+
+  test("a status nobody could read is not «no key»: it offers to read it again", () => {
+    const html = card(null);
+    expect(html).toContain("No se ha podido leer el estado de la clave");
+    expect(html).toContain("Reintentar");
+    expect(html).not.toContain("no puede responder hasta que guardes una");
+  });
+
+  test("in English too, with no word missing", () => {
+    const html = render(
+      <ApiKeyCard status={STORED_KEY} onStatus={NO_OP} />,
+      "en",
+    );
+    expect(html).toContain("AI model key");
+    expect(html).toContain("it ends in 1234");
+    expect(html).toContain("Change the key");
+  });
+
+  test("the page shows the card, and with no key the playground says where to save one", () => {
+    const html = render(<AgentWorkspace keyStatus={NO_KEY} />);
+    expect(html).toContain("Clave del modelo de IA");
+    expect(html).toContain("Guárdala arriba");
+    // A status that could not be read does not claim the key is missing.
+    expect(render(<AgentWorkspace keyStatus={null} />)).not.toContain(
+      "Guárdala arriba",
+    );
   });
 });
 
@@ -559,8 +648,10 @@ describe("the playground", () => {
       <PlaygroundPanel configured={false} editor={loaded()} />,
     );
     expect(html).toContain("El agente aún no puede responder");
-    expect(html).toContain("ANTHROPIC_API_KEY");
-    expect(html).toContain("nunca se pega en un chat");
+    expect(html).toContain("Guárdala arriba, en «Clave del modelo de IA»");
+    // It no longer sends anybody to a developer or to Vercel.
+    expect(html).not.toContain("ANTHROPIC_API_KEY");
+    expect(html).not.toContain("Vercel");
     expect(isOff(html, "Enviar")).toBe(true);
     expect(html).toMatch(/<textarea[^>]*disabled=""/);
   });

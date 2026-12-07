@@ -9,12 +9,13 @@ import {
 } from "bun:test";
 import { limitsText } from "./limits";
 import {
+  agentApiKeyFromEnv,
   agentModelId,
   buildMessageParams,
+  checkApiKey,
   createAnthropicModel,
   DEFAULT_AGENT_MODEL,
   FALLBACK_BETA,
-  isAgentConfigured,
   MAX_OUTPUT_TOKENS,
   MAX_REQUEST_TOKENS,
 } from "./model";
@@ -148,7 +149,7 @@ const noLog = () => {};
 
 describe("without a key", () => {
   test("the agent is not configured, and a call says so without throwing or calling out", async () => {
-    expect(isAgentConfigured()).toBe(false);
+    expect(agentApiKeyFromEnv()).toBeNull();
     const net = fakeNetwork();
     const model = createAnthropicModel({ fetch: net.fetch, log: noLog });
     expect(await model.complete(REQUEST)).toEqual({
@@ -160,7 +161,7 @@ describe("without a key", () => {
 
   test("a blank key is no key", async () => {
     process.env.ANTHROPIC_API_KEY = "   ";
-    expect(isAgentConfigured()).toBe(false);
+    expect(agentApiKeyFromEnv()).toBeNull();
   });
 
   test("another credential of the machine does not stand in for the key", async () => {
@@ -180,7 +181,7 @@ describe("without a key", () => {
     const model = createAnthropicModel({ fetch: net.fetch, log: noLog });
     expect((await model.complete(REQUEST)).ok).toBe(false);
     process.env.ANTHROPIC_API_KEY = "sk-env-key";
-    expect(isAgentConfigured()).toBe(true);
+    expect(agentApiKeyFromEnv()).toBe("sk-env-key");
     expect((await model.complete(REQUEST)).ok).toBe(true);
     expect(net.seen).toHaveLength(1);
     expect(
@@ -641,5 +642,97 @@ describe("what goes wrong comes back as a word of ours", () => {
       messages: [{ role: "user", content: "mi tarjeta es 4111111111111111" }],
     });
     expect(lines).toEqual(["model call failed: rate_limited (status 429)"]);
+  });
+});
+
+describe("is a key accepted?", () => {
+  /** A network that answers the list of models as `respond` says. */
+  function modelsNetwork(respond: () => Response | Promise<Response>) {
+    const seen: { url: string; method: string; headers: Headers }[] = [];
+    const fake = async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({
+        url: String(input),
+        method: init?.method ?? "GET",
+        headers: new Headers(init?.headers as HeadersInit),
+      });
+      return respond();
+    };
+    return { fetch: fake as unknown as typeof fetch, seen };
+  }
+  /** The key a request carried, whichever of the two headers the SDK uses. */
+  const keyOf = (headers: Headers) =>
+    headers.get("x-api-key") ?? headers.get("authorization") ?? "";
+  const failure = (status: number, type: string) =>
+    Response.json(
+      { type: "error", error: { type, message: "the provider's own words" } },
+      { status },
+    );
+
+  test("it asks for the list of models with THAT key, a read that spends nothing, once", async () => {
+    const net = modelsNetwork(() =>
+      Response.json({
+        data: [],
+        has_more: false,
+        first_id: null,
+        last_id: null,
+      }),
+    );
+    expect(
+      await checkApiKey("sk-ant-the-key-typed", { fetch: net.fetch }),
+    ).toBe("ok");
+    expect(net.seen).toHaveLength(1);
+    expect(net.seen[0]!.method.toUpperCase()).toBe("GET");
+    expect(new URL(net.seen[0]!.url).pathname).toBe("/v1/models");
+    expect(keyOf(net.seen[0]!.headers)).toContain("sk-ant-the-key-typed");
+  });
+
+  test("a key the provider does not know (401) is `rejected`", async () => {
+    const net = modelsNetwork(() => failure(401, "authentication_error"));
+    expect(await checkApiKey("sk-ant-a-wrong-key", { fetch: net.fetch })).toBe(
+      "rejected",
+    );
+    expect(net.seen).toHaveLength(1);
+  });
+
+  test("anything else proves nothing: a refusal about something else, the provider down, no answer in time", async () => {
+    for (const respond of [
+      () => failure(403, "permission_error"),
+      () => failure(429, "rate_limit_error"),
+      () => failure(500, "api_error"),
+      () => failure(529, "overloaded_error"),
+    ]) {
+      const net = modelsNetwork(respond);
+      expect(await checkApiKey("sk-ant-some-key", { fetch: net.fetch })).toBe(
+        "unknown",
+      );
+      // Not asked again: the save is waiting on it.
+      expect(net.seen).toHaveLength(1);
+    }
+    const broken = modelsNetwork(() => {
+      throw new Error("the network is down");
+    });
+    expect(await checkApiKey("sk-ant-some-key", { fetch: broken.fetch })).toBe(
+      "unknown",
+    );
+    // A real network gives up when the SDK aborts; so does this one.
+    const silent = (async (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("aborted", "AbortError")),
+        );
+      })) as unknown as typeof fetch;
+    const started = Date.now();
+    expect(
+      await checkApiKey("sk-ant-some-key", { fetch: silent, timeoutMs: 30 }),
+    ).toBe("unknown");
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  test("the environment's key never stands in for the one being checked", async () => {
+    process.env.ANTHROPIC_API_KEY = "sk-env-key";
+    const net = modelsNetwork(() => failure(401, "authentication_error"));
+    await checkApiKey("sk-ant-the-key-typed", { fetch: net.fetch });
+    expect(keyOf(net.seen[0]!.headers)).toContain("sk-ant-the-key-typed");
+    expect(keyOf(net.seen[0]!.headers)).not.toContain("sk-env-key");
   });
 });

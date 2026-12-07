@@ -22,13 +22,19 @@ import type {
  * What this module decides (the owner's and the API's rules, pinned by
  * `model.test.ts` against the exact request that goes out):
  *
- *  - THE KEY comes from `ANTHROPIC_API_KEY`, read when a call is made and
- *    passed to the client explicitly. The client is never built without it:
- *    the SDK's no-argument constructor falls back to other credentials of the
- *    machine (a token, a profile on disk), which would turn a missing key into
- *    a billed call with somebody else's account. No key is a normal state:
- *    `isAgentConfigured()` is false and `complete` answers `not_configured`,
- *    it never throws.
+ *  - THE KEY is handed in by the caller (`options.apiKey`): the one an
+ *    administrator saved on the agent's screen, which `api-key.ts` reads and
+ *    opens behind the role check, or, when none is stored, the
+ *    `ANTHROPIC_API_KEY` variable (`agentApiKeyFromEnv`, also the fallback
+ *    here when no key is handed in). It is passed to the client explicitly
+ *    and the client is never built without it: the SDK's no-argument
+ *    constructor falls back to other credentials of the machine (a token, a
+ *    profile on disk), which would turn a missing key into a billed call with
+ *    somebody else's account. No key is a normal state: `complete` answers
+ *    `not_configured`, it never throws.
+ *  - `checkApiKey` asks the provider whether a key is accepted (the list of
+ *    models: it costs nothing), so a key that was mistyped is refused when it
+ *    is saved and not on the first test.
  *  - THE MODEL is `claude-opus-5-5` unless `WHATSAPP_AGENT_MODEL` names another
  *    one the price table knows (changing it is the owner's cost decision).
  *  - EFFORT is `low` (a short WhatsApp answer), through `output_config`. Thinking
@@ -69,14 +75,10 @@ const MODELS_WITH_FALLBACK: ReadonlySet<string> = new Set([
   "claude-sonnet-5-5",
 ]);
 
-const apiKeyFromEnv = (): string | null => {
+/** The key of the environment, the fallback when none is stored. */
+export function agentApiKeyFromEnv(): string | null {
   const key = process.env[AGENT_API_KEY_ENV]?.trim();
   return key ? key : null;
-};
-
-/** Whether the agent can call the model at all. */
-export function isAgentConfigured(): boolean {
-  return apiKeyFromEnv() !== null;
 }
 
 /** The model the agent runs on. */
@@ -306,7 +308,10 @@ function classify(error: unknown): ModelFailure {
 export type AnthropicModelOptions = {
   /** The model to ask. Default: `agentModelId()`. */
   model?: string;
-  /** TESTS ONLY: production reads the key from the environment. */
+  /**
+   * The key to call with: the stored one, resolved by the caller behind the
+   * role check (`resolveAgentApiKey`). Without it, the environment's.
+   */
   apiKey?: string;
   /** TESTS ONLY: replaces the network. */
   fetch?: typeof fetch;
@@ -326,7 +331,7 @@ export function createAnthropicModel(
   return {
     id,
     async complete(request): Promise<ModelResult> {
-      const key = options.apiKey ?? apiKeyFromEnv();
+      const key = options.apiKey ?? agentApiKeyFromEnv();
       if (!key) return { ok: false, error: "not_configured" };
       try {
         if (!built || built.key !== key) {
@@ -355,4 +360,46 @@ export function createAnthropicModel(
       }
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Is a key accepted?
+// ---------------------------------------------------------------------------
+
+/**
+ * `ok`: the provider accepts the key. `rejected`: it says the key is not valid
+ * (401). `unknown`: nobody can tell (no answer in time, the provider is down,
+ * a refusal that is about something else): the key is neither proved nor
+ * disproved.
+ */
+export type KeyCheck = "ok" | "rejected" | "unknown";
+
+export const KEY_CHECK_TIMEOUT_MS = 5_000;
+
+/**
+ * Asks the provider whether it accepts `key`, by listing one model: a free
+ * request that spends nothing. Never throws, and nothing of the provider's
+ * answer leaves this function but the verdict.
+ */
+export async function checkApiKey(
+  key: string,
+  options: { timeoutMs?: number; fetch?: typeof fetch } = {},
+): Promise<KeyCheck> {
+  try {
+    const sdk = new Anthropic({
+      apiKey: key,
+      fetch: options.fetch,
+      maxRetries: 0,
+    });
+    await sdk.models.list(
+      { limit: 1 },
+      { timeout: options.timeoutMs ?? KEY_CHECK_TIMEOUT_MS },
+    );
+    return "ok";
+  } catch (error) {
+    if (error instanceof Anthropic.APIError && error.status === 401) {
+      return "rejected";
+    }
+    return "unknown";
+  }
 }

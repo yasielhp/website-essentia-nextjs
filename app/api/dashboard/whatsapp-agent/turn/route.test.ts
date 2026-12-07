@@ -78,7 +78,8 @@ beforeAll(async () => {
   mock.module("@/lib/whatsapp/agent/model", () => ({
     ...realModel,
     createAnthropicModel: () => fakeModel,
-    isAgentConfigured: () => configured,
+    // No key is stored in these tests' database: the server's own decides.
+    agentApiKeyFromEnv: () => (configured ? "sk-ant-test-key" : null),
   }));
   playground = await import("@/lib/whatsapp/agent/playground");
   route = await import("./route");
@@ -273,7 +274,7 @@ describe("a turn", () => {
     expect(await json(response)).toEqual({ ok: false, error: "not_found" });
   });
 
-  test("no key for the model: 503 `not_configured`, said before anything is read", async () => {
+  test("no key for the model: 503 `not_configured`, said before anything but the stored key is read", async () => {
     const sessionId = await startSession();
     configured = false;
     const before = h.store.log.length;
@@ -285,7 +286,9 @@ describe("a turn", () => {
       ok: false,
       error: "not_configured",
     });
-    expect(h.store.log).toHaveLength(before);
+    expect(h.store.log.slice(before).map((query) => query.table)).toEqual([
+      "whatsapp_agent_api_keys",
+    ]);
   });
 
   test("the day's cap: 429 `daily_cap`", async () => {

@@ -12,7 +12,8 @@ import {
 } from "./admin-call";
 import { attemptsCost } from "./cost";
 import { readFeedbackByIds } from "./feedback";
-import { createAnthropicModel, isAgentConfigured } from "./model";
+import { resolveAgentApiKey } from "./api-key";
+import { createAnthropicModel } from "./model";
 import { readDailySpend, dailyCapCents, recordSpend } from "./playground";
 import {
   loadPromptView,
@@ -134,7 +135,7 @@ export type SuggestReply =
   | { ok: false; error: SuggestError; usage?: SuggestUsage };
 
 export type SuggestDeps = {
-  /** The model. Default: Anthropic's, if `ANTHROPIC_API_KEY` is set. */
+  /** The model. Default: Anthropic's, with the stored key (see `api-key.ts`). */
   model?: AgentModel;
   now?: () => Date;
   /** Milliseconds, for the time left of the call. */
@@ -167,6 +168,8 @@ type Gate = {
   corrections: SuggestCorrection[];
   spentTodayCents: number;
   capCents: number;
+  /** The key the model is called with; null when a test hands the model in. */
+  apiKey: string | null;
 };
 
 type GateResult = { ok: true; gate: Gate } | { ok: false; error: SuggestError };
@@ -181,12 +184,17 @@ async function openGate(
   call: AdminCall,
   raw: unknown,
   deps: SuggestDeps,
-  configured: boolean,
 ): Promise<GateResult> {
   const input = inputSchema.safeParse(raw);
   if (!input.success) return { ok: false, error: "invalid" };
-  // Before anything is read or spent: with no key there is nothing to ask.
-  if (!configured) return { ok: false, error: "not_configured" };
+  // Before anything else is read or spent: with no key there is nothing to
+  // ask. The stored key (else the server's own) is read here, behind the role
+  // check; a model handed in by a test needs none.
+  const apiKey =
+    deps.model !== undefined ? null : await resolveAgentApiKey(call);
+  if (deps.model === undefined && apiKey === null) {
+    return { ok: false, error: "not_configured" };
+  }
   const adminId = call.admin.userId;
   if (!(deps.limiter ?? suggestLimiter).take(adminId)) {
     return { ok: false, error: "rate_limited" };
@@ -233,6 +241,7 @@ async function openGate(
       })),
       spentTodayCents,
       capCents,
+      apiKey,
     },
   };
 }
@@ -282,15 +291,13 @@ export async function suggestChangeCore(
   const clock = deps.clock ?? Date.now;
   const began = clock();
   const timing = { ...SUGGEST_TIMING, ...deps.timing };
-  const configured = deps.model !== undefined || isAgentConfigured();
-
   try {
     // 1. The gate.
     const gated = await asAdmin(
       accessToken,
       deps.deadlineMs ?? AGENT_CALL_DEADLINE_MS,
       "begin a prompt suggestion",
-      (call) => openGate(call, raw, deps, configured),
+      (call) => openGate(call, raw, deps),
     );
     if (!gated.done) return { ok: false, error: toError(gated.error) };
     if (!gated.value.ok) return { ok: false, error: gated.value.error };
@@ -302,7 +309,8 @@ export async function suggestChangeCore(
     if (callMs < (deps.minCallMs ?? MIN_CALL_MS)) {
       return { ok: false, error: "timeout" };
     }
-    const model = deps.model ?? createAnthropicModel();
+    const model =
+      deps.model ?? createAnthropicModel({ apiKey: gate.apiKey ?? undefined });
     const request = buildSuggestionRequest({
       currentPrompt: gate.currentBody,
       corrections: gate.corrections,

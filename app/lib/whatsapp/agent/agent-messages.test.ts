@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import es from "../../../../messages/es/dashboard.json";
 import en from "../../../../messages/en/dashboard.json";
+import { KEY_SAVE_ERRORS } from "./api-key-shape";
 import { LIMIT_RULES } from "./limits";
 import { EDITOR_NOTICE_KEYS } from "./editor-state";
 import { RATE_PROBLEMS, RATING_REASONS } from "./rating-state";
@@ -115,6 +116,22 @@ describe("every key the code builds has a text", () => {
 
   test("the editor's notices", () => {
     for (const key of EDITOR_NOTICE_KEYS) both(`${P}editor.notices.${key}`);
+  });
+
+  test("what the key's card says: every way a save ends, and every state of the key", () => {
+    for (const key of [...KEY_SAVE_ERRORS, "unknown"]) {
+      both(`${P}apiKey.errors.${key}`);
+    }
+    for (const key of [
+      "stored",
+      "environment",
+      "none",
+      "unreadable",
+      "unknown",
+    ]) {
+      both(`${P}apiKey.status.${key}`);
+    }
+    for (const key of ["saved", "savedUnverified"]) both(`${P}apiKey.${key}`);
   });
 
   test("what a turn can end in, and the two words the screen adds", () => {

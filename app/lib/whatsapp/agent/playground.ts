@@ -14,7 +14,8 @@ import {
   type AdminReadFailure,
 } from "./admin-call";
 import { runAgentTurn } from "./loop";
-import { createAnthropicModel, isAgentConfigured } from "./model";
+import { resolveAgentApiKey } from "./api-key";
+import { createAnthropicModel } from "./model";
 import { checkPlainText } from "./plain-text";
 import { assemblePrompt, type AssembledPrompt } from "./prompt";
 import { resolveRunPrompt } from "./prompts";
@@ -267,7 +268,10 @@ export type TurnReply =
 // ---------------------------------------------------------------------------
 
 export type PlaygroundDeps = {
-  /** The model. Default: Anthropic's, if `ANTHROPIC_API_KEY` is set. */
+  /**
+   * The model. Default: Anthropic's, with the key an administrator stored on
+   * the agent's screen (else the server's `ANTHROPIC_API_KEY`, else none).
+   */
   model?: AgentModel;
   /** What the tools read. Default: the real reads. */
   toolDeps?: AgentToolDeps;
@@ -906,6 +910,8 @@ type Gate = {
   spentTodayCents: number;
   capCents: number;
   startedAtIso: string;
+  /** The key the model is called with; null when a test hands the model in. */
+  apiKey: string | null;
 };
 
 type GateResult = { ok: true; gate: Gate } | { ok: false; error: TurnError };
@@ -915,7 +921,6 @@ async function openGate(
   call: AdminCall,
   raw: unknown,
   deps: PlaygroundDeps,
-  configured: boolean,
   claim: { id: string | null },
 ): Promise<GateResult> {
   const input = turnSchema.safeParse(raw);
@@ -926,8 +931,14 @@ async function openGate(
   });
   if (!text.ok) return { ok: false, error: "invalid" };
 
-  // Before anything is read or spent: with no key there is nothing to run.
-  if (!configured) return { ok: false, error: "not_configured" };
+  // Before anything else is read or spent: with no key there is nothing to
+  // run. The key is the one stored from the screen (else the server's own),
+  // read here, behind the role check; a model handed in by a test needs none.
+  const apiKey =
+    deps.model !== undefined ? null : await resolveAgentApiKey(call);
+  if (deps.model === undefined && apiKey === null) {
+    return { ok: false, error: "not_configured" };
+  }
 
   const adminId = call.admin.userId;
   if (!(deps.turnLimiter ?? turnLimiter).take(adminId)) {
@@ -974,6 +985,7 @@ async function openGate(
       spentTodayCents,
       capCents,
       startedAtIso: now.toISOString(),
+      apiKey,
     },
   };
 }
@@ -1002,10 +1014,6 @@ export async function runTurnCore(
   const began = clock();
   const timing = { ...TURN_TIMING, ...deps.timing };
 
-  // The model is Anthropic's unless a test hands one in; with no key, a turn
-  // cannot be run and says so before it reads anything.
-  const configured = deps.model !== undefined || isAgentConfigured();
-
   // The conversation this call put in `running`, to be released on every way out.
   const claim: { id: string | null } = { id: null };
   try {
@@ -1014,7 +1022,7 @@ export async function runTurnCore(
       accessToken,
       deps.deadlineMs ?? AGENT_CALL_DEADLINE_MS,
       "begin a playground turn",
-      (call) => openGate(call, raw, deps, configured, claim),
+      (call) => openGate(call, raw, deps, claim),
     );
     if (!gated.done) return { ok: false, error: toTurnError(gated.error) };
     if (!gated.value.ok) return { ok: false, error: gated.value.error };
@@ -1025,7 +1033,8 @@ export async function runTurnCore(
     const loopDeadlineMs = left - timing.overshootMs;
     if (loopDeadlineMs <= 0) return { ok: false, error: "timeout" };
 
-    const model = deps.model ?? createAnthropicModel();
+    const model =
+      deps.model ?? createAnthropicModel({ apiKey: gate.apiKey ?? undefined });
     const tools = createAgentTools(deps.toolDeps ?? defaultToolDeps());
     const session: AgentSession = {
       mode: "rehearsal",

@@ -1,5 +1,5 @@
 /**
- * An in-memory stand-in for the three agent tables (and the few others the
+ * An in-memory stand-in for the agent's tables (and the few others the
  * agent reads), for tests only: nothing in the app imports this file. It sits
  * on `chainDb`, answers the query chains the agent's modules build the way
  * PostgREST would, and KEEPS what is written, so a test can look at the
@@ -189,6 +189,18 @@ function brokenCheck(table: string, row: Row): string | null {
       }
       return null;
     }
+    case "whatsapp_agent_api_keys": {
+      if (row.provider !== "anthropic") {
+        return "whatsapp_agent_api_keys_provider_check";
+      }
+      if (chars(row.ciphertext) < 1 || chars(row.ciphertext) > 4000) {
+        return "whatsapp_agent_api_keys_ciphertext_check";
+      }
+      if (chars(row.hint) < 1 || chars(row.hint) > 8) {
+        return "whatsapp_agent_api_keys_hint_check";
+      }
+      return null;
+    }
     default:
       return null;
   }
@@ -217,6 +229,9 @@ function defaults(table: string): Row {
         created_at: now,
         updated_at: now,
       };
+    case "whatsapp_agent_api_keys":
+      // No `id`: the provider is the key.
+      return { updated_by: null, updated_at: now };
     case "whatsapp_agent_feedback":
       return {
         id: crypto.randomUUID(),
