@@ -1,7 +1,25 @@
+import { METHOD_HREF } from "@/lib/treatments/method";
+
+/**
+ * The sections of the site's menu.
+ *
+ *  - `topMenu`: drawn in the header's own row. Every section that has pages is
+ *    in the footer, whatever this says: «Experiences» is footer-only since
+ *    2026-12-07, when «Método Essentia» took its place in the header.
+ *  - `link`: the section is ONE page, a plain link with no panel and no
+ *    chevron, and no list in the footer (the footer is a heading over pages).
+ *    A section that is not a link opens a panel of its pages, and keeps its
+ *    place even when the services' switches leave it with none.
+ *
+ * The ORDER is the header's: Bienestar · Método Essentia · Medicina (the
+ * owner's, 2026-12-07; the gifts entry joins them later).
+ */
 export const maiMenu = [
   {
     name: "Wellness",
     href: "/wellness",
+    topMenu: true,
+    link: false,
     card: {
       title: "Wellness",
       description:
@@ -78,8 +96,22 @@ export const maiMenu = [
     ],
   },
   {
+    name: "Essentia Method",
+    href: METHOD_HREF,
+    topMenu: true,
+    link: true,
+    card: {
+      title: null,
+      description: null,
+      imagen: null,
+    },
+    itemMenu: [],
+  },
+  {
     name: "Medicine",
     href: "/medicine",
+    topMenu: true,
+    link: false,
     card: {
       title: "Medicine",
       description:
@@ -126,6 +158,8 @@ export const maiMenu = [
   {
     name: "Experiences",
     href: "/experiences",
+    topMenu: false,
+    link: false,
     card: {
       title: "Experiences",
       description:
@@ -171,6 +205,8 @@ export const maiMenu = [
   {
     name: "Essentia",
     href: "/",
+    topMenu: false,
+    link: false,
     card: {
       title: null,
       description: null,

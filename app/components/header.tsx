@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 import { maiMenu } from "@/constants/menu";
 import { useSiteMenu } from "@/components/service-states";
 import { contact } from "@/constants/contact";
+import { METHOD_HREF, METHOD_ROUTE } from "@/lib/treatments/method";
 
 import { Button } from "@components/ui/button";
 import { Logo } from "@components/ui/logo";
@@ -36,6 +37,7 @@ const menuNameKeyByHref: Record<string, string> = {
   "/wellness": "wellness",
   "/medicine": "medicine",
   "/experiences": "community",
+  [METHOD_HREF]: "method",
   "/": "essentia",
 };
 
@@ -92,6 +94,16 @@ const adminMenuItems: { href: string; label: string }[] = [
 
 type MenuItem = (typeof maiMenu)[0];
 type ItemMenu = (typeof maiMenu)[0]["itemMenu"][0];
+
+/**
+ * Where a section's own link goes. The method's page has a dynamic segment, so
+ * it is given as a route and its parameter and not as the string `href` the
+ * menu keeps (that is for matching it against the services' hidden pages):
+ * only a route gets the reader's language's address.
+ */
+function sectionHref(menu: MenuItem): IntlHref {
+  return (menu.href === METHOD_HREF ? METHOD_ROUTE : menu.href) as IntlHref;
+}
 
 // ─── Header state ─────────────────────────────────────────────
 
@@ -320,8 +332,9 @@ function MobileMenu({
   const tCommon = useTranslations("common");
   // Without the services switched off the site (their pages answer 404). A
   // section is only a label here, so one left with nothing to open is not
-  // drawn.
-  const siteMenu = useSiteMenu();
+  // drawn; one that is a single page (`link`) is a plain row that goes
+  // straight to it. Only the sections of the header's own row (`topMenu`).
+  const siteMenu = useSiteMenu().filter((menu) => menu.topMenu);
   const isAdmin = userRole === "admin" || userRole === "staff";
   // Member items are user-facing → translated via `nav.account.*`.
   // Admin items live under /dashboard and are intentionally untranslated.
@@ -338,9 +351,26 @@ function MobileMenu({
       style={{ height: 0, opacity: 0 }}
     >
       <Accordion.Group>
-        {siteMenu.slice(0, 3).map((menu) => {
-          if (menu.itemMenu.length === 0) return null;
+        {siteMenu.map((menu) => {
           const menuKey = menuNameKeyByHref[menu.href];
+          if (menu.link) {
+            return (
+              <nav
+                key={menu.href}
+                data-menu-item
+                className="border-petroleum-100 border-b px-5"
+              >
+                <Link
+                  href={sectionHref(menu)}
+                  onClick={() => setOpenMobileMenu(false)}
+                  className="text-petroleum-700 flex w-full items-center py-2.5 font-medium"
+                >
+                  {menuKey ? tNav(menuKey) : menu.name}
+                </Link>
+              </nav>
+            );
+          }
+          if (menu.itemMenu.length === 0) return null;
           const sectionKey = sectionKeyByMenuHref[menu.href];
           return (
             <nav
@@ -520,19 +550,36 @@ function DesktopNav({
   const tNav = useTranslations("nav");
   // Without the services switched off the site: the panel a section opens
   // lists only the pages that exist. The section itself stays, since it is a
-  // link to its own page.
-  const siteMenu = useSiteMenu();
+  // link to its own page. Only the sections of the header's own row
+  // (`topMenu`): «Experiences» is in the footer alone.
+  const siteMenu = useSiteMenu().filter((menu) => menu.topMenu);
   return (
     <nav className="hidden md:flex">
       <ul className="flex gap-2">
-        {siteMenu.slice(0, 3).map((menu) => {
+        {siteMenu.map((menu) => {
           const isActive = activeMenu?.href === menu.href;
           const isDimmed = activeMenu !== null && !isActive;
           const menuKey = menuNameKeyByHref[menu.href];
+          if (menu.link) {
+            // One page: no panel, no chevron. Pointing at it opens nothing, and
+            // the panel of the section left a moment ago closes on its own
+            // timer (leaving that section scheduled it).
+            return (
+              <li key={menu.href} className="relative">
+                <AnimatedLink
+                  href={sectionHref(menu)}
+                  className="flex items-center gap-1 p-4 font-medium transition-opacity duration-200"
+                  style={{ opacity: isDimmed ? 0.5 : 1 }}
+                >
+                  {menuKey ? tNav(menuKey) : menu.name}
+                </AnimatedLink>
+              </li>
+            );
+          }
           return (
             <li key={menu.href} className="relative">
               <AnimatedLink
-                href={menu.href as IntlHref}
+                href={sectionHref(menu)}
                 className="flex items-center gap-1 p-4 font-medium transition-opacity duration-200"
                 style={{ opacity: isDimmed ? 0.5 : 1 }}
                 onMouseEnter={() => onMenuEnter(menu)}
