@@ -21,6 +21,7 @@ import { priceBlock } from "@/lib/coupons/step-price";
 import type { CouponView } from "@/lib/coupons/step-state";
 import { formatCalendarDay, type SupportedLocale } from "@/utils/format";
 import { PriceSummary } from "./price-summary";
+import { PayInFullNote } from "../pay-in-full-note";
 
 /**
  * Finds the treatment behind the chosen tier.
@@ -251,6 +252,7 @@ export function ConfirmStep({
         <p className="text-petroleum-700 text-sm font-medium">
           {t("paymentHeading")}
         </p>
+        <PayInFullNote />
         <p className="text-petroleum-500 text-sm leading-relaxed">
           {t("cancellationNote")}
         </p>

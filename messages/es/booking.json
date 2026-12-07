@@ -274,5 +274,27 @@
     "loading": "Recuperando tu reserva…",
     "invalid": "Este enlace ya no es válido. Puedes hacer tu reserva de nuevo.",
     "hourPassed": "Esa hora ya ha pasado. Elige otro día y hora: el resto de tu reserva sigue igual."
+  },
+  "ways": {
+    "online": {
+      "title": "Reserva online",
+      "body": "Elige tu tratamiento y reserva el momento que prefieras"
+    },
+    "advice": {
+      "title": "Asesoramiento personalizado",
+      "body": "¿No sabes qué tratamiento elegir? Permítenos conocer tus necesidades y orientarte hacia la experiencia de cuidado más adecuada para ti",
+      "cta": "Consultar por WhatsApp",
+      "opensWhatsApp": "(se abre WhatsApp en una pestaña nueva)",
+      "message": "Hola, me gustaría recibir asesoramiento personalizado para elegir mi tratamiento en Essentia."
+    }
+  },
+  "help": {
+    "label": "¿Necesitas ayuda?",
+    "opensWhatsApp": "(se abre WhatsApp en una pestaña nueva)",
+    "message": "Hola, necesito ayuda con mi reserva en Essentia. Estoy en el paso «{step}»."
+  },
+  "payInFull": {
+    "heading": "Un tiempo exclusivamente para ti.",
+    "body": "Cada experiencia cuenta con un espacio cuidadosamente preparado y una terapeuta especializada. Al formalizar tu reserva, ese espacio, ese tiempo y toda nuestra atención quedan reservados exclusivamente para ti."
   }
 }

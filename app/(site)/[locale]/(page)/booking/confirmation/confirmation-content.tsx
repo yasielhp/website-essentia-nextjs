@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PayInFullNote } from "@/components/sections/booking/pay-in-full-note";
 import { settleUsedCode } from "@/lib/coupons/applied-code";
 import { formatBookingDate, type SupportedLocale } from "@/utils/format";
 
@@ -91,6 +92,12 @@ export function ConfirmationContent() {
             )}
           </div>
         )}
+
+        {/* Why the whole price was paid now: the time is hers alone. Also for
+            a booking that was already paid: it is as true of that one. */}
+        <div className="mb-6">
+          <PayInFullNote align="center" />
+        </div>
 
         {/* Contact note */}
         <p className="text-petroleum-400 mb-8 text-center text-sm leading-relaxed">

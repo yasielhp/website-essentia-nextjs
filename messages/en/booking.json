@@ -274,5 +274,27 @@
     "loading": "Retrieving your booking…",
     "invalid": "This link is no longer valid. You can make your booking again.",
     "hourPassed": "That time has passed. Choose another day and time: the rest of your booking stays the same."
+  },
+  "ways": {
+    "online": {
+      "title": "Book online",
+      "body": "Choose your treatment and book the moment you prefer"
+    },
+    "advice": {
+      "title": "Personalised advice",
+      "body": "Not sure which treatment to choose? Let us get to know your needs and guide you towards the care experience that suits you best",
+      "cta": "Ask us on WhatsApp",
+      "opensWhatsApp": "(opens WhatsApp in a new tab)",
+      "message": "Hello, I would like personalised advice to choose my treatment at Essentia."
+    }
+  },
+  "help": {
+    "label": "Need help?",
+    "opensWhatsApp": "(opens WhatsApp in a new tab)",
+    "message": "Hello, I need help with my booking at Essentia. I am on the \"{step}\" step."
+  },
+  "payInFull": {
+    "heading": "A time exclusively for you.",
+    "body": "Every experience has a carefully prepared space and a specialist therapist. When you complete your booking, that space, that time and all our attention are reserved exclusively for you."
   }
 }
