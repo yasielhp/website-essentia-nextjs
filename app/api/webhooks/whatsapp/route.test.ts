@@ -788,9 +788,10 @@ describe("the inbox: what clients write", () => {
       p_body: "¿Tenéis hueco el lunes?",
       p_media: null,
       p_contact_id: null,
+      p_contact_resolved: true,
       p_preview: "¿Tenéis hueco el lunes?",
     });
-    expect(Object.keys(inboxCalls[0]!)).toHaveLength(10);
+    expect(Object.keys(inboxCalls[0]!)).toHaveLength(11);
     expect(Object.values(inboxCalls[0]!).includes(undefined)).toBe(false);
   });
 
@@ -806,6 +807,7 @@ describe("the inbox: what clients write", () => {
     ];
     await POST(signed(said("34600112233", "Hola")));
     expect(inboxCalls[0]!.p_contact_id).toBe("c-1");
+    expect(inboxCalls[0]!.p_contact_resolved).toBe(true);
   });
 
   test("two contacts with the number leave it unlinked", async () => {
@@ -815,6 +817,21 @@ describe("the inbox: what clients write", () => {
     ];
     await POST(signed(said("34600112233", "Hola")));
     expect(inboxCalls[0]!.p_contact_id).toBeNull();
+    // The contacts were read and two have it: that is an answer, and it
+    // unlinks a conversation that had one.
+    expect(inboxCalls[0]!.p_contact_resolved).toBe(true);
+  });
+
+  test("contacts that cannot be read say they did not look, so a link already there is kept", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    contactsReadError = "contacts are down";
+    const res = await POST(signed(said("34600112233", "Hola")));
+    quiet.mockRestore();
+    expect(res.status).toBe(200);
+    expect(inboxCalls[0]).toMatchObject({
+      p_contact_id: null,
+      p_contact_resolved: false,
+    });
   });
 
   test("a message Meta delivers again is recorded once: the second delivery moves nothing and copies no file", async () => {

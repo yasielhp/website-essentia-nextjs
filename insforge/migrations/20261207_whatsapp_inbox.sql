@@ -63,7 +63,21 @@
 --                            A message that arrives late (older than the last
 --                            one) never shortens the window nor puts an older
 --                            preview on the list, and a NULL never wipes a
---                            known contact or profile name.
+--                            known profile name.
+--                            THE LINK TO A CONTACT follows the look-up the
+--                            webhook made (p_contact_resolved): true means it
+--                            read the contacts and p_contact_id is its answer,
+--                            the ONE contact that owns the number, or NULL for
+--                            none or several, and the conversation is set to
+--                            exactly that (a client who changed her number, a
+--                            number given to somebody else, a second contact
+--                            created with the same phone all UNLINK it); false
+--                            (the default) means it could not read them and
+--                            says nothing, so the link already there is kept
+--                            and a NULL never wipes it. Whoever reads the
+--                            conversation to act on a person (the agent, in
+--                            2b) must still decide who she is from the NUMBER,
+--                            at that moment, and never from this column.
 --                            A REACTION (a thumbs-up on what we sent: very
 --                            often on a booking notice) is stored and shown on
 --                            the list's line, but it is nothing to answer: it
@@ -76,16 +90,17 @@
 --                            template, one judged too long makes Meta refuse
 --                            the text (131047).
 --                            Parameters, all by name (PostgREST picks the
---                            function by the names it is sent; the last seven
---                            default to NULL, so a call that leaves a key out
---                            still finds it, but the caller should send all
---                            ten, `null` and never `undefined`, which JSON
---                            drops):
+--                            function by the names it is sent; the last eight
+--                            default (seven to NULL, p_contact_resolved to
+--                            false), so a call that leaves a key out still
+--                            finds it, but the caller should send all eleven,
+--                            `null` and never `undefined`, which JSON drops):
 --                              p_phone text, p_provider_id text, p_kind text,
 --                              p_body text, p_media jsonb,
 --                              p_reply_to_provider_id text,
 --                              p_profile_name text, p_contact_id uuid,
---                              p_sent_at timestamptz, p_preview text
+--                              p_sent_at timestamptz, p_preview text,
+--                              p_contact_resolved boolean
 --                            Answers one row: conversation_id uuid, message_id
 --                            uuid, inserted boolean (false: already recorded,
 --                            message_id is the existing one).
@@ -160,14 +175,14 @@
 --
 --   SELECT r.rolname,
 --          has_function_privilege(r.rolname,
---            'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text)',
+--            'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean)',
 --            'EXECUTE') AS can_execute
 --   FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(rolname)
 --   ORDER BY 1;
 --   -- expected: anon and authenticated false; service_role true
 --
 --   SELECT p.prosecdef FROM pg_proc p
---   WHERE p.oid = 'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text)'::regprocedure;
+--   WHERE p.oid = 'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean)'::regprocedure;
 --   -- expected: false (not SECURITY DEFINER)
 --
 -- What this file does is tested on a local Postgres in memory (PGlite) by
@@ -257,7 +272,8 @@ CREATE OR REPLACE FUNCTION public.record_whatsapp_inbound(
   p_profile_name text DEFAULT NULL,
   p_contact_id uuid DEFAULT NULL,
   p_sent_at timestamptz DEFAULT NULL,
-  p_preview text DEFAULT NULL
+  p_preview text DEFAULT NULL,
+  p_contact_resolved boolean DEFAULT false
 )
 RETURNS TABLE (conversation_id uuid, message_id uuid, inserted boolean)
 LANGUAGE plpgsql
@@ -283,12 +299,15 @@ BEGIN
 
   -- Find or create the conversation of this number, in one statement so two
   -- messages of a new client arriving together make one. A NULL never wipes
-  -- what is already known.
+  -- what is already known, except the contact when the caller says it LOOKED
+  -- (p_contact_resolved): then none or several owners is an answer and unlinks.
   INSERT INTO public.whatsapp_conversations AS c (phone, profile_name, contact_id)
   VALUES (p_phone, left(NULLIF(btrim(p_profile_name), ''), 200), p_contact_id)
   ON CONFLICT (phone) DO UPDATE SET
     profile_name = COALESCE(EXCLUDED.profile_name, c.profile_name),
-    contact_id = COALESCE(EXCLUDED.contact_id, c.contact_id)
+    contact_id = CASE
+      WHEN p_contact_resolved THEN EXCLUDED.contact_id
+      ELSE COALESCE(EXCLUDED.contact_id, c.contact_id) END
   RETURNING c.id INTO v_conversation;
 
   INSERT INTO public.whatsapp_messages (
@@ -338,8 +357,8 @@ BEGIN
 END
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean) TO service_role;
 
 COMMIT;
 
@@ -347,6 +366,6 @@ COMMIT;
 -- message is lost with the tables, so export them first if they matter; the
 -- bucket `whatsapp-media` is emptied and removed apart):
 --
---   DROP FUNCTION IF EXISTS public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text);
+--   DROP FUNCTION IF EXISTS public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean);
 --   DROP TABLE IF EXISTS public.whatsapp_messages;
 --   DROP TABLE IF EXISTS public.whatsapp_conversations;

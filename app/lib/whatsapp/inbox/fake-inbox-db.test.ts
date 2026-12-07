@@ -69,6 +69,7 @@ describe("`record_whatsapp_inbound`", () => {
     body?: string | null;
     profileName?: string | null;
     contactId?: string | null;
+    resolved?: boolean;
     sentAt: string;
     preview?: string;
   };
@@ -112,6 +113,31 @@ describe("`record_whatsapp_inbound`", () => {
       body: "cuatro",
       sentAt: "2026-12-07T10:30:00.000Z",
       preview: "cuatro",
+    },
+    // Her contacts were read and nobody has her number now: unlinked. Then a
+    // look-up that could not be made leaves it as it is, and one that found a
+    // contact links it again.
+    {
+      providerId: "wamid.D2",
+      body: "cinco",
+      contactId: null,
+      resolved: true,
+      sentAt: "2026-12-07T10:30:30.000Z",
+      preview: "cinco",
+    },
+    {
+      providerId: "wamid.D3",
+      body: "seis",
+      contactId: C1,
+      sentAt: "2026-12-07T10:30:40.000Z",
+      preview: "seis",
+    },
+    {
+      providerId: "wamid.D4",
+      body: "siete",
+      contactId: null,
+      sentAt: "2026-12-07T10:30:50.000Z",
+      preview: "siete",
     },
     // Somebody else.
     {
@@ -210,11 +236,12 @@ describe("`record_whatsapp_inbound`", () => {
           p_reply_to_provider_id: null,
           p_profile_name: step.profileName ?? null,
           p_contact_id: step.contactId ?? null,
+          p_contact_resolved: step.resolved ?? false,
           p_sent_at: step.sentAt,
           p_preview: step.preview ?? "",
         };
         const real = await db.query<{ inserted: boolean }>(
-          "SELECT * FROM public.record_whatsapp_inbound($1, $2, $3, $4, NULL, NULL, $5, $6::uuid, $7::timestamptz, $8)",
+          "SELECT * FROM public.record_whatsapp_inbound($1, $2, $3, $4, NULL, NULL, $5, $6::uuid, $7::timestamptz, $8, $9::boolean)",
           [
             args.p_phone,
             args.p_provider_id,
@@ -224,6 +251,7 @@ describe("`record_whatsapp_inbound`", () => {
             args.p_contact_id,
             args.p_sent_at,
             args.p_preview,
+            args.p_contact_resolved,
           ],
         );
         const { data } = await (

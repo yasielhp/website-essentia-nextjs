@@ -37,6 +37,20 @@ type Db = ReturnType<typeof getAdminClient>["database"];
 /** What is read of a contact to find the one that owns a number. */
 export type LinkableContact = { id: string; phone: string | null };
 
+/**
+ * What the webhook knows of the contact that owns a number, as it is handed to
+ * the database function:
+ *  - `resolved: true`: the contacts WERE read, and `contactId` is the answer:
+ *    the one contact that owns the number, or null for none or several. The
+ *    conversation is set to exactly that, so a client who changed her number,
+ *    a number now given to somebody else or a second contact created with the
+ *    same phone UNLINKS it.
+ *  - `resolved: false`: they could not be read. Nothing is known, so the link
+ *    already there is kept (and never wiped).
+ */
+export type ContactLink =
+  { resolved: true; contactId: string | null } | { resolved: false };
+
 /** How one message was recorded. */
 export type RecordedMessage = {
   conversationId: string;
@@ -97,15 +111,14 @@ function recordedFrom(data: unknown): RecordedMessage | null {
 /**
  * Records one inbound message. Throws when the database refuses it or answers
  * with something that is not a recorded message, so the caller can log it;
- * `contactId` is the contact found for the number (or null), which the function
- * only ever adds, never wipes.
+ * `contact` says what the contacts said about the number (see `ContactLink`).
  */
 export async function recordInboundMessage(
   db: Db,
   message: InboundMessage,
-  contactId: string | null,
+  contact: ContactLink,
 ): Promise<RecordedMessage> {
-  // All ten arguments, `null` and never `undefined` (JSON drops a key set to
+  // All eleven arguments, `null` and never `undefined` (JSON drops a key set to
   // `undefined`, and PostgREST finds the function by the names it is sent).
   const { data, error } = await db.rpc("record_whatsapp_inbound", {
     p_phone: message.phone,
@@ -115,7 +128,8 @@ export async function recordInboundMessage(
     p_media: pendingMedia(message),
     p_reply_to_provider_id: message.replyToProviderId,
     p_profile_name: message.profileName,
-    p_contact_id: contactId,
+    p_contact_id: contact.resolved ? contact.contactId : null,
+    p_contact_resolved: contact.resolved,
     p_sent_at: message.sentAt,
     p_preview: messagePreview(message.kind, message.body),
   });
@@ -205,10 +219,13 @@ export async function recordInboundPayload(
 
   for (const message of messages) {
     try {
-      const contactId = contacts
-        ? uniqueContactFor(message.phone, contacts)
-        : null;
-      const recorded = await recordInboundMessage(db, message, contactId);
+      const contact: ContactLink = contacts
+        ? {
+            resolved: true,
+            contactId: uniqueContactFor(message.phone, contacts),
+          }
+        : { resolved: false };
+      const recorded = await recordInboundMessage(db, message, contact);
       if (!recorded.inserted) {
         summary.repeated += 1;
         continue;

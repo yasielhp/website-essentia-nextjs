@@ -33,6 +33,9 @@ const value = (messages: unknown[], contacts?: unknown[]) => ({
   ...(contacts ? { contacts } : {}),
 });
 
+/** A contact look-up that could not be made: what is stored is left as it is. */
+const NOT_READ = { resolved: false } as const;
+
 function setup(contacts: Row[] = []) {
   const tables = {
     whatsapp_conversations: [] as Row[],
@@ -94,7 +97,10 @@ describe("recording one message", () => {
       },
       [{ wa_id: "34600112233", profile: { name: "Ana" } }],
     )!;
-    const recorded = await recordInboundMessage(db, message, "c-1");
+    const recorded = await recordInboundMessage(db, message, {
+      resolved: true,
+      contactId: "c-1",
+    });
 
     expect(recorded.inserted).toBe(true);
     expect(rpcs).toHaveLength(1);
@@ -104,6 +110,7 @@ describe("recording one message", () => {
       [
         "p_body",
         "p_contact_id",
+        "p_contact_resolved",
         "p_kind",
         "p_media",
         "p_phone",
@@ -122,6 +129,7 @@ describe("recording one message", () => {
       p_body: "mi cita",
       p_profile_name: "Ana",
       p_contact_id: "c-1",
+      p_contact_resolved: true,
       p_reply_to_provider_id: null,
       p_sent_at: "2026-12-07T09:00:00.000Z",
       p_preview: "Foto: mi cita",
@@ -141,7 +149,7 @@ describe("recording one message", () => {
         sha256: "abcdefabcdefabcdefabcdef",
       },
     })!;
-    await recordInboundMessage(db, message, null);
+    await recordInboundMessage(db, message, NOT_READ);
     expect(rpcs[0]!.args.p_media).toEqual({
       path: null,
       mime: "application/pdf",
@@ -158,7 +166,7 @@ describe("recording one message", () => {
     await recordInboundMessage(
       db,
       readInboundMessage(text("wamid.T", "34600112233", "Hola"))!,
-      null,
+      NOT_READ,
     );
     expect(rpcs[0]!.args.p_media).toBeNull();
   });
@@ -170,13 +178,13 @@ describe("recording one message", () => {
       { failRpc: true },
     );
     await expect(
-      recordInboundMessage(failing.db, message, null),
+      recordInboundMessage(failing.db, message, NOT_READ),
     ).rejects.toThrow("boom");
 
     const odd = {
       rpc: async () => ({ data: false, error: null }),
     } as unknown as Parameters<typeof recordInboundMessage>[0];
-    await expect(recordInboundMessage(odd, message, null)).rejects.toThrow(
+    await expect(recordInboundMessage(odd, message, NOT_READ)).rejects.toThrow(
       /no recorded message/,
     );
   });
@@ -333,6 +341,76 @@ describe("recording the messages of a payload", () => {
     quiet.mockRestore();
     expect(summary.stored).toBe(1);
     expect(tables.whatsapp_conversations[0]!.contact_id).toBeNull();
+  });
+
+  describe("a link is kept in step with the contacts", () => {
+    const A = { id: "c-1", phone: "600112233" };
+
+    /** One message from her number, through a database whose contacts are `tables.contacts`. */
+    async function arrives(
+      tables: ReturnType<typeof tablesWith>,
+      id: string,
+      failContacts = false,
+    ) {
+      const { db, rpcs } = fakeInboxDb(tables, {
+        now: NOW,
+        ...(failContacts ? { fail: ({ table }) => table === "contacts" } : {}),
+      });
+      const quiet = spyOn(console, "error").mockImplementation(() => {});
+      await recordInboundPayload(db, [
+        value([text(id, "34600112233", "Hola")]),
+      ]);
+      quiet.mockRestore();
+      return rpcs[0]!.args;
+    }
+
+    const tablesWith = (...contacts: Row[]) => ({
+      whatsapp_conversations: [] as Row[],
+      whatsapp_messages: [] as Row[],
+      contacts,
+    });
+
+    test("a client who changed her number is unlinked: no contact has it now", async () => {
+      const tables = tablesWith({ ...A });
+      await arrives(tables, "wamid.1");
+      expect(tables.whatsapp_conversations[0]!.contact_id).toBe("c-1");
+
+      tables.contacts[0] = { id: "c-1", phone: "699000111" };
+      const args = await arrives(tables, "wamid.2");
+      expect(args).toMatchObject({
+        p_contact_id: null,
+        p_contact_resolved: true,
+      });
+      expect(tables.whatsapp_conversations[0]!.contact_id).toBeNull();
+    });
+
+    test("a number that two contacts have by now is unlinked too: guessing would show one client the name of another", async () => {
+      const tables = tablesWith({ ...A });
+      await arrives(tables, "wamid.1");
+      tables.contacts.push({ id: "c-2", phone: "+34600112233" });
+      await arrives(tables, "wamid.2");
+      expect(tables.whatsapp_conversations[0]!.contact_id).toBeNull();
+    });
+
+    test("a number that is another contact's now links to that one", async () => {
+      const tables = tablesWith({ ...A });
+      await arrives(tables, "wamid.1");
+      tables.contacts[0] = { id: "c-1", phone: "699000111" };
+      tables.contacts.push({ id: "c-2", phone: "34600112233" });
+      await arrives(tables, "wamid.2");
+      expect(tables.whatsapp_conversations[0]!.contact_id).toBe("c-2");
+    });
+
+    test("contacts that could not be read change nothing: the link stays and the call says it did not look", async () => {
+      const tables = tablesWith({ ...A });
+      await arrives(tables, "wamid.1");
+      const args = await arrives(tables, "wamid.2", true);
+      expect(args).toMatchObject({
+        p_contact_id: null,
+        p_contact_resolved: false,
+      });
+      expect(tables.whatsapp_conversations[0]!.contact_id).toBe("c-1");
+    });
   });
 
   test("the contacts are not read when nothing is to be filed", async () => {

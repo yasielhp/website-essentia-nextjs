@@ -93,7 +93,7 @@ ORDER BY 2, 1;
 -- La función: esperado, anon y authenticated en false; service_role en true
 SELECT r.rolname,
        has_function_privilege(r.rolname,
-         'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text)',
+         'public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean)',
          'EXECUTE') AS can_execute
 FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(rolname) ORDER BY 1;
 ```

@@ -591,8 +591,13 @@ export function fakeInboxDb(tables: InboxTables, options: Options = {}) {
       conversations.push(conversation);
     } else {
       conversation.profile_name = profile ?? conversation.profile_name;
+      // A look-up that was made (`p_contact_resolved`) is an answer, NULL
+      // included; one that was not leaves the link as it is.
+      const found = (args.p_contact_id as string | null) ?? null;
       conversation.contact_id =
-        (args.p_contact_id as string | null) ?? conversation.contact_id;
+        args.p_contact_resolved === true
+          ? found
+          : (found ?? conversation.contact_id);
     }
 
     const message: Row = {

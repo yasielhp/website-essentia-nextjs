@@ -43,7 +43,7 @@ const FILE = join(
 const source = readFileSync(FILE, "utf8");
 
 const SIGNATURE =
-  "public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text)";
+  "public.record_whatsapp_inbound(text, text, text, text, jsonb, text, text, uuid, timestamptz, text, boolean)";
 
 let db: PGlite;
 
@@ -93,6 +93,8 @@ type Inbound = {
   replyTo?: string | null;
   profileName?: string | null;
   contactId?: string | null;
+  /** Whether `contactId` is the answer of a look-up that was made (NULL: nobody, or several). */
+  contactResolved?: boolean;
   sentAt?: string | null;
   preview?: string | null;
 };
@@ -103,7 +105,7 @@ async function record(inbound: Inbound = {}): Promise<Recorded> {
     inbound.media === undefined ? null : JSON.stringify(inbound.media);
   const result = await as("service_role", () =>
     rows<Recorded>(
-      "SELECT * FROM public.record_whatsapp_inbound($1, $2, $3, $4, $5::jsonb, $6, $7, $8::uuid, $9::timestamptz, $10)",
+      "SELECT * FROM public.record_whatsapp_inbound($1, $2, $3, $4, $5::jsonb, $6, $7, $8::uuid, $9::timestamptz, $10, $11::boolean)",
       [
         inbound.phone ?? PHONE,
         inbound.providerId ?? "wamid.A",
@@ -115,6 +117,7 @@ async function record(inbound: Inbound = {}): Promise<Recorded> {
         inbound.contactId ?? null,
         inbound.sentAt === undefined ? "2026-12-07T10:00:00Z" : inbound.sentAt,
         inbound.preview === undefined ? "Hola" : inbound.preview,
+        inbound.contactResolved ?? false,
       ],
     ),
   );
@@ -545,7 +548,7 @@ describe("recording a message", () => {
     }
   });
 
-  test("the webhook finds it by the names of its ten arguments, and the optional ones default to NULL", async () => {
+  test("the webhook finds it by the names of its eleven arguments, and the optional ones default", async () => {
     // PostgREST resolves a function by the argument names it is sent: these
     // are the names the webhook must use, pinned here.
     const [proc] = await rows<{
@@ -557,7 +560,7 @@ describe("recording a message", () => {
               pg_get_function_result(oid) AS returns
          FROM pg_proc WHERE oid = '${SIGNATURE}'::regprocedure`,
     );
-    expect(proc?.names.slice(0, 10)).toEqual([
+    expect(proc?.names.slice(0, 11)).toEqual([
       "p_phone",
       "p_provider_id",
       "p_kind",
@@ -568,8 +571,9 @@ describe("recording a message", () => {
       "p_contact_id",
       "p_sent_at",
       "p_preview",
+      "p_contact_resolved",
     ]);
-    expect(proc?.defaults).toBe(7);
+    expect(proc?.defaults).toBe(8);
     expect(proc?.returns).toBe(
       "TABLE(conversation_id uuid, message_id uuid, inserted boolean)",
     );
@@ -719,6 +723,74 @@ describe("recording a message", () => {
     });
     await record({ providerId: "wamid.D", profileName: "Ana L." });
     expect((await conversation()).profile_name).toBe("Ana L.");
+  });
+
+  describe("the link to a contact follows the look-up the webhook made", () => {
+    const OTHER = "33333333-3333-4333-8333-333333333333";
+
+    test("a look-up that found nobody (or several) unlinks the conversation; one that could not be made leaves the link alone", async () => {
+      await record({ providerId: "wamid.A", contactId: CONTACT });
+      expect((await conversation()).contact_id).toBe(CONTACT);
+
+      // The contacts could not be read: not a word about who owns the number.
+      await record({
+        providerId: "wamid.B",
+        contactId: null,
+        contactResolved: false,
+      });
+      expect((await conversation()).contact_id).toBe(CONTACT);
+
+      // They were read and nobody (or two people) has the number now: unlinked.
+      await record({
+        providerId: "wamid.C",
+        contactId: null,
+        contactResolved: true,
+      });
+      expect((await conversation()).contact_id).toBeNull();
+
+      // And a look-up that found one links again.
+      await record({
+        providerId: "wamid.D",
+        contactId: CONTACT,
+        contactResolved: true,
+      });
+      expect((await conversation()).contact_id).toBe(CONTACT);
+    });
+
+    test("a number that is another contact's now moves the link, resolved or not", async () => {
+      await db.exec(`INSERT INTO contacts VALUES ('${OTHER}', 'Berta')`);
+      await record({ providerId: "wamid.A", contactId: CONTACT });
+      await record({
+        providerId: "wamid.B",
+        contactId: OTHER,
+        contactResolved: true,
+      });
+      expect((await conversation()).contact_id).toBe(OTHER);
+      await record({ providerId: "wamid.C", contactId: CONTACT });
+      expect((await conversation()).contact_id).toBe(CONTACT);
+    });
+
+    test("a message already recorded changes nothing, the link included", async () => {
+      await record({ providerId: "wamid.A", contactId: CONTACT });
+      const again = await record({
+        providerId: "wamid.A",
+        contactId: null,
+        contactResolved: true,
+      });
+      expect(again.inserted).toBe(false);
+      expect((await conversation()).contact_id).toBe(CONTACT);
+    });
+
+    test("a call that leaves the flag out is the old one: nothing is wiped", async () => {
+      await record({ providerId: "wamid.A", contactId: CONTACT });
+      await as("service_role", () =>
+        rows(
+          "SELECT * FROM public.record_whatsapp_inbound(p_phone => $1, p_provider_id => $2, p_kind => $3)",
+          [PHONE, "wamid.B", "text"],
+        ),
+      );
+      expect((await conversation()).contact_id).toBe(CONTACT);
+    });
   });
 
   test("a contact that is deleted leaves the conversation, unlinked; a deleted conversation takes its messages", async () => {
