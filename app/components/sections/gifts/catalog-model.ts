@@ -1,0 +1,86 @@
+import type { GiftTreatment } from "@/lib/gifts/catalog";
+
+/**
+ * The three groups a treatment can be in. Taken from the catalogue's own type
+ * rather than imported by name: the contract lists `GiftTreatment` and
+ * `giftableTreatments` as what the catalogue exports, and nothing else.
+ */
+export type GiftGroup = GiftTreatment["group"];
+
+/**
+ * The gifts catalogue as the page draws it. Pure and browser-safe: the
+ * treatments are read on the server (`giftableTreatments`), turned into these
+ * items there (`toCatalogItems`, with every price already written as text) and
+ * handed to the browser, which only filters and chooses.
+ */
+
+/** The order the groups are listed in, wherever they are. */
+export const GROUP_ORDER: readonly GiftGroup[] = [
+  "facial",
+  "body",
+  "experience",
+];
+
+/** What the filter chips choose from: everything, or one group. */
+export type GiftFilter = "all" | GiftGroup;
+
+/** One treatment that can be given, ready to draw. */
+export type GiftCatalogItem = {
+  /** The session type's id: what the checkout is asked for. */
+  tierId: string;
+  /** Its name, in the page's language. */
+  name: string;
+  group: GiftGroup;
+  minutes: number;
+  /**
+   * Its price as text (`350 €`), made once on the server. The browser never
+   * formats a price: two engines can disagree on a space and React would
+   * throw the server's markup away.
+   */
+  priceText: string;
+  /**
+   * The treatment's id in the site's own data when it is one the copy has
+   * words for (`card.copy.<id>.*`), else null: a treatment with no words of
+   * its own is drawn without a phrase rather than with an invented one.
+   */
+  copyKey: string | null;
+};
+
+/** The groups that have at least one treatment, in the fixed order. */
+export function groupsPresent(items: readonly GiftCatalogItem[]): GiftGroup[] {
+  return GROUP_ORDER.filter((group) =>
+    items.some((item) => item.group === group),
+  );
+}
+
+/** The treatments a filter lets through; `all` lets everything through. */
+export function filterItems(
+  items: readonly GiftCatalogItem[],
+  filter: GiftFilter,
+): GiftCatalogItem[] {
+  return filter === "all"
+    ? [...items]
+    : items.filter((item) => item.group === filter);
+}
+
+/**
+ * The filter to use given what is on offer: the one asked for while it still
+ * has treatments, else everything. A chip is never left selected over an
+ * empty list.
+ */
+export function effectiveFilter(
+  items: readonly GiftCatalogItem[],
+  filter: GiftFilter,
+): GiftFilter {
+  return filter !== "all" && !groupsPresent(items).includes(filter)
+    ? "all"
+    : filter;
+}
+
+/**
+ * Whether the filter bar is worth drawing: with one group (or none) there is
+ * nothing to tell apart, and a chip for an empty group would lead nowhere.
+ */
+export function showsFilters(items: readonly GiftCatalogItem[]): boolean {
+  return groupsPresent(items).length >= 2;
+}

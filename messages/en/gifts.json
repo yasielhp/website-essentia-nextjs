@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "title": "Give an Essentia Experience | Gift Card",
+    "description": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special."
+  },
+  "header": {
+    "title": "Give an Essentia experience",
+    "tagline": "Give time. Give care.",
+    "body": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special.",
+    "cta": "Choose a treatment"
+  },
+  "notices": {
+    "thanks": {
+      "title": "Thank you for your gift",
+      "body": "Once the bank confirms the payment, you will receive the receipt by email."
+    },
+    "cancelled": {
+      "title": "The payment was not completed",
+      "body": "You can try again whenever you like."
+    }
+  },
+  "catalog": {
+    "heading": "Choose a treatment",
+    "filters": {
+      "label": "Filter treatments",
+      "all": "All",
+      "facial": "Facials",
+      "body": "Body",
+      "experience": "Experiences"
+    },
+    "meta": "{minutes} min · {price}",
+    "choose": "Gift a treatment",
+    "chosen": "Chosen",
+    "empty": "There are no treatments available to give right now."
+  },
+  "card": {
+    "brand": "essentia",
+    "label": "GIFT CARD",
+    "to": "To: {name}",
+    "from": "From: {name}",
+    "toEmpty": "To: [Name]",
+    "fromEmpty": "From: [Name]",
+    "messageEmpty": "[Personal message]",
+    "code": "Code: ESS-XXXXXXXX",
+    "site": "essentiawellnessclub.com",
+    "copy": {
+      "essentia-signature": {
+        "phrase": "Time exclusively for you.",
+        "description": "{minutes} minutes of facial, body and sensory care."
+      }
+    }
+  },
+  "form": {
+    "heading": "Personalise your card",
+    "chooseFirst": "Choose a treatment to personalise the card.",
+    "fields": {
+      "senderName": "Your name",
+      "senderEmail": "Your email",
+      "recipientName": "Recipient's name",
+      "recipientEmail": "Delivery email",
+      "message": "Message",
+      "messageCount": "{count} / {max}",
+      "delivery": "Delivery",
+      "deliveryNow": "Send straight away",
+      "deliveryDate": "Schedule it",
+      "deliverOn": "Delivery date"
+    },
+    "deliveryHint": "The email is sent that day from {time} (Canary Islands time).",
+    "errors": {
+      "required": "This field is required.",
+      "emailInvalid": "Check the email: something is missing or there is an extra character.",
+      "tooLong": "The text is too long.",
+      "invalidText": "Use plain text only, without tags or special characters.",
+      "dateInvalid": "Choose a day between today and one year from now.",
+      "chooseTreatment": "Choose a treatment.",
+      "consent": "You must accept the terms and the privacy policy."
+    },
+    "dataNote": "The recipient's name and email are used only to deliver the gift.",
+    "expiry": "Valid {months, plural, one {for # month} other {for # months}} from payment. If you buy it today, it can be redeemed until {date}.",
+    "consent": {
+      "prefix": "I accept the",
+      "terms": "Terms",
+      "and": "and the",
+      "privacy": "Privacy Policy"
+    },
+    "previewLabel": "Card preview",
+    "total": "Total",
+    "pay": "Pay {price}",
+    "paying": "Opening the payment…",
+    "checkoutErrors": {
+      "notOnSale": "Gifts are not on sale yet.",
+      "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+      "notGiftable": "This treatment can no longer be given. Choose another.",
+      "invalid": "Check the details in the form and try again.",
+      "generic": "We could not open the payment. Try again in a few minutes."
+    }
+  },
+  "button": {
+    "treatment": "Gift a treatment",
+    "experience": "Gift an experience"
+  },
+  "home": {
+    "eyebrow": "Give Essentia",
+    "title": "Give time. Give care.",
+    "body": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special.",
+    "cta": "Choose a treatment"
+  }
+}

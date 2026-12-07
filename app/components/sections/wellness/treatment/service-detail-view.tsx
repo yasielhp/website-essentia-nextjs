@@ -7,6 +7,8 @@ import { useTranslations } from "next-intl";
 import { Button } from "@components/ui/button";
 import { BonusOffer } from "@/components/sections/bonus/bonus-offer";
 import { useBonusPlans } from "@/components/sections/bonus/use-bonus-plans";
+import { GiftButton } from "@/components/gifts/gift-button";
+import type { GiftButtonProps } from "@/components/gifts/gift-props";
 import type { BonusFamily } from "@/lib/bonuses/routes";
 import type {
   FacialTreatment,
@@ -42,6 +44,13 @@ type DetailProps = {
    * treatment with nothing to say there.
    */
   metaLine?: string;
+  /**
+   * The gift button («Regalar tratamiento»), worked out by the page on the
+   * SERVER (`giftButtonProps`) because the switch it follows reads an
+   * environment variable the browser does not have. Left out, or
+   * `giftsShown: false`, draws nothing.
+   */
+  gift?: GiftButtonProps;
 };
 
 // ─── Hero ─────────────────────────────────────────────────────
@@ -51,6 +60,7 @@ function ServiceHero({
   bookingHref,
   hasBonuses,
   metaLine,
+  gift,
 }: DetailProps & { hasBonuses: boolean }) {
   const t = useTranslations("wellness.treatments.serviceDetail");
   const tBonus = useTranslations("bonus.offer");
@@ -111,7 +121,7 @@ function ServiceHero({
           </p>
         )}
         <div
-          className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row`}
+          className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap`}
         >
           {bookingHref && (
             <Button variant="white" size="md" href={bookingHref}>
@@ -136,6 +146,14 @@ function ServiceHero({
           >
             {hasBonuses ? tBonus("heading") : t("learnMore")}
           </Button>
+          {gift && (
+            <GiftButton
+              giftsShown={gift.giftsShown}
+              tierId={gift.tierId}
+              experience={gift.experience}
+              variant="ghost-white"
+            />
+          )}
         </div>
       </div>
     </section>
@@ -256,6 +274,7 @@ export function ServiceDetailView({
   backHref,
   bonusFamily,
   metaLine,
+  gift,
 }: DetailProps) {
   // A service that cannot be booked from the website sells no voucher on it
   // either: the plans are not even read, so neither the hero's button nor the
@@ -271,6 +290,7 @@ export function ServiceDetailView({
         backHref={backHref}
         hasBonuses={plans.length > 0}
         metaLine={metaLine}
+        gift={gift}
       />
       <ServiceDetails
         service={service}

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { facialTreatments } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
+import { giftButtonProps } from "@/components/gifts/gift-button-props";
+import { treatmentNames } from "@/components/gifts/gift-tier";
 import { breadcrumbSchema } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { cardMeta } from "@/lib/treatments/prices";
@@ -89,6 +91,15 @@ export default async function FacialDetailPage({ params }: Props) {
   const { shown, offered } = await publicServiceState("facial-therapies");
   if (!shown) notFound();
 
+  // The gift button, decided here on the server (the switch it follows is an
+  // environment variable); nothing is read while the gifts are not shown.
+  const gift = await giftButtonProps({
+    serviceId: "facial-therapies",
+    titles: treatmentNames(facial),
+    locale: locale === "es" ? "es" : "en",
+    offered,
+  });
+
   const t = await getTranslations("wellness.pages");
   // The same line as its card on the list, read on the server. A ritual with
   // no length of its own (its card prints a line written for it) has none
@@ -128,6 +139,7 @@ export default async function FacialDetailPage({ params }: Props) {
         }
         backHref="/wellness/facial-therapies#treatments"
         metaLine={metaLine}
+        gift={gift}
       />
     </>
   );

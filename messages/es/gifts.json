@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "title": "Regala una experiencia Essentia | Tarjeta regalo",
+    "description": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial."
+  },
+  "header": {
+    "title": "Regala una experiencia Essentia",
+    "tagline": "Regala tiempo. Regala cuidado.",
+    "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
+    "cta": "Elegir tratamiento"
+  },
+  "notices": {
+    "thanks": {
+      "title": "Gracias por tu regalo",
+      "body": "Cuando el banco confirme el pago, recibirás el justificante en tu correo."
+    },
+    "cancelled": {
+      "title": "El pago no se ha completado",
+      "body": "Puedes volver a intentarlo cuando quieras."
+    }
+  },
+  "catalog": {
+    "heading": "Elige un tratamiento",
+    "filters": {
+      "label": "Filtrar tratamientos",
+      "all": "Todos",
+      "facial": "Faciales",
+      "body": "Corporales",
+      "experience": "Experiencias"
+    },
+    "meta": "{minutes} min · {price}",
+    "choose": "Regalar tratamiento",
+    "chosen": "Elegido",
+    "empty": "Ahora mismo no hay tratamientos disponibles para regalar."
+  },
+  "card": {
+    "brand": "essentia",
+    "label": "TARJETA REGALO",
+    "to": "Para: {name}",
+    "from": "De: {name}",
+    "toEmpty": "Para: [Nombre]",
+    "fromEmpty": "De: [Nombre]",
+    "messageEmpty": "[Dedicatoria personalizada]",
+    "code": "Código: ESS-XXXXXXXX",
+    "site": "essentiawellnessclub.com",
+    "copy": {
+      "essentia-signature": {
+        "phrase": "Un tiempo exclusivamente para ti.",
+        "description": "{minutes} minutos de cuidado facial, corporal y sensorial."
+      }
+    }
+  },
+  "form": {
+    "heading": "Personaliza tu tarjeta",
+    "chooseFirst": "Elige un tratamiento para personalizar la tarjeta.",
+    "fields": {
+      "senderName": "Tu nombre",
+      "senderEmail": "Tu correo",
+      "recipientName": "Nombre de quien recibe",
+      "recipientEmail": "Correo de entrega",
+      "message": "Dedicatoria",
+      "messageCount": "{count} / {max}",
+      "delivery": "Envío",
+      "deliveryNow": "Envío inmediato",
+      "deliveryDate": "Envío programado",
+      "deliverOn": "Fecha de envío"
+    },
+    "deliveryHint": "El correo se envía ese día a partir de las {time} (hora de Canarias).",
+    "errors": {
+      "required": "Este campo es obligatorio.",
+      "emailInvalid": "Revisa el correo: falta algo o hay un carácter de más.",
+      "tooLong": "El texto es demasiado largo.",
+      "invalidText": "Usa solo texto, sin etiquetas ni caracteres especiales.",
+      "dateInvalid": "Elige un día entre hoy y dentro de un año.",
+      "chooseTreatment": "Elige un tratamiento.",
+      "consent": "Debes aceptar los términos y la política de privacidad."
+    },
+    "dataNote": "El nombre y el correo de la persona que recibe el regalo se usan solo para entregárselo.",
+    "expiry": "Válida {months, plural, one {durante # mes} other {durante # meses}} desde el pago. Si la compras hoy, se puede canjear hasta el {date}.",
+    "consent": {
+      "prefix": "Acepto los",
+      "terms": "Términos",
+      "and": "y la",
+      "privacy": "Política de privacidad"
+    },
+    "previewLabel": "Vista previa de la tarjeta",
+    "total": "Total",
+    "pay": "Pagar {price}",
+    "paying": "Abriendo el pago…",
+    "checkoutErrors": {
+      "notOnSale": "Los regalos todavía no están a la venta.",
+      "rateLimited": "Has hecho demasiados intentos. Espera unos minutos y vuelve a probar.",
+      "notGiftable": "Este tratamiento ya no se puede regalar. Elige otro.",
+      "invalid": "Revisa los datos del formulario e inténtalo de nuevo.",
+      "generic": "No hemos podido abrir el pago. Inténtalo de nuevo en unos minutos."
+    }
+  },
+  "button": {
+    "treatment": "Regalar tratamiento",
+    "experience": "Regalar experiencia"
+  },
+  "home": {
+    "eyebrow": "Regala Essentia",
+    "title": "Regala tiempo. Regala cuidado.",
+    "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
+    "cta": "Elegir tratamiento"
+  }
+}

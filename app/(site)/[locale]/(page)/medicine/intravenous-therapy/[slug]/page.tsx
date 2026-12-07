@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ivProtocols } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
+import { giftButtonProps } from "@/components/gifts/gift-button-props";
+import { treatmentNames } from "@/components/gifts/gift-tier";
 import { breadcrumbSchema } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { textWithPrice } from "@/lib/treatments/prices";
@@ -90,6 +92,15 @@ export default async function IvProtocolPage({ params }: Props) {
   const { shown, offered } = await publicServiceState("intravenous-therapy");
   if (!shown) notFound();
 
+  // The gift button, decided here on the server (the switch it follows is an
+  // environment variable); nothing is read while the gifts are not shown.
+  const gift = await giftButtonProps({
+    serviceId: "intravenous-therapy",
+    titles: treatmentNames(protocol),
+    locale: locale === "es" ? "es" : "en",
+    offered,
+  });
+
   const t = await getTranslations("medicine.pages");
   // The line of its card on the list (its length, in words) and, after it,
   // the price of its session type, read on the server. A protocol says its
@@ -129,6 +140,7 @@ export default async function IvProtocolPage({ params }: Props) {
         }
         backHref="/medicine/intravenous-therapy#protocols"
         metaLine={metaLine}
+        gift={gift}
       />
     </>
   );

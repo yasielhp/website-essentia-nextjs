@@ -10,6 +10,7 @@ import {
 } from "@/data/services-data";
 import { contact } from "@/constants/contact";
 import { isUnlaunched } from "@/constants/unlaunched";
+import { giftsOnSale } from "@/lib/gifts/switch";
 import {
   NOTHING_HIDDEN,
   type HiddenTreatments,
@@ -192,6 +193,35 @@ export const staticRoutes = allStaticRoutes.filter(
 export function shownStaticRoutes(offSite: readonly ServiceId[] = []) {
   const gone: string[] = offSite.map((id) => SERVICE_ROUTES[id]);
   return staticRoutes.filter((r) => !gone.includes(r.path));
+}
+
+/**
+ * The pages that are listed only while a switch of the site is on, which a
+ * fixed list like `UNLAUNCHED_ROUTES` cannot say: the gifts page exists on a
+ * preview while nothing can be bought, and is then out of the index and out of
+ * both sitemaps until `GIFTS_ON_SALE` is turned on. Appended by the two
+ * sitemap routes after `shownStaticRoutes`, so that function (and what it is
+ * tested against) does not change. `llms.txt` lists only what can be booked, so
+ * a page of this kind has no entry to leave out of it.
+ */
+export function switchedRoutes(
+  on: { gifts: boolean } = { gifts: giftsOnSale() },
+): {
+  path: string;
+  esPath: string;
+  priority: number;
+  changeFrequency: string;
+}[] {
+  return on.gifts
+    ? [
+        {
+          path: "/gifts",
+          esPath: "/regalos",
+          priority: 0.7,
+          changeFrequency: "monthly",
+        },
+      ]
+    : [];
 }
 
 /**
