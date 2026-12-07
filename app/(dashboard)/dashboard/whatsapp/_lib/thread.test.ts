@@ -189,6 +189,43 @@ describe("what may be reported as seen", () => {
     );
   });
 
+  test("her newest by the time it carries, not the last one stored: Meta can deliver one of hers after a later one", () => {
+    const outOfOrder = [
+      message({ id: "late-sent", at: "2026-12-10T10:00:00+00:00" }),
+      // Stored after it, but sent (and so timed) earlier: the server's `last
+      // inbound` is the 10:00 one, and reporting 09:59:59 would be refused.
+      message({ id: "early-sent", at: "2026-12-10T09:59:59+00:00" }),
+    ];
+    expect(
+      seenAtOf({ unreadCount: 2, messages: outOfOrder, visible: true }),
+    ).toBe("2026-12-10T10:00:00+00:00");
+  });
+
+  test("a tie goes to the later of the two in the list, and a time that cannot be read ranks last", () => {
+    const tie = [
+      message({ id: "a", at: "2026-12-10T10:00:00+00:00" }),
+      message({ id: "b", at: "2026-12-10T10:00:00.000+00:00" }),
+    ];
+    expect(seenAtOf({ unreadCount: 1, messages: tie, visible: true })).toBe(
+      "2026-12-10T10:00:00.000+00:00",
+    );
+    const broken = [
+      message({ id: "a", at: "2026-12-10T10:00:00+00:00" }),
+      message({ id: "b", at: "not a time" }),
+    ];
+    expect(seenAtOf({ unreadCount: 1, messages: broken, visible: true })).toBe(
+      "2026-12-10T10:00:00+00:00",
+    );
+    // All there is: reported, and the server judges it.
+    expect(
+      seenAtOf({
+        unreadCount: 1,
+        messages: [message({ id: "b", at: "not a time" })],
+        visible: true,
+      }),
+    ).toBe("not a time");
+  });
+
   test("nothing when the page is hidden, nothing is unread or nothing of hers is on screen", () => {
     expect(
       seenAtOf({ unreadCount: 2, messages: thread, visible: false }),

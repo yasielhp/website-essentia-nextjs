@@ -51,6 +51,11 @@ Para la dueña y para quien tenga acceso al servidor. Está escrita con lo que h
    export TARGET_SUPABASE_ANON_KEY='<la clave pública>'
    ```
    La migración se aplica como **`postgres`** (el dueño de las tablas de la web), no como `supabase_admin`.
+5. **Que el nombre `whatsapp_messages` esté libre.** Hubo una tabla antigua con ese mismo nombre (el registro de avisos al equipo, migración `20260810`) que `20260814b_booking_events.sql` borró. Si por lo que fuera siguiera en el servidor, `CREATE TABLE IF NOT EXISTS` la dejaría como está y la migración fallaría en el primer índice (`column "conversation_id" does not exist`) y se desharía entera, sin dejar nada a medias. Compruébalo antes de aplicar (la primera vez tiene que salir vacío; después de aplicarla, la tabla ya existe, y es la nueva):
+   ```sql
+   SELECT to_regclass('public.whatsapp_messages');
+   ```
+   Si sale algo, **no apliques**: pásaselo a quien programa.
 
 ### B. Aplicar la migración (necesita tu visto bueno)
 

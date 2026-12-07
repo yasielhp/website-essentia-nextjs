@@ -188,6 +188,14 @@ export function withMessage(
  * and printing it again could lose the fraction of a second that decides
  * whether the server counts it as seen). Null when there is nothing to mark:
  * nothing unread, no message of hers drawn, or nobody is looking.
+ *
+ * "Newest" is by the TIME a message carries, not by its place in the list: the
+ * list is in the order the messages were stored, and Meta can deliver one of
+ * hers after another that was sent later. The server marks the conversation
+ * read only when her last message is not newer than the instant reported, so
+ * reporting the last one STORED (older than an earlier-stored one) would be
+ * refused every time and leave the conversation unread for good. On a tie the
+ * later of the two in the list is reported.
  */
 export function seenAtOf(input: {
   unreadCount: number;
@@ -195,11 +203,20 @@ export function seenAtOf(input: {
   visible: boolean;
 }): string | null {
   if (!input.visible || input.unreadCount <= 0) return null;
-  for (let i = input.messages.length - 1; i >= 0; i -= 1) {
-    const message = input.messages[i]!;
-    if (message.direction === "in") return message.at;
+  let newest: string | null = null;
+  let newestAt = Number.NEGATIVE_INFINITY;
+  for (const message of input.messages) {
+    if (message.direction !== "in") continue;
+    const parsed = Date.parse(message.at);
+    // A time that cannot be read ranks last, but is still reported when it is
+    // all there is (the server judges it).
+    const at = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+    if (newest === null || at >= newestAt) {
+      newest = message.at;
+      newestAt = at;
+    }
   }
-  return null;
+  return newest;
 }
 
 /** Whether a scrolled box is at (or within `threshold` pixels of) its end. */
