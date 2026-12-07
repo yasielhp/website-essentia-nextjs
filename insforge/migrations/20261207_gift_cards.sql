@@ -163,7 +163,12 @@ CREATE INDEX IF NOT EXISTS gift_cards_created_idx
 
 ALTER TABLE public.gift_cards ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.gift_cards FROM anon, authenticated;
+-- Every privilege is taken off first, service_role's included: on the VPS the
+-- schema's default privileges give service_role DELETE, TRUNCATE, REFERENCES
+-- and TRIGGER on every new table (seen on 2026-12-07 with
+-- whatsapp_agent_api_keys), so a GRANT alone would leave the delete it must
+-- not have.
+REVOKE ALL ON public.gift_cards FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE ON public.gift_cards TO service_role;
 
 COMMIT;

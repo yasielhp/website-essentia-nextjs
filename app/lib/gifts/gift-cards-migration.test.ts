@@ -18,8 +18,10 @@ import { PGlite } from "@electric-sql/pglite";
  *   - `anon`, `authenticated`  the browser's two roles, holding every
  *     privilege on every new table BY DEFAULT, as Supabase's default
  *     privileges give them (so what the file revokes is real);
- *   - `service_role` NOT the owner, with BYPASSRLS and NO default privilege,
- *     as a restore leaves it: whatever it can do, the file's own GRANTs gave it;
+ *   - `service_role` NOT the owner, with BYPASSRLS and, like the browser's
+ *     roles, EVERY privilege by default, as the VPS's default privileges give
+ *     it (seen on 2026-12-07): what it can do afterwards is what the file
+ *     left it, so "never deletes" is the file's doing;
  *   - `stranger`     a role nobody granted anything: what PUBLIC would give.
  *
  * Then each role does what the code does, and what it must not be able to do.
@@ -116,7 +118,7 @@ beforeAll(async () => {
     GRANT ALL ON SCHEMA public TO app_owner;
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, stranger;
     ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA public
-      GRANT ALL ON TABLES TO anon, authenticated;
+      GRANT ALL ON TABLES TO anon, authenticated, service_role;
     SET ROLE app_owner;
     CREATE TABLE service_tiers (id uuid PRIMARY KEY, label text);
     CREATE TABLE bookings (id uuid PRIMARY KEY);
