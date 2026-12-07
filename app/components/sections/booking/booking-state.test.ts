@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { initState, restoredMoment } from "./booking-state";
+import { bookableServices } from "@/data/services-data";
+import { initState, offeredServices, restoredMoment } from "./booking-state";
 
 /**
  * How an abandoned booking comes back. The required box of the details step IS
@@ -101,6 +102,92 @@ describe("initState: resuming a booking", () => {
     const state = initState({ slug: "manual-therapies", startStep: 1 });
     expect(state.step).toBe(1);
     expect(state.details.consent).toBe(false);
+  });
+});
+
+describe("the services the form offers (their two switches in Settings)", () => {
+  const ALL = bookableServices.map((s) => s.id);
+  const WITHOUT_MANUAL = ALL.filter((id) => id !== "manual-therapies");
+
+  test("with no list handed in, every service the site books; with one, only those, in the site's order", () => {
+    expect(offeredServices()).toEqual(bookableServices);
+    expect(offeredServices(ALL)).toEqual(bookableServices);
+    expect(offeredServices(WITHOUT_MANUAL).map((s) => s.id)).toEqual(
+      WITHOUT_MANUAL,
+    );
+    expect(offeredServices([])).toEqual([]);
+    expect(offeredServices(["red-light-therapy", "made-up"])).toEqual([]);
+  });
+
+  test("a link that preselects a service that is on offer starts where the link says, as before", () => {
+    const state = initState({
+      slug: "manual-therapies",
+      startStep: 1,
+      offered: ALL,
+    });
+    expect(state.step).toBe(1);
+    expect(state.selectedService?.id).toBe("manual-therapies");
+  });
+
+  test("a link that preselects one that is NOT on offer preselects nothing: she starts on the service step", () => {
+    // `?service=manual-therapies&treatment=espira` asks for the second step.
+    for (const startStep of [0, 1]) {
+      const state = initState({
+        slug: "manual-therapies",
+        startStep,
+        offered: WITHOUT_MANUAL,
+      });
+      expect(state.step).toBe(0);
+      expect(state.selectedService).toBeNull();
+      expect(state.selectedTierId).toBeNull();
+    }
+  });
+
+  test("so does a link to a service the site does not book at all", () => {
+    const state = initState({ slug: "made-up", startStep: 1, offered: ALL });
+    expect(state.step).toBe(0);
+    expect(state.selectedService).toBeNull();
+  });
+
+  test("a visit saved with a service that is no longer on offer starts again on the service step, with her details kept and nothing else of it", () => {
+    for (const left of [1, 2, 3, 4]) {
+      save(left);
+      const state = initState({
+        slug: null,
+        startStep: 0,
+        offered: WITHOUT_MANUAL,
+      });
+      expect(state.step).toBe(0);
+      expect(state.selectedService).toBeNull();
+      expect(state.selectedTierId).toBeNull();
+      expect(state.selectedTierLabel).toBeNull();
+      expect(state.selectedTierPrice).toBeNull();
+      expect(state.selectedDuration).toBeNull();
+      expect(state.staffId).toBeNull();
+      expect(state.selectedDate).toBeNull();
+      expect(state.selectedTime).toBeNull();
+      // Typed once, kept; the two boxes are never restored ticked.
+      expect(state.details).toEqual({
+        ...DETAILS,
+        consent: false,
+        newsletter: false,
+      });
+    }
+  });
+
+  test("a visit saved with a service that IS on offer comes back as it always did", () => {
+    save(2);
+    const state = initState({ slug: null, startStep: 0, offered: ALL });
+    expect(state.step).toBe(DETAILS_STEP);
+    expect(state.selectedService?.id).toBe("manual-therapies");
+    expect(state.selectedTierId).toBe("tier-1");
+  });
+
+  test("with nothing on offer there is nothing to start with", () => {
+    save(4);
+    const state = initState({ slug: null, startStep: 0, offered: [] });
+    expect(state.step).toBe(0);
+    expect(state.selectedService).toBeNull();
   });
 });
 

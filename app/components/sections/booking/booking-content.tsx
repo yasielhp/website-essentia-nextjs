@@ -3,6 +3,7 @@
 import {
   useReducer,
   useEffect,
+  useMemo,
   useRef,
   useState,
   Suspense,
@@ -43,7 +44,10 @@ import {
   DETAILS_STEP_INDEX,
   bookingReducer,
   initState,
+  offeredServices,
 } from "./booking-state";
+import { useServiceStates } from "@/components/service-states";
+import { offeredServiceIds } from "@/lib/services/state";
 import {
   confirmBooking,
   saveDatetimeStep,
@@ -290,9 +294,20 @@ function BookingContentInner() {
     );
   }, []);
 
+  // The services that can be booked from the website today (their two
+  // switches in Settings, read by the site's layout on the server). A link
+  // that preselects one that is not among them preselects nothing, and a
+  // visit saved with one starts again on the service step (`initState`). What
+  // the form shows is not the last word: the server refuses a service that is
+  // not on offer at the last step, whatever was sent.
+  const serviceStates = useServiceStates();
+  const offered = useMemo(
+    () => offeredServiceIds(serviceStates),
+    [serviceStates],
+  );
   const [state, dispatch] = useReducer(
     bookingReducer,
-    { slug, startStep: treatmentId ? 1 : 0 },
+    { slug, startStep: treatmentId ? 1 : 0, offered },
     initState,
   );
   const {
@@ -339,7 +354,10 @@ function BookingContentInner() {
       ? resumeBooking({ token }).catch(() => ({ ok: false }) as const)
       : Promise.resolve({ ok: false });
     void asked.then((answer) => {
-      const plan = resumePlan(answer);
+      // Only into a service the form offers: a booking of one that can no
+      // longer be booked from the website is not brought back to the step
+      // that pays (the server refuses it too; this is the form's own check).
+      const plan = resumePlan(answer, offeredServices(offered));
       if (plan.kind === "invalid") {
         setResumeView({ phase: "notice", notice: "invalid", step: firstStep });
         return;
@@ -357,7 +375,7 @@ function BookingContentInner() {
           : { phase: "idle" },
       );
     });
-  }, [firstStep]);
+  }, [firstStep, offered]);
 
   useEffect(() => {
     // Once the booking is made there is nothing half-finished to keep, and
