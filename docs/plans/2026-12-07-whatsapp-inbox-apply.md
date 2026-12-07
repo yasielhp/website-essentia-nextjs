@@ -6,7 +6,7 @@ Para la dueña y para quien tenga acceso al servidor. Está escrita con lo que h
 
 1. El código está hecho y probado con tests que simulan la base de datos y a Meta. La migración se ha probado en una base Postgres en memoria (PGlite), **no** en el servidor. Nadie ha escrito en el servidor, ni ha llamado a Meta, ni ha abierto un navegador: lo que hay que mirar en pantalla está en el apartado 6.
 2. La migración y el almacén de archivos son **aditivos**: el código que hay publicado hoy los ignora. Por eso se preparan **antes** de desplegar.
-3. **No hay variables de entorno nuevas.** La bandeja usa las que ya están: las de WhatsApp (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`), `CRON_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_APP_URL`. El webhook de Meta ya está suscrito al campo `messages` (es el que trae los STOP), así que tampoco hay nada que cambiar en Meta salvo la plantilla del apartado 4.
+3. **No hay variables de entorno nuevas.** La bandeja usa las que ya están: las de WhatsApp (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`), `CRON_SECRET`, `RESEND_API_KEY` y `NEXT_PUBLIC_APP_URL`. Según el plan, el webhook de Meta ya está suscrito al campo `messages` (es el que trae los STOP) y no hay que cambiar nada en Meta salvo la plantilla del apartado 4; **compruébalo en el paso A**: si ese campo no estuviera marcado, la bandeja se quedaría vacía sin ningún error.
 4. Hace falta tu visto bueno, uno a uno, para: aplicar la migración, crear el almacén, enviar la plantilla a revisión, fusionar y desplegar.
 
 ## 1. Qué cambia
@@ -38,11 +38,12 @@ Para la dueña y para quien tenga acceso al servidor. Está escrita con lo que h
    ```bash
    ssh root@189.105.45.236 cat /var/backups/essentia/LAST_OK
    ```
-2. **El túnel** (déjalo abierto en otra terminal mientras haces B y C):
+2. **El webhook de Meta**, en la aplicación del centro: en la configuración de WhatsApp, el campo **`messages`** tiene que estar marcado en la devolución de llamada (es el que ya trae los STOP). Nadie lo ha visto desde aquí.
+3. **El túnel** (déjalo abierto en otra terminal mientras haces B y C):
    ```bash
    ssh -N -o ExitOnForwardFailure=yes -L 5433:127.0.0.1:5433 root@189.105.45.236
    ```
-3. **Las variables** en la terminal donde vas a trabajar (las mismas que ya usas para las migraciones; las contraseñas con `/`, `+` o `=` van codificadas con `encodeURIComponent`). Nadie las pega en un chat:
+4. **Las variables** en la terminal donde vas a trabajar (las mismas que ya usas para las migraciones; las contraseñas con `/`, `+` o `=` van codificadas con `encodeURIComponent`). Nadie las pega en un chat:
    ```bash
    export TARGET_DATABASE_URL='postgresql://postgres:<contraseña de postgres, codificada>@127.0.0.1:5433/essentia'
    export TARGET_SUPABASE_URL='<la misma dirección que NEXT_PUBLIC_SUPABASE_URL en Vercel>'
