@@ -59,6 +59,8 @@ let inboxStatusMatches = false;
 let inboxStatusError: string | null = null;
 let storageUploads: { bucket: string; path: string; contentType?: string }[] =
   [];
+/** What `app_settings` holds for the inbox's automatic welcome: null is never saved (off). */
+let welcomeRow: unknown = null;
 
 const real = { admin: { ...(await import("@/lib/insforge-admin")) } };
 let POST: typeof import("./route").POST;
@@ -80,6 +82,9 @@ beforeAll(async () => {
           // The whole table: `chainDb` cuts it to the range, at most a thousand
           // rows a request, as the real database does.
           return { data: contacts, error: null };
+        }
+        if (table === "app_settings") {
+          return { data: welcomeRow, error: null };
         }
         if (table === "booking_events" && bookingEventsError) {
           return { data: null, error: { message: bookingEventsError } };
@@ -157,6 +162,7 @@ beforeEach(() => {
   inboxStatusMatches = false;
   inboxStatusError = null;
   storageUploads = [];
+  welcomeRow = null;
 });
 
 function signed(body: unknown): NextRequest {
@@ -1336,5 +1342,93 @@ describe("the inbox: the states of what the dashboard sent", () => {
     const writes = inboxWrites();
     expect(writes).toHaveLength(1);
     expect(argsOf(writes[0]!.chain, "update")?.[0]).toEqual({ status: "read" });
+  });
+});
+
+describe("the inbox: the automatic welcome", () => {
+  const welcomeReads = () =>
+    log.filter((q) => q.table === "app_settings" && !has(q.chain, "upsert"));
+  const messageInserts = () =>
+    log.filter(
+      (q) => q.table === "whatsapp_messages" && has(q.chain, "insert"),
+    );
+
+  test("a new message hands its conversation to the welcome, which reads the setting once; switched off (the default) it writes and sends nothing", async () => {
+    const res = await POST(signed(said("34600112233", "Hola")));
+    expect(res.status).toBe(200);
+    expect(welcomeReads()).toHaveLength(1);
+    expect(messageInserts()).toEqual([]);
+  });
+
+  test("a payload with several messages of one number reads the setting once", async () => {
+    const res = await POST(
+      signed({
+        entry: [
+          {
+            changes: [
+              {
+                field: "messages",
+                value: {
+                  messages: [
+                    textMessage("wamid.A", "34600112233", "Hola"),
+                    textMessage("wamid.B", "34600112233", "¿Hay hueco?"),
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(inboxCalls).toHaveLength(2);
+    expect(welcomeReads()).toHaveLength(1);
+  });
+
+  test("a message nobody wrote (a reaction) is not even a candidate: the setting is not read", async () => {
+    await POST(
+      signed(
+        inboundMessage({
+          id: "wamid.R",
+          from: "34600112233",
+          type: "reaction",
+          reaction: { message_id: "wamid.X", emoji: "👍" },
+          timestamp: "1796637600",
+        }),
+      ),
+    );
+    expect(inboxCalls).toHaveLength(1);
+    expect(welcomeReads()).toEqual([]);
+  });
+
+  test("a repeated delivery stores nothing new, so there is nothing to welcome", async () => {
+    inboxRpc = (args) => ({
+      data: [
+        {
+          conversation_id: INBOX_CONVERSATION,
+          message_id: `msg-of-${String(args.p_provider_id)}`,
+          inserted: false,
+        },
+      ],
+      error: null,
+    });
+    await POST(signed(said("34600112233", "Hola")));
+    expect(welcomeReads()).toEqual([]);
+  });
+
+  test("a setting that is damaged is off: 200, nothing written, and the states of the payload are still recorded", async () => {
+    welcomeRow = { value: { enabled: "yes", es: 1 } };
+    inboxStatusMatches = true;
+    const res = await POST(
+      signed(
+        mixed(
+          [textMessage("wamid.IN1", "34600112233", "Hola")],
+          [{ id: "wamid.OUT", status: "read" }],
+        ),
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(messageInserts()).toEqual([]);
+    expect(inboxWrites()).toHaveLength(1);
   });
 });

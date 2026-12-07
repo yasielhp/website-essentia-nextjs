@@ -7,6 +7,10 @@ import {
 import { cleanLine } from "@/lib/whatsapp/inbox/plain-text";
 import { messagePreview } from "@/lib/whatsapp/inbox/preview";
 import type { MessageMedia } from "@/lib/whatsapp/inbox/types";
+import {
+  isWelcomeKind,
+  type WelcomeCandidate,
+} from "@/lib/whatsapp/inbox/welcome-rules";
 import { matchByPhone } from "@/lib/whatsapp/match";
 import { toE164 } from "@/lib/whatsapp/phone";
 import { loggable } from "@/lib/whatsapp/safe-log";
@@ -177,6 +181,13 @@ export type InboundSummary = {
   failed: number;
   /** The new messages that carry a file still to be copied. */
   mediaMessageIds: string[];
+  /**
+   * The new messages that may earn the automatic welcome: the first of each
+   * conversation in this payload, of a kind a person writes (`welcome.ts`
+   * decides the rest, after the answer; with the welcome switched off nothing
+   * is done with them).
+   */
+  welcomeCandidates: WelcomeCandidate[];
 };
 
 /** How many messages a `value.messages` holds, as Meta sent it. */
@@ -203,6 +214,7 @@ export async function recordInboundPayload(
     unreadable: 0,
     failed: 0,
     mediaMessageIds: [],
+    welcomeCandidates: [],
   };
 
   const messages: InboundMessage[] = [];
@@ -217,6 +229,7 @@ export async function recordInboundPayload(
 
   const contacts = await readLinkableContacts(db);
 
+  const welcomable = new Set<string>();
   for (const message of messages) {
     try {
       const contact: ContactLink = contacts
@@ -232,6 +245,22 @@ export async function recordInboundPayload(
       }
       summary.stored += 1;
       if (message.media) summary.mediaMessageIds.push(recorded.messageId);
+      // The FIRST new message of a conversation in this payload: the rest of a
+      // burst are not welcomed, and `welcome.ts` looks at the history again.
+      if (
+        isWelcomeKind(message.kind) &&
+        !welcomable.has(recorded.conversationId)
+      ) {
+        welcomable.add(recorded.conversationId);
+        summary.welcomeCandidates.push({
+          conversationId: recorded.conversationId,
+          messageId: recorded.messageId,
+          phone: message.phone,
+          contactId: contact.resolved ? contact.contactId : null,
+          kind: message.kind,
+          body: message.body,
+        });
+      }
     } catch (err) {
       summary.failed += 1;
       console.error(

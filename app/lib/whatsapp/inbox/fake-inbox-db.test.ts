@@ -23,6 +23,17 @@ const FILE = join(
   "20261207_whatsapp_inbox.sql",
 );
 
+const WELCOME_FILE = join(
+  import.meta.dir,
+  "..",
+  "..",
+  "..",
+  "..",
+  "insforge",
+  "migrations",
+  "20261207_whatsapp_welcome.sql",
+);
+
 let db: PGlite;
 
 const P = "+34600112233";
@@ -40,6 +51,8 @@ beforeAll(async () => {
     INSERT INTO contacts VALUES ('${C1}', 'Ana');
   `);
   await db.exec(readFileSync(FILE, "utf8"));
+  // The welcome's column comes from a migration of its own, applied on top.
+  await db.exec(readFileSync(WELCOME_FILE, "utf8"));
 }, 60_000);
 
 afterAll(async () => {

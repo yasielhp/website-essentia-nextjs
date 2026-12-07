@@ -9,6 +9,7 @@ import {
 } from "@/lib/whatsapp/failure";
 import { inBatches } from "@/lib/whatsapp/batch";
 import { scheduleMediaStorage } from "@/lib/whatsapp/inbox/media";
+import { scheduleWelcomes } from "@/lib/whatsapp/inbox/welcome";
 import {
   recordInboundPayload,
   recordInboxStatus,
@@ -537,6 +538,11 @@ export async function POST(req: NextRequest) {
     // copied, or done, and the cron picks up anything left pending. After the
     // answer, so the 200 does not wait for a download.
     await scheduleMediaStorage(db, storage, summary.mediaMessageIds);
+    // The automatic welcome of a number that writes for the first time or after
+    // a long silence (`welcome.ts`): after the answer too, with its own
+    // deadline and its own try/catch, and nothing at all while it is switched
+    // off in Settings (the default).
+    await scheduleWelcomes(db, summary.welcomeCandidates);
   } catch (err) {
     console.error(
       "[webhooks/whatsapp] could not store inbox messages:",

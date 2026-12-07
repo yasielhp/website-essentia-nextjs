@@ -120,6 +120,8 @@ const TEMPLATE_SEND = `${DIR}template-send.ts`;
 const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
 const MEDIA_SEND = `${DIR}media-send.ts`;
+const WELCOME = `${DIR}welcome.ts`;
+const WELCOME_SETTINGS = `${DIR}welcome-settings.ts`;
 const BUCKET = `${DIR}bucket.ts`;
 const WEBHOOK = "app/api/webhooks/whatsapp/route.ts";
 
@@ -138,6 +140,8 @@ const SERVER_MODULES = [
   RETENTION,
   CRON,
   CONTEXT,
+  WELCOME,
+  WELCOME_SETTINGS,
 ];
 /**
  * The modules of the inbox a browser MAY load, and all that reaches. They
@@ -156,6 +160,7 @@ const PURE = [
   "search",
   "inbound",
   "template-rules",
+  "welcome-rules",
 ].map((name) => `${DIR}${name}.ts`);
 
 /** Each table and the modules that name it in a `from(`, and the ones that write it. */
@@ -169,12 +174,21 @@ const TOUCHERS: Record<string, string[]> = {
     SEND,
     STATE,
     TEMPLATE_SEND,
+    WELCOME,
   ],
-  whatsapp_messages: [MEDIA_SEND, MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
+  whatsapp_messages: [
+    MEDIA_SEND,
+    MEDIA,
+    READ,
+    SEND,
+    STORE,
+    TEMPLATE_SEND,
+    WELCOME,
+  ],
 };
 const WRITERS: Record<string, string[]> = {
-  whatsapp_conversations: [ALERT, RETENTION, SEND, STATE],
-  whatsapp_messages: [MEDIA_SEND, MEDIA, SEND, STORE, TEMPLATE_SEND],
+  whatsapp_conversations: [ALERT, RETENTION, SEND, STATE, WELCOME],
+  whatsapp_messages: [MEDIA_SEND, MEDIA, SEND, STORE, TEMPLATE_SEND, WELCOME],
 };
 const TABLES = Object.keys(TOUCHERS);
 const FUNCTION = "record_whatsapp_inbound";
@@ -344,12 +358,12 @@ describe("who names the two tables", () => {
     }
   });
 
-  test("the only INSERTs through the client are the team's three ways of replying: free text, a photo or an audio, and a template", () => {
+  test("the only INSERTs through the client are the team's three ways of replying (free text, a photo or an audio, and a template) and the automatic welcome", () => {
     expect(
       all.filter((path) =>
         TABLES.some((table) => verb(table, "insert").test(read(path))),
       ),
-    ).toEqual([MEDIA_SEND, SEND, TEMPLATE_SEND]);
+    ).toEqual([MEDIA_SEND, SEND, TEMPLATE_SEND, WELCOME]);
     for (const table of TABLES) {
       expect({
         table,
