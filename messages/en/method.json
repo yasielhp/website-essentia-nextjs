@@ -1,0 +1,47 @@
+{
+  "block": {
+    "eyebrow": "OUR METHODOLOGY",
+    "title": "Essentia Method",
+    "subtitle": "Integrative Lymphatic Drainage",
+    "body": "An integral view of body care that goes beyond conventional lymphatic drainage, respecting the needs, the rhythms and the individuality of each body.",
+    "cta": "Discover our method",
+    "playVideo": "Watch the method video",
+    "videoTitle": "Essentia Method video"
+  },
+  "treatment": {
+    "eyebrow": "OUR OWN METHODOLOGY",
+    "description": "A method of our own that integrates manual lymphatic drainage, complementary body techniques and conscious breathing, from a personalised view of the body, aimed at fostering a sense of lightness, balance and integral wellbeing.",
+    "methodology": {
+      "heading": "Our methodology",
+      "body": "Integrative Lymphatic Drainage — Essentia Method grows out of years of study, experience and professional evolution in the field of lymphatic drainage and manual therapies. With lymphatic drainage as its fundamental basis, we integrate different manual techniques, abdominal work and diaphragmatic breathing, adding hypopressive exercises when individual needs call for them. From an integrative view, we take into account the relationship between the lymphatic system, breathing and the autonomic nervous system. Each session starts from a personalised assessment, respecting each person's needs, rhythms and stage of life. Where appropriate, we complement the manual work with photobiomodulation using red and infrared light."
+    },
+    "quote": {
+      "origin": "Lymphatic drainage is our origin.",
+      "evolution": "The integration of techniques is our evolution."
+    },
+    "attributes": {
+      "0": {
+        "title": "Integration of techniques",
+        "description": "Manual lymphatic drainage as the basis of a methodology that integrates complementary body techniques, abdominal work and conscious breathing."
+      },
+      "1": {
+        "title": "Balance and integral wellbeing",
+        "description": "A view of the body that takes into account the relationship between the lymphatic system, the nervous system, stress, rest and everyday habits."
+      },
+      "2": {
+        "title": "Personalisation and continuity",
+        "description": "We adapt each session to individual needs, accompanying each person towards a conscious body care that can be sustained over time."
+      }
+    },
+    "wholeBody": {
+      "heading": "The body as a whole",
+      "body": "We understand the body as a set of interconnected systems, each one influencing the balance of the others. Our methodology brings together knowledge of the lymphatic system, the nervous system and breathing, taking into account the influence of stress, rest and everyday habits on bodily wellbeing. From this understanding, we develop a personalised care that respects the physiology, the individuality and the stage of life of each person."
+    },
+    "knowledge": {
+      "heading": "Knowing the body. The essence of our method.",
+      "body": "We believe in a way of caring that rests on knowledge of human physiology, professional rigour and respect for the individuality of each body. We bring together scientific knowledge, professional experience and a global view of wellbeing, with no extraordinary promises or unrealistic expectations. Because understanding our body is also part of learning to look after it."
+    },
+    "note": "The Essentia Method is developed within the field of wellbeing and body care. It does not replace diagnosis or medical treatment. When a person's needs call for medical care, we recommend seeing the appropriate professional.",
+    "bonusIntro": "Continuity is an essential part of care. Discover the advantages of our vouchers."
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "block": {
+    "eyebrow": "NUESTRA METODOLOGÍA",
+    "title": "Método Essentia",
+    "subtitle": "Drenaje Linfático Integrativo",
+    "body": "Una visión integral del cuidado corporal que va más allá del drenaje linfático convencional, respetando las necesidades, los ritmos y la individualidad de cada cuerpo.",
+    "cta": "Descubre nuestro método",
+    "playVideo": "Ver el vídeo del método",
+    "videoTitle": "Vídeo del Método Essentia"
+  },
+  "treatment": {
+    "eyebrow": "NUESTRA METODOLOGÍA PROPIA",
+    "description": "Un método propio que integra el drenaje linfático manual, técnicas corporales complementarias y respiración consciente, desde una visión personalizada del cuerpo, orientada a favorecer la sensación de ligereza, el equilibrio y el bienestar integral.",
+    "methodology": {
+      "heading": "Nuestra metodología",
+      "body": "El Drenaje Linfático Integrativo — Método Essentia nace de años de estudio, experiencia y evolución profesional en el ámbito del drenaje linfático y las terapias manuales. Con el drenaje linfático como base fundamental, integramos diferentes técnicas manuales, trabajo abdominal y respiración diafragmática, incorporando ejercicios hipopresivos cuando las necesidades individuales así lo requieren. Desde una visión integrativa, tenemos en cuenta la relación entre el sistema linfático, la respiración y el sistema nervioso autónomo. Cada sesión parte de una valoración personalizada, respetando las necesidades, los ritmos y el momento vital de cada persona. Cuando procede, complementamos el trabajo manual con fotobiomodulación mediante luz roja e infrarroja."
+    },
+    "quote": {
+      "origin": "El drenaje linfático es nuestro origen.",
+      "evolution": "La integración de técnicas es nuestra evolución."
+    },
+    "attributes": {
+      "0": {
+        "title": "Integración de técnicas",
+        "description": "El drenaje linfático manual como base de una metodología que integra técnicas corporales complementarias, trabajo abdominal y respiración consciente."
+      },
+      "1": {
+        "title": "Equilibrio y bienestar integral",
+        "description": "Una visión del cuerpo que tiene en cuenta la relación entre el sistema linfático, el sistema nervioso, el estrés, el descanso y los hábitos de vida."
+      },
+      "2": {
+        "title": "Personalización y continuidad",
+        "description": "Adaptamos cada sesión a las necesidades individuales, acompañando a cada persona hacia un cuidado corporal consciente y sostenible en el tiempo."
+      }
+    },
+    "wholeBody": {
+      "heading": "El cuerpo como un todo",
+      "body": "Entendemos el cuerpo como un conjunto de sistemas interconectados, en el que cada uno influye en el equilibrio de los demás. Nuestra metodología integra el conocimiento del sistema linfático, el sistema nervioso y la respiración, teniendo en cuenta la influencia del estrés, el descanso y los hábitos de vida en el bienestar corporal. Desde esta comprensión, desarrollamos un cuidado personalizado que respeta la fisiología, la individualidad y el momento vital de cada persona."
+    },
+    "knowledge": {
+      "heading": "El conocimiento del cuerpo. La esencia de nuestro método.",
+      "body": "Creemos en una forma de cuidar basada en el conocimiento de la fisiología humana, el rigor profesional y el respeto por la individualidad de cada cuerpo. Integramos el conocimiento científico, la experiencia profesional y una visión global del bienestar, sin promesas extraordinarias ni expectativas irreales. Porque comprender nuestro cuerpo también forma parte de aprender a cuidarlo."
+    },
+    "note": "El Método Essentia se desarrolla dentro del ámbito del bienestar y el cuidado corporal. No sustituye el diagnóstico ni el tratamiento médico. Cuando las necesidades de la persona requieren atención sanitaria, recomendamos acudir al profesional correspondiente.",
+    "bonusIntro": "La continuidad es parte esencial del cuidado. Descubre las ventajas de nuestros bonos."
+  }
+}
