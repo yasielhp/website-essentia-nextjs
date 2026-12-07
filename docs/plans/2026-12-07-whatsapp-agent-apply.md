@@ -9,7 +9,7 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 3. El agente necesita una clave de Anthropic (`ANTHROPIC_API_KEY`) **que pones tú en Vercel, nunca por el chat**. Sin ella la pantalla funciona a medias: puedes escribir y guardar el texto, pero no probarlo, y lo dice con palabras.
 4. Cada prueba **cuesta dinero** (más abajo, apartado 5). Hay un tope de gasto por día.
 5. Necesitan tu visto bueno, una a una: aplicar la migración, poner la clave, fusionar y desplegar, y cada `push`.
-6. **Antes de usar «Un contacto existente»** en las pruebas, la política de privacidad tiene que nombrar a Anthropic y tiene que haber contrato de encargo (apartado 6).
+6. **Antes de usar «Un contacto existente»** en las pruebas, tiene que haber contrato de encargo con Anthropic y la abogada tiene que dar por buena la política de privacidad, que ya lo nombra (propuesta del 2026-12-07, apartado 6).
 
 ## 1. Qué hay
 
@@ -130,7 +130,7 @@ Orden de magnitud con `claude-opus-5-5`: **1 a 3 céntimos de dólar por respues
 - **Una sugerencia** envía los límites fijos (de referencia), el texto del agente y, de cada corrección elegida, hasta seis líneas anteriores a la respuesta valorada y la propia respuesta, **solo los nombres** de las herramientas usadas (no lo que devolvieron, aunque el texto de la conversación **puede repetir datos de citas** si el agente los había escrito), lo que tendría que haber dicho, el motivo y la nota.
 - **Repetir** envía lo mismo que un turno, por cada mensaje: una conversación hecha como un contacto existente se repite como él, y el agente vuelve a leer sus citas reales.
 - Los mensajes de **clientas reales** solo llegarán al modelo en el paso 2b.
-- **Anthropic pasa a ser encargado del tratamiento** (transferencia a EE. UU.): hace falta nombrarlo en la política de privacidad, el contrato de encargo y la revisión de la abogada. La política **todavía no lo dice**: se escribe al integrar las ramas. **Hasta entonces, no uses «Un contacto existente»**, ni elijas para sugerir o repetir conversaciones hechas con uno: con una clienta inventada no se envía ningún dato de ninguna persona real.
+- **Anthropic pasa a ser encargado del tratamiento** (transferencia a EE. UU.): hace falta el contrato de encargo y la revisión de la abogada. La política de privacidad **ya lo dice** (texto propuesto el 2026-12-07, al integrar las ramas, marcado `PROPOSED 2026-12-07` en su código; **no está revisado por ella**, y no afirma nada del contrato de Anthropic, de su mecanismo de transferencia ni de cuánto guarda Anthropic, porque nadie lo ha comprobado). **Hasta que haya contrato y la abogada lo dé por bueno, no uses «Un contacto existente»**, ni elijas para sugerir o repetir conversaciones hechas con uno: con una clienta inventada no se envía ningún dato de ninguna persona real.
 - **Retención**: hoy **nada se borra** (ni conversaciones de prueba, ni valoraciones con su copia de la conversación, que pueden llevar citas reales). Cuánto tiempo guardarlas es una decisión tuya, todavía sin tomar.
 - Meta prohíbe desde enero de 2026 los asistentes de IA de propósito general en WhatsApp Business; un asistente de atención del propio negocio, como este, está permitido. **Comprobar el texto vigente antes del paso 2b.**
 
@@ -142,5 +142,5 @@ Orden de magnitud con `claude-opus-5-5`: **1 a 3 céntimos de dólar por respues
 - Guardar las marcas de «Repetir con el borrador».
 - Una política de retención y de borrado de las pruebas y las valoraciones.
 - Elegir el modelo desde la pantalla (hoy es la variable `WHATSAPP_AGENT_MODEL`).
-- El texto de la política de privacidad (apartado 6).
+- La revisión de la abogada del texto de la política de privacidad (apartado 6), el contrato de encargo con Anthropic y el plazo de borrado de las pruebas y las valoraciones (hoy la política dice que no hay uno fijado).
 - **Nadie ha abierto un navegador**: al abrir la pantalla por primera vez, mira que se vea bien en el móvil y en el ordenador, que la ventana de «Mal» se cierre con Escape y que «Qué ha hecho» enseñe las herramientas.
