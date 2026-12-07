@@ -13,6 +13,21 @@ import Link from "next/link";
  * it was checked against the code or the live systems that day (what is
  * collected, the providers, where the data is, the retention the code
  * applies); when one of them changes, change this page in the same commit.
+ *
+ * NOT COVERED BY THAT REVIEW: the paragraphs about WhatsApp conversations and
+ * the automatic assistant (sections 2 to 6, each marked `PROPOSED 2026-12-07`
+ * in a comment). They were written on 2026-12-07 for the WhatsApp inbox and the
+ * AI assistant's playground (docs/plans/2026-12-06-whatsapp-inbox-plan.md) from
+ * the facts the two builds reported (app/lib/whatsapp/inbox/ and
+ * app/lib/whatsapp/agent/), as a PROPOSAL for the lawyer, not as a legal
+ * conclusion. Open for her: the legal basis of the conversations (legitimate
+ * interest or pre-contractual measures) and of the health details a client
+ * volunteers; Anthropic's processing contract, transfer mechanism and own
+ * retention terms; how long the assistant's tests and ratings are kept (nothing
+ * purges them today); and a way to erase one conversation before its 12 months
+ * (today it is done by hand). When the assistant is connected to WhatsApp (step
+ * 2b) the sentence that says it is not must change in the same commit.
+ * `payment-policy.test.tsx` pins both.
  */
 export function PrivacyES() {
   return (
@@ -93,6 +108,21 @@ export function PrivacyES() {
           de nuestro formulario de contacto, por correo electrónico o por
           WhatsApp.
         </li>
+        {/* PROPOSED 2026-12-07 (see the header): what the WhatsApp inbox
+            stores (app/lib/whatsapp/inbox/: every inbound kind, STOP and BAJA
+            included, the sender's number and profile name, and what the team
+            answers with its delivery state). */}
+        <li>
+          <strong>Conversaciones de WhatsApp:</strong> los mensajes que nos
+          escribe al número de WhatsApp del centro (texto y también las fotos,
+          notas de voz, audios, vídeos, documentos, ubicaciones y contactos que
+          comparta, las reacciones y las respuestas con botones; un mensaje BAJA
+          o STOP también se guarda), su número de teléfono, el nombre de su
+          perfil de WhatsApp y lo que le respondemos, con el estado de cada
+          mensaje (enviado, entregado, leído o fallido). No le pedimos datos de
+          salud por WhatsApp; si nos los cuenta por su cuenta, se guardan con la
+          conversación.
+        </li>
         <li>
           <strong>Datos técnicos:</strong> dirección IP, tipo de navegador,
           información del dispositivo e identificadores de cookies cuando
@@ -142,6 +172,33 @@ export function PrivacyES() {
           </strong>
           : nuestro interés legítimo en el seguimiento del servicio prestado
           (art. 6.1.f); puede oponerse en cualquier momento.
+        </li>
+        {/* PROPOSED 2026-12-07 (see the header): the legal bases below are
+            the proposal of docs/plans/2026-12-06-whatsapp-inbox-plan.md, for
+            the lawyer to confirm; the one for the health details a client
+            volunteers (explicit consent here, or her own manifest disclosure)
+            is the one she must decide. */}
+        <li>
+          <strong>
+            Atenderle por WhatsApp cuando nos escribe al número del centro
+          </strong>{" "}
+          (leer su mensaje y responderle): nuestro interés legítimo en atender a
+          quien se dirige a nosotros por iniciativa propia y, cuando el mensaje
+          trata de una cita o de un servicio que quiere contratar, la aplicación
+          de medidas precontractuales o del contrato que solicita (arts. 6.1.f y
+          6.1.b); puede oponerse en cualquier momento. Si nos cuenta datos de
+          salud por su cuenta, los usamos solo para responderle, con su
+          consentimiento explícito (arts. 6.1.a y 9.2.a), que puede retirar en
+          cualquier momento pidiéndonos que borremos la conversación.
+        </li>
+        <li>
+          <strong>
+            Probar y corregir nuestro asistente automático de atención por
+            WhatsApp
+          </strong>
+          , que solo manejan las personas administradoras: nuestro interés
+          legítimo en la calidad de la atención (art. 6.1.f); puede oponerse en
+          cualquier momento.
         </li>
         <li>
           <strong>
@@ -195,6 +252,11 @@ export function PrivacyES() {
           una lista de clientes seleccionada para esa oferta, y para registrar
           el cupón utilizado en su reserva.
         </li>
+        <li>
+          Para atenderle cuando nos escribe por WhatsApp y para probar y
+          corregir nuestro asistente automático de atención (véanse los dos
+          párrafos sobre WhatsApp más abajo).
+        </li>
         <li>Para mejorar la experiencia en nuestro sitio web y servicios.</li>
         <li>Para cumplir con las obligaciones legales y reglamentarias.</li>
       </ul>
@@ -220,8 +282,9 @@ export function PrivacyES() {
         electrónico y por WhatsApp, con base en su consentimiento, que no es
         obligatorio ni condiciona su reserva. Puede darse de baja en cualquier
         momento: respondiendo <strong>BAJA</strong> (o <strong>STOP</strong>) a
-        un mensaje de WhatsApp, lo que detiene todos nuestros mensajes por
-        WhatsApp; con el enlace de baja de los correos; o escribiéndonos a{" "}
+        un mensaje de WhatsApp, lo que detiene todos nuestros avisos, plantillas
+        y campañas por WhatsApp; con el enlace de baja de los correos; o
+        escribiéndonos a{" "}
         <a href="mailto:info@essentiawellnessclub.com">
           info@essentiawellnessclub.com
         </a>
@@ -230,6 +293,85 @@ export function PrivacyES() {
         formulario. Conservamos su consentimiento y su número mientras no se dé
         de baja, y la lista de exclusión mientras sea necesaria para respetar su
         decisión.
+      </p>
+      {/* PROPOSED 2026-12-07 (see the header): what the inbox does with a
+          conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,
+          the 60 s signed address of a file, the context lines of the thread,
+          the 15-minute alert email without any message text, the 24-hour
+          window, no template to a number that said BAJA or STOP) and from the
+          plan's confirmed decisions (opening hours 08:00 to 17:00 Canary time,
+          the alert goes to the centre's own address). */}
+      <p>
+        <strong>Atención por WhatsApp.</strong> Si usted escribe al número de
+        WhatsApp del centro, guardamos su mensaje y lo que le respondemos para
+        atenderle. Solo lo leen y le responden las personas administradoras,
+        desde nuestro panel de gestión; el resto del personal y las
+        colaboradoras no tienen acceso. Los archivos que nos envía se copian a
+        un almacén privado, sin dirección pública, y solo se abren con un enlace
+        que caduca a los 60 segundos y que el sistema da únicamente a una
+        persona administradora. En esa misma conversación, el panel muestra
+        también los avisos que el sistema ya le ha enviado a usted (la
+        confirmación y el recordatorio de sus citas, con el asunto del correo o
+        el texto del mensaje de WhatsApp tal como salió, que incluyen los datos
+        de la cita, y los nombres de las campañas de WhatsApp que le hemos
+        enviado). Si una persona espera 15 minutos o más sin respuesta dentro
+        del horario del centro (de 08:00 a 17:00, hora de Canarias), enviamos un
+        correo interno a la oficina, a través de Resend, con cuántas
+        conversaciones esperan, el nombre con el que conocemos a cada persona
+        (el de su ficha, o el de su perfil de WhatsApp, o su número) y desde
+        cuándo; ese correo nunca incluye el texto de sus mensajes. Como todo
+        mensaje de WhatsApp, el suyo pasa por Meta, que lo transporta y conserva
+        los archivos que usted envía durante unos 30 días.
+      </p>
+      <p>
+        Le respondemos con texto libre durante las 24 horas siguientes a su
+        último mensaje y, pasado ese plazo, solo con una plantilla aprobada de
+        WhatsApp. Si ha enviado BAJA o STOP, no le enviamos ninguna plantilla,
+        aviso ni campaña, pasen las horas que pasen; solo podemos responderle
+        con texto libre, dentro de esas 24 horas, a un mensaje que usted nos
+        haya escrito.
+      </p>
+      {/* PROPOSED 2026-12-07 (see the header): the assistant of phase 2a
+          (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no
+          webhook launches it and no client's message reaches the model. The
+          sentence that says so must change in the same commit as step 2b.
+          What a turn, a suggestion and a repetition send is the list the
+          agent build reported (tools.ts, prompt.ts, suggest.ts, rerun.ts).
+          Not stated here, because nobody has verified it: Anthropic's
+          processing contract, its transfer mechanism and its own retention. */}
+      <p>
+        <strong>
+          Asistente automático de atención por WhatsApp (en pruebas).
+        </strong>{" "}
+        Estamos preparando un asistente de inteligencia artificial para atender
+        el WhatsApp del centro. Hoy no está conectado a WhatsApp: no responde a
+        ninguna persona y los mensajes que usted nos escribe no se envían a su
+        proveedor. Solo lo prueban las personas administradoras desde el panel,
+        haciéndose pasar por una clienta inventada o, si lo eligen, por un
+        contacto que ya existe. Su proveedor es Anthropic (Estados Unidos), que
+        actúa como encargado del tratamiento; esa transferencia se ampara como
+        las demás de esta Política (véase el apartado 6). En una prueba,
+        Anthropic recibe las instrucciones del asistente, los mensajes que la
+        persona administradora escribe como si fuera la clienta, las respuestas
+        anteriores del asistente y lo que el asistente consulta: los
+        tratamientos con su duración y su precio, los huecos libres, el enlace
+        de reserva y el motivo que escribe cuando pasaría una conversación a una
+        persona. Con una clienta inventada no se envía ningún dato de ninguna
+        persona real. Si se ha elegido un contacto que ya existe, se envían
+        además su nombre de pila y sus citas próximas y las más recientes
+        pasadas, cada una solo con el tratamiento, el día, la hora y el estado;
+        nunca sus notas, sus apellidos, su dirección, su teléfono, su correo ni
+        sus datos de pago. Las personas administradoras también pueden pedir que
+        Anthropic proponga cambios en las instrucciones del asistente a partir
+        de conversaciones de prueba valoradas, o que repita conversaciones de
+        prueba guardadas: se envían entonces esas conversaciones, que pueden
+        repetir datos de citas si el asistente los escribió en una respuesta, y
+        una conversación hecha con un contacto que ya existe vuelve a leer sus
+        citas. Guardamos en nuestro servidor las conversaciones de prueba (con
+        lo que el asistente consultó) y las valoraciones de las personas
+        administradoras (con una copia de la conversación hasta la respuesta
+        valorada): cada conversación de prueba la ve solo quien la hizo, y las
+        valoraciones y su copia las ven todas las personas administradoras.
       </p>
 
       <h2>5. Conservación de datos</h2>
@@ -269,6 +411,30 @@ export function PrivacyES() {
           consentimiento; la lista de exclusión de WhatsApp, mientras sea
           necesaria para respetar su baja.
         </li>
+        {/* PROPOSED 2026-12-07 (see the header): RETENTION_MONTHS = 12 in
+            app/lib/whatsapp/inbox/retention.ts, run by the cron of the inbox;
+            the list of numbers that said BAJA or STOP
+            (whatsapp_suppressed_phones) is not touched by that purge and has
+            no expiry; nothing purges the assistant's tables today. */}
+        <li>
+          <strong>Conversaciones de WhatsApp:</strong> 12 meses desde el último
+          mensaje de cada conversación; pasado ese plazo se borran
+          automáticamente la conversación, sus mensajes y sus archivos. Las
+          copias de seguridad cifradas hechas antes del borrado conservan esos
+          datos hasta que caducan (véase más abajo). La lista de números que han
+          enviado BAJA o STOP no se toca en ese borrado y no caduca, para no
+          volver a escribirles. Si quiere que borremos una conversación antes de
+          ese plazo, escríbanos como se explica en el apartado 8: hoy la
+          borramos a mano.
+        </li>
+        <li>
+          <strong>Pruebas y valoraciones del asistente automático:</strong> las
+          conversaciones de prueba, las valoraciones y las versiones de sus
+          instrucciones se conservan mientras sirvan para corregir y mejorar el
+          asistente; todavía no hemos fijado un plazo de borrado automático para
+          las conversaciones de prueba ni para las valoraciones. Si una prueba
+          se hizo con su ficha de contacto, puede pedirnos que la borremos.
+        </li>
         <li>
           <strong>Copias de seguridad:</strong> la base de datos se copia cada
           día, cifrada. Las copias diarias se guardan 14 días, las semanales 70
@@ -290,19 +456,22 @@ export function PrivacyES() {
           del tratamiento en virtud de acuerdos vinculantes (art. 28 RGPD):
           Redsys y Banco Santander (pagos con tarjeta), Resend (envío de correos
           electrónicos), Google (calendario de nuestro personal), Meta (WhatsApp
-          Business Platform: avisos a nuestro personal y mensajes a clientes),
-          Cloudflare (copias de seguridad cifradas, guardadas en la Unión
-          Europea; Cloudflare no puede leerlas), Hostinger (servidor privado
-          virtual que aloja nuestra base de datos, véase más abajo), Vercel
-          (alojamiento del sitio web) y Sentry (supervisión de errores técnicos,
-          con servidores en Alemania).
+          Business Platform: avisos a nuestro personal, mensajes a clientes y
+          las conversaciones que usted inicia con nosotros), Cloudflare (copias
+          de seguridad cifradas, guardadas en la Unión Europea; Cloudflare no
+          puede leerlas), Hostinger (servidor privado virtual que aloja nuestra
+          base de datos, véase más abajo), Vercel (alojamiento del sitio web) y
+          Sentry (supervisión de errores técnicos, con servidores en Alemania).
         </li>
         <li>
           <strong>Asistentes de inteligencia artificial</strong> (OpenAI /
           ChatGPT y Anthropic / Claude), únicamente cuando nuestro personal los
           conecta a nuestro sistema de gestión para consultar reservas, datos de
           contacto o preparar contenidos. Estos asistentes no reciben en ningún
-          caso sus respuestas de salud, su firma ni sus datos de pago.
+          caso sus respuestas de salud, su firma ni sus datos de pago. Además,
+          Anthropic es el proveedor del asistente automático de atención por
+          WhatsApp que estamos probando: solo recibe lo que se describe en el
+          apartado 4.
         </li>
         <li>
           <strong>Google, Microsoft y Meta, a través de cookies</strong>, solo
@@ -323,13 +492,15 @@ export function PrivacyES() {
           the EEA. If the server moves, change this paragraph and its test. */}
       <p>
         <strong>Dónde se guardan sus datos.</strong> Los datos personales que
-        conservamos sobre usted (su cuenta, sus datos de contacto, sus reservas
-        y sus consentimientos informados firmados) se guardan en nuestra propia
-        base de datos, una instalación de Supabase que gestionamos nosotros en
-        un servidor privado virtual contratado a Hostinger. Ese servidor está
-        ubicado en París (Francia), dentro del Espacio Económico Europeo. Sus
-        copias de seguridad cifradas se guardan en ese mismo servidor y en
-        Cloudflare, dentro de la Unión Europea.
+        conservamos sobre usted (su cuenta, sus datos de contacto, sus reservas,
+        sus consentimientos informados firmados y sus conversaciones de WhatsApp
+        con nosotros) se guardan en nuestra propia base de datos, una
+        instalación de Supabase que gestionamos nosotros en un servidor privado
+        virtual contratado a Hostinger. Ese servidor está ubicado en París
+        (Francia), dentro del Espacio Económico Europeo. Sus copias de seguridad
+        cifradas se guardan en ese mismo servidor y en Cloudflare, dentro de la
+        Unión Europea. Los archivos que nos envía por WhatsApp se guardan en un
+        almacén privado de ese mismo servidor.
       </p>
       <p>
         <strong>Transferencias internacionales.</strong> Algunos proveedores
