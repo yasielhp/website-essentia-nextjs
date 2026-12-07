@@ -1,0 +1,130 @@
+import { emailBase } from "./_base";
+import { contact } from "../../constants/contact";
+import { escapeHtml } from "@/lib/campaigns/body-html";
+
+/**
+ * The gift card, as the recipient receives it: a petrol-green card (the colours
+ * of the site) with the treatment, the dedication, the code and the day it
+ * stops working, and how to use it.
+ *
+ * A plain template, NOT part of the editable-message catalogue (like the
+ * account codes): the code is the whole message, and a card that cannot be
+ * read is a session lost.
+ *
+ * NO PRICE, ever (owner's rule: the recipient is not told what it cost). The
+ * names and the dedication were typed by somebody else, so everything goes
+ * through `escapeHtml`; nothing is a link but the centre's own address.
+ *
+ * What the source document gives literally (page 6 of the client's PDF) is
+ * printed as it is in Spanish: «essentia», «TARJETA REGALO», the treatment,
+ * «Un tiempo exclusivamente para ti.», «Para: …», «De: …», the dedication,
+ * «Código: ESS-XXXXXXXX» and «essentiawellnessclub.com». The English is the
+ * translation of that. Lines the source does not give (the length line, how to
+ * use it, the valid-until line, the subject) are neutral placeholders, listed
+ * in the report of the task that wrote them.
+ */
+
+type Copy = {
+  preheader: (sender: string) => string;
+  subject: (sender: string) => string;
+  cardLabel: string;
+  phrase: string;
+  to: string;
+  from: string;
+  minutes: (minutes: number) => string;
+  code: string;
+  validUntil: string;
+  how: string;
+  site: string;
+};
+
+const COPY: Record<"es" | "en", Copy> = {
+  es: {
+    subject: (sender) => `Una tarjeta regalo de ${sender}`,
+    preheader: (sender) => `${sender} te ha regalado una experiencia Essentia.`,
+    cardLabel: "TARJETA REGALO",
+    phrase: "Un tiempo exclusivamente para ti.",
+    to: "Para",
+    from: "De",
+    minutes: (minutes) => `${minutes} minutos de cuidado.`,
+    code: "Código",
+    validUntil: "Válida hasta el",
+    how: `Para usarla, reserva tu sesión con nosotros indicando tu código: escríbenos a <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> o llámanos al ${contact.phone}.`,
+    site: "essentiawellnessclub.com",
+  },
+  en: {
+    subject: (sender) => `A gift card from ${sender}`,
+    preheader: (sender) => `${sender} has given you an Essentia experience.`,
+    cardLabel: "GIFT CARD",
+    phrase: "A time exclusively for you.",
+    to: "To",
+    from: "From",
+    minutes: (minutes) => `${minutes} minutes of care.`,
+    code: "Code",
+    validUntil: "Valid until",
+    how: `To use it, book your session with us and give us your code: write to us at <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> or call ${contact.phone}.`,
+    site: "essentiawellnessclub.com",
+  },
+};
+
+/** The email's subject, in the purchase's language. */
+export function giftCardSubject(
+  senderName: string,
+  locale: "es" | "en",
+): string {
+  return COPY[locale].subject(senderName);
+}
+
+export function giftCardEmail({
+  recipientName,
+  senderName,
+  treatment,
+  minutes,
+  message,
+  code,
+  expiresOn,
+  locale = "es",
+}: {
+  recipientName: string;
+  senderName: string;
+  treatment: string;
+  minutes: number;
+  /** The dedication; null or empty prints none. */
+  message: string | null;
+  code: string;
+  /** The last day it works, already formatted for the reader. */
+  expiresOn: string;
+  locale?: "es" | "en";
+}): string {
+  const t = COPY[locale];
+  const dedication = message?.trim()
+    ? `<p style="margin:18px 0 0;font-size:15px;font-style:italic;color:#f0ede6;line-height:1.6;">&ldquo;${escapeHtml(message.trim())}&rdquo;</p>`
+    : "";
+
+  return emailBase({
+    locale,
+    preheader: escapeHtml(t.preheader(senderName)),
+    body: `
+      <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#103838;border-radius:12px;margin-bottom:24px;">
+        <tr>
+          <td align="center" bgcolor="#103838" style="padding:36px 28px;text-align:center;">
+            <p style="margin:0 0 6px;font-size:26px;font-weight:500;letter-spacing:2px;color:#f0ede6;">essentia</p>
+            <p style="margin:0 0 24px;font-size:12px;font-weight:600;letter-spacing:3px;color:#c2baa5;">${t.cardLabel}</p>
+            <p style="margin:0 0 8px;font-size:24px;font-weight:600;color:#f0ede6;line-height:1.3;">${escapeHtml(treatment)}</p>
+            <p style="margin:0 0 20px;font-size:15px;color:#c2baa5;line-height:1.5;">${t.phrase}</p>
+            <p style="margin:0;font-size:15px;color:#f0ede6;line-height:1.7;">
+              ${t.to}: ${escapeHtml(recipientName)}<br />
+              ${t.from}: ${escapeHtml(senderName)}
+            </p>${dedication}
+            <p style="margin:20px 0 0;font-size:14px;color:#c2baa5;line-height:1.5;">${t.minutes(minutes)}</p>
+            <p style="margin:24px 0 0;font-size:18px;font-weight:600;letter-spacing:2px;color:#f0ede6;">${t.code}: ${escapeHtml(code)}</p>
+            <p style="margin:6px 0 0;font-size:13px;color:#c2baa5;">${t.validUntil} ${escapeHtml(expiresOn)}</p>
+            <p style="margin:24px 0 0;font-size:13px;color:#c2baa5;">${t.site}</p>
+          </td>
+        </tr>
+      </table>
+
+      <p style="margin:0;font-size:14px;color:#4a6767;line-height:1.6;">${t.how}</p>
+    `,
+  });
+}

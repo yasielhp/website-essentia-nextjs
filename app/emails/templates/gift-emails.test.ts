@@ -1,0 +1,144 @@
+import { describe, expect, test } from "bun:test";
+import { giftCardEmail, giftCardSubject } from "./gift-card";
+import { giftReceiptEmail, giftReceiptSubject } from "./gift-receipt";
+
+const card = {
+  recipientName: "Lucía",
+  senderName: "Ana",
+  treatment: "Espira",
+  minutes: 30,
+  message: "Para ti, con cariño",
+  code: "ESS-ABCDEFGH",
+  expiresOn: "martes, 7 de diciembre de 2027",
+};
+
+describe("the gift card email", () => {
+  test("carries the card of the source document, in Spanish", () => {
+    const html = giftCardEmail({ ...card, locale: "es" });
+    for (const text of [
+      "essentia",
+      "TARJETA REGALO",
+      "Espira",
+      "Un tiempo exclusivamente para ti.",
+      "Para: Lucía",
+      "De: Ana",
+      "Para ti, con cariño",
+      "Código: ESS-ABCDEFGH",
+      "essentiawellnessclub.com",
+      "30 minutos",
+      "Válida hasta el martes, 7 de diciembre de 2027",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('lang="es"');
+  });
+
+  test("and in English", () => {
+    const html = giftCardEmail({ ...card, locale: "en" });
+    for (const text of [
+      "GIFT CARD",
+      "To: Lucía",
+      "From: Ana",
+      "Code: ESS-ABCDEFGH",
+      "30 minutes",
+      "Valid until",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('lang="en"');
+  });
+
+  test("never says a price", () => {
+    for (const locale of ["es", "en"] as const) {
+      const html = giftCardEmail({ ...card, locale });
+      expect(html).not.toMatch(/€|EUR|euro|price|precio|importe/i);
+    }
+  });
+
+  test("makes no medical or health claim", () => {
+    const html = giftCardEmail({ ...card, locale: "es" });
+    expect(html).not.toMatch(/salud|health|cortisol|inflam|toxin|tóxin/i);
+  });
+
+  test("everything a person typed is text, not markup", () => {
+    const html = giftCardEmail({
+      ...card,
+      recipientName: "<b>L</b>",
+      senderName: '"><img src=x>',
+      message: "<script>alert(1)</script>",
+      treatment: "A & B",
+      locale: "es",
+    });
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img src=x>");
+    expect(html).not.toContain("<b>L</b>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("A &amp; B");
+  });
+
+  test("no dedication prints no empty quotation", () => {
+    for (const message of [null, "", "   "]) {
+      const html = giftCardEmail({ ...card, message, locale: "es" });
+      expect(html).not.toContain("&ldquo;");
+    }
+  });
+
+  test("the subject names who gives it, in the purchase's language", () => {
+    expect(giftCardSubject("Ana", "es")).toBe("Una tarjeta regalo de Ana");
+    expect(giftCardSubject("Ana", "en")).toBe("A gift card from Ana");
+  });
+});
+
+describe("the gift receipt email", () => {
+  const receipt = {
+    senderName: "Ana",
+    recipientName: "Lucía",
+    treatment: "Espira",
+    amount: "70,00 €",
+    expiresOn: "martes, 7 de diciembre de 2027",
+  };
+
+  test("says what was bought, to whom, what was paid and when it arrives", () => {
+    const now = giftReceiptEmail({ ...receipt, deliverOn: null, locale: "es" });
+    for (const text of [
+      "Gracias, Ana",
+      "Espira",
+      "Lucía",
+      "70,00 €",
+      "Se envía ahora",
+      "martes, 7 de diciembre de 2027",
+    ]) {
+      expect(now).toContain(text);
+    }
+    const later = giftReceiptEmail({
+      ...receipt,
+      deliverOn: "jueves, 25 de diciembre de 2026",
+      locale: "en",
+    });
+    expect(later).toContain("on jueves, 25 de diciembre de 2026");
+    expect(later).toContain("Thank you, Ana");
+  });
+
+  test("never carries a code", () => {
+    expect(
+      giftReceiptEmail({ ...receipt, deliverOn: null, locale: "es" }),
+    ).not.toMatch(/ESS-/);
+  });
+
+  test("everything typed is text", () => {
+    const html = giftReceiptEmail({
+      ...receipt,
+      senderName: "<i>A</i>",
+      recipientName: "<script>",
+      deliverOn: null,
+      locale: "es",
+    });
+    expect(html).not.toContain("<i>A</i>");
+    expect(html).not.toContain("<script>");
+  });
+
+  test("the subject", () => {
+    expect(giftReceiptSubject("es")).toBe("Tu tarjeta regalo Essentia");
+    expect(giftReceiptSubject("en")).toBe("Your Essentia gift card");
+  });
+});
