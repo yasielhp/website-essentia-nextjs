@@ -34,6 +34,7 @@
       "settings": "Ajustes",
       "campaigns": "Campañas",
       "coupons": "Cupones",
+      "whatsapp": "WhatsApp",
       "messages": "Mensajes"
     },
     "leaves": {
@@ -2113,6 +2114,19 @@
       "loadFailed": "No se ha podido cargar la ficha.",
       "unlinked": "Este número no está enlazado a ningún contacto: ninguno tiene ese teléfono, o lo tienen varios.",
       "details": "Datos",
+      "name": "Nombre",
+      "language": "Idioma",
+      "gender": "Género",
+      "birthdate": "Fecha de nacimiento",
+      "languages": {
+        "es": "Español",
+        "en": "Inglés"
+      },
+      "genders": {
+        "female": "Mujer",
+        "male": "Hombre",
+        "other": "Otro"
+      },
       "phone": "Teléfono",
       "email": "Correo",
       "open": "Abrir la ficha del contacto",

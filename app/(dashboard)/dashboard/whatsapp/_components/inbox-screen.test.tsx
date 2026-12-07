@@ -34,7 +34,7 @@ describe("the screen before anything is read", () => {
     const html = render(<InboxScreen />);
     const text = textOf(html);
     expect(text).toContain("WhatsApp");
-    expect(text).toContain("Sin responder");
+    expect(html).toContain('aria-label="Filtrar conversaciones"');
     expect(text).toContain("Elige una conversación");
     // On a phone the list shows and the thread does not: the list is not
     // hidden, the other column is.
@@ -65,8 +65,9 @@ describe("the screen before anything is read", () => {
 
   test("in English, in the dashboard's own words", () => {
     search = "";
-    const text = textOf(render(<InboxScreen />, "en"));
-    expect(text).toContain("Unanswered");
+    const html = render(<InboxScreen />, "en");
+    const text = textOf(html);
+    expect(html).toContain('aria-label="Filter conversations"');
     expect(text).toContain("Choose a conversation");
   });
 });

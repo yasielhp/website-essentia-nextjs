@@ -238,3 +238,15 @@ describe("the WhatsApp agent's page: Settings, the agent", () => {
     );
   });
 });
+
+describe("the WhatsApp inbox's crumb", () => {
+  test("is its own word «WhatsApp», not the address's lower case", () => {
+    expect(getBreadcrumbs("/dashboard/whatsapp")).toEqual([
+      { key: "sections.whatsapp" },
+    ]);
+    // A conversation is the same screen (its id is in the query).
+    expect(getBreadcrumbs("/dashboard/whatsapp/")).toEqual([
+      { key: "sections.whatsapp" },
+    ]);
+  });
+});

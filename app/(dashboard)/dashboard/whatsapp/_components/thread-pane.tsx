@@ -174,8 +174,7 @@ export function ThreadPane({
       {contactOpen && (
         <ContactSheet
           label={t("contact.heading")}
-          title={conversation.displayName}
-          subtitle={conversation.phone}
+          title={t("contact.heading")}
           closeLabel={tCommon("close")}
           onClose={() => setContactOpen(false)}
         >

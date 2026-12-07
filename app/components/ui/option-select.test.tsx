@@ -252,3 +252,38 @@ describe("the words of the filter box and of an empty result", () => {
     expect(html).toContain('aria-invalid="true"');
   });
 });
+
+describe("an icon as the trigger", () => {
+  const trigger = {
+    icon: <svg data-icon="filter" />,
+    title: "Uno",
+    className: "size-10 rounded-full",
+  };
+
+  test("the button is the icon alone: no label, no chevron, the caller's look and its tooltip", () => {
+    const html = render(plain, { iconTrigger: trigger, ariaLabel: "Filtrar" });
+    expect(html).toContain('<svg data-icon="filter"');
+    expect(html).toContain('class="size-10 rounded-full"');
+    expect(html).toContain('title="Uno"');
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-label="Filtrar"');
+    // The usual trigger's box and the selected option's words are not drawn.
+    expect(html).not.toContain("justify-between");
+    expect(html).not.toContain("Primero");
+  });
+
+  test("its list opens under the button, aligned to its right edge and as wide as a menu", () => {
+    const html = render(plain, { iconTrigger: trigger, defaultOpen: true });
+    const list = /<ul[^>]*role="listbox"[^>]*class="([^"]*)"/.exec(html)?.[1];
+    expect(list).toBeDefined();
+    expect(list).toContain("right-0");
+    expect(list).toContain("w-64");
+    expect(list).not.toContain("left-0");
+    // Without an icon trigger the list is the button's width, as it always was.
+    const usual = /<ul[^>]*role="listbox"[^>]*class="([^"]*)"/.exec(
+      render(plain, { defaultOpen: true }),
+    )?.[1];
+    expect(usual).toContain("left-0");
+    expect(usual).not.toContain("w-64");
+  });
+});

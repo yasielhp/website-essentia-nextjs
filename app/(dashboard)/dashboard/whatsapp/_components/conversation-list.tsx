@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconFilter, IconSearch, IconX } from "@/components/ui/icons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
+import { OptionSelect } from "@/components/ui/option-select";
 import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
 import type { SupportedLocale } from "@/utils/format";
 import type { FilterName } from "../_lib/api";
@@ -21,7 +22,8 @@ import type { PolledStatus } from "../_lib/use-polled";
  * button of a phone, a reload and a link sent by email all land on it.
  */
 
-const FILTERS: FilterName[] = ["unanswered", "all", "closed"];
+/** «Todas» first: it is what opens marked, and the order of the list. */
+const FILTERS: FilterName[] = ["all", "unanswered", "closed"];
 
 export function ConversationRow({
   conversation,
@@ -98,6 +100,54 @@ export function ConversationRow({
   );
 }
 
+/**
+ * The filter: an icon beside the search (the owner's choice, 2026-12-07,
+ * instead of a row of tabs) that opens the dashboard's own list, the one every
+ * other select has, with the chosen one marked. «Todas» is first and what the
+ * screen opens on. The icon is filled while the list is narrowed, because
+ * nothing else on the screen says so.
+ */
+export function FilterMenu({
+  filter,
+  onFilter,
+  unanswered,
+  defaultOpen = false,
+}: {
+  filter: FilterName;
+  onFilter: (filter: FilterName) => void;
+  /** How many conversations wait for an answer, from the menu's counter; null when not known. */
+  unanswered: number | null;
+  /** For a test of the open list; nothing else needs it. */
+  defaultOpen?: boolean;
+}) {
+  const t = useTranslations("dashboard.whatsappInbox");
+  return (
+    <OptionSelect<FilterName>
+      value={filter}
+      onChange={onFilter}
+      ariaLabel={t("list.filter")}
+      defaultOpen={defaultOpen}
+      options={FILTERS.map((name) => ({
+        value: name,
+        label: t(`list.tabs.${name}`),
+        badge:
+          name === "unanswered"
+            ? (badgeText(unanswered) ?? undefined)
+            : undefined,
+      }))}
+      iconTrigger={{
+        icon: <IconFilter className="size-4" />,
+        title: t(`list.tabs.${filter}`),
+        className: `focus-visible:ring-petroleum-500 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${
+          filter === "all"
+            ? "border-sand-300 text-petroleum-500 hover:bg-sand-100 bg-white"
+            : "border-petroleum-700 bg-petroleum-700 text-white"
+        }`,
+      }}
+    />
+  );
+}
+
 export function ConversationList({
   filter,
   onFilter,
@@ -167,39 +217,11 @@ export function ConversationList({
               </button>
             )}
           </div>
-          {/* The filter: an icon beside the search (the owner's choice,
-              2026-12-07, instead of a row of tabs). The control is the
-              browser's own select laid over the icon, so the keyboard, a
-              phone and a screen reader get a real list with the chosen one
-              marked. The icon is filled while the list is narrowed, because
-              nothing else on the screen says so. */}
-          <div
-            title={t(`list.tabs.${filter}`)}
-            className={`focus-within:ring-petroleum-500 relative flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-within:ring-2 focus-within:ring-offset-1 ${
-              filter === "all"
-                ? "border-sand-300 text-petroleum-500 hover:bg-sand-100 bg-white"
-                : "border-petroleum-700 bg-petroleum-700 text-white"
-            }`}
-          >
-            <IconFilter className="size-4" />
-            <select
-              aria-label={t("list.filter")}
-              value={filter}
-              onChange={(event) => onFilter(event.target.value as FilterName)}
-              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
-            >
-              {FILTERS.map((name) => {
-                const count =
-                  name === "unanswered" ? badgeText(unanswered) : null;
-                return (
-                  <option key={name} value={name}>
-                    {t(`list.tabs.${name}`)}
-                    {count ? ` (${count})` : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+          <FilterMenu
+            filter={filter}
+            onFilter={onFilter}
+            unanswered={unanswered}
+          />
         </div>
       </div>
 

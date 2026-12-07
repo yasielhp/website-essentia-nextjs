@@ -28,6 +28,9 @@ const ready = (over: Record<string, unknown> = {}): ContactPanelLoad => ({
     name: "Ana Pérez",
     email: "ana@example.test",
     phone: "600112233",
+    language: "es",
+    gender: "female",
+    birthdate: "1990-03-14",
     consents: { appointments: "on", marketing: "off", stoppedAt: null },
     next: {
       id: "b1",
@@ -77,6 +80,50 @@ describe("a linked contact", () => {
     expect(text).toContain("ana@example.test");
     expect(html).toContain(`href="/dashboard/contacts/${CONTACT_ID}"`);
     expect(text).toContain("Abrir la ficha del contacto");
+  });
+
+  test("her details card: name and number first, then email, language, gender and date of birth", () => {
+    const html = view(linked, ready());
+    const text = textOf(html);
+    for (const line of [
+      "Nombre Ana Pérez",
+      "Teléfono +34600112233",
+      "Correo ana@example.test",
+      "Idioma Español",
+      "Género Mujer",
+      "Fecha de nacimiento 14 mar 1990",
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(text.indexOf("Nombre")).toBeLessThan(text.indexOf("Teléfono"));
+    expect(text.indexOf("Fecha de nacimiento")).toBeLessThan(
+      text.indexOf("Consentimientos"),
+    );
+    const english = textOf(view(linked, ready(), "en"));
+    expect(english).toContain("Language Spanish");
+    expect(english).toContain("Gender Woman");
+    expect(english).toContain("Date of birth 14 Mar 1990");
+  });
+
+  test("what the record does not have is a dash, not a blank or a guess", () => {
+    const text = textOf(
+      view(
+        linked,
+        ready({ language: null, gender: null, birthdate: null, email: null }),
+      ),
+    );
+    for (const label of ["Correo", "Idioma", "Género", "Fecha de nacimiento"]) {
+      expect(text).toContain(`${label} —`);
+    }
+  });
+
+  test("a number with no contact: the name WhatsApp gave and the number, and nothing invented", () => {
+    const text = textOf(
+      view({ ...unlinked, displayName: "Marta" }, { status: "idle" }),
+    );
+    expect(text).toContain("Nombre Marta");
+    expect(text).toContain("Teléfono +34600112233");
+    expect(text).not.toContain("Idioma");
   });
 
   test("it is drawn as cards, each with its heading: her details, her consents, her next session", () => {

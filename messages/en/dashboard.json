@@ -34,6 +34,7 @@
       "settings": "Settings",
       "campaigns": "Campaigns",
       "coupons": "Coupons",
+      "whatsapp": "WhatsApp",
       "messages": "Messages"
     },
     "leaves": {
@@ -2112,6 +2113,19 @@
       "loading": "Loading the contact…",
       "loadFailed": "The contact could not be loaded.",
       "unlinked": "This number is not linked to any contact: none has that phone, or several do.",
+      "name": "Name",
+      "language": "Language",
+      "gender": "Gender",
+      "birthdate": "Date of birth",
+      "languages": {
+        "es": "Spanish",
+        "en": "English"
+      },
+      "genders": {
+        "female": "Woman",
+        "male": "Man",
+        "other": "Other"
+      },
       "details": "Details",
       "phone": "Phone",
       "email": "Email",

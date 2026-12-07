@@ -151,6 +151,7 @@ export function ContactPanel({
       <div className="flex flex-col gap-3">
         <Card title={t("details")}>
           <dl className="flex flex-col gap-2.5">
+            <Row label={t("name")} value={conversation.displayName} />
             <Row label={t("phone")} value={conversation.phone} />
           </dl>
         </Card>
@@ -163,9 +164,44 @@ export function ContactPanel({
     <div className="flex flex-col gap-3">
       <Card title={t("details")}>
         <dl className="flex flex-col gap-2.5">
+          <Row
+            label={t("name")}
+            value={
+              (load.status === "ready" && load.panel.name) ||
+              conversation.displayName
+            }
+          />
           <Row label={t("phone")} value={conversation.phone} />
-          {load.status === "ready" && load.panel.email && (
-            <Row label={t("email")} value={load.panel.email} />
+          {load.status === "ready" && (
+            <>
+              <Row label={t("email")} value={load.panel.email ?? "—"} />
+              <Row
+                label={t("language")}
+                value={
+                  load.panel.language === "es" || load.panel.language === "en"
+                    ? t(`languages.${load.panel.language}`)
+                    : "—"
+                }
+              />
+              <Row
+                label={t("gender")}
+                value={
+                  load.panel.gender === "female" ||
+                  load.panel.gender === "male" ||
+                  load.panel.gender === "other"
+                    ? t(`genders.${load.panel.gender}`)
+                    : "—"
+                }
+              />
+              <Row
+                label={t("birthdate")}
+                value={
+                  load.panel.birthdate
+                    ? formatMediumDate(load.panel.birthdate, locale)
+                    : "—"
+                }
+              />
+            </>
           )}
         </dl>
       </Card>

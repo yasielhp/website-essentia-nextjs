@@ -77,7 +77,7 @@ export function InboxScreen() {
   const visible = useTabVisible();
   const counts = useCounts();
 
-  const [filter, setFilter] = useState<FilterName>("unanswered");
+  const [filter, setFilter] = useState<FilterName>("all");
   const [search, setSearch] = useState("");
   const q = useDebounced(search.trim(), 300);
   const list = useConversationList(filter, q);

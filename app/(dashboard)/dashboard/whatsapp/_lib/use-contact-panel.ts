@@ -16,6 +16,12 @@ export type ContactPanelData = {
   name: string;
   email: string | null;
   phone: string | null;
+  /** `es` or `en`; null when the record has none. */
+  language: string | null;
+  /** `female`, `male` or `other`; null when not given. */
+  gender: string | null;
+  /** The day she was born, `YYYY-MM-DD`; null when not given. */
+  birthdate: string | null;
   consents: ContactConsents;
   next: NextBooking | null;
 };
@@ -66,6 +72,9 @@ export function useContactPanel(contactId: string | null): {
               name,
               email: contact.email,
               phone: contact.phone,
+              language: contact.preferred_language ?? null,
+              gender: contact.gender ?? null,
+              birthdate: contact.birthdate ?? null,
               consents: consentsOf(contact),
               next: nextBooking(detail.bookings, Date.now()),
             },

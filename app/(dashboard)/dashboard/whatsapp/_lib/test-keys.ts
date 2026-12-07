@@ -10,8 +10,8 @@ import type { FilterName } from "./api";
  * text is a failed test.
  */
 const filters = [
-  "unanswered",
   "all",
+  "unanswered",
   "closed",
 ] as const satisfies readonly FilterName[];
 const ticks = [

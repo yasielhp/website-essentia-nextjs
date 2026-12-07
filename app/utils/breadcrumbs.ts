@@ -36,6 +36,8 @@ const SECTION_KEYS: Record<string, string> = {
   blog: "sections.blog",
   campaigns: "sections.campaigns",
   coupons: "sections.coupons",
+  // The inbox: its name is a brand («WhatsApp»), not the URL's lower case.
+  whatsapp: "sections.whatsapp",
   bookings: "sections.bookings",
   contacts: "sections.users",
   subscriptions: "sections.subscriptions",

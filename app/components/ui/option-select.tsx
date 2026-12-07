@@ -65,6 +65,22 @@ export function nextEnabledIndex<T extends string>(
   return -1;
 }
 
+/**
+ * The list of an icon trigger: anchored to the button's right edge and as wide
+ * as a menu (`left-0` of the usual list is what makes it as wide as the
+ * button), never wider than the screen.
+ */
+const MENU_LIST_CLASS: Record<Side, string> = {
+  bottom: LIST_CLASS.bottom.replace(
+    "left-0",
+    "left-auto w-64 max-w-[calc(100vw-2rem)]",
+  ),
+  top: LIST_CLASS.top.replace(
+    "left-0",
+    "left-auto w-64 max-w-[calc(100vw-2rem)]",
+  ),
+};
+
 /** The picture's box: the same size on the trigger and in the list. */
 const ICON_BOX =
   "bg-sand-100 text-petroleum-500 flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5";
@@ -92,6 +108,13 @@ type Props<T extends string> = {
   emptyText?: string;
   /** The id of a line (an error, a help) that describes the field, read after its name. */
   ariaDescribedBy?: string;
+  /**
+   * Draws the trigger as a bare button holding `icon` (no label, no chevron),
+   * for a filter that sits beside a search box. The list then opens under it,
+   * aligned to its right edge and as wide as a menu, not as the button.
+   * `className` is the button's whole look; `title` is its tooltip.
+   */
+  iconTrigger?: { icon: ReactNode; className: string; title?: string };
   /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
   invalid?: boolean;
   /**
@@ -127,6 +150,7 @@ export function OptionSelect<T extends string>({
   ariaLabel,
   placeholder,
   ariaDescribedBy,
+  iconTrigger,
   invalid = false,
   searchableFrom = 8,
   searchLabel = "Search",
@@ -275,38 +299,51 @@ export function OptionSelect<T extends string>({
           if (commitOnArrows) moveSelection(offset);
           else moveFocus(offset);
         }}
-        className="border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
+        title={iconTrigger?.title}
+        className={
+          iconTrigger
+            ? iconTrigger.className
+            : "border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
+        }
       >
-        <span
-          className={anyIcon ? "flex min-w-0 items-center gap-3" : "min-w-0"}
-        >
-          {selected?.icon && (
-            <span aria-hidden="true" className={ICON_BOX}>
-              {selected.icon}
-            </span>
-          )}
-          <span className="min-w-0">
+        {iconTrigger ? (
+          iconTrigger.icon
+        ) : (
+          <>
             <span
-              className={`block text-sm font-medium ${
-                selected ? "text-petroleum-700" : "text-petroleum-300"
+              className={
+                anyIcon ? "flex min-w-0 items-center gap-3" : "min-w-0"
+              }
+            >
+              {selected?.icon && (
+                <span aria-hidden="true" className={ICON_BOX}>
+                  {selected.icon}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span
+                  className={`block text-sm font-medium ${
+                    selected ? "text-petroleum-700" : "text-petroleum-300"
+                  }`}
+                >
+                  {selected?.label ?? placeholder ?? ""}
+                </span>
+                {selected?.desc && (
+                  <span className="text-petroleum-400 mt-0.5 block text-xs">
+                    {selected.desc}
+                  </span>
+                )}
+              </span>
+            </span>
+            <span
+              className={`text-petroleum-400 shrink-0 transition-transform duration-150 ${
+                open ? "rotate-180" : ""
               }`}
             >
-              {selected?.label ?? placeholder ?? ""}
+              <IconChevronDown />
             </span>
-            {selected?.desc && (
-              <span className="text-petroleum-400 mt-0.5 block text-xs">
-                {selected.desc}
-              </span>
-            )}
-          </span>
-        </span>
-        <span
-          className={`text-petroleum-400 shrink-0 transition-transform duration-150 ${
-            open ? "rotate-180" : ""
-          }`}
-        >
-          <IconChevronDown />
-        </span>
+          </>
+        )}
       </button>
 
       {open && (
@@ -321,7 +358,7 @@ export function OptionSelect<T extends string>({
             e.preventDefault();
             moveFocus(e.key === "ArrowDown" ? 1 : -1);
           }}
-          className={LIST_CLASS[side]}
+          className={iconTrigger ? MENU_LIST_CLASS[side] : LIST_CLASS[side]}
           // An "auto" list that did not fit anywhere is shortened to the room
           // it has and scrolls inside itself.
           style={

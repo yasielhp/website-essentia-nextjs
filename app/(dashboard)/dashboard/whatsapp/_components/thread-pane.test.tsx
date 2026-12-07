@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
   ContextLine,
   ConversationSummary,
@@ -280,8 +282,7 @@ describe("the sheet with her details", () => {
     render(
       <ContactSheet
         label="Ficha"
-        title="Ana Pérez"
-        subtitle="+34600112233"
+        title="Ficha"
         closeLabel="Cerrar"
         onClose={() => {}}
       >
@@ -289,33 +290,27 @@ describe("the sheet with her details", () => {
       </ContactSheet>,
     );
 
-  test("is a modal dialog with a name, her name as its title, and what it was handed inside", () => {
+  test("is a modal dialog with a name, its own word as its title (her name is in the card inside), and what it was handed", () => {
     const html = sheet();
     expect(html).toMatch(
       /<aside role="dialog" aria-modal="true" aria-label="Ficha"/,
     );
-    expect(html).toMatch(/<h2[^>]*>Ana Pérez<\/h2>/);
-    expect(textOf(html)).toContain("+34600112233");
+    expect(html).toMatch(/<h2[^>]*>Ficha<\/h2>/);
     expect(textOf(html)).toContain("FICHA");
+    // No name and no number in its header any more.
+    expect(html).not.toContain("+34");
   });
 
   test("has a close button with a name", () => {
     expect(sheet()).toMatch(/<button type="button" aria-label="Cerrar"/);
   });
 
-  test("a name that is a stranger's text is drawn as text", () => {
-    const html = render(
-      <ContactSheet
-        label="Ficha"
-        title={'<img src=x onerror="alert(1)">'}
-        subtitle="+34600112233"
-        closeLabel="Cerrar"
-        onClose={() => {}}
-      >
-        <p>x</p>
-      </ContactSheet>,
+  test("the pane's own sheet is titled «Ficha», never with a client's name", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "thread-pane.tsx"),
+      "utf8",
     );
-    expect(html).not.toContain("<img");
-    expect(html).toContain("&lt;img");
+    expect(source).toContain('title={t("contact.heading")}');
+    expect(source).not.toMatch(/<ContactSheet[^>]*title=\{conversation\./);
   });
 });

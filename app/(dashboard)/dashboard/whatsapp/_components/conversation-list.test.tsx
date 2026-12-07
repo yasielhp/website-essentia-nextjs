@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
-import { ConversationList } from "./conversation-list";
+import { ConversationList, FilterMenu } from "./conversation-list";
 import { hasAttribute, render, tagsOf, textOf } from "./test-render";
 
 /**
@@ -38,7 +40,7 @@ function list(
 ) {
   return render(
     <ConversationList
-      filter="unanswered"
+      filter="all"
       onFilter={() => {}}
       search=""
       onSearch={() => {}}
@@ -67,22 +69,53 @@ describe("the filters and the search", () => {
     expect(html).not.toContain('role="tab"');
     // The page's name stays for a screen reader, and only for it.
     expect(html).toContain('<h1 class="sr-only">WhatsApp</h1>');
-    expect(html.match(/<select/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Filtrar conversaciones"');
+    // The dashboard's own list, not the browser's: a combobox with a name.
+    expect(html).not.toContain("<select");
+    expect(html).toMatch(
+      /<button[^>]*role="combobox"[^>]*aria-label="Filtrar conversaciones"/,
+    );
     expect(list({}, "en")).toContain('aria-label="Filter conversations"');
   });
 
-  test("the three choices, the chosen one selected, in Spanish and in English", () => {
-    const html = list({ filter: "all" });
-    expect(html.match(/<option/g)).toHaveLength(3);
-    expect(html).toContain('<option value="all" selected="">Todas</option>');
-    expect(html).toContain('<option value="unanswered">Sin responder</option>');
-    expect(html).toContain('<option value="closed">Cerradas</option>');
-    expect(list({ filter: "closed" })).toContain(
-      '<option value="closed" selected="">Cerradas</option>',
+  test("the list opens with Todas first, the chosen one marked, and the unanswered count beside its option", () => {
+    const open = (
+      over: Partial<Parameters<typeof FilterMenu>[0]> = {},
+      locale: "es" | "en" = "es",
+    ) =>
+      render(
+        <FilterMenu
+          filter="all"
+          onFilter={() => {}}
+          unanswered={null}
+          defaultOpen
+          {...over}
+        />,
+        locale,
+      );
+    const html = open({ unanswered: 4 });
+    const options = [...html.matchAll(/<button[^>]*role="option"[^>]*>/g)];
+    expect(options).toHaveLength(3);
+    const text = textOf(html);
+    expect(text.indexOf("Todas")).toBeLessThan(text.indexOf("Sin responder"));
+    expect(text.indexOf("Sin responder")).toBeLessThan(
+      text.indexOf("Cerradas"),
     );
-    for (const word of ["Unanswered", "All", "Closed"]) {
-      expect(textOf(list({}, "en"))).toContain(word);
+    // Todas is the one marked, and only it.
+    expect(options[0]![0]).toContain('aria-selected="true"');
+    expect(options[1]![0]).toContain('aria-selected="false"');
+    expect(options[2]![0]).toContain('aria-selected="false"');
+    expect(text).toContain("Sin responder 4");
+    expect(textOf(open({ unanswered: 0 }))).not.toContain("Sin responder 0");
+    // The choice made is the one that is marked.
+    expect(
+      [
+        ...open({ filter: "closed" }).matchAll(
+          /<button[^>]*role="option"[^>]*>/g,
+        ),
+      ][2]![0],
+    ).toContain('aria-selected="true"');
+    for (const word of ["All", "Unanswered", "Closed"]) {
+      expect(textOf(open({}, "en"))).toContain(word);
     }
   });
 
@@ -94,9 +127,12 @@ describe("the filters and the search", () => {
     expect(everything).not.toMatch(/title="Todas"[^>]*bg-petroleum-700/);
   });
 
-  test("the unanswered choice carries the menu's count when there is one", () => {
-    expect(textOf(list({ unanswered: 4 }))).toContain("Sin responder (4)");
-    expect(textOf(list({ unanswered: 0 }))).not.toContain("Sin responder (");
+  test("the screen opens on Todas", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "inbox-screen.tsx"),
+      "utf8",
+    );
+    expect(source).toContain('useState<FilterName>("all")');
   });
 
   test("a search box with a label, and a way to clear it only when something is typed", () => {
