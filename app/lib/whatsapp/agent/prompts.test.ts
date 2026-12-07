@@ -429,6 +429,45 @@ describe("saving a draft", () => {
     expect(rows()[0]!.note).toBeNull();
   });
 
+  test("the screen's own empty note, `null`, is accepted: it clears the note, and is what every save from a live prompt sends", async () => {
+    const now = ticking();
+    const created = await m.savePromptDraftCore(
+      TOKEN,
+      { body: "one", note: "to clear", expected: first },
+      { now },
+    );
+    if (!created.ok) throw new Error("setup");
+    const cleared = await m.savePromptDraftCore(
+      TOKEN,
+      { body: "two", note: null, expected: created.view.expected },
+      { now },
+    );
+    expect(cleared.ok).toBe(true);
+    expect(rows()[0]).toMatchObject({ body: "two", note: null });
+
+    // The first save after a publish: no draft, a live text, no note.
+    h.reset({
+      whatsapp_agent_prompts: [
+        promptRow({ version: 1, status: "published", body: "live" }),
+      ],
+    });
+    const next = await m.savePromptDraftCore(
+      TOKEN,
+      {
+        body: "live, improved",
+        note: null,
+        expected: {
+          draftVersion: null,
+          draftUpdatedAt: null,
+          latestVersion: 1,
+        },
+      },
+      { now: ticking() },
+    );
+    expect(next.ok).toBe(true);
+    expect(byVersion(2)).toMatchObject({ status: "draft", note: null });
+  });
+
   test("a screen with only a live prompt saves a NEW draft after it: the live text is untouched", async () => {
     h.reset({
       whatsapp_agent_prompts: [

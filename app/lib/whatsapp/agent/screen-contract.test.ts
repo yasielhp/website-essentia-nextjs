@@ -187,6 +187,41 @@ describe("the editor and the prompt's cores", () => {
     expect(state.notice?.key).toBe("restored");
   });
 
+  test("a save with no note at all is accepted: the box is blank on a live prompt and on a draft whose note was cleared", async () => {
+    // Only a live prompt: the editor opens on its text with a blank note.
+    h.reset({
+      whatsapp_agent_prompts: [
+        promptRow({ version: 1, status: "published", body: "Texto vivo" }),
+      ],
+      contacts: [],
+    });
+    let state = await editorLoaded();
+    state = editorReducer(state, { type: "edit", text: "Texto vivo, mejor" });
+    expect(saveInput(state).note).toBeNull();
+    const saved = await prompts.savePromptDraftCore(TOKEN, saveInput(state));
+    expect(saved).toMatchObject({ ok: true });
+    state = editorReducer(state, {
+      type: "settled",
+      write: "save",
+      reply: saved,
+    });
+    expect(state.notice).toEqual({ tone: "success", key: "saved" });
+
+    // A draft that has a note, whose note is then cleared in the box.
+    h.reset(tables());
+    state = await editorLoaded();
+    state = editorReducer(state, { type: "edit", note: "" });
+    const cleared = await prompts.savePromptDraftCore(TOKEN, saveInput(state));
+    expect(cleared).toMatchObject({ ok: true });
+    state = editorReducer(state, {
+      type: "settled",
+      write: "save",
+      reply: cleared,
+    });
+    expect(state.note).toBe("");
+    expect(state.view?.draft?.note).toBeNull();
+  });
+
   test("a second tab's save makes this one stale, and the text is kept", async () => {
     const mine = await editorLoaded();
     const theirs = await editorLoaded();

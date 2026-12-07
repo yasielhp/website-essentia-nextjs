@@ -483,10 +483,16 @@ export function checkPromptBody(
   return { ok: true, body: plain.text };
 }
 
-/** A note, or null for none; refused when it is not one line of plain text. */
+/**
+ * A note, or null for none; refused when it is not one line of plain text.
+ * `null` is a note that was emptied (the screen sends exactly that when the
+ * box is blank, which is also every save of a text taken from a live prompt),
+ * the same as blank text: it is not a refusal.
+ */
 function checkNote(
   raw: unknown,
 ): { ok: true; note: string | null } | { ok: false; reason: PlainTextProblem } {
+  if (raw === null) return { ok: true, note: null };
   const plain = checkPlainText(raw, {
     max: PROMPT_NOTE_MAX,
     multiline: false,
