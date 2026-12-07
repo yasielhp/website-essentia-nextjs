@@ -139,6 +139,35 @@ describe("giftButtonProps", () => {
     expect(reads).toBe(0);
   });
 
+  test("a service whose treatments are not given (the IV drips) has no button, and reads nothing", async () => {
+    shown = true;
+    reads = 0;
+    catalog = [entry({})];
+    expect(
+      await giftButtonProps({
+        serviceId: "intravenous-therapy",
+        titles: ["Power Drip"],
+        locale: "es",
+        offered: true,
+      }),
+    ).toEqual({ giftsShown: false });
+    expect(reads).toBe(0);
+  });
+
+  test("the services that have a button are exactly the ones whose treatments are given", async () => {
+    shown = true;
+    catalog = [entry({})];
+    for (const serviceId of ["manual-therapies", "facial-therapies"]) {
+      const answer = await giftButtonProps({
+        serviceId,
+        titles: ["Espira"],
+        locale: "es",
+        offered: true,
+      });
+      expect(answer.giftsShown).toBe(true);
+    }
+  });
+
   test("shown: the button carries the treatment when exactly one session type is its", async () => {
     shown = true;
     catalog = [entry({})];

@@ -1,4 +1,4 @@
-import { giftableTreatments } from "@/lib/gifts/catalog";
+import { GIFT_SERVICE_IDS, giftableTreatments } from "@/lib/gifts/catalog";
 import { giftsShown } from "@/lib/gifts/switch";
 import { giftTargetFor } from "./gift-tier";
 import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
@@ -10,6 +10,12 @@ import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
  * variable the browser does not have, so asked in a client component it would
  * answer "not production" on the live site. The page asks here and passes the
  * plain answer down (`GiftButtonProps`).
+ *
+ * A service whose treatments are not given as gifts (the intravenous therapy:
+ * a medical service that starts from an assessment) has NO button: it would
+ * open the gifts page with nothing chosen, offering something the page does
+ * not list. The test is the catalogue's own list of services (`GIFT_SERVICE_IDS`),
+ * so the button and the page can never disagree about what can be given.
  */
 export async function giftButtonProps({
   serviceId,
@@ -29,7 +35,9 @@ export async function giftButtonProps({
   offered: boolean;
 }): Promise<GiftButtonProps> {
   // Nothing is read while the gifts are not shown.
-  if (!offered || !giftsShown()) return NO_GIFT_BUTTON;
+  if (!offered || !GIFT_SERVICE_IDS.includes(serviceId) || !giftsShown()) {
+    return NO_GIFT_BUTTON;
+  }
   try {
     const target = giftTargetFor(
       await giftableTreatments(locale),
