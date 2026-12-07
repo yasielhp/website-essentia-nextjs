@@ -19,14 +19,36 @@ const GOOD = {
   show: true,
   version: "9cf0b4a2d78a419c",
   delayMs: 5000,
+  kind: "button",
   code: "BIENVENIDA10",
   discount: { type: "percent", value: 10 },
   href: null,
   text: {
+    topLine: "",
     eyebrow: "Bienvenida",
     title: "10 % en tu primera sesión",
     body: "Reserva online.",
     button: "Reservar",
+    fineprint: "",
+  },
+} as const;
+
+/** A capture window's reply: its discount, never its code, no address. */
+const CAPTURE = {
+  show: true,
+  version: "5b1f0d3c8a2e47d9",
+  delayMs: 5000,
+  kind: "capture",
+  code: null,
+  discount: { type: "percent", value: 10 },
+  href: null,
+  text: {
+    topLine: "Bienvenida a Essentia",
+    eyebrow: "TU PRIMER MOMENTO DE BIENESTAR",
+    title: "−10 % en tu primera experiencia",
+    body: "Suscríbete a nuestras novedades.",
+    button: "ACTIVA TU 10 %",
+    fineprint: "Válido en sesiones individuales. No aplicable a bonos.",
   },
 } as const;
 
@@ -158,10 +180,12 @@ describe("the reply the browser accepts", () => {
     // The most the setting allows of each word, in emoji (2 UTF-16 units
     // each): a body of 400 is 800 units, over the cap if units were counted.
     const atTheCaps = {
+      topLine: emoji(PROMO_LIMITS.topLine),
       eyebrow: emoji(PROMO_LIMITS.eyebrow),
       title: emoji(PROMO_LIMITS.title),
       body: emoji(PROMO_LIMITS.body),
       button: emoji(PROMO_LIMITS.button),
+      fineprint: emoji(PROMO_LIMITS.fineprint),
     };
     expect(emoji(PROMO_LIMITS.body).length).toBeGreaterThan(
       PROMO_TEXT_SANITY_CAP,
@@ -188,10 +212,12 @@ describe("the reply the browser accepts", () => {
   test("the sanity cap is not below what the setting itself allows", () => {
     expect(PROMO_TEXT_SANITY_CAP).toBeGreaterThanOrEqual(
       Math.max(
+        PROMO_LIMITS.topLine,
         PROMO_LIMITS.eyebrow,
         PROMO_LIMITS.title,
         PROMO_LIMITS.body,
         PROMO_LIMITS.button,
+        PROMO_LIMITS.fineprint,
       ),
     );
     expect(PROMO_MAX_DELAY_MS).toBe(PROMO_LIMITS.delaySeconds * 1000);
@@ -290,5 +316,60 @@ describe("this module is safe for the browser", () => {
     );
     // The rule of a code, and the rule of an address (which imports nothing).
     expect(imports).toEqual(["@/lib/coupons/rules", "./url"]);
+  });
+});
+
+describe("a capture window's reply: the code never travels in it", () => {
+  test("is read as it is: the discount for the floating button, no code, no address", () => {
+    expect(parsePromoReply(CAPTURE)).toEqual(CAPTURE);
+  });
+
+  test("a reply that says capture and carries a code is damaged: nothing is shown, and the code is never handed to the page", () => {
+    expect(parsePromoReply({ ...CAPTURE, code: "BIENVENIDA10" })).toEqual(off);
+    expect(parsePromoReply({ ...CAPTURE, code: "" })).toEqual(off);
+  });
+
+  test("it must say its discount, and a meaningful one: the floating button names the figure", () => {
+    expect(parsePromoReply({ ...CAPTURE, discount: null })).toEqual(off);
+    expect(
+      parsePromoReply({ ...CAPTURE, discount: { type: "percent", value: 0 } }),
+    ).toEqual(off);
+    expect(
+      parsePromoReply({
+        ...CAPTURE,
+        discount: { type: "percent", value: 100 },
+      }),
+    ).toEqual(off);
+  });
+
+  test("it leads nowhere: an address on a capture reply is a damaged answer", () => {
+    expect(parsePromoReply({ ...CAPTURE, href: "/es/reserva" })).toEqual(off);
+    expect(
+      parsePromoReply({ ...CAPTURE, href: "https://example.com" }),
+    ).toEqual(off);
+  });
+
+  test("the kind is one of the two words, and part of the shape", () => {
+    for (const kind of ["", "Capture", "email", null, 1, undefined]) {
+      expect(parsePromoReply({ ...CAPTURE, kind })).toEqual(off);
+      expect(parsePromoReply({ ...GOOD, kind })).toEqual(off);
+    }
+    const { kind: _kind, ...older } = GOOD;
+    void _kind;
+    expect(parsePromoReply(older)).toEqual(off);
+  });
+
+  test("the two new lines are part of the text's shape: an older reply (four words) is nothing", () => {
+    const { topLine: _t, fineprint: _f, ...four } = GOOD.text;
+    void _t;
+    void _f;
+    expect(parsePromoReply({ ...GOOD, text: four })).toEqual(off);
+    expect(
+      parsePromoReply({ ...CAPTURE, text: { ...CAPTURE.text, topLine: 4 } }),
+    ).toEqual(off);
+  });
+
+  test("a button reply may carry the code, as it always did", () => {
+    expect(parsePromoReply(GOOD)).toMatchObject({ code: "BIENVENIDA10" });
   });
 });

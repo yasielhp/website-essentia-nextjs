@@ -266,6 +266,7 @@ describe("GET /api/promo-modal", () => {
         "delayMs",
         "discount",
         "href",
+        "kind",
         "show",
         "text",
         "version",

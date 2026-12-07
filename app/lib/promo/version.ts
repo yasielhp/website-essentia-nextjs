@@ -75,6 +75,8 @@ export function promoVersionOf(
   discount: VersionDiscount | null,
 ): string {
   const { eyebrow, title, body, button } = setting.content[locale];
+  // A snapshot kept by an older build has no kind: a `button` window.
+  const capture = setting.content.kind === "capture";
   // A snapshot kept by an older build has no address: the same as none, so it
   // hashes as the window it will be once it is read again.
   const url = setting.content[locale].url ?? "";
@@ -92,6 +94,16 @@ export function promoVersionOf(
     discount === null ? null : setting.couponCode,
     discount === null ? null : discount.type,
     discount === null ? null : discount.value,
+    // A `button` window hashes EXACTLY as it always did, so the visitors who
+    // closed or used one do not see it again for a deploy; only a capture
+    // window, which did not exist, adds its kind and its two lines.
+    ...(capture
+      ? [
+          "capture",
+          setting.content[locale].topLine ?? "",
+          setting.content[locale].fineprint ?? "",
+        ]
+      : []),
   ]);
   return hash64(canonical);
 }

@@ -122,8 +122,86 @@ describe("what a save writes", () => {
       delay_seconds: 5,
       starts_at: "2026-12-01T00:00:00.000Z",
       ends_at: "2026-12-31T23:59:59.999Z",
-      content: window().content,
+      // A button window is written exactly as it always was.
+      content: {
+        es: {
+          eyebrow: window().content.es.eyebrow,
+          title: window().content.es.title,
+          body: window().content.es.body,
+          button: window().content.es.button,
+          url: window().content.es.url,
+        },
+        en: {
+          eyebrow: window().content.en.eyebrow,
+          title: window().content.en.title,
+          body: window().content.en.body,
+          button: window().content.en.button,
+          url: window().content.en.url,
+        },
+      },
     });
+  });
+
+  test("a button window is written without a kind, a top line or a small print, even if the window in hand still holds them (it was a capture window a minute ago): the row keeps the shape the live site reads", () => {
+    const stale = window({
+      content: {
+        es: text({ topLine: "Antes", fineprint: "Antes" }),
+        en: text({ topLine: "Before", fineprint: "Before" }),
+      },
+    });
+    const written = windowToRow(stale).content;
+    expect(Object.keys(written).sort()).toEqual(["en", "es"]);
+    for (const locale of ["es", "en"] as const) {
+      expect(Object.keys(written[locale]).sort()).toEqual([
+        "body",
+        "button",
+        "eyebrow",
+        "title",
+        "url",
+      ]);
+    }
+    // Explicitly a button, the same.
+    expect(
+      Object.keys(
+        windowToRow(
+          window({ content: { kind: "button", es: text(), en: text() } }),
+        ).content,
+      ).sort(),
+    ).toEqual(["en", "es"]);
+  });
+
+  test("a capture window is written with its kind and its two lines, and reads back as the window it was (saving it never turns it into a button)", () => {
+    const capture = window({
+      content: {
+        kind: "capture",
+        es: text({
+          topLine: "Bienvenida a Essentia",
+          fineprint: "Válido en sesiones individuales.",
+        }),
+        en: text({ topLine: "Welcome", fineprint: "Valid." }),
+      },
+    });
+    const written = windowToRow(capture).content;
+    expect(written.kind).toBe("capture");
+    expect(written.es.topLine).toBe("Bienvenida a Essentia");
+    expect(written.en.fineprint).toBe("Valid.");
+    expect(windowFromRow(windowToRow(capture))).toEqual(capture);
+  });
+
+  test("a row of a capture window read as it comes from the database", () => {
+    const read = windowFromRow(
+      row({
+        content: {
+          kind: "capture",
+          es: text({ topLine: "Hola", fineprint: "Pequeña" }),
+          en: text(),
+        },
+      }),
+    );
+    expect(read?.content.kind).toBe("capture");
+    expect(read?.content.es.topLine).toBe("Hola");
+    // An older language has none: absent, read as empty by whoever draws it.
+    expect(read?.content.en.topLine).toBeUndefined();
   });
 
   test("reads back as the window it was", () => {

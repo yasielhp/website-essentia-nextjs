@@ -1743,6 +1743,14 @@
           "label": "Button",
           "help": "Needed for the window to show. What the button says, for example “Book”."
         },
+        "topLine": {
+          "label": "First line",
+          "help": "The line above everything, for example «Welcome to Essentia». Optional."
+        },
+        "fineprint": {
+          "label": "Small print",
+          "help": "Under the e-mail field, for example «Valid on single sessions. Not applicable to vouchers.». Optional."
+        },
         "url": {
           "label": "Button address (optional)",
           "help": "Empty: the button leads to booking. For another page of this website, copy the address from the browser bar without the domain (for example /wellness). For another website, the full address (https://…), which opens in a new tab. If the window announces a coupon, the code is kept for the payment step either way."
@@ -1805,7 +1813,8 @@
         "invalidField": "Check this value.",
         "unknownCoupon": "That coupon no longer exists. Choose another.",
         "nameRequired": "Give it a name: it is how you tell it apart in the list in Settings.",
-        "overlaps": "Clashes with another window that is on."
+        "overlaps": "Clashes with another window that is on.",
+        "couponRequired": "A window that asks for an address needs a coupon: it is the code that gets sent. Pick one from the list."
       }
     },
     "calendar": {

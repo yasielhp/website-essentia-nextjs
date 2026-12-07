@@ -42,6 +42,14 @@ import { promoShowsIn } from "./window";
  * NO window, never a window announcing it: nobody is told about a code that
  * will be refused. A window that names no coupon shows its text alone.
  *
+ * A CAPTURE WINDOW (`content.kind`) follows the same rules and one more: it
+ * must name a coupon (it has a code to send), and the reply it gives NEVER
+ * carries that code: it says the discount (the floating button needs the
+ * figure) and nothing that could be copied into a booking. The code reaches
+ * the visitor only in the e-mail `subscribe.ts` sends, after the address was
+ * given; which window that is, the server decides again from the same kept
+ * snapshot (`pickPublicWindow`), never from what the browser says.
+ *
  * WHO THE COUPON IS FOR is NOT judged here. A coupon for new clients, or for
  * one treatment, is announced all the same: it is judged at the payment step,
  * with her address and her booking in hand, and the window's own text says the
@@ -177,6 +185,10 @@ export function decidePromoWindow(
 ): PromoReply {
   const { id, setting, coupon } = entry;
   if (!promoShowsIn(setting, locale, now)) return promoOff();
+  // A snapshot kept by an older build has no kind: a `button` window.
+  const kind = setting.content.kind === "capture" ? "capture" : "button";
+  // It sends a code: with none to send it would collect addresses for nothing.
+  if (kind === "capture" && setting.couponCode === null) return promoOff();
 
   let code: string | null = null;
   let discount: { type: "percent" | "fixed"; value: number } | null = null;
@@ -200,21 +212,26 @@ export function decidePromoWindow(
   // The button's address, in her language: none is `null` (the booking page).
   // A snapshot kept by an older build has no `url` at all, which is none; one
   // that is not an address `isPromoUrl` accepts (the setting's schema never
-  // lets one in, so this is damage) means NO window, never a link to it.
-  const url = text.url ?? "";
+  // lets one in, so this is damage) means NO window, never a link to it. A
+  // capture window has no address: whatever is stored there is not read.
+  const url = kind === "capture" ? "" : (text.url ?? "");
   if (!isPromoUrl(url)) return promoOff();
   return {
     show: true,
     version: promoVersionOf(id, setting, locale, discount),
     delayMs: setting.delaySeconds * 1000,
-    code,
+    kind,
+    // A capture window's code goes by e-mail, never in this answer.
+    code: kind === "capture" ? null : code,
     discount,
     href: url === "" ? null : url,
     text: {
+      topLine: kind === "capture" ? (text.topLine ?? "") : "",
       eyebrow: text.eyebrow,
       title: text.title,
       body: text.body,
       button: text.button,
+      fineprint: kind === "capture" ? (text.fineprint ?? "") : "",
     },
   };
 }
@@ -239,7 +256,25 @@ export function decidePublicPromo(
   locale: PromoLocale,
   now: Date,
 ): PromoReply {
-  if (!isPromoSnapshot(snapshot)) return promoOff();
+  return pickPublicWindow(snapshot, locale, now)?.reply ?? promoOff();
+}
+
+/**
+ * The window a visitor is shown AND the reply that says so: what
+ * `decidePublicPromo` answers, with the window it came from. The e-mail door of
+ * a capture window asks this, not the browser, which window and which coupon
+ * the address is for, so nothing the browser sends can name either. `null`
+ * when nothing shows. Same order, same rules, the one source of truth.
+ */
+export function pickPublicWindow(
+  snapshot: PromoSnapshot,
+  locale: PromoLocale,
+  now: Date,
+): {
+  entry: PromoWindowEntry;
+  reply: Extract<PromoReply, { show: true }>;
+} | null {
+  if (!isPromoSnapshot(snapshot)) return null;
   const open = snapshot.windows
     .filter(
       (entry) =>
@@ -253,9 +288,9 @@ export function decidePublicPromo(
     );
   for (const entry of open) {
     const reply = decidePromoWindow(entry, locale, now);
-    if (reply.show) return reply;
+    if (reply.show) return { entry, reply };
   }
-  return promoOff();
+  return null;
 }
 
 /** What the route sends back: the body and the `Cache-Control` that goes with it. */

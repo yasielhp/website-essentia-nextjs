@@ -15,6 +15,7 @@ import {
   PROMO_LOCALES,
   PROMO_TEXT_KEYS,
   type PromoField,
+  type PromoKind,
   type PromoLocale,
   type PromoModal,
   type PromoModalInput,
@@ -44,6 +45,13 @@ import { isPromoUrl } from "./url";
  *    setting into "no coupon" on the next save.
  */
 
+/**
+ * Every text of a language as the form holds it: all strings, the way a field
+ * is. The two lines a `capture` window adds are optional in the setting (an
+ * older window has none) and always present here.
+ */
+export type PromoFormText = Required<PromoText>;
+
 export type PromoFormState = {
   /** The window's name, for the team (never shown to a visitor); as typed. */
   name: string;
@@ -55,7 +63,9 @@ export type PromoFormState = {
   /** Canary calendar days, `YYYY-MM-DD`, or empty for open. */
   startsOn: string;
   endsOn: string;
-  content: Record<PromoLocale, PromoText>;
+  /** Which kind of window: a button, or a form that asks for an address. */
+  kind: PromoKind;
+  content: Record<PromoLocale, PromoFormText>;
   /** The instants the setting came with (see the note on dates above). */
   originalStartsAt: string | null;
   originalEndsAt: string | null;
@@ -100,6 +110,15 @@ export function keyAddsLineBreak(press: {
   return press.key === "Enter" && press.composing !== true;
 }
 
+/** One language of a stored setting as the form holds it: what an older window lacks is empty. */
+function formText(text: PromoText): PromoFormText {
+  return {
+    ...text,
+    topLine: text.topLine ?? "",
+    fineprint: text.fineprint ?? "",
+  };
+}
+
 /** The form a stored setting opens as. */
 export function formFromSetting(setting: PromoModal): PromoFormState {
   return {
@@ -109,9 +128,10 @@ export function formFromSetting(setting: PromoModal): PromoFormState {
     delaySeconds: String(setting.delaySeconds),
     startsOn: canaryDayOf(setting.startsAt),
     endsOn: canaryDayOf(setting.endsAt),
+    kind: setting.content.kind ?? "button",
     content: {
-      es: { ...setting.content.es },
-      en: { ...setting.content.en },
+      es: formText(setting.content.es),
+      en: formText(setting.content.en),
     },
     originalStartsAt: setting.startsAt,
     originalEndsAt: setting.endsAt,
@@ -137,6 +157,7 @@ export const PROMO_VALIDATION_KEYS = [
   "unknownCoupon",
   "nameRequired",
   "overlaps",
+  "couponRequired",
 ] as const;
 export type PromoValidationKey = (typeof PROMO_VALIDATION_KEYS)[number];
 
@@ -149,6 +170,7 @@ const SCHEMA_MESSAGES: Record<string, PromoValidationKey> = {
   tooLong: "tooLong",
   plainTextOnly: "plainText",
   nameRequired: "nameRequired",
+  couponRequired: "couponRequired",
   urlInvalid: "urlInvalid",
   endBeforeStart: "endBeforeStart",
   unreadableDate: "dateInvalid",
@@ -205,9 +227,18 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
   const ends = boundFor(state.endsOn, state.originalEndsAt, canaryDayEnd);
   if ("error" in ends) errors.endsAt = "dateInvalid";
 
+  const capture = state.kind === "capture";
   const content = { es: {}, en: {} } as Record<PromoLocale, PromoText>;
   for (const locale of PROMO_LOCALES) {
     for (const key of PROMO_TEXT_KEYS) {
+      // What the other kind has no use for is not sent and not judged: a
+      // button window has no top line or small print, and a capture window
+      // leads nowhere, so whatever the box held is dropped, never saved.
+      if (!capture && (key === "topLine" || key === "fineprint")) continue;
+      if (capture && key === "url") {
+        content[locale].url = "";
+        continue;
+      }
       const text = state.content[locale][key].trim();
       content[locale][key] = text;
       const field: PromoField = `content.${locale}.${key}`;
@@ -229,7 +260,9 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
     delaySeconds: delay!,
     startsAt: (starts as { value: string | null }).value,
     endsAt: (ends as { value: string | null }).value,
-    content,
+    // A button window carries no `kind`, as it never did: the row keeps the
+    // shape the live site reads (`windows.ts`).
+    content: capture ? { kind: "capture", ...content } : content,
   };
 
   const checked = promoModalSchema.safeParse(input);
@@ -292,10 +325,10 @@ function comparable(state: PromoFormState) {
   const { originalStartsAt, originalEndsAt, ...rest } = state;
   void originalStartsAt;
   void originalEndsAt;
-  const trimmed = {} as Record<PromoLocale, PromoText>;
+  const trimmed = {} as Record<PromoLocale, PromoFormText>;
   for (const locale of PROMO_LOCALES) {
     // Every text, the button's address included: it is saved with the rest.
-    trimmed[locale] = {} as PromoText;
+    trimmed[locale] = {} as PromoFormText;
     for (const key of PROMO_TEXT_KEYS) {
       trimmed[locale][key] = rest.content[locale][key].trim();
     }

@@ -11,10 +11,16 @@ import { isPromoUrl } from "./url";
  * THE ANSWER IS ONE OF TWO SHAPES, and the keys are exactly these:
  *
  *   { show: false }
- *   { show: true, version, delayMs, code, discount, href, text }
+ *   { show: true, version, delayMs, kind, code, discount, href, text }
  *
+ *  - `kind`: `button` (the window as it has always been) or `capture` (it asks
+ *    for an e-mail address and sends the code to it). A `capture` reply has
+ *    `code: null` ALWAYS: the code reaches a visitor only in the e-mail, never
+ *    in this answer, which a CDN keeps and anybody can read. Its `discount` is
+ *    still there (the floating button says «−10 % de bienvenida»), and its
+ *    `href` is null (it has no button that leads anywhere).
  *  - `version`: 16 hex digits, a hash of what the visitor is shown (her
- *    language's four texts, the address of the button, the code and the
+ *    language's texts, the address of the button, the code and the
  *    discount; `version.ts`). A visitor who closed or used one version is shown
  *    the next, and changing only the switch, the delay or the dates leaves it
  *    as it was.
@@ -28,8 +34,9 @@ import { isPromoUrl } from "./url";
  *    null, which is the booking page of her language. Null is "the setting has
  *    none"; an address that is not one `isPromoUrl` accepts never leaves the
  *    route and is never read by the browser (see below).
- *  - `text`: the eyebrow, title, body and button in the language the visitor
- *    asked for, and no other language.
+ *  - `text`: the top line, eyebrow, title, body, button and small print in the
+ *    language the visitor asked for, and no other language (the top line and
+ *    the small print are empty for a `button` window).
  *
  * It says NOTHING else about the coupon (not its name, its id, who it is for,
  * how many uses it has or has left): the route builds the answer field by
@@ -43,13 +50,19 @@ import { isPromoUrl } from "./url";
 
 export type PromoDiscount = { type: "percent" | "fixed"; value: number };
 
-/** The four words of the window in one language. */
+/** The words of the window in one language. */
 export type PromoReplyText = {
+  /** A `capture` window's first line; empty for a `button` one. */
+  topLine: string;
   eyebrow: string;
   title: string;
   body: string;
   button: string;
+  /** A `capture` window's small print; empty for a `button` one. */
+  fineprint: string;
 };
+
+export type PromoReplyKind = "button" | "capture";
 
 export type PromoReply =
   | { show: false }
@@ -57,6 +70,7 @@ export type PromoReply =
       show: true;
       version: string;
       delayMs: number;
+      kind: PromoReplyKind;
       code: string | null;
       discount: PromoDiscount | null;
       /** Where the button leads (`url.ts`); null: the booking page. */
@@ -117,9 +131,20 @@ const codePoints = (text: string): number => Array.from(text).length;
 
 function parseText(value: unknown): PromoReplyText | null {
   if (!isRecord(value)) return null;
-  if (!hasExactly(value, ["eyebrow", "title", "body", "button"])) return null;
-  const { eyebrow, title, body, button } = value;
-  for (const word of [eyebrow, title, body, button]) {
+  if (
+    !hasExactly(value, [
+      "topLine",
+      "eyebrow",
+      "title",
+      "body",
+      "button",
+      "fineprint",
+    ])
+  ) {
+    return null;
+  }
+  const { topLine, eyebrow, title, body, button, fineprint } = value;
+  for (const word of [topLine, eyebrow, title, body, button, fineprint]) {
     if (typeof word !== "string" || codePoints(word) > PROMO_TEXT_SANITY_CAP) {
       return null;
     }
@@ -129,10 +154,12 @@ function parseText(value: unknown): PromoReplyText | null {
     return null;
   }
   return {
+    topLine: topLine as string,
     eyebrow: eyebrow as string,
     title: title as string,
     body: body as string,
     button: button as string,
+    fineprint: fineprint as string,
   };
 }
 
@@ -158,6 +185,7 @@ export function parsePromoReply(value: unknown): PromoReply {
         "show",
         "version",
         "delayMs",
+        "kind",
         "code",
         "discount",
         "href",
@@ -167,7 +195,8 @@ export function parsePromoReply(value: unknown): PromoReply {
       return promoOff();
     }
 
-    const { version, delayMs, code, discount } = value;
+    const { version, delayMs, kind, code, discount } = value;
+    if (kind !== "button" && kind !== "capture") return promoOff();
     if (typeof version !== "string" || !VERSION.test(version)) {
       return promoOff();
     }
@@ -186,6 +215,33 @@ export function parsePromoReply(value: unknown): PromoReply {
     const href = parseHref(value.href);
     if (href === false) return promoOff();
 
+    // A capture window never carries its code (it goes by e-mail), always
+    // says its discount (the floating button names it), and leads nowhere. A
+    // reply that breaks any of the three is damaged: no window, never a code
+    // handed to a page that should not have it.
+    if (kind === "capture") {
+      if (code !== null || href !== null) return promoOff();
+      if (!isRecord(discount) || !hasExactly(discount, ["type", "value"])) {
+        return promoOff();
+      }
+      if (!isMeaningfulDiscount(discount.type, discount.value)) {
+        return promoOff();
+      }
+      return {
+        show: true,
+        version,
+        delayMs,
+        kind,
+        code: null,
+        discount: {
+          type: discount.type as PromoDiscount["type"],
+          value: discount.value,
+        },
+        href: null,
+        text,
+      };
+    }
+
     // The coupon is both or neither: a code with no discount to say, or a
     // discount with no code to keep, is not a window the route sends.
     if (code === null && discount === null) {
@@ -193,6 +249,7 @@ export function parsePromoReply(value: unknown): PromoReply {
         show: true,
         version,
         delayMs,
+        kind,
         code: null,
         discount: null,
         href,
@@ -211,6 +268,7 @@ export function parsePromoReply(value: unknown): PromoReply {
       show: true,
       version,
       delayMs,
+      kind,
       code: cleanCode,
       discount: {
         type: discount.type as PromoDiscount["type"],

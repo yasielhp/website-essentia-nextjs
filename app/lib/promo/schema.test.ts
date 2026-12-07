@@ -3,11 +3,13 @@ import {
   codePointLength,
   defaultPromoModal,
   fieldOf,
+  fieldOfPath,
   incompletePromoLocales,
   isPlainText,
   isPromoTextComplete,
   parsePromoModal,
   promoModalSchema,
+  PROMO_KINDS,
   PROMO_LIMITS,
   PROMO_TEXT_KEYS,
   type PromoModalInput,
@@ -384,6 +386,8 @@ describe("the address the button leads to", () => {
       "body",
       "button",
       "url",
+      "topLine",
+      "fineprint",
     ]);
   });
 });
@@ -464,9 +468,11 @@ describe("the caps", () => {
     expect(PROMO_LIMITS).toEqual({
       name: 80,
       eyebrow: 60,
+      topLine: 60,
       title: 80,
       body: 400,
       button: 40,
+      fineprint: 200,
       url: 500,
       delaySeconds: 60,
     });
@@ -664,6 +670,8 @@ describe("a new window", () => {
     expect(d.couponCode).toBeNull();
     expect(d.startsAt).toBeNull();
     expect(d.endsAt).toBeNull();
+    // The shape the live site reads: no kind, no top line, no small print.
+    expect("kind" in d.content).toBe(false);
     for (const locale of ["es", "en"] as const) {
       expect(d.content[locale]).toEqual({
         eyebrow: "",
@@ -715,5 +723,137 @@ describe("what a stored value is", () => {
     ]) {
       expect(parsePromoModal(bad)).toBeNull();
     }
+  });
+});
+
+describe("the kind of window", () => {
+  const capture = (over: Partial<PromoModalInput> = {}) =>
+    input({
+      content: {
+        kind: "capture",
+        es: text({
+          topLine: "Bienvenida a Essentia",
+          fineprint: "Válido en sesiones individuales. No aplicable a bonos.",
+        }),
+        en: text({ topLine: "Welcome to Essentia" }),
+      },
+      ...over,
+    });
+
+  test("a window saved before kinds existed has none, and is read as it was: `kind`, `topLine` and `fineprint` stay absent", () => {
+    const parsed = promoModalSchema.safeParse(input());
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect("kind" in parsed.data.content).toBe(false);
+      expect("topLine" in parsed.data.content.es).toBe(false);
+      expect("fineprint" in parsed.data.content.es).toBe(false);
+    }
+  });
+
+  test("the kinds are the two words, and nothing else is accepted", () => {
+    expect(PROMO_KINDS).toEqual(["button", "capture"]);
+    for (const kind of ["button", "capture"] as const) {
+      expect(
+        promoModalSchema.safeParse(
+          input({ content: { kind, es: text(), en: text() } }),
+        ).success,
+      ).toBe(true);
+    }
+    for (const kind of ["", "Capture", "email", null, 1]) {
+      expect(
+        promoModalSchema.safeParse({
+          ...input(),
+          content: { kind, es: text(), en: text() },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  test("a capture window is accepted with its two extra lines, trimmed and capped", () => {
+    const parsed = promoModalSchema.safeParse(capture());
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.content.es.topLine).toBe(
+      "Bienvenida a Essentia",
+    );
+    expect(
+      refusedAt(
+        capture({
+          content: {
+            kind: "capture",
+            es: text({ topLine: "x".repeat(PROMO_LIMITS.topLine + 1) }),
+            en: text(),
+          },
+        }),
+      ),
+    ).toBe("content.es.topLine");
+    expect(
+      refusedAt(
+        capture({
+          content: {
+            kind: "capture",
+            es: text({ fineprint: "x".repeat(PROMO_LIMITS.fineprint + 1) }),
+            en: text(),
+          },
+        }),
+      ),
+    ).toBe("content.es.fineprint");
+  });
+
+  test("the two lines are plain text like the rest: markup and invisible characters are refused, never stripped", () => {
+    for (const bad of ["<b>Hola</b>", "Hola\u200Bmundo", "Hola\nmundo"]) {
+      expect(
+        refusedAt(
+          capture({
+            content: {
+              kind: "capture",
+              es: text({ topLine: bad }),
+              en: text(),
+            },
+          }),
+        ),
+      ).toBe("content.es.topLine");
+      expect(
+        refusedAt(
+          capture({
+            content: {
+              kind: "capture",
+              es: text({ fineprint: bad }),
+              en: text(),
+            },
+          }),
+        ),
+      ).toBe("content.es.fineprint");
+    }
+  });
+
+  test("a capture window switched on needs a coupon (it has a code to send): refused at the coupon", () => {
+    expect(refusedAt(capture({ couponCode: null }))).toBe("couponCode");
+    const refused = promoModalSchema.safeParse(capture({ couponCode: null }));
+    expect(
+      !refused.success && refused.error.issues.map((issue) => issue.message),
+    ).toEqual(["couponRequired"]);
+  });
+
+  test("half written and off is allowed, as a half written text is", () => {
+    expect(
+      promoModalSchema.safeParse(capture({ couponCode: null, enabled: false }))
+        .success,
+    ).toBe(true);
+  });
+
+  test("a button window with no coupon is still the announcement it always was", () => {
+    expect(
+      promoModalSchema.safeParse(input({ couponCode: null })).success,
+    ).toBe(true);
+  });
+
+  test("the kind is a field of the form a save can name", () => {
+    expect(fieldOfPath(["content", "kind"])).toBe("content.kind");
+    expect(fieldOfPath(["content", "es", "topLine"])).toBe(
+      "content.es.topLine",
+    );
+    expect(fieldOfPath(["content", "en", "fineprint"])).toBe(
+      "content.en.fineprint",
+    );
   });
 });

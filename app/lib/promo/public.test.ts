@@ -4,6 +4,7 @@ import {
   decidePromoWindow,
   decidePublicPromo,
   isPromoSnapshot,
+  pickPublicWindow,
   parsePromoLocale,
   PROMO_CACHE_CONTROL,
   PROMO_CACHE_CONTROL_FAILED,
@@ -107,14 +108,17 @@ describe("when the window shows", () => {
         value: 10,
       }),
       delayMs: 7000,
+      kind: "button",
       code: "BIENVENIDA10",
       discount: { type: "percent", value: 10 },
       href: null,
       text: {
+        topLine: "",
         eyebrow: "Bienvenida",
         title: "10 % en tu primera sesión",
         body: "Reserva online y se descuenta al pagar.",
         button: "Reservar",
+        fineprint: "",
       },
     });
     const english = decidePublicPromo(snapshot(), "en", NOW);
@@ -198,7 +202,9 @@ describe("when the window shows", () => {
         "body",
         "button",
         "eyebrow",
+        "fineprint",
         "title",
+        "topLine",
       ]);
     });
   });
@@ -452,6 +458,7 @@ describe("what leaves the server", () => {
       "delayMs",
       "discount",
       "href",
+      "kind",
       "show",
       "text",
       "version",
@@ -460,7 +467,9 @@ describe("what leaves the server", () => {
       "body",
       "button",
       "eyebrow",
+      "fineprint",
       "title",
+      "topLine",
     ]);
     expect(Object.keys(answer.discount!).sort()).toEqual(["type", "value"]);
 
@@ -912,5 +921,223 @@ describe("the route's answer", () => {
       now: () => NOW,
     });
     expect(answer).toEqual({ body: off, cacheControl: PROMO_CACHE_CONTROL });
+  });
+});
+
+describe("a capture window: it asks for an address and its code never travels", () => {
+  const CODE = "BIENVENIDA10";
+  const captureSetting = (over: Partial<PromoModal> = {}): PromoModal =>
+    setting({
+      content: {
+        kind: "capture",
+        es: {
+          topLine: "Bienvenida a Essentia",
+          eyebrow: "TU PRIMER MOMENTO DE BIENESTAR",
+          title: "−10 % en tu primera experiencia",
+          body: "Suscríbete a nuestras novedades.",
+          button: "ACTIVA TU 10 %",
+          fineprint: "Válido en sesiones individuales. No aplicable a bonos.",
+          // A stale address a button window had: a capture window leads nowhere.
+          url: "/es/bienestar",
+        },
+        en: {
+          topLine: "Welcome to Essentia",
+          eyebrow: "YOUR FIRST MOMENT OF WELLBEING",
+          title: "−10% on your first experience",
+          body: "Subscribe to our news.",
+          button: "ACTIVATE YOUR 10%",
+          fineprint: "Valid on single sessions. Not applicable to vouchers.",
+          url: "",
+        },
+      },
+      ...over,
+    });
+
+  test("the reply says capture, keeps the discount for the floating button, and has NO code and NO address", () => {
+    const reply = decidePublicPromo(only(captureSetting()), "es", NOW);
+    if (!reply.show) throw new Error("expected a window");
+    expect(reply.kind).toBe("capture");
+    expect(reply.code).toBeNull();
+    expect(reply.discount).toEqual({ type: "percent", value: 10 });
+    expect(reply.href).toBeNull();
+    expect(reply.text.topLine).toBe("Bienvenida a Essentia");
+    expect(reply.text.fineprint).toBe(
+      "Válido en sesiones individuales. No aplicable a bonos.",
+    );
+  });
+
+  test("the code is nowhere in what the route sends, in either language, whatever the window and the coupon hold", () => {
+    for (const locale of ["es", "en"] as const) {
+      const reply = decidePublicPromo(only(captureSetting()), locale, NOW);
+      expect(reply.show).toBe(true);
+      expect(JSON.stringify(reply)).not.toContain(CODE);
+      expect(JSON.stringify(reply).toLowerCase()).not.toContain(
+        CODE.toLowerCase(),
+      );
+    }
+  });
+
+  test("the version moves with what a capture window says, and the lines are part of it", () => {
+    const base = decidePublicPromo(only(captureSetting()), "es", NOW);
+    const edited = captureSetting();
+    edited.content.es.fineprint = "Otra letra pequeña.";
+    const other = decidePublicPromo(only(edited), "es", NOW);
+    if (!base.show || !other.show) throw new Error("expected windows");
+    expect(other.version).not.toBe(base.version);
+    const top = captureSetting();
+    top.content.es.topLine = "Otra primera línea";
+    const third = decidePublicPromo(only(top), "es", NOW);
+    expect(third.show && third.version).not.toBe(base.version);
+  });
+
+  test("with no coupon it never shows: it would collect addresses with nothing to send", () => {
+    expect(
+      decidePublicPromo(only(captureSetting({ couponCode: null })), "es", NOW),
+    ).toEqual(off);
+  });
+
+  test("a coupon that does not work is no window, exactly as for a button", () => {
+    for (const bad of [
+      { kind: "missing" } as const,
+      { kind: "found", facts: facts({ active: false }) } as const,
+      {
+        kind: "found",
+        facts: facts({ ends_at: "2026-12-01T00:00:00.000Z" }),
+      } as const,
+      {
+        kind: "found",
+        facts: facts({ max_redemptions: 5, liveUses: 5 }),
+      } as const,
+    ]) {
+      expect(decidePublicPromo(only(captureSetting(), bad), "es", NOW)).toEqual(
+        off,
+      );
+    }
+  });
+
+  test("a snapshot kept by an older build (no kind, no new lines) is a button window, as it always was", () => {
+    const older = setting();
+    const reply = decidePublicPromo(only(older), "es", NOW);
+    if (!reply.show) throw new Error("expected a window");
+    expect(reply.kind).toBe("button");
+    expect(reply.code).toBe(CODE);
+    expect(reply.text.topLine).toBe("");
+    expect(reply.text.fineprint).toBe("");
+  });
+
+  test("a button window's version is the one it had before kinds existed (the visitors who closed it are not shown it again)", () => {
+    const ids = [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000003",
+    ];
+    const text = (over: Record<string, string>) => ({
+      eyebrow: "",
+      title: "",
+      body: "",
+      button: "",
+      url: "",
+      ...over,
+    });
+    const A = setting({
+      couponCode: "BIENVENIDA10",
+      content: {
+        es: text({
+          eyebrow: "Bienvenida",
+          title: "10 % en tu primera sesión",
+          body: "Disfruta de tu primer momento de bienestar.",
+          button: "Reservar",
+        }),
+        en: text({
+          eyebrow: "Welcome",
+          title: "10 % off your first session",
+          body: "Enjoy your first moment of wellbeing.",
+          button: "Book",
+        }),
+      },
+    });
+    const B = setting({
+      couponCode: null,
+      content: {
+        es: text({
+          title: "Aviso sin cupón",
+          button: "Ver más",
+          url: "/es/reserva",
+        }),
+        en: text({
+          title: "Notice",
+          button: "See more",
+          url: "https://example.com/x",
+        }),
+      },
+    });
+    const C = setting({
+      couponCode: "NEWSLETTER10",
+      content: {
+        es: text({
+          eyebrow: "Navidad",
+          title: "Regala bienestar",
+          body: "Un cupón de 7 €",
+          button: "Reservar ahora",
+          url: "/es/reserva?x=1#y",
+        }),
+        en: text({ title: "Gift wellbeing", button: "Book now" }),
+      },
+    });
+    const pct = { type: "percent", value: 10 } as const;
+    const fixed = { type: "fixed", value: 700 } as const;
+    // Computed with the code BEFORE the kinds existed; they must not move.
+    expect(promoVersionOf(ids[0]!, A, "es", pct)).toBe("9c17ae11cda4b405");
+    expect(promoVersionOf(ids[0]!, A, "en", pct)).toBe("7fdeb6fea6481b92");
+    expect(promoVersionOf(ids[1]!, B, "es", null)).toBe("5c63b392e0b8278d");
+    expect(promoVersionOf(ids[1]!, B, "en", null)).toBe("537313c84b5bfe05");
+    expect(promoVersionOf(ids[2]!, C, "es", fixed)).toBe("82614d2850d42906");
+    expect(promoVersionOf(ids[2]!, C, "en", fixed)).toBe("01ebde6f1a54adb2");
+  });
+});
+
+describe("which window an address is for: the server's choice, never the browser's", () => {
+  const WIDE = (over: Partial<PromoModal> = {}) =>
+    setting({
+      content: {
+        kind: "capture",
+        es: {
+          eyebrow: "",
+          title: "−10 %",
+          body: "",
+          button: "ACTIVA",
+          url: "",
+          topLine: "",
+          fineprint: "",
+        },
+        en: {
+          eyebrow: "",
+          title: "−10%",
+          body: "",
+          button: "ACTIVATE",
+          url: "",
+          topLine: "",
+          fineprint: "",
+        },
+      },
+      ...over,
+    });
+
+  test("is the window the route shows, with its entry (its coupon's code is read from there)", () => {
+    const picked = pickPublicWindow(only(WIDE()), "es", NOW);
+    expect(picked?.entry.setting.couponCode).toBe("BIENVENIDA10");
+    expect(picked?.reply.kind).toBe("capture");
+    // The route's own answer is the same reply.
+    expect(decidePublicPromo(only(WIDE()), "es", NOW)).toEqual(picked!.reply);
+  });
+
+  test("is nothing when nothing shows, and for anything that is not a snapshot", () => {
+    expect(pickPublicWindow({ windows: [] }, "es", NOW)).toBeNull();
+    expect(
+      pickPublicWindow(only(WIDE({ enabled: false })), "es", NOW),
+    ).toBeNull();
+    expect(
+      pickPublicWindow(null as unknown as PromoSnapshot, "es", NOW),
+    ).toBeNull();
   });
 });

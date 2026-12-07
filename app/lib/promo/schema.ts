@@ -52,6 +52,18 @@ export const PROMO_LOCALES = ["es", "en"] as const;
 export type PromoLocale = (typeof PROMO_LOCALES)[number];
 
 /**
+ * The two kinds of window. `button` is the one there has always been: text, the
+ * coupon's code and a button that goes on to booking (or to an address). A
+ * `capture` window asks for an e-mail address instead and sends the coupon's
+ * code to it: the code is NEVER in what the public route answers (`public.ts`),
+ * the button is the one that sends the address, and `topLine` and `fineprint`
+ * (below) are its two extra lines. The kind lives inside `content`, which is
+ * only "an object" to the table, so it needs no migration.
+ */
+export const PROMO_KINDS = ["button", "capture"] as const;
+export type PromoKind = (typeof PROMO_KINDS)[number];
+
+/**
  * The most each text may hold, in CODE POINTS (see `codePointLength`), and the
  * longest wait.
  */
@@ -59,9 +71,13 @@ export const PROMO_LIMITS = {
   /** The window's own name, for the team (the table's `name` CHECK: 1 to 80). */
   name: 80,
   eyebrow: 60,
+  /** A `capture` window's top line («Bienvenida a Essentia»). */
+  topLine: 60,
   title: 80,
   body: 400,
   button: 40,
+  /** A `capture` window's small print under the form. */
+  fineprint: 200,
   /** The address the button leads to (`url.ts`). */
   url: PROMO_URL_MAX,
   delaySeconds: 60,
@@ -156,8 +172,16 @@ export const promoTextSchema = z.strictObject({
   title: plainText(PROMO_LIMITS.title),
   body: plainText(PROMO_LIMITS.body),
   button: plainText(PROMO_LIMITS.button),
-  /** Where the button leads; empty is the booking page. */
+  /** Where the button leads; empty is the booking page. Not used by a `capture` window. */
   url: buttonUrl,
+  /**
+   * `capture` windows only: the line above everything. An older stored window
+   * has none, which reads as empty (absent, never `undefined` in a place that draws); a `button` window is
+   * saved WITHOUT it, so the row keeps the shape the live site reads.
+   */
+  topLine: plainText(PROMO_LIMITS.topLine).optional(),
+  /** `capture` windows only: the small print under the field and the button. */
+  fineprint: plainText(PROMO_LIMITS.fineprint).optional(),
 });
 
 export type PromoText = z.output<typeof promoTextSchema>;
@@ -168,6 +192,8 @@ export const PROMO_TEXT_KEYS = [
   "body",
   "button",
   "url",
+  "topLine",
+  "fineprint",
 ] as const satisfies readonly PromoTextKey[];
 
 export const promoModalSchema = z
@@ -197,11 +223,27 @@ export const promoModalSchema = z
     startsAt: startBoundSchema,
     endsAt: endBoundSchema,
     content: z.strictObject({
+      /** Absent in a window saved before kinds existed: a `button` one. */
+      kind: z.enum(PROMO_KINDS).optional(),
       es: promoTextSchema,
       en: promoTextSchema,
     }),
   })
   .superRefine((value, ctx) => {
+    // A capture window sends a coupon's code: switched on with none it would
+    // collect addresses and have nothing to send them. (Half written and off is
+    // allowed, like a half written text.)
+    if (
+      value.content.kind === "capture" &&
+      value.enabled &&
+      value.couponCode === null
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["couponCode"],
+        message: "couponRequired",
+      });
+    }
     // The same rule as a coupon's own dates: an end that equals the start is
     // an empty window.
     if (
@@ -230,6 +272,7 @@ export type PromoField =
   | "delaySeconds"
   | "startsAt"
   | "endsAt"
+  | "content.kind"
   | `content.${PromoLocale}.${PromoTextKey}`;
 
 const TOP_FIELDS: ReadonlySet<string> = new Set([
@@ -248,6 +291,7 @@ export function fieldOfPath(
   const [head, locale, key] = path;
   if (typeof head !== "string") return undefined;
   if (TOP_FIELDS.has(head)) return head as PromoField;
+  if (head === "content" && locale === "kind") return "content.kind";
   if (
     head === "content" &&
     (PROMO_LOCALES as readonly unknown[]).includes(locale) &&

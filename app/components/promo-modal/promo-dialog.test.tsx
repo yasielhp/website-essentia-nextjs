@@ -12,10 +12,12 @@ import { PromoDialog } from "./promo-dialog";
  */
 
 const TEXT = {
+  topLine: "",
   eyebrow: "Bienvenida",
   title: "10 % en tu primera sesión",
   body: "Reserva online y se descuenta al pagar.",
   button: "Reservar",
+  fineprint: "",
 };
 
 const render = (over: Partial<Parameters<typeof PromoDialog>[0]> = {}) =>
@@ -181,10 +183,12 @@ describe("the window's markup", () => {
   test("the administrator's text is text: markup typed into it is shown as typed, never run", () => {
     const hostile = render({
       text: {
+        topLine: "",
         eyebrow: "<script>alert(1)</script>",
         title: '<img src=x onerror="alert(2)">',
         body: "<b>bold</b> & more",
         button: "<a href=//evil>go</a>",
+        fineprint: "",
       },
     });
     expect(hostile).not.toContain("<script");

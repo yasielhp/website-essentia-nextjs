@@ -65,7 +65,12 @@ describe("a stored setting opens as a form", () => {
       delaySeconds: "8",
       startsOn: "",
       endsOn: "",
-      content: written().content,
+      // A window that has none opens as a button, with its two extra lines empty.
+      kind: "button",
+      content: {
+        es: { ...written().content.es, topLine: "", fineprint: "" },
+        en: { ...written().content.en, topLine: "", fineprint: "" },
+      },
       originalStartsAt: null,
       originalEndsAt: null,
     });
@@ -566,4 +571,93 @@ test("every validation key is distinct (the messages test holds each to a text)"
   expect(new Set(PROMO_VALIDATION_KEYS).size).toBe(
     PROMO_VALIDATION_KEYS.length,
   );
+});
+
+describe("the kind of window, in the form", () => {
+  const captureForm = (over: Partial<PromoFormState> = {}): PromoFormState => {
+    const base = form({ kind: "capture" });
+    return {
+      ...base,
+      content: {
+        es: {
+          ...base.content.es,
+          topLine: "Bienvenida a Essentia",
+          fineprint: "Válido en sesiones individuales.",
+          url: "/es/bienestar",
+        },
+        en: { ...base.content.en, topLine: "Welcome", fineprint: "Valid." },
+      },
+      ...over,
+    };
+  };
+
+  test("a capture window opens as a capture, with its two lines", () => {
+    const setting: PromoModal = {
+      ...written(),
+      content: {
+        kind: "capture",
+        es: { ...written().content.es, topLine: "Hola", fineprint: "Pequeña" },
+        en: written().content.en,
+      },
+    };
+    const state = formFromSetting(setting);
+    expect(state.kind).toBe("capture");
+    expect(state.content.es.topLine).toBe("Hola");
+    expect(state.content.es.fineprint).toBe("Pequeña");
+    expect(state.content.en.topLine).toBe("");
+  });
+
+  test("a capture window is sent with its kind and its two lines, and no address: it leads nowhere", () => {
+    const built = inputFromForm(captureForm());
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(built.input.content.kind).toBe("capture");
+    expect(built.input.content.es.topLine).toBe("Bienvenida a Essentia");
+    expect(built.input.content.es.fineprint).toBe(
+      "Válido en sesiones individuales.",
+    );
+    // Whatever the address box held (the form hides it for this kind) is dropped.
+    expect(built.input.content.es.url).toBe("");
+    expect(promoModalSchema.safeParse(built.input).success).toBe(true);
+  });
+
+  test("a button window is sent EXACTLY as it always was: no kind, no top line, no small print, whatever the boxes hold", () => {
+    const built = inputFromForm(captureForm({ kind: "button" }));
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect("kind" in built.input.content).toBe(false);
+    expect("topLine" in built.input.content.es).toBe(false);
+    expect("fineprint" in built.input.content.es).toBe(false);
+    expect(built.input.content.es.url).toBe("/es/bienestar");
+  });
+
+  test("a capture window switched on with no coupon is refused on the coupon, in the form's own words", () => {
+    const built = inputFromForm(captureForm({ couponCode: "", enabled: true }));
+    expect(built.ok).toBe(false);
+    if (!built.ok) expect(built.errors.couponCode).toBe("couponRequired");
+    // Off, it is a draft.
+    expect(
+      inputFromForm(captureForm({ couponCode: "", enabled: false })).ok,
+    ).toBe(true);
+  });
+
+  test("the two lines are judged as plain text, on their own fields, only for a capture window", () => {
+    const bad = captureForm();
+    bad.content.es.topLine = "<b>x</b>";
+    const built = inputFromForm(bad);
+    expect(built.ok).toBe(false);
+    if (!built.ok) expect(built.errors["content.es.topLine"]).toBe("plainText");
+    // A button window does not judge (nor save) what it has no use for.
+    expect(inputFromForm({ ...bad, kind: "button" }).ok).toBe(true);
+  });
+
+  test("changing the kind is a change of the form", () => {
+    const initial = form();
+    expect(isDirty({ ...initial, kind: "capture" }, initial)).toBe(true);
+    expect(isDirty({ ...initial }, initial)).toBe(false);
+  });
+
+  test("every validation key has its words in both languages", () => {
+    expect(PROMO_VALIDATION_KEYS).toContain("couponRequired");
+  });
 });

@@ -1,5 +1,5 @@
 import { couponIdSchema } from "@/lib/coupons/input";
-import { promoModalSchema, type PromoModal } from "./schema";
+import { promoModalSchema, type PromoModal, type PromoText } from "./schema";
 
 /**
  * The welcome windows as rows of `promo_windows`
@@ -59,7 +59,29 @@ export type PromoWindowWrite = {
   delay_seconds: number;
   starts_at: string | null;
   ends_at: string | null;
-  content: PromoModal["content"];
+  content: PromoContentRow;
+};
+
+/** One language as it is written to the row: a `button` window's four texts and its address, and a `capture` window's two lines more. */
+type PromoTextRow = Pick<
+  PromoText,
+  "eyebrow" | "title" | "body" | "button" | "url"
+> &
+  Partial<Pick<PromoText, "topLine" | "fineprint">>;
+
+/**
+ * What `content` holds in the row. A `button` window is written EXACTLY as it
+ * always was (no `kind`, no `topLine`, no `fineprint`): the code that runs in
+ * production reads `content` and each language with a STRICT schema, so a row
+ * with a key it does not know is unreadable to it (the public route skips it
+ * and its card says «No se puede leer»). Only a `capture` window, which that
+ * code cannot show anyway, carries the new keys. A window that goes back to
+ * `button` is written without them again.
+ */
+export type PromoContentRow = {
+  kind?: "capture";
+  es: PromoTextRow;
+  en: PromoTextRow;
 };
 
 /** One window as the dashboard's list shows it; `window` is null when the row cannot be read. */
@@ -99,6 +121,26 @@ export function windowFromRow(
   return parsed.success ? parsed.data : null;
 }
 
+const buttonTextRow = (text: PromoText): PromoTextRow => ({
+  eyebrow: text.eyebrow,
+  title: text.title,
+  body: text.body,
+  button: text.button,
+  url: text.url,
+});
+
+/** `content` as the row holds it (see `PromoContentRow`). */
+function contentRow(content: PromoModal["content"]): PromoContentRow {
+  if (content.kind === "capture") {
+    return {
+      kind: "capture",
+      es: { ...content.es },
+      en: { ...content.en },
+    };
+  }
+  return { es: buttonTextRow(content.es), en: buttonTextRow(content.en) };
+}
+
 /**
  * The columns a save writes for a window the schema has already checked (its
  * output: the name and the texts trimmed, the code in capitals, the instants
@@ -113,10 +155,7 @@ export function windowToRow(window: PromoModal): PromoWindowWrite {
     delay_seconds: window.delaySeconds,
     starts_at: window.startsAt,
     ends_at: window.endsAt,
-    content: {
-      es: { ...window.content.es },
-      en: { ...window.content.en },
-    },
+    content: contentRow(window.content),
   };
 }
 

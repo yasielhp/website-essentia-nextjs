@@ -1743,6 +1743,14 @@
           "label": "Botón",
           "help": "Necesario para que se muestre la ventana. Lo que dice el botón, por ejemplo «Reservar»."
         },
+        "topLine": {
+          "label": "Primera línea",
+          "help": "La línea de arriba de todo, por ejemplo «Bienvenida a Essentia». Opcional."
+        },
+        "fineprint": {
+          "label": "Letra pequeña",
+          "help": "Bajo el campo del correo, por ejemplo «Válido en sesiones individuales. No aplicable a bonos.». Opcional."
+        },
         "url": {
           "label": "Dirección del botón (opcional)",
           "help": "Vacío: el botón lleva a reservar. Para otra página de esta web, copia la dirección de la barra del navegador sin el dominio (por ejemplo /es/bienestar). Para otra web, la dirección completa (https://…), que se abre en una pestaña nueva. Si la ventana anuncia un cupón, el código se guarda igualmente para el paso de pago."
@@ -1805,7 +1813,8 @@
         "invalidField": "Revisa este dato.",
         "unknownCoupon": "Ese cupón ya no existe. Elige otro.",
         "nameRequired": "Ponle un nombre: es como la reconoces en la lista de Ajustes.",
-        "overlaps": "Choca con otra ventana encendida."
+        "overlaps": "Choca con otra ventana encendida.",
+        "couponRequired": "Una ventana que pide el correo necesita un cupón: es el código que se envía. Elige uno de la lista."
       }
     },
     "calendar": {

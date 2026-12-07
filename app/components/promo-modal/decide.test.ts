@@ -41,14 +41,17 @@ const REPLY: PromoReply = {
   show: true,
   version: "9cf0b4a2d78a419c",
   delayMs: 5000,
+  kind: "button",
   code: "BIENVENIDA10",
   discount: { type: "percent", value: 10 },
   href: null,
   text: {
+    topLine: "",
     eyebrow: "Bienvenida",
     title: "10 % en tu primera sesión",
     body: "Reserva online.",
     button: "Reservar",
+    fineprint: "",
   },
 };
 

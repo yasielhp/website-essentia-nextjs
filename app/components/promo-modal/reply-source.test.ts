@@ -5,10 +5,18 @@ const GOOD = {
   show: true,
   version: "9cf0b4a2d78a419c",
   delayMs: 5000,
+  kind: "button" as const,
   code: null,
   discount: null,
   href: null,
-  text: { eyebrow: "", title: "Hola", body: "", button: "Reservar" },
+  text: {
+    topLine: "",
+    eyebrow: "",
+    title: "Hola",
+    body: "",
+    button: "Reservar",
+    fineprint: "",
+  },
 };
 
 const answering = (body: unknown, ok = true) => {

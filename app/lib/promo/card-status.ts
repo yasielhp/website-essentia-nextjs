@@ -136,6 +136,11 @@ function stateOf(
   if (dates === "not_started") return "scheduled";
   if (dates === "ended") return "ended";
   if (complete.length === 0) return "blocked";
+  // A window that asks for an address and has no coupon would collect
+  // addresses with no code to send them: the site does not show it.
+  if (window.content.kind === "capture" && window.couponCode === null) {
+    return "blocked";
+  }
   const coupon = warningsOf(formFromSetting(window), coupons, now).some(
     (warning) =>
       warning.kind === "couponUnknown" || warning.kind === "couponProblem",

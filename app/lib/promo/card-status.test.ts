@@ -87,6 +87,22 @@ describe("the state of a row", () => {
     });
   });
 
+  test("a window that asks for an address is showing like any other, and blocked when it has no coupon to send", () => {
+    const capture = {
+      content: {
+        kind: "capture" as const,
+        es: text("Hola", "ACTIVA"),
+        en: text("Hello", "ACTIVATE"),
+      },
+    };
+    expect(row(capture).state).toBe("showing");
+    // A stored window with no coupon (the save refuses one that is on, so this
+    // is a row edited by hand): nothing to send, so the site does not show it.
+    expect(row({ ...capture, couponCode: null }).state).toBe("blocked");
+    // The same without a coupon, as a button, is the announcement it always was.
+    expect(row({ couponCode: null }).state).toBe("showing");
+  });
+
   test("off is off, and nothing else is said of it: not its dates, not its coupon", () => {
     expect(row({ enabled: false }).state).toBe("off");
     expect(
