@@ -2,6 +2,7 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { SENTRY_DATA_COLLECTION } from "./app/lib/sentry-data-collection";
 
 /**
  * Frames that are not ours: a browser extension's script, an injected
@@ -67,12 +68,9 @@ Sentry.init({
   // Everything in development, a tenth of it in production.
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
 
-  dataCollection: {
-    // To stop sending user data and HTTP bodies, uncomment these. See
-    // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
-    // userInfo: false,
-    // httpBodies: [],
-  },
+  // No body, cookie, user, query or model text: see the object's own notes.
+  // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
+  dataCollection: SENTRY_DATA_COLLECTION,
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
