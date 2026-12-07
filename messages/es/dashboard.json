@@ -2011,6 +2011,19 @@
         "unknown": "No hemos recibido respuesta. Mira la conversación antes de volver a enviar: puede que la plantilla haya salido."
       }
     },
+    "contactLink": "Abrir su conversación de WhatsApp",
+    "context": {
+      "sentBy": {
+        "whatsapp": "Enviado por WhatsApp",
+        "email": "Enviado por correo"
+      },
+      "campaign": "Campaña «{name}»",
+      "states": {
+        "sent": "enviado",
+        "delivered": "entregado",
+        "read": "leído"
+      }
+    },
     "contact": {
       "heading": "Ficha",
       "show": "Ver ficha",

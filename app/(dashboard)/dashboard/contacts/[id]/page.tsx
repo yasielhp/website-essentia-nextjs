@@ -36,6 +36,8 @@ import { BonusesSection } from "./bonuses-section";
 import { ConsentSection } from "./consent-section";
 import { contactSaveError } from "./save-error";
 import { WhatsAppConsentRows } from "./whatsapp-consent-rows";
+import { ConversationLink } from "../../whatsapp/_components/conversation-link";
+import { useRole } from "@/context/role-context";
 import type { ContactConsentColumns } from "@/lib/whatsapp/consent";
 import { fetchContactConsent } from "@/actions/consent";
 import type { ContactConsent } from "@/types/consent";
@@ -190,6 +192,8 @@ function ContactDetailPageInner() {
   const t = useTranslations("dashboard.contacts.detail");
   const { id } = useParams<{ id: string }>();
   const { push, back } = useRouter();
+  // The inbox is the administrators': the link to her conversation is theirs.
+  const { role } = useRole();
 
   const [loadState, dispatch] = useReducer(loadReducer, initialLoadState);
   const {
@@ -479,6 +483,7 @@ function ContactDetailPageInner() {
           ) : (
             <WhatsAppConsentRows contactId={id} initial={whatsapp} />
           )}
+          {role === "admin" && <ConversationLink contactId={id} />}
         </SectionCard>
 
         <SectionCard id="consent" title={t("consent.heading")}>

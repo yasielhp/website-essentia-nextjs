@@ -1,6 +1,7 @@
 import type { SupportedLocale } from "@/utils/format";
 import { isUnconfirmed, UNCONFIRMED_MARK } from "@/lib/whatsapp/inbox/delivery";
 import type {
+  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
@@ -80,6 +81,90 @@ export function groupByDay(
       day,
       heading: day === "" ? "" : dayHeading(message.at, now, locale, words),
       messages: [message],
+    });
+  }
+  return groups;
+}
+
+/** What the thread draws, in order: her and the team's messages, and the system's notices between them. */
+export type ThreadItem =
+  | { type: "message"; at: string; message: MessageView }
+  | { type: "context"; at: string; line: ContextLine };
+
+/**
+ * The messages and the system's notices as one list, by time. The MESSAGES
+ * keep exactly the order they came in (the server's: by when they were stored,
+ * which is not always the order of the times they carry); each notice goes
+ * before the first message that is later than it, and the ones later than all
+ * of them go last. Notices at the same instant as a message come after it.
+ *
+ * With `hasEarlier` the thread shows only its latest messages, so a notice
+ * older than the first of them belongs to the part that is not shown and is
+ * left out: it would hang above the thread with nothing around it.
+ */
+export function mergeThread(
+  messages: readonly MessageView[],
+  lines: readonly ContextLine[],
+  hasEarlier = false,
+): ThreadItem[] {
+  const firstShown = messages.length > 0 ? Date.parse(messages[0]!.at) : NaN;
+  const pending = lines
+    .filter((line) => Number.isFinite(Date.parse(line.at)))
+    .filter(
+      (line) =>
+        !hasEarlier ||
+        !Number.isFinite(firstShown) ||
+        Date.parse(line.at) >= firstShown,
+    )
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
+  const items: ThreadItem[] = [];
+  let next = 0;
+  for (const message of messages) {
+    const at = Date.parse(message.at);
+    while (
+      next < pending.length &&
+      Number.isFinite(at) &&
+      Date.parse(pending[next]!.at) < at
+    ) {
+      const line = pending[next]!;
+      items.push({ type: "context", at: line.at, line });
+      next += 1;
+    }
+    items.push({ type: "message", at: message.at, message });
+  }
+  for (; next < pending.length; next += 1) {
+    const line = pending[next]!;
+    items.push({ type: "context", at: line.at, line });
+  }
+  return items;
+}
+
+export type ItemGroup = {
+  day: string;
+  heading: string;
+  items: ThreadItem[];
+};
+
+/** The items, in the order given, grouped by the Canary day each was sent on. */
+export function groupItemsByDay(
+  items: readonly ThreadItem[],
+  now: number,
+  locale: SupportedLocale,
+  words: DayWords,
+): ItemGroup[] {
+  const groups: ItemGroup[] = [];
+  for (const item of items) {
+    const day = canaryDay(item.at) ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) {
+      last.items.push(item);
+      continue;
+    }
+    groups.push({
+      day,
+      heading: day === "" ? "" : dayHeading(item.at, now, locale, words),
+      items: [item],
     });
   }
   return groups;

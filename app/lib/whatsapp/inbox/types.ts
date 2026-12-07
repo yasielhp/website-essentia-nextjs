@@ -204,3 +204,25 @@ export type MessageView = {
   /** When it was sent or received, ISO. */
   at: string;
 };
+
+/**
+ * A notice the SYSTEM already sent to the person of a conversation, shown in
+ * her thread as a read-only line so the team knows what she is answering
+ * (a booking's confirmation or reminder, a campaign). Never her own words and
+ * never what a template says of her: only the line the history kept, or the
+ * campaign's name, and how far it got.
+ */
+export type ContextLine = {
+  /** `booking:<id>` or `campaign:<id>`: never a message's id. */
+  id: string;
+  /** When it was sent, ISO. */
+  at: string;
+  /** Where it comes from: the history of her bookings, or a campaign. */
+  source: "booking" | "campaign";
+  /** The channel it went by. */
+  channel: "whatsapp" | "email";
+  /** Plain text: the line the history kept (a booking) or the campaign's name. */
+  title: string;
+  /** How far it got: `read` is opened, for a campaign. */
+  status: "sent" | "delivered" | "read";
+};

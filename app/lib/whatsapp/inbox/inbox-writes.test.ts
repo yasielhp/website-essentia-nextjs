@@ -112,6 +112,7 @@ const STORE = `${DIR}store.ts`;
 const ALERT = `${DIR}alert.ts`;
 const RETENTION = `${DIR}retention.ts`;
 const CRON = `${DIR}cron.ts`;
+const CONTEXT = `${DIR}context.ts`;
 const TEMPLATE_SEND = `${DIR}template-send.ts`;
 const TEMPLATE_SOURCE = `${DIR}template-source.ts`;
 const MEDIA = `${DIR}media.ts`;
@@ -132,6 +133,7 @@ const SERVER_MODULES = [
   ALERT,
   RETENTION,
   CRON,
+  CONTEXT,
 ];
 /**
  * The modules of the inbox a browser MAY load, and all that reaches. They
@@ -154,7 +156,15 @@ const PURE = [
 
 /** Each table and the modules that name it in a `from(`, and the ones that write it. */
 const TOUCHERS: Record<string, string[]> = {
-  whatsapp_conversations: [ALERT, READ, RETENTION, SEND, STATE, TEMPLATE_SEND],
+  whatsapp_conversations: [
+    ALERT,
+    CONTEXT,
+    READ,
+    RETENTION,
+    SEND,
+    STATE,
+    TEMPLATE_SEND,
+  ],
   whatsapp_messages: [MEDIA, READ, SEND, STORE, TEMPLATE_SEND],
 };
 const WRITERS: Record<string, string[]> = {
@@ -464,6 +474,7 @@ describe("the door", () => {
       alert: makesClient(read(ALERT)),
       retention: makesClient(read(RETENTION)),
       cron: makesClient(read(CRON)),
+      context: makesClient(read(CONTEXT)),
     }).toEqual({
       door: true,
       read: false,
@@ -474,9 +485,17 @@ describe("the door", () => {
       alert: false,
       retention: false,
       cron: false,
+      context: false,
     });
     // And none of them even imports it: they are handed `call.db`.
-    for (const path of [READ, SEND, STATE, TEMPLATE_SEND, TEMPLATE_SOURCE]) {
+    for (const path of [
+      READ,
+      SEND,
+      STATE,
+      TEMPLATE_SEND,
+      TEMPLATE_SOURCE,
+      CONTEXT,
+    ]) {
       expect(/insforge-admin|getAdminClient/.test(read(path))).toBe(false);
     }
   });
@@ -505,6 +524,8 @@ describe("the door", () => {
       alert: door(ALERT),
       retention: door(RETENTION),
       cron: door(CRON),
+      // Two reads: the thread's context, and the conversation of a contact.
+      context: door(CONTEXT),
     }).toEqual({
       read: 5,
       send: 1,
@@ -514,6 +535,7 @@ describe("the door", () => {
       alert: 0,
       retention: 0,
       cron: 0,
+      context: 2,
     });
   });
 
@@ -523,13 +545,16 @@ describe("the door", () => {
     expect(source).not.toMatch(/DASHBOARD_ROLES|"staff"|"partner"/);
   });
 
-  test("`read.ts` is read only: no write, no function call, no mark that a write was begun", () => {
-    const source = read(READ);
-    expect({
-      writes: /\.(insert|update|upsert|delete)\s*\(/.test(source),
-      rpc: RPC_CALL.test(source),
-      wrote: /\.wrote\b/.test(source),
-    }).toEqual({ writes: false, rpc: false, wrote: false });
+  test("`read.ts`, `context.ts` and `template-source.ts` are read only: no write, no function call, no mark that a write was begun", () => {
+    for (const path of [READ, CONTEXT, TEMPLATE_SOURCE]) {
+      const source = read(path);
+      expect({
+        path,
+        writes: /\.(insert|update|upsert|delete)\s*\(/.test(source),
+        rpc: RPC_CALL.test(source),
+        wrote: /\.wrote\b/.test(source),
+      }).toEqual({ path, writes: false, rpc: false, wrote: false });
+    }
   });
 
   test("the modules of the dashboard's calls are the server's: no client directive, no browser client", () => {

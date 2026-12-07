@@ -1,3 +1,4 @@
+import type { ContextLine } from "@/lib/whatsapp/inbox/types";
 import type { ReplyNotice } from "./send-outcome";
 import type { Tick } from "./thread";
 import type { FilterName } from "./api";
@@ -34,7 +35,19 @@ const notices = [
   "unknown",
 ] as const satisfies readonly ReplyNotice[];
 
+const contextChannels = [
+  "whatsapp",
+  "email",
+] as const satisfies readonly ContextLine["channel"][];
+const contextStates = [
+  "sent",
+  "delivered",
+  "read",
+] as const satisfies readonly ContextLine["status"][];
+
 export const FILTERS_FOR_TEST = {
+  contextChannels: [...contextChannels],
+  contextStates: [...contextStates],
   filters: [...filters],
   ticks: [...ticks],
   notices: [...notices],
@@ -47,4 +60,6 @@ export const COMPLETE: [
   Exhaustive<FilterName, typeof filters>,
   Exhaustive<Exclude<Tick, "none">, typeof ticks>,
   Exhaustive<ReplyNotice, typeof notices>,
-] = [true, true, true];
+  Exhaustive<ContextLine["channel"], typeof contextChannels>,
+  Exhaustive<ContextLine["status"], typeof contextStates>,
+] = [true, true, true, true, true];

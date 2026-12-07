@@ -5,12 +5,14 @@ import { useTranslations } from "next-intl";
 import { IconArrowLeft } from "@/components/ui/icons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import type {
+  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
 import type { SupportedLocale } from "@/utils/format";
-import { groupByDay, isNearBottom } from "../_lib/thread";
+import { groupItemsByDay, isNearBottom, mergeThread } from "../_lib/thread";
 import type { PolledStatus } from "../_lib/use-polled";
+import { ContextNotice } from "./context-notice";
 import { MessageBubble } from "./message-bubble";
 
 /**
@@ -26,6 +28,7 @@ export function ThreadPane({
   status,
   conversation,
   messages,
+  context,
   hasEarlier,
   refreshFailed,
   locale,
@@ -42,6 +45,8 @@ export function ThreadPane({
   status: PolledStatus;
   conversation: ConversationSummary | null;
   messages: MessageView[];
+  /** What the system already sent to her: read only lines between the messages. */
+  context: readonly ContextLine[];
   hasEarlier: boolean;
   refreshFailed: boolean;
   locale: SupportedLocale;
@@ -63,7 +68,7 @@ export function ThreadPane({
   useEffect(() => {
     const box = scroller.current;
     if (box && atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [messages]);
+  }, [messages, context]);
 
   if (status === "missing") {
     return (
@@ -104,10 +109,12 @@ export function ThreadPane({
     );
   }
 
-  const groups = groupByDay(messages, now, locale, {
-    today: t("thread.today"),
-    yesterday: t("thread.yesterday"),
-  });
+  const groups = groupItemsByDay(
+    mergeThread(messages, context, hasEarlier),
+    now,
+    locale,
+    { today: t("thread.today"), yesterday: t("thread.yesterday") },
+  );
   const closed = conversation.status === "closed";
 
   return (
@@ -206,14 +213,22 @@ export function ThreadPane({
                 {group.heading}
               </p>
             )}
-            {group.messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                locale={locale}
-                onWriteAgain={onWriteAgain}
-              />
-            ))}
+            {group.items.map((item) =>
+              item.type === "message" ? (
+                <MessageBubble
+                  key={item.message.id}
+                  message={item.message}
+                  locale={locale}
+                  onWriteAgain={onWriteAgain}
+                />
+              ) : (
+                <ContextNotice
+                  key={item.line.id}
+                  line={item.line}
+                  locale={locale}
+                />
+              ),
+            )}
           </div>
         ))}
       </div>

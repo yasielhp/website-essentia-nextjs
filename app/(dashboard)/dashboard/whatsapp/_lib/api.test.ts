@@ -231,3 +231,122 @@ describe("the refusals", () => {
     });
   });
 });
+
+describe("the templates, the context and the conversation of a contact", () => {
+  const choice = (over: Record<string, unknown> = {}) => ({
+    id: "t1",
+    name: "seguimos_por_aqui",
+    language: "es",
+    body: "Hola {{1}}",
+    paramCount: 1,
+    ...over,
+  });
+  const line = (over: Record<string, unknown> = {}) => ({
+    id: "booking:1",
+    at: "2026-12-10T10:00:00+00:00",
+    source: "booking",
+    channel: "whatsapp",
+    title: "Confirmación enviada por WhatsApp",
+    status: "delivered",
+    ...over,
+  });
+
+  test("each goes to its own route, encoded, and the language is asked for only when it is", async () => {
+    const { api: a, calls } = api(
+      json({ locale: "es", templates: [], blocked: false }),
+    );
+    await a.templates(ID);
+    await a.templates(ID, "en");
+    await a.templates(ID, null);
+    expect(calls.map((c) => c.url)).toEqual([
+      `/api/dashboard/whatsapp/conversations/${ID}/templates`,
+      `/api/dashboard/whatsapp/conversations/${ID}/templates?locale=en`,
+      `/api/dashboard/whatsapp/conversations/${ID}/templates`,
+    ]);
+    const other = api(json({ lines: [] }));
+    await other.api.context("a/b");
+    expect(other.calls[0]!.url).toBe(
+      "/api/dashboard/whatsapp/conversations/a%2Fb/context",
+    );
+    const contact = api(json({ conversationId: null }));
+    await contact.api.byContact("c d");
+    expect(contact.calls[0]!.url).toBe(
+      "/api/dashboard/whatsapp/by-contact/c%20d",
+    );
+    for (const call of [...calls, ...other.calls, ...contact.calls]) {
+      expect(call.init).toEqual({ cache: "no-store" });
+    }
+  });
+
+  test("the templates are read as they come", async () => {
+    const { api: a } = api(
+      json({ locale: "en", templates: [choice()], blocked: true }),
+    );
+    expect(await a.templates(ID)).toEqual({
+      ok: true,
+      value: { locale: "en", templates: [choice()], blocked: true },
+    });
+  });
+
+  test("a list of templates that is not what the route promises is a failure", async () => {
+    for (const body of [
+      { locale: "fr", templates: [], blocked: false },
+      { locale: "es", templates: [{ id: "t" }], blocked: false },
+      {
+        locale: "es",
+        templates: [choice({ paramCount: 1.5 })],
+        blocked: false,
+      },
+      { locale: "es", templates: [choice({ paramCount: -1 })], blocked: false },
+      { locale: "es", templates: [], blocked: "yes" },
+      { locale: "es", blocked: false },
+      null,
+    ]) {
+      const { api: a } = api(json(body));
+      expect(await a.templates(ID)).toEqual({ ok: false, error: "failed" });
+    }
+  });
+
+  test("the context, as it comes", async () => {
+    const { api: a } = api(
+      json({ lines: [line(), line({ source: "campaign", id: "campaign:2" })] }),
+    );
+    const result = await a.context(ID);
+    expect(result.ok && result.value).toHaveLength(2);
+  });
+
+  test("a context that is not what the route promises is a failure: no line is drawn from it", async () => {
+    for (const body of [
+      { lines: [line({ source: "other" })] },
+      { lines: [line({ channel: "sms" })] },
+      { lines: [line({ status: "failed" })] },
+      { lines: [line({ title: 5 })] },
+      { lines: "x" },
+      {},
+    ]) {
+      const { api: a } = api(json(body));
+      expect(await a.context(ID)).toEqual({ ok: false, error: "failed" });
+    }
+  });
+
+  test("the conversation of a contact, or none; an administrator's refusal is `forbidden`", async () => {
+    expect(await api(json({ conversationId: ID })).api.byContact("c")).toEqual({
+      ok: true,
+      value: { conversationId: ID },
+    });
+    expect(
+      await api(json({ conversationId: null })).api.byContact("c"),
+    ).toEqual({ ok: true, value: { conversationId: null } });
+    expect(await api(json({ conversationId: 7 })).api.byContact("c")).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    expect(await api(json({ conversationId: "" })).api.byContact("c")).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    expect(
+      await api(json({ error: "forbidden" }, 403)).api.byContact("c"),
+    ).toEqual({ ok: false, error: "forbidden" });
+  });
+});

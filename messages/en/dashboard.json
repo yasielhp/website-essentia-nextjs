@@ -2011,6 +2011,19 @@
         "unknown": "No answer came back. Look at the conversation before sending again: the template may have gone out."
       }
     },
+    "contactLink": "Open her WhatsApp conversation",
+    "context": {
+      "sentBy": {
+        "whatsapp": "Sent by WhatsApp",
+        "email": "Sent by email"
+      },
+      "campaign": "Campaign “{name}”",
+      "states": {
+        "sent": "sent",
+        "delivered": "delivered",
+        "read": "read"
+      }
+    },
     "contact": {
       "heading": "Contact",
       "show": "Show contact",

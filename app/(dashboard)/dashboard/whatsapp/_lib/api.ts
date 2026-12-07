@@ -4,6 +4,7 @@ import {
   type TemplateLocale,
 } from "@/lib/whatsapp/inbox/template-rules";
 import type {
+  ContextLine,
   ConversationSummary,
   MediaState,
   MessageView,
@@ -61,6 +62,8 @@ export type TemplateListRead = {
   /** The number said STOP: no template may be written to it. */
   blocked: boolean;
 };
+/** The conversation of a contact, or none: for the link on her page. */
+export type ConversationOfContact = { conversationId: string | null };
 export type MediaAddress = {
   url: string;
   expiresIn: number;
@@ -180,6 +183,35 @@ function parseTemplates(body: unknown): TemplateListRead | null {
   };
 }
 
+function isContextLine(value: unknown): value is ContextLine {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.at) &&
+    (value.source === "booking" || value.source === "campaign") &&
+    (value.channel === "whatsapp" || value.channel === "email") &&
+    isString(value.title) &&
+    (value.status === "sent" ||
+      value.status === "delivered" ||
+      value.status === "read")
+  );
+}
+
+function parseContext(body: unknown): ContextLine[] | null {
+  if (!isRecord(body) || !Array.isArray(body.lines)) return null;
+  return body.lines.every(isContextLine) ? (body.lines as ContextLine[]) : null;
+}
+
+function parseConversationOfContact(
+  body: unknown,
+): ConversationOfContact | null {
+  if (!isRecord(body)) return null;
+  if (body.conversationId === null) return { conversationId: null };
+  return isString(body.conversationId) && body.conversationId !== ""
+    ? { conversationId: body.conversationId }
+    : null;
+}
+
 function parseMedia(body: unknown): MediaAddress | null {
   if (!isRecord(body) || !isString(body.url) || body.url === "") return null;
   // Only an address over HTTPS is ever handed to the page.
@@ -261,6 +293,20 @@ export function createInboxApi(fetcher: FetchLike) {
       get(
         `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/messages`,
         parseThread,
+      ),
+
+    /** What the system already sent to the person of a conversation, oldest first. */
+    context: (conversationId: string) =>
+      get(
+        `/api/dashboard/whatsapp/conversations/${encodeURIComponent(conversationId)}/context`,
+        parseContext,
+      ),
+
+    /** The conversation of a contact (null when she has none). Refused to anybody but an administrator. */
+    byContact: (contactId: string) =>
+      get(
+        `/api/dashboard/whatsapp/by-contact/${encodeURIComponent(contactId)}`,
+        parseConversationOfContact,
       ),
 
     /** The templates the team may answer with; `locale` asks for the other language. */

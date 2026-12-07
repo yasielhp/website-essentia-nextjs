@@ -37,6 +37,8 @@ let conversations: Handler;
 let messages: Handler;
 let media: Handler;
 let templates: Handler;
+let threadContext: Handler;
+let byContact: Handler;
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -50,6 +52,10 @@ let tables: {
   contacts: Row[];
   whatsapp_templates: Row[];
   whatsapp_suppressed_phones: Row[];
+  bookings: Row[];
+  booking_events: Row[];
+  campaign_recipients: Row[];
+  campaigns: Row[];
 };
 let log: ReturnType<typeof fakeInboxDb>["log"];
 
@@ -104,6 +110,10 @@ function load(
     contacts: [],
     whatsapp_templates: [],
     whatsapp_suppressed_phones: [],
+    bookings: [],
+    booking_events: [],
+    campaign_recipients: [],
+    campaigns: [],
     ...data,
   };
   const made = fakeInboxDb(tables, options);
@@ -120,6 +130,9 @@ beforeAll(async () => {
   media = (await import("./media/[messageId]/route")).GET as Handler;
   templates = (await import("./conversations/[id]/templates/route"))
     .GET as Handler;
+  threadContext = (await import("./conversations/[id]/context/route"))
+    .GET as Handler;
+  byContact = (await import("./by-contact/[contactId]/route")).GET as Handler;
 });
 
 afterAll(() => harness.restore());
@@ -178,6 +191,17 @@ const ROUTES: {
     name: "templates",
     path: `/api/dashboard/whatsapp/conversations/${C}/templates`,
     call: (r) => templates(r, { params: Promise.resolve({ id: C }) }),
+  },
+  {
+    name: "context",
+    path: `/api/dashboard/whatsapp/conversations/${C}/context`,
+    call: (r) => threadContext(r, { params: Promise.resolve({ id: C }) }),
+  },
+  {
+    name: "by-contact",
+    path: `/api/dashboard/whatsapp/by-contact/${uuid(301)}`,
+    call: (r) =>
+      byContact(r, { params: Promise.resolve({ contactId: uuid(301) }) }),
   },
 ];
 
@@ -449,6 +473,72 @@ describe("what an administrator is given", () => {
       params: Promise.resolve({ id: C }),
     });
     expect(twice.status).toBe(400);
+  });
+
+  test("context: the notices the system already sent to her, in the contract's shape, never cached", async () => {
+    load({
+      whatsapp_conversations: [
+        conversation(1, { phone: "+34600001001", contact_id: uuid(301) }),
+      ],
+      contacts: [{ id: uuid(301), email: "ana@example.test" }],
+      bookings: [
+        { id: uuid(601), contact_id: uuid(301), created_at: ago(HOUR) },
+      ],
+      booking_events: [
+        {
+          id: uuid(701),
+          booking_id: uuid(601),
+          channel: "whatsapp",
+          status: "delivered",
+          summary: "Confirmación enviada por WhatsApp",
+          recipient: "+34600001001",
+          provider_id: "wamid.SECRET",
+          payload: { secret: true },
+          created_at: ago(HOUR),
+        },
+      ],
+    });
+    const response = await threadContext(
+      request(`/api/dashboard/whatsapp/conversations/${C}/context`),
+      { params: Promise.resolve({ id: C }) },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await json(response)).toEqual({
+      lines: [
+        {
+          id: `booking:${uuid(701)}`,
+          at: expect.any(String),
+          source: "booking",
+          channel: "whatsapp",
+          title: "Confirmación enviada por WhatsApp",
+          status: "delivered",
+        },
+      ],
+    });
+  });
+
+  test("by-contact: the conversation of a contact, or null, never cached", async () => {
+    load({
+      whatsapp_conversations: [conversation(1, { contact_id: uuid(301) })],
+    });
+    const found = await byContact(
+      request(`/api/dashboard/whatsapp/by-contact/${uuid(301)}`),
+      { params: Promise.resolve({ contactId: uuid(301) }) },
+    );
+    expect(found.status).toBe(200);
+    expect(found.headers.get("cache-control")).toBe("no-store");
+    expect(await json(found)).toEqual({ conversationId: C });
+    const none = await byContact(
+      request(`/api/dashboard/whatsapp/by-contact/${uuid(399)}`),
+      { params: Promise.resolve({ contactId: uuid(399) }) },
+    );
+    expect(await json(none)).toEqual({ conversationId: null });
+    const bad = await byContact(
+      request("/api/dashboard/whatsapp/by-contact/nope"),
+      { params: Promise.resolve({ contactId: "nope" }) },
+    );
+    expect(bad.status).toBe(400);
   });
 
   test("media: a signed address of 60 seconds, in the contract's shape, never cached", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type {
+  ContextLine,
   ConversationSummary,
   MessageView,
 } from "@/lib/whatsapp/inbox/types";
@@ -60,6 +61,7 @@ function pane(
         message("a", "2026-12-09T10:00:00+00:00"),
         message("b", "2026-12-10T09:00:00+00:00"),
       ]}
+      context={[]}
       hasEarlier={false}
       refreshFailed={false}
       locale={locale}
@@ -77,6 +79,95 @@ function pane(
     locale,
   );
 }
+
+const notice = (over: Partial<ContextLine> = {}): ContextLine => ({
+  id: "booking:1",
+  at: "2026-12-09T12:00:00+00:00",
+  source: "booking",
+  channel: "whatsapp",
+  title: "Recordatorio de la cita enviado por WhatsApp",
+  status: "delivered",
+  ...over,
+});
+
+describe("the notices the system already sent to her", () => {
+  test("are read only lines between the messages, in time order, apart from the bubbles", () => {
+    const html = pane({ context: [notice()] });
+    const text = textOf(html);
+    expect(text).toContain("Recordatorio de la cita enviado por WhatsApp");
+    expect(text).toContain("Enviado por WhatsApp");
+    expect(text).toContain("entregado");
+    // After her first message (09 Dec 10:00), before her second (10 Dec 09:00).
+    expect(text.indexOf("texto a")).toBeLessThan(
+      text.indexOf("Recordatorio de la cita"),
+    );
+    expect(text.indexOf("Recordatorio de la cita")).toBeLessThan(
+      text.indexOf("texto b"),
+    );
+    expect(html).toContain('data-context-line="booking"');
+    // Not a bubble: it has no direction.
+    expect(html.match(/data-direction/g)).toHaveLength(2);
+  });
+
+  test("a campaign is named as one, by its name", () => {
+    const html = pane({
+      context: [
+        notice({
+          id: "campaign:9",
+          source: "campaign",
+          title: "Navidad",
+          status: "read",
+        }),
+      ],
+    });
+    expect(textOf(html)).toContain("Campaña «Navidad»");
+    expect(textOf(html)).toContain("leído");
+    expect(html).toContain('data-context-line="campaign"');
+  });
+
+  test("in English too", () => {
+    const html = pane(
+      { context: [notice({ channel: "email", status: "sent" })] },
+      "en",
+    );
+    expect(textOf(html)).toContain("Sent by email");
+    expect(textOf(html)).toContain("sent");
+  });
+
+  test("what they say is text: markup in a campaign's name or a line stays characters", () => {
+    const html = pane({
+      context: [
+        notice({
+          title: `<img src=x onerror=alert(1)>`,
+          source: "campaign",
+          id: "campaign:2",
+        }),
+      ],
+    });
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+  });
+
+  test("none of them is no change to the thread", () => {
+    expect(pane({ context: [] })).not.toContain("data-context-line");
+  });
+
+  test("a thread cut short leaves out what came before its first message", () => {
+    const html = pane({
+      hasEarlier: true,
+      context: [
+        notice({
+          id: "booking:old",
+          at: "2026-12-01T10:00:00+00:00",
+          title: "Antiguo",
+        }),
+        notice(),
+      ],
+    });
+    expect(textOf(html)).not.toContain("Antiguo");
+    expect(textOf(html)).toContain("Recordatorio de la cita");
+  });
+});
 
 describe("an open thread", () => {
   test("the header, the days, the messages in order, the contact and the box", () => {
