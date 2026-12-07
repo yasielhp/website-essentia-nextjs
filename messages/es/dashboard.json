@@ -18,7 +18,8 @@
     "settings": "Ajustes",
     "campaigns": "Campañas",
     "coupons": "Cupones",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "gifts": "Tarjetas regalo"
   },
   "breadcrumbs": {
     "sections": {
@@ -34,6 +35,7 @@
       "settings": "Ajustes",
       "campaigns": "Campañas",
       "coupons": "Cupones",
+      "gifts": "Tarjetas regalo",
       "messages": "Mensajes"
     },
     "leaves": {

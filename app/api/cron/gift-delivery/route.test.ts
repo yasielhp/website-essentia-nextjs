@@ -60,11 +60,13 @@ beforeAll(async () => {
   }));
   mock.module("@/emails/send", () => ({
     ...real.send,
-    sendEmail: async (email: {
-      to: string;
-      subject: string;
-      blindCopy?: boolean;
-    }) => {
+    sendEmailBatch: async ([email]: [
+      {
+        to: string;
+        subject: string;
+        blindCopy?: boolean;
+      },
+    ]) => {
       const row =
         current.rows.find(
           (r) => r.recipient_email === email.to || r.sender_email === email.to,
@@ -78,18 +80,12 @@ beforeAll(async () => {
       });
       const answer = answers.shift() ?? "ok";
       if (answer === "refused") {
-        return {
-          error: { name: "validation_error", message: "no", statusCode: 422 },
-          id: null,
-        };
+        return { sent: 0, ids: [null], error: "refused", rejected: true };
       }
       if (answer === "unknown") {
-        return {
-          error: { name: "application_error", message: "?", statusCode: 500 },
-          id: null,
-        };
+        return { sent: 0, ids: [null], error: "no answer", rejected: false };
       }
-      return { error: null, id: "email-1" };
+      return { sent: 1, ids: ["email-1"], error: null, rejected: false };
     },
   }));
   ({ GET, POST } = await import("./route"));

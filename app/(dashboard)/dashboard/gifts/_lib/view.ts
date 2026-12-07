@@ -1,0 +1,95 @@
+import type { GiftCardView } from "@/lib/gifts/admin";
+import { formatLongDate, formatPrice } from "@/utils/format";
+import { fill, type GiftCopy } from "./copy";
+
+/**
+ * What the gift cards screen says about a card, decided apart from the markup
+ * so it is tested on its own. Pure and browser-safe (the type of a card is
+ * imported for its shape only).
+ */
+
+type Locale = "es" | "en";
+
+const STATUSES = [
+  "pending",
+  "paid",
+  "delivered",
+  "redeemed",
+  "cancelled",
+  "failed",
+] as const;
+
+/** The status in words; an unknown one is shown as it came. */
+export function statusLabel(copy: GiftCopy, status: string): string {
+  return (STATUSES as readonly string[]).includes(status)
+    ? copy.status[status as (typeof STATUSES)[number]]
+    : status;
+}
+
+/** When it goes out, or went out, in words. */
+export function deliveryLabel(
+  copy: GiftCopy,
+  card: Pick<GiftCardView, "deliverOn" | "deliveredAt">,
+  locale: Locale,
+): string {
+  if (card.deliveredAt) {
+    return fill(copy.delivery.sentOn, {
+      day: formatLongDate(card.deliveredAt.slice(0, 10), locale),
+    });
+  }
+  return card.deliverOn
+    ? fill(copy.delivery.on, { day: formatLongDate(card.deliverOn, locale) })
+    : copy.delivery.immediate;
+}
+
+/**
+ * The things about a card that need a person, in words and in the order of
+ * their weight: a payment that is not what it should be, a card nobody knows
+ * was sent, a receipt owed, a card past its day.
+ */
+export function noticesOf(
+  copy: GiftCopy,
+  card: Pick<
+    GiftCardView,
+    | "paymentFlag"
+    | "stuck"
+    | "receiptPending"
+    | "expired"
+    | "amountPaidCents"
+    | "priceCents"
+  >,
+  locale: Locale,
+): string[] {
+  const notices: string[] = [];
+  if (card.paymentFlag === "amount_mismatch") {
+    notices.push(
+      fill(copy.flags.amountMismatch, {
+        paid: formatPrice((card.amountPaidCents ?? 0) / 100, locale),
+        price: formatPrice(card.priceCents / 100, locale),
+      }),
+    );
+  } else if (card.paymentFlag === "amount_unreadable") {
+    notices.push(copy.flags.amountUnreadable);
+  }
+  if (card.stuck) notices.push(copy.flags.stuck);
+  if (card.receiptPending) notices.push(copy.flags.receiptPending);
+  if (card.expired) notices.push(copy.flags.expired);
+  return notices;
+}
+
+/** Whether the team may redeem it: paid or delivered, and not past its day. */
+export function canRedeem(card: Pick<GiftCardView, "status" | "expired">) {
+  return (
+    (card.status === "paid" || card.status === "delivered") && !card.expired
+  );
+}
+
+/** Whether the card can be sent again: paid or delivered. */
+export function canResend(card: Pick<GiftCardView, "status">) {
+  return card.status === "paid" || card.status === "delivered";
+}
+
+/** An error key from the server as the screen's own line, never the key itself. */
+export function errorText(copy: GiftCopy, key: string): string {
+  return (copy.errors as Record<string, string>)[key] ?? copy.errors.failed;
+}
