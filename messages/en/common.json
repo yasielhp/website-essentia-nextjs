@@ -63,6 +63,8 @@
     "code": "Code",
     "discountPercent": "{value}% off",
     "discountFixed": "{amount} off",
+    "chipPercent": "{value}%",
+    "chipFixed": "{amount}",
     "newTab": "opens in a new tab",
     "reopen": {
       "offer": "See the offer",

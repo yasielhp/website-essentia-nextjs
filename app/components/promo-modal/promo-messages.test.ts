@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import en from "../../../messages/en/common.json";
 import es from "../../../messages/es/common.json";
 
@@ -30,6 +32,8 @@ describe("the words of the public window", () => {
         .sort();
     expect(keys(es.promoModal)).toEqual(keys(en.promoModal));
     expect(keys(es.promoModal)).toEqual([
+      "chipFixed",
+      "chipPercent",
       "code",
       "discountFixed",
       "discountPercent",
@@ -52,6 +56,20 @@ describe("the words of the public window", () => {
     expect(en.promoModal.discountPercent).toBe("{value}% off");
     expect(es.promoModal.discountFixed).toBe("{amount} de descuento");
     expect(en.promoModal.discountFixed).toBe("{amount} off");
+  });
+
+  test("the chip beside the code says the figure alone; the whole phrase is the pill's", () => {
+    expect(es.promoModal.chipPercent).toBe("{value} %");
+    expect(en.promoModal.chipPercent).toBe("{value}%");
+    expect(es.promoModal.chipFixed).toBe("{amount}");
+    expect(en.promoModal.chipFixed).toBe("{amount}");
+    // The window hands the chip its own words and the pill the long ones.
+    const source = readFileSync(
+      join(import.meta.dir, "promo-modal.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("discountLine={chipText}");
+    expect(source).toContain('label={discountText ?? t("reopen.offer")}');
   });
 
   test("a link to another site says it opens a new tab, in the visitor's language", () => {

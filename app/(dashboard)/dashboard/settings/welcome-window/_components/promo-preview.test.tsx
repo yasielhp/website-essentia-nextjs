@@ -61,28 +61,30 @@ const frameOf = (html: string) =>
 const belowOf = (html: string) => html.slice(html.indexOf(BELOW));
 
 describe("the chip of the coupon", () => {
-  test("a percent says what it takes off, as the real window says it", () => {
+  test("a percent says the figure alone, as the real window's chip says it", () => {
     const html = render({ discount: { kind: "percent", value: 10 } });
     expect(frameOf(html)).toContain("BIENVENIDA10");
-    expect(frameOf(html)).toContain("10 % de descuento");
-    expect(
-      render({ discount: { kind: "percent", value: 10 } }, "en"),
-    ).toContain("10% off");
+    expect(frameOf(html)).toContain("<span>10 %</span>");
+    // «de descuento» left the chip on 2026-12-07 (the owner's choice).
+    expect(frameOf(html)).not.toContain("de descuento");
+    const english = render({ discount: { kind: "percent", value: 10 } }, "en");
+    expect(english).toContain("<span>10%</span>");
+    expect(english).not.toContain("% off");
   });
 
   test("a fixed amount is money, in euros, from cents", () => {
     const html = render({ discount: { kind: "fixed", cents: 700 } });
     // As the real window prints it: the same function makes the amount.
-    expect(frameOf(html)).toMatch(/7(,00)?\s€ de descuento/);
+    expect(frameOf(html)).toMatch(/<span>7(,00)?\s€<\/span>/);
     expect(render({ discount: { kind: "fixed", cents: 700 } }, "en")).toContain(
-      "€7 off",
+      "<span>€7</span>",
     );
   });
 
   test("the chip is the code, a dot and the discount, in one dashed pill", () => {
     const html = render({ discount: { kind: "percent", value: 25 } });
     expect(frameOf(html)).toMatch(
-      /border-dashed[^>]*>\s*<span[^>]*>BIENVENIDA10<\/span><span aria-hidden="true">·<\/span><span>25 % de descuento<\/span>/,
+      /border-dashed[^>]*>\s*<span[^>]*>BIENVENIDA10<\/span><span aria-hidden="true">·<\/span><span>25 %<\/span>/,
     );
   });
 
@@ -105,13 +107,13 @@ describe("the chip of the coupon", () => {
 
   test("the chip speaks the language of the TEXT on screen, not the dashboard's", () => {
     // A Spanish dashboard previewing the English tab: the visitor would read
-    // "10% off" and "€7 off" there, next to the English title.
+    // "10%" and "€7" there (not «10 %» and «7 €»), next to the English title.
     const percent = render(
       { discount: { kind: "percent", value: 10 }, language: "en" },
       "es",
     );
-    expect(frameOf(percent)).toContain("10% off");
-    expect(frameOf(percent)).not.toContain("de descuento");
+    expect(frameOf(percent)).toContain("<span>10%</span>");
+    expect(frameOf(percent)).not.toContain("<span>10 %</span>");
     expect(
       frameOf(
         render(
@@ -119,23 +121,23 @@ describe("the chip of the coupon", () => {
           "es",
         ),
       ),
-    ).toContain("€7 off");
+    ).toContain("<span>€7</span>");
     // and the other way round: an English dashboard, the Spanish tab
     const spanish = render(
       { discount: { kind: "fixed", cents: 700 }, language: "es" },
       "en",
     );
-    expect(frameOf(spanish)).toMatch(/7(,00)?\s€ de descuento/);
-    expect(frameOf(spanish)).not.toContain(" off");
+    expect(frameOf(spanish)).toMatch(/<span>7(,00)?\s€<\/span>/);
+    expect(frameOf(spanish)).not.toContain("€7");
     // the dashboard's own sentences below the frame stay in the dashboard's language
     expect(belowOf(percent)).toContain("Lleva a: reservar (por defecto)");
   });
 
   test("it uses the site's own words, so they cannot drift", () => {
-    expect(esCommon.promoModal.discountFixed).toBe("{amount} de descuento");
-    expect(enCommon.promoModal.discountFixed).toBe("{amount} off");
-    expect(esCommon.promoModal.discountPercent).toBe("{value} % de descuento");
-    expect(enCommon.promoModal.discountPercent).toBe("{value}% off");
+    expect(esCommon.promoModal.chipFixed).toBe("{amount}");
+    expect(enCommon.promoModal.chipFixed).toBe("{amount}");
+    expect(esCommon.promoModal.chipPercent).toBe("{value} %");
+    expect(enCommon.promoModal.chipPercent).toBe("{value}%");
   });
 });
 

@@ -116,6 +116,15 @@ export default function PromoModal({
       : line.key === "discountPercent"
         ? t("discountPercent", line.values)
         : t("discountFixed", line.values);
+  // The chip beside the code says the figure alone («10 %», the owner's
+  // choice of 2026-12-07): the code and the button around it already say it
+  // is a discount. The pill keeps the whole phrase, since it stands alone.
+  const chipText =
+    line === null
+      ? null
+      : line.key === "discountPercent"
+        ? t("chipPercent", line.values)
+        : t("chipFixed", line.values);
 
   return (
     <>
@@ -136,7 +145,7 @@ export default function PromoModal({
         <PromoDialog
           text={reply.text}
           code={reply.code}
-          discountLine={discountText}
+          discountLine={chipText}
           codeLabel={t("code")}
           closeLabel={tCommon("close")}
           newTabLabel={t("newTab")}

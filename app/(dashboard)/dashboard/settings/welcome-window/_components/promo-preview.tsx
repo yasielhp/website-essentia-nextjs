@@ -32,8 +32,8 @@ const COMMON = { es: esCommon, en: enCommon } as const;
  * button is always there, instead of a fixed frame that cut the end off.
  *
  * The coupon's chip is the real window's: the code and, beside it, what the
- * coupon takes off, said with the very words the site uses
- * (`common.promoModal.discountPercent` / `discountFixed`, through the same
+ * coupon takes off, said with the very words the site's chip uses (the figure
+ * alone: `common.promoModal.chipPercent` / `chipFixed`, through the same
  * `discountLine`) in the language of the text on screen, as a visitor reading
  * the site in it would see them, whatever language the dashboard is in.
  *
@@ -84,8 +84,8 @@ export function PromoPreview({
     line === null
       ? null
       : line.key === "discountPercent"
-        ? tPromo("discountPercent", line.values)
-        : tPromo("discountFixed", line.values);
+        ? tPromo("chipPercent", line.values)
+        : tPromo("chipFixed", line.values);
 
   return (
     <div className="flex flex-col gap-3">
