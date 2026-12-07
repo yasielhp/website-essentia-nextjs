@@ -1,0 +1,148 @@
+"use client";
+
+import { useId, useState, type KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
+import { ConfirmDialog } from "../../messages/email/confirm-dialog";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import { isDirty } from "@/lib/whatsapp/agent/editor-state";
+import { CorrectionsPanel } from "./corrections-panel";
+import { PlaygroundPanel } from "./playground-panel";
+import { PromptEditor } from "./prompt-editor";
+import { useAgentEditor } from "./use-agent-editor";
+
+type Tab = "prompt" | "corrections";
+const TABS: readonly Tab[] = ["prompt", "corrections"];
+
+/**
+ * The page's two sections, as tabs of ONE page and both kept mounted (the one
+ * that is not shown is only hidden): what was typed in the editor survives a
+ * visit to the corrections, a conversation of the playground survives it too,
+ * and a draft the suggestion just wrote is already in the editor when it is
+ * opened. The editor's state lives here because the corrections need it (a
+ * suggestion is only asked on a saved prompt, and it hands back the new one).
+ *
+ * Unsaved text is protected: a link that would leave the page asks first, and
+ * the browser asks before the tab is closed.
+ */
+export function AgentWorkspace({ configured }: { configured: boolean }) {
+  const t = useTranslations("dashboard.whatsappAgent");
+  const id = useId();
+  const editor = useAgentEditor();
+  const [tab, setTab] = useState<Tab>("prompt");
+  // The corrections are read the first time they are opened, not before.
+  const [visited, setVisited] = useState(false);
+  const guard = useUnsavedGuard(
+    isDirty(editor.state) && editor.state.busy === null,
+  );
+
+  const tabId = (value: Tab) => `${id}-tab-${value}`;
+  const panelId = (value: Tab) => `${id}-panel-${value}`;
+
+  function show(next: Tab) {
+    setTab(next);
+    if (next === "corrections") setVisited(true);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const target =
+      event.key === "Home"
+        ? TABS[0]
+        : event.key === "End"
+          ? TABS[TABS.length - 1]
+          : step !== 0
+            ? TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]
+            : undefined;
+    if (!target) return;
+    event.preventDefault();
+    show(target);
+    document.getElementById(tabId(target))?.focus();
+  }
+
+  return (
+    <div className="px-6 py-8 lg:px-10">
+      <h1 className="font-display text-petroleum-700 text-3xl">{t("title")}</h1>
+      <p className="text-petroleum-400 mt-2 max-w-3xl text-sm">{t("intro")}</p>
+      <p
+        role="note"
+        className="text-petroleum-500 bg-sand-100 mt-3 max-w-3xl rounded-xl px-4 py-3 text-sm"
+      >
+        {t("notConnected")}
+      </p>
+
+      <div
+        role="tablist"
+        aria-label={t("tabs.label")}
+        onKeyDown={onKeyDown}
+        className="border-sand-200 mt-6 flex gap-1 border-b"
+      >
+        {TABS.map((value) => (
+          <button
+            key={value}
+            id={tabId(value)}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            aria-controls={panelId(value)}
+            tabIndex={tab === value ? 0 : -1}
+            onClick={() => show(value)}
+            className={`focus-visible:ring-petroleum-500 -mb-px min-h-11 rounded-t-lg border-b-2 px-5 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none ${
+              tab === value
+                ? "border-petroleum-700 text-petroleum-700"
+                : "text-petroleum-400 hover:text-petroleum-700 border-transparent"
+            }`}
+          >
+            {t(`tabs.${value}`)}
+          </button>
+        ))}
+      </div>
+
+      <div
+        id={panelId("prompt")}
+        role="tabpanel"
+        aria-labelledby={tabId("prompt")}
+        hidden={tab !== "prompt"}
+        className="mt-6"
+      >
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <PromptEditor editor={editor} />
+          <PlaygroundPanel configured={configured} editor={editor.state} />
+        </div>
+      </div>
+
+      <div
+        id={panelId("corrections")}
+        role="tabpanel"
+        aria-labelledby={tabId("corrections")}
+        hidden={tab !== "corrections"}
+        className="mt-6"
+      >
+        {visited && (
+          <CorrectionsPanel
+            configured={configured}
+            editor={editor}
+            onShowEditor={() => {
+              show("prompt");
+              document.getElementById(tabId("prompt"))?.focus();
+            }}
+          />
+        )}
+      </div>
+
+      {guard.pending && (
+        <ConfirmDialog
+          title={t("discard.title")}
+          body={t("discard.body")}
+          yesLabel={t("discard.yes")}
+          workingLabel={t("discard.yes")}
+          noLabel={t("discard.no")}
+          returnTo={tabId("prompt")}
+          busy={false}
+          onCancel={guard.stay}
+          onConfirm={guard.leave}
+        />
+      )}
+    </div>
+  );
+}
