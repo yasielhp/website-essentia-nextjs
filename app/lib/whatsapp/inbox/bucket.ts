@@ -3,7 +3,7 @@ import type { Storage } from "@/lib/supabase-client";
 /**
  * The private bucket of the WhatsApp inbox: what clients send (photos, voice
  * notes, documents), copied here the moment it arrives because Meta keeps a
- * file about 30 days and gives out its address for 5 minutes.
+ * file 7 days and gives out its address for 5 minutes.
  *
  * The bucket has NO policy: only the service key reaches it, so nothing in it
  * is readable with the public key. Files are kept under

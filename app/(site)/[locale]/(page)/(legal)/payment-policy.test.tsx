@@ -502,11 +502,13 @@ describe("the Privacy Policy, on where the data is kept", () => {
  * the retention, the life of a file's address, the wait before the alert email
  * or the opening hours without the policy fails here).
  *
- * The text is a PROPOSAL for the lawyer, written from the facts the two builds
- * reported: it is not covered by the 2026-12-06 review, and the source says so
- * (`PROPOSED 2026-12-07`). What nobody has verified is not in the text:
- * Anthropic's processing contract, its transfer mechanism and its own
- * retention.
+ * The text was written from the facts the two builds reported and REVIEWED on
+ * 2026-12-07 by the assistant at the owner's request (not a lawyer's opinion;
+ * the source says so, `REVIEWED 2026-12-07`). What it says about Anthropic (a
+ * processor under its data processing addendum, the standard contractual
+ * clauses, no training, 30 days) was read on Anthropic's own pages that day;
+ * what Meta keeps is said without a figure (7 days that day, not the 30 the
+ * first draft said).
  */
 describe("the Privacy Policy, on WhatsApp conversations and the automatic assistant", () => {
   test("the figures the policy states are the code's own", () => {
@@ -529,7 +531,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       "con el estado de cada mensaje (enviado, entregado, leído o fallido)",
     );
     expect(privacyEs).toContain(
-      "No le pedimos datos de salud por WhatsApp; si nos los cuenta por su cuenta, se guardan con la conversación",
+      "No le pedimos datos de salud por WhatsApp y le rogamos que no nos los envíe por este canal; si aun así nos los cuenta, se guardan con la conversación",
     );
     expect(privacyEn).toContain(
       "WhatsApp conversations: the messages you write to the centre's WhatsApp number",
@@ -543,7 +545,22 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       "with the state of each message (sent, delivered, read or failed)",
     );
     expect(privacyEn).toContain(
-      "We do not ask you for health data over WhatsApp; if you tell us some on your own, it is stored with the conversation",
+      "We do not ask you for health data over WhatsApp and we ask you not to send it through this channel; if you tell us some all the same, it is stored with the conversation",
+    );
+  });
+
+  test("say on what basis health details a person volunteers are used: her express authorisation, for answering only, withdrawn by asking for the deletion", () => {
+    expect(privacyEs).toContain(
+      "los que necesitamos para un tratamiento se recogen solo en el consentimiento informado",
+    );
+    expect(privacyEs).toContain(
+      "al hacerlo nos autoriza de forma expresa a tratarlos con el único fin de responderle (arts. 6.1.a y 9.2.a); no los usamos para nada más y puede retirar esa autorización en cualquier momento pidiéndonos que borremos la conversación",
+    );
+    expect(privacyEn).toContain(
+      "what we need for a treatment is collected only in the informed consent",
+    );
+    expect(privacyEn).toContain(
+      "by doing so you expressly authorise us to use them for the sole purpose of answering you (Arts. 6(1)(a) and 9(2)(a)); we use them for nothing else, and you may withdraw that authorisation at any time by asking us to delete the conversation",
     );
   });
 
@@ -581,9 +598,17 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
-  test("say Meta carries the messages and keeps the files about 30 days, and where it all is stored", () => {
+  test("say Meta carries the messages as a processor and keeps the files only for a time (no figure: it is Meta's, and it was 7 days, not 30), and where it all is stored", () => {
     expect(privacyEs).toContain(
-      "pasa por Meta, que lo transporta y conserva los archivos que usted envía durante unos 30 días",
+      "pasa por Meta, que lo transporta como encargado del tratamiento y conserva los archivos que usted envía solo de forma temporal, para que podamos recogerlos",
+    );
+    expect(privacyEs).toContain(
+      "se rige además por las condiciones y la política de privacidad de WhatsApp",
+    );
+    expect(privacyEs).not.toContain("unos 30 días");
+    expect(privacyEn).not.toContain("about 30 days");
+    expect(privacyEn).toContain(
+      "is also governed by WhatsApp's terms and privacy policy",
     );
     expect(privacyEs).toContain(
       "sus conversaciones de WhatsApp con nosotros) se guardan en nuestra propia base de datos",
@@ -592,7 +617,7 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       "Los archivos que nos envía por WhatsApp se guardan en un almacén privado de ese mismo servidor",
     );
     expect(privacyEn).toContain(
-      "passes through Meta, which carries it and keeps the files you send for about 30 days",
+      "passes through Meta, which carries it as a data processor and keeps the files you send only temporarily, so that we can collect them",
     );
     expect(privacyEn).toContain(
       "your WhatsApp conversations with us) is stored in our own database",
@@ -615,7 +640,11 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEs).toContain(
       "La lista de números que han enviado BAJA o STOP no se toca en ese borrado y no caduca",
     );
-    expect(privacyEs).toContain("hoy la borramos a mano");
+    expect(privacyEs).toContain(
+      "Si quiere que borremos una conversación antes de ese plazo, pídanoslo como se explica en el apartado 8 y la borraremos",
+    );
+    // How we do it is not hers to know, and "by hand" promised nothing.
+    expect(privacyEs).not.toContain("a mano");
     expect(privacyEn).toContain(
       `${RETENTION_MONTHS} months from the last message of each conversation`,
     );
@@ -628,7 +657,10 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEn).toContain(
       "The list of numbers that have sent STOP or BAJA is not touched by that deletion and does not expire",
     );
-    expect(privacyEn).toContain("today we delete it by hand");
+    expect(privacyEn).toContain(
+      "If you want us to delete a conversation before that period, ask us as explained in section 8 and we will delete it",
+    );
+    expect(privacyEn).not.toContain("by hand");
   });
 
   test("say the free-text answer window and that BAJA or STOP blocks every template, notice and campaign", () => {
@@ -649,14 +681,23 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
   /**
    * The assistant is NOT connected to WhatsApp in this build (step 2b is not
    * built): the sentence that says so is pinned, and whoever connects it must
-   * change that sentence, the retention and the legal basis in the same commit
-   * (and have the processing contract with Anthropic).
+   * change that sentence, the retention and the legal basis in the same commit.
+   * What the page promises about the day it IS connected (it says it is
+   * automatic, a person on request, the Policy updated first) is pinned too.
    */
   test("say the assistant is not connected to WhatsApp, that Anthropic is its provider and what a test sends", () => {
     expect(privacyEs).toContain(
       "Hoy no está conectado a WhatsApp: no responde a ninguna persona y los mensajes que usted nos escribe no se envían a su proveedor",
     );
-    expect(privacyEs).toContain("Su proveedor es Anthropic (Estados Unidos)");
+    expect(privacyEs).toContain(
+      "Antes de conectarlo actualizaremos esta Política; cuando lo esté, se presentará siempre como asistente automático y usted podrá pedir en cualquier momento que le atienda una persona",
+    );
+    expect(privacyEs).toContain(
+      "Su proveedor es Anthropic (Anthropic Ireland, Limited; el modelo se ejecuta en Estados Unidos), que actúa como encargado del tratamiento en virtud de su acuerdo de tratamiento de datos, que incorpora las cláusulas contractuales tipo de la Comisión Europea",
+    );
+    expect(privacyEs).toContain(
+      "Anthropic no usa estos datos para entrenar sus modelos y los borra de sus sistemas en un plazo de 30 días, salvo que deba conservarlos más tiempo por ley o para investigar un uso indebido",
+    );
     expect(privacyEs).toContain(
       "Con una clienta inventada no se envía ningún dato de ninguna persona real",
     );
@@ -672,7 +713,15 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     expect(privacyEn).toContain(
       "Today it is not connected to WhatsApp: it answers no one, and the messages you write to us are not sent to its provider",
     );
-    expect(privacyEn).toContain("Its provider is Anthropic (United States)");
+    expect(privacyEn).toContain(
+      "Before we connect it we will update this Policy; once it is connected, it will always introduce itself as an automatic assistant and you will be able to ask at any time to be looked after by a person",
+    );
+    expect(privacyEn).toContain(
+      "Its provider is Anthropic (Anthropic Ireland, Limited; the model runs in the United States), which acts as a data processor under its data processing addendum, which incorporates the European Commission's standard contractual clauses",
+    );
+    expect(privacyEn).toContain(
+      "Anthropic does not use this data to train its models and deletes it from its systems within 30 days, unless it must keep it longer by law or to investigate misuse",
+    );
     expect(privacyEn).toContain(
       "With an invented client no data of any real person is sent",
     );
@@ -685,12 +734,33 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
-  test("say how long the assistant's tests and ratings are kept: no automatic period is set yet", () => {
+  test("say whose record a test may use: an invented client, a team member's own, anybody else's only with her agreement", () => {
     expect(privacyEs).toContain(
-      "todavía no hemos fijado un plazo de borrado automático para las conversaciones de prueba ni para las valoraciones",
+      "su propia ficha o la de otra persona del equipo, y la de cualquier otra persona solo si esta lo ha autorizado antes",
+    );
+    expect(privacyEs).toContain(
+      "Las pruebas se hacen con clientas inventadas o con las fichas de las propias personas del equipo; la ficha de otra persona solo se usa si esta lo ha autorizado antes (art. 6.1.a)",
     );
     expect(privacyEn).toContain(
-      "we have not yet set an automatic deletion period for the test conversations or the ratings",
+      "their own record or that of another team member, and anybody else's only if that person has agreed beforehand",
+    );
+    expect(privacyEn).toContain(
+      "The tests are run with invented clients or with the records of the team members themselves; another person's record is used only if that person has agreed beforehand (Art. 6(1)(a))",
+    );
+  });
+
+  test("say how long the assistant's tests and ratings are kept: the criterion (while it is tested or in use), no automatic period, and erased on request", () => {
+    expect(privacyEs).toContain(
+      "se conservan mientras el asistente esté en pruebas o en uso, porque son el historial con el que se corrige; no tienen un plazo de borrado automático",
+    );
+    expect(privacyEs).toContain(
+      "puede pedirnos en cualquier momento que la borremos y la borraremos",
+    );
+    expect(privacyEn).toContain(
+      "are kept while the assistant is being tested or is in use, because they are the history it is corrected from; they have no automatic deletion period",
+    );
+    expect(privacyEn).toContain(
+      "you can ask us at any time to delete it, and we will",
     );
   });
 
@@ -728,22 +798,24 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
-  test("the sources mark every new paragraph as a proposal, equally in both languages, and carry no pending-review mark", () => {
+  test("the sources mark every one of these paragraphs as reviewed on 2026-12-07, equally in both languages, say whose review it is and leave no proposal mark", () => {
     const code = (file: string) =>
       readFileSync(join(import.meta.dir, "privacy", file), "utf8");
-    const proposed = (src: string) =>
-      src.match(/\{\/\* PROPOSED 2026-12-07[^]*?\*\/\}/g) ?? [];
+    const reviewed = (src: string) =>
+      src.match(/\{\/\* REVIEWED 2026-12-07[^]*?\*\/\}/g) ?? [];
     const es = code("content-es.tsx");
     const en = code("content-en.tsx");
-    expect(proposed(es).length).toBe(5);
-    expect(proposed(en).length).toBe(5);
+    expect(reviewed(es).length).toBe(5);
+    expect(reviewed(en).length).toBe(5);
     for (const src of [es, en]) {
-      expect(src).toContain("NOT COVERED BY THAT REVIEW");
+      expect(src).toContain(" * REVIEWED 2026-12-07, by the same reviewer");
+      expect(src).toContain("not a lawyer's opinion");
+      expect(src).not.toContain("PROPOSED");
+      expect(src).not.toContain("NOT COVERED BY THAT REVIEW");
       expect(src).not.toContain("DRAFT, pending legal review");
-      // A proposal is not a review: none of the new marks claims to be one.
-      for (const mark of proposed(src)) {
-        expect(mark).not.toContain("REVIEWED");
-      }
+      // What must happen before the assistant talks to a client stays written.
+      expect(src).toContain("BEFORE THE ASSISTANT IS CONNECTED TO");
+      expect(src).toContain("THE API ACCOUNT MUST BE THE CENTRE'S OWN");
     }
   });
 });

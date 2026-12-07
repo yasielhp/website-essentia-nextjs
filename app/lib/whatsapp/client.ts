@@ -770,7 +770,7 @@ export type MediaInfoResult =
       fileSize: number | null;
     }
   | { status: "not_configured" }
-  /** Meta no longer has the file (it keeps them about 30 days) or never did. */
+  /** Meta no longer has the file (it keeps them 7 days) or never did. */
   | { status: "gone" }
   | { status: "failed"; error: string; retryable: boolean };
 

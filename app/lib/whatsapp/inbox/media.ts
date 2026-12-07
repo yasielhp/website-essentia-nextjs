@@ -20,7 +20,7 @@ import {
  * Copies the files clients send into our own private bucket.
  *
  * SERVER ONLY. Meta gives a file's address for five minutes and keeps the file
- * about 30 days, so what arrives is copied at once: the webhook records the
+ * 7 days, so what arrives is copied at once: the webhook records the
  * message with `media.state = 'pending'` and, after it has answered, hands the
  * message ids here. Whatever does not finish stays `pending` and is picked up
  * again (when somebody opens the message, and by the cron of the inbox), so
@@ -329,7 +329,7 @@ export const PENDING_BATCH = 25;
  * cut off, or Meta may have hiccuped. Younger than `PENDING_MIN_AGE_MS` it is
  * not here (the copy that started with the message is probably still
  * running), and at most `PENDING_BATCH` come back, NEWEST first: a file Meta
- * will never give (it keeps them about 30 days, and answers "gone", which ends
+ * will never give (it keeps them 7 days, and answers "gone", which ends
  * as `failed`) must not starve the ones that can still be had. An error is an
  * empty list, said in the log: the next run asks again.
  */

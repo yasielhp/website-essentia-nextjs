@@ -14,20 +14,39 @@ import Link from "next/link";
  * collected, the providers, where the data is, the retention the code
  * applies); when one of them changes, change this page in the same commit.
  *
- * NOT COVERED BY THAT REVIEW: the paragraphs about WhatsApp conversations and
- * the automatic assistant (sections 2 to 6, each marked `PROPOSED 2026-12-07`
- * in a comment). They were written on 2026-12-07 for the WhatsApp inbox and the
- * AI assistant's playground (docs/plans/2026-12-06-whatsapp-inbox-plan.md) from
- * the facts the two builds reported (app/lib/whatsapp/inbox/ and
- * app/lib/whatsapp/agent/), as a PROPOSAL for the lawyer, not as a legal
- * conclusion. Open for her: the legal basis of the conversations (legitimate
- * interest or pre-contractual measures) and of the health details a client
- * volunteers; Anthropic's processing contract, transfer mechanism and own
- * retention terms; how long the assistant's tests and ratings are kept (nothing
- * purges them today); and a way to erase one conversation before its 12 months
- * (today it is done by hand). When the assistant is connected to WhatsApp (step
- * 2b) the sentence that says it is not must change in the same commit.
- * `payment-policy.test.tsx` pins both.
+ * REVIEWED 2026-12-07, by the same reviewer and with the same caveat (the
+ * assistant, at the owner's request: not a lawyer's opinion): the paragraphs
+ * about WhatsApp conversations and the automatic assistant (sections 2 to 6,
+ * each marked `REVIEWED 2026-12-07` in a comment), written for the WhatsApp
+ * inbox and the AI assistant's playground
+ * (docs/plans/2026-12-06-whatsapp-inbox-plan.md). What that review settled:
+ *  - Conversations a person starts: legitimate interest and, for an
+ *    appointment or a service, pre-contractual steps (Arts. 6(1)(f) and (b)).
+ *  - Health details she volunteers (Art. 9): we do not ask for them and ask
+ *    her not to send them; sending them all the same is her express
+ *    authorisation to use them only to answer her (Art. 9(2)(a)), withdrawn by
+ *    asking for the conversation to be deleted. Access is administrators only.
+ *  - Meta (WhatsApp) is a processor under WhatsApp's Business Data Processing
+ *    Terms and keeps a received file only for a short time (7 days on
+ *    2026-12-07, Cloud API media reference): the text gives no figure.
+ *  - Anthropic is a processor: its Data Processing Addendum is part of its
+ *    Commercial Terms (no signature needed), the contracting entity for an EEA
+ *    customer is Anthropic Ireland, Limited, transfers are under the standard
+ *    contractual clauses, it does not train on customer content and deletes
+ *    inputs and outputs within 30 days (all read on Anthropic's own pages on
+ *    2026-12-07). THE API ACCOUNT MUST BE THE CENTRE'S OWN for that contract to
+ *    bind Anthropic to the centre.
+ *  - Tests of the assistant use invented clients; a real person's record only
+ *    when it is a team member's own or that person agreed beforehand. That is
+ *    a promise of this page: the playground says it where a contact is chosen.
+ *  - The tests and ratings have no fixed period: the text gives the criterion
+ *    (Art. 13(2)(a)) and the right to have them erased.
+ * STILL OPEN: a button to erase one conversation before its 12 months (today
+ * it is done on request, by hand). BEFORE THE ASSISTANT IS CONNECTED TO
+ * WHATSAPP (step 2b): change the sentence that says it is not, in the same
+ * commit; do a data protection impact assessment (Art. 35: a new technology
+ * that may meet health details); and keep the assistant introducing itself as
+ * automatic (Art. 50 of the EU AI Act). `payment-policy.test.tsx` pins both.
  */
 export function PrivacyEN() {
   return (
@@ -102,7 +121,7 @@ export function PrivacyEN() {
           <strong>Communications data:</strong> messages sent via our contact
           form, by email or by WhatsApp.
         </li>
-        {/* PROPOSED 2026-12-07 (see the header): what the WhatsApp inbox
+        {/* REVIEWED 2026-12-07 (see the header): what the WhatsApp inbox
             stores (app/lib/whatsapp/inbox/: every inbound kind, STOP and BAJA
             included, the sender's number and profile name, and what the team
             answers with its delivery state). */}
@@ -113,8 +132,9 @@ export function PrivacyEN() {
           and button replies; a STOP or BAJA message is stored too), your phone
           number, the name of your WhatsApp profile and what we answer you, with
           the state of each message (sent, delivered, read or failed). We do not
-          ask you for health data over WhatsApp; if you tell us some on your
-          own, it is stored with the conversation.
+          ask you for health data over WhatsApp and we ask you not to send it
+          through this channel; if you tell us some all the same, it is stored
+          with the conversation.
         </li>
         <li>
           <strong>Technical data:</strong> IP address, browser type, device
@@ -165,11 +185,10 @@ export function PrivacyEN() {
           : our legitimate interest in following up the service provided (Art.
           6(1)(f)); you may object at any time.
         </li>
-        {/* PROPOSED 2026-12-07 (see the header): the legal bases below are
-            the proposal of docs/plans/2026-12-06-whatsapp-inbox-plan.md, for
-            the lawyer to confirm; the one for the health details a client
-            volunteers (explicit consent here, or her own manifest disclosure)
-            is the one she must decide. */}
+        {/* REVIEWED 2026-12-07 (see the header): the legal bases of the
+            conversations and of the assistant's tests. Health details a
+            client volunteers: we ask her not to send them, and sending them
+            is her express authorisation for the one purpose of answering. */}
         <li>
           <strong>
             Looking after you on WhatsApp when you write to the centre&apos;s
@@ -179,10 +198,14 @@ export function PrivacyEN() {
           looking after the people who contact us on their own initiative and,
           when the message is about an appointment or a service you want to buy,
           taking steps before a contract or performing the contract you ask for
-          (Arts. 6(1)(f) and 6(1)(b)); you may object at any time. If you tell
-          us health details on your own, we use them only to answer you, with
-          your explicit consent (Arts. 6(1)(a) and 9(2)(a)), which you may
-          withdraw at any time by asking us to delete the conversation.
+          (Arts. 6(1)(f) and 6(1)(b)); you may object at any time. We do not ask
+          for health data through this channel: what we need for a treatment is
+          collected only in the informed consent. If you send us health details
+          on your own initiative all the same, by doing so you expressly
+          authorise us to use them for the sole purpose of answering you (Arts.
+          6(1)(a) and 9(2)(a)); we use them for nothing else, and you may
+          withdraw that authorisation at any time by asking us to delete the
+          conversation.
         </li>
         <li>
           <strong>
@@ -190,7 +213,10 @@ export function PrivacyEN() {
             assistant
           </strong>
           , which only administrators use: our legitimate interest in the
-          quality of our service (Art. 6(1)(f)); you may object at any time.
+          quality of our service (Art. 6(1)(f)); you may object at any time. The
+          tests are run with invented clients or with the records of the team
+          members themselves; another person&apos;s record is used only if that
+          person has agreed beforehand (Art. 6(1)(a)).
         </li>
         <li>
           <strong>
@@ -279,7 +305,7 @@ export function PrivacyEN() {
         form. We keep your consent and your number until you opt out, and the
         suppression list for as long as it is needed to respect your decision.
       </p>
-      {/* PROPOSED 2026-12-07 (see the header): what the inbox does with a
+      {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,
           the 60 s signed address of a file, the context lines of the thread,
           the 15-minute alert email without any message text, the 24-hour
@@ -305,8 +331,10 @@ export function PrivacyEN() {
         the name we know each person by (the one on her record, or her WhatsApp
         profile name, or her number) and since when; that email never includes
         the text of your messages. Like any WhatsApp message, yours passes
-        through Meta, which carries it and keeps the files you send for about 30
-        days.
+        through Meta, which carries it as a data processor and keeps the files
+        you send only temporarily, so that we can collect them. Your own use of
+        the WhatsApp application is also governed by WhatsApp&apos;s terms and
+        privacy policy.
       </p>
       <p>
         We answer you in free text during the 24 hours that follow your last
@@ -315,14 +343,15 @@ export function PrivacyEN() {
         matter how much time passes; we can only answer you in free text, within
         those 24 hours, to a message you have written to us.
       </p>
-      {/* PROPOSED 2026-12-07 (see the header): the assistant of phase 2a
+      {/* REVIEWED 2026-12-07 (see the header): the assistant of phase 2a
           (app/lib/whatsapp/agent/). IT IS NOT CONNECTED TO WHATSAPP: no
           webhook launches it and no client's message reaches the model. The
           sentence that says so must change in the same commit as step 2b.
           What a turn, a suggestion and a repetition send is the list the
           agent build reported (tools.ts, prompt.ts, suggest.ts, rerun.ts).
-          Not stated here, because nobody has verified it: Anthropic's
-          processing contract, its transfer mechanism and its own retention. */}
+          Anthropic's contract, entity, transfer mechanism, training and
+          retention terms as read on its own pages on 2026-12-07 (the header
+          has the list). */}
       <p>
         <strong>
           Automatic WhatsApp customer-care assistant (in testing).
@@ -330,30 +359,38 @@ export function PrivacyEN() {
         We are preparing an artificial intelligence assistant to look after the
         centre&apos;s WhatsApp. Today it is not connected to WhatsApp: it
         answers no one, and the messages you write to us are not sent to its
-        provider. Only administrators try it out, from the panel, pretending to
-        be an invented client or, if they choose, a contact that already exists.
-        Its provider is Anthropic (United States), which acts as a data
-        processor; that transfer is covered like the others in this Policy (see
-        section 6). In a test, Anthropic receives the assistant&apos;s
-        instructions, the messages the administrator writes as if she were the
-        client, the assistant&apos;s earlier answers and what the assistant
-        looks up: the treatments with their length and price, the free slots,
-        the booking link and the reason it writes when it would hand a
-        conversation over to a person. With an invented client no data of any
-        real person is sent. If an existing contact has been chosen, her first
-        name and her upcoming and most recent past appointments are also sent,
-        each with only the treatment, the day, the time and the status; never
-        her notes, surname, address, phone, email or payment details.
-        Administrators can also ask Anthropic to propose changes to the
-        assistant&apos;s instructions from rated test conversations, or to
-        repeat saved test conversations: those conversations are then sent, and
-        they may repeat appointment details if the assistant wrote them in an
-        answer, and a conversation held with an existing contact reads her
-        appointments again. We store on our server the test conversations (with
-        what the assistant looked up) and the administrators&apos; ratings (with
-        a copy of the conversation up to the rated answer): each test
-        conversation is seen only by the person who held it, and the ratings and
-        their copy are seen by all administrators.
+        provider. Before we connect it we will update this Policy; once it is
+        connected, it will always introduce itself as an automatic assistant and
+        you will be able to ask at any time to be looked after by a person. Only
+        administrators try it out, from the panel, pretending to be an invented
+        client or, if they choose, a contact that already exists: their own
+        record or that of another team member, and anybody else&apos;s only if
+        that person has agreed beforehand. Its provider is Anthropic (Anthropic
+        Ireland, Limited; the model runs in the United States), which acts as a
+        data processor under its data processing addendum, which incorporates
+        the European Commission&apos;s standard contractual clauses (see section
+        6). Under its terms, Anthropic does not use this data to train its
+        models and deletes it from its systems within 30 days, unless it must
+        keep it longer by law or to investigate misuse. In a test, Anthropic
+        receives the assistant&apos;s instructions, the messages the
+        administrator writes as if she were the client, the assistant&apos;s
+        earlier answers and what the assistant looks up: the treatments with
+        their length and price, the free slots, the booking link and the reason
+        it writes when it would hand a conversation over to a person. With an
+        invented client no data of any real person is sent. If an existing
+        contact has been chosen, her first name and her upcoming and most recent
+        past appointments are also sent, each with only the treatment, the day,
+        the time and the status; never her notes, surname, address, phone, email
+        or payment details. Administrators can also ask Anthropic to propose
+        changes to the assistant&apos;s instructions from rated test
+        conversations, or to repeat saved test conversations: those
+        conversations are then sent, and they may repeat appointment details if
+        the assistant wrote them in an answer, and a conversation held with an
+        existing contact reads her appointments again. We store on our server
+        the test conversations (with what the assistant looked up) and the
+        administrators&apos; ratings (with a copy of the conversation up to the
+        rated answer): each test conversation is seen only by the person who
+        held it, and the ratings and their copy are seen by all administrators.
       </p>
 
       <h2>5. Data Retention</h2>
@@ -391,11 +428,12 @@ export function PrivacyEN() {
           WhatsApp suppression list, for as long as it is needed to respect your
           opt-out.
         </li>
-        {/* PROPOSED 2026-12-07 (see the header): RETENTION_MONTHS = 12 in
+        {/* REVIEWED 2026-12-07 (see the header): RETENTION_MONTHS = 12 in
             app/lib/whatsapp/inbox/retention.ts, run by the cron of the inbox;
             the list of numbers that said BAJA or STOP
             (whatsapp_suppressed_phones) is not touched by that purge and has
-            no expiry; nothing purges the assistant's tables today. */}
+            no expiry; nothing purges the assistant's tables: the text gives the
+            criterion, not a period. */}
         <li>
           <strong>WhatsApp conversations:</strong> 12 months from the last
           message of each conversation; after that the conversation, its
@@ -404,16 +442,15 @@ export function PrivacyEN() {
           The list of numbers that have sent STOP or BAJA is not touched by that
           deletion and does not expire, so that we never send them notices or
           campaigns again. If you want us to delete a conversation before that
-          period, write to us as explained in section 8: today we delete it by
-          hand.
+          period, ask us as explained in section 8 and we will delete it.
         </li>
         <li>
           <strong>Tests and ratings of the automatic assistant:</strong> the
           test conversations, the ratings and the versions of its instructions
-          are kept for as long as they help to correct and improve the
-          assistant; we have not yet set an automatic deletion period for the
-          test conversations or the ratings. If a test was held with your
-          contact record, you can ask us to delete it.
+          are kept while the assistant is being tested or is in use, because
+          they are the history it is corrected from; they have no automatic
+          deletion period. If a test was held with your contact record, you can
+          ask us at any time to delete it, and we will.
         </li>
         <li>
           <strong>Backups:</strong> the database is copied every day, encrypted.

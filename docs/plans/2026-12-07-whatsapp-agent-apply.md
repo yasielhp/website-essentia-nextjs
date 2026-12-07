@@ -6,10 +6,10 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 
 1. Lo que se construye ahora es el **campo de pruebas**: el texto del agente (su «prompt»), una pantalla para probarlo hablando con él, un botón de «Bien» y «Mal» en cada respuesta, y una lista de correcciones. **El agente NO está conectado a WhatsApp**: no habla con ninguna clienta, no envía nada, no lee ninguna conversación real ni toca ninguna reserva. Conectarlo es el paso 2b y no está hecho.
 2. El código está hecho y probado con tests (el modelo y la base de datos son de mentira en los tests). La migración (`insforge/migrations/20261207_whatsapp_agent.sql`) está **escrita y NO aplicada**, y se ha probado en una base Postgres en memoria (PGlite), no en la base viva. El código **no está publicado**.
-3. El agente necesita una clave de Anthropic (`ANTHROPIC_API_KEY`) **que pones tú en Vercel, nunca por el chat**. Sin ella la pantalla funciona a medias: puedes escribir y guardar el texto, pero no probarlo, y lo dice con palabras.
+3. El agente necesita una clave de Anthropic. **La guarda una administradora en la propia pantalla del agente** (tarjeta «Clave del modelo de IA»), y ahí mismo la cambia cuando quiera; nunca se manda por el chat. Sin ella la pantalla funciona a medias: puedes escribir y guardar el texto, pero no probarlo, y lo dice con palabras.
 4. Cada prueba **cuesta dinero** (más abajo, apartado 5). Hay un tope de gasto por día.
-5. Necesitan tu visto bueno, una a una: aplicar la migración, poner la clave, fusionar y desplegar, y cada `push`.
-6. **Antes de usar «Un contacto existente»** en las pruebas, tiene que haber contrato de encargo con Anthropic y la abogada tiene que dar por buena la política de privacidad, que ya lo nombra (propuesta del 2026-12-07, apartado 6).
+5. Necesitan tu visto bueno, una a una: aplicar las dos migraciones, fusionar y desplegar, y cada `push`.
+6. **«Un contacto existente» en las pruebas: solo tu propia ficha o la de alguien del equipo**; la de otra persona, únicamente si te ha dado permiso antes. Lo promete la política de privacidad (revisada el 2026-12-07, apartado 6) y lo recuerda la pantalla. La cuenta de Anthropic de la que sale la clave tiene que ser **la del centro** (apartado 6).
 
 ## 1. Qué hay
 
@@ -22,15 +22,15 @@ Para la dueña y para Xela. Está escrita con lo que hay en el código de la ram
 
 ## 2. Plan de puesta en marcha
 
-| Paso                                                                   | Quién                                      |
-| ---------------------------------------------------------------------- | ------------------------------------------ |
-| Dar el visto bueno a aplicar, a poner la clave, a fusionar y desplegar | **La dueña**                               |
-| Aplicar la migración y comprobarla (pasos A, B y C)                    | **Xela** (o quien tenga acceso al VPS)     |
-| Poner la clave en Vercel (paso D)                                      | **La dueña**                               |
-| Fusionar y desplegar (paso E)                                          | Quien programa, **solo con tu «adelante»** |
-| Probar y corregir (apartado 3)                                         | **La dueña** y quien ella diga             |
+| Paso                                                 | Quién                                      |
+| ---------------------------------------------------- | ------------------------------------------ |
+| Dar el visto bueno a aplicar, a fusionar y desplegar | **La dueña**                               |
+| Aplicar la migración y comprobarla (pasos A, B y C)  | **Xela** (o quien tenga acceso al VPS)     |
+| Guardar la clave en la pantalla del agente (paso D)  | **Una administradora**                     |
+| Fusionar y desplegar (paso E)                        | Quien programa, **solo con tu «adelante»** |
+| Probar y corregir (apartado 3)                       | **La dueña** y quien ella diga             |
 
-**Orden:** A → B → C → D → E. La migración es **aditiva** (tres tablas nuevas, no toca nada de lo que hay): el código que está hoy en la web las ignora, así que se puede aplicar **antes** del despliegue sin riesgo.
+**Orden:** A → B → C → E → D (la clave se guarda en la pantalla, así que va después de desplegar). Las migraciones son **aditivas** (cuatro tablas nuevas entre las dos, no tocan nada de lo que hay): el código que está hoy en la web las ignora, así que se pueden aplicar **antes** del despliegue sin riesgo.
 
 ### A. Antes de aplicar: que nadie esté escribiendo
 
@@ -62,7 +62,10 @@ psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -c "SELECT relname
 ```bash
 git status                      # limpio, en la rama feat/whatsapp-agent (o la que vaya a salir)
 psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -v ON_ERROR_STOP=1 -f insforge/migrations/20261207_whatsapp_agent.sql
+psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -v ON_ERROR_STOP=1 -f insforge/migrations/20261207_whatsapp_agent_api_key.sql
 ```
+
+La segunda crea la tabla donde se guarda la clave del modelo, **cifrada** (`whatsapp_agent_api_keys`).
 
 - El fichero lleva su propio `BEGIN` y `COMMIT` (con `psql` valen; con la herramienta de Insforge no): **o entra todo o no entra nada**.
 - Se puede repetir sin romper nada: las tablas y los índices solo se crean si no existen, y el resto (activar la seguridad por filas, quitar permisos, dar permisos) es idempotente. **No cambia una tabla que ya exista**: si algún día hay que cambiar una definición, será con otra migración.
@@ -71,7 +74,7 @@ psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -v ON_ERROR_STOP=1
 ### C. Comprobar que ha quedado bien (solo lecturas)
 
 ```bash
-# Tres filas, con la seguridad por filas activada (relrowsecurity = t)
+# Cuatro filas, con la seguridad por filas activada (relrowsecurity = t)
 psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -c "SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'whatsapp_agent_%' ORDER BY 1;"
 
 # Ninguna política: solo la clave de servicio lee y escribe estas tablas
@@ -80,21 +83,39 @@ psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -c "SELECT tablena
 
 # anon y authenticated no pueden escribir; service_role puede todo
 psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -c "SELECT t.relname, r.rolname, has_table_privilege(r.rolname, t.oid, 'INSERT') AS can_insert, has_table_privilege(r.rolname, t.oid, 'UPDATE') AS can_update, has_table_privilege(r.rolname, t.oid, 'DELETE') AS can_delete FROM pg_class t, (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(rolname) WHERE t.relnamespace = 'public'::regnamespace AND t.relname LIKE 'whatsapp_agent_%' ORDER BY 1, 2;"
-# Esperado: anon y authenticated, false en las tres; service_role, true en las tres
+# Esperado: anon y authenticated, false en las tres columnas de las cuatro tablas;
+# service_role, true en las tres, salvo en whatsapp_agent_api_keys, donde can_delete es false
+# (una clave se reemplaza, nunca se borra)
+
+# La tabla de la clave está más cerrada que las otras: la clave pública tampoco puede LEERLA
+psql "host=127.0.0.1 port=5433 dbname=essentia user=postgres" -c "SELECT r.rolname, has_table_privilege(r.rolname, 'public.whatsapp_agent_api_keys', 'SELECT') AS can_select FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(rolname) ORDER BY 1;"
+# Esperado: anon false, authenticated false, service_role true
 ```
 
-Después, **cambia la primera línea** de `insforge/migrations/20261207_whatsapp_agent.sql` de `-- NOT APPLIED YET` a `-- APPLIED to the live database on 2026-12-DD` (la fecha de ese día: un test fija el formato) y súbelo en un commit. Cierra el túnel y borra la contraseña de la terminal (`unset PGPASSWORD`).
+Después, **cambia la primera línea** de los dos ficheros (`20261207_whatsapp_agent.sql` y `20261207_whatsapp_agent_api_key.sql`) de `-- NOT APPLIED YET` a `-- APPLIED to the live database on 2026-12-DD` (la fecha de ese día: un test fija el formato) y súbelo en un commit. Cierra el túnel y borra la contraseña de la terminal (`unset PGPASSWORD`).
 
-### D. La clave del modelo (la pones tú, nunca por el chat)
+### D. La clave del modelo (la guarda una administradora en la pantalla)
 
-1. En la consola de Anthropic, crea una clave **solo para esto** y ponle un límite de gasto mensual.
-2. En Vercel → el proyecto → Settings → Environment Variables, añade `ANTHROPIC_API_KEY` en **Production** (y en **Preview** solo si quieres probarlo en una vista previa: Preview comparte las claves de Redsys, Resend y WhatsApp de Production, así que piénsalo). Pégala tú; no la mandes por el chat ni la guardes en ningún fichero del repositorio.
-3. Opcionales, solo si los quieres cambiar:
-   - `AGENT_PLAYGROUND_DAILY_CAP_CENTS`: tope de gasto **por día**, en céntimos de dólar. Por defecto **500** (5 dólares), sumando todas las pruebas de todas las administradoras en el día de Canarias.
-   - `WHATSAPP_AGENT_MODEL`: el modelo. Por defecto `claude-opus-5-5`. También valen `claude-sonnet-5-5` y `claude-haiku-5-5` (los tres tienen precio en el código). Cambiarlo es una decisión de coste: se mide con las repeticiones (apartado 3).
-4. Redespliega para que Vercel lea la variable (cambiar una variable no cambia lo que ya está publicado).
+Decisión de la dueña del 2026-12-07: la clave **no** es una variable de Vercel que ponga quien programa. La guarda, y la cambia cuando quiera, una administradora desde la pantalla del agente. Va **después** de desplegar (paso E), porque la pantalla tiene que existir.
 
-Hasta que esté la clave, la pantalla dice: «El agente aún no puede responder: falta la clave del modelo de IA (ANTHROPIC_API_KEY)…». No se rompe nada.
+1. En la consola de Anthropic (console.anthropic.com), **con la cuenta del centro** (apartado 6: el contrato de tratamiento de datos es con quien tiene la cuenta), crea una clave **solo para esto** y ponle un límite de gasto mensual.
+2. En la web: **Ajustes → Agente de WhatsApp → Abrir**, tarjeta **«Clave del modelo de IA»**. Pega la clave y pulsa **Guardar clave**.
+3. Al guardar, la web le pregunta a Anthropic si acepta esa clave (una consulta que no cuesta nada):
+   - **«Clave guardada. Anthropic la acepta.»**: ya se puede probar el agente.
+   - **«Anthropic no acepta esta clave»**: no se ha guardado; la que hubiera sigue en uso. Cópiala entera otra vez.
+   - **«Clave guardada, pero Anthropic no respondió a tiempo»**: se ha guardado sin comprobar; haz una prueba para ver si funciona.
+4. Para **cambiarla**: la misma tarjeta, «Cambiar la clave». La nueva sustituye a la anterior; después desactiva la vieja en la consola de Anthropic.
+
+**Cómo se guarda.** Cifrada en la base de datos (la base nunca ve la clave en claro: una copia de seguridad o una consulta a la base no la revelan), y la pantalla solo enseña sus **cuatro últimos caracteres** y cuándo se guardó. No se vuelve a mostrar a nadie, ni a quien la escribió. Solo las administradoras pueden guardarla.
+
+**Si la tarjeta dice «el servidor ya no puede abrirla»**: cambió el secreto del servidor con el que se cifró (por ejemplo, se rotó una clave en Vercel). No se ha perdido nada más: vuelve a pegar la clave.
+
+**La variable `ANTHROPIC_API_KEY` de Vercel ya no hace falta.** Si estuviera puesta, solo se usa cuando no hay ninguna clave guardada en la pantalla (la tarjeta lo dice). Siguen siendo opcionales, en Vercel, solo si los quieres cambiar:
+
+- `AGENT_PLAYGROUND_DAILY_CAP_CENTS`: tope de gasto **por día**, en céntimos de dólar. Por defecto **500** (5 dólares), sumando todas las pruebas de todas las administradoras en el día de Canarias.
+- `WHATSAPP_AGENT_MODEL`: el modelo. Por defecto `claude-opus-5-5`. También valen `claude-sonnet-5-5` y `claude-haiku-5-5` (los tres tienen precio en el código). Cambiarlo es una decisión de coste: se mide con las repeticiones (apartado 3).
+
+Hasta que haya clave, la pantalla dice: «El agente aún no puede responder: falta la clave del modelo de IA. Guárdala arriba…». No se rompe nada.
 
 ### E. Fusionar y desplegar (necesita tu «adelante»)
 
@@ -130,8 +151,9 @@ Orden de magnitud con `claude-opus-5-5`: **1 a 3 céntimos de dólar por respues
 - **Una sugerencia** envía los límites fijos (de referencia), el texto del agente y, de cada corrección elegida, hasta seis líneas anteriores a la respuesta valorada y la propia respuesta, **solo los nombres** de las herramientas usadas (no lo que devolvieron, aunque el texto de la conversación **puede repetir datos de citas** si el agente los había escrito), lo que tendría que haber dicho, el motivo y la nota.
 - **Repetir** envía lo mismo que un turno, por cada mensaje: una conversación hecha como un contacto existente se repite como él, y el agente vuelve a leer sus citas reales.
 - Los mensajes de **clientas reales** solo llegarán al modelo en el paso 2b.
-- **Anthropic pasa a ser encargado del tratamiento** (transferencia a EE. UU.): hace falta el contrato de encargo y la revisión de la abogada. La política de privacidad **ya lo dice** (texto propuesto el 2026-12-07, al integrar las ramas, marcado `PROPOSED 2026-12-07` en su código; **no está revisado por ella**, y no afirma nada del contrato de Anthropic, de su mecanismo de transferencia ni de cuánto guarda Anthropic, porque nadie lo ha comprobado). **Hasta que haya contrato y la abogada lo dé por bueno, no uses «Un contacto existente»**, ni elijas para sugerir o repetir conversaciones hechas con uno: con una clienta inventada no se envía ningún dato de ninguna persona real.
-- **Retención**: hoy **nada se borra** (ni conversaciones de prueba, ni valoraciones con su copia de la conversación, que pueden llevar citas reales). Cuánto tiempo guardarlas es una decisión tuya, todavía sin tomar.
+- **Anthropic es encargado del tratamiento.** Comprobado en sus propias páginas el 2026-12-07: su acuerdo de tratamiento de datos forma parte de sus condiciones comerciales (no hay que firmar nada aparte), para un cliente del Espacio Económico Europeo contrata Anthropic Ireland, Limited, las transferencias a EE. UU. van con cláusulas contractuales tipo, no entrena sus modelos con estos datos y borra lo enviado y lo respondido en 30 días. **Ese contrato es con quien tiene la cuenta**: la cuenta de Anthropic de la que sale la clave tiene que ser **la del centro** (con sus datos), no la personal de quien programa ni la de otra empresa.
+- **La política de privacidad lo dice** (texto revisado el 2026-12-07 por el asistente a petición de la dueña, marcado `REVIEWED 2026-12-07` en su código; **no es el dictamen de una abogada**) y **promete** que las pruebas se hacen con clientas inventadas o con las fichas del propio equipo, y con la ficha de otra persona solo si lo ha autorizado antes. **Cúmplelo**: en «Un contacto existente» elige tu ficha o la de alguien del equipo. Con una clienta inventada no se envía ningún dato de ninguna persona real.
+- **Retención**: **nada se borra solo** (ni conversaciones de prueba, ni valoraciones con su copia de la conversación). La política lo dice así: se guardan mientras el asistente esté en pruebas o en uso, y una prueba hecha con la ficha de una persona se borra cuando ella lo pide (hoy, a mano en la base: pídeselo a quien programa).
 - Meta prohíbe desde enero de 2026 los asistentes de IA de propósito general en WhatsApp Business; un asistente de atención del propio negocio, como este, está permitido. **Comprobar el texto vigente antes del paso 2b.**
 
 ## 7. Lo que NO está hecho
@@ -142,5 +164,6 @@ Orden de magnitud con `claude-opus-5-5`: **1 a 3 céntimos de dólar por respues
 - Guardar las marcas de «Repetir con el borrador».
 - Una política de retención y de borrado de las pruebas y las valoraciones.
 - Elegir el modelo desde la pantalla (hoy es la variable `WHATSAPP_AGENT_MODEL`).
-- La revisión de la abogada del texto de la política de privacidad (apartado 6), el contrato de encargo con Anthropic y el plazo de borrado de las pruebas y las valoraciones (hoy la política dice que no hay uno fijado).
+- El dictamen de una abogada sobre la política de privacidad (la revisión del 2026-12-07 la hizo el asistente), y un botón para borrar una prueba o una valoración (hoy se hace a mano).
+- **Antes del paso 2b**: una evaluación de impacto de protección de datos (art. 35 del RGPD: tecnología nueva que puede encontrarse con datos de salud), y cambiar en la política la frase que dice que el asistente no está conectado.
 - **Nadie ha abierto un navegador**: al abrir la pantalla por primera vez, mira que se vea bien en el móvil y en el ordenador, que la ventana de «Mal» se cierre con Escape y que «Qué ha hecho» enseñe las herramientas.

@@ -23,7 +23,7 @@ import type { MessageView } from "@/lib/whatsapp/inbox/types";
  * is `pending` or `failed` has a «Reintentar»: the cron takes the pending ones
  * on its own, and a failed one (Meta no longer has it, a host not on the list)
  * would otherwise never be copied again, with Meta dropping the file after
- * about 30 days.
+ * 7 days.
  */
 
 type Address =
