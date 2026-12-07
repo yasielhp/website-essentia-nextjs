@@ -288,10 +288,17 @@ describe("GET /api/promo-modal", () => {
 describe("the route's source", () => {
   const source = readFileSync(join(import.meta.dir, "route.ts"), "utf8");
 
-  test("keeps under the window's tag for the constant's seconds, and calls the loader through the cache only", () => {
-    expect(source).toContain("tags: [PROMO_MODAL_TAG]");
-    expect(source).toContain("revalidate: PROMO_REVALIDATE_SECONDS");
-    expect(source).toContain("load: cachedSnapshot");
+  test("keeps under the window's tag for the constant's seconds, and calls the loader through the cache only (the kept read is shared with the door that takes an address)", () => {
+    const kept = readFileSync(
+      join(import.meta.dir, "..", "..", "lib", "promo", "kept-snapshot.ts"),
+      "utf8",
+    );
+    expect(kept).toContain("tags: [PROMO_MODAL_TAG]");
+    expect(kept).toContain("revalidate: PROMO_REVALIDATE_SECONDS");
+    expect(kept).toContain('["promo-modal", "windows"]');
+    expect(source).toContain("load: keptPromoSnapshot");
+    // The route builds no cache of its own: there is ONE kept read.
+    expect(source).not.toMatch(/unstable_cache\s*\(|from "next\/cache"/);
   });
 
   test("takes any Set-Cookie off BOTH its answers", () => {

@@ -1,12 +1,9 @@
-import { unstable_cache } from "next/cache";
-import { PROMO_MODAL_TAG } from "@/lib/promo/constants";
 import {
   answerPromoRequest,
   PROMO_CACHE_CONTROL_FAILED,
-  PROMO_REVALIDATE_SECONDS,
   withoutCookies,
 } from "@/lib/promo/public";
-import { loadPromoSnapshot } from "@/lib/promo/public-load";
+import { keptPromoSnapshot } from "@/lib/promo/kept-snapshot";
 import { promoOff } from "@/lib/promo/response";
 
 /**
@@ -26,7 +23,7 @@ import { promoOff } from "@/lib/promo/response";
  * WHAT IS KEPT, AND WHAT IS NOT. The windows that are on and their coupons'
  * facts are kept a minute in the data cache under the tag `promo-modal`, which
  * saving a window and every change of a coupon drop (`dropPromoModalCache`).
- * The key names the shape (`windows`): the snapshot of one window an older
+ * (The kept read lives in `kept-snapshot.ts`, shared with the door that takes an address for a capture window.) The key names the shape (`windows`): the snapshot of one window an older
  * build kept under `snapshot` is never read as a list of them, and that build,
  * rolled back to, never reads this one. The
  * snapshot function THROWS when it cannot read, and a function that throws is
@@ -43,18 +40,12 @@ import { promoOff } from "@/lib/promo/response";
  * leaves it out, so no session is refreshed on a public cacheable response),
  * and `withoutCookies` makes sure none leaves it anyway.
  */
-const cachedSnapshot = unstable_cache(
-  () => loadPromoSnapshot(),
-  ["promo-modal", "windows"],
-  { revalidate: PROMO_REVALIDATE_SECONDS, tags: [PROMO_MODAL_TAG] },
-);
-
 export async function GET(request: Request) {
   try {
     const locale = new URL(request.url).searchParams.get("locale");
     const { body, cacheControl } = await answerPromoRequest({
       locale,
-      load: cachedSnapshot,
+      load: keptPromoSnapshot,
     });
     return withoutCookies(
       Response.json(body, { headers: { "Cache-Control": cacheControl } }),
