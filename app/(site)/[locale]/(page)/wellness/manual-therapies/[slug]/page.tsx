@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { manualTherapyTreatments } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
+import { giftButtonProps } from "@/components/gifts/gift-button-props";
+import { treatmentNames } from "@/components/gifts/gift-tier";
 import { breadcrumbSchema, treatmentMetaTitle } from "@/lib/seo";
 import { withoutTierLabels } from "@/lib/treatments/match";
 import { cardMeta } from "@/lib/treatments/prices";
@@ -107,6 +109,15 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
     locale === "es" ? "es" : "en",
   );
 
+  // The gift button, decided here on the server (the switch it follows is an
+  // environment variable); nothing is read while the gifts are not shown.
+  const gift = await giftButtonProps({
+    serviceId: "manual-therapies",
+    titles: treatmentNames(found),
+    locale: locale === "es" ? "es" : "en",
+    offered,
+  });
+
   const t = await getTranslations("wellness.pages");
 
   return (
@@ -135,6 +146,7 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
         backHref="/wellness/manual-therapies#treatments"
         bonusFamily="manual-therapies"
         metaLine={metaLine}
+        gift={gift}
       />
     </>
   );
