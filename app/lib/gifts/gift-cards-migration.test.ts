@@ -142,8 +142,10 @@ afterAll(async () => {
 });
 
 describe("the file", () => {
-  test("says on its first line that it is not applied yet", () => {
-    expect(source.split("\n")[0]).toMatch(/^-- NOT APPLIED YET/);
+  test("says on its first line that it is applied", () => {
+    expect(source.split("\n")[0]).toMatch(
+      /^-- APPLIED to the live database on 2026-12-07 /,
+    );
   });
 
   test("runs in one transaction and has a rollback block", () => {

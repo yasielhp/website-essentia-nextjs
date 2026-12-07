@@ -1,4 +1,4 @@
--- NOT APPLIED YET. The owner applies it, with her explicit go-ahead, BEFORE the deploy that sells gifts (and the code is dark until `GIFTS_ON_SALE` is turned on).
+-- APPLIED to the live database on 2026-12-07 (the VPS, as `postgres`, at the owner's go-ahead, before the corrections were deployed), and verified: the table exists owned by `postgres`, RLS on, no policy, nothing at all for `anon` or `authenticated`, SELECT, INSERT and UPDATE (no DELETE, no TRUNCATE) for the service key, its 20 constraints and 6 indexes, no rows. (Was: NOT APPLIED YET. The code stays dark until `GIFTS_ON_SALE` is turned on.)
 --
 -- Gift cards (docs/plans/2026-12-07-correcciones-web-plan.md, phase 4A): one
 -- session of ONE treatment bought online by somebody and delivered by email to

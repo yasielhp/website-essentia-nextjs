@@ -78,7 +78,7 @@ Las fases **1, 2.1 a 2.3, 3 y 4A** están construidas. Los regalos van **apagado
 ## Antes de publicar la rama (aunque los regalos sigan apagados)
 
 1. **El titular de la portada vuelve atrás un cambio vuestro.** Esta mañana pusisteis «Abrimos un nuevo espacio en Santa Cruz de Tenerife». La rama pone «La belleza de cuidarte desde dentro», que el PDF pide y nadie ha confirmado. Otra sesión pidió además «abrimos nuevo espacio en santa cruz de tenerife», en minúsculas. **Hay que elegir antes de publicar.**
-2. **Aplicar la migración de regalos antes del despliegue.** Es aditiva y la tabla queda cerrada al navegador. Si no se aplica antes:
+2. **HECHO el 2026-12-07: migración de regalos aplicada en el VPS y verificada.** Aplicar la migración de regalos antes del despliegue. Es aditiva y la tabla queda cerrada al navegador. Si no se aplica antes:
    - los administradores verán «Tarjetas regalo» en el menú del panel y la página dará error;
    - el cron `gift-delivery` dejará un 500 cada hora en los registros de Vercel.
    - Alternativa: quitar el cron de `vercel.json` y la entrada del menú hasta aplicarla.
