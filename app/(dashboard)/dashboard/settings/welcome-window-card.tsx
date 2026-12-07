@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { LoadWhenVisible } from "@/components/dashboard/load-when-visible";
-import { LocaleTabs } from "@/components/dashboard/locale-tabs";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
 import { listCoupons } from "@/actions/coupons";
 import { listPromoWindows, setPromoWindowEnabled } from "@/actions/promo-modal";
@@ -30,9 +29,7 @@ import {
   newWelcomeWindowHref,
   welcomeWindowHref,
 } from "@/lib/promo/routes";
-import { PROMO_LOCALES, type PromoLocale } from "@/lib/promo/schema";
 import { MessageSwitch } from "./messages/email/message-switch";
-import { PromoPreview } from "./welcome-window/_components/promo-preview";
 
 const PILL =
   "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
@@ -101,110 +98,12 @@ function StatePill({ state }: { state: WelcomeRowState }) {
 }
 
 /**
- * The window showing on the website now, drawn as a visitor sees it: the
- * page's own preview (`PromoPreview`), in the language chosen on the switch
- * above it (the first language that can be shown, else Spanish; a language
- * that cannot be shown is marked on the switch), its coupon's chip and where
- * its button leads. The picture is hidden from screen readers, so its words
- * are said once more, out of sight.
- */
-function ShowingNow({ row }: { row: WelcomeRow | null }) {
-  // Its own name: the page's words, beside the card's `t` of the table below.
-  const tWindow = useTranslations("dashboard.settings.welcomeWindow");
-  const tTabs = useTranslations("dashboard.campaigns.content");
-  // The language she picked on the switch; until then, the one shown first.
-  const [chosen, setChosen] = useState<PromoLocale | null>(null);
-
-  if (row === null || row.window === null) {
-    return (
-      <section aria-labelledby="welcome-now-heading" className="mt-6">
-        <h3
-          id="welcome-now-heading"
-          className="text-petroleum-700 text-sm font-medium"
-        >
-          {tWindow("card.nowHeading")}
-        </h3>
-        <p className="text-petroleum-400 mt-1 text-sm">
-          {tWindow("card.nothingShowing")}
-        </p>
-      </section>
-    );
-  }
-
-  // A language as a tab names it ("Español", "Spanish").
-  const tabName = (locale: PromoLocale) =>
-    locale === "es" ? tTabs("localeEs") : tTabs("localeEn");
-  const language: PromoLocale = chosen ?? row.complete[0] ?? "es";
-  const text = row.window.content[language];
-
-  return (
-    <section
-      aria-labelledby="welcome-now-heading"
-      className="mt-6 flex flex-col gap-6 text-sm lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start"
-    >
-      <div className="flex flex-col gap-3">
-        <h3
-          id="welcome-now-heading"
-          className="text-petroleum-700 text-sm font-medium"
-        >
-          {tWindow("card.nowHeading")}
-        </h3>
-        <p className="text-petroleum-500">
-          <Link href={welcomeWindowHref(row.id)} className={ROW_LINK}>
-            {row.name}
-          </Link>
-        </p>
-        {!row.couponChecked && row.couponCode !== null && (
-          <p className="text-xs text-yellow-800">
-            {tWindow("card.couponUnchecked", { code: row.couponCode })}
-          </p>
-        )}
-        <LocaleTabs
-          id="welcome-card-language"
-          label={tWindow("card.previewLanguage")}
-          locales={PROMO_LOCALES}
-          active={language}
-          onChange={setChosen}
-          nameOf={tabName}
-          incomplete={PROMO_LOCALES.filter(
-            (locale) => !row.complete.includes(locale),
-          )}
-          incompleteText={tWindow("text.incomplete")}
-        />
-        <p className="text-petroleum-400 text-xs">
-          {tWindow("preview.delay", { seconds: row.window.delaySeconds })}
-        </p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="text-petroleum-500 text-xs font-medium">
-          {tWindow("preview.heading")} · {tabName(language)}
-        </p>
-        {/* The picture is hidden from screen readers: its words, once. */}
-        <div className="sr-only">
-          {[text.eyebrow, text.title, text.body, text.button]
-            .map((words) => words.trim())
-            .filter((words) => words !== "")
-            .map((words, index) => (
-              <p key={index}>{words}</p>
-            ))}
-          {row.couponCode !== null && <p>{row.couponCode}</p>}
-        </div>
-        <PromoPreview
-          text={text}
-          code={row.couponCode}
-          discount={row.discount}
-          language={language}
-        />
-      </div>
-    </section>
-  );
-}
-
-/**
  * What the card shows while it reads, and what it shows of the list: a table
  * of the windows (a table on a wide screen and a list of cards on a phone, as
- * the coupons' list does, both drawn from the same words) and, under it, the
- * window showing on the website now. A plain component over a list the pure
+ * the coupons' list does, both drawn from the same words). The table is all
+ * there is: which window a visitor sees now is its row's green «Sale ahora»,
+ * and what it looks like is on the window's own page (the owner asked for the
+ * preview off this card, 2026-12-07). A plain component over a list the pure
  * code decided (`app/lib/promo/card-status.ts`), so every state can be drawn,
  * and tested, without the server.
  */
@@ -366,12 +265,6 @@ export function WelcomeWindowsView({
           ))}
         </ul>
       </div>
-
-      <ShowingNow
-        // A new picture for each window, so its language switch starts over.
-        key={list.showing?.id ?? "none"}
-        row={list.showing}
-      />
     </div>
   );
 }

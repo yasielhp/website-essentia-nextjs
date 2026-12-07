@@ -387,70 +387,48 @@ describe("the table", () => {
   });
 });
 
-describe("the window on the website now", () => {
-  test("under the table: the preview of the window that is showing, named, with its language switch", () => {
+describe("no preview on the card", () => {
+  // The owner asked for it off the card (2026-12-07): what a window looks like
+  // is on its own page, and which one a visitor sees now is its row's pill.
+  test("under the table there is nothing: no «Ahora en la web», no picture, no language switch", () => {
     const html = view(THREE());
-    const now = html.slice(html.indexOf("Ahora en la web"));
-    expect(html.indexOf("Ahora en la web")).toBeGreaterThan(
-      html.indexOf("</table>"),
-    );
-    expect(now).toContain(`href="/dashboard/settings/welcome-window/${A}"`);
-    expect(now).toContain("Vista previa · Español");
-    expect(now).toContain("Bienvenida a Essentia");
-    expect(now).toContain("Reservar con un 10 %");
-    // The chip: the code and what it takes off, as on the site.
-    expect(now).toMatch(
-      /BIENVENIDA10<\/span><span aria-hidden="true">·<\/span><span>[^<]*10[^<]*<\/span>/,
-    );
-    expect(now).toContain("Lleva a: reservar (por defecto)");
-    expect(now).toContain("Sale 6 segundos después de entrar.");
-    expect(now).toContain('role="radiogroup"');
-    expect(now).toContain('id="welcome-card-language-es"');
-    expect(now).not.toContain("Welcome to Essentia");
+    expect(html).not.toContain("Ahora en la web");
+    expect(html).not.toContain("Vista previa");
+    expect(html).not.toContain("welcome-card-language");
+    expect(html).not.toContain('role="radiogroup"');
+    // The window's own words are not drawn here, in either language.
+    expect(html).not.toContain("Bienvenida a Essentia");
+    expect(html).not.toContain("Welcome to Essentia");
+    // Nor the preview's own lines about where the button leads and the delay.
+    expect(html).not.toContain("Lleva a:");
+    expect(html).not.toContain("después de entrar");
+    expect(view(THREE(), "en")).not.toContain("Preview");
   });
 
-  test("the first language that can be shown comes first, and the one that cannot is marked", () => {
-    const html = view(
-      listOf([
-        summary(A, {
-          content: {
-            es: { eyebrow: "", title: "", body: "", button: "", url: "" },
-            en: setting().content.en,
-          },
-        }),
-      ]),
-    );
-    expect(html).toContain("Vista previa · Inglés");
-    expect(html).toContain("Welcome to Essentia");
-    expect(html).toContain("(incompleto)");
-  });
-
-  test("the picture is hidden from screen readers, so its words are said once more, out of sight", () => {
+  test("the one a visitor sees now is still said: its row is the green «Sale ahora», and its name leads to its page, where the preview is", () => {
     const html = view(THREE());
-    expect(html).toMatch(
-      /<div class="sr-only"><p>Nuevo espacio en Santa Cruz<\/p><p>Bienvenida a Essentia<\/p>/,
-    );
-    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain(">Sale ahora<");
+    expect(html).toContain(`href="/dashboard/settings/welcome-window/${A}"`);
   });
 
-  test("only the window that is showing is drawn: not one scheduled, ended, blocked or off", () => {
+  test("with none showing, no sentence is added: the table's states say it", () => {
     const html = view(
       listOf([
         summary(B, { name: "Enero", startsAt: "2027-01-01T00:00:00.000Z" }),
         summary(C, { name: "Vieja", enabled: false }),
       ]),
     );
-    expect(html).toContain("Ahora en la web");
-    expect(html).toContain("Ahora no sale ninguna ventana.");
-    expect(html).not.toContain("Vista previa");
-    expect(view(listOf([summary(A, { enabled: false })]), "en")).toContain(
-      "No window is showing right now.",
-    );
+    expect(html).not.toContain("Ahora no sale ninguna ventana");
+    expect(html).not.toContain(">Sale ahora<");
   });
 
-  test("a showing window whose coupon could not be checked says so beside its preview", () => {
-    const html = view(listOf([summary(A)], { status: "failed" }));
-    expect(html).toContain("No se pudo comprobar el cupón BIENVENIDA10.");
+  test("the card's source no longer brings the preview in", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "welcome-window-card.tsx"),
+      "utf8",
+    );
+    expect(source).not.toContain("PromoPreview");
+    expect(source).not.toContain("LocaleTabs");
   });
 });
 
@@ -485,7 +463,6 @@ describe("empty, loading and failed", () => {
   test("in English", () => {
     expect(view(THREE(), "en")).toContain(">Showing now<");
     expect(view(THREE(), "en")).toContain(">Scheduled<");
-    expect(view(THREE(), "en")).toContain("Preview · Spanish");
     expect(view("failed", "en")).toContain("The status could not be loaded");
     expect(view("failed", "en")).toContain("Try again");
   });

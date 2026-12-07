@@ -1598,8 +1598,6 @@
         "loading": "Loading the status…",
         "failed": "The status could not be loaded",
         "retry": "Try again",
-        "couponUnchecked": "The coupon {code} could not be checked.",
-        "previewLanguage": "Language",
         "overlapRule": "You can have several ready, but two that are on cannot share any date.",
         "create": "Create new",
         "empty": "There is no window yet. Create the first one.",
@@ -1641,9 +1639,7 @@
           "timeout": "The server did not answer in time: “{name}” may or may not have changed. The list is loading again so you can check.",
           "generic": "Something went wrong. Try again."
         },
-        "couponsUnchecked": "The coupons could not be checked: the state of the windows that are on and announce one may not be exact.",
-        "nowHeading": "On the website now",
-        "nothingShowing": "No window is showing right now."
+        "couponsUnchecked": "The coupons could not be checked: the state of the windows that are on and announce one may not be exact."
       },
       "intro": "The window shown to people who enter the website. It can announce a coupon, and its button leads to booking or to the address you choose.",
       "loading": "Loading the welcome window…",
@@ -1891,6 +1887,7 @@
         "all": "All",
         "closed": "Closed"
       },
+      "filter": "Filter conversations",
       "search": "Search by name or number",
       "searchClear": "Clear the search",
       "empty": {

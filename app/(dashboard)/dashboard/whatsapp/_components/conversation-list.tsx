@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { IconSearch, IconX } from "@/components/ui/icons";
+import { IconFilter, IconSearch, IconX } from "@/components/ui/icons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
 import type { SupportedLocale } from "@/utils/format";
@@ -13,8 +13,8 @@ import { badgeText } from "../_lib/unread-cue";
 import type { PolledStatus } from "../_lib/use-polled";
 
 /**
- * The left column: the filters, the search and the conversations, newest
- * message first.
+ * The left column: the search with the filter beside it, and the
+ * conversations, newest message first.
  *
  * Every name and every line of preview is a stranger's text and is drawn as
  * text. A conversation is a link to its address (`?c=<id>`), so the back
@@ -140,63 +140,66 @@ export function ConversationList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-sand-200 flex flex-col gap-3 border-b px-4 py-3">
-        <h1 className="font-display text-petroleum-700 text-2xl">
-          {t("title")}
-        </h1>
-        <div
-          role="tablist"
-          aria-label={t("list.heading")}
-          className="flex gap-1"
-        >
-          {FILTERS.map((name) => {
-            const count = name === "unanswered" ? badgeText(unanswered) : null;
-            return (
+        {/* The page's name is in the bar above; this one is kept for screen
+            readers only (the owner asked for it off the screen, 2026-12-07). */}
+        <h1 className="sr-only">{t("title")}</h1>
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <IconSearch className="text-petroleum-300 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+            <input
+              type="search"
+              value={search}
+              maxLength={100}
+              autoComplete="off"
+              aria-label={t("list.search")}
+              placeholder={t("list.search")}
+              onChange={(event) => onSearch(event.target.value)}
+              className="border-sand-300 text-petroleum-700 focus:border-petroleum-500 h-10 w-full rounded-full border bg-white pr-9 pl-9 text-sm outline-none"
+            />
+            {searching && (
               <button
-                key={name}
                 type="button"
-                role="tab"
-                aria-selected={filter === name}
-                onClick={() => onFilter(name)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-                  filter === name
-                    ? "bg-petroleum-700 text-white"
-                    : "text-petroleum-500 hover:bg-sand-100"
-                }`}
+                aria-label={t("list.searchClear")}
+                onClick={() => onSearch("")}
+                className="text-petroleum-400 hover:text-petroleum-700 absolute top-1/2 right-3 -translate-y-1/2"
               >
-                {t(`list.tabs.${name}`)}
-                {count && (
-                  <span
-                    className={`rounded-full px-1.5 text-[11px] ${filter === name ? "bg-white/20" : "bg-sand-200"}`}
-                  >
-                    {count}
-                  </span>
-                )}
+                <IconX className="size-4" />
               </button>
-            );
-          })}
-        </div>
-        <div className="relative">
-          <IconSearch className="text-petroleum-300 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <input
-            type="search"
-            value={search}
-            maxLength={100}
-            autoComplete="off"
-            aria-label={t("list.search")}
-            placeholder={t("list.search")}
-            onChange={(event) => onSearch(event.target.value)}
-            className="border-sand-300 text-petroleum-700 focus:border-petroleum-500 h-10 w-full rounded-full border bg-white pr-9 pl-9 text-sm outline-none"
-          />
-          {searching && (
-            <button
-              type="button"
-              aria-label={t("list.searchClear")}
-              onClick={() => onSearch("")}
-              className="text-petroleum-400 hover:text-petroleum-700 absolute top-1/2 right-3 -translate-y-1/2"
+            )}
+          </div>
+          {/* The filter: an icon beside the search (the owner's choice,
+              2026-12-07, instead of a row of tabs). The control is the
+              browser's own select laid over the icon, so the keyboard, a
+              phone and a screen reader get a real list with the chosen one
+              marked. The icon is filled while the list is narrowed, because
+              nothing else on the screen says so. */}
+          <div
+            title={t(`list.tabs.${filter}`)}
+            className={`focus-within:ring-petroleum-500 relative flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors focus-within:ring-2 focus-within:ring-offset-1 ${
+              filter === "all"
+                ? "border-sand-300 text-petroleum-500 hover:bg-sand-100 bg-white"
+                : "border-petroleum-700 bg-petroleum-700 text-white"
+            }`}
+          >
+            <IconFilter className="size-4" />
+            <select
+              aria-label={t("list.filter")}
+              value={filter}
+              onChange={(event) => onFilter(event.target.value as FilterName)}
+              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
             >
-              <IconX className="size-4" />
-            </button>
-          )}
+              {FILTERS.map((name) => {
+                const count =
+                  name === "unanswered" ? badgeText(unanswered) : null;
+                return (
+                  <option key={name} value={name}>
+                    {t(`list.tabs.${name}`)}
+                    {count ? ` (${count})` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         </div>
       </div>
 

@@ -61,22 +61,42 @@ function list(
 }
 
 describe("the filters and the search", () => {
-  test("three tabs, the chosen one selected, in Spanish and in English", () => {
+  test("no row of tabs and no title on the screen: the filter is one control beside the search", () => {
     const html = list({ filter: "all" });
-    expect(html).toContain('role="tablist"');
-    expect(html.match(/role="tab"/g)).toHaveLength(3);
-    expect(html).toMatch(/aria-selected="true"[^>]*>[^<]*Todas/);
-    for (const word of ["Sin responder", "Todas", "Cerradas"]) {
-      expect(textOf(html)).toContain(word);
-    }
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('role="tab"');
+    // The page's name stays for a screen reader, and only for it.
+    expect(html).toContain('<h1 class="sr-only">WhatsApp</h1>');
+    expect(html.match(/<select/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Filtrar conversaciones"');
+    expect(list({}, "en")).toContain('aria-label="Filter conversations"');
+  });
+
+  test("the three choices, the chosen one selected, in Spanish and in English", () => {
+    const html = list({ filter: "all" });
+    expect(html.match(/<option/g)).toHaveLength(3);
+    expect(html).toContain('<option value="all" selected="">Todas</option>');
+    expect(html).toContain('<option value="unanswered">Sin responder</option>');
+    expect(html).toContain('<option value="closed">Cerradas</option>');
+    expect(list({ filter: "closed" })).toContain(
+      '<option value="closed" selected="">Cerradas</option>',
+    );
     for (const word of ["Unanswered", "All", "Closed"]) {
       expect(textOf(list({}, "en"))).toContain(word);
     }
   });
 
-  test("the unanswered tab carries the menu's count when there is one", () => {
-    expect(textOf(list({ unanswered: 4 }))).toContain("Sin responder 4");
-    expect(textOf(list({ unanswered: 0 }))).not.toContain("Sin responder 0");
+  test("the icon is filled while the list is narrowed, and says which filter is on", () => {
+    const narrowed = list({ filter: "unanswered" });
+    expect(narrowed).toMatch(/title="Sin responder"[^>]*bg-petroleum-700/);
+    const everything = list({ filter: "all" });
+    expect(everything).toMatch(/title="Todas"[^>]*bg-white/);
+    expect(everything).not.toMatch(/title="Todas"[^>]*bg-petroleum-700/);
+  });
+
+  test("the unanswered choice carries the menu's count when there is one", () => {
+    expect(textOf(list({ unanswered: 4 }))).toContain("Sin responder (4)");
+    expect(textOf(list({ unanswered: 0 }))).not.toContain("Sin responder (");
   });
 
   test("a search box with a label, and a way to clear it only when something is typed", () => {
