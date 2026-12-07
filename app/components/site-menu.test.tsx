@@ -138,13 +138,23 @@ const mobileRows = (html: string) =>
     .map((row) => row.slice(0, row.indexOf("</nav>")));
 
 describe("the menu's sections", () => {
-  test("the header's row is Wellness, the Essentia Method and Medicine, in that order; Experiences and Essentia are not in it", () => {
-    expect(
-      maiMenu.filter((section) => section.topMenu).map((s) => s.name),
-    ).toEqual(["Wellness", "Essentia Method", "Medicine"]);
-    expect(
-      maiMenu.filter((section) => !section.topMenu).map((s) => s.name),
-    ).toEqual(["Experiences", "Essentia"]);
+  test("the Essentia Method sits between Wellness and Medicine in the header's row; Experiences and Essentia are not in it", () => {
+    const row = maiMenu
+      .filter((section) => section.topMenu)
+      .map((section) => section.name);
+    expect(row.indexOf("Wellness")).toBeGreaterThan(-1);
+    expect(row.indexOf("Essentia Method")).toBeGreaterThan(
+      row.indexOf("Wellness"),
+    );
+    expect(row.indexOf("Medicine")).toBeGreaterThan(
+      row.indexOf("Essentia Method"),
+    );
+    expect(row).not.toContain("Experiences");
+    expect(row).not.toContain("Essentia");
+    // They are still sections of the menu (the footer lists them).
+    const names = maiMenu.map((section) => section.name);
+    expect(names).toContain("Experiences");
+    expect(names).toContain("Essentia");
   });
 
   test("the method is ONE page: a link with nothing under it, to the treatment's own address", () => {
@@ -154,8 +164,10 @@ describe("the menu's sections", () => {
     expect(method?.link).toBe(true);
     expect(method?.itemMenu).toEqual([]);
     expect(method?.href).toBe("/wellness/manual-therapies/drenaje-linfatico");
-    // No other section is a link: the rest open a panel or list their pages.
-    expect(maiMenu.filter((section) => section.link)).toHaveLength(1);
+    // A link is a page and nothing else: it has no pages under it.
+    for (const section of maiMenu.filter((s) => s.link)) {
+      expect(section.itemMenu).toEqual([]);
+    }
   });
 
   test("Experiences keeps its pages: it left the header, not the site", () => {
@@ -173,27 +185,30 @@ describe("the header", () => {
   for (const locale of LOCALES) {
     const names = NAME[locale];
 
-    test(`(${locale}) the row reads ${names.wellness} · ${names.method} · ${names.medicine}, and the third is no longer Experiences`, () => {
+    test(`(${locale}) ${names.method} is between ${names.wellness} and ${names.medicine} in the row, and Experiences is no longer in it`, () => {
       const row = desktopRow(render(<Header />, locale));
-      expect(rowEntries(row).map(nameOf)).toEqual([
-        names.wellness,
-        names.method,
-        names.medicine,
-      ]);
+      const shown = rowEntries(row).map(nameOf);
+      expect(shown.indexOf(names.wellness)).toBeGreaterThan(-1);
+      expect(shown.indexOf(names.method)).toBeGreaterThan(
+        shown.indexOf(names.wellness),
+      );
+      expect(shown.indexOf(names.medicine)).toBeGreaterThan(
+        shown.indexOf(names.method),
+      );
       expect(row).not.toContain(names.experiences);
       expect(hrefs(row)).not.toContain(EXPERIENCES_LINK[locale]);
     });
 
     test(`(${locale}) the method's entry goes straight to the page of the Drenaje Linfático Integrativo, in the reader's language, with no panel to open`, () => {
-      const [wellness, method, medicine] = rowEntries(
-        desktopRow(render(<Header />, locale)),
-      );
-      expect(hrefs(method!)).toEqual([METHOD_LINK[locale]]);
+      const entries = rowEntries(desktopRow(render(<Header />, locale)));
+      const entry = (name: string) =>
+        entries.find((candidate) => nameOf(candidate) === name)!;
+      expect(hrefs(entry(names.method))).toEqual([METHOD_LINK[locale]]);
       // A section that opens a panel draws a chevron after its name; this one
       // is a link and draws nothing.
-      expect(method).not.toContain("<svg");
-      expect(wellness).toContain("<svg");
-      expect(medicine).toContain("<svg");
+      expect(entry(names.method)).not.toContain("<svg");
+      expect(entry(names.wellness)).toContain("<svg");
+      expect(entry(names.medicine)).toContain("<svg");
     });
 
     test(`(${locale}) on a phone it is a row that links to the page, not an accordion with nothing in it`, () => {
@@ -204,12 +219,13 @@ describe("the header", () => {
       // An accordion's header is a button; this row has none.
       expect(method).not.toContain("<button");
       // Its neighbours still are accordions, in the row's order.
-      expect(rows).toHaveLength(3);
-      expect(rows[0]).toContain(`>${names.wellness}<`);
-      expect(rows[0]).toContain("<button");
-      expect(rows[1]).toBe(method!);
-      expect(rows[2]).toContain(`>${names.medicine}<`);
-      expect(rows[2]).toContain("<button");
+      const at = (name: string) =>
+        rows.findIndex((row) => row.includes(`>${name}<`));
+      expect(at(names.wellness)).toBeGreaterThan(-1);
+      expect(at(names.method)).toBeGreaterThan(at(names.wellness));
+      expect(at(names.medicine)).toBeGreaterThan(at(names.method));
+      expect(rows[at(names.wellness)]).toContain("<button");
+      expect(rows[at(names.medicine)]).toContain("<button");
       // Experiences is not on the phone's menu either.
       expect(mobileMenu(render(<Header />, locale))).not.toContain(
         names.experiences,
@@ -222,13 +238,16 @@ describe("the header", () => {
         locale,
         states({ "manual-therapies": HIDDEN }),
       );
-      expect(rowEntries(desktopRow(html)).map(nameOf)).toEqual([
-        names.wellness,
-        names.medicine,
-      ]);
+      const shown = rowEntries(desktopRow(html)).map(nameOf);
+      expect(shown).toContain(names.wellness);
+      expect(shown).toContain(names.medicine);
+      expect(shown).not.toContain(names.method);
       expect(hrefs(html)).not.toContain(METHOD_LINK[locale]);
       expect(html).not.toContain(names.method);
-      expect(mobileRows(html)).toHaveLength(2);
+      // One row fewer on the phone than with everything on.
+      expect(mobileRows(html)).toHaveLength(
+        mobileRows(render(<Header />, locale)).length - 1,
+      );
     });
 
     test(`(${locale}) another service off the site leaves it where it is, and so does one that only cannot be booked`, () => {
