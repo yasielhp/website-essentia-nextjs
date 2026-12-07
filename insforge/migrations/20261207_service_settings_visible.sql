@@ -1,0 +1,97 @@
+-- NOT APPLIED YET
+-- For the owner to decide. It can be applied before or after the code that
+-- uses it is deployed (see "ORDER" below): the code works on both sides.
+--
+-- WHAT IT ADDS (one column, nothing else):
+--
+--   service_settings.visible  boolean NOT NULL DEFAULT true
+--
+-- WHY. The owner wants two switches per service in Settings (2026-12-07), for
+-- the three services the site books (manual-therapies, facial-therapies,
+-- intravenous-therapy):
+--
+--   «Se puede reservar»  the column the table already has, `active`.
+--   «Se ve en la web»    this new column, `visible`.
+--
+-- What they mean is in app/lib/services/state.ts: a service is SHOWN on the
+-- public site when `visible`, and OFFERED (bookable from the website) when
+-- `visible AND active`. They are about the public only: the team books
+-- whatever they say, and no existing booking is touched. The default is
+-- `true`, so every row that exists, the "coming soon" services included, is
+-- visible after this, exactly as the site is today: applying it changes
+-- nothing anybody sees.
+--
+-- WHAT IT DOES NOT CHANGE. No policy and no grant:
+--
+--   - the table keeps its row level security and its two SELECT policies
+--     (20261124_service_tiers_and_settings_rls.sql): everybody reads the rows
+--     that are `active`, the team (admin, staff, partner) reads them all;
+--   - there is still no policy for INSERT, UPDATE or DELETE, and those three
+--     grants stay revoked from `anon` and `authenticated`. A column added to a
+--     table takes the table's privileges: nothing is opened;
+--   - the new column is written by the service key alone, through ONE server
+--     module, for administrators (app/lib/services/save-state.ts; the test
+--     app/actions/session-types.test.ts fails if anything else writes the
+--     table).
+--
+-- Because the public key reads only the `active` rows, it cannot tell a
+-- service that is not bookable from one with no row. That is why the public
+-- site reads the two columns with the service key, on the server
+-- (app/lib/services/public-state.ts), and why no policy is added here.
+--
+-- ORDER. Either way round:
+--
+--   - Code first: a read that asks for `visible` is refused with 42703 ("no
+--     such column"), asked again without it, and every service is shown
+--     (`isMissingVisibleColumn`). The «Se puede reservar» switch works; the
+--     «Se ve en la web» switch answers "could not save" until this is applied.
+--   - Migration first: nothing reads the column yet, and its default keeps
+--     every service as it is.
+--
+-- Can be run again: `ADD COLUMN IF NOT EXISTS` is a no-op the second time
+-- (and leaves the values already there alone).
+--
+-- How to apply (the live database is the self-hosted Supabase on the VPS, as
+-- `postgres`, through the SSH tunnel; never Insforge). No transaction may be
+-- open on the table (an ALTER TABLE waits for them):
+--
+--   SELECT pid, mode, granted FROM pg_locks
+--   WHERE relation = 'public.service_settings'::regclass;
+--   -- expected: no rows
+--
+-- Verify afterwards:
+--
+--   SELECT column_name, data_type, is_nullable, column_default
+--   FROM information_schema.columns
+--   WHERE table_schema = 'public' AND table_name = 'service_settings'
+--     AND column_name = 'visible';
+--   -- expected: visible | boolean | NO | true
+--
+--   SELECT id, active, visible FROM public.service_settings ORDER BY id;
+--   -- expected: every row with visible = true
+--
+--   SELECT relrowsecurity FROM pg_class
+--   WHERE oid = 'public.service_settings'::regclass;
+--   -- expected: true (unchanged)
+--
+--   SELECT grantee,
+--          string_agg(privilege_type, ',' ORDER BY privilege_type) AS privs
+--   FROM information_schema.role_table_grants
+--   WHERE table_schema = 'public' AND table_name = 'service_settings'
+--     AND grantee IN ('anon', 'authenticated')
+--   GROUP BY grantee ORDER BY grantee;
+--   -- expected: two rows, each with SELECT and nothing else (unchanged)
+--
+-- Then update this file's first line (the test
+-- app/lib/services/service-settings-visible-migration.test.ts pins its form)
+-- and the "Services on and off" section of CLAUDE.md.
+--
+-- Rollback (the code goes on working without the column, every service
+-- shown; a service that was hidden comes back to the site):
+--   ALTER TABLE public.service_settings DROP COLUMN IF EXISTS visible;
+
+BEGIN;
+
+ALTER TABLE public.service_settings ADD COLUMN IF NOT EXISTS visible boolean NOT NULL DEFAULT true;
+
+COMMIT;
