@@ -337,3 +337,129 @@ describe("the names of the entries", () => {
     expect(source).toContain('[METHOD_HREF]: "method"');
   });
 });
+
+/**
+ * «Regala Essentia» (owner's decision, 2026-12-07): the fourth entry of the
+ * header, drawn ONLY while the gifts are shown. `giftsShown()` reads a server
+ * environment variable, so the two layouts ask it on the server and hand the
+ * boolean to the provider (`site-surfaces.test.ts` pins that); here it is the
+ * provider's `giftsShown` prop.
+ */
+describe("«Regala Essentia»", () => {
+  const GIFTS_NAME: Record<Locale, string> = {
+    es: "Regala Essentia",
+    en: "Give Essentia",
+  };
+  const GIFTS_LINK: Record<Locale, string> = {
+    es: "/es/regalos",
+    en: "/gifts",
+  };
+
+  const renderWith = (
+    node: ReactNode,
+    locale: Locale,
+    giftsShown: boolean,
+    given: ServiceStates = ALL_SERVICES_ON,
+  ) =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="Atlantic/Canary"
+        messages={MESSAGES[locale]}
+        onError={(error) => {
+          throw error;
+        }}
+      >
+        <ServiceStatesProvider states={given} giftsShown={giftsShown}>
+          {node}
+        </ServiceStatesProvider>
+      </NextIntlClientProvider>,
+    );
+
+  test("it is one page, a link with nothing under it, after Medicine and before the sections that are not in the header's row", () => {
+    const row = maiMenu.filter((section) => section.topMenu);
+    expect(row.map((section) => section.name)).toEqual([
+      "Wellness",
+      "Essentia Method",
+      "Medicine",
+      "Gifts",
+    ]);
+    const gifts = maiMenu.find((section) => section.name === "Gifts");
+    expect(gifts?.link).toBe(true);
+    expect(gifts?.itemMenu).toEqual([]);
+    expect(gifts?.href).toBe("/gifts");
+  });
+
+  test("its address is a route of the site, so the navigation's link gives each language its own", async () => {
+    const { routing } = await import("../../i18n/routing");
+    expect(routing.pathnames["/gifts"]).toEqual({
+      en: "/gifts",
+      es: "/regalos",
+    });
+  });
+
+  for (const locale of LOCALES) {
+    const names = NAME[locale];
+    const gifts = GIFTS_NAME[locale];
+
+    test(`(${locale}) on: ${gifts} is the fourth entry of the row, a plain link to the gifts page, in the order Wellness, Method, Medicine, Gifts`, () => {
+      const row = desktopRow(renderWith(<Header />, locale, true));
+      const shown = rowEntries(row).map(nameOf);
+      expect(shown).toEqual([
+        names.wellness,
+        names.method,
+        names.medicine,
+        gifts,
+      ]);
+      const entry = rowEntries(row).find((e) => nameOf(e) === gifts)!;
+      expect(hrefs(entry)).toEqual([GIFTS_LINK[locale]]);
+      expect(entry).not.toContain("<svg");
+    });
+
+    test(`(${locale}) on: on a phone it is a row that links to the page, after Medicine`, () => {
+      const rows = mobileRows(renderWith(<Header />, locale, true));
+      const at = (name: string) =>
+        rows.findIndex((row) => row.includes(`>${name}<`));
+      expect(at(gifts)).toBeGreaterThan(at(names.medicine));
+      const row = rows[at(gifts)]!;
+      expect(hrefs(row)).toEqual([GIFTS_LINK[locale]]);
+      expect(row).not.toContain("<button");
+    });
+
+    test(`(${locale}) off, which is what a menu with no provider is: no entry, no word and no link to a page that would answer 404`, () => {
+      for (const html of [
+        renderWith(<Header />, locale, false),
+        render(<Header />, locale),
+      ]) {
+        const shown = rowEntries(desktopRow(html)).map(nameOf);
+        expect(shown).toEqual([names.wellness, names.method, names.medicine]);
+        expect(html).not.toContain(gifts);
+        expect(hrefs(html)).not.toContain(GIFTS_LINK[locale]);
+        expect(hrefs(mobileMenu(html))).not.toContain(GIFTS_LINK[locale]);
+      }
+    });
+
+    test(`(${locale}) a service off the site does not take it away, and it is not a column of the footer either way`, () => {
+      const html = renderWith(
+        <Header />,
+        locale,
+        true,
+        states({ "manual-therapies": HIDDEN, "facial-therapies": HIDDEN }),
+      );
+      expect(rowEntries(desktopRow(html)).map(nameOf)).toContain(gifts);
+      for (const on of [true, false]) {
+        expect(renderWith(<Footer />, locale, on)).not.toContain(`>${gifts}<`);
+      }
+    });
+  }
+
+  test("its names exist in both languages", () => {
+    expect(esNav.gifts).toBe("Regala Essentia");
+    expect(enNav.gifts).toBe("Give Essentia");
+  });
+
+  test("the header's lookup of names knows its address", () => {
+    const source = readFileSync(join(import.meta.dir, "header.tsx"), "utf8");
+    expect(source).toContain('[GIFTS_MENU_HREF]: "gifts"');
+  });
+});

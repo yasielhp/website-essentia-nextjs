@@ -14,7 +14,7 @@ type IntlHref = ComponentProps<typeof Link>["href"];
 import gsap from "gsap";
 import { useTranslations } from "next-intl";
 
-import { maiMenu } from "@/constants/menu";
+import { GIFTS_MENU_HREF, maiMenu } from "@/constants/menu";
 import { useSiteMenu } from "@/components/service-states";
 import { contact } from "@/constants/contact";
 import { METHOD_HREF, METHOD_ROUTE } from "@/lib/treatments/method";
@@ -38,6 +38,7 @@ const menuNameKeyByHref: Record<string, string> = {
   "/medicine": "medicine",
   "/experiences": "community",
   [METHOD_HREF]: "method",
+  [GIFTS_MENU_HREF]: "gifts",
   "/": "essentia",
 };
 

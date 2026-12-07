@@ -1,6 +1,13 @@
 import { METHOD_HREF } from "@/lib/treatments/method";
 
 /**
+ * Where the gifts' menu entry goes: the page's route key in `i18n/routing.ts`
+ * (`/gifts`, `/es/regalos`). A link to a static route is localised by the
+ * navigation's own `Link`, so nothing else is needed to draw it.
+ */
+export const GIFTS_MENU_HREF = "/gifts";
+
+/**
  * The sections of the site's menu.
  *
  *  - `topMenu`: drawn in the header's own row. Every section that has pages is
@@ -11,8 +18,11 @@ import { METHOD_HREF } from "@/lib/treatments/method";
  *    A section that is not a link opens a panel of its pages, and keeps its
  *    place even when the services' switches leave it with none.
  *
- * The ORDER is the header's: Bienestar · Método Essentia · Medicina (the
- * owner's, 2026-12-07; the gifts entry joins them later).
+ * The ORDER is the header's: Bienestar · Método Essentia · Medicina · Regala
+ * Essentia (the owner's, 2026-12-07). The last one is drawn ONLY while the
+ * gifts are shown (`giftsShown()`, read on the server and handed down by the
+ * layouts: `useSiteMenu` in `app/components/service-states.tsx` leaves it out
+ * otherwise), so a visitor is never sent to a page that answers 404.
  */
 export const maiMenu = [
   {
@@ -154,6 +164,18 @@ export const maiMenu = [
       //   },
       // },
     ],
+  },
+  {
+    name: "Gifts",
+    href: GIFTS_MENU_HREF,
+    topMenu: true,
+    link: true,
+    card: {
+      title: null,
+      description: null,
+      imagen: null,
+    },
+    itemMenu: [],
   },
   {
     name: "Experiences",

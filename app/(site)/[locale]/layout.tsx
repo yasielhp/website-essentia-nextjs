@@ -12,6 +12,7 @@ import { JsonLd } from "@/components/json-ld";
 import { ServiceStatesProvider } from "@/components/service-states";
 import { metadataBase, siteUrl } from "@/lib/site-url";
 import { listServiceStates } from "@/lib/services/public-state";
+import { giftsShown } from "@/lib/gifts/switch";
 import { shownServiceIds, type ServiceId } from "@/lib/services/state";
 
 /**
@@ -192,6 +193,9 @@ export default async function SiteLayout({ children, params }: Props) {
   // a switch pressed in Settings drops, and with it every page that used it.
   const states = await listServiceStates();
   const schemaOrg = buildSchemaOrg(locale, shownServiceIds(states));
+  // Whether the gifts' menu entry is drawn: the switch reads a server
+  // environment variable, so it is asked here and handed down as a boolean.
+  const giftsAreShown = giftsShown();
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
@@ -205,7 +209,7 @@ export default async function SiteLayout({ children, params }: Props) {
         <JsonLd data={schemaOrg} />
       </head>
       <body className="antialiased">
-        <ServiceStatesProvider states={states}>
+        <ServiceStatesProvider states={states} giftsShown={giftsAreShown}>
           <AuthProvider>
             <ConsentManager locale={locale}>{children}</ConsentManager>
           </AuthProvider>

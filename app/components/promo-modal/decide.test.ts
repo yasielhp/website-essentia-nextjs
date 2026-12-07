@@ -184,7 +184,7 @@ describe("the pages where it never shows", () => {
     expect(pages.length).toBeGreaterThan(30);
 
     const flow =
-      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account|contact)(\/|$)|\/bonus\/|\/register$/;
+      /^\/(booking|bonus|consent|newsletter|sign-in|sign-up|forgot-password|reset-password|unlock-account|contact|gifts)(\/|$)|\/bonus\/|\/register$/;
     const flows = pages.filter((page) => flow.test(page));
     // The ones the brief names are among them.
     for (const page of [

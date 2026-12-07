@@ -72,6 +72,7 @@ export const EXCLUDED_ROUTES = [
   "/consent/[token]",
   "/newsletter/unsubscribe",
   "/contact",
+  "/gifts",
   "/experiences/running-club/register",
   "/experiences/education-programs/register",
   "/sign-in",

@@ -93,22 +93,30 @@ export function buildGiftPayload(
   };
 }
 
-type Issue = { code: string; path: PropertyKey[] };
+type Issue = { code: string; message?: string; path: PropertyKey[] };
+
+/**
+ * Whether an issue says the text is too long. The contract's schema words it as
+ * the message `tooLong` of a refinement (code `custom`); a plain `max()` would
+ * be `too_big`. Both are the same problem to the person typing.
+ */
+function isTooLong(issue: { code: string; message?: string }): boolean {
+  return issue.code === "too_big" || issue.message === "tooLong";
+}
 
 /** The words a failing field needs, from the field and what is wrong. */
 function errorKeyFor(
   field: GiftField,
   value: string,
-  code: string,
+  issue: { code: string; message?: string },
 ): GiftErrorKey {
   if (field === "tierId") return "chooseTreatment";
-  if (field === "message")
-    return code === "too_big" ? "tooLong" : "invalidText";
+  if (field === "message") return isTooLong(issue) ? "tooLong" : "invalidText";
   if (value.trim() === "" && field !== "deliverOn") return "required";
   if (field === "deliverOn") {
     return value.trim() === "" ? "required" : "dateInvalid";
   }
-  if (code === "too_big") return "tooLong";
+  if (isTooLong(issue)) return "tooLong";
   return field === "senderEmail" || field === "recipientEmail"
     ? "emailInvalid"
     : "invalidText";
@@ -167,7 +175,7 @@ export function validateGiftForm(
       }
       const known = field as GiftField;
       if (errors[known]) continue;
-      errors[known] = errorKeyFor(known, typed[known], issue.code);
+      errors[known] = errorKeyFor(known, typed[known], issue);
     }
   }
 

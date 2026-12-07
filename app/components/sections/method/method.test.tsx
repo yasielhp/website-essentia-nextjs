@@ -6,10 +6,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import esBonus from "../../../../messages/es/bonus.json";
 import esCommon from "../../../../messages/es/common.json";
+import esGifts from "../../../../messages/es/gifts.json";
 import esMethod from "../../../../messages/es/method.json";
 import esWellness from "../../../../messages/es/wellness.json";
 import enBonus from "../../../../messages/en/bonus.json";
 import enCommon from "../../../../messages/en/common.json";
+import enGifts from "../../../../messages/en/gifts.json";
 import enMethod from "../../../../messages/en/method.json";
 import enWellness from "../../../../messages/en/wellness.json";
 import {
@@ -55,12 +57,14 @@ const MESSAGES = {
   es: {
     bonus: esBonus,
     common: esCommon,
+    gifts: esGifts,
     method: esMethod,
     wellness: esWellness,
   },
   en: {
     bonus: enBonus,
     common: enCommon,
+    gifts: enGifts,
     method: enMethod,
     wellness: enWellness,
   },
@@ -287,11 +291,13 @@ describe("the treatment's page", () => {
       expect(text(html)).toContain(voucherLabel);
     });
 
-    test(`${locale}: the new introduction of the vouchers replaces the common one`, () => {
+    test(`${locale}: the introduction of the vouchers is the new one, said once (phase 1.5 gave every other page the same sentence)`, () => {
       const html = page({});
       expect(html).toContain('id="bonuses"');
       expect(text(html)).toContain(text(m.bonusIntro));
-      expect(text(html)).not.toContain(MESSAGES[locale].bonus.offer.intro);
+      expect(count(text(html), text(m.bonusIntro))).toBe(1);
+      // The page still passes its own, so it does not depend on the common one.
+      expect(MESSAGES[locale].bonus.offer.intro).toBe(m.bonusIntro);
       // One payment page per plan, under the treatment.
       expect(
         hrefs(html).filter((href) => href.includes("/bonus/checkout/")),
@@ -351,20 +357,81 @@ describe("the treatment's page", () => {
     expect(text(html)).toContain(esMethod.treatment.methodology.heading);
   });
 
-  test("a clearly commented slot is left for the gift button, and nothing is drawn in it", () => {
+  test("the gift button sits in the hero's row after «Bonos»: nothing is drawn without it, or while the gifts are not shown", () => {
     const source = readFileSync(
       join(import.meta.dir, "method-treatment-view.tsx"),
       "utf8",
     );
-    expect(count(source, "GIFT BUTTON SLOT")).toBe(1);
-    expect(
-      render(
+    // The slot of the first build is gone: the button is drawn from `gift`.
+    expect(count(source, "GIFT BUTTON SLOT")).toBe(0);
+    expect(source).toContain("<GiftButton");
+    // The switch is read on the server by the page and handed in; the view
+    // never asks it (it reads an environment variable the browser lacks).
+    expect(source).not.toContain("giftsShown()");
+    expect(source).not.toMatch(/lib\/gifts\/switch/);
+
+    for (const locale of LOCALES) {
+      const words = MESSAGES[locale].gifts.button;
+      const draw = (gift?: { giftsShown: boolean; tierId?: string }) =>
+        text(
+          render(
+            <MethodTreatmentContent
+              service={SERVICE}
+              bookingHref={BOOKING}
+              plans={[]}
+              gift={gift}
+            />,
+            locale,
+          ),
+        );
+      // No prop, or gifts not shown: not a word of it, and no link to it.
+      for (const plain of [draw(), draw({ giftsShown: false })]) {
+        expect(plain).not.toContain(words.treatment);
+      }
+      const shown = render(
         <MethodTreatmentContent
           service={SERVICE}
           bookingHref={BOOKING}
           plans={[]}
+          gift={{
+            giftsShown: true,
+            tierId: "8b3f1c1e-6a52-4a39-9d0e-2d2f6b1f4c11",
+          }}
         />,
-      ),
-    ).not.toMatch(/regalar|gift/i);
+        locale,
+      );
+      expect(text(shown)).toContain(words.treatment);
+      // It opens the gifts page with that session type chosen.
+      expect(
+        hrefs(shown).some((href) =>
+          /\/(gifts|regalos)\?tier=8b3f1c1e-6a52-4a39-9d0e-2d2f6b1f4c11$/.test(
+            href,
+          ),
+        ),
+      ).toBe(true);
+      // After the voucher button, in the same row: the heading of the vouchers
+      // is first drawn on that button, before the methodology's own text.
+      const withVouchers = text(
+        render(
+          <MethodTreatmentContent
+            service={SERVICE}
+            bookingHref={BOOKING}
+            bonusFamily="manual-therapies"
+            plans={PLANS}
+            gift={{ giftsShown: true }}
+          />,
+          locale,
+        ),
+      );
+      const bonos = withVouchers.indexOf(MESSAGES[locale].bonus.offer.heading);
+      const gift = withVouchers.indexOf(words.treatment);
+      expect(bonos).toBeGreaterThan(-1);
+      expect(gift).toBeGreaterThan(bonos);
+      expect(gift).toBeLessThan(
+        withVouchers.indexOf(
+          MESSAGES[locale].method.treatment.methodology.heading,
+        ),
+      );
+    }
   });
 });

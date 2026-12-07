@@ -11,6 +11,7 @@
  * `app/lib/gifts/switch.ts`.
  *
  * Same spirit as `MEMBERSHIPS_ON_SALE`. Turning it on is the owner's decision,
- * after the migration `20261207_gift_cards` is applied.
+ * after the gift cards' migration (`insforge/migrations/`, the one dated
+ * 2026-12-07) is applied.
  */
 export const GIFTS_ON_SALE: boolean = false;

@@ -4,8 +4,8 @@ import { giftTargetFor, treatmentNames } from "./gift-tier";
 
 // The catalogue and the switch are replaced for the last block and the real
 // modules put back afterwards (`mock.module` is process-wide).
-const realCatalog = await import("@/lib/gifts/catalog");
-const realSwitch = await import("@/lib/gifts/switch");
+const realCatalog = { ...(await import("@/lib/gifts/catalog")) };
+const realSwitch = { ...(await import("@/lib/gifts/switch")) };
 let reads = 0;
 let shown = true;
 let catalog: GiftTreatment[] | "throws" = [];

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { maiMenu } from "@/constants/menu";
+import { GIFTS_MENU_HREF, maiMenu } from "@/constants/menu";
 import {
   ALL_SERVICES_ON,
   hiddenServiceRoutes,
@@ -25,18 +25,37 @@ import {
  */
 const ServiceStatesContext = createContext<ServiceStates>(ALL_SERVICES_ON);
 
+/**
+ * Whether the gifts are shown (`giftsShown()`), for the menus. The switch reads
+ * a SERVER environment variable (`VERCEL_ENV`), so the browser cannot ask it:
+ * the layouts ask on the server and hand the answer in here as a plain boolean.
+ * With no provider above it is false, so a menu drawn on its own has no entry
+ * that would lead to a page that answers 404.
+ */
+const GiftsShownContext = createContext<boolean>(false);
+
 export function ServiceStatesProvider({
   states,
+  giftsShown = false,
   children,
 }: {
   states: ServiceStates;
+  /** `giftsShown()`, asked by the layout on the server. */
+  giftsShown?: boolean;
   children: ReactNode;
 }) {
   return (
     <ServiceStatesContext.Provider value={states}>
-      {children}
+      <GiftsShownContext.Provider value={giftsShown}>
+        {children}
+      </GiftsShownContext.Provider>
     </ServiceStatesContext.Provider>
   );
+}
+
+/** Whether the gifts page and its menu entry are drawn, as the layout read it. */
+export function useGiftsShown(): boolean {
+  return useContext(GiftsShownContext);
 }
 
 /** The two switches of each service, as the layout read them. */
@@ -46,12 +65,18 @@ export function useServiceStates(): ServiceStates {
 
 /**
  * The site's menu without the services that are off the site («Se ve en la
- * web» switched off): their pages answer 404, so nothing may link to them.
+ * web» switched off): their pages answer 404, so nothing may link to them. The
+ * gifts' entry («Regala Essentia») is in it only while the gifts are shown, for
+ * the same reason: their page answers 404 otherwise.
  */
 export function useSiteMenu(): typeof maiMenu {
   const states = useServiceStates();
+  const giftsShown = useGiftsShown();
   return useMemo(
-    () => menuWithoutRoutes(maiMenu, hiddenServiceRoutes(states)),
-    [states],
+    () =>
+      menuWithoutRoutes(maiMenu, hiddenServiceRoutes(states)).filter(
+        (section) => giftsShown || section.href !== GIFTS_MENU_HREF,
+      ),
+    [states, giftsShown],
   );
 }

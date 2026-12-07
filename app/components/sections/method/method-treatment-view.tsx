@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { Button } from "@components/ui/button";
 import { BonusOffer } from "@/components/sections/bonus/bonus-offer";
 import { useBonusPlans } from "@/components/sections/bonus/use-bonus-plans";
+import { GiftButton } from "@/components/gifts/gift-button";
+import type { GiftButtonProps } from "@/components/gifts/gift-props";
 import type { BonusFamily } from "@/lib/bonuses/routes";
 import type { PublicBonusPlan } from "@/types/bonus";
 
@@ -33,6 +35,13 @@ export type MethodViewProps = {
    * lasts and what it costs, read from the session type, never written here.
    */
   metaLine?: string;
+  /**
+   * The gift button («Regalar tratamiento»), worked out by the page on the
+   * SERVER (`giftButtonProps`) because the switch it follows reads an
+   * environment variable the browser does not have. Absent, or
+   * `giftsShown: false`, draws nothing.
+   */
+  gift?: GiftButtonProps;
 };
 
 /** The three attributes of the method, by their position in the messages. */
@@ -55,6 +64,7 @@ export function MethodTreatmentContent({
   bookingHref,
   bonusFamily,
   metaLine,
+  gift,
   plans,
 }: MethodViewProps & { plans: PublicBonusPlan[] }) {
   const t = useTranslations("method.treatment");
@@ -114,7 +124,7 @@ export function MethodTreatmentContent({
             </p>
           )}
           <div
-            className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row`}
+            className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap`}
           >
             {bookingHref && (
               <Button variant="white" size="md" href={bookingHref}>
@@ -130,13 +140,14 @@ export function MethodTreatmentContent({
                 {tBonus("heading")}
               </Button>
             )}
-            {/*
-              GIFT BUTTON SLOT. The «Regalar tratamiento» button of the gifts
-              phase goes here, as the next button of this row (variant
-              "outline-white", size "md"), shown only while the service can be
-              booked from the website (`bookingHref`), like the two above.
-              Nothing is drawn here until then.
-            */}
+            {gift && (
+              <GiftButton
+                giftsShown={gift.giftsShown}
+                tierId={gift.tierId}
+                experience={gift.experience}
+                variant="ghost-white"
+              />
+            )}
           </div>
         </div>
       </section>

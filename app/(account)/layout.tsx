@@ -11,6 +11,7 @@ import { ScrollReset } from "@components/scroll-reset";
 import { ServiceStatesProvider } from "@components/service-states";
 import { metadataBase } from "@/lib/site-url";
 import { listServiceStates } from "@/lib/services/public-state";
+import { giftsShown } from "@/lib/gifts/switch";
 
 /**
  * The account area's root layout.
@@ -41,6 +42,9 @@ export default async function AccountLayout({
   // switched off in Settings has no page, and no menu entry may link to it).
   // Never throws; a read that fails hides nothing.
   const serviceStates = await listServiceStates();
+  // The gifts' menu entry too: the switch reads a server environment variable,
+  // so it is asked here and handed down as a boolean.
+  const giftsAreShown = giftsShown();
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
@@ -48,7 +52,10 @@ export default async function AccountLayout({
         <AuthProvider requireSession>
           <ConsentManager locale={locale} thirdPartyScripts={false}>
             <NextIntlClientProvider messages={messages} locale={locale}>
-              <ServiceStatesProvider states={serviceStates}>
+              <ServiceStatesProvider
+                states={serviceStates}
+                giftsShown={giftsAreShown}
+              >
                 <ScrollReset />
                 <Header />
                 <main>{children}</main>

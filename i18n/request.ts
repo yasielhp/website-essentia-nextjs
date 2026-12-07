@@ -25,6 +25,8 @@ const namespaces = [
   "consent",
   "bonus",
   "oauth",
+  "method",
+  "gifts",
 ] as const;
 
 /**

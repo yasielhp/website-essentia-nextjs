@@ -163,7 +163,9 @@ describe("the site's layout reads the states once and hands them down", () => {
 
   test("on the server, through the cached read, and into the provider the menus, the hubs and the booking form read", () => {
     expect(layout).toContain("const states = await listServiceStates();");
-    expect(layout).toContain("<ServiceStatesProvider states={states}>");
+    expect(layout).toContain(
+      "<ServiceStatesProvider states={states} giftsShown={giftsAreShown}>",
+    );
     expect(layout).not.toMatch(/^\s*["']use client["']/m);
     // Everything that draws a service is inside it.
     const provided = layout.slice(
@@ -203,9 +205,10 @@ describe("the site's layout reads the states once and hands them down", () => {
       "const serviceStates = await listServiceStates();",
     );
     const provided = account.slice(
-      account.indexOf("<ServiceStatesProvider states={serviceStates}>"),
+      account.indexOf("<ServiceStatesProvider"),
       account.indexOf("</ServiceStatesProvider>"),
     );
+    expect(provided).toContain("states={serviceStates}");
     expect(provided).toContain("<Header />");
     expect(provided).toContain("<Footer />");
   });
@@ -229,14 +232,26 @@ describe("the site's layout reads the states once and hands them down", () => {
       "(site)/[locale]/(page)/layout.tsx",
     ]);
     // The second sits inside the site's root layout, which provides them.
-    expect(layout).toContain("<ServiceStatesProvider states={states}>");
+    expect(layout).toContain("<ServiceStatesProvider states={states}");
+  });
+
+  test("both layouts ask whether the gifts are shown ON THE SERVER and hand the boolean to the menus: the switch reads an environment variable the browser does not have", () => {
+    for (const file of ["(site)/[locale]/layout.tsx", "(account)/layout.tsx"]) {
+      const source = read(APP, file);
+      expect(source).toContain(
+        'import { giftsShown } from "@/lib/gifts/switch";',
+      );
+      expect(source).toContain("const giftsAreShown = giftsShown();");
+      expect(source).toContain("giftsShown={giftsAreShown}");
+      expect(source).not.toMatch(/^\s*["']use client["']/m);
+    }
   });
 
   test("the context's own module reads nothing: it is handed the states", () => {
     const context = read(APP, "components/service-states.tsx");
     expect(context).toMatch(/^"use client";/);
     expect(context).not.toMatch(
-      /public-state|insforge|@\/actions\/|\.from\(|fetch\(/,
+      /public-state|insforge|@\/actions\/|\.from\(|fetch\(|lib\/gifts|process\.env/,
     );
     expect(context).toContain("createContext<ServiceStates>(ALL_SERVICES_ON)");
   });
