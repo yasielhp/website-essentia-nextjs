@@ -770,7 +770,7 @@ const mediaWrites = () =>
   );
 
 describe("the inbox: what clients write", () => {
-  test("a message is stored by its number and its provider id, all ten arguments by name", async () => {
+  test("a message is stored by its number and its provider id, all eleven arguments by name", async () => {
     const res = await POST(
       signed(
         mixed(

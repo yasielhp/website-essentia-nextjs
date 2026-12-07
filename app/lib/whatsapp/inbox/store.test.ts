@@ -80,7 +80,7 @@ describe("which contact owns a number", () => {
 });
 
 describe("recording one message", () => {
-  test("it sends all ten arguments by name, null and never undefined, with the preview of its kind", async () => {
+  test("it sends all eleven arguments by name, null and never undefined, with the preview of its kind", async () => {
     const { db, rpcs } = setup();
     const message = readInboundMessage(
       {
