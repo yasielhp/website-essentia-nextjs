@@ -10,7 +10,7 @@ export function TermsES() {
     <>
       <h1>Términos y Condiciones</h1>
       <p className="text-petroleum-400 mt-1 mb-8 text-xs tracking-widest uppercase">
-        Última actualización: noviembre 2026
+        Última actualización: diciembre 2026
       </p>
 
       <p>
@@ -26,10 +26,10 @@ export function TermsES() {
         Essentia ofrece una selección curada de servicios de longevidad y
         bienestar, que incluyen, entre otros, terapia de contraste, terapia de
         luz roja, cámaras hiperbáricas, terapia intravenosa, terapias manuales y
-        drenaje linfático, terapias faciales, bonos de sesiones, sesiones de
-        respiración y consultas médicas. La disponibilidad de los servicios
-        puede variar en función de su nivel de membresía y el calendario de
-        reservas.
+        drenaje linfático, terapias faciales, bonos de sesiones, tarjetas
+        regalo, sesiones de respiración y consultas médicas. La disponibilidad
+        de los servicios puede variar en función de su nivel de membresía y el
+        calendario de reservas.
       </p>
 
       <h2>2. Membresía</h2>
@@ -135,6 +135,76 @@ export function TermsES() {
         cupón, el uso del cupón queda liberado; si además procede el reembolso
         conforme al apartado 3.2, se le devolverá el importe efectivamente
         abonado, es decir, el precio con descuento.
+      </p>
+      {/* REVIEWED 2026-12-08 (see the privacy page's header: same reviewer, same
+          caveat, NOT a lawyer's opinion): the gift cards of the gifts page
+          (app/lib/gifts/, docs/plans/2026-12-07-correcciones-web-implementation-notes.md,
+          section 9). Facts read from the code: one session of ONE treatment and
+          never an amount; the price of the day, fixed at the purchase;
+          GIFT_VALID_MONTHS from the day it was paid (rules.ts); redeemed once,
+          by the team, with the code (admin.ts); digital only (the e-mail of
+          gift-card.ts, with no price). Decisions that are the owner's and are
+          written here as proposals: the 12 months, the exchange for another
+          treatment only if the centre agrees and the difference is paid, and
+          the 24-hour rule of 3.2 for the redeemed session. The 14 days follow
+          the vouchers' own clause (3.4). */}
+      <h3>3.6 Tarjetas regalo</h3>
+      <p>
+        Essentia vende tarjetas regalo a través del sitio web. Cada tarjeta da
+        derecho a una sesión del tratamiento que figura en ella; no es un
+        importe en dinero. Se abona íntegramente al comprarla, al precio que
+        tiene ese tratamiento ese día, y ese precio queda fijado aunque Essentia
+        lo modifique después. La tarjeta que recibe la persona obsequiada no
+        muestra el precio. Solo se entrega en formato digital, por correo
+        electrónico: no hay tarjeta física ni envío postal.
+      </p>
+      <p>
+        Quien compra indica el nombre y el correo electrónico de la persona que
+        recibe el regalo, puede añadir una dedicatoria y elegir que se envíe en
+        el momento del pago o en un día posterior, y recibe un justificante por
+        correo electrónico. Quien compra declara que puede facilitarnos los
+        datos de la persona obsequiada y es responsable de escribir bien su
+        correo; si el mensaje no llega, escríbanos y se lo reenviaremos.
+      </p>
+      <p>
+        Cada tarjeta lleva un código único y es válida durante 12 meses desde el
+        día del pago; su último día de validez figura en la tarjeta y en el
+        justificante. Para usarla, quien la recibe debe contactar con Essentia
+        por correo electrónico o por teléfono e indicar el código; el equipo
+        reserva la sesión y registra el canje. Cada tarjeta se canjea una sola
+        vez, y el código es lo que da derecho al canje: debe guardarse y no
+        compartirse con quien no corresponda, porque Essentia no puede reponer
+        una tarjeta ya canjeada. Pasado su último día de validez, la tarjeta
+        caduca y no puede canjearse ni reembolsarse, salvo cuando así lo exija
+        la legislación aplicable.
+      </p>
+      <p>
+        La tarjeta no tiene valor en efectivo ni puede canjearse por dinero, no
+        se beneficia de cupones de descuento ni del descuento por pago en línea,
+        y la sesión canjeada con ella no admite cupón ni bono. Solo si Essentia
+        lo acepta, a petición en el centro, podrá cambiarse por otro
+        tratamiento, abonando la diferencia de precio si el nuevo cuesta más.
+      </p>
+      <p>
+        La sesión canjeada se rige por el apartado 3.2: si se cambia o se
+        cancela con al menos 24 horas de antelación, la tarjeta queda disponible
+        para reservar otra hora dentro de su plazo de validez; si se cancela en
+        las 24 horas previas o no se asiste, la sesión se considera consumida y
+        la tarjeta no se repone. Se aplica también el apartado 4: si el
+        tratamiento no puede realizarse por motivos de salud, Essentia podrá
+        proponer otro tratamiento adecuado.
+      </p>
+      <p>
+        Si adquiere la tarjeta a distancia, dispone de 14 días naturales desde
+        la compra para desistir, siempre que la tarjeta no se haya canjeado.
+        Para ejercer ese derecho escriba a{" "}
+        <a href="mailto:info@essentiawellnessclub.com">
+          info@essentiawellnessclub.com
+        </a>{" "}
+        indicando el código de la tarjeta; se le devolverá el importe por el
+        mismo medio de pago y la tarjeta quedará sin efecto. Fuera de ese
+        supuesto, las tarjetas no son reembolsables salvo cuando así lo exija la
+        legislación aplicable.
       </p>
 
       <h2>4. Salud y seguridad</h2>

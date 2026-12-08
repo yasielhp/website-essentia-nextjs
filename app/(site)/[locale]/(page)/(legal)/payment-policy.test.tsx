@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import enFaqs from "../../../../../messages/en/serviceFaqs.json";
@@ -8,6 +8,7 @@ import { serviceFaqs } from "@/data/service-faqs";
 import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
+import { GIFT_VALID_MONTHS } from "@/lib/gifts/rules";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
 import {
@@ -1038,6 +1039,167 @@ describe("the files for assistants", () => {
       expect(file).toContain("up to 24 hours before the session");
       expect(file).toContain("at least 24 hours ahead is refunded");
       expect(file).not.toMatch(NO_DEPOSIT);
+    }
+  });
+});
+
+/**
+ * The gift cards' clauses (Terms 3.6 and the privacy page's gift paragraphs,
+ * written 2026-12-08 for the gifts page, which is off until the owner turns it
+ * on): what a buyer and a recipient are told is what the code does.
+ *  - One session of ONE treatment, never an amount; the price of the day,
+ *    fixed at the purchase; no price on the recipient's card; digital only.
+ *  - Valid `GIFT_VALID_MONTHS` from the day it was paid (`giftExpiry`);
+ *    redeemed once, by the team, with the code (the panel's «Canjear»): the
+ *    text must NOT promise an online redemption, which is phase 4B and does
+ *    not exist.
+ *  - 14 days to withdraw if it was not redeemed, as the vouchers' clause 3.4,
+ *    and the 24-hour rule of 3.2 for the session.
+ *  - `gift_cards` has no DELETE and nothing purges it: the privacy page says
+ *    «no tienen un plazo de borrado automático» for the recipient's data, and
+ *    a test reads the code so that sentence cannot outlive a purge being added
+ *    (when one is, the text must give its figure).
+ * The phrases carry no quote or apostrophe, which the `text()` helpers decode
+ * differently.
+ */
+describe("the Terms, on gift cards", () => {
+  test("clause 3.6 sits after the coupons and before health and safety, in both languages", () => {
+    for (const [terms, coupons, gifts, health] of [
+      [
+        termsEs,
+        "3.5 Cupones de descuento",
+        "3.6 Tarjetas regalo",
+        "4. Salud y seguridad",
+      ],
+      [
+        termsEn,
+        "3.5 Discount Coupons",
+        "3.6 Gift Cards",
+        "4. Health and Safety",
+      ],
+    ] as const) {
+      expect(terms.indexOf(coupons)).toBeGreaterThan(-1);
+      expect(terms.indexOf(gifts)).toBeGreaterThan(terms.indexOf(coupons));
+      expect(terms.indexOf(health)).toBeGreaterThan(terms.indexOf(gifts));
+    }
+  });
+
+  test("say one session of one treatment, the price of the day fixed at the purchase, and digital only", () => {
+    expect(termsEs).toContain(
+      "da derecho a una sesión del tratamiento que figura en ella; no es un importe en dinero",
+    );
+    expect(termsEs).toContain("ese precio queda fijado");
+    expect(termsEs).toContain("no muestra el precio");
+    expect(termsEs).toContain("no hay tarjeta física ni envío postal");
+    expect(termsEn).toContain(
+      "entitles its holder to one session of the treatment named on it; it is not an amount of money",
+    );
+    expect(termsEn).toContain("that price stays fixed");
+    expect(termsEn).toContain("does not show the price");
+    expect(termsEn).toContain(
+      "there is no physical card and nothing is sent by post",
+    );
+  });
+
+  test("say the validity the code applies, counted from the day of payment", () => {
+    expect(termsEs).toContain(
+      `es válida durante ${GIFT_VALID_MONTHS} meses desde el día del pago`,
+    );
+    expect(termsEn).toContain(
+      `is valid for ${GIFT_VALID_MONTHS} months from the day of payment`,
+    );
+  });
+
+  test("say it is redeemed once, with the code, by contacting the centre: never an online redemption, which does not exist", () => {
+    expect(termsEs).toContain("Cada tarjeta se canjea una sola vez");
+    expect(termsEs).toContain(
+      "debe contactar con Essentia por correo electrónico o por teléfono e indicar el código",
+    );
+    expect(termsEn).toContain("A card can be redeemed only once");
+    expect(termsEn).toContain(
+      "must contact Essentia by email or by phone and give the code",
+    );
+    expect(termsEs).not.toMatch(/canje\w* (en línea|a través del sitio)/i);
+    expect(termsEn).not.toMatch(/redeem\w* (online|on the website)/i);
+  });
+
+  test("say no cash value, no coupons or online discount, the 24-hour rule and the 14 days to withdraw", () => {
+    expect(termsEs).toContain(
+      "no tiene valor en efectivo ni puede canjearse por dinero",
+    );
+    expect(termsEs).toContain(
+      "no se beneficia de cupones de descuento ni del descuento por pago en línea",
+    );
+    expect(termsEs).toContain(
+      "al menos 24 horas de antelación, la tarjeta queda disponible",
+    );
+    expect(termsEs).toContain(
+      "14 días naturales desde la compra para desistir",
+    );
+    expect(termsEn).toContain(
+      "has no cash value and cannot be exchanged for money",
+    );
+    expect(termsEn).toContain(
+      "does not benefit from discount coupons or from the online payment discount",
+    );
+    expect(termsEn).toContain(
+      "at least 24 hours in advance, the card becomes available again",
+    );
+    expect(termsEn).toContain("14 calendar days from the purchase to withdraw");
+  });
+
+  test("the services listed in clause 1 include the gift cards", () => {
+    expect(termsEs).toContain("bonos de sesiones, tarjetas regalo,");
+    expect(termsEn).toContain("session vouchers, gift cards,");
+  });
+});
+
+describe("the Privacy Policy, on gift cards", () => {
+  test("say what is collected, why, and that the recipient's data comes from the buyer and she is subscribed to nothing", () => {
+    expect(privacyEs).toContain("Datos de tarjetas regalo:");
+    expect(privacyEs).toContain("Vender y entregar tarjetas regalo");
+    expect(privacyEs).toContain(
+      "esa persona nos ha facilitado su nombre y su correo electrónico",
+    );
+    expect(privacyEs).toContain("no la suscribimos al boletín");
+    expect(privacyEs).toContain("no escriba datos de salud en la dedicatoria");
+    expect(privacyEn).toContain("Gift card data:");
+    expect(privacyEn).toContain("Selling and delivering gift cards");
+    expect(privacyEn).toContain(
+      "that person gave us your name and email address",
+    );
+    expect(privacyEn).toContain("we do not subscribe you to the newsletter");
+    expect(privacyEn).toContain(
+      "do not write health details in the dedication",
+    );
+  });
+
+  test("say the recipient's data has no automatic deletion, and the code has no purge for it (the sentence cannot outlive a purge)", () => {
+    expect(privacyEs).toContain("no tienen un plazo de borrado automático");
+    expect(privacyEn).toContain("have no automatic deletion period");
+    const dir = join(import.meta.dir, "../../../../lib/gifts");
+    const sources = readdirSync(dir)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+      .map((f) => [f, readFileSync(join(dir, f), "utf8")] as const);
+    expect(sources.length).toBeGreaterThan(5);
+    for (const [file, src] of sources) {
+      expect(`${file}: ${/\.delete\(/.test(src)}`).toBe(`${file}: false`);
+    }
+  });
+
+  test("the sources mark every gift paragraph as reviewed on 2026-12-08, equally in both languages, with the caveat", () => {
+    const code = (file: string) =>
+      readFileSync(join(import.meta.dir, "privacy", file), "utf8");
+    const reviewed = (src: string) =>
+      src.match(/\{\/\* REVIEWED 2026-12-08[^]*?\*\/\}/g) ?? [];
+    for (const src of [code("content-es.tsx"), code("content-en.tsx")]) {
+      expect(reviewed(src).length).toBe(4);
+      expect(src).toContain(" * REVIEWED 2026-12-08, by the same reviewer");
+      expect(src).toContain("not a lawyer's opinion");
+    }
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const terms = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      expect(terms).toContain("REVIEWED 2026-12-08");
     }
   });
 });

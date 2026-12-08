@@ -59,6 +59,26 @@ import Link from "next/link";
  *    a promise of this page: the playground says it where a contact is chosen.
  *  - The tests and ratings have no fixed period: the text gives the criterion
  *    (Art. 13(2)(a)) and the right to have them erased.
+ *
+ * REVIEWED 2026-12-08, by the same reviewer and with the same caveat (the
+ * assistant, at the owner's request: not a lawyer's opinion): the paragraphs
+ * about gift cards (sections 2 to 5, each marked `REVIEWED 2026-12-08` in a
+ * comment), written for the gifts page and the Terms' clause 3.6
+ * (docs/plans/2026-12-07-correcciones-web-implementation-notes.md, section 9).
+ * What that review settled:
+ *  - The buyer is the party of the contract (Art. 6(1)(b)). The recipient
+ *    never gave us her data: it comes from the buyer, and the text says so
+ *    (Art. 14(2)(f)) and the card's own e-mail, the first contact with her,
+ *    repeats it with a link to this page (Art. 14(3)(b)). Delivering the gift
+ *    is the buyer's and the centre's legitimate interest (Art. 6(1)(f)); using
+ *    it is a booking (Art. 6(1)(b)). She is subscribed to nothing.
+ *  - The sale's record (buyer, amount, the bank's order) is kept like every
+ *    payment (4 and 6 years). The recipient's name, e-mail and the dedication
+ *    have NO automatic purge today (`gift_cards` has no DELETE and nothing
+ *    runs over it): the text gives the criterion and the right to ask, as it
+ *    does for the assistant's tests. A purge is the open item (question 7 of
+ *    the notes); when it exists the text gives its figure and the test reads
+ *    it from the code.
  * STILL OPEN: a button to erase one conversation before its 12 months (today
  * it is done on request, by hand). BEFORE THE ASSISTANT IS CONNECTED TO
  * WHATSAPP (step 2b): change the sentence that says it is not, in the same
@@ -135,6 +155,16 @@ export function PrivacyES() {
           de pagos. Los pagos con tarjeta los tramita la pasarela Redsys; no
           almacenamos el número de su tarjeta.
         </li>
+        {/* REVIEWED 2026-12-08 (see the header): the gift cards' data, read
+            from the table gift_cards (insforge/migrations/20261207_gift_cards.sql):
+            the buyer's name and e-mail, the recipient's name and e-mail, the
+            dedication (500 characters at most), the order of the bank. */}
+        <li>
+          <strong>Datos de tarjetas regalo:</strong> de quien compra, su nombre,
+          su correo electrónico y los datos del pago; de quien recibe el regalo,
+          su nombre y su correo electrónico, que nos facilita quien lo regala, y
+          la dedicatoria que quien regala haya escrito, si la hay.
+        </li>
         <li>
           <strong>Datos de su cuenta:</strong> su correo, su contraseña (que
           guardamos cifrada de forma irreversible y nadie de Essentia puede
@@ -187,6 +217,20 @@ export function PrivacyES() {
           <strong>Gestionar sus reservas, bonos, pagos y su cuenta</strong>, y
           enviarle los avisos de su cita: ejecución del contrato que usted
           solicita (art. 6.1.b).
+        </li>
+        {/* REVIEWED 2026-12-08 (see the header): the legal bases of the gift
+            cards. The buyer contracts (6.1.b); the recipient is a third party
+            whose data the buyer gives: delivering the gift is legitimate
+            interest (6.1.f), using it is a booking (6.1.b). */}
+        <li>
+          <strong>
+            Vender y entregar tarjetas regalo y gestionar su canje
+          </strong>
+          : con quien compra, la ejecución del contrato de compra (art. 6.1.b);
+          con quien recibe el regalo, nuestro interés legítimo y el de quien lo
+          regala en entregárselo (art. 6.1.f) y, cuando la usa, la ejecución de
+          la reserva de su sesión (art. 6.1.b). No se la suscribe a ninguna
+          lista.
         </li>
         <li>
           <strong>
@@ -264,7 +308,10 @@ export function PrivacyES() {
 
       <h2>4. Cómo utilizamos sus datos</h2>
       <ul>
-        <li>Para tramitar reservas, bonos y pagos.</li>
+        <li>
+          Para tramitar reservas, bonos, tarjetas regalo y pagos (véase el
+          párrafo sobre tarjetas regalo más abajo).
+        </li>
         <li>
           Para comunicar actualizaciones del servicio y confirmaciones de citas.
         </li>
@@ -361,6 +408,32 @@ export function PrivacyES() {
         ; quien se dio de baja antes no se vuelve a suscribir por esta vía ni
         recibe el código. El envío lo hace Resend, como encargado del
         tratamiento.
+      </p>
+      {/* REVIEWED 2026-12-08 (see the header): what the gift cards do with the
+          recipient's data, and the information Art. 14 asks for when the data
+          did not come from her: the source (the buyer), the purpose, the
+          processors (Resend sends both e-mails, Redsys takes the payment), that
+          she is subscribed to nothing, her rights. The card's e-mail
+          (app/emails/templates/gift-card.ts) repeats the source and links
+          here. */}
+      <p>
+        <strong>Tarjetas regalo.</strong> Si alguien le ha regalado una tarjeta,
+        le escribimos porque esa persona nos ha facilitado su nombre y su correo
+        electrónico y, si quiso, una dedicatoria. Usamos esos datos solo para
+        enviarle la tarjeta el día que quien la regala eligió y para gestionar
+        su uso cuando nos contacte con el código; no la suscribimos al boletín
+        ni le enviamos nada más, y la tarjeta que recibe no muestra el precio.
+        Quien regala recibe un justificante en su correo y nos facilita sus
+        propios datos como en cualquier compra. El envío de ambos correos lo
+        hace Resend, y el pago lo tramita Redsys, como encargados del
+        tratamiento. Si no quiere recibir la tarjeta o quiere que suprimamos sus
+        datos, escríbanos a{" "}
+        <a href="mailto:info@essentiawellnessclub.com">
+          info@essentiawellnessclub.com
+        </a>{" "}
+        y lo haremos; puede ejercer también sus demás derechos como se explica
+        en el apartado 8. Le pedimos que no escriba datos de salud en la
+        dedicatoria.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): what the inbox does with a
           conversation. Facts from app/lib/whatsapp/inbox/ (admin-only door,
@@ -528,6 +601,21 @@ export function PrivacyES() {
         </li>
         <li>
           <strong>Mensajes del formulario de contacto:</strong> dos años.
+        </li>
+        {/* REVIEWED 2026-12-08 (see the header): gift_cards has no DELETE and
+            nothing purges it (the plan's question 7): the recipient's name,
+            e-mail and dedication have NO automatic period, so the text gives
+            the criterion and the right to ask. When a purge exists, write its
+            figure here and have the test read it from the code. */}
+        <li>
+          <strong>Tarjetas regalo:</strong> el registro de la venta (quién
+          compra, el importe y el pedido del banco), durante los mismos plazos
+          que las demás reservas, pagos y facturas. El nombre, el correo y la
+          dedicatoria de quien recibe el regalo, mientras la tarjeta pueda
+          canjearse y, después, mientras puedan exigirse responsabilidades
+          derivadas de la venta; no tienen un plazo de borrado automático, y si
+          quien recibió el regalo nos pide que los suprimamos, los suprimimos de
+          la tarjeta.
         </li>
         <li>
           <strong>Datos de marketing:</strong> hasta que retire su

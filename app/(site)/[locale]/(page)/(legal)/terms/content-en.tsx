@@ -10,7 +10,7 @@ export function TermsEN() {
     <>
       <h1>Terms &amp; Conditions</h1>
       <p className="text-petroleum-400 mt-1 mb-8 text-xs tracking-widest uppercase">
-        Last updated: November 2026
+        Last updated: December 2026
       </p>
 
       <p>
@@ -26,9 +26,9 @@ export function TermsEN() {
         Essentia offers a curated range of longevity and wellness services
         including but not limited to contrast therapy, red light therapy,
         hyperbaric chambers, intravenous therapy, manual therapies and lymphatic
-        drainage, facial therapies, session vouchers, breathing sessions, and
-        medical consultations. Service availability may vary depending on your
-        membership tier and booking schedule.
+        drainage, facial therapies, session vouchers, gift cards, breathing
+        sessions, and medical consultations. Service availability may vary
+        depending on your membership tier and booking schedule.
       </p>
 
       <h2>2. Membership</h2>
@@ -124,6 +124,66 @@ export function TermsEN() {
         paid with a coupon is cancelled, the use of the coupon is released; if a
         refund also applies under section 3.2, what is refunded is the amount
         actually paid, that is, the discounted price.
+      </p>
+      {/* REVIEWED 2026-12-08: the English of clause 3.6 of the Spanish page,
+          see the note there. A proposal for Alex to review. */}
+      <h3>3.6 Gift Cards</h3>
+      <p>
+        Essentia sells gift cards on the website. Each card entitles its holder
+        to one session of the treatment named on it; it is not an amount of
+        money. It is paid in full when you buy it, at the price that treatment
+        has that day, and that price stays fixed even if Essentia changes it
+        later. The card the recipient receives does not show the price. Cards
+        are delivered in digital form only, by email: there is no physical card
+        and nothing is sent by post.
+      </p>
+      <p>
+        The buyer gives the name and email address of the person receiving the
+        gift, may add a dedication, may choose to have it sent as soon as the
+        payment is made or on a later day, and receives a receipt by email. The
+        buyer declares that they may give us the recipient&apos;s details and is
+        responsible for writing the recipient&apos;s email correctly; if the
+        message does not arrive, write to us and we will send it again.
+      </p>
+      <p>
+        Each card carries a unique code and is valid for 12 months from the day
+        of payment; its last day of validity is shown on the card and on the
+        receipt. To use it, the recipient must contact Essentia by email or by
+        phone and give the code; our team books the session and records the
+        redemption. A card can be redeemed only once, and the code is what
+        entitles its holder to redeem it: keep it and do not share it with
+        anyone it is not meant for, because Essentia cannot restore a card that
+        has already been redeemed. After its last day of validity the card
+        expires and can be neither redeemed nor refunded, except where required
+        by applicable law.
+      </p>
+      <p>
+        A card has no cash value and cannot be exchanged for money, does not
+        benefit from discount coupons or from the online payment discount, and
+        the session redeemed with it does not accept a coupon or a voucher. Only
+        if Essentia agrees, on request at the centre, may it be exchanged for
+        another treatment, paying the price difference if the new one costs
+        more.
+      </p>
+      <p>
+        The redeemed session is subject to section 3.2: if it is changed or
+        cancelled at least 24 hours in advance, the card becomes available again
+        to book another time within its validity period; if it is cancelled
+        within the 24 hours before it, or not attended, the session counts as
+        used and the card is not restored. Section 4 also applies: if the
+        treatment cannot be carried out for health reasons, Essentia may propose
+        another suitable treatment.
+      </p>
+      <p>
+        If you buy the card at a distance, you have 14 calendar days from the
+        purchase to withdraw, provided the card has not been redeemed. To
+        exercise that right, write to{" "}
+        <a href="mailto:info@essentiawellnessclub.com">
+          info@essentiawellnessclub.com
+        </a>{" "}
+        giving the card&apos;s code; the amount will be refunded by the same
+        means of payment and the card will be cancelled. Otherwise, cards are
+        non-refundable except where required by applicable law.
       </p>
 
       <h2>4. Health and Safety</h2>

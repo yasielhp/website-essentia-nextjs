@@ -13,7 +13,10 @@ import { escapeHtml } from "@/lib/campaigns/body-html";
  *
  * NO PRICE, ever (owner's rule: the recipient is not told what it cost). The
  * names and the dedication were typed by somebody else, so everything goes
- * through `escapeHtml`; nothing is a link but the centre's own address.
+ * through `escapeHtml`; nothing is a link but the centre's own address and its
+ * privacy page. That page is linked on purpose: the recipient never gave us her
+ * data (the giver did), and this is the first thing we write to her, which is
+ * when Art. 14(3)(b) of the GDPR asks us to say where the data came from.
  *
  * What the source document gives literally (page 6 of the client's PDF) is
  * printed as it is in Spanish: «essentia», «TARJETA REGALO», the treatment,
@@ -35,6 +38,8 @@ type Copy = {
   code: string;
   validUntil: string;
   how: string;
+  /** Where her data came from and what it is used for (GDPR Art. 14). */
+  data: (sender: string) => string;
   site: string;
 };
 
@@ -50,6 +55,8 @@ const COPY: Record<"es" | "en", Copy> = {
     code: "Código",
     validUntil: "Válida hasta el",
     how: `Para usarla, reserva tu sesión con nosotros indicando tu código: escríbenos a <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> o llámanos al ${contact.phone}.`,
+    data: (sender) =>
+      `Te escribimos porque ${escapeHtml(sender)} nos ha facilitado tu nombre y tu correo para entregarte este regalo. Los usamos solo para eso y para gestionar su uso; no te suscribimos a nada. Más información en nuestra <a href="https://www.essentiawellnessclub.com/es/privacy" style="color:#335554;">Política de privacidad</a>.`,
     site: "essentiawellnessclub.com",
   },
   en: {
@@ -63,6 +70,8 @@ const COPY: Record<"es" | "en", Copy> = {
     code: "Code",
     validUntil: "Valid until",
     how: `To use it, book your session with us and give us your code: write to us at <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> or call ${contact.phone}.`,
+    data: (sender) =>
+      `We are writing to you because ${escapeHtml(sender)} gave us your name and email address to deliver this gift to you. We use them only for that and to handle its use; we do not subscribe you to anything. More information in our <a href="https://www.essentiawellnessclub.com/privacy" style="color:#335554;">Privacy Policy</a>.`,
     site: "essentiawellnessclub.com",
   },
 };
@@ -125,6 +134,7 @@ export function giftCardEmail({
       </table>
 
       <p style="margin:0;font-size:14px;color:#4a6767;line-height:1.6;">${t.how}</p>
+      <p style="margin:18px 0 0;font-size:12px;color:#6b7f7f;line-height:1.6;">${t.data(senderName)}</p>
     `,
   });
 }

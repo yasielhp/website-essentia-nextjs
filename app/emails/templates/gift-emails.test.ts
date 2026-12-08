@@ -83,6 +83,29 @@ describe("the gift card email", () => {
     }
   });
 
+  test("says where her data came from and links the privacy page of her language (Art. 14: it is the first thing we write to her)", () => {
+    const es = giftCardEmail({ ...card, locale: "es" });
+    expect(es).toContain("Ana nos ha facilitado tu nombre y tu correo");
+    expect(es).toContain("no te suscribimos a nada");
+    expect(es).toContain(
+      'href="https://www.essentiawellnessclub.com/es/privacy"',
+    );
+    const en = giftCardEmail({ ...card, locale: "en" });
+    expect(en).toContain("Ana gave us your name and email address");
+    expect(en).toContain("we do not subscribe you to anything");
+    expect(en).toContain('href="https://www.essentiawellnessclub.com/privacy"');
+  });
+
+  test("the giver's name in that line is text too", () => {
+    const html = giftCardEmail({
+      ...card,
+      senderName: '<a href="https://evil.test">x</a>',
+      locale: "es",
+    });
+    expect(html).not.toContain('<a href="https://evil.test">');
+    expect(html).toContain("&lt;a href=");
+  });
+
   test("the subject names who gives it, in the purchase's language", () => {
     expect(giftCardSubject("Ana", "es")).toBe("Una tarjeta regalo de Ana");
     expect(giftCardSubject("Ana", "en")).toBe("A gift card from Ana");

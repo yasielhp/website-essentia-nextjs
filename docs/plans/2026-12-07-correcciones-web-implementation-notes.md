@@ -275,7 +275,9 @@ Esto es lo que T1 encontró y **no cambió** (pedido: «os paso la lista de fras
 
 ---
 
-## 9. Legal: lo que el regalo necesita (nada de esto está escrito)
+## 9. Legal: lo que el regalo necesita
+
+**ESCRITO el 2026-12-08** (por el asistente a petición del dueño, NO es el dictamen de un abogado): Términos 3.6 y los párrafos de regalos de Privacidad, en español e inglés, fijados por `payment-policy.test.tsx`; el correo de la tarjeta dice de dónde salen los datos de quien la recibe y enlaza la política (art. 14 RGPD). Lo que sigue es la lista de lo que se pedía; quedan tres cosas abiertas: la retención del destinatario (no hay purga, el texto lo dice), los botones «Anular» y «Reponer» del panel (el texto promete el desistimiento de 14 días y la reposición si se cancela con 24 h) y que el dueño confirme las tres propuestas (12 meses desde el pago, cambio solo si el centro lo acepta, regla de 24 h).
 
 **Términos** (`payment-policy.test.tsx` fija esas páginas; se hace en un paso aparte con el dueño):
 
