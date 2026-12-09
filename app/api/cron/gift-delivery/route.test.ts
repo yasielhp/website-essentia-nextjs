@@ -303,6 +303,20 @@ describe("the stamp comes first, and a card goes out once", () => {
     expect(sent.filter((s) => s.to === "lucia@example.test")).toHaveLength(1);
   });
 
+  test("a card the team cancels between the run's read and its stamp is not e-mailed", async () => {
+    current = giftsDb([gift()], {
+      beforeUpdate: (patch, rows) => {
+        if ("delivery_claimed_at" in patch) rows[0]!.status = "cancelled";
+      },
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    await call("GET");
+    quiet.mockRestore();
+    expect(sent).toEqual([]);
+    expect(byId("g-1").status).toBe("cancelled");
+    expect(byId("g-1").delivery_claimed_at).toBeNull();
+  });
+
   test("a card somebody else stamped is not sent by this run", async () => {
     current = giftsDb([gift({ delivery_claimed_at: "2026-12-07T09:59:00Z" })]);
     await call("GET");

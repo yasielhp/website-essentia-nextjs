@@ -116,6 +116,14 @@ describe("which card is due", () => {
   });
 });
 
+/** The team cancels the card the moment the given stamp is about to land. */
+const cancelledBefore = (column: string) =>
+  giftsDb([paidGift()], {
+    beforeUpdate: (patch, rows) => {
+      if (column in patch) rows[0]!.status = "cancelled";
+    },
+  });
+
 describe("sending the card", () => {
   test("a card past its last day is neither stamped nor sent, whoever asks", async () => {
     card().expires_at = "2026-12-06";
@@ -123,5 +131,46 @@ describe("sending the card", () => {
     expect(mails).toEqual([]);
     expect(card().delivery_claimed_at).toBeNull();
     expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+  });
+
+  test("the claim only lands on a card that is still `paid`", async () => {
+    await sendCard(db(), { ...card() } as unknown as GiftRow);
+    const claim = current.calls.find(
+      (c) => c.kind === "update" && c.patch && "delivery_claimed_at" in c.patch,
+    );
+    expect(claim?.filters).toContain('in(status,["paid"])');
+    expect(card().status).toBe("delivered");
+  });
+
+  test("a card cancelled between the read and the claim is not e-mailed", async () => {
+    current = cancelledBefore("delivery_claimed_at");
+    // What the caller read: still paid.
+    const read = { ...card() } as unknown as GiftRow;
+    expect(await sendCard(db(), read)).toBe("skipped");
+    expect(mails).toEqual([]);
+    expect(card().status).toBe("cancelled");
+    expect(card().delivery_claimed_at).toBeNull();
+    expect(card().delivered_at).toBeNull();
+  });
+});
+
+describe("sending the receipt", () => {
+  test("the claim only lands on a card that is paid, delivered or redeemed", async () => {
+    await sendReceipt(db(), { ...card() } as unknown as GiftRow);
+    const claim = current.calls.find(
+      (c) => c.kind === "update" && c.patch && "receipt_claimed_at" in c.patch,
+    );
+    expect(claim?.filters).toContain(
+      'in(status,["paid","delivered","redeemed"])',
+    );
+    expect(mails).toEqual([{ to: "ana@example.test", blindCopy: undefined }]);
+  });
+
+  test("a card cancelled between the read and the claim gets no receipt", async () => {
+    current = cancelledBefore("receipt_claimed_at");
+    const read = { ...card() } as unknown as GiftRow;
+    expect(await sendReceipt(db(), read)).toBe("skipped");
+    expect(mails).toEqual([]);
+    expect(card().receipt_claimed_at).toBeNull();
   });
 });

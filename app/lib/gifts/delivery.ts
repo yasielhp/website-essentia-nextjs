@@ -108,6 +108,22 @@ export function isCardDue(
 /** What became of one send. */
 export type SendOutcome = "sent" | "refused" | "unknown" | "skipped";
 
+/** The states a card may be stamped in: what each send is owed by. */
+const STAMPABLE = {
+  // Only a card still waiting to be sent: one the team cancelled (or that was
+  // redeemed, or sent by somebody else) between the read and the stamp is not
+  // taken, so it is never e-mailed.
+  delivery_claimed_at: ["paid"],
+  // A receipt is owed for a card that was paid, whatever became of it since,
+  // except a cancelled one.
+  receipt_claimed_at: ["paid", "delivered", "redeemed"],
+} as const;
+
+/**
+ * Takes the claim of one send: ONE conditional update that lands only on a
+ * row nobody has stamped yet AND that is still in a state that is owed this
+ * send, so the state read a moment ago is checked again by the write itself.
+ */
 async function stamp(
   db: Db,
   id: string,
@@ -118,6 +134,7 @@ async function stamp(
     .update({ [column]: new Date().toISOString() })
     .eq("id", id)
     .is(column, null)
+    .in("status", [...STAMPABLE[column]])
     .select("id");
   if (error) {
     console.error(`[gifts] could not stamp ${column} on ${id}`);
