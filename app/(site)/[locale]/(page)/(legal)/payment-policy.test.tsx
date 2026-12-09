@@ -12,6 +12,7 @@ import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
 import { GIFT_VALID_MONTHS, GIFT_WITHDRAWAL_DAYS } from "@/lib/gifts/rules";
 import { GIFT_DELIVERY_MAX_MONTHS } from "@/lib/gifts/schema";
+import { thirdPartyScriptsAllowed } from "@/components/consent-manager/third-party-scripts";
 import { PAY_LINK_TTL_MS } from "@/lib/bookings/payment-link";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
@@ -1312,5 +1313,27 @@ describe("the Cookie Policy, on the payment link page", () => {
     const en = text(renderToStaticMarkup(<CookiesEN />));
     expect(es).toContain("en la página de pago de una reserva por enlace");
     expect(en).toContain("on the page where a booking is paid by link");
+  });
+});
+
+describe("the Cookie Policy, on the gift cards page", () => {
+  test("says the analytics never load there, as the code does (third-party-scripts.ts), marked reviewed on 2026-12-09", () => {
+    const es = text(renderToStaticMarkup(<CookiesES />));
+    const en = text(renderToStaticMarkup(<CookiesEN />));
+    expect(es).toContain(
+      "en la página de pago de una reserva por enlace, en la página de tarjetas regalo ni en su área de cliente",
+    );
+    expect(en).toContain(
+      "on the page where a booking is paid by link, on the gift cards page or in your client area",
+    );
+    // The code agrees: no script on the page, in either language.
+    expect(thirdPartyScriptsAllowed("/gifts")).toBe(false);
+    expect(thirdPartyScriptsAllowed("/es/regalos")).toBe(false);
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "cookies", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks).toHaveLength(1);
+      expect(marks[0]).toMatch(/gift\s+cards\s+page/);
+    }
   });
 });

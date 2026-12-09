@@ -53,6 +53,9 @@ export function CookiesEN() {
       </p>
 
       <h3>2.2 Analytics Cookies (only with your consent)</h3>
+      {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the gift
+          cards page added to the pages where the scripts never load), see
+          the note there. */}
       <p>
         If you accept them, we use Google Analytics for usage statistics (which
         pages are visited, for how long and from what kind of device) and
@@ -60,7 +63,8 @@ export function CookiesEN() {
         browsed (clicks, scrolling and mouse movements) and builds heatmaps,
         without collecting what you type into forms. We use them only to improve
         the website. Clarity never loads on the informed consent page, on the
-        page where a booking is paid by link or in your client area.
+        page where a booking is paid by link, on the gift cards page or in your
+        client area.
       </p>
 
       <h3>2.3 Advertising Cookies (only with your consent)</h3>

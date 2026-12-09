@@ -54,6 +54,11 @@ export function CookiesES() {
       </p>
 
       <h3>2.2 Cookies analíticas (solo con su consentimiento)</h3>
+      {/* REVIEWED 2026-12-09 (same reviewer and caveat as the header, NOT a
+          lawyer's opinion): the gift cards page joins the pages where the
+          third-party scripts never load (NO_THIRD_PARTY in
+          components/consent-manager/third-party-scripts.ts; a navigation to it
+          inside the site reloads it, mustReloadWithoutScripts). */}
       <p>
         Si las acepta, usamos Google Analytics para obtener estadísticas de uso
         (qué páginas se visitan, cuánto tiempo y desde qué tipo de dispositivo)
@@ -62,7 +67,7 @@ export function CookiesES() {
         mapas de calor, sin recoger lo que escribe en los formularios. Las
         usamos solo para mejorar el sitio web. Clarity no se carga nunca en la
         página del consentimiento informado, en la página de pago de una reserva
-        por enlace ni en su área de cliente.
+        por enlace, en la página de tarjetas regalo ni en su área de cliente.
       </p>
 
       <h3>2.3 Cookies publicitarias (solo con su consentimiento)</h3>
