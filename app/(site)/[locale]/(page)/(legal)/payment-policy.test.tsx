@@ -9,6 +9,7 @@ import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
 import { GIFT_VALID_MONTHS, GIFT_WITHDRAWAL_DAYS } from "@/lib/gifts/rules";
+import { PAY_LINK_TTL_MS } from "@/lib/bookings/payment-link";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
 import {
@@ -1202,6 +1203,50 @@ describe("the Privacy Policy, on gift cards", () => {
     for (const file of ["content-es.tsx", "content-en.tsx"]) {
       const terms = readFileSync(join(import.meta.dir, "terms", file), "utf8");
       expect(terms).toContain("REVIEWED 2026-12-08");
+    }
+  });
+});
+
+/**
+ * The payment link (point 2.5 of the corrections): the Terms say how long the
+ * hour of a booking the centre made for the client is held. The figure is read
+ * from the code (`PAY_LINK_TTL_MS`), and the web's own 30 minutes stay as they
+ * were. The text is the assistant's, marked `REVIEWED 2026-12-09`, not a
+ * lawyer's opinion.
+ */
+describe("the Terms, on the payment link", () => {
+  const hours = PAY_LINK_TTL_MS / 3_600_000;
+
+  test("say the hour is held up to the link's hours and never past the session, and the web's 30 minutes are still there", () => {
+    expect(termsEs).toContain(
+      `como máximo ${hours} horas desde que se genera y nunca más allá del comienzo de la sesión`,
+    );
+    expect(termsEn).toContain(
+      `at most ${hours} hours from when it is generated and never beyond the start of the session`,
+    );
+    expect(termsEs).toContain("en un plazo de 30 minutos");
+    expect(termsEn).toContain("within 30 minutes");
+  });
+
+  test("say the booking is confirmed when the payment is registered and the hour is released if the link expires", () => {
+    expect(termsEs).toContain(
+      "si el enlace caduca sin pago, la hora se libera automáticamente",
+    );
+    expect(termsEn).toContain(
+      "if the link expires without payment, the time is released automatically",
+    );
+    expect(termsEs).toContain(
+      "El importe que se cobra es el que se muestra en la página de pago antes de pagar",
+    );
+    expect(termsEn).toContain(
+      "The amount charged is the one shown on the payment page before you pay",
+    );
+  });
+
+  test("both sources mark the paragraph as reviewed on 2026-12-09", () => {
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const source = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      expect(source).toContain("REVIEWED 2026-12-09");
     }
   });
 });

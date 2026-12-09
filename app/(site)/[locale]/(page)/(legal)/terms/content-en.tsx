@@ -76,6 +76,17 @@ export function TermsEN() {
         reserved time is released automatically. For bookings made by phone or
         in person, Essentia may likewise require payment in advance.
       </p>
+      {/* REVIEWED 2026-12-09: the English of the payment-link paragraph of the
+          Spanish page. A proposal for Alex to review. */}
+      <p>
+        If Essentia makes the booking for you and sends you a payment link (for
+        example by WhatsApp), the time is held until the link expires: at most
+        24 hours from when it is generated and never beyond the start of the
+        session. The booking is confirmed once the payment made through the link
+        has been registered; if the link expires without payment, the time is
+        released automatically. The amount charged is the one shown on the
+        payment page before you pay.
+      </p>
       <h3>3.2 Cancellation and No-Show Policy</h3>
       <p>
         Bookings may be cancelled or rescheduled at no charge up to 24 hours

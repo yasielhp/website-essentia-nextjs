@@ -82,6 +82,18 @@ export function TermsES() {
         presencialmente, Essentia podrá requerir igualmente el pago anticipado
         de la sesión.
       </p>
+      {/* REVIEWED 2026-12-09: the payment link (point 2.5 of the corrections).
+          The 24 hours are read from the code by payment-policy.test.tsx
+          (PAY_LINK_TTL_MS). A proposal for Alex to review in English. */}
+      <p>
+        Si Essentia hace la reserva por usted y le envía un enlace de pago (por
+        ejemplo, por WhatsApp), la hora queda reservada hasta que el enlace
+        caduque: como máximo 24 horas desde que se genera y nunca más allá del
+        comienzo de la sesión. La reserva queda confirmada cuando el pago
+        realizado a través del enlace ha sido registrado; si el enlace caduca
+        sin pago, la hora se libera automáticamente. El importe que se cobra es
+        el que se muestra en la página de pago antes de pagar.
+      </p>
       <h3>3.2 Política de cancelación y no presentación</h3>
       <p>
         Las reservas pueden cancelarse o reprogramarse sin cargo hasta 24 horas
