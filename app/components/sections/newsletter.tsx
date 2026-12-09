@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { getPathname } from "../../../i18n/navigation";
 
 import { Checkbox } from "@components/ui/input";
 import { Button } from "@components/ui/button";
@@ -59,6 +60,14 @@ export default function Newsletter({ variant = "light" }: NewsletterProps) {
 
   const t = useTranslations("common.newsletter");
   const th = theme[variant];
+  // The privacy page in the visitor's language (`/es/privacy` in Spanish), as
+  // the capture window's consent box links it: a plain `/privacy` opened the
+  // English page from a Spanish form.
+  const locale = useLocale();
+  const privacyHref = getPathname({
+    locale: locale === "es" ? "es" : "en",
+    href: "/privacy",
+  });
 
   function validate(emailVal: string, consentVal: boolean): FormErrors {
     const errs: FormErrors = {};
@@ -169,7 +178,7 @@ export default function Newsletter({ variant = "light" }: NewsletterProps) {
                 <span className={th.label}>
                   {t("consentLabel")}{" "}
                   <Link
-                    href="/privacy"
+                    href={privacyHref}
                     className={`${th.link} underline underline-offset-2 transition-colors duration-150`}
                     target="_blank"
                   >
@@ -226,7 +235,7 @@ export default function Newsletter({ variant = "light" }: NewsletterProps) {
                   </a>
                   . {t("dataFullDetails")}{" "}
                   <Link
-                    href="/privacy"
+                    href={privacyHref}
                     className="underline underline-offset-2"
                     target="_blank"
                   >

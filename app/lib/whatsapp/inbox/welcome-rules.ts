@@ -163,11 +163,11 @@ export function mayClaimWelcome(welcomedAt: string | null, now: Date): boolean {
 /**
  * What the Settings card is told: the setting, or why not. `forbidden` is
  * everybody who is not an administrator, said the same way whichever they are;
- * `unreadable` is a row that is damaged or a read that failed (the card says
- * so instead of showing a default that a save would write over somebody's
- * text); `invalid` is a body the schema refuses; `failed` is a write or a read
- * that did not finish (for a save, "it may or may not have been saved": the
- * card reads again).
+ * `unreadable` is a STORED row the schema refuses (the card says so instead of
+ * showing a default that a save would write over somebody's text, and offers
+ * to replace it on purpose); `invalid` is a body the schema refuses; `failed`
+ * is a write or a read that did not finish (a read: the card offers to try
+ * again; a save, "it may or may not have been saved": the card reads again).
  */
 export type WelcomeReply =
   | { ok: true; setting: WelcomeSetting }

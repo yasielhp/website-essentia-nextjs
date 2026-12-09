@@ -75,13 +75,22 @@ describe("reading", () => {
     ).toEqual({ ok: true, setting: GOOD });
   });
 
-  test("a row that is damaged or unreadable is said, not shown as a default", async () => {
+  test("a stored row that is damaged is `unreadable`, not shown as a default", async () => {
     expect(
       await readWelcomeCore("t", {
         requireAdmin: ADMIN,
         read: async () => ({ kind: "unreadable" }),
       }),
     ).toEqual({ ok: false, error: "unreadable" });
+  });
+
+  test("a read the database could not answer is `failed` (try again), never `unreadable`", async () => {
+    expect(
+      await readWelcomeCore("t", {
+        requireAdmin: ADMIN,
+        read: async () => ({ kind: "failed" }),
+      }),
+    ).toEqual({ ok: false, error: "failed" });
   });
 
   test("a read that throws, or never answers, is `failed`", async () => {

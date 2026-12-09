@@ -129,6 +129,19 @@ function phoneOf(value: unknown): string | null {
   return digits ? toCampaignPhone(`+${digits}`) : null;
 }
 
+/**
+ * The number of the sender of one raw entry of `value.messages`, written as
+ * the conversation's (E.164), or null. Read on its own, so a message that
+ * cannot be stored still says whose it is. Never throws.
+ */
+export function senderPhoneOf(raw: unknown): string | null {
+  try {
+    return phoneOf(asRecord(raw)?.from);
+  } catch {
+    return null;
+  }
+}
+
 /** Meta's seconds since the epoch, as an ISO instant; null when absurd. */
 function sentAtOf(value: unknown): string | null {
   const seconds =

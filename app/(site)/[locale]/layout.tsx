@@ -11,6 +11,7 @@ import { WebMcpTools } from "@components/webmcp-tools";
 import { JsonLd } from "@/components/json-ld";
 import { ServiceStatesProvider } from "@/components/service-states";
 import { metadataBase, siteUrl } from "@/lib/site-url";
+import { ORGANIZATION_LOGO_PATH } from "@/lib/seo";
 import { listServiceStates } from "@/lib/services/public-state";
 import { giftsShown } from "@/lib/gifts/switch";
 import { isTreatmentHidden } from "@/lib/treatments/public-prices";
@@ -79,7 +80,7 @@ function buildSchemaOrg(locale: string, shown: readonly ServiceId[]) {
         url: siteUrl,
         logo: {
           "@type": "ImageObject",
-          url: `${siteUrl}/images/logo-for-google-120x120.png`,
+          url: `${siteUrl}${ORGANIZATION_LOGO_PATH}`,
         },
         address: {
           "@type": "PostalAddress",
@@ -110,7 +111,7 @@ function buildSchemaOrg(locale: string, shown: readonly ServiceId[]) {
         "@type": ["LocalBusiness", "HealthAndBeautyBusiness", "MedicalClinic"],
         "@id": `${siteUrl}/#localbusiness`,
         name: "Essentia Wellness Club",
-        image: `${siteUrl}/images/logo-for-google-120x120.png`,
+        image: `${siteUrl}${ORGANIZATION_LOGO_PATH}`,
         url: siteUrl,
         telephone: contact.phone,
         email: contact.email,

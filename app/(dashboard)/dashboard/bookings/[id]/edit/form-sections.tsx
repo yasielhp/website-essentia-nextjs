@@ -8,7 +8,7 @@ import { EmailInput } from "@/components/ui/email-input";
 import { StaffSelect } from "@/components/ui/staff-select";
 import type { TierStaff } from "@/actions/tier-staff";
 import { INPUT_CLASS } from "@/constants/form-styles";
-import { formatCalendarDay } from "@/utils/format";
+import { formatCalendarDay, formatPrice } from "@/utils/format";
 import {
   TENERIFE_MUNICIPALITIES,
   type DashboardLocation,
@@ -20,6 +20,7 @@ import { StatusSelect } from "./status-select";
 import { CalendarView } from "./calendar-view";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { pickerServicesIn, shownServiceIn } from "../../_shared/service-names";
+import { useServiceDescriber } from "../../_shared/use-service-describer";
 import {
   toTierOption,
   type BookingStatus,
@@ -94,11 +95,13 @@ export function ServiceSection({
   const t = useTranslations("dashboard.bookings.form");
   const servicePickerLabels = useServicePickerLabels();
   const locale = useDashboardLocale();
-  // Named in the dashboard's language, for the eye only: the picker hands back
-  // the option and the edit page keeps nothing of it but the id.
-  const sorted = pickerServicesIn(locale, services);
+  const describe = useServiceDescriber();
+  // Named and described in the dashboard's language, for the eye only: the
+  // picker hands back the option and the edit page keeps nothing of it but
+  // the id.
+  const sorted = pickerServicesIn(locale, services, describe);
   const shownSelected = selectedService
-    ? shownServiceIn(locale, selectedService)
+    ? shownServiceIn(locale, selectedService, describe)
     : null;
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -336,6 +339,7 @@ export function TierSection({
 }: TierSectionProps) {
   const t = useTranslations("dashboard.bookings.form");
   const tierPickerLabels = useTierPickerLabels();
+  const locale = useDashboardLocale();
   if (!serviceId) return null;
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -353,6 +357,7 @@ export function TierSection({
           options={tiers.map((t) => toTierOption(t, location))}
           selectedId={tierId}
           labels={tierPickerLabels}
+          priceText={(eur) => formatPrice(eur, locale)}
           collapseSingle
           onSelect={(o) => onSelect(o.id)}
         />
@@ -394,10 +399,12 @@ export function DateTimeSection({
   onSelectTime,
   onChangeView,
 }: DateTimeSectionProps) {
+  const t = useTranslations("dashboard.bookings.form");
+  const locale = useDashboardLocale();
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
       <h2 className="text-petroleum-500 mb-4 text-sm font-semibold">
-        Date & Time <span className="text-red-400">*</span>
+        {t("steps.datetime")} <span className="text-red-400">*</span>
       </h2>
       {calendarView === "date" ? (
         <CalendarView
@@ -418,10 +425,10 @@ export function DateTimeSection({
             className="border-sand-300 bg-sand-50 hover:border-petroleum-100 flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-colors duration-200"
           >
             <div className="flex flex-col gap-1">
-              <p className="text-petroleum-400 text-xs">Date</p>
+              <p className="text-petroleum-400 text-xs">{t("date")}</p>
               <p className="text-petroleum-700 font-medium">
                 {selectedDate &&
-                  formatCalendarDay(selectedDate, "en", {
+                  formatCalendarDay(selectedDate, locale, {
                     weekday: "long",
                     day: "numeric",
                     month: "long",
@@ -432,7 +439,7 @@ export function DateTimeSection({
             <ChevronDown className="text-petroleum-400 shrink-0" size={16} />
           </button>
           <div className="flex flex-col gap-3">
-            <p className="text-petroleum-400 text-sm">Available times</p>
+            <p className="text-petroleum-400 text-sm">{t("availableTimes")}</p>
             {loadingSlots ? (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => (

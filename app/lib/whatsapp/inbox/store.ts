@@ -2,6 +2,7 @@ import type { getAdminClient } from "@/lib/insforge-admin";
 import { readAllPages } from "@/lib/campaigns/paged-read";
 import {
   readInboundMessages,
+  senderPhoneOf,
   type InboundMessage,
 } from "@/lib/whatsapp/inbox/inbound";
 import { cleanLine } from "@/lib/whatsapp/inbox/plain-text";
@@ -12,6 +13,7 @@ import {
   type WelcomeCandidate,
 } from "@/lib/whatsapp/inbox/welcome-rules";
 import { matchByPhone } from "@/lib/whatsapp/match";
+import { isOptOutMessage } from "@/lib/whatsapp/optout";
 import { toE164 } from "@/lib/whatsapp/phone";
 import { loggable } from "@/lib/whatsapp/safe-log";
 
@@ -190,11 +192,37 @@ export type InboundSummary = {
   welcomeCandidates: WelcomeCandidate[];
 };
 
+/** The entries of a `value.messages`, as Meta sent them. */
+function rawMessages(value: unknown): unknown[] {
+  if (value === null || typeof value !== "object") return [];
+  const messages = (value as { messages?: unknown }).messages;
+  return Array.isArray(messages) ? messages : [];
+}
+
 /** How many messages a `value.messages` holds, as Meta sent it. */
 function rawCount(value: unknown): number {
-  if (value === null || typeof value !== "object") return 0;
-  const messages = (value as { messages?: unknown }).messages;
-  return Array.isArray(messages) ? messages.length : 0;
+  return rawMessages(value).length;
+}
+
+/**
+ * The numbers that said STOP or BAJA anywhere in this payload, typed or
+ * pressed (`isOptOutMessage`, the webhook's own rule), whether or not that
+ * message could be stored. None of them is a welcome candidate: the webhook
+ * records the opt-out BEFORE this runs, but if that write failed, the STOP
+ * list and the contact would not know yet, and `welcome.ts` only reads the
+ * candidate's own text (the first message of the payload, "Hola" before a
+ * "BAJA", say).
+ */
+function optOutPhones(values: readonly unknown[]): Set<string> {
+  const phones = new Set<string>();
+  for (const value of values) {
+    for (const raw of rawMessages(value)) {
+      if (!isOptOutMessage(raw)) continue;
+      const phone = senderPhoneOf(raw);
+      if (phone) phones.add(phone);
+    }
+  }
+  return phones;
 }
 
 /**
@@ -230,6 +258,7 @@ export async function recordInboundPayload(
   const contacts = await readLinkableContacts(db);
 
   const welcomable = new Set<string>();
+  const optedOut = optOutPhones(values);
   for (const message of messages) {
     try {
       const contact: ContactLink = contacts
@@ -247,8 +276,11 @@ export async function recordInboundPayload(
       if (message.media) summary.mediaMessageIds.push(recorded.messageId);
       // The FIRST new message of a conversation in this payload: the rest of a
       // burst are not welcomed, and `welcome.ts` looks at the history again.
+      // A number that says STOP or BAJA anywhere in the payload is not
+      // welcomed at all (see `optOutPhones`).
       if (
         isWelcomeKind(message.kind) &&
+        !optedOut.has(message.phone) &&
         !welcomable.has(recorded.conversationId)
       ) {
         welcomable.add(recorded.conversationId);

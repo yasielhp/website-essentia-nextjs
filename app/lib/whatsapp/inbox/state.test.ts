@@ -153,6 +153,153 @@ describe("marking a conversation read", () => {
     expect(tables.whatsapp_conversations[0]!.unanswered_since).toBeNull();
   });
 
+  describe("with the last message of hers drawn (`seenMessageId`)", () => {
+    const A = uuid(201);
+    const B = uuid(202);
+    function inbound(id: string, over: Row = {}): Row {
+      return {
+        id,
+        conversation_id: C,
+        direction: "in",
+        author: "client",
+        author_user_id: null,
+        kind: "text",
+        body: "Hola",
+        media: null,
+        provider_id: `wamid.${id}`,
+        reply_to_provider_id: null,
+        status: "received",
+        error: null,
+        sent_at: ago(10 * MIN),
+        created_at: ago(10 * MIN),
+        ...over,
+      };
+    }
+
+    test("a message of hers STORED after the one drawn, with a time that is not newer, is not marked", async () => {
+      // Meta stamps whole seconds and delivers out of order: B was stored
+      // after the draw, but its time is the same second as A's.
+      load(
+        [conversation()],
+        [inbound(A), inbound(B, { created_at: ago(10 * MIN - 500) })],
+      );
+      const result = await core.markInboxRead(
+        "t",
+        { conversationId: C, seenAt: ago(10 * MIN), seenMessageId: A },
+        { clock },
+      );
+      expect(result).toEqual({ ok: true, marked: false });
+      expect(tables.whatsapp_conversations[0]).toMatchObject({
+        unread_count: 3,
+        unanswered_since: ago(30 * MIN),
+        alerted_at: ago(5 * MIN),
+      });
+      // With B drawn, it lands.
+      expect(
+        await core.markInboxRead(
+          "t",
+          { conversationId: C, seenAt: ago(10 * MIN), seenMessageId: B },
+          { clock },
+        ),
+      ).toEqual({ ok: true, marked: true });
+      expect(tables.whatsapp_conversations[0]!.unread_count).toBe(0);
+    });
+
+    test("a reaction stored after it, or a message of the team, does not hold the mark back", async () => {
+      load(
+        [conversation()],
+        [
+          inbound(A),
+          inbound(B, { kind: "reaction", created_at: ago(MIN) }),
+          inbound(uuid(203), {
+            direction: "out",
+            author: "team",
+            status: "sent",
+            created_at: ago(MIN),
+          }),
+        ],
+      );
+      expect(
+        await core.markInboxRead(
+          "t",
+          { conversationId: C, seenAt: ago(10 * MIN), seenMessageId: A },
+          { clock },
+        ),
+      ).toEqual({ ok: true, marked: true });
+    });
+
+    test("a message stored between the check and the write makes the write match nothing", async () => {
+      tables = {
+        whatsapp_conversations: [conversation()],
+        whatsapp_messages: [inbound(A)],
+      };
+      let raced = false;
+      const made = fakeInboxDb(tables, {
+        now: clock,
+        beforeUpdate: (table) => {
+          if (table !== "whatsapp_conversations" || raced) return;
+          raced = true;
+          // What `record_whatsapp_inbound` does to the row as it stores one.
+          const row = tables.whatsapp_conversations[0]!;
+          row.unread_count = (row.unread_count as number) + 1;
+          row.updated_at = "2026-12-07T09:59:59.123456+00:00";
+          tables.whatsapp_messages.push(
+            inbound(B, { created_at: "2026-12-07T09:59:59.123456+00:00" }),
+          );
+        },
+      });
+      state.database = made.db;
+      expect(
+        await core.markInboxRead(
+          "t",
+          { conversationId: C, seenAt: ago(10 * MIN), seenMessageId: A },
+          { clock },
+        ),
+      ).toEqual({ ok: true, marked: false });
+      expect(tables.whatsapp_conversations[0]).toMatchObject({
+        unread_count: 4,
+        unanswered_since: ago(30 * MIN),
+      });
+    });
+
+    test("a message that is not hers in this conversation is refused, and nothing is written", async () => {
+      load(
+        [conversation()],
+        [
+          inbound(A, { conversation_id: uuid(999) }),
+          inbound(B, { direction: "out", author: "team", status: "sent" }),
+        ],
+      );
+      for (const id of [A, B, uuid(404)]) {
+        expect(
+          await core.markInboxRead(
+            "t",
+            { conversationId: C, seenMessageId: id },
+            { clock },
+          ),
+        ).toEqual({ ok: false, error: "invalid" });
+      }
+      expect(tables.whatsapp_conversations[0]!.unread_count).toBe(3);
+      expect(
+        await core.markInboxRead(
+          "t",
+          { conversationId: C, seenMessageId: "nope" },
+          { clock },
+        ),
+      ).toEqual({ ok: false, error: "invalid" });
+    });
+
+    test("a conversation that is not there is `not_found`", async () => {
+      expect(
+        await core.markInboxRead(
+          "t",
+          { conversationId: uuid(777), seenMessageId: A },
+          { clock },
+        ),
+      ).toEqual({ ok: false, error: "not_found" });
+    });
+  });
+
   test("a conversation that is not there is `not_found`, with or without the mark", async () => {
     for (const input of [
       { conversationId: uuid(777) },

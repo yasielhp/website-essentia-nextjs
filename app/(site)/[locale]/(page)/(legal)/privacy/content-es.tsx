@@ -34,7 +34,10 @@ import Link from "next/link";
  *    translations; the one thing that varies is the name of the booking
  *    step, never anything typed in the form. The site sends nothing: the
  *    visitor sends the message from WhatsApp, and then it is one of the
- *    conversations above.
+ *    conversations above. On 2026-12-09 the same paragraph gained the
+ *    buttons of the page where a booking is paid by link (a fixed first
+ *    message per state of the page, no booking named, nothing of the link),
+ *    by the same reviewer: its mark says `REVIEWED 2026-12-09`.
  *  - The inbox's automatic welcome (one fixed text an administrator writes,
  *    sent by a rule to a number that writes for the first time or after 30
  *    days of silence) contains no name and no personal data, only reads the
@@ -471,20 +474,29 @@ export function PrivacyES() {
         con texto libre, dentro de esas 24 horas, a un mensaje que usted nos
         haya escrito.
       </p>
-      {/* REVIEWED 2026-12-07 (see the header): the buttons of the booking
-          page that open WhatsApp (app/components/sections/booking/
-          booking-ways.tsx and help-button.tsx, address built by
-          app/lib/whatsapp-link.ts). Facts read from the code: each is only a
+      {/* REVIEWED 2026-12-09 (see the header): the buttons that open
+          WhatsApp, of the booking page (app/components/sections/booking/
+          booking-ways.tsx and help-button.tsx) and of the page where a
+          booking is paid by link (app/components/sections/booking/pay/
+          pay-page-content.tsx), the address built by
+          app/lib/whatsapp-link.ts. Facts read from the code: each is only a
           link to wa.me with the centre's number and a first message written
-          in the translations; the one thing that varies is the NAME of the
-          booking step the visitor is on, and nothing she typed in the form
-          reaches it. The site sends no message: she does, from WhatsApp. */}
+          in the translations; on the booking page the one thing that varies
+          is the NAME of the booking step the visitor is on, and nothing she
+          typed in the form reaches it; on the payment page the message is a
+          fixed sentence per state of the page (booking.payLink.*.
+          contactMessage) that names no booking and carries no part of the
+          link. The site sends no message: she does, from WhatsApp. */}
       <p>
         <strong>Botones que abren WhatsApp.</strong> En la página de reserva hay
         botones («Consultar por WhatsApp» y «¿Necesitas ayuda?») que abren
         WhatsApp en una pestaña nueva, con el número del centro y un primer
         mensaje ya escrito: una petición de asesoramiento o, en el botón de
-        ayuda, el nombre del paso de la reserva en el que está. Son solo un
+        ayuda, el nombre del paso de la reserva en el que está. La página en la
+        que se paga una reserva con el enlace que le enviamos tiene botones
+        parecidos («¿Tienes alguna duda? Escríbenos por WhatsApp», «Pedir un
+        enlace nuevo» o «Escribirnos por WhatsApp»), con un primer mensaje fijo
+        que no nombra su reserva ni contiene el enlace de pago. Son solo un
         enlace (wa.me, un servicio de WhatsApp que pertenece a Meta y se rige
         por sus propias condiciones y política de privacidad): nuestra web no
         envía ese mensaje ni incluye en él nada de lo que usted haya escrito en

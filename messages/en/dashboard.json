@@ -294,6 +294,7 @@
       },
       "noTiers": "No session types configured for this service.",
       "availableTimes": "Available times",
+      "date": "Date",
       "fields": {
         "reservationNumber": "Reservation number",
         "reservationNumberPlaceholder": "83943",
@@ -2040,8 +2041,10 @@
       },
       "errors": {
         "failed": "The automatic welcome could not be read.",
-        "unreadable": "What is saved cannot be read. Nothing is sent until you save it again."
-      }
+        "unreadable": "What is saved cannot be read, and nothing is sent. Reading it again will not fix it: you can replace it with a new welcome."
+      },
+      "replace": "Replace",
+      "replaceNote": "Write the welcome again: saving it replaces what could not be read. Until then nothing is sent."
     },
     "whatsappAgent": {
       "heading": "WhatsApp agent",

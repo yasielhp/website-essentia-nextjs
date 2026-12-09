@@ -16,8 +16,8 @@ import { TierThumbnail } from "@/components/ui/tier-thumbnail";
  * It existed three times, character-for-character apart from where the strings
  * came from — the same split that had let the service picker drift. Prices are
  * resolved by the caller because only the dashboard knows about the room and
- * home-visit rates, and the strings are passed in because the public flow
- * translates while the dashboard is English-only.
+ * home-visit rates, and the strings (and how a price is written, `priceText`)
+ * are passed in because each surface translates from its own messages.
  */
 
 export type TierPickerOption = {
@@ -41,20 +41,35 @@ export type TierPickerLabels = {
   standard: string;
 };
 
+/**
+ * How a price in euros is written. The caller's, when it gives one (the
+ * dashboard passes `formatPrice` in its own language: «70,00 €»); else the
+ * public flow's `€90`, as it has always been.
+ */
+export type PriceText = (eur: number) => string;
+const PLAIN_PRICE: PriceText = (eur) => `€${eur}`;
+
 /** `Espira · 60 min · €90`, skipping whatever the tier does not have. */
-function summarize(option: TierPickerOption, standard: string): string {
+export function summarize(
+  option: TierPickerOption,
+  standard: string,
+  priceText: PriceText = PLAIN_PRICE,
+): string {
   const parts: string[] = [];
   if (option.label) parts.push(option.label);
   if (option.durationMinutes != null)
     parts.push(`${option.durationMinutes} min`);
-  if (option.price != null) parts.push(`€${option.price}`);
+  if (option.price != null) parts.push(priceText(option.price));
   return parts.join(" · ") || standard;
 }
 
-function meta(option: TierPickerOption): string | null {
+function meta(
+  option: TierPickerOption,
+  priceText: PriceText = PLAIN_PRICE,
+): string | null {
   const parts = [
     option.durationMinutes != null ? `${option.durationMinutes} min` : null,
-    option.price != null ? `€${option.price}` : null,
+    option.price != null ? priceText(option.price) : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -64,11 +79,13 @@ function TierItems({
   selectedId,
   onSelect,
   standard,
+  priceText,
 }: {
   options: TierPickerOption[];
   selectedId: string | null;
   onSelect: (option: TierPickerOption) => void;
   standard: string;
+  priceText?: PriceText;
 }) {
   return (
     <div className="p-3">
@@ -88,8 +105,10 @@ function TierItems({
             <span className="text-petroleum-700 font-medium">
               {option.label ?? standard}
             </span>
-            {meta(option) && (
-              <span className="text-petroleum-400 text-xs">{meta(option)}</span>
+            {meta(option, priceText) && (
+              <span className="text-petroleum-400 text-xs">
+                {meta(option, priceText)}
+              </span>
             )}
           </div>
           {selectedId === option.id && (
@@ -108,9 +127,11 @@ function TierItems({
 export function TierSummaryCard({
   option,
   labels,
+  priceText,
 }: {
   option: TierPickerOption;
   labels: Pick<TierPickerLabels, "fieldLabel" | "standard">;
+  priceText?: PriceText;
 }) {
   return (
     <div className="border-sand-300 bg-sand-50 flex items-center gap-3 rounded-2xl border p-3">
@@ -122,7 +143,7 @@ export function TierSummaryCard({
       <div className="flex flex-1 flex-col gap-0.5">
         <p className="text-petroleum-400 text-xs">{labels.fieldLabel}</p>
         <p className="text-petroleum-700 font-medium">
-          {summarize(option, labels.standard)}
+          {summarize(option, labels.standard, priceText)}
         </p>
       </div>
       <Check className="text-petroleum-100 shrink-0" size={16} />
@@ -136,6 +157,7 @@ export function TierPicker({
   onSelect,
   labels,
   collapseSingle = false,
+  priceText,
 }: {
   options: TierPickerOption[];
   selectedId: string | null;
@@ -143,6 +165,8 @@ export function TierPicker({
   labels: TierPickerLabels;
   /** Render the single option as a card rather than a one-item dropdown. */
   collapseSingle?: boolean;
+  /** How a price is written (see `PriceText`). */
+  priceText?: PriceText;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { triggerRef, dropdownRef, dropdownStyle } = useDropdownPortal(isOpen);
@@ -176,7 +200,13 @@ export function TierPicker({
   };
 
   if (collapseSingle && options.length === 1 && options[0]) {
-    return <TierSummaryCard option={options[0]} labels={labels} />;
+    return (
+      <TierSummaryCard
+        option={options[0]}
+        labels={labels}
+        priceText={priceText}
+      />
+    );
   }
 
   return (
@@ -202,7 +232,7 @@ export function TierPicker({
             <div className="flex flex-1 flex-col gap-0.5">
               <p className="text-petroleum-400 text-xs">{labels.fieldLabel}</p>
               <p className="text-petroleum-700 font-medium">
-                {summarize(selected, labels.standard)}
+                {summarize(selected, labels.standard, priceText)}
               </p>
             </div>
           </>
@@ -241,6 +271,7 @@ export function TierPicker({
               selectedId={selectedId}
               onSelect={handleSelect}
               standard={labels.standard}
+              priceText={priceText}
             />
           </div>,
           document.body,
@@ -270,6 +301,7 @@ export function TierPicker({
                 selectedId={selectedId}
                 onSelect={handleSelect}
                 standard={labels.standard}
+                priceText={priceText}
               />
             </div>
           </div>,

@@ -186,6 +186,54 @@ export function seenAtOf(input: {
   return newest;
 }
 
+/** What the screen reports when it has seen a thread. */
+export type SeenMark = {
+  /** `seenAtOf`: the time of the newest message of hers on screen. */
+  seenAt: string;
+  /**
+   * The LAST message of hers in the thread as drawn, which is in the order
+   * the messages were stored: the server marks only when nothing of hers was
+   * stored after it. Null when no message of hers is drawn.
+   */
+  seenMessageId: string | null;
+};
+
+/** `seenAtOf`, with the last message of hers drawn; null when there is nothing to mark. */
+export function seenMarkOf(
+  input: Parameters<typeof seenAtOf>[0],
+): SeenMark | null {
+  const seenAt = seenAtOf(input);
+  if (seenAt === null) return null;
+  let last: string | null = null;
+  for (const message of input.messages) {
+    if (message.direction === "in") last = message.id;
+  }
+  return { seenAt, seenMessageId: last };
+}
+
+/**
+ * The key a mark is sent ONCE for while the thread stays open. It carries the
+ * conversation's wait as the server last read it (unread count and since
+ * when she waits) and the last message of hers drawn, not only `seenAt`: a
+ * message of hers stored after the mark with a time that is NOT newer (Meta
+ * stamps whole seconds and delivers out of order) leaves `seenAt` as it was
+ * but renews the wait, and the screen must mark it again, or the office is
+ * emailed about a conversation that is open on screen.
+ */
+export function markKeyOf(
+  conversationId: string,
+  mark: SeenMark,
+  wait: { unreadCount: number; unansweredSince: string | null },
+): string {
+  return [
+    conversationId,
+    mark.seenAt,
+    mark.seenMessageId ?? "",
+    String(wait.unreadCount),
+    wait.unansweredSince ?? "",
+  ].join("|");
+}
+
 /** Whether a scrolled box is at (or within `threshold` pixels of) its end. */
 export function isNearBottom(
   box: { scrollTop: number; clientHeight: number; scrollHeight: number },

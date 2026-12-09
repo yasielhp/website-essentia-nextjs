@@ -39,7 +39,7 @@ import {
   templateSendResult,
   type TemplateSendResult,
 } from "../_lib/template-state";
-import { neverWrote, seenAtOf, withMessage } from "../_lib/thread";
+import { markKeyOf, neverWrote, seenMarkOf, withMessage } from "../_lib/thread";
 import { useClock } from "../_lib/use-clock";
 import { useContactPanel } from "../_lib/use-contact-panel";
 import { useConversationList } from "../_lib/use-conversation-list";
@@ -124,23 +124,36 @@ export function InboxScreen() {
   //    2026-12-07: there is no «close»): only while the tab is looked at, only
   //    up to the newest message of hers that is on screen.
   const unreadCount = conversation?.unreadCount ?? 0;
-  const waiting = (conversation?.unansweredSince ?? null) !== null;
-  const seenAt = seenAtOf({ unreadCount, waiting, messages, visible });
+  const unansweredSince = conversation?.unansweredSince ?? null;
+  const waiting = unansweredSince !== null;
+  const mark = seenMarkOf({ unreadCount, waiting, messages, visible });
+  const seenAt = mark?.seenAt ?? null;
+  const seenMessageId = mark?.seenMessageId ?? null;
+  // Sent once per key; the key carries the wait, so a wait renewed by a
+  // message whose time is not newer is marked again (see `markKeyOf`).
+  const markKey =
+    selectedId && mark
+      ? markKeyOf(selectedId, mark, { unreadCount, unansweredSince })
+      : null;
   const marked = useRef<string | null>(null);
   const { patch, reload: reloadThread } = thread;
   const { reload: reloadList } = list;
   useEffect(() => {
-    if (!selectedId || !seenAt) return;
-    const key = `${selectedId}|${seenAt}`;
-    if (marked.current === key) return;
-    marked.current = key;
-    void markInboxRead(getAccessToken(), { conversationId: selectedId, seenAt })
+    if (!selectedId || !seenAt || !markKey) return;
+    if (marked.current === markKey) return;
+    marked.current = markKey;
+    void markInboxRead(getAccessToken(), {
+      conversationId: selectedId,
+      seenAt,
+      ...(seenMessageId ? { seenMessageId } : {}),
+    })
       .then((reply) => {
-        if (!reply.ok) {
-          // Tried again when the thread is next read.
+        if (!reply.ok || !reply.marked) {
+          // Tried again when the thread is next read (a message of hers that
+          // came in meanwhile is drawn by then).
           marked.current = null;
-          return;
         }
+        if (!reply.ok) return;
         if (reply.marked) {
           patch((data) => ({
             ...data,
@@ -159,7 +172,15 @@ export function InboxScreen() {
       });
     // `thread.readAt` is here so that a failed attempt is retried on the next
     // read of the thread, not on every render.
-  }, [selectedId, seenAt, thread.readAt, patch, reloadList]);
+  }, [
+    selectedId,
+    seenAt,
+    seenMessageId,
+    markKey,
+    thread.readAt,
+    patch,
+    reloadList,
+  ]);
 
   const send = useCallback(
     async (text: string) => {

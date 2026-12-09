@@ -223,6 +223,19 @@ describe("every request carries the session", () => {
   });
 });
 
+describe("opening a thread marks it, and a renewed wait marks it again", () => {
+  test("the mark is sent once per `markKeyOf` (which carries the wait), with the last message of hers drawn", () => {
+    const screen = PRODUCTION.find((file) =>
+      file.name.endsWith("inbox-screen.tsx"),
+    )!;
+    expect(screen.source).toContain("markKeyOf(");
+    expect(screen.source).toContain("seenMessageId");
+    // The key of the first build (the conversation and `seenAt` only) never
+    // changed when a message with an older time renewed the wait.
+    expect(screen.source).not.toMatch(/`\$\{selectedId\}\|\$\{seenAt\}`/);
+  });
+});
+
 describe("the components of the screen run in the browser", () => {
   test("every component file but the template's slot opens with the directive", () => {
     const components = PRODUCTION.filter(

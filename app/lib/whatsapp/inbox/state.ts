@@ -33,6 +33,14 @@ const markReadSchema = z.strictObject({
   conversationId: z.uuid(),
   /** The instant of the last message of hers the screen has shown. */
   seenAt: z.string().refine(isInstant).optional(),
+  /**
+   * The id of the last message of hers in the thread as the screen drew it
+   * (the thread is in the order the messages were STORED). Monotonic where
+   * `seenAt` is not: Meta's times have a resolution of seconds and arrive out
+   * of order, so a message stored after the draw can carry a time that is not
+   * newer than `seenAt`.
+   */
+  seenMessageId: z.uuid().optional(),
 });
 
 /**
@@ -45,9 +53,19 @@ const markReadSchema = z.strictObject({
  * With `seenAt` (the `at` of the last message of hers the screen drew) the
  * mark lands only if her last message is not newer than that: a message that
  * arrived while the screen was being read must not be marked read (nor
- * attended) without having been seen, and the next poll marks it. Without
- * `seenAt` it is
- * unconditional.
+ * attended) without having been seen, and the next poll marks it.
+ *
+ * `seenAt` alone cannot see a message STORED after the draw whose time is not
+ * newer (Meta stamps whole seconds and delivers out of order). With
+ * `seenMessageId` (the last message of hers the screen drew, in the order
+ * they were stored) the mark also lands only when no message of hers worth
+ * answering was stored after that one, and the write is conditioned on the
+ * conversation being exactly as it was read BEFORE that check (`updated_at`,
+ * which every stored message of hers moves): a message stored between the
+ * check and the write makes it match nothing, and the next poll marks it. No
+ * migration: both are columns the inbox already has.
+ *
+ * Without either it is unconditional.
  */
 export async function markInboxRead(
   accessToken: string | null,
@@ -61,7 +79,58 @@ export async function markInboxRead(
     async (call): Promise<MarkReadReply> => {
       const parsed = markReadSchema.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" };
-      const { conversationId, seenAt } = parsed.data;
+      const { conversationId, seenAt, seenMessageId } = parsed.data;
+
+      // The version the write is conditioned on: read BEFORE the check for
+      // later messages, so that one stored after it has changed `updated_at`.
+      let version: string | null = null;
+      if (seenMessageId) {
+        const current = (await call.rows(
+          "read the conversation",
+          call.db
+            .from("whatsapp_conversations")
+            .select("id, updated_at")
+            .eq("id", conversationId)
+            .maybeSingle(),
+        )) as { id: string; updated_at: unknown } | null;
+        if (!current) return { ok: false, error: "not_found" };
+        if (!isInstant(current.updated_at)) {
+          return { ok: false, error: "failed" };
+        }
+        version = current.updated_at;
+
+        const anchor = (await call.rows(
+          "read the last message drawn",
+          call.db
+            .from("whatsapp_messages")
+            .select("id, created_at")
+            .eq("id", seenMessageId)
+            .eq("conversation_id", conversationId)
+            .eq("direction", "in")
+            .maybeSingle(),
+        )) as { id: string; created_at: unknown } | null;
+        if (!anchor || !isInstant(anchor.created_at)) {
+          return { ok: false, error: "invalid" };
+        }
+        // Built only from what the database printed (an instant `isInstant`
+        // accepted, and the id it stored), never from the input.
+        const later = await call.rows(
+          "read what came after it",
+          call.db
+            .from("whatsapp_messages")
+            .select("id")
+            .eq("conversation_id", conversationId)
+            .eq("direction", "in")
+            .neq("kind", "reaction")
+            .or(
+              `created_at.gt.${anchor.created_at},and(created_at.eq.${anchor.created_at},id.gt.${anchor.id})`,
+            )
+            .limit(1),
+        );
+        if (Array.isArray(later) && later.length > 0) {
+          return { ok: true, marked: false };
+        }
+      }
 
       call.wrote = true;
       let update = call.db
@@ -74,10 +143,13 @@ export async function markInboxRead(
         })
         .eq("id", conversationId);
       if (seenAt) update = update.lte("last_inbound_at", seenAt);
+      if (version) update = update.eq("updated_at", version);
       const hit = await call.rows("mark read", update.select("id"));
       call.wrote = false;
       if (Array.isArray(hit) && hit.length > 0)
         return { ok: true, marked: true };
+      // It was there a moment ago: something of hers came in meanwhile.
+      if (version) return { ok: true, marked: false };
 
       // Nothing matched: no such conversation, or a newer message of hers.
       const exists = await call.rows(

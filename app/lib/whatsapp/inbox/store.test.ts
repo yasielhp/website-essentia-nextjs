@@ -509,6 +509,34 @@ describe("recording the messages of a payload", () => {
     expect(summary.stored).toBe(2);
     expect(tables.whatsapp_conversations).toHaveLength(2);
   });
+
+  test("a number that says BAJA or STOP anywhere in the payload, typed or pressed, earns no welcome; another number in it still does", async () => {
+    const { tables, db } = setup();
+    const summary = await recordInboundPayload(db, [
+      // «Hola» first, «BAJA» after it: the candidate's own text is no STOP.
+      value([
+        text("wamid.1", "34600112233", "Hola"),
+        text("wamid.2", "34600112233", "BAJA"),
+      ]),
+      // The STOP pressed on a template's button, in another change.
+      value([text("wamid.3", "34622000000", "Buenas")]),
+      value([
+        {
+          id: "wamid.4",
+          from: "34622000000",
+          type: "button",
+          button: { text: "No, gracias", payload: "STOP" },
+        },
+      ]),
+      value([text("wamid.5", "34611000111", "Quería pedir cita")]),
+    ]);
+    // Every message is stored all the same: the thread shows the BAJA.
+    expect(summary.stored).toBe(5);
+    expect(summary.welcomeCandidates.map((c) => c.phone)).toEqual([
+      "+34611000111",
+    ]);
+    expect(tables.whatsapp_messages).toHaveLength(5);
+  });
 });
 
 describe("the delivery state of what the dashboard sent", () => {
