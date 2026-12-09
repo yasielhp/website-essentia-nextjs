@@ -6,6 +6,7 @@ import enCommon from "../../../../messages/en/common.json";
 import enGifts from "../../../../messages/en/gifts.json";
 import esCommon from "../../../../messages/es/common.json";
 import esGifts from "../../../../messages/es/gifts.json";
+import { GIFT_DELIVERY_MAX_MONTHS } from "@/lib/gifts/schema";
 import type { GiftCatalogItem } from "./catalog-model";
 
 // The components are drawn without a mounted app: the router's hooks are
@@ -106,7 +107,7 @@ const PHRASE = {
   en: "Time exclusively for you.",
 };
 
-const BOUNDS = { min: "2026-12-07", max: "2027-12-07" };
+const BOUNDS = { min: "2026-12-07", max: "2027-03-07" };
 
 const studio = (
   items: GiftCatalogItem[],
@@ -396,8 +397,38 @@ describe("the form", () => {
       );
       expect(html).toContain('type="date"');
       expect(html).toContain('min="2026-12-07"');
-      expect(html).toContain('max="2027-12-07"');
-      expect(html).toContain(f.deliveryHint.replace("{time}", "08:00"));
+      expect(html).toContain('max="2027-03-07"');
+      // The hour, and how far ahead a card can be set: the schema's figure.
+      expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+      expect(html).toContain(
+        {
+          es: "El correo se envía ese día a partir de las 08:00 (hora de Canarias). Puedes programarlo hasta 3 meses después de la compra.",
+          en: "The email is sent that day from 08:00 (Canary Islands time). You can schedule it up to 3 months after the purchase.",
+        }[locale],
+      );
+    });
+
+    test(`${locale}: a day out of the window says the window, in months`, () => {
+      const html = render(
+        <GiftForm
+          values={{
+            ...EMPTY_GIFT_FORM,
+            delivery: "date",
+            deliverOn: "2099-01-01",
+          }}
+          errors={{ deliverOn: "dateInvalid" }}
+          bounds={BOUNDS}
+          deliveryTime="08:00"
+          onChange={() => {}}
+        />,
+        locale,
+      );
+      expect(html).toContain(
+        {
+          es: "Elige un día entre hoy y dentro de 3 meses.",
+          en: "Choose a day between today and 3 months from now.",
+        }[locale],
+      );
     });
 
     test(`${locale}: each error is the page's own sentence, in the field it belongs to`, () => {

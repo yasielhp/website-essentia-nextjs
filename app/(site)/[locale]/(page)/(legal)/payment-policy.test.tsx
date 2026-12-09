@@ -11,6 +11,8 @@ import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
 import { GIFT_VALID_MONTHS, GIFT_WITHDRAWAL_DAYS } from "@/lib/gifts/rules";
+import { GIFT_DELIVERY_MAX_MONTHS } from "@/lib/gifts/schema";
+import { thirdPartyScriptsAllowed } from "@/components/consent-manager/third-party-scripts";
 import { PAY_LINK_TTL_MS } from "@/lib/bookings/payment-link";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
@@ -1150,6 +1152,27 @@ describe("the Terms, on gift cards", () => {
     );
   });
 
+  test("say the delivery can be set at most the months the form allows after the purchase (owner, 2026-12-09)", () => {
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+    expect(termsEs).toContain(
+      `en el momento del pago o en un día posterior, como máximo ${GIFT_DELIVERY_MAX_MONTHS} meses después de la compra`,
+    );
+    expect(termsEn).toContain(
+      `as soon as the payment is made or on a later day, no more than ${GIFT_DELIVERY_MAX_MONTHS} months after the purchase`,
+    );
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(
+        marks.some(
+          (m) =>
+            /3 months after the purchase/.test(m) ||
+            /GIFT_DELIVERY_MAX_MONTHS/.test(m),
+        ),
+      ).toBe(true);
+    }
+  });
+
   test("say it is redeemed once, with the code, by contacting the centre: never an online redemption, which does not exist", () => {
     expect(termsEs).toContain("Cada tarjeta se canjea una sola vez");
     expect(termsEs).toContain(
@@ -1188,6 +1211,33 @@ describe("the Terms, on gift cards", () => {
     expect(termsEn).toContain(
       `${GIFT_WITHDRAWAL_DAYS} calendar days from the purchase to withdraw`,
     );
+  });
+
+  test("to withdraw, the buyer gives what she has (her e-mail and the date of the purchase), never the code, which only the recipient receives", () => {
+    expect(termsEs).toContain(
+      "indicando el correo electrónico con el que la compró y la fecha de la compra",
+    );
+    expect(termsEn).toContain(
+      "giving the email address you bought it with and the date of the purchase",
+    );
+    expect(termsEs).not.toContain("indicando el código de la tarjeta");
+    expect(termsEn).not.toContain("giving the card's code");
+    expect(termsEn).not.toContain("giving the card’s code");
+    // The receipt the buyer gets has no code to give.
+    const receipt = readFileSync(
+      join(
+        import.meta.dir,
+        "../../../../../app/emails/templates/gift-receipt.ts",
+      ),
+      "utf8",
+    );
+    const receiptCode = receipt.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    expect(receiptCode).not.toMatch(/\bcode\b/);
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks.some((m) => /withdrawal/.test(m))).toBe(true);
+    }
   });
 
   test("the services listed in clause 1 include the gift cards", () => {
@@ -1296,5 +1346,27 @@ describe("the Cookie Policy, on the payment link page", () => {
     const en = text(renderToStaticMarkup(<CookiesEN />));
     expect(es).toContain("en la página de pago de una reserva por enlace");
     expect(en).toContain("on the page where a booking is paid by link");
+  });
+});
+
+describe("the Cookie Policy, on the gift cards page", () => {
+  test("says the analytics never load there, as the code does (third-party-scripts.ts), marked reviewed on 2026-12-09", () => {
+    const es = text(renderToStaticMarkup(<CookiesES />));
+    const en = text(renderToStaticMarkup(<CookiesEN />));
+    expect(es).toContain(
+      "en la página de pago de una reserva por enlace, en la página de tarjetas regalo ni en su área de cliente",
+    );
+    expect(en).toContain(
+      "on the page where a booking is paid by link, on the gift cards page or in your client area",
+    );
+    // The code agrees: no script on the page, in either language.
+    expect(thirdPartyScriptsAllowed("/gifts")).toBe(false);
+    expect(thirdPartyScriptsAllowed("/es/regalos")).toBe(false);
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "cookies", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks).toHaveLength(1);
+      expect(marks[0]).toMatch(/gift\s+cards\s+page/);
+    }
   });
 });

@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { GIFT_COPY } from "../_lib/copy";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
+import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
 
 /**
@@ -55,8 +56,64 @@ describe("the gift cards screen", () => {
       expect(html).not.toContain(copy.redeem.confirm);
       expect(html).not.toContain(copy.cancel.confirm);
       expect(html).not.toContain(copy.restore.confirm);
+      expect(html).not.toContain(copy.recipient.confirm);
+    });
+
+    test(`${locale}: a search box for a code or an order, a real form, with nothing searched yet`, () => {
+      const html = render(<GiftList />, locale);
+      const copy = GIFT_COPY[locale];
+      expect(html).toContain('role="search"');
+      expect(html).toContain(copy.search.label);
+      expect(html).toContain(`placeholder="${copy.search.placeholder}"`);
+      expect(html).toContain(`>${copy.search.action}<`);
+      // «Ver todas» only once a search is in force.
+      expect(html).not.toContain(`>${copy.search.clear}<`);
     });
   }
+});
+
+describe("the question before correcting the delivery address", () => {
+  for (const locale of ["es", "en"] as const) {
+    test(`${locale}: names the card, holds the address and says what happens next`, () => {
+      const copy = GIFT_COPY[locale];
+      const html = render(
+        <RecipientPanel
+          card={{ code: "ESS-ABCDEFGH" }}
+          copy={copy}
+          email="lucia@example.test"
+          busy={false}
+          onEmail={() => {}}
+          onConfirm={() => {}}
+          onBack={() => {}}
+        />,
+        locale,
+      );
+      expect(html).toContain(
+        copy.recipient.prompt.replace("{code}", "ESS-ABCDEFGH"),
+      );
+      expect(html).toContain('type="email"');
+      expect(html).toContain('value="lucia@example.test"');
+      expect(html).toContain(copy.recipient.help);
+      expect(html).toContain(`>${copy.recipient.confirm}<`);
+      expect(html).toContain(`>${copy.recipient.back}<`);
+    });
+  }
+
+  test("while a call is running both buttons wait", () => {
+    const html = render(
+      <RecipientPanel
+        card={{ code: "ESS-ABCDEFGH" }}
+        copy={GIFT_COPY.es}
+        email="x@y.es"
+        busy
+        onEmail={() => {}}
+        onConfirm={() => {}}
+        onBack={() => {}}
+      />,
+      "es",
+    );
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(2);
+  });
 });
 
 describe("the question before redeeming", () => {

@@ -52,6 +52,10 @@ export type GiftCopy = {
     expired: string;
     /** A cancelled card: the money goes back by hand. */
     cancelled: string;
+    /** Beside «Reponer»: the booking the card paid for was cancelled. */
+    bookingCancelled: string;
+    /** Beside «Reponer»: that booking could not be read. */
+    bookingUnreadable: string;
   };
   redeem: {
     action: string;
@@ -86,6 +90,28 @@ export type GiftCopy = {
     done: string;
   };
   redeemed: string;
+  /** Finding one card by its code or its bank order, past the list's cap. */
+  search: {
+    label: string;
+    placeholder: string;
+    action: string;
+    clear: string;
+    invalid: string;
+    none: string;
+    /** `{query}` */
+    showing: string;
+  };
+  /** Correcting the address a card is sent to. */
+  recipient: {
+    action: string;
+    /** `{code}` */
+    prompt: string;
+    label: string;
+    help: string;
+    confirm: string;
+    back: string;
+    done: string;
+  };
   errors: Record<
     | "forbidden"
     | "failed"
@@ -97,11 +123,14 @@ export type GiftCopy = {
     | "expired"
     | "booking_not_found"
     | "not_sendable"
+    | "scheduled"
+    | "in_progress"
     | "rate_limited"
     | "not_cancellable"
     | "already_cancelled"
     | "not_redeemed"
-    | "booking_active",
+    | "booking_active"
+    | "not_editable",
     string
   >;
 };
@@ -115,7 +144,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     loadFailed: "No se han podido cargar las tarjetas.",
     retry: "Reintentar",
     empty: "Todavía no hay tarjetas regalo.",
-    truncated: "Se muestran las 500 más recientes.",
+    truncated:
+      "Se muestran las 500 más recientes. Para una anterior, búscala por su código o su pedido.",
     showUnpaid: "Ver también los pedidos sin pagar",
     hideUnpaid: "Ocultar los pedidos sin pagar",
     unpaidHidden: "{count} pedidos sin pagar ocultos.",
@@ -152,6 +182,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Caducada.",
       cancelled:
         "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura bajo el código.",
+      bookingCancelled: "Reserva cancelada: revisar Reponer",
+      bookingUnreadable: "No se pudo comprobar la reserva canjeada.",
     },
     redeem: {
       action: "Canjear",
@@ -180,6 +212,25 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Tarjeta repuesta: se puede volver a canjear.",
     },
     redeemed: "Tarjeta canjeada.",
+    search: {
+      label: "Buscar una tarjeta",
+      placeholder: "ESS-XXXXXXXX o 12345678G001",
+      action: "Buscar",
+      clear: "Ver todas",
+      invalid:
+        "Escribe el código completo (ESS-XXXXXXXX) o el número de pedido (12345678G001).",
+      none: "No hay ninguna tarjeta con ese código o pedido.",
+      showing: "Resultado de la búsqueda de {query}.",
+    },
+    recipient: {
+      action: "Corregir correo",
+      prompt: "Corregir el correo de entrega de la tarjeta {code}",
+      label: "Correo de entrega correcto",
+      help: "Si la tarjeta aún no se ha enviado, saldrá a esta dirección el día previsto. Si ya se envió, pulsa Reenviar después.",
+      confirm: "Guardar correo",
+      back: "Volver",
+      done: "Correo corregido. Si la tarjeta ya se había enviado, pulsa Reenviar para mandarla a la nueva dirección.",
+    },
     errors: {
       forbidden: "No tienes permiso para esto.",
       failed: "No se ha podido hacer. Inténtalo de nuevo.",
@@ -191,12 +242,18 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Esta tarjeta ha caducado.",
       booking_not_found: "No se encuentra esa reserva.",
       not_sendable: "Esta tarjeta no se puede enviar.",
+      scheduled:
+        "Esta tarjeta está programada para otro día: se enviará sola ese día.",
+      in_progress:
+        "Esta tarjeta se está enviando ahora mismo, o acaba de cambiar. Recarga la lista en un par de minutos.",
       rate_limited: "Demasiados envíos seguidos. Espera unos minutos.",
       not_cancellable: "Esta tarjeta no se puede anular.",
       already_cancelled: "Esta tarjeta ya está anulada.",
       not_redeemed: "Esta tarjeta no está canjeada.",
       booking_active:
         "La reserva hecha para esta tarjeta sigue en pie: cancélala antes de reponer la tarjeta.",
+      not_editable:
+        "El correo de esta tarjeta ya no se puede cambiar: está canjeada, anulada o sin pagar.",
     },
   },
   en: {
@@ -207,7 +264,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     loadFailed: "The cards could not be loaded.",
     retry: "Try again",
     empty: "There are no gift cards yet.",
-    truncated: "The 500 most recent are shown.",
+    truncated:
+      "The 500 most recent are shown. For an older one, search by its code or its order.",
     showUnpaid: "Also show unpaid orders",
     hideUnpaid: "Hide unpaid orders",
     unpaidHidden: "{count} unpaid orders hidden.",
@@ -245,6 +303,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Expired.",
       cancelled:
         "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown under the code.",
+      bookingCancelled: "Booking cancelled: check Put back",
+      bookingUnreadable: "The redeemed booking could not be checked.",
     },
     redeem: {
       action: "Redeem",
@@ -274,6 +334,25 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Card put back: it can be redeemed again.",
     },
     redeemed: "Card redeemed.",
+    search: {
+      label: "Find a card",
+      placeholder: "ESS-XXXXXXXX or 12345678G001",
+      action: "Search",
+      clear: "Show all",
+      invalid:
+        "Type the whole code (ESS-XXXXXXXX) or the order number (12345678G001).",
+      none: "There is no card with that code or order.",
+      showing: "Search result for {query}.",
+    },
+    recipient: {
+      action: "Fix email",
+      prompt: "Fix the delivery email of card {code}",
+      label: "Correct delivery email",
+      help: "If the card has not been sent yet, it will go to this address on its day. If it was already sent, press Send again afterwards.",
+      confirm: "Save email",
+      back: "Back",
+      done: "Email corrected. If the card had already been sent, press Send again to send it to the new address.",
+    },
     errors: {
       forbidden: "You are not allowed to do this.",
       failed: "It could not be done. Try again.",
@@ -285,12 +364,18 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "This card has expired.",
       booking_not_found: "That booking could not be found.",
       not_sendable: "This card cannot be sent.",
+      scheduled:
+        "This card is scheduled for a later day: it will be sent by itself that day.",
+      in_progress:
+        "This card is being sent right now, or has just changed. Reload the list in a couple of minutes.",
       rate_limited: "Too many sends in a row. Wait a few minutes.",
       not_cancellable: "This card cannot be cancelled.",
       already_cancelled: "This card is already cancelled.",
       not_redeemed: "This card is not redeemed.",
       booking_active:
         "The booking made for this card still stands: cancel it before putting the card back.",
+      not_editable:
+        "This card's email can no longer be changed: it is redeemed, cancelled or unpaid.",
     },
   },
 };

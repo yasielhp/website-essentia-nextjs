@@ -8,7 +8,11 @@ import {
   inputErr,
   inputOk,
 } from "@/components/sections/booking/steps/field";
-import { GIFT_MESSAGE_MAX, GIFT_NAME_MAX } from "@/lib/gifts/schema";
+import {
+  GIFT_DELIVERY_MAX_MONTHS,
+  GIFT_MESSAGE_MAX,
+  GIFT_NAME_MAX,
+} from "@/lib/gifts/schema";
 import {
   fieldId,
   type GiftErrorKey,
@@ -50,7 +54,10 @@ export function GiftForm({
 
   const error = (field: GiftField): string | undefined => {
     const key: GiftErrorKey | undefined = errors[field];
-    return key ? t(`errors.${key}`) : undefined;
+    // `months` is what the date's sentence names; the others ignore it.
+    return key
+      ? t(`errors.${key}`, { months: GIFT_DELIVERY_MAX_MONTHS })
+      : undefined;
   };
   const cls = (field: GiftField) =>
     `${inputClass} ${errors[field] ? inputErr : inputOk}`;
@@ -186,7 +193,10 @@ export function GiftForm({
               />
             </Field>
             <p className="text-petroleum-400 text-xs">
-              {t("deliveryHint", { time: deliveryTime })}
+              {t("deliveryHint", {
+                time: deliveryTime,
+                months: GIFT_DELIVERY_MAX_MONTHS,
+              })}
             </p>
           </div>
         )}

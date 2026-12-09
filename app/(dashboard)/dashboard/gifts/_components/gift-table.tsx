@@ -3,11 +3,13 @@ import { formatLongDate } from "@/utils/format";
 import type { GiftCopy } from "../_lib/copy";
 import {
   canCancel,
+  canEditRecipient,
   canRedeem,
   canRestore,
   canResend,
   deliveryLabel,
   noticesOf,
+  restoreFlag,
   statusLabel,
 } from "../_lib/view";
 
@@ -26,6 +28,7 @@ export function GiftTable({
   onResend,
   onCancel,
   onRestore,
+  onEditRecipient,
 }: {
   cards: GiftCardView[];
   copy: GiftCopy;
@@ -36,6 +39,7 @@ export function GiftTable({
   onResend: (card: GiftCardView) => void;
   onCancel: (card: GiftCardView) => void;
   onRestore: (card: GiftCardView) => void;
+  onEditRecipient: (card: GiftCardView) => void;
 }) {
   const c = copy.columns;
   return (
@@ -127,6 +131,16 @@ export function GiftTable({
                       {copy.resend.action}
                     </button>
                   ) : null}
+                  {canEditRecipient(card) ? (
+                    <button
+                      type="button"
+                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
+                      disabled={busyId !== null}
+                      onClick={() => onEditRecipient(card)}
+                    >
+                      {copy.recipient.action}
+                    </button>
+                  ) : null}
                   {canRestore(card) ? (
                     <button
                       type="button"
@@ -136,6 +150,14 @@ export function GiftTable({
                     >
                       {copy.restore.action}
                     </button>
+                  ) : null}
+                  {restoreFlag(copy, card) ? (
+                    <span
+                      className="self-center text-xs font-medium whitespace-normal text-yellow-800"
+                      data-restore-flag=""
+                    >
+                      {restoreFlag(copy, card)}
+                    </span>
                   ) : null}
                   {canCancel(card) ? (
                     <button

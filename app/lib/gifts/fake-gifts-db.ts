@@ -1,6 +1,6 @@
 /**
  * An in-memory `gift_cards` for tests: it RUNS the filters and the patches the
- * code sends (`eq`, `is`, `in`, `lte`, `order`, `limit`, `update`, `insert`,
+ * code sends (`eq`, `is`, `in`, `lte`, `lt`, `gte`, `gt`, `order`, `limit`, `update`, `insert`,
  * `select`, `maybeSingle`, `single`), so a conditional update really only takes
  * the rows the condition matches. For tests only: nothing in the app imports
  * this file.
@@ -27,6 +27,14 @@ export type Hooks = {
   failAll?: unknown;
   /** Throws instead of answering. */
   throwAll?: boolean;
+  /**
+   * Runs just before an update is matched against the rows, with its patch:
+   * what somebody else did between the code's read and its write (a card the
+   * team cancels while the cron is about to stamp it).
+   */
+  beforeUpdate?: (patch: Row, rows: Row[]) => void;
+  /** An error to answer a read of this table with (the others still work). */
+  failReadOf?: { table: string; error: unknown };
 };
 
 /**
@@ -109,14 +117,28 @@ export function giftsDb(
               );
               break;
             case "lte":
+            case "lt":
+            case "gte":
+            case "gt": {
+              const op = String(prop);
               filters.push(
-                `lte(${String(args[0])},${JSON.stringify(args[1])})`,
+                `${op}(${String(args[0])},${JSON.stringify(args[1])})`,
               );
               tests.push((row) => {
                 const value = row[String(args[0])];
-                return value != null && String(value) <= String(args[1]);
+                if (value == null) return false;
+                const a = String(value);
+                const b = String(args[1]);
+                return op === "lte"
+                  ? a <= b
+                  : op === "lt"
+                    ? a < b
+                    : op === "gte"
+                      ? a >= b
+                      : a > b;
               });
               break;
+            }
             case "order":
               sortBy = String(args[0]);
               descending =
@@ -144,6 +166,9 @@ export function giftsDb(
       calls.push({ kind, filters: [...filters], ...(patch ? { patch } : {}) });
       if (hooks.throwAll) throw new Error("the database is down");
       if (hooks.failAll) return { data: null, error: hooks.failAll };
+      if (kind === "select" && hooks.failReadOf?.table === table) {
+        return { data: null, error: hooks.failReadOf.error };
+      }
 
       if (kind === "insert") {
         const made = (inserted ?? []).map((row, index) => ({
@@ -157,6 +182,9 @@ export function giftsDb(
           : { data: made, error: null };
       }
 
+      if (kind === "update" && table === "gift_cards") {
+        hooks.beforeUpdate?.(patch!, rows);
+      }
       let matched = store.filter((row) => tests.every((test) => test(row)));
       if (sortBy) {
         const key = sortBy;

@@ -170,13 +170,19 @@ export function TermsES() {
         muestra el precio. Solo se entrega en formato digital, por correo
         electrónico: no hay tarjeta física ni envío postal.
       </p>
+      {/* REVIEWED 2026-12-09 (same reviewer, same caveat, NOT a lawyer's
+          opinion): the delivery day may be set at most GIFT_DELIVERY_MAX_MONTHS
+          (3) after the purchase, owner's decision of 2026-12-09 (schema.ts,
+          deliverOnBounds); the rest of the paragraph is as reviewed on
+          2026-12-08. */}
       <p>
         Quien compra indica el nombre y el correo electrónico de la persona que
         recibe el regalo, puede añadir una dedicatoria y elegir que se envíe en
-        el momento del pago o en un día posterior, y recibe un justificante por
-        correo electrónico. Quien compra declara que puede facilitarnos los
-        datos de la persona obsequiada y es responsable de escribir bien su
-        correo; si el mensaje no llega, escríbanos y se lo reenviaremos.
+        el momento del pago o en un día posterior, como máximo 3 meses después
+        de la compra, y recibe un justificante por correo electrónico. Quien
+        compra declara que puede facilitarnos los datos de la persona obsequiada
+        y es responsable de escribir bien su correo; si el mensaje no llega,
+        escríbanos y se lo reenviaremos.
       </p>
       <p>
         Cada tarjeta lleva un código único y es válida durante 12 meses desde el
@@ -206,6 +212,11 @@ export function TermsES() {
         tratamiento no puede realizarse por motivos de salud, Essentia podrá
         proponer otro tratamiento adecuado.
       </p>
+      {/* REVIEWED 2026-12-09 (same reviewer, same caveat, NOT a lawyer's
+          opinion): the withdrawal asks for what the BUYER has, the e-mail
+          address she bought with and the day of the purchase (her receipt,
+          gift-receipt.ts, carries no code: the code goes only to the
+          recipient). The 14 days are GIFT_WITHDRAWAL_DAYS (rules.ts). */}
       <p>
         Si adquiere la tarjeta a distancia, dispone de 14 días naturales desde
         la compra para desistir, siempre que la tarjeta no se haya canjeado.
@@ -213,10 +224,10 @@ export function TermsES() {
         <a href="mailto:info@essentiawellnessclub.com">
           info@essentiawellnessclub.com
         </a>{" "}
-        indicando el código de la tarjeta; se le devolverá el importe por el
-        mismo medio de pago y la tarjeta quedará sin efecto. Fuera de ese
-        supuesto, las tarjetas no son reembolsables salvo cuando así lo exija la
-        legislación aplicable.
+        indicando el correo electrónico con el que la compró y la fecha de la
+        compra; se le devolverá el importe por el mismo medio de pago y la
+        tarjeta quedará sin efecto. Fuera de ese supuesto, las tarjetas no son
+        reembolsables salvo cuando así lo exija la legislación aplicable.
       </p>
 
       <h2>4. Salud y seguridad</h2>

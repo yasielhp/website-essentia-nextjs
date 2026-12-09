@@ -228,6 +228,58 @@ describe("who is due", () => {
     expect(sent).toEqual([]);
   });
 
+  test("never a card past its last day: not stamped, not sent, said to the team by id alone", async () => {
+    current = giftsDb([
+      gift({ id: "g-old", deliver_on: null, expires_at: "2026-12-06" }),
+      gift({
+        id: "g-old-day",
+        deliver_on: "2026-12-01",
+        expires_at: "2026-12-06",
+      }),
+      // Its last day is today: it still works, so it still goes.
+      gift({ id: "g-today", deliver_on: null, expires_at: "2026-12-07" }),
+    ]);
+    const logs = spyOn(console, "error").mockImplementation(() => {});
+    const res = await call("GET");
+    const logged = JSON.stringify(logs.mock.calls);
+    logs.mockRestore();
+    expect(sent.map((s) => s.to)).toEqual(["lucia@example.test"]);
+    expect(byId("g-today").status).toBe("delivered");
+    for (const id of ["g-old", "g-old-day"]) {
+      expect(byId(id).status).toBe("paid");
+      expect(byId(id).delivery_claimed_at).toBeNull();
+      expect(logged).toContain(`gift ${id} reached its last day`);
+    }
+    // The answer counts them; the log names no person and no code.
+    expect(((await res.json()) as { expired: number }).expired).toBe(2);
+    for (const personal of ["Ana", "Lucía", "example.test", "ESS-"]) {
+      expect(logged).not.toContain(personal);
+    }
+  });
+
+  test("the reads of cards to send ask for cards still valid today", async () => {
+    current = giftsDb([gift()]);
+    await call("GET");
+    const cardReads = current.calls.filter(
+      (c) =>
+        c.kind === "select" &&
+        c.filters.includes('eq(status,"paid")') &&
+        c.filters.includes("is(delivery_claimed_at,null)"),
+    );
+    // Right after payment, set for a day, and the lapsed ones.
+    expect(cardReads).toHaveLength(3);
+    expect(
+      cardReads.filter((c) =>
+        c.filters.includes('gte(expires_at,"2026-12-07")'),
+      ),
+    ).toHaveLength(2);
+    expect(
+      cardReads.filter((c) =>
+        c.filters.includes('lt(expires_at,"2026-12-07")'),
+      ),
+    ).toHaveLength(1);
+  });
+
   test("it never looks at whether gifts are on sale", async () => {
     const source = await Bun.file(
       new URL("./route.ts", import.meta.url).pathname,
@@ -253,6 +305,20 @@ describe("the stamp comes first, and a card goes out once", () => {
     await Promise.all([call("GET"), call("POST")]);
     await call("GET");
     expect(sent.filter((s) => s.to === "lucia@example.test")).toHaveLength(1);
+  });
+
+  test("a card the team cancels between the run's read and its stamp is not e-mailed", async () => {
+    current = giftsDb([gift()], {
+      beforeUpdate: (patch, rows) => {
+        if ("delivery_claimed_at" in patch) rows[0]!.status = "cancelled";
+      },
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    await call("GET");
+    quiet.mockRestore();
+    expect(sent).toEqual([]);
+    expect(byId("g-1").status).toBe("cancelled");
+    expect(byId("g-1").delivery_claimed_at).toBeNull();
   });
 
   test("a card somebody else stamped is not sent by this run", async () => {
@@ -341,6 +407,7 @@ describe("the answer", () => {
       ok: true,
       cards: { sent: 1, refused: 0, unknown: 0, skipped: 0 },
       receipts: { sent: 2, refused: 0, unknown: 0, skipped: 0 },
+      expired: 0,
     });
     for (const personal of ["Ana", "Lucía", "example.test", "ESS-"]) {
       expect(text).not.toContain(personal);

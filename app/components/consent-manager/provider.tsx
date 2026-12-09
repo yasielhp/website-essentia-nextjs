@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import {
   ConsentDialog,
@@ -12,7 +12,10 @@ import { DevTools } from "@c15t/dev-tools/react";
 import { policyPackPresets } from "c15t";
 import { theme } from "./theme";
 import { googleTagManager } from "@c15t/scripts/google-tag-manager";
-import { thirdPartyScriptsAllowed } from "./third-party-scripts";
+import {
+  mustReloadWithoutScripts,
+  thirdPartyScriptsAllowed,
+} from "./third-party-scripts";
 
 /**
  * The cookie banner and its settings dialog.
@@ -141,8 +144,10 @@ export default function ConsentManagerClient({
   thirdPartyScripts?: boolean;
 }) {
   const pathname = usePathname();
-  // Decided once, when the manager mounts: the sensitive page is reached by a
-  // full page load (an email link), and c15t is not asked to unload a script.
+  // Decided once, when the manager mounts: c15t is not asked to unload a
+  // script. The consent and payment-link pages are reached by a full page load
+  // (an email link); the gifts page is reached from the menu, so a client-side
+  // navigation to it with the scripts running loads it afresh (below).
   const [scripts] = useState(() =>
     process.env.NEXT_PUBLIC_GTM_ID &&
     thirdPartyScripts &&
@@ -150,6 +155,12 @@ export default function ConsentManagerClient({
       ? [googleTagManager({ id: process.env.NEXT_PUBLIC_GTM_ID })]
       : [],
   );
+  const scriptsLoaded = scripts.length > 0;
+  useEffect(() => {
+    if (mustReloadWithoutScripts(scriptsLoaded, pathname)) {
+      window.location.reload();
+    }
+  }, [scriptsLoaded, pathname]);
   const lang: Locale = locale === "es" ? "es" : "en";
 
   return (

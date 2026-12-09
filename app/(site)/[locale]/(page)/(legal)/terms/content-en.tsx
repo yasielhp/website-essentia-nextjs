@@ -148,13 +148,17 @@ export function TermsEN() {
         are delivered in digital form only, by email: there is no physical card
         and nothing is sent by post.
       </p>
+      {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the
+          delivery day at most 3 months after the purchase), see the note
+          there. */}
       <p>
         The buyer gives the name and email address of the person receiving the
         gift, may add a dedication, may choose to have it sent as soon as the
-        payment is made or on a later day, and receives a receipt by email. The
-        buyer declares that they may give us the recipient&apos;s details and is
-        responsible for writing the recipient&apos;s email correctly; if the
-        message does not arrive, write to us and we will send it again.
+        payment is made or on a later day, no more than 3 months after the
+        purchase, and receives a receipt by email. The buyer declares that they
+        may give us the recipient&apos;s details and is responsible for writing
+        the recipient&apos;s email correctly; if the message does not arrive,
+        write to us and we will send it again.
       </p>
       <p>
         Each card carries a unique code and is valid for 12 months from the day
@@ -185,6 +189,9 @@ export function TermsEN() {
         treatment cannot be carried out for health reasons, Essentia may propose
         another suitable treatment.
       </p>
+      {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the
+          withdrawal asks for the buyer's e-mail address and the date of the
+          purchase, not the code), see the note there. */}
       <p>
         If you buy the card at a distance, you have 14 calendar days from the
         purchase to withdraw, provided the card has not been redeemed. To
@@ -192,9 +199,10 @@ export function TermsEN() {
         <a href="mailto:info@essentiawellnessclub.com">
           info@essentiawellnessclub.com
         </a>{" "}
-        giving the card&apos;s code; the amount will be refunded by the same
-        means of payment and the card will be cancelled. Otherwise, cards are
-        non-refundable except where required by applicable law.
+        giving the email address you bought it with and the date of the
+        purchase; the amount will be refunded by the same means of payment and
+        the card will be cancelled. Otherwise, cards are non-refundable except
+        where required by applicable law.
       </p>
 
       <h2>4. Health and Safety</h2>

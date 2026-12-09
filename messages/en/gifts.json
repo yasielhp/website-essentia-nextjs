@@ -65,13 +65,13 @@
       "deliveryDate": "Schedule it",
       "deliverOn": "Delivery date"
     },
-    "deliveryHint": "The email is sent that day from {time} (Canary Islands time).",
+    "deliveryHint": "The email is sent that day from {time} (Canary Islands time). You can schedule it up to {months, plural, one {# month} other {# months}} after the purchase.",
     "errors": {
       "required": "This field is required.",
       "emailInvalid": "Check the email: something is missing or there is an extra character.",
       "tooLong": "The text is too long.",
       "invalidText": "Use plain text only, without tags or special characters.",
-      "dateInvalid": "Choose a day between today and one year from now.",
+      "dateInvalid": "Choose a day between today and {months, plural, one {# month} other {# months}} from now.",
       "chooseTreatment": "Choose a treatment.",
       "consent": "You must accept the terms and the privacy policy."
     },

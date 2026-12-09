@@ -6,12 +6,14 @@ import type { GiftCardView } from "@/lib/gifts/admin";
 import { GIFT_COPY, fill } from "../_lib/copy";
 import {
   canCancel,
+  canEditRecipient,
   canRedeem,
   canRestore,
   canResend,
   deliveryLabel,
   errorText,
   noticesOf,
+  restoreFlag,
   statusLabel,
 } from "../_lib/view";
 import { GiftTable } from "./gift-table";
@@ -39,6 +41,8 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
   stuck: false,
   receiptPending: false,
   expired: false,
+  resendable: true,
+  redeemedBooking: null,
   ...over,
 });
 
@@ -53,6 +57,7 @@ const render = (cards: GiftCardView[], locale: "es" | "en") =>
       onResend={() => {}}
       onCancel={() => {}}
       onRestore={() => {}}
+      onEditRecipient={() => {}}
     />,
   );
 
@@ -157,16 +162,85 @@ describe("the gift cards table", () => {
         onResend={() => {}}
         onCancel={() => {}}
         onRestore={() => {}}
+        onEditRecipient={() => {}}
       />,
     );
-    // paid: redeem, resend, cancel; redeemed: restore. All four wait.
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(4);
+    // paid: redeem, resend, fix the email, cancel; redeemed: restore. All
+    // five wait.
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(5);
   });
 
-  test("an expired card can be sent again but not redeemed", () => {
-    const html = render([card({ expired: true })], "es");
+  test("«Corregir correo» is offered on a card that still works, in both languages", () => {
+    expect(GIFT_COPY.es.recipient.action).toBe("Corregir correo");
+    for (const locale of ["es", "en"] as const) {
+      const action = `>${GIFT_COPY[locale].recipient.action}<`;
+      for (const status of ["paid", "delivered"]) {
+        expect(render([card({ status })], locale)).toContain(action);
+      }
+      expect(render([card({ expired: true })], locale)).not.toContain(action);
+      for (const status of ["redeemed", "cancelled", "pending", "failed"]) {
+        expect(render([card({ status })], locale)).not.toContain(action);
+      }
+    }
+    expect(canEditRecipient({ status: "paid", expired: false })).toBe(true);
+    expect(canEditRecipient({ status: "delivered", expired: true })).toBe(
+      false,
+    );
+    expect(canEditRecipient({ status: "redeemed", expired: false })).toBe(
+      false,
+    );
+  });
+
+  test("an expired card is neither redeemed nor sent again", () => {
+    const html = render(
+      [card({ expired: true, resendable: false, status: "delivered" })],
+      "es",
+    );
     expect(html).not.toContain(`>${GIFT_COPY.es.redeem.action}<`);
-    expect(html).toContain(GIFT_COPY.es.resend.action);
+    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
+  });
+
+  test("a redeemed card whose booking was cancelled says so beside «Reponer», in both languages", () => {
+    expect(GIFT_COPY.es.flags.bookingCancelled).toBe(
+      "Reserva cancelada: revisar Reponer",
+    );
+    expect(GIFT_COPY.en.flags.bookingCancelled).toBe(
+      "Booking cancelled: check Put back",
+    );
+    for (const locale of ["es", "en"] as const) {
+      const copy = GIFT_COPY[locale];
+      const html = render(
+        [card({ status: "redeemed", redeemedBooking: "cancelled" })],
+        locale,
+      );
+      const restoreAt = html.indexOf(`>${copy.restore.action}<`);
+      const flagAt = html.indexOf(copy.flags.bookingCancelled);
+      expect(restoreAt).toBeGreaterThan(0);
+      // In the same cell, right after the button.
+      expect(flagAt).toBeGreaterThan(restoreAt);
+      expect(html.slice(restoreAt, flagAt)).not.toContain("<td");
+
+      const unread = render(
+        [card({ status: "redeemed", redeemedBooking: "unreadable" })],
+        locale,
+      );
+      expect(unread).toContain(copy.flags.bookingUnreadable);
+
+      const standing = render([card({ status: "redeemed" })], locale);
+      expect(standing).not.toContain(copy.flags.bookingCancelled);
+      expect(standing).not.toContain("data-restore-flag");
+    }
+  });
+
+  test("a card set for a later day offers no «Reenviar»: it goes by itself on its day", () => {
+    const html = render(
+      [card({ deliverOn: "2026-12-24", resendable: false })],
+      "es",
+    );
+    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
+    // It can still be redeemed or cancelled.
+    expect(html).toContain(`>${GIFT_COPY.es.redeem.action}<`);
+    expect(html).toContain(`>${GIFT_COPY.es.cancel.action}<`);
   });
 
   test("a card nobody knows was sent says so, and so does a differing amount", () => {
@@ -219,6 +293,12 @@ describe("what the screen says about a card", () => {
       ]);
       expect(placeholders(GIFT_COPY[language].restore.prompt)).toEqual([
         "code",
+      ]);
+      expect(placeholders(GIFT_COPY[language].recipient.prompt)).toEqual([
+        "code",
+      ]);
+      expect(placeholders(GIFT_COPY[language].search.showing)).toEqual([
+        "query",
       ]);
     }
   });
@@ -280,8 +360,30 @@ describe("what the screen says about a card", () => {
     expect(canRedeem({ status: "delivered", expired: false })).toBe(true);
     expect(canRedeem({ status: "paid", expired: true })).toBe(false);
     expect(canRedeem({ status: "pending", expired: false })).toBe(false);
-    expect(canResend({ status: "redeemed" })).toBe(false);
-    expect(canResend({ status: "delivered" })).toBe(true);
+    expect(canResend({ status: "redeemed", resendable: true })).toBe(false);
+    expect(canResend({ status: "delivered", resendable: true })).toBe(true);
+    expect(canResend({ status: "paid", resendable: true })).toBe(true);
+    // Set for a later day, or past its last day: the server says no.
+    expect(canResend({ status: "paid", resendable: false })).toBe(false);
+    expect(canResend({ status: "delivered", resendable: false })).toBe(false);
+  });
+
+  test("the flag beside «Reponer» is only for a redeemed card", () => {
+    expect(
+      restoreFlag(GIFT_COPY.es, {
+        status: "redeemed",
+        redeemedBooking: "cancelled",
+      }),
+    ).toBe(GIFT_COPY.es.flags.bookingCancelled);
+    expect(
+      restoreFlag(GIFT_COPY.es, {
+        status: "paid",
+        redeemedBooking: "cancelled",
+      }),
+    ).toBeNull();
+    expect(
+      restoreFlag(GIFT_COPY.en, { status: "redeemed", redeemedBooking: null }),
+    ).toBeNull();
   });
 
   test("who may be cancelled and who may be put back", () => {
@@ -306,6 +408,9 @@ describe("what the screen says about a card", () => {
         "not_redeemed",
         "booking_active",
         "expired",
+        "scheduled",
+        "in_progress",
+        "not_editable",
         "not_found",
         "timeout",
         "forbidden",

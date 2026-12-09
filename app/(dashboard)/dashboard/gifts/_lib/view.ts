@@ -86,9 +86,16 @@ export function canRedeem(card: Pick<GiftCardView, "status" | "expired">) {
   );
 }
 
-/** Whether the card can be sent again: paid or delivered. */
-export function canResend(card: Pick<GiftCardView, "status">) {
-  return card.status === "paid" || card.status === "delivered";
+/**
+ * Whether «Reenviar» is offered: a card already delivered, or paid and due
+ * (its day has come), as the server judged it (`resendable`); never a card set
+ * for a later day, which goes by itself on its day, nor one past its last day.
+ * The server applies the same rule again when the button is pressed.
+ */
+export function canResend(card: Pick<GiftCardView, "status" | "resendable">) {
+  return (
+    (card.status === "paid" || card.status === "delivered") && card.resendable
+  );
 }
 
 /** Whether the team may cancel it (the withdrawal): paid or delivered, never one redeemed. */
@@ -96,9 +103,39 @@ export function canCancel(card: Pick<GiftCardView, "status">) {
   return card.status === "paid" || card.status === "delivered";
 }
 
+/**
+ * Whether the team may correct the address it is sent to: a card that still
+ * works (paid or delivered, not past its last day). The server holds the same
+ * rule in its one conditional write.
+ */
+export function canEditRecipient(
+  card: Pick<GiftCardView, "status" | "expired">,
+) {
+  return (
+    (card.status === "paid" || card.status === "delivered") && !card.expired
+  );
+}
+
 /** Whether the team may put it back: only a redeemed card. */
 export function canRestore(card: Pick<GiftCardView, "status">) {
   return card.status === "redeemed";
+}
+
+/**
+ * The line drawn beside «Reponer» when the booking a redeemed card paid for
+ * was cancelled since (the team checks the 24-hour rule and decides; nothing
+ * puts the card back by itself), or could not be read. Null otherwise.
+ */
+export function restoreFlag(
+  copy: GiftCopy,
+  card: Pick<GiftCardView, "status" | "redeemedBooking">,
+): string | null {
+  if (card.status !== "redeemed") return null;
+  if (card.redeemedBooking === "cancelled") return copy.flags.bookingCancelled;
+  if (card.redeemedBooking === "unreadable") {
+    return copy.flags.bookingUnreadable;
+  }
+  return null;
 }
 
 /** An error key from the server as the screen's own line, never the key itself. */
