@@ -1691,6 +1691,7 @@
           "overlaps": "No se puede encender “{name}”: sus fechas chocan con otra ventana que está encendida.",
           "overlapsWith": "No se puede encender “{name}”: sus fechas chocan con la ventana “{other}”, que está encendida.",
           "unknownCoupon": "No se puede encender “{name}”: el cupón que anuncia ya no existe. Ábrela y elige otro.",
+          "couponRequired": "No se puede encender “{name}”: pide el correo y no tiene cupón, y el cupón es el código que se envía. Ábrela y elige uno.",
           "notFound": "La ventana “{name}” ya no existe: puede que alguien la haya eliminado.",
           "forbidden": "No tienes permiso o la sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
           "failed": "No se pudo cambiar “{name}”. Inténtalo de nuevo.",

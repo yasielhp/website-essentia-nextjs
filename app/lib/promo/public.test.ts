@@ -990,6 +990,22 @@ describe("a capture window: it asks for an address and its code never travels", 
     expect(third.show && third.version).not.toBe(base.version);
   });
 
+  test("the version does not carry the code: two capture windows that differ only by their coupon's code answer the same version, in both languages", () => {
+    for (const locale of ["es", "en"] as const) {
+      const a = decidePublicPromo(only(captureSetting()), locale, NOW);
+      const b = decidePublicPromo(
+        only(captureSetting({ couponCode: "OTROCODIGO" }), {
+          kind: "found",
+          facts: facts({ code: "OTROCODIGO" }),
+        }),
+        locale,
+        NOW,
+      );
+      if (!a.show || !b.show) throw new Error("expected windows");
+      expect(b.version).toBe(a.version);
+    }
+  });
+
   test("with no coupon it never shows: it would collect addresses with nothing to send", () => {
     expect(
       decidePublicPromo(only(captureSetting({ couponCode: null })), "es", NOW),

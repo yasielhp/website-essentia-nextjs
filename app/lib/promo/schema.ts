@@ -196,7 +196,32 @@ export const PROMO_TEXT_KEYS = [
   "fineprint",
 ] as const satisfies readonly PromoTextKey[];
 
-export const promoModalSchema = z
+/**
+ * Whether a window is a `capture` one with NO coupon. Switched on, such a
+ * window would collect addresses and have no code to send them, so it is
+ * never on: the save refuses it (`couponRequired`, `promoModalSchema`), the
+ * list's switch refuses it (`save.ts`), the card calls a stored one that is on
+ * `blocked`, and the public route never shows it. A stored row that is one
+ * still READS (`promoStoredSchema`): it can be switched off and edited.
+ */
+export function isCaptureWithoutCoupon(window: {
+  couponCode: string | null;
+  content: { kind?: unknown };
+}): boolean {
+  return window.content.kind === "capture" && window.couponCode === null;
+}
+
+/**
+ * What a STORED window reads as: the fields, each bounded, and dates that make
+ * sense. It judges nothing about whether the window may be ON: a row a hand
+ * edit (or the list's switch of an earlier build) left on with something a
+ * save would refuse still reads (and the card says it is `blocked`), so it can
+ * be switched off or opened and fixed, never shown as «No se puede leer» with
+ * its texts out of reach. The
+ * rules of a window that is on live in `promoModalSchema` (the save and the
+ * form) and in the switch.
+ */
+export const promoStoredSchema = z
   .strictObject({
     /**
      * The window's name, for the team only (the list in Settings, the
@@ -230,20 +255,6 @@ export const promoModalSchema = z
     }),
   })
   .superRefine((value, ctx) => {
-    // A capture window sends a coupon's code: switched on with none it would
-    // collect addresses and have nothing to send them. (Half written and off is
-    // allowed, like a half written text.)
-    if (
-      value.content.kind === "capture" &&
-      value.enabled &&
-      value.couponCode === null
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["couponCode"],
-        message: "couponRequired",
-      });
-    }
     // The same rule as a coupon's own dates: an end that equals the start is
     // an empty window.
     if (
@@ -258,6 +269,23 @@ export const promoModalSchema = z
       });
     }
   });
+
+/**
+ * What a SAVE accepts (and what the form checks in the browser): a stored
+ * window, plus the rules of one that is on. A capture window sends a coupon's
+ * code: switched on with none it would collect addresses and have nothing to
+ * send them (`couponRequired`, on the coupon). Half written and off is
+ * allowed, like a half written text.
+ */
+export const promoModalSchema = promoStoredSchema.superRefine((value, ctx) => {
+  if (value.enabled && isCaptureWithoutCoupon(value)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["couponCode"],
+      message: "couponRequired",
+    });
+  }
+});
 
 /** What the page sends. */
 export type PromoModalInput = z.input<typeof promoModalSchema>;
@@ -340,10 +368,12 @@ export function defaultPromoModal(): PromoModal {
 
 /**
  * What a stored value is, or null when it is not a window (a hand-edited row,
- * a shape an older build wrote). Never throws.
+ * a shape an older build wrote). Read with `promoStoredSchema`: a window that
+ * is on and that a save would refuse (a capture one with no coupon) still
+ * reads. Never throws.
  */
 export function parsePromoModal(value: unknown): PromoModal | null {
-  const parsed = promoModalSchema.safeParse(value);
+  const parsed = promoStoredSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 

@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { getAdminClient } from "@/lib/insforge-admin";
+import { withoutAddress } from "@/lib/log-address";
 import { normalizeEmail } from "@/utils/contact";
 
 /**
@@ -74,7 +75,14 @@ export async function setResendSubscription(
   });
 
   if (error) {
-    console.error("[newsletter] Resend error:", error);
+    // Its name, status and words, never the object (which may quote the
+    // address) nor the address: a public form brings strangers' addresses here.
+    console.error(
+      "[newsletter] Resend error:",
+      error.name,
+      (error as { statusCode?: unknown }).statusCode ?? "",
+      withoutAddress(String(error.message ?? ""), email),
+    );
     return { ok: false, error: error.message };
   }
   return { ok: true };

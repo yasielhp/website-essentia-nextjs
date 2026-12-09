@@ -6,6 +6,7 @@ import type { PromoClash } from "./form-submit";
 import { formFromSetting } from "./form-state";
 import { warningsOf, type CouponsKnown } from "./form-warnings";
 import {
+  isCaptureWithoutCoupon,
   isPromoTextComplete,
   parsePromoModal,
   PROMO_LOCALES,
@@ -35,8 +36,9 @@ import { parsePromoWindowId, type PromoWindowSummary } from "./windows";
  *    work, or dates that have passed, change nothing for a window nobody sees;
  *  - `scheduled` / `ended`: on, but its dates say not yet, or no more;
  *  - `blocked`: on and inside its dates, but nobody would see it: no language
- *    has a title and a button, or its coupon does not exist or would not work
- *    (the amber "on, but not showing");
+ *    has a title and a button, it asks for an address and names no coupon,
+ *    or its coupon does not exist or would not work (the amber "on, but not
+ *    showing");
  *  - `showing`: on, inside its dates, a language to show it in and a coupon
  *    (if it names one) that works: what a visitor sees now (green).
  *
@@ -137,10 +139,10 @@ function stateOf(
   if (dates === "ended") return "ended";
   if (complete.length === 0) return "blocked";
   // A window that asks for an address and has no coupon would collect
-  // addresses with no code to send them: the site does not show it.
-  if (window.content.kind === "capture" && window.couponCode === null) {
-    return "blocked";
-  }
+  // addresses with no code to send them: the site does not show it. Such a
+  // row still READS (the stored schema does not judge it), so it lands here,
+  // with its switch, and can be switched off; the switch never turns one on.
+  if (isCaptureWithoutCoupon(window)) return "blocked";
   const coupon = warningsOf(formFromSetting(window), coupons, now).some(
     (warning) =>
       warning.kind === "couponUnknown" || warning.kind === "couponProblem",
@@ -291,6 +293,7 @@ export const WELCOME_SWITCH_ERROR_KEYS = [
   "overlaps",
   "overlapsWith",
   "unknownCoupon",
+  "couponRequired",
   "notFound",
   "forbidden",
   "failed",
@@ -341,6 +344,12 @@ export function switchOutcome(reply: unknown): WelcomeSwitchOutcome {
     }
     case "unknown_coupon":
       return refused("unknownCoupon");
+    // The save's own refusal of a window that asks for an address and names
+    // no coupon: the switch never turns one on.
+    case "invalid":
+      return refused(
+        reply.field === "couponCode" ? "couponRequired" : "generic",
+      );
     case "not_found":
       return refused("notFound", true);
     case "timeout":

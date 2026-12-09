@@ -5,6 +5,7 @@ import {
   subscribeFromWindowCore,
   ADDRESS_LIMIT,
   CALLER_LIMIT,
+  mailboxKey,
   type WindowSubscribeDeps,
 } from "./subscribe";
 import type { PromoSnapshot, PromoWindowEntry } from "./public";
@@ -17,8 +18,11 @@ import type { WelcomeCodeSend } from "./welcome-code";
  * order: the browser names NOTHING but the address (the window and the code are
  * the server's); without the ticked box nothing happens; every good address is
  * answered the same (new, already there, asked again, unsubscribed: the last
- * gets no e-mail and stays off); the e-mail goes after the answer; a stranger
- * cannot be flooded; and nothing logged carries an address or the code.
+ * gets no e-mail and stays off); the answer is decided before the address is
+ * looked at, and everything about it (the newsletter, the token, the e-mail)
+ * runs after the answer, bounded; a stranger cannot be flooded, whatever
+ * spelling of her inbox is typed; and nothing logged carries an address or the
+ * code.
  */
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");
@@ -72,7 +76,10 @@ let n = 0;
 /** An address and an IP of this test's own: the brakes live in the module's memory. */
 const fresh = () => {
   n += 1;
-  return { email: `visitor${n}@example.test`, ip: `198.51.100.${n}` };
+  return {
+    email: `visitor${n}@example.test`,
+    ip: `198.51.${Math.floor(n / 250)}.${(n % 250) + 1}`,
+  };
 };
 
 type World = {
@@ -307,7 +314,7 @@ describe("the same answer for every good address", () => {
 });
 
 describe("the e-mail", () => {
-  test("is handed over to go after the answer, not awaited by it", async () => {
+  test("is handed over to go after the answer, not awaited by it, with the subscription", async () => {
     let delivered = false;
     const w = world({
       deliver: async () => {
@@ -320,27 +327,106 @@ describe("the e-mail", () => {
       ok: true,
     });
     expect(delivered).toBe(true);
+    expect(w.subscribed).toEqual([]);
     expect(w.sent).toEqual([]);
   });
 
-  test("never goes without the way to unsubscribe: no token, no e-mail, and the visitor is told to try again", async () => {
+  test("never goes without the way to unsubscribe: no token, no e-mail (the answer, given before, is the same { ok: true })", async () => {
     const w = world({ readToken: async () => null });
     const { email } = fresh();
     expect(await subscribeFromWindowCore(good(email), w.deps)).toEqual({
-      ok: false,
-      error: "failed",
+      ok: true,
     });
+    expect(w.subscribed).toEqual([email]);
     expect(w.sent).toEqual([]);
+    expect(logged).toEqual([
+      "[promo-subscribe] no unsubscribe token for the address",
+    ]);
   });
 
-  test("a newsletter that refuses the address sends nothing", async () => {
-    const w = world({ subscribe: async () => ({ ok: false, error: "db" }) });
-    const { email } = fresh();
-    expect(await subscribeFromWindowCore(good(email), w.deps)).toEqual({
+  test("a newsletter that refuses the address sends nothing, and one that throws neither", async () => {
+    for (const subscribe of [
+      async () => ({ ok: false, error: "db" }),
+      async () => {
+        throw new Error("boom");
+      },
+    ]) {
+      const w = world({ subscribe });
+      const { email } = fresh();
+      expect(await subscribeFromWindowCore(good(email), w.deps)).toEqual({
+        ok: true,
+      });
+      expect(w.sent).toEqual([]);
+    }
+  });
+});
+
+describe("the answer says nothing, not even by its speed", () => {
+  test("it is given BEFORE the address is looked at: nothing about it is read, written or sent until the answer is out, for a new address and for one that unsubscribed alike", async () => {
+    for (const unsubscribed of [false, true]) {
+      const calls: string[] = [];
+      const handed: (() => Promise<void>)[] = [];
+      const w = world({
+        subscribe: async () => {
+          calls.push("subscribe");
+          return unsubscribed ? { ok: true, skipped: true } : { ok: true };
+        },
+        readToken: async () => {
+          calls.push("token");
+          return "11111111-2222-4333-8444-555555555555";
+        },
+        send: async () => {
+          calls.push("send");
+          return true;
+        },
+        // Hands the work over and does NOT run it: what runs before the
+        // answer is all there is to time.
+        deliver: async (work) => {
+          handed.push(work);
+        },
+      });
+      expect(
+        await subscribeFromWindowCore(good(fresh().email), w.deps),
+      ).toEqual({ ok: true });
+      expect(calls).toEqual([]);
+      expect(handed).toHaveLength(1);
+      // Then, after the answer, the work does what it always did.
+      await handed[0]!();
+      expect(calls).toEqual(
+        unsubscribed ? ["subscribe"] : ["subscribe", "token", "send"],
+      );
+    }
+  });
+
+  test("a newsletter that never answers does not hold the answer, and the work after it is bounded", async () => {
+    const handed: (() => Promise<void>)[] = [];
+    const w = world({
+      subscribe: () => new Promise(() => {}),
+      deliver: async (work) => {
+        handed.push(work);
+      },
+      workMs: 20,
+    });
+    expect(await subscribeFromWindowCore(good(fresh().email), w.deps)).toEqual({
+      ok: true,
+    });
+    // The work gives up at its bound instead of holding the function open.
+    await handed[0]!();
+    expect(w.sent).toEqual([]);
+    expect(logged).toEqual([
+      "[promo-subscribe] the subscription ran out of time",
+    ]);
+  });
+
+  test("a window that cannot be read in time is a failure at the deadline (3 s in production), not a wait", async () => {
+    const w = world({ load: () => new Promise(() => {}), deadlineMs: 20 });
+    const started = Date.now();
+    expect(await subscribeFromWindowCore(good(fresh().email), w.deps)).toEqual({
       ok: false,
       error: "failed",
     });
-    expect(w.sent).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(w.subscribed).toEqual([]);
   });
 });
 
@@ -359,6 +445,20 @@ describe("the brakes", () => {
       error: "rate_limited",
     });
     expect(w.subscribed).toHaveLength(before);
+  });
+
+  test("an IPv6 caller is its /64: a machine rotating through its own block is one caller", async () => {
+    const block = `2001:db8:${n.toString(16)}:${(n + 1).toString(16)}`;
+    n += 2;
+    const w = (i: number) => world({}, `${block}::${(i + 1).toString(16)}`);
+    for (let i = 0; i < CALLER_LIMIT; i += 1) {
+      expect(
+        await subscribeFromWindowCore(good(fresh().email), w(i).deps),
+      ).toEqual({ ok: true });
+    }
+    expect(
+      await subscribeFromWindowCore(good(fresh().email), w(99).deps),
+    ).toEqual({ ok: false, error: "rate_limited" });
   });
 
   test("a caller that cannot be told (no address: development) is not limited", async () => {
@@ -382,6 +482,68 @@ describe("the brakes", () => {
     }
   });
 
+  test("the brake counts the INBOX: a +tag, Gmail's dots and googlemail.com are one mailbox, and the address written to is the one typed", async () => {
+    const id = `ana${n}`;
+    n += 1;
+    const spellings = [
+      `${id}+1@gmail.com`,
+      `${id}+2@gmail.com`,
+      `${id.slice(0, 1)}.${id.slice(1)}@gmail.com`,
+      `${id}@googlemail.com`,
+      `${id}@gmail.com`,
+    ];
+    const sentTo: string[] = [];
+    for (const address of spellings) {
+      const w = world({}, fresh().ip);
+      expect(await subscribeFromWindowCore(good(address), w.deps)).toEqual({
+        ok: true,
+      });
+      sentTo.push(...w.subscribed);
+      expect(w.sent.map((sent) => sent.to)).toEqual(w.subscribed);
+    }
+    // Three a day for the one inbox, each to the spelling that was typed.
+    expect(sentTo).toEqual(spellings.slice(0, ADDRESS_LIMIT));
+  });
+
+  test("a +tag is one mailbox on every domain; a dot is NOT outside Gmail", async () => {
+    const id = `ben${n}`;
+    n += 1;
+    let sends = 0;
+    for (let i = 0; i < ADDRESS_LIMIT + 1; i += 1) {
+      const w = world({}, fresh().ip);
+      await subscribeFromWindowCore(good(`${id}+${i}@example.test`), w.deps);
+      sends += w.sent.length;
+    }
+    expect(sends).toBe(ADDRESS_LIMIT);
+    const dotted = world({}, fresh().ip);
+    await subscribeFromWindowCore(
+      good(`${id.slice(0, 1)}.${id.slice(1)}@example.test`),
+      dotted.deps,
+    );
+    expect(dotted.sent).toHaveLength(1);
+  });
+
+  test("it is spent when the work is handed over, whatever then comes of it", async () => {
+    const { email } = fresh();
+    let handedOver = 0;
+    for (let i = 0; i < ADDRESS_LIMIT + 1; i += 1) {
+      const w = world(
+        {
+          subscribe: async () => ({ ok: false, error: "db" }),
+          deliver: async (work) => {
+            handedOver += 1;
+            await work();
+          },
+        },
+        fresh().ip,
+      );
+      expect(await subscribeFromWindowCore(good(email), w.deps)).toEqual({
+        ok: true,
+      });
+    }
+    expect(handedOver).toBe(ADDRESS_LIMIT);
+  });
+
   test("the address is counted in lower case", async () => {
     const { email } = fresh();
     let sends = 0;
@@ -394,6 +556,22 @@ describe("the brakes", () => {
     const w = world({}, fresh().ip);
     await subscribeFromWindowCore(good(email.toUpperCase()), w.deps);
     expect(w.sent).toEqual([]);
+  });
+});
+
+describe("the mailbox the brake counts (and nothing else)", () => {
+  test.each([
+    ["ana@gmail.com", "ana@gmail.com"],
+    ["a.n.a@gmail.com", "ana@gmail.com"],
+    ["ana+promo@gmail.com", "ana@gmail.com"],
+    ["a.na+x+y@googlemail.com", "ana@gmail.com"],
+    ["ANA@Gmail.com", "ana@gmail.com"],
+    ["ana+1@example.test", "ana@example.test"],
+    ["a.na@example.test", "a.na@example.test"],
+    ["a.na+1@example.test", "a.na@example.test"],
+    ["ana@sub.gmail.com", "ana@sub.gmail.com"],
+  ])("%s counts as %s", (address, key) => {
+    expect(mailboxKey(address)).toBe(key);
   });
 });
 

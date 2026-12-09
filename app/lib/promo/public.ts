@@ -1,7 +1,11 @@
 import { isCouponLive } from "@/lib/coupons/rules";
 import type { CouponRow } from "@/lib/coupons/types";
 import { isMeaningfulDiscount, promoOff, type PromoReply } from "./response";
-import type { PromoLocale, PromoModal } from "./schema";
+import {
+  isCaptureWithoutCoupon,
+  type PromoLocale,
+  type PromoModal,
+} from "./schema";
 import { isPromoUrl } from "./url";
 import { promoVersionOf } from "./version";
 import { promoShowsIn } from "./window";
@@ -188,7 +192,7 @@ export function decidePromoWindow(
   // A snapshot kept by an older build has no kind: a `button` window.
   const kind = setting.content.kind === "capture" ? "capture" : "button";
   // It sends a code: with none to send it would collect addresses for nothing.
-  if (kind === "capture" && setting.couponCode === null) return promoOff();
+  if (isCaptureWithoutCoupon(setting)) return promoOff();
 
   let code: string | null = null;
   let discount: { type: "percent" | "fixed"; value: number } | null = null;

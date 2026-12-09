@@ -1,5 +1,5 @@
 import { couponIdSchema } from "@/lib/coupons/input";
-import { promoModalSchema, type PromoModal, type PromoText } from "./schema";
+import { promoStoredSchema, type PromoModal, type PromoText } from "./schema";
 
 /**
  * The welcome windows as rows of `promo_windows`
@@ -11,11 +11,14 @@ import { promoModalSchema, type PromoModal, type PromoText } from "./schema";
  * `rangesOverlap` the save refuses with, and this file imports no server
  * module (`coupons-writes.test.ts` follows its imports).
  *
- * A row is read THROUGH THE SCHEMA (`promoModalSchema`), never trusted as it
+ * A row is read THROUGH THE SCHEMA (`promoStoredSchema`), never trusted as it
  * comes: the table's CHECKs only bound the shape (a name, a delay, a code that
  * looks like one, an object of texts), and what may be SHOWN (plain text, the
  * caps, the button's address) is the schema's to say. A row it refuses is
  * `null`, which the public side skips and the dashboard lists as unreadable.
+ * It is the STORED schema, not the save's: a window that is on and that a save
+ * would refuse (a capture one with no coupon) still reads, so the card can
+ * call it `blocked` and switch it off, and its page opens with its own texts.
  */
 
 /** A row of `promo_windows` as PostgREST answers it: instants are text with their zone. */
@@ -109,7 +112,7 @@ export function windowFromRow(
   row: { [K in keyof PromoWindowFields]?: unknown } | null | undefined,
 ): PromoModal | null {
   if (!row || typeof row !== "object") return null;
-  const parsed = promoModalSchema.safeParse({
+  const parsed = promoStoredSchema.safeParse({
     name: row.name,
     enabled: row.enabled,
     couponCode: row.coupon_code,

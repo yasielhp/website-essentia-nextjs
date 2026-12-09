@@ -135,8 +135,11 @@ describe("GET /api/promo-modal", () => {
       tags: ["promo-modal"],
     });
     // Not the key of the one-window snapshot (`snapshot`), which an older
-    // build may still have kept: that shape is never read as a list.
-    expect(cacheCalls[0]!.keyParts).toEqual(["promo-modal", "windows"]);
+    // build may still have kept: that shape is never read as a list. And not
+    // the key of the builds before capture windows (`["promo-modal",
+    // "windows"]`): a rollback would read a capture window kept by this build
+    // as a button window, its code in the public reply.
+    expect(cacheCalls[0]!.keyParts).toEqual(["promo-modal", "windows", "v2"]);
   });
 
   test("of several windows, the one open now is the answer, and the team's name for it is not in it", async () => {
@@ -295,7 +298,7 @@ describe("the route's source", () => {
     );
     expect(kept).toContain("tags: [PROMO_MODAL_TAG]");
     expect(kept).toContain("revalidate: PROMO_REVALIDATE_SECONDS");
-    expect(kept).toContain('["promo-modal", "windows"]');
+    expect(kept).toContain('["promo-modal", "windows", "v2"]');
     expect(source).toContain("load: keptPromoSnapshot");
     // The route builds no cache of its own: there is ONE kept read.
     expect(source).not.toMatch(/unstable_cache\s*\(|from "next\/cache"/);
