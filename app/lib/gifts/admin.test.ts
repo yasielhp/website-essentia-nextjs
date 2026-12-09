@@ -447,7 +447,11 @@ describe("redeeming", () => {
       actorId: "u-admin",
       actorRole: "admin",
     });
-    expect(String(events[0]!.summary)).toContain("ESS-ABCDEFGH");
+    // Never the live code: the history is read by whoever may see the
+    // booking. The card is named by the bank's order; its id is the payload.
+    expect(JSON.stringify(events[0])).not.toContain("ESS-ABCDEFGH");
+    expect(String(events[0]!.summary)).toContain("(pedido 12345678G001)");
+    expect(events[0]!.payload).toEqual({ giftCardId: ID });
     // The booking's money is not this action's business: nothing but the
     // history line is written for the booking (the fake database refuses any
     // other table).
@@ -722,7 +726,11 @@ describe("putting a redeemed card back", () => {
       actorId: "u-admin",
       actorRole: "admin",
     });
-    expect(String(events[0]!.summary)).toContain("ESS-ABCDEFGH");
+    // Never the live code: the history is read by whoever may see the
+    // booking. The card is named by the bank's order; its id is the payload.
+    expect(JSON.stringify(events[0])).not.toContain("ESS-ABCDEFGH");
+    expect(String(events[0]!.summary)).toContain("(pedido 12345678G001)");
+    expect(events[0]!.payload).toEqual({ giftCardId: ID });
     expect(JSON.stringify(events[0])).not.toMatch(/price|paid_eur|payment/i);
   });
 

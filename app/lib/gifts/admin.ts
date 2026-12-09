@@ -274,6 +274,21 @@ export async function listGiftCardsCore(
     : { ok: false, error: run.error };
 }
 
+/**
+ * The line a booking's history gets when a card is redeemed for it or put
+ * back. NEVER THE CARD'S CODE: the code is what entitles its holder to a
+ * session (a card put back is live again), and the history is read by whoever
+ * may see the booking, a partner included. It names the card by the bank's
+ * order instead, the number the gifts list shows under each code (not personal
+ * data, and worth nothing to redeem); the card's id travels in the payload.
+ */
+function giftHistoryLine(
+  what: "canjeada" | "repuesta",
+  order: string | null,
+): string {
+  return `Tarjeta regalo ${what}${order ? ` (pedido ${order})` : ""}`;
+}
+
 // ── Redeeming ─────────────────────────────────────────────────────────────
 
 const redeemInput = z.strictObject({
@@ -326,15 +341,15 @@ export async function redeemGiftCardCore(
 
       const { data, error } = await call.db
         .from("gift_cards")
-        .select("id, code, status, expires_at")
+        .select("id, status, expires_at, redsys_order")
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("read");
       const card = data as {
         id: string;
-        code: string | null;
         status: string;
         expires_at: string | null;
+        redsys_order: string | null;
       } | null;
       if (!card) return { ok: false, error: "not_found" };
       if (card.status === "redeemed") {
@@ -392,7 +407,7 @@ export async function redeemGiftCardCore(
           event: "edited",
           actorId: call.team.userId,
           actorRole: call.team.role === "admin" ? "admin" : "staff",
-          summary: `Tarjeta regalo canjeada${card.code ? ` (${card.code})` : ""}`,
+          summary: giftHistoryLine("canjeada", card.redsys_order),
           payload: { giftCardId: id },
         });
       }
@@ -546,22 +561,22 @@ export async function restoreGiftCardCore(
       const { data, error } = await call.db
         .from("gift_cards")
         .select(
-          "id, code, status, expires_at, delivered_at, redeemed_booking_id",
+          "id, status, expires_at, delivered_at, redeemed_booking_id, redsys_order",
         )
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("read");
       const card = data as {
         id: string;
-        code: string | null;
         status: string;
         expires_at: string | null;
         delivered_at: string | null;
         redeemed_booking_id: string | null;
+        redsys_order: string | null;
       } | null;
       if (!card) return { ok: false, error: "not_found" };
       const linkedBooking = card.redeemed_booking_id;
-      const code = card.code;
+      const order = card.redsys_order;
       const wasSent = card.delivered_at !== null;
       if (card.status !== "redeemed") {
         return { ok: false, error: "not_redeemed" };
@@ -609,7 +624,7 @@ export async function restoreGiftCardCore(
           event: "edited",
           actorId: call.team.userId,
           actorRole: call.team.role === "admin" ? "admin" : "staff",
-          summary: `Tarjeta regalo repuesta${code ? ` (${code})` : ""}`,
+          summary: giftHistoryLine("repuesta", order),
           payload: { giftCardId: id },
         });
       }
