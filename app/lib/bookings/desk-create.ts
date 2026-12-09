@@ -2,6 +2,10 @@ import { z } from "zod";
 import { getAdminClient } from "@/lib/insforge-admin";
 import type { AuthContext } from "@/lib/auth-guard";
 import { parseIsoDate } from "@/utils/format";
+import {
+  issuePaymentLinkCore,
+  type IssuePaymentLinkReply,
+} from "./issue-payment-link";
 import { isSlotTaken, SLOT_TAKEN } from "./slot-taken";
 
 /**
@@ -22,6 +26,18 @@ import { isSlotTaken, SLOT_TAKEN } from "./slot-taken";
  * payment mode, and who created it. A partner's booking is hers
  * (`partner_id`), and she books only into the centre or a hotel room, as her
  * screen offers.
+ *
+
+ * PAYMENT LINK MODE (`payLink: true`, point 2.5 of the corrections): the booking
+ * is made `pending` and unpaid instead of `confirmed`, and the answer carries a
+ * link the client can pay it with (`issue-payment-link.ts`). It is only for the
+ * centre, with a session type, a day and an hour, and no money taken at the
+ * counter; the checkout charges the web price (less the online discount) as for
+ * any web booking. The screen must NOT announce such a booking as confirmed:
+ * the webhook sends the client's first email and the staff's notices when she
+ * pays. If the link cannot be made the booking stands (the answer says so, and
+ * its own page makes the link again): it is visible in the list and, striped,
+ * in the calendar.
  *
  * The professional's hour is defended by the database (`bookings_no_overlap`):
  * an hour another booking of the same professional holds is answered
@@ -51,6 +67,12 @@ export const deskBookingSchema = z.strictObject({
   phone: z.string().trim().max(40).nullable(),
   /** The contact the screen found or wrote for this address. */
   contactId: z.guid().nullable(),
+  /**
+   * Make it «pendiente de pago» and give back a link to pay it, instead of
+   * confirming it. Needs the centre, a session type, a day and an hour, and no
+   * money taken at the counter.
+   */
+  payLink: z.boolean().optional(),
   /** The money taken at the counter, as the desk says it. */
   payment: z.strictObject({
     status: z.enum(["pending", "deposit_paid", "paid"]),
@@ -69,7 +91,13 @@ export type DeskCreateError =
   | "failed";
 
 export type DeskCreateResult =
-  { ok: true; bookingId: string } | { ok: false; error: DeskCreateError };
+  | {
+      ok: true;
+      bookingId: string;
+      /** Only in payment link mode: the link, or why there is none. */
+      payLink?: IssuePaymentLinkReply;
+    }
+  | { ok: false; error: DeskCreateError };
 
 type TierRow = {
   id: string;
@@ -106,6 +134,19 @@ export async function createDeskBookingCore(
   const parsed = deskBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const input = parsed.data;
+
+  const payLink = input.payLink === true;
+  if (
+    payLink &&
+    (input.location !== "centro" ||
+      !input.tierId ||
+      !input.date ||
+      !input.time ||
+      input.payment.status !== "pending" ||
+      input.payment.amountPaidEur > 0)
+  ) {
+    return { ok: false, error: "invalid" };
+  }
 
   // A partner books into the centre or a hotel room; a home visit is not
   // hers to offer (the screen does not show it to her either).
@@ -177,7 +218,7 @@ export async function createDeskBookingCore(
         email: input.email,
         phone: input.phone || null,
         ...(input.contactId ? { contact_id: input.contactId } : {}),
-        status: "confirmed",
+        status: payLink ? "pending" : "confirmed",
         payment_status: paymentStatus,
         // Never `deposit`: money taken in part at the counter is a booking
         // paid at the centre (`none`) with something still owed.
@@ -198,6 +239,13 @@ export async function createDeskBookingCore(
       if (isSlotTaken(error)) return { ok: false, error: SLOT_TAKEN };
       console.error("[desk booking] the booking could not be written:", error);
       return { ok: false, error: "failed" };
+    }
+    if (payLink) {
+      return {
+        ok: true,
+        bookingId,
+        payLink: await issuePaymentLinkCore(actor, bookingId),
+      };
     }
     return { ok: true, bookingId };
   } catch (err) {

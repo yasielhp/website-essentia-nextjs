@@ -86,6 +86,38 @@ describe("a web booking waiting for the bank", () => {
   });
 });
 
+describe("a booking the team made «pendiente de pago»", () => {
+  const atTheBank = {
+    status: "pending",
+    payment_status: "pending",
+    payment_mode: "full",
+  };
+
+  test("is drawn, striped, whatever it waits for: the team must see an hour it cannot offer", () => {
+    for (const created_by_role of ["admin", "staff", "partner"]) {
+      for (const payment_mode of ["none", "full"]) {
+        expect(
+          isCalendarBooking({ ...atTheBank, payment_mode, created_by_role }),
+        ).toBe(true);
+      }
+    }
+  });
+
+  test("a web booking at the bank is still hidden, and so is one with no creator", () => {
+    for (const created_by_role of ["client", "anonymous", null, undefined]) {
+      expect(isCalendarBooking({ ...atTheBank, created_by_role })).toBe(false);
+    }
+  });
+
+  test("a desk booking that is cancelled or a draft is hidden like any other", () => {
+    for (const status of ["cancelled", "draft"]) {
+      expect(
+        isCalendarBooking({ ...atTheBank, status, created_by_role: "staff" }),
+      ).toBe(false);
+    }
+  });
+});
+
 describe("isPendingEvent", () => {
   test("only a booking whose status is pending", () => {
     expect(isPendingEvent(event({ status: "pending" }))).toBe(true);

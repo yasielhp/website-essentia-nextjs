@@ -6,7 +6,10 @@ import { signingSecret } from "@/lib/env";
  * («pendiente de pago», point 2.5 of the corrections): a signed, expiring token
  * for ONE booking. SERVER ONLY.
  *
- * Shape: `<payload>.<signature>`, both base64url. The payload is
+ * Shape: `<payload>~<signature>`, both base64url, joined by a TILDE and never a
+ * dot: the token is a path segment of the payment page, and `proxy.ts`'s matcher
+ * skips every path that has a dot (it takes it for a file), which would leave the
+ * page without its locale and answer 404. The payload is
  * `<booking id>|<expiry in Unix seconds>`; the signature is HMAC-SHA256 of
  * `booking-pay|<booking id>|<expiry>` under the secret that signs the booking
  * claim cookie (`signingSecret("booking-claim")`).
@@ -50,7 +53,7 @@ export function payTokenFor(bookingId: string, expiresAt: Date): string {
     throw new Error("payTokenFor: not an instant");
   }
   const payload = Buffer.from(`${id}|${seconds}`, "utf8").toString("base64url");
-  return `${payload}.${signatureOf(id, seconds)}`;
+  return `${payload}~${signatureOf(id, seconds)}`;
 }
 
 export type PayTokenClaim = { bookingId: string; expiresAt: Date };
@@ -68,7 +71,7 @@ export function verifyPayToken(
 ): PayTokenClaim | null {
   if (typeof token !== "string") return null;
   if (token === "" || token.length > PAY_TOKEN_MAX_LENGTH) return null;
-  const parts = token.split(".");
+  const parts = token.split("~");
   if (parts.length !== 2) return null;
   const [payload, given] = parts as [string, string];
   if (!BASE64URL.test(payload) || !BASE64URL.test(given)) return null;

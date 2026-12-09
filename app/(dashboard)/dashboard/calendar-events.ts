@@ -136,7 +136,7 @@ export async function loadCalendarEvents({
   let bookingsQuery = insforge.database
     .from("bookings")
     .select(
-      "id, date, time, service_id, service_title, tier_id, staff_id, duration, status, payment_status, payment_mode, first_name, last_name",
+      "id, date, time, service_id, service_title, tier_id, staff_id, duration, status, payment_status, payment_mode, created_by_role, first_name, last_name",
     )
     .gte("date", fromDate)
     .lte("date", toDate)
@@ -203,6 +203,7 @@ export async function loadCalendarEvents({
         status: b.status as string | null,
         payment_status: b.payment_status as string | null,
         payment_mode: b.payment_mode as string | null,
+        created_by_role: b.created_by_role as string | null,
       })
     ) {
       continue;

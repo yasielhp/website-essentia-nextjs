@@ -506,7 +506,7 @@ describe("a payment link", () => {
     for (const payToken of [
       link(other),
       link(ID, -1),
-      `${link().split(".")[0]}.forged`,
+      `${link().split("~")[0]}~forged`,
       resumeTokenFor(ID, new Date()),
       claimFor(ID),
       "",

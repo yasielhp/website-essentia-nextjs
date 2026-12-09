@@ -37,6 +37,8 @@ let log: Query[] = [];
 /** The «payment not completed» emails asked for, and each booking's status at that moment. */
 let emailed: { id: string; statuses: (string | undefined)[] }[] = [];
 let emailFails = false;
+/** The history lines the runner wrote. */
+let recorded: Record<string, unknown>[] = [];
 
 const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
@@ -47,6 +49,7 @@ const real = {
 let expireUnpaidBookings: typeof import("./run-expire-unpaid").expireUnpaidBookings;
 let EMAIL_BUDGET_MS: number;
 let EXPIRED_SUMMARY: string;
+let PAY_LINK_EXPIRED_SUMMARY: string;
 let RELEASE_SUMMARY: string;
 
 beforeAll(async () => {
@@ -71,7 +74,9 @@ beforeAll(async () => {
   }));
   mock.module("@/lib/booking-events/record", () => ({
     ...real.record,
-    recordBookingEvent: async () => {},
+    recordBookingEvent: async (entry: Record<string, unknown>) => {
+      recorded.push(entry);
+    },
   }));
   mock.module("@/lib/calendar-propagate", () => ({
     ...real.propagate,
@@ -90,8 +95,12 @@ beforeAll(async () => {
       return "sent";
     },
   }));
-  ({ expireUnpaidBookings, EMAIL_BUDGET_MS, EXPIRED_SUMMARY } =
-    await import("./run-expire-unpaid"));
+  ({
+    expireUnpaidBookings,
+    EMAIL_BUDGET_MS,
+    EXPIRED_SUMMARY,
+    PAY_LINK_EXPIRED_SUMMARY,
+  } = await import("./run-expire-unpaid"));
   ({ RELEASE_SUMMARY } = await import("./release-abandoned"));
 });
 
@@ -120,6 +129,7 @@ beforeEach(() => {
   log = [];
   emailed = [];
   emailFails = false;
+  recorded = [];
   tables = {
     bookings: [web("at-the-bank", 40), web("abandoned", 40)],
     service_tiers: [],
@@ -531,5 +541,163 @@ describe("expireUnpaidBookings", () => {
       expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
       expect(tables.bookings.every((b) => b.status === "pending")).toBe(true);
     });
+  });
+});
+
+describe("bookings the team made «pendiente de pago» with a payment link", () => {
+  const hoursFromNow = (h: number) =>
+    new Date(NOW.getTime() + h * 3_600_000).toISOString();
+
+  /** A booking made at the desk, pending and unpaid; `none` is its mode until the client opens the bank. */
+  const desk = (id: string, over: Row = {}): Row => ({
+    id,
+    status: "pending",
+    payment_status: "pending",
+    payment_mode: "none",
+    created_by_role: "staff",
+    created_at: minutesAgo(60 * 30),
+    ...over,
+  });
+  const link = (id: string, expiresAt: string): Row => ({
+    booking_id: id,
+    channel: "payment",
+    event: "payment_link",
+    created_at: minutesAgo(60 * 25),
+    payload: { expiresAt },
+  });
+  const checkout = (id: string, createdAt: string): Row => ({
+    booking_id: id,
+    channel: "payment",
+    event: "checkout",
+    created_at: createdAt,
+  });
+
+  beforeEach(() => {
+    tables.bookings = [];
+    tables.booking_events = [];
+  });
+
+  test("released when its link ran out unpaid: cancelled, in its own words, and nobody is emailed", async () => {
+    tables.bookings = [desk("ran-out")];
+    tables.booking_events = [link("ran-out", hoursFromNow(-1))];
+    expect(await expireUnpaidBookings(NOW)).toEqual({ expired: ["ran-out"] });
+    expect(tables.bookings[0]!.status).toBe("cancelled");
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      bookingId: "ran-out",
+      channel: "system",
+      event: "cancelled",
+      actorRole: "system",
+      summary: PAY_LINK_EXPIRED_SUMMARY,
+    });
+    expect(emailed).toEqual([]);
+  });
+
+  test("its summary is not the web's, which finds the bookings owed an email", () => {
+    expect(PAY_LINK_EXPIRED_SUMMARY).not.toBe(EXPIRED_SUMMARY);
+    expect(PAY_LINK_EXPIRED_SUMMARY).not.toBe(RELEASE_SUMMARY);
+  });
+
+  test("kept while the link works, and for the instant it expires", async () => {
+    tables.bookings = [desk("fresh"), desk("on-the-dot")];
+    tables.booking_events = [
+      link("fresh", hoursFromNow(5)),
+      link("on-the-dot", NOW.toISOString()),
+    ];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual(["on-the-dot"]);
+    expect(tables.bookings.map((b) => b.status)).toEqual([
+      "pending",
+      "cancelled",
+    ]);
+  });
+
+  test("the latest link decides: a new one extends the hold", async () => {
+    tables.bookings = [desk("renewed")];
+    tables.booking_events = [
+      link("renewed", hoursFromNow(-30)),
+      link("renewed", hoursFromNow(3)),
+    ];
+    expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+    expect(tables.bookings[0]!.status).toBe("pending");
+  });
+
+  test("a client who opened the bank's page near the end gets half an hour after it", async () => {
+    tables.bookings = [desk("at-the-bank"), desk("left-the-bank")];
+    tables.booking_events = [
+      link("at-the-bank", hoursFromNow(-0.2)),
+      checkout("at-the-bank", minutesAgo(10)),
+      link("left-the-bank", hoursFromNow(-2)),
+      checkout("left-the-bank", minutesAgo(45)),
+    ];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual([
+      "left-the-bank",
+    ]);
+    expect(tables.bookings.map((b) => b.status)).toEqual([
+      "pending",
+      "cancelled",
+    ]);
+  });
+
+  test("a desk booking with NO link is never touched, however old", async () => {
+    tables.bookings = [
+      desk("no-link", { created_at: minutesAgo(60 * 24 * 40) }),
+    ];
+    tables.booking_events = [checkout("no-link", minutesAgo(60 * 24 * 40))];
+    expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+    expect(tables.bookings[0]!.status).toBe("pending");
+  });
+
+  test("nothing that is paid or confirmed, and no web booking, is released by a link", async () => {
+    tables.bookings = [
+      desk("paid", { payment_status: "paid" }),
+      desk("confirmed", { status: "confirmed" }),
+      desk("web", { created_by_role: "anonymous", payment_mode: "none" }),
+    ];
+    tables.booking_events = [
+      link("paid", hoursFromNow(-5)),
+      link("confirmed", hoursFromNow(-5)),
+      link("web", hoursFromNow(-5)),
+    ];
+    expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+    expect(tables.bookings.map((b) => b.status)).toEqual([
+      "pending",
+      "confirmed",
+      "pending",
+    ]);
+  });
+
+  test("a failed payment (retry allowed) is still released by its deadline", async () => {
+    tables.bookings = [desk("failed", { payment_status: "failed" })];
+    tables.booking_events = [link("failed", hoursFromNow(-1))];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual(["failed"]);
+  });
+
+  test("a history that cannot be read releases nothing this time", async () => {
+    tables.bookings = [desk("ran-out")];
+    tables.booking_events = [link("ran-out", hoursFromNow(-1))];
+    eventsFail = true;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(await expireUnpaidBookings(NOW)).toEqual({ expired: [] });
+    quiet.mockRestore();
+    expect(tables.bookings[0]!.status).toBe("pending");
+    expect(recorded).toEqual([]);
+  });
+
+  test("the write repeats the guard, so a payment that lands in between is not cancelled", async () => {
+    tables.bookings = [desk("ran-out")];
+    tables.booking_events = [link("ran-out", hoursFromNow(-1))];
+    await expireUnpaidBookings(NOW);
+    const update = log.find(
+      (q) => q.table === "bookings" && q.chain.some((s) => s.name === "update"),
+    )!;
+    expect(argsOf(update.chain, "eq")).toEqual(["id", "ran-out"]);
+    const eqs = update.chain
+      .filter((s) => s.name === "eq")
+      .map((s) => s.args.join("="));
+    expect(eqs).toContain("status=pending");
+    expect(argsOf(update.chain, "in")).toEqual([
+      "payment_status",
+      ["pending", "failed"],
+    ]);
   });
 });

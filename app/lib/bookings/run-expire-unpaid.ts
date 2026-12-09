@@ -13,6 +13,7 @@ import {
   type ExpirableBooking,
 } from "./expire-unpaid";
 import { notifyPaymentIncomplete } from "./payment-incomplete";
+import { DESK_ROLES, payLinkDeadline } from "./payment-link";
 import { RELEASE_SUMMARY } from "./release-abandoned";
 
 /**
@@ -44,6 +45,15 @@ export const EMAIL_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 
 /** The history line of a booking this cron released. */
 export const EXPIRED_SUMMARY = "Caducada: no se completó el pago";
+
+/**
+ * The history line of a booking made at the desk with a payment link that was
+ * not paid in time. Its own words on purpose: `releasedOwingEmail` finds the
+ * web bookings owed an email by `RELEASE_SUMMARY` and `EXPIRED_SUMMARY`, and a
+ * desk booking must never be among them (its link would be dead).
+ */
+export const PAY_LINK_EXPIRED_SUMMARY =
+  "Caducada: no se pagó el enlace de pago a tiempo";
 
 /** The roles of a booking made on the website. */
 const WEB_ROLES = ["client", "anonymous"];
@@ -125,7 +135,11 @@ export async function expireUnpaidBookings(
       );
     }
   }
-  return { expired };
+  // The desk's bookings with a payment link, by their own deadline (24 hours
+  // from the link, or the start of the session). They are released but never
+  // emailed, and never counted among the web's.
+  const linkExpired = await releaseExpiredPayLinks(db, now);
+  return { expired: [...expired, ...linkExpired] };
 }
 
 /** A booking that may be owed the email: who to, and since when she has not booked again. */
@@ -222,6 +236,96 @@ async function release(
   }
 
   return expired;
+}
+
+/**
+ * Releases the hour of the bookings the team made «pendiente de pago» whose
+ * payment link ran out without a payment (point 2.5 of the corrections).
+ *
+ * WHICH: still `pending` and unpaid, made by the desk, AND with a `payment_link`
+ * entry in the history: the deadline is the latest link's expiry, pushed back to
+ * half an hour after the newest checkout opened (`payLinkDeadline`), so a client
+ * at the bank is not released mid-payment. A desk booking with no link has no
+ * deadline and is never touched, and neither is a web booking (its own half
+ * hour is `release`'s).
+ *
+ * The history that holds the deadlines is read in chunks; one that cannot be
+ * read releases NOTHING this time (a client may be at the bank): the next run
+ * decides. The update repeats the `pending` + unpaid guard, so a payment that
+ * lands between the read and the write is not cancelled underneath her. No
+ * email goes out: she never had a booking confirmed, and a resume link is for
+ * web bookings.
+ */
+async function releaseExpiredPayLinks(db: Db, now: Date): Promise<string[]> {
+  const { data, error } = await db
+    .from("bookings")
+    .select("id")
+    .eq("status", "pending")
+    .in("payment_status", [...AWAITING_PAYMENT_STATUSES])
+    .in("created_by_role", [...DESK_ROLES]);
+  if (error) {
+    console.error("[expire-unpaid] payment link bookings unreadable");
+    return [];
+  }
+  const ids = ((data ?? []) as { id: string }[]).map((row) => row.id);
+  if (ids.length === 0) return [];
+
+  const { data: history, error: historyError } = await selectInChunks<
+    {
+      booking_id: string;
+      channel: string;
+      event: string;
+      created_at: string;
+      payload: unknown;
+    },
+    { message: string }
+  >(ids, (chunk) =>
+    db
+      .from("booking_events")
+      .select("booking_id, channel, event, created_at, payload")
+      .in("booking_id", chunk)
+      .eq("channel", "payment")
+      .in("event", ["payment_link", "checkout"]),
+  );
+  if (historyError) {
+    console.error("[expire-unpaid] payment link history unreadable");
+    return [];
+  }
+  const byBooking = new Map<string, NonNullable<typeof history>>();
+  for (const entry of history ?? []) {
+    const list = byBooking.get(entry.booking_id) ?? [];
+    list.push(entry);
+    byBooking.set(entry.booking_id, list);
+  }
+
+  const released: string[] = [];
+  for (const id of ids) {
+    const deadline = payLinkDeadline(byBooking.get(id) ?? []);
+    if (!deadline || deadline.getTime() > now.getTime()) continue;
+    const { data: updated } = await db
+      .from("bookings")
+      .update({ status: "cancelled" })
+      .eq("id", id)
+      .eq("status", "pending")
+      .in("payment_status", ["pending", "failed"])
+      .select("id");
+    if (((updated ?? []) as unknown[]).length === 0) continue;
+
+    released.push(id);
+    await recordBookingEvent({
+      bookingId: id,
+      channel: "system",
+      event: "cancelled",
+      actorRole: "system",
+      summary: PAY_LINK_EXPIRED_SUMMARY,
+    });
+    try {
+      await removeBookingFromCalendars(id);
+    } catch {
+      // fail-open: the slot is already free in the database
+    }
+  }
+  return released;
 }
 
 /**

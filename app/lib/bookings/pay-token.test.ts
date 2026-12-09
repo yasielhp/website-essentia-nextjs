@@ -30,7 +30,7 @@ afterAll(() => {
 });
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64url");
-const partsOf = (token: string) => token.split(".") as [string, string];
+const partsOf = (token: string) => token.split("~") as [string, string];
 
 describe("a token made here", () => {
   test("names its booking, in lower case, and when it expires, until that second", () => {
@@ -40,9 +40,11 @@ describe("a token made here", () => {
     expect(verifyPayToken(token, at(DAY - 1000))?.bookingId).toBe(ID);
   });
 
-  test("is base64url and a dot, short enough for any address", () => {
+  test("is base64url and a tilde, never a dot, short enough for any address", () => {
     const token = payTokenFor(ID, at(DAY));
-    expect(token).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+    expect(token).toMatch(/^[A-Za-z0-9_-]+~[A-Za-z0-9_-]+$/);
+    // No dot: the proxy matcher would skip the payment page's path.
+    expect(token).not.toContain(".");
     expect(token.length).toBeLessThan(PAY_TOKEN_MAX_LENGTH);
   });
 
@@ -74,10 +76,10 @@ describe("what is refused", () => {
       Buffer.from(payload, "base64url").toString().split("|")[1],
     );
     expect(
-      verifyPayToken(`${b64(`${OTHER}|${seconds}`)}.${signature}`, NOW),
+      verifyPayToken(`${b64(`${OTHER}|${seconds}`)}~${signature}`, NOW),
     ).toBeNull();
     expect(
-      verifyPayToken(`${b64(`${ID}|${seconds + 86_400}`)}.${signature}`, NOW),
+      verifyPayToken(`${b64(`${ID}|${seconds + 86_400}`)}~${signature}`, NOW),
     ).toBeNull();
   });
 
@@ -91,15 +93,16 @@ describe("what is refused", () => {
       {},
       "",
       "x",
-      "a.b.c",
-      ".",
-      `${payload}.`,
-      `.${signature}`,
-      `${payload}.${signature}x`,
-      `${payload}=.${signature}`,
+      "a~b~c",
+      "a.b",
+      "~",
+      `${payload}~`,
+      `~${signature}`,
+      `${payload}~${signature}x`,
+      `${payload}=~${signature}`,
       `${good}${"a".repeat(PAY_TOKEN_MAX_LENGTH)}`,
-      `${b64("not|valid")}.${signature}`,
-      `${b64(`${ID}|abc`)}.${signature}`,
+      `${b64("not|valid")}~${signature}`,
+      `${b64(`${ID}|abc`)}~${signature}`,
     ]) {
       expect(verifyPayToken(bad, NOW)).toBeNull();
     }

@@ -19,6 +19,14 @@
 /** The payment states that hold no money and may still be paid. */
 export const AWAITING_PAYMENT_STATUSES = ["pending", "failed"] as const;
 
+/**
+ * The roles that make a booking at the desk (the dashboard's «New booking»).
+ * A desk booking waiting for a payment link is the team's own: the calendar
+ * draws it (striped, as any pending one) and only its link's deadline releases
+ * its hour (`payment-link.ts`).
+ */
+export const DESK_ROLES = ["admin", "staff", "partner"] as const;
+
 /** The payment modes of an online booking (`deposit` only before 2026-11-24). */
 export const ONLINE_PAYMENT_MODES = ["full", "deposit"] as const;
 

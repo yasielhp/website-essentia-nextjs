@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   mock,
+  spyOn,
   test,
 } from "bun:test";
 import { fakeBookingsDb, type FakeTables } from "./fake-bookings-db";
@@ -32,6 +33,8 @@ const ME = "77777777-7777-4777-8777-777777777777";
 
 let role: string | null = "staff";
 let tables: FakeTables;
+/** While true, writing to the booking's history is refused by the database. */
+let failHistory = false;
 
 const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
@@ -43,7 +46,14 @@ let createDeskBooking: typeof import("@/actions/desk-booking").createDeskBooking
 beforeAll(async () => {
   mock.module("@/lib/insforge-admin", () => ({
     ...real.admin,
-    getAdminClient: () => ({ database: fakeBookingsDb(tables).db }),
+    getAdminClient: () => ({
+      database: fakeBookingsDb(tables, {
+        fail: (query) =>
+          failHistory &&
+          query.table === "booking_events" &&
+          query.kind === "insert",
+      }).db,
+    }),
   }));
   mock.module("@/lib/auth-guard", () => ({
     ...real.guard,
@@ -70,6 +80,7 @@ afterAll(() => {
 
 beforeEach(() => {
   role = "staff";
+  failHistory = false;
   tables = {
     bookings: [],
     service_tiers: [
@@ -93,6 +104,7 @@ beforeEach(() => {
     staff_tiers: [],
     contacts: [],
     service_settings: [{ id: "manual-therapies", title: "Terapias manuales" }],
+    booking_events: [],
   };
 });
 
@@ -297,5 +309,113 @@ describe("the professional's hour", () => {
       },
     );
     expect((await createDeskBooking("token", form())).ok).toBe(true);
+  });
+});
+
+describe("payment link mode", () => {
+  const SECRET = process.env.BOOKING_CLAIM_SECRET;
+  beforeAll(() => {
+    process.env.BOOKING_CLAIM_SECRET = "test-desk-link-secret";
+  });
+  afterAll(() => {
+    if (SECRET === undefined) delete process.env.BOOKING_CLAIM_SECRET;
+    else process.env.BOOKING_CLAIM_SECRET = SECRET;
+  });
+
+  const link = (over: Record<string, unknown> = {}) =>
+    form({ payLink: true, ...over });
+
+  test("the booking is pending and unpaid, not confirmed, and the answer carries a link that works until the next day", async () => {
+    const answer = await createDeskBooking("token", link());
+    expect(answer.ok).toBe(true);
+    const row = only();
+    expect(row).toMatchObject({
+      status: "pending",
+      payment_status: "pending",
+      payment_mode: "none",
+      amount_paid_eur: 0,
+      location: "centro",
+      tier_id: TIER,
+      created_by_user_id: ME,
+      created_by_role: "staff",
+    });
+    expect(row.balance_settled_at).toBeUndefined();
+    const reply = (answer as { payLink?: { ok: boolean; url?: string } })
+      .payLink;
+    expect(reply?.ok).toBe(true);
+    expect(reply?.url).toContain("/es/reserva/pagar/");
+    // The deadline is in the history: the cron releases the hour by it.
+    expect(tables.booking_events).toHaveLength(1);
+    expect(tables.booking_events![0]).toMatchObject({
+      booking_id: row.id,
+      channel: "payment",
+      event: "payment_link",
+    });
+  });
+
+  test("without it nothing changes: confirmed, no link, no history entry", async () => {
+    for (const over of [{}, { payLink: false }]) {
+      tables.bookings = [];
+      const answer = await createDeskBooking("token", form(over));
+      expect(answer).toEqual({ ok: true, bookingId: only().id as string });
+      expect(only().status).toBe("confirmed");
+    }
+    expect(tables.booking_events).toEqual([]);
+  });
+
+  test("only for the centre, with a session type, a day and an hour, and no money at the counter", async () => {
+    for (const over of [
+      { location: "habitacion" },
+      { location: "domicilio" },
+      { location: null },
+      { tierId: null },
+      { date: null },
+      { time: null },
+      { payment: { status: "paid", amountPaidEur: 90, method: "cash" } },
+      { payment: { status: "pending", amountPaidEur: 20, method: null } },
+    ]) {
+      expect(await createDeskBooking("token", link(over))).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(tables.bookings).toEqual([]);
+    expect(tables.booking_events).toEqual([]);
+  });
+
+  test("a partner's link booking is hers", async () => {
+    role = "partner";
+    const answer = await createDeskBooking("token", link());
+    expect(answer.ok).toBe(true);
+    expect(only()).toMatchObject({
+      partner_id: ME,
+      created_by_role: "partner",
+      status: "pending",
+    });
+    expect((answer as { payLink?: { ok: boolean } }).payLink?.ok).toBe(true);
+  });
+
+  test("an hour the professional already has is still `slot_taken`, and no link is made", async () => {
+    await createDeskBooking("token", link());
+    tables.booking_events = [];
+    expect(await createDeskBooking("token", link())).toEqual({
+      ok: false,
+      error: "slot_taken",
+    });
+    expect(tables.bookings).toHaveLength(1);
+    expect(tables.booking_events).toEqual([]);
+  });
+
+  test("a link that cannot be made leaves the booking standing and says so", async () => {
+    failHistory = true;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const answer = await createDeskBooking("token", link());
+    quiet.mockRestore();
+    expect(answer).toMatchObject({
+      ok: true,
+      payLink: { ok: false, error: "failed" },
+    });
+    expect(only().status).toBe("pending");
+    expect(tables.booking_events).toEqual([]);
   });
 });

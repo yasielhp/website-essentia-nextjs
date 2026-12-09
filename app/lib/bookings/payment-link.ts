@@ -1,4 +1,5 @@
 import { holdsMoney } from "@/lib/payments/checkout-order";
+import { DESK_ROLES } from "./awaiting-payment";
 import { sessionStartsAt } from "./cancellation-window";
 
 /**
@@ -28,7 +29,7 @@ export const PAY_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 export const PAY_LINK_CHECKOUT_GRACE_MS = 30 * 60 * 1000;
 
 /** The roles that make a booking at the desk, the only ones that get a link. */
-export const DESK_ROLES = ["admin", "staff", "partner"] as const;
+export { DESK_ROLES };
 
 export type PayLinkRow = {
   status: string | null;
