@@ -10,6 +10,8 @@ import type { DashboardLocation } from "../_shared/location-options";
 import { CompletedRow } from "./completed-row";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { pickerServicesIn, shownServiceIn } from "../_shared/service-names";
+import { useServiceDescriber } from "../_shared/use-service-describer";
+import { formatPrice } from "@/utils/format";
 import {
   toTierOption,
   type FormAction,
@@ -68,9 +70,11 @@ export function ServiceStep({
   const t = useTranslations("dashboard.bookings.form");
   const labels = useServicePickerLabels();
   const locale = useDashboardLocale();
-  // Named in the dashboard's language, for the eye only (see `pickerServicesIn`).
+  const describe = useServiceDescriber();
+  // Named and described in the dashboard's language, for the eye only (see
+  // `pickerServicesIn`).
   const shownSelected = selectedService
-    ? shownServiceIn(locale, selectedService)
+    ? shownServiceIn(locale, selectedService, describe)
     : null;
 
   if (shownSelected && !editing) {
@@ -83,7 +87,7 @@ export function ServiceStep({
     );
   }
 
-  const sorted = pickerServicesIn(locale, services);
+  const sorted = pickerServicesIn(locale, services, describe);
 
   return (
     <div className="border-sand-200 animate-fade-in-up rounded-2xl border bg-white p-6">
@@ -131,6 +135,7 @@ export function TierStep({
 }) {
   const t = useTranslations("dashboard.bookings.form");
   const labels = useTierPickerLabels();
+  const locale = useDashboardLocale();
 
   if (tierId && !editing) {
     return (
@@ -169,6 +174,7 @@ export function TierStep({
           options={tiers.map((tier) => toTierOption(tier, location))}
           selectedId={tierId}
           labels={labels}
+          priceText={(eur) => formatPrice(eur, locale)}
           collapseSingle
           onSelect={(o) => {
             dispatchForm({ type: "SET_TIER", id: o.id });

@@ -8,7 +8,7 @@ import { EmailInput } from "@/components/ui/email-input";
 import { StaffSelect } from "@/components/ui/staff-select";
 import type { TierStaff } from "@/actions/tier-staff";
 import { INPUT_CLASS } from "@/constants/form-styles";
-import { formatCalendarDay } from "@/utils/format";
+import { formatCalendarDay, formatPrice } from "@/utils/format";
 import {
   TENERIFE_MUNICIPALITIES,
   type DashboardLocation,
@@ -20,6 +20,7 @@ import { StatusSelect } from "./status-select";
 import { CalendarView } from "./calendar-view";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { pickerServicesIn, shownServiceIn } from "../../_shared/service-names";
+import { useServiceDescriber } from "../../_shared/use-service-describer";
 import {
   toTierOption,
   type BookingStatus,
@@ -94,11 +95,13 @@ export function ServiceSection({
   const t = useTranslations("dashboard.bookings.form");
   const servicePickerLabels = useServicePickerLabels();
   const locale = useDashboardLocale();
-  // Named in the dashboard's language, for the eye only: the picker hands back
-  // the option and the edit page keeps nothing of it but the id.
-  const sorted = pickerServicesIn(locale, services);
+  const describe = useServiceDescriber();
+  // Named and described in the dashboard's language, for the eye only: the
+  // picker hands back the option and the edit page keeps nothing of it but
+  // the id.
+  const sorted = pickerServicesIn(locale, services, describe);
   const shownSelected = selectedService
-    ? shownServiceIn(locale, selectedService)
+    ? shownServiceIn(locale, selectedService, describe)
     : null;
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -336,6 +339,7 @@ export function TierSection({
 }: TierSectionProps) {
   const t = useTranslations("dashboard.bookings.form");
   const tierPickerLabels = useTierPickerLabels();
+  const locale = useDashboardLocale();
   if (!serviceId) return null;
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -353,6 +357,7 @@ export function TierSection({
           options={tiers.map((t) => toTierOption(t, location))}
           selectedId={tierId}
           labels={tierPickerLabels}
+          priceText={(eur) => formatPrice(eur, locale)}
           collapseSingle
           onSelect={(o) => onSelect(o.id)}
         />
