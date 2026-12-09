@@ -56,7 +56,13 @@ export type BookingEventName =
    * The client was told her web booking was released because its payment
    * never arrived (`booking_payment_incomplete`), once per booking.
    */
-  | "payment_incomplete";
+  | "payment_incomplete"
+  /**
+   * The team generated a payment link for a booking it made «pendiente de
+   * pago»; its payload says until when it works (`expiresAt`), which is what
+   * releases the hour if nobody pays.
+   */
+  | "payment_link";
 
 /**
  * How far it got.

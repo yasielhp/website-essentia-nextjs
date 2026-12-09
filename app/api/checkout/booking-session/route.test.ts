@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { CLAIM_COOKIE, claimFor } from "@/lib/bookings/draft-claim";
+import { payTokenFor } from "@/lib/bookings/pay-token";
+import { resumeTokenFor } from "@/lib/bookings/resume-token";
 import type { FakeDbClient, Step } from "@/lib/campaigns/fake-db";
 import {
   fakeAdminDb,
@@ -434,6 +436,125 @@ describe("the price is the booking's, and the checkout is the form's own", () =>
   test("an id that is not one is refused before anything is read", async () => {
     const { status } = await checkout({ bookingId: "b-1" });
     expect(status).toBe(400);
+  });
+});
+
+describe("a payment link", () => {
+  /** The link the team sends: 24 hours, signed for this booking. */
+  const link = (id = ID, hours = 24) =>
+    payTokenFor(id, new Date(Date.now() + hours * 3_600_000));
+  /** Who opens it is not the browser that wrote the booking: no cookie at all. */
+  const noCookie = {};
+
+  test("opens the payment of the booking it names, at the total its page showed", async () => {
+    const { status, sent } = await checkout(
+      { payToken: link(), expectedChargeCents: 13_000 },
+      noCookie,
+    );
+    expect(status).toBe(200);
+    expect(sent?.DS_MERCHANT_AMOUNT).toBe("13000");
+    expect(bookingUpdates).toHaveLength(1);
+    expect(bookingUpdates[0]).toMatchObject({
+      payment_mode: "full",
+      price_eur: 130,
+    });
+    expect(inserts).toHaveLength(1);
+  });
+
+  test("a link is not a claim: nothing is set on the browser, so it cannot release or discount the booking", async () => {
+    const res = await POST(
+      new NextRequest("https://app.example.test/api/checkout/booking-session", {
+        method: "POST",
+        body: JSON.stringify({
+          bookingId: ID,
+          payToken: link(),
+          expectedChargeCents: 13_000,
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("with a link the total shown is REQUIRED: without it nothing opens", async () => {
+    for (const body of [
+      { payToken: link() },
+      { payToken: link(), expectedChargeCents: 0 },
+      { payToken: link(), expectedChargeCents: "13000" },
+    ]) {
+      const { status, code } = await checkout(body, noCookie);
+      expect(status).toBe(400);
+      expect(code).toBe("invalid_request");
+    }
+    expect(bookingUpdates).toEqual([]);
+    expect(inserts).toEqual([]);
+  });
+
+  test("a total that is not the one the server computes opens nothing", async () => {
+    const { status, code } = await checkout(
+      { payToken: link(), expectedChargeCents: 12_000 },
+      noCookie,
+    );
+    expect(status).toBe(409);
+    expect(code).toBe("changed");
+    expect(bookingUpdates).toEqual([]);
+    expect(inserts).toEqual([]);
+  });
+
+  test("a link of another booking, an expired one, a forged one and the other signed things are all `not_yours`", async () => {
+    const other = "bbbbbbbb-0000-4000-8000-000000000002";
+    for (const payToken of [
+      link(other),
+      link(ID, -1),
+      `${link().split(".")[0]}.forged`,
+      resumeTokenFor(ID, new Date()),
+      claimFor(ID),
+      "",
+      42,
+    ]) {
+      const { status, code } = await checkout(
+        { payToken, expectedChargeCents: 13_000 },
+        noCookie,
+      );
+      expect({ status, code }).toEqual({ status: 403, code: "not_yours" });
+    }
+    expect(bookingUpdates).toEqual([]);
+    expect(inserts).toEqual([]);
+  });
+
+  test("it opens nothing for a booking that is no longer waiting for its payment", async () => {
+    booking = { ...booking, status: "confirmed" };
+    expect(
+      await checkout(
+        { payToken: link(), expectedChargeCents: 13_000 },
+        noCookie,
+      ),
+    ).toMatchObject({ status: 409, code: "not_open" });
+    booking = { ...BOOKING, status: "cancelled" };
+    expect(
+      (
+        await checkout(
+          { payToken: link(), expectedChargeCents: 13_000 },
+          noCookie,
+        )
+      ).status,
+    ).toBe(409);
+    booking = { ...BOOKING, payment_status: "paid", amount_paid_eur: 130 };
+    expect(
+      await checkout(
+        { payToken: link(), expectedChargeCents: 13_000 },
+        noCookie,
+      ),
+    ).toMatchObject({ status: 409, code: "already_paid" });
+    expect(bookingUpdates).toEqual([]);
+  });
+
+  test("the claim still works as it did, with or without a link in the body", async () => {
+    expect((await checkout({})).status).toBe(200);
+    expect(
+      (await checkout({ payToken: "nonsense", expectedChargeCents: 13_000 }))
+        .status,
+    ).toBe(200);
   });
 });
 

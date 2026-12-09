@@ -8,6 +8,7 @@ import { ALREADY_PAID, holdsMoney } from "@/lib/payments/checkout-order";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { formatPrice } from "@/utils/format";
 import { CLAIM_COOKIE, holdsClaim } from "@/lib/bookings/draft-claim";
+import { payTokenIsFor } from "@/lib/bookings/pay-token";
 import {
   couponHistory,
   forwardedIp,
@@ -39,11 +40,19 @@ type CheckoutBody = {
   paymentMode?: unknown;
   /**
    * What the payment step says it showed, in whole cents; sent only when a
-   * coupon is in play. Absent means no check. Never a price: it is compared
-   * with the one the server computes, and a difference opens nothing
-   * (`checkout-coupon.ts`, "THE PRICE SHE WAS SHOWN").
+   * coupon is in play, and ALWAYS with a payment link. Absent means no check
+   * (never with a link). Never a price: it is compared with the one the server
+   * computes, and a difference opens nothing (`checkout-coupon.ts`, "THE PRICE
+   * SHE WAS SHOWN").
    */
   expectedChargeCents?: unknown;
+  /**
+   * The payment link the team sent for a booking it made «pendiente de pago»
+   * (`app/lib/bookings/pay-token.ts`): what lets someone who is not the
+   * browser that wrote the booking open its payment. Checked for exactly this
+   * booking id. Never a price, never a way to change the booking.
+   */
+  payToken?: unknown;
 };
 
 /**
@@ -61,6 +70,12 @@ type CheckoutBody = {
  * its payment (`pending`: not a draft, which holds no hour, not one taken at
  * the desk, which is `confirmed`), and only for the browser that wrote it: it
  * must hold the booking's claim (`draft-claim.ts`, a signed httpOnly cookie).
+ * THE ONE OTHER WAY IN is the payment link of a booking the team made
+ * «pendiente de pago» (`pay-token.ts`, 24 hours at most): a signed token for
+ * that booking id, with `expectedChargeCents` REQUIRED so nobody is ever
+ * charged a total they were not shown. It is not a claim: the token lets the
+ * holder pay and nothing else (a claim also releases the booking and applies a
+ * coupon, and a link sent over WhatsApp must do neither).
  *
  * Only the whole price is charged (since 2026-11-24 there is no deposit). A
  * page still open on the old form may ask for `paymentMode: "deposit"`: it is
@@ -116,12 +131,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(refused.body, { status: refused.status });
   }
 
-  // Only the browser that wrote this booking may open its payment.
-  if (!holdsClaim(req.cookies.get(CLAIM_COOKIE)?.value, bookingId)) {
+  // Only the browser that wrote this booking may open its payment, or whoever
+  // the team sent its payment link to.
+  const holdsBooking = holdsClaim(
+    req.cookies.get(CLAIM_COOKIE)?.value,
+    bookingId,
+  );
+  const holdsLink =
+    !holdsBooking && payTokenIsFor(body.payToken, bookingId, new Date());
+  if (!holdsBooking && !holdsLink) {
     return NextResponse.json(
       { error: "This booking was not started here", code: NOT_YOURS },
       { status: 403 },
     );
+  }
+  // A link pays the total its page showed or nothing: the total is checked
+  // against the one the server computes before anything is reserved.
+  if (holdsLink && expectation.kind !== "cents") {
+    const refused = invalidExpectation();
+    return NextResponse.json(refused.body, { status: refused.status });
   }
 
   const db = getAdminClient().database;
