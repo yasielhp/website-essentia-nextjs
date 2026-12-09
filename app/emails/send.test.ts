@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -13,6 +14,10 @@ import {
  * `sendEmailBatch` says whether what failed was REFUSED by Resend (`rejected`):
  * an answer with a 4xx, after which nothing left. A request that got no
  * answer, or a 5xx, may have been sent all the same, and is not that.
+ *
+ * And what the single sender (`sendEmail`) and the newsletter
+ * (`setResendSubscription`) PRINT when Resend says no: never the address,
+ * which may be a stranger's typed into a public form (the welcome window).
  *
  * Resend and the database are replaced; nothing is sent.
  */
@@ -56,6 +61,15 @@ const real = {
 };
 
 let sendEmailBatch: typeof import("./send").sendEmailBatch;
+let sendEmail: typeof import("./send").sendEmail;
+let setResendSubscription: typeof import("@/lib/newsletter").setResendSubscription;
+/** The address a refusal's own words quote, as Resend's may. */
+const STRANGER = "Ana.Stranger+1@example.test";
+const refusal = {
+  message: `The address ${STRANGER.toLowerCase()} is not valid`,
+  statusCode: 422,
+  name: "validation_error" as const,
+};
 const KEY = process.env.RESEND_API_KEY;
 let quiet: ReturnType<typeof spyOn>;
 
@@ -63,6 +77,12 @@ beforeAll(async () => {
   mock.module("resend", () => ({
     ...real.resend,
     Resend: class {
+      emails = {
+        send: async () => ({ data: null, error: refusal }),
+      };
+      contacts = {
+        create: async () => ({ data: null, error: refusal }),
+      };
       batch = {
         send: async (...args: unknown[]) => {
           sends.push(args);
@@ -79,7 +99,8 @@ beforeAll(async () => {
       throw new Error("no database in this test");
     },
   }));
-  ({ sendEmailBatch } = await import("./send"));
+  ({ sendEmailBatch, sendEmail } = await import("./send"));
+  ({ setResendSubscription } = await import("@/lib/newsletter"));
 });
 
 afterAll(() => {
@@ -97,6 +118,10 @@ beforeEach(() => {
   quiet?.mockRestore();
   quiet = spyOn(console, "error").mockImplementation(() => {});
 });
+
+// A spy left on `console.error` after the last test would hand its calls to
+// the next file that spies on it (the same spy is reused).
+afterEach(() => quiet?.mockRestore());
 
 describe("sendEmailBatch: `rejected`", () => {
   test("nothing failed: not rejected, and the ids as always", async () => {
@@ -245,4 +270,41 @@ describe("sendEmailBatch: an idempotency key", () => {
       expect(result).toMatchObject({ sent: 0, error: name, rejected: false });
     },
   );
+});
+
+describe("what is printed when Resend refuses: never the address", () => {
+  const printed = () =>
+    (quiet.mock.calls as unknown[][]).map((args) =>
+      args
+        .map((arg) =>
+          typeof arg === "string" ? arg : (JSON.stringify(arg) ?? String(arg)),
+        )
+        .join(" "),
+    );
+
+  test("the single sender names the recipient masked, and takes the address out of Resend's own words", async () => {
+    const result = await sendEmail({
+      to: STRANGER,
+      subject: "Tu código",
+      html: "<p>Hola</p>",
+      blindCopy: false,
+    });
+    expect(result.error).toEqual(refusal);
+    const lines = printed();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("A***@example.test");
+    expect(lines[0]!.toLowerCase()).not.toContain("ana.stranger");
+  });
+
+  test("the newsletter prints the error's name, status and words, never the object or the address", async () => {
+    expect(await setResendSubscription(STRANGER.toLowerCase(), true)).toEqual({
+      ok: false,
+      error: refusal.message,
+    });
+    const lines = printed();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("validation_error");
+    expect(lines[0]).toContain("422");
+    expect(lines[0]!.toLowerCase()).not.toContain("ana.stranger");
+  });
 });

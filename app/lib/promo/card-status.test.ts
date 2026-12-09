@@ -290,6 +290,22 @@ describe("the answer of the list is checked, not trusted", () => {
     expect(windowsFrom({ ok: true, windows: [] })).toEqual([]);
   });
 
+  test("a capture window left ON with no coupon (a save refuses it, a hand edit may not) still reads: blocked, with its switch to turn it off", () => {
+    const stored = setting({
+      couponCode: null,
+      content: {
+        kind: "capture",
+        es: { ...text("Hola", "ACTIVA"), topLine: "Bienvenida", fineprint: "" },
+        en: { ...text("Hello", "ACTIVATE"), topLine: "", fineprint: "" },
+      },
+    });
+    const list = windowsFrom({ ok: true, windows: [item({ window: stored })] });
+    expect(list?.[0]!.window).toEqual(stored);
+    const read = rowOf(list![0]!, known(coupon()), NOW);
+    expect(read.state).toBe("blocked");
+    expect(read.enabled).toBe(true);
+  });
+
   test("a window the schema refuses is listed as one that cannot be read", () => {
     expect(
       windowsFrom({ ok: true, windows: [item({ window: { enabled: 1 } })] }),
@@ -503,12 +519,27 @@ describe("what a press of a row's switch means", () => {
     }
   });
 
+  test("a window that asks for an address with no coupon is refused by name (the save's `invalid` on the coupon); any other `invalid` is generic", () => {
+    expect(
+      switchOutcome({ ok: false, error: "invalid", field: "couponCode" }),
+    ).toEqual({
+      kind: "refused",
+      problem: "couponRequired",
+      clash: null,
+      reread: false,
+    });
+    expect(
+      switchOutcome({ ok: false, error: "invalid", field: "startsAt" }),
+    ).toMatchObject({ problem: "generic" });
+  });
+
   test("every problem it can say has a key", () => {
     const said = new Set<string>();
     for (const reply of [
       { ok: false, error: "overlaps" },
       { ok: false, error: "overlaps", overlapsWith: { id: B, name: "X" } },
       { ok: false, error: "unknown_coupon" },
+      { ok: false, error: "invalid", field: "couponCode" },
       { ok: false, error: "not_found" },
       { ok: false, error: "forbidden" },
       { ok: false, error: "failed" },

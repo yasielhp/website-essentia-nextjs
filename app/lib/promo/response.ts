@@ -21,7 +21,8 @@ import { isPromoUrl } from "./url";
  *    `href` is null (it has no button that leads anywhere).
  *  - `version`: 16 hex digits, a hash of what the visitor is shown (her
  *    language's texts, the address of the button, the code and the
- *    discount; `version.ts`). A visitor who closed or used one version is shown
+ *    discount; a capture window's code is left out, since the hash can be
+ *    undone; `version.ts`). A visitor who closed or used one version is shown
  *    the next, and changing only the switch, the delay or the dates leaves it
  *    as it was.
  *  - `delayMs`: how long after the page loaded the window may appear.

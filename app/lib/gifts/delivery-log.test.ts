@@ -13,7 +13,8 @@ import { giftsDb, paidGift, type GiftDb } from "./fake-gifts-db";
 /**
  * What the REAL mailer prints when Resend says no. The other tests replace the
  * mailer, so they cannot see this: the single-email sender
- * (`sendEmail`) logs "Failed to send to <address>", and the address of a
+ * (`sendEmail`) logs "Failed to send to <address>" (masked since 2026-12-09,
+ * `a***@domain`, but still more than nothing), and the address of a
  * gift's recipient is a stranger's, given by somebody else. The delivery goes
  * through `sendEmailBatch`, which logs only what Resend said; this test stubs
  * the `resend` package itself, forces every kind of failure and reads

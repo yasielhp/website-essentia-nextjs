@@ -1094,6 +1094,94 @@ describe("the switch", () => {
     expect(windows()[0]!.enabled).toBe(false);
   });
 
+  describe("a window that asks for an address and names no coupon", () => {
+    const captureContent = () => ({
+      kind: "capture",
+      es: { ...text(), topLine: "Bienvenida a Essentia", fineprint: "" },
+      en: { ...text({ button: "Book" }), topLine: "", fineprint: "" },
+    });
+
+    test("on is refused as the save refuses it (`invalid` on the coupon), nothing is written and the tag stays", async () => {
+      put(
+        saved(W1, {
+          enabled: false,
+          coupon_code: null,
+          content: captureContent(),
+        }),
+      );
+      expect(
+        await actions.setPromoWindowEnabled("token", { id: W1, enabled: true }),
+      ).toEqual({ ok: false, error: "invalid", field: "couponCode" });
+      expect(windows()[0]!.enabled).toBe(false);
+      expect(writes()).toEqual([]);
+      expect(dropped).toEqual([]);
+    });
+
+    test("the same window with a coupon goes on", async () => {
+      put(
+        saved(W1, {
+          enabled: false,
+          coupon_code: "BIENVENIDA10",
+          content: captureContent(),
+        }),
+      );
+      expect(
+        await actions.setPromoWindowEnabled("token", { id: W1, enabled: true }),
+      ).toMatchObject({ ok: true, id: W1 });
+      expect(windows()[0]!.enabled).toBe(true);
+    });
+
+    test("a button window with no coupon still goes on: it is an announcement", async () => {
+      put(saved(W1, { enabled: false, coupon_code: null }));
+      expect(
+        await actions.setPromoWindowEnabled("token", { id: W1, enabled: true }),
+      ).toMatchObject({ ok: true, id: W1 });
+    });
+
+    test("one left on (by hand, or by an older build) still READS: listed with its window, opened with its own texts, and it can be switched off", async () => {
+      put(
+        saved(W1, {
+          name: "Captación",
+          enabled: true,
+          coupon_code: null,
+          content: captureContent(),
+        }),
+      );
+      const list = await actions.listPromoWindows("token");
+      expect(list.ok && list.windows[0]!.window?.content.kind).toBe("capture");
+      const page = await actions.getPromoWindow("token", W1);
+      expect(page).toMatchObject({ ok: true, unreadable: false });
+      expect(page.ok && page.setting.content.es.topLine).toBe(
+        "Bienvenida a Essentia",
+      );
+      expect(
+        await actions.setPromoWindowEnabled("token", {
+          id: W1,
+          enabled: false,
+        }),
+      ).toMatchObject({ ok: true, id: W1 });
+      expect(windows()[0]!.enabled).toBe(false);
+    });
+
+    test("its page cannot save it on without a coupon: the save names the coupon", async () => {
+      put(
+        saved(W1, {
+          enabled: true,
+          coupon_code: null,
+          content: captureContent(),
+        }),
+      );
+      expect(
+        await actions.updatePromoWindow("token", {
+          id: W1,
+          expectedUpdatedAt: SEEN,
+          ...form({ couponCode: null, content: captureContent() as never }),
+        }),
+      ).toEqual({ ok: false, error: "invalid", field: "couponCode" });
+      expect(writes()).toEqual([]);
+    });
+  });
+
   test("strict: the id a uuid, the switch a real boolean, no other key", async () => {
     put(saved(W1));
     for (const input of [

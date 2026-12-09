@@ -231,6 +231,68 @@ describe("the version of what a visitor is shown", () => {
     expect(new Set(versions).size).toBe(3);
   });
 
+  describe("a capture window (its code goes by e-mail only)", () => {
+    const capture = (couponCode: string): PromoModal => {
+      const base = promo({ couponCode });
+      return {
+        ...base,
+        content: {
+          kind: "capture",
+          es: {
+            ...base.content.es,
+            topLine: "Bienvenida a Essentia",
+            fineprint: "No aplicable a bonos.",
+          },
+          en: {
+            ...base.content.en,
+            topLine: "Welcome to Essentia",
+            fineprint: "Not applicable to vouchers.",
+          },
+        },
+      };
+    };
+
+    test("leaves its code out: two capture windows that differ only by code have the same version, in both languages", () => {
+      for (const locale of ["es", "en"] as const) {
+        expect(promoVersionOf(ID, capture("BIENVENIDA10"), locale, TEN)).toBe(
+          promoVersionOf(ID, capture("OTROCODIGO"), locale, TEN),
+        );
+      }
+    });
+
+    test("the code cannot be confirmed from it: the version is what the window says with NO code at all", () => {
+      const withCode = capture("BIENVENIDA10");
+      const withoutCode = { ...withCode, couponCode: null };
+      expect(promoVersionOf(ID, withCode, "es", TEN)).toBe(
+        promoVersionOf(ID, withoutCode, "es", TEN),
+      );
+    });
+
+    test("still moves with its discount, its lines and its id", () => {
+      const base = promoVersionOf(ID, capture("BIENVENIDA10"), "es", TEN);
+      expect(
+        promoVersionOf(ID, capture("BIENVENIDA10"), "es", {
+          type: "percent",
+          value: 15,
+        }),
+      ).not.toBe(base);
+      expect(
+        promoVersionOf(OTHER_ID, capture("BIENVENIDA10"), "es", TEN),
+      ).not.toBe(base);
+      const edited = capture("BIENVENIDA10");
+      edited.content.es.fineprint = "Otra letra pequeña.";
+      expect(promoVersionOf(ID, edited, "es", TEN)).not.toBe(base);
+    });
+
+    test("a button window still hashes its code, exactly as before (the pinned versions above stand)", () => {
+      expect(
+        promoVersionOf(ID, promo({ couponCode: "OTROCODIGO" }), "es", TEN),
+      ).not.toBe(promoVersionOf(ID, promo(), "es", TEN));
+      expect(promoVersionOf(ID, promo(), "es", TEN)).toBe(PINNED_ES);
+      expect(promoVersionOf(ID, promo(), "en", TEN)).toBe(PINNED_EN);
+    });
+  });
+
   test("spreads small edits over the whole hash (a one-letter change is not a one-digit change)", () => {
     const a = hash64("Reserva tu primera sesión");
     const b = hash64("Reserva tu primera sesiónx");

@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { getAdminClient } from "@/lib/insforge-admin";
+import { maskAddress, withoutAddress } from "@/lib/log-address";
 
 type SendEmailParams = {
   to: string;
@@ -124,7 +125,14 @@ export async function sendEmail({
   });
 
   if (error) {
-    console.error("[sendEmail] Failed to send to", to, ":", error.message);
+    // Never the address itself (`log-address.ts`): some recipients are
+    // strangers' addresses, typed into a public form.
+    console.error(
+      "[sendEmail] Failed to send to",
+      maskAddress(to),
+      ":",
+      withoutAddress(String(error.message ?? ""), to),
+    );
   }
 
   // The id travels back so the booking history can keep it: it is what the

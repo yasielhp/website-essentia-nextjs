@@ -7,8 +7,10 @@ import {
   incompletePromoLocales,
   isPlainText,
   isPromoTextComplete,
+  isCaptureWithoutCoupon,
   parsePromoModal,
   promoModalSchema,
+  promoStoredSchema,
   PROMO_KINDS,
   PROMO_LIMITS,
   PROMO_TEXT_KEYS,
@@ -832,6 +834,45 @@ describe("the kind of window", () => {
     expect(
       !refused.success && refused.error.issues.map((issue) => issue.message),
     ).toEqual(["couponRequired"]);
+  });
+
+  test("the rule is the save's, not the read's: a stored capture window left ON with no coupon still READS (so it can be listed, switched off and fixed), and its dates are still judged", () => {
+    const stored = capture({ couponCode: null });
+    const read = promoStoredSchema.safeParse(stored);
+    expect(read.success).toBe(true);
+    expect(read.success && read.data.content.kind).toBe("capture");
+    expect(parsePromoModal(stored)).not.toBeNull();
+    // The save still refuses it.
+    expect(promoModalSchema.safeParse(stored).success).toBe(false);
+    // The read still refuses what is not a window.
+    expect(
+      promoStoredSchema.safeParse(
+        capture({
+          startsAt: "2026-12-10T00:00:00.000Z",
+          endsAt: "2026-12-01T00:00:00.000Z",
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  test("one rule names the window that may never be on: a capture one with no coupon", () => {
+    const kinds = (kind?: "button" | "capture") => ({
+      es: text(),
+      en: text(),
+      ...(kind ? { kind } : {}),
+    });
+    expect(
+      isCaptureWithoutCoupon({ couponCode: null, content: kinds("capture") }),
+    ).toBe(true);
+    expect(
+      isCaptureWithoutCoupon({ couponCode: "X10", content: kinds("capture") }),
+    ).toBe(false);
+    expect(
+      isCaptureWithoutCoupon({ couponCode: null, content: kinds("button") }),
+    ).toBe(false);
+    expect(isCaptureWithoutCoupon({ couponCode: null, content: kinds() })).toBe(
+      false,
+    );
   });
 
   test("half written and off is allowed, as a half written text is", () => {

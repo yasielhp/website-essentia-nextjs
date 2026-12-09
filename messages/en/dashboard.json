@@ -1691,6 +1691,7 @@
           "overlaps": "“{name}” cannot be switched on: its dates clash with another window that is on.",
           "overlapsWith": "“{name}” cannot be switched on: its dates clash with the window “{other}”, which is on.",
           "unknownCoupon": "“{name}” cannot be switched on: the coupon it announces no longer exists. Open it and choose another.",
+          "couponRequired": "“{name}” cannot be switched on: it asks for an address and has no coupon, and the coupon is the code that gets sent. Open it and choose one.",
           "notFound": "The window “{name}” no longer exists: someone may have deleted it.",
           "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
           "failed": "“{name}” could not be changed. Try again.",

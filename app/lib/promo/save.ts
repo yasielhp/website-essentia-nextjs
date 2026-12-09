@@ -10,6 +10,7 @@ import { isLiveBookingStatus } from "@/lib/coupons/live-use";
 import { couponWarningOf, type PromoCouponWarning } from "./coupon-warning";
 import {
   fieldOf,
+  isCaptureWithoutCoupon,
   promoModalSchema,
   type PromoField,
   type PromoModal,
@@ -493,7 +494,7 @@ const switchSchema = z.strictObject({
 /** What the switch reads of the window it switches on. */
 type SwitchedRow = Pick<
   PromoWindowRow,
-  "id" | "coupon_code" | "starts_at" | "ends_at"
+  "id" | "coupon_code" | "starts_at" | "ends_at" | "content"
 >;
 
 /**
@@ -502,11 +503,15 @@ type SwitchedRow = Pick<
  * else, so the switch in the list never undoes an edit somebody is making,
  * and it bumps the version, so a page opened before it is stale on its next
  * save. Switching ON is judged as a save that is on: the window must exist
- * (`not_found`), its coupon too (`unknown_coupon`, said with no field: the
- * list has none), and it must not share a moment with another window that is
- * on (`overlaps`, naming it). Switching OFF is never refused but for a window
- * that is not there. No version is asked: what it changes is one column, and
- * the list's switch shows the state it read.
+ * (`not_found`); a window that asks for an address must name a coupon, the
+ * save's own rule (`isCaptureWithoutCoupon`), refused as the save refuses it,
+ * `invalid` on the field `couponCode` (the card says «couponRequired»); its
+ * coupon must exist (`unknown_coupon`, said with no field: the list has none),
+ * and it must not share a moment with another window that is on (`overlaps`,
+ * naming it). Switching OFF is never refused but for a window that is not
+ * there, so a window left on that a save would refuse can always be switched
+ * off. No version is asked: what it changes is one column, and the list's
+ * switch shows the state it read.
  */
 export async function setPromoWindowEnabledCore(
   accessToken: string | null,
@@ -532,11 +537,21 @@ export async function setPromoWindowEnabledCore(
           "read the welcome window",
           db
             .from("promo_windows")
-            .select("id, coupon_code, starts_at, ends_at")
+            .select("id, coupon_code, starts_at, ends_at, content")
             .eq("id", id)
             .maybeSingle(),
         )) as SwitchedRow | null;
         if (!row) return refusal("not_found");
+        // The kind is read from the row as it is stored (the window may not
+        // even read: a switch judges only what it is about to turn on).
+        if (
+          isCaptureWithoutCoupon({
+            couponCode: row.coupon_code ?? null,
+            content: isObject(row.content) ? row.content : {},
+          })
+        ) {
+          return refusal("invalid", "couponCode");
+        }
         const coupon = await couponOf(call, row.coupon_code ?? null, now);
         if (coupon === UNKNOWN_COUPON) return refusal("unknown_coupon");
         couponWarning = coupon;
