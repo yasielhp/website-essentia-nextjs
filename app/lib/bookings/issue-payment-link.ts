@@ -107,6 +107,22 @@ export async function issuePaymentLinkCore(
       return { ok: false, error: "failed" };
     }
 
+    // The expiry cron may have released the booking between the read above
+    // and the entry just written (it decided on the OLD deadline): read it
+    // again, and give no link for a booking that is no longer waiting. The
+    // cron re-reads the history right before it releases, too, so the window
+    // left is milliseconds wide.
+    const { data: after, error: afterError } = await client.database
+      .from("bookings")
+      .select(COLUMNS)
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (afterError) return { ok: false, error: "failed" };
+    const still = after as Row | null;
+    if (!still) return { ok: false, error: "not_found" };
+    const problemAfter = payLinkProblem(still, now);
+    if (problemAfter) return { ok: false, error: problemAfter };
+
     const locale = await contactLocale(client, row.contact_id, row.email);
     return {
       ok: true,

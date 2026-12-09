@@ -33,6 +33,9 @@ let historyReads = 0;
 let releasedFail = false;
 /** The read of the address's later bookings fails. */
 let laterFail = false;
+/** Called before each read of the history: a test can change it as another writer would. */
+let beforeHistoryRead:
+  ((q: { chain?: { name: string; args: unknown[] }[] }) => void) | null = null;
 let log: Query[] = [];
 /** The «payment not completed» emails asked for, and each booking's status at that moment. */
 let emailed: { id: string; statuses: (string | undefined)[] }[] = [];
@@ -63,6 +66,7 @@ beforeAll(async () => {
             return laterFail;
           }
           if (q.table !== "booking_events") return false;
+          beforeHistoryRead?.(q);
           if (argsOf(chain, "gte")) return releasedFail;
           historyReads += 1;
           return eventsFail || historyReads === failNthHistoryRead;
@@ -575,6 +579,24 @@ describe("bookings the team made «pendiente de pago» with a payment link", () 
   beforeEach(() => {
     tables.bookings = [];
     tables.booking_events = [];
+    beforeHistoryRead = null;
+  });
+
+  test("a NEW link made while the cron runs keeps the booking: its history is read again right before the release", async () => {
+    tables.bookings = [desk("renewed")];
+    tables.booking_events = [link("renewed", hoursFromNow(-1))];
+    let renewed = false;
+    beforeHistoryRead = (q) => {
+      // The second read is the one for THIS booking alone, right before its
+      // release: «Generar enlace nuevo» landed in between.
+      const chain = q.chain ?? [];
+      if (!renewed && argsOf(chain, "eq")?.[0] === "booking_id") {
+        renewed = true;
+        tables.booking_events!.push(link("renewed", hoursFromNow(23)));
+      }
+    };
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual([]);
+    expect(tables.bookings[0]!.status).toBe("pending");
   });
 
   test("released when its link ran out unpaid: cancelled, in its own words, and nobody is emailed", async () => {

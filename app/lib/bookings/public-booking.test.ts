@@ -824,6 +824,22 @@ describe("what the last step checks on the server", () => {
       (await actions.confirmPublicBooking(null, confirmation())).kind,
     ).toBe("promoted");
   });
+
+  test("bookings the TEAM made for her, waiting for their payment link, do not count against her own", async () => {
+    for (const n of [1, 2, 3]) {
+      tables.bookings.push({
+        id: fakeId(200 + n),
+        status: "pending",
+        payment_status: "pending",
+        email: "ana@example.com",
+        created_by_role: (["admin", "staff", "partner"] as const)[n - 1],
+      });
+    }
+    tables.bookings.push(draftRow());
+    expect(
+      (await actions.confirmPublicBooking(null, confirmation())).kind,
+    ).toBe("promoted");
+  });
 });
 
 describe("a service that is not on offer on the website (its two switches in Settings)", () => {

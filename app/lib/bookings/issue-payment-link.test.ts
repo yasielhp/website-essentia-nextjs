@@ -27,6 +27,8 @@ const NOW = new Date("2026-12-09T12:00:00Z");
 
 let tables: FakeTables;
 let failEvents = false;
+/** When true, the expiry cron releases the booking the moment the link's entry is written. */
+let cronReleasesOnInsert = false;
 
 const real = {
   admin: { ...(await import("@/lib/insforge-admin")) },
@@ -47,10 +49,20 @@ beforeAll(async () => {
     ...real.admin,
     getAdminClient: () => ({
       database: fakeBookingsDb(tables, {
-        fail: (query) =>
-          failEvents &&
-          query.table === "booking_events" &&
-          query.kind === "insert",
+        fail: (query) => {
+          if (
+            cronReleasesOnInsert &&
+            query.table === "booking_events" &&
+            query.kind === "insert"
+          ) {
+            for (const row of tables.bookings) row.status = "cancelled";
+          }
+          return (
+            failEvents &&
+            query.table === "booking_events" &&
+            query.kind === "insert"
+          );
+        },
       }).db,
     }),
   }));
@@ -86,6 +98,7 @@ const booking = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   failEvents = false;
+  cronReleasesOnInsert = false;
   tables = {
     bookings: [booking()],
     service_tiers: [],
@@ -198,5 +211,15 @@ describe("who and what", () => {
       } as never);
     }
     expect(tables.booking_events).toEqual([]);
+  });
+});
+
+describe("a race with the expiry cron", () => {
+  test("a booking the cron released while the link was being made gets no link: it is read again after the entry is written", async () => {
+    cronReleasesOnInsert = true;
+    expect(await issue(staff, ID, NOW)).toEqual({
+      ok: false,
+      error: "not_open",
+    });
   });
 });

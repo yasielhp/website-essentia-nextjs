@@ -316,6 +316,22 @@ async function releaseExpiredPayLinks(db: Db, now: Date): Promise<string[]> {
       startOf.get(id) ?? null,
     );
     if (!deadline || deadline.getTime() > now.getTime()) continue;
+    // The team may have made a NEW link since the history was read above
+    // («Generar enlace nuevo» on the booking's page): read this booking's
+    // entries again right before releasing it, and keep it if the new
+    // deadline has not passed. Unreadable: keep it (the next run decides).
+    const { data: fresh, error: freshError } = await db
+      .from("booking_events")
+      .select("booking_id, channel, event, created_at, payload")
+      .eq("booking_id", id)
+      .eq("channel", "payment")
+      .in("event", ["payment_link", "checkout"]);
+    if (freshError) continue;
+    const freshDeadline = payLinkDeadline(
+      (fresh ?? []) as Parameters<typeof payLinkDeadline>[0],
+      startOf.get(id) ?? null,
+    );
+    if (!freshDeadline || freshDeadline.getTime() > now.getTime()) continue;
     const { data: updated } = await db
       .from("bookings")
       .update({ status: "cancelled" })

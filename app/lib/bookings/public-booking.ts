@@ -23,6 +23,7 @@ import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
 import { notesOf } from "./booking-notes";
 import type { Visitor } from "./visitor";
+import { DESK_ROLES } from "./awaiting-payment";
 
 /**
  * The writes of the public booking form, on the server.
@@ -469,6 +470,12 @@ const likeLiteral = (value: string) =>
  * How many bookings this address keeps waiting for their payment (pending,
  * nothing paid), other than `except`. The expiry cron releases them after a
  * while; until then each holds a professional's hour.
+ *
+ * Only the WEB's own holds count: a booking the team made for her and is
+ * waiting for its payment link (point 2.5) is the team's, not something she
+ * started, and three of them (a series) must not lock her out of booking on
+ * the web. Filtered here rather than in the query so a row with no
+ * `created_by_role` (older web bookings) still counts.
  */
 async function pendingHolds(
   db: Db,
@@ -477,13 +484,18 @@ async function pendingHolds(
 ): Promise<number | "failed"> {
   const { data, error } = await db
     .from("bookings")
-    .select("id")
+    .select("id, created_by_role")
     .ilike("email", likeLiteral(email.trim()))
     .eq("status", "pending")
     .in("payment_status", ["pending", "failed"]);
   if (error) return "failed";
-  return ((data ?? []) as { id: string }[]).filter((r) => r.id !== except)
-    .length;
+  return (
+    (data ?? []) as { id: string; created_by_role?: string | null }[]
+  ).filter(
+    (r) =>
+      r.id !== except &&
+      !(DESK_ROLES as readonly string[]).includes(r.created_by_role ?? ""),
+  ).length;
 }
 
 /**
