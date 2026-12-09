@@ -59,8 +59,8 @@ export function CookiesEN() {
         Microsoft Clarity, which also records anonymously how the website is
         browsed (clicks, scrolling and mouse movements) and builds heatmaps,
         without collecting what you type into forms. We use them only to improve
-        the website. Clarity never loads on the informed consent page or in your
-        client area.
+        the website. Clarity never loads on the informed consent page, on the
+        page where a booking is paid by link or in your client area.
       </p>
 
       <h3>2.3 Advertising Cookies (only with your consent)</h3>

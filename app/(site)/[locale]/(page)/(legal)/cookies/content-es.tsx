@@ -61,7 +61,8 @@ export function CookiesES() {
         por la web (clics, desplazamientos y movimientos del ratón) y elabora
         mapas de calor, sin recoger lo que escribe en los formularios. Las
         usamos solo para mejorar el sitio web. Clarity no se carga nunca en la
-        página del consentimiento informado ni en su área de cliente.
+        página del consentimiento informado, en la página de pago de una reserva
+        por enlace ni en su área de cliente.
       </p>
 
       <h3>2.3 Cookies publicitarias (solo con su consentimiento)</h3>

@@ -1250,3 +1250,12 @@ describe("the Terms, on the payment link", () => {
     }
   });
 });
+
+describe("the Cookie Policy, on the payment link page", () => {
+  test("says the analytics never load there, as the code does (third-party-scripts.ts)", () => {
+    const es = text(renderToStaticMarkup(<CookiesES />));
+    const en = text(renderToStaticMarkup(<CookiesEN />));
+    expect(es).toContain("en la página de pago de una reserva por enlace");
+    expect(en).toContain("on the page where a booking is paid by link");
+  });
+});
