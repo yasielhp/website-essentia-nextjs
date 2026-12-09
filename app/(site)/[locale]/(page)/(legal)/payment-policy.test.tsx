@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import bookingEn from "../../../../../messages/en/booking.json";
+import bookingEs from "../../../../../messages/es/booking.json";
 import enFaqs from "../../../../../messages/en/serviceFaqs.json";
 import esFaqs from "../../../../../messages/es/serviceFaqs.json";
 import { serviceFaqs } from "@/data/service-faqs";
@@ -828,6 +830,41 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
     );
   });
 
+  test("name the payment-link page's WhatsApp buttons too: fixed messages, no booking named, nothing of the link; that paragraph is marked reviewed on 2026-12-09", () => {
+    expect(privacyEs).toContain(
+      "La página en la que se paga una reserva con el enlace que le enviamos tiene botones parecidos",
+    );
+    expect(privacyEs).toContain(
+      "con un primer mensaje fijo que no nombra su reserva ni contiene el enlace de pago",
+    );
+    expect(privacyEn).toContain(
+      "The page where you pay a booking with the link we send you has similar buttons",
+    );
+    expect(privacyEn).toContain(
+      "with a fixed first message that does not name your booking nor contain the payment link",
+    );
+    // The labels it names are the page's own (booking.payLink).
+    for (const [page, messages] of [
+      [privacyEs, bookingEs],
+      [privacyEn, bookingEn],
+    ] as const) {
+      const pay = messages.payLink;
+      for (const label of [
+        pay.ready.help,
+        pay.invalid.contactCta,
+        pay.paid.contactCta,
+      ]) {
+        expect(page).toContain(label);
+      }
+    }
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "privacy", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks).toHaveLength(1);
+      expect(marks[0]).toContain("pay-page-content.tsx");
+    }
+  });
+
   test("say that the centre may have an automatic welcome on: a fixed text by a rule, after the figure of days the code holds, never to a STOP, and not the assistant", () => {
     expect(WELCOME_AFTER_SILENCE_DAYS).toBe(30);
     expect(privacyEs).toContain("Mensaje de bienvenida automático.");
@@ -889,8 +926,10 @@ describe("the Privacy Policy, on WhatsApp conversations and the automatic assist
       src.match(/\{\/\* REVIEWED 2026-12-07[^]*?\*\/\}/g) ?? [];
     const es = code("content-es.tsx");
     const en = code("content-en.tsx");
-    expect(reviewed(es).length).toBe(8);
-    expect(reviewed(en).length).toBe(8);
+    // Eight paragraphs were reviewed that day; the one on the buttons that
+    // open WhatsApp was reviewed again on 2026-12-09 (the payment-link page).
+    expect(reviewed(es).length).toBe(7);
+    expect(reviewed(en).length).toBe(7);
     for (const src of [es, en]) {
       expect(src).toContain(" * REVIEWED 2026-12-07, by the same reviewer");
       expect(src).toContain("not a lawyer's opinion");

@@ -34,7 +34,10 @@ import Link from "next/link";
  *    translations; the one thing that varies is the name of the booking
  *    step, never anything typed in the form. The site sends nothing: the
  *    visitor sends the message from WhatsApp, and then it is one of the
- *    conversations above.
+ *    conversations above. On 2026-12-09 the same paragraph gained the
+ *    buttons of the page where a booking is paid by link (a fixed first
+ *    message per state of the page, no booking named, nothing of the link),
+ *    by the same reviewer: its mark says `REVIEWED 2026-12-09`.
  *  - The inbox's automatic welcome (one fixed text an administrator writes,
  *    sent by a rule to a number that writes for the first time or after 30
  *    days of silence) contains no name and no personal data, only reads the
@@ -454,26 +457,35 @@ export function PrivacyEN() {
         matter how much time passes; we can only answer you in free text, within
         those 24 hours, to a message you have written to us.
       </p>
-      {/* REVIEWED 2026-12-07 (see the header): the buttons of the booking
-          page that open WhatsApp (app/components/sections/booking/
-          booking-ways.tsx and help-button.tsx, address built by
-          app/lib/whatsapp-link.ts). Facts read from the code: each is only a
+      {/* REVIEWED 2026-12-09 (see the header): the buttons that open
+          WhatsApp, of the booking page (app/components/sections/booking/
+          booking-ways.tsx and help-button.tsx) and of the page where a
+          booking is paid by link (app/components/sections/booking/pay/
+          pay-page-content.tsx), the address built by
+          app/lib/whatsapp-link.ts. Facts read from the code: each is only a
           link to wa.me with the centre's number and a first message written
-          in the translations; the one thing that varies is the NAME of the
-          booking step the visitor is on, and nothing she typed in the form
-          reaches it. The site sends no message: she does, from WhatsApp. */}
+          in the translations; on the booking page the one thing that varies
+          is the NAME of the booking step the visitor is on, and nothing she
+          typed in the form reaches it; on the payment page the message is a
+          fixed sentence per state of the page (booking.payLink.*.
+          contactMessage) that names no booking and carries no part of the
+          link. The site sends no message: she does, from WhatsApp. */}
       <p>
         <strong>Buttons that open WhatsApp.</strong> On the booking page there
         are buttons (&quot;Ask us on WhatsApp&quot; and &quot;Need help?&quot;)
         that open WhatsApp in a new tab, with the centre&apos;s number and a
         first message already written: a request for personalised advice or, on
-        the help button, the name of the booking step you are on. They are only
-        a link (wa.me, a WhatsApp service that belongs to Meta and is governed
-        by its own terms and privacy policy): our website does not send that
-        message nor puts into it anything you have typed in the form, and it
-        does not go out until you send it from the WhatsApp application. If you
-        send it, it is a message like any other described in this section and is
-        treated the same way.
+        the help button, the name of the booking step you are on. The page where
+        you pay a booking with the link we send you has similar buttons
+        (&quot;Any questions? Write to us on WhatsApp&quot;, &quot;Ask for a new
+        link&quot; or &quot;Write to us on WhatsApp&quot;), with a fixed first
+        message that does not name your booking nor contain the payment link.
+        They are only a link (wa.me, a WhatsApp service that belongs to Meta and
+        is governed by its own terms and privacy policy): our website does not
+        send that message nor puts into it anything you have typed in the form,
+        and it does not go out until you send it from the WhatsApp application.
+        If you send it, it is a message like any other described in this section
+        and is treated the same way.
       </p>
       {/* REVIEWED 2026-12-07 (see the header): the inbox's automatic welcome
           (app/lib/whatsapp/inbox/welcome.ts and welcome-rules.ts). Facts read
