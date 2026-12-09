@@ -36,8 +36,8 @@ import { isSlotTaken, SLOT_TAKEN } from "./slot-taken";
  * any web booking. The screen must NOT announce such a booking as confirmed:
  * the webhook sends the client's first email and the staff's notices when she
  * pays. If the link cannot be made the booking stands (the answer says so, and
- * its own page makes the link again): it is visible in the list and, striped,
- * in the calendar.
+ * its own page makes the link again): it is listed with the bookings and,
+ * striped, drawn in the calendar.
  *
  * The professional's hour is defended by the database (`bookings_no_overlap`):
  * an hour another booking of the same professional holds is answered

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { CLAIM_COOKIE, claimFor } from "@/lib/bookings/draft-claim";
 import { payTokenFor } from "@/lib/bookings/pay-token";
+import { getAppUrl } from "@/lib/env";
 import { resumeTokenFor } from "@/lib/bookings/resume-token";
 import type { FakeDbClient, Step } from "@/lib/campaigns/fake-db";
 import {
@@ -51,6 +52,9 @@ import {
  * conditional update's rows, the lock on the last use): see the apply guide,
  * `docs/plans/2026-11-28-coupons-apply.md`, step G.
  */
+
+/** Where the route builds its return addresses from. */
+const APP = getAppUrl();
 
 // The claim cookie is signed with a server secret; the tests have no keys.
 process.env.BOOKING_CLAIM_SECRET ??= "test-booking-claim-secret";
@@ -547,6 +551,65 @@ describe("a payment link", () => {
       ),
     ).toMatchObject({ status: 409, code: "already_paid" });
     expect(bookingUpdates).toEqual([]);
+  });
+
+  test("the bank sends her back to the page of her link, and to the confirmation, in her language", async () => {
+    const urlsOf = async (locale: unknown) => {
+      const token = link();
+      const res = await POST(
+        new NextRequest(
+          "https://app.example.test/api/checkout/booking-session",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              bookingId: ID,
+              payToken: token,
+              expectedChargeCents: 13_000,
+              ...(locale === undefined ? {} : { locale }),
+            }),
+          },
+        ),
+      );
+      const json = (await res.json()) as { Ds_MerchantParameters: string };
+      const sent = JSON.parse(
+        Buffer.from(json.Ds_MerchantParameters, "base64").toString("utf8"),
+      ) as Record<string, string>;
+      return { token, sent };
+    };
+    const es = await urlsOf("es");
+    expect(es.sent.DS_MERCHANT_URLKO).toBe(
+      `${APP}/es/reserva/pagar/${encodeURIComponent(es.token)}`,
+    );
+    expect(es.sent.DS_MERCHANT_URLOK).toContain(
+      `${APP}/es/booking/confirmation?`,
+    );
+    for (const locale of ["en", undefined, "fr", 5]) {
+      const en = await urlsOf(locale);
+      expect(en.sent.DS_MERCHANT_URLKO).toBe(
+        `${APP}/booking/pay/${encodeURIComponent(en.token)}`,
+      );
+      expect(en.sent.DS_MERCHANT_URLOK).toContain(
+        `${APP}/booking/confirmation?`,
+      );
+    }
+  });
+
+  test("with the claim the returns are the web form's, whatever a body says", async () => {
+    const res = await POST(
+      new NextRequest("https://app.example.test/api/checkout/booking-session", {
+        method: "POST",
+        headers: claimed(),
+        body: JSON.stringify({ bookingId: ID, locale: "es" }),
+      }),
+    );
+    const json = (await res.json()) as { Ds_MerchantParameters: string };
+    const sent = JSON.parse(
+      Buffer.from(json.Ds_MerchantParameters, "base64").toString("utf8"),
+    ) as Record<string, string>;
+    expect(sent.DS_MERCHANT_URLKO).toBe(
+      `${APP}/booking?payment=cancel&bookingId=${ID}`,
+    );
+    expect(sent.DS_MERCHANT_URLOK).toContain(`${APP}/booking/confirmation?`);
   });
 
   test("the claim still works as it did, with or without a link in the body", async () => {

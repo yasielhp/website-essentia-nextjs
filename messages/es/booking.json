@@ -296,5 +296,57 @@
   "payInFull": {
     "heading": "Un tiempo exclusivamente para ti.",
     "body": "Cada experiencia cuenta con un espacio cuidadosamente preparado y una terapeuta especializada. Al formalizar tu reserva, ese espacio, ese tiempo y toda nuestra atención quedan reservados exclusivamente para ti."
+  },
+  "payLink": {
+    "metaTitle": "Paga tu reserva | Essentia",
+    "reload": "Recargar la página",
+    "ready": {
+      "greeting": "Hola, {name}.",
+      "greetingNoName": "Hola.",
+      "intro": "Esta es la reserva que hemos preparado para ti. Revisa los datos y págala para dejarla confirmada.",
+      "card": {
+        "treatment": "Tratamiento",
+        "session": "Sesión",
+        "date": "Día",
+        "time": "Hora"
+      },
+      "minutes": "{minutes} min",
+      "expires": "Puedes pagar hasta el {date} a las {time} (hora de Canarias). Pasado ese momento, el hueco se libera.",
+      "pay": "Pagar {total}",
+      "opening": "Abriendo el pago…",
+      "help": "¿Tienes alguna duda? Escríbenos por WhatsApp",
+      "contactMessage": "Hola, tengo una duda sobre el pago de mi reserva en Essentia."
+    },
+    "errors": {
+      "changed": "El precio ha cambiado desde que abriste esta página y no se ha cobrado nada. Recarga la página para ver el importe actualizado.",
+      "failed": "No hemos podido abrir el pago y no se ha cobrado nada. Inténtalo de nuevo en unos segundos."
+    },
+    "invalid": {
+      "heading": "Este enlace ya no es válido",
+      "body": "Puede que haya caducado o que no esté completo. Escríbenos por WhatsApp y te enviamos uno nuevo.",
+      "contactCta": "Pedir un enlace nuevo",
+      "contactMessage": "Hola, el enlace de pago de mi reserva en Essentia ya no es válido. ¿Me podéis enviar uno nuevo?"
+    },
+    "paid": {
+      "heading": "Esta reserva ya está pagada",
+      "body": "No tienes que pagar nada más. Si necesitas cambiar algo, escríbenos.",
+      "contactCta": "Escribirnos por WhatsApp",
+      "contactMessage": "Hola, tengo una pregunta sobre mi reserva ya pagada en Essentia."
+    },
+    "closed": {
+      "heading": "Esta reserva ya no está disponible",
+      "body": "Ya no está abierta para pagar. Escríbenos y buscamos juntos otro hueco.",
+      "contactCta": "Escribirnos por WhatsApp",
+      "contactMessage": "Hola, mi reserva en Essentia ya no está disponible para pagar. ¿Podemos buscar otro hueco?"
+    },
+    "unavailable": {
+      "heading": "No hemos podido cargar tu reserva",
+      "body": "Inténtalo de nuevo en unos minutos. Si sigue pasando, escríbenos.",
+      "contactCta": "Escribirnos por WhatsApp",
+      "contactMessage": "Hola, no consigo abrir el enlace de pago de mi reserva en Essentia."
+    },
+    "contact": {
+      "opensWhatsApp": "(se abre WhatsApp en una pestaña nueva)"
+    }
   }
 }

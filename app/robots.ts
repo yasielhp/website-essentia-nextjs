@@ -15,6 +15,10 @@ export default function robots(): MetadataRoute.Robots {
           "/api/",
           "/booking/requested",
           "/booking/confirmation",
+          // The payment page of a payment link: one booking, reached from a
+          // private link, in both languages.
+          "/booking/pay/",
+          "/es/reserva/pagar/",
           "/bonus/",
           "/es/bonus/",
           // The payment page of a bonus, under whichever treatment it is on.

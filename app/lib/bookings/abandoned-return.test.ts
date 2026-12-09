@@ -37,8 +37,10 @@ describe("a return from the bank without paying", () => {
       ),
       "utf8",
     );
+    // The web form's return. A payment link's own is the page of the link
+    // (`holdsLink ? payUrl(...) : <this>`), pinned in the route's test.
     expect(route).toContain(
-      "cancelUrl: `${appUrl}/booking?payment=cancel&bookingId=${bookingId}`",
+      ": `${appUrl}/booking?payment=cancel&bookingId=${bookingId}`",
     );
     expect(abandonedBookingFromSearch(`?payment=cancel&bookingId=${ID}`)).toBe(
       ID,

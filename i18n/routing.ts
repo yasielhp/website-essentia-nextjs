@@ -15,6 +15,12 @@ export const routing = defineRouting({
     "/shop": { en: "/shop", es: "/tienda" },
     "/booking": { en: "/booking", es: "/reserva" },
     "/booking/cancel": { en: "/booking/cancel", es: "/reserva/cancelar" },
+    // The payment page of a payment link the team sends (point 2.5): reached
+    // only from that link, never listed or linked from the site.
+    "/booking/pay/[token]": {
+      en: "/booking/pay/[token]",
+      es: "/reserva/pagar/[token]",
+    },
     "/consent/[token]": {
       en: "/consent/[token]",
       es: "/consentimiento/[token]",

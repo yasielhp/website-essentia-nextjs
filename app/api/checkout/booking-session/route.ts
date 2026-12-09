@@ -8,7 +8,7 @@ import { ALREADY_PAID, holdsMoney } from "@/lib/payments/checkout-order";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { formatPrice } from "@/utils/format";
 import { CLAIM_COOKIE, holdsClaim } from "@/lib/bookings/draft-claim";
-import { payTokenIsFor } from "@/lib/bookings/pay-token";
+import { payTokenIsFor, payUrl } from "@/lib/bookings/pay-token";
 import {
   couponHistory,
   forwardedIp,
@@ -53,6 +53,11 @@ type CheckoutBody = {
    * booking id. Never a price, never a way to change the booking.
    */
   payToken?: unknown;
+  /**
+   * With a payment link only: the language of its page, so the bank's return
+   * addresses are in it. Anything but `es` is English.
+   */
+  locale?: unknown;
 };
 
 /**
@@ -292,18 +297,24 @@ export async function POST(req: NextRequest) {
     : await ordinaryCharge();
 
   const appUrl = getAppUrl();
+  // Somebody paying by link comes back from the bank to the page of the link
+  // (still valid until its own expiry, so she can try again), and to the
+  // confirmation in her language; the web form's return stays as it was.
+  const linkLocale = body.locale === "es" ? "es" : "en";
   // A NEW order every time (see `checkout-order.ts`).
   const formData = provider.buildFormData({
     amount: coupon ? coupon.chargeCents : Math.round(chargeEur * 100), // Redsys expects cents
     currency: "978", // EUR
     description: description || "Booking",
     successUrl:
-      `${appUrl}/booking/confirmation?bookingId=${bookingId}` +
+      `${appUrl}${holdsLink && linkLocale === "es" ? "/es" : ""}/booking/confirmation?bookingId=${bookingId}` +
       `&description=${encodeURIComponent(description || "")}` +
       (date ? `&date=${encodeURIComponent(date)}` : "") +
       (time ? `&time=${encodeURIComponent(time)}` : "") +
       (phone ? `&phone=${encodeURIComponent(phone)}` : ""),
-    cancelUrl: `${appUrl}/booking?payment=cancel&bookingId=${bookingId}`,
+    cancelUrl: holdsLink
+      ? payUrl(appUrl, linkLocale, String(body.payToken))
+      : `${appUrl}/booking?payment=cancel&bookingId=${bookingId}`,
     customerEmail: email || undefined,
     customerName: name || undefined,
     metadata: { notifyUrl: `${appUrl}/api/webhooks/redsys` },

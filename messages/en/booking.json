@@ -296,5 +296,57 @@
   "payInFull": {
     "heading": "A time exclusively for you.",
     "body": "Every experience has a carefully prepared space and a specialist therapist. When you complete your booking, that space, that time and all our attention are reserved exclusively for you."
+  },
+  "payLink": {
+    "metaTitle": "Pay your booking | Essentia",
+    "reload": "Reload the page",
+    "ready": {
+      "greeting": "Hello, {name}.",
+      "greetingNoName": "Hello.",
+      "intro": "This is the booking we have prepared for you. Check the details and pay to confirm it.",
+      "card": {
+        "treatment": "Treatment",
+        "session": "Session",
+        "date": "Day",
+        "time": "Time"
+      },
+      "minutes": "{minutes} min",
+      "expires": "You can pay until {date} at {time} (Canary Islands time). After that, the slot is released.",
+      "pay": "Pay {total}",
+      "opening": "Opening the payment…",
+      "help": "Any questions? Write to us on WhatsApp",
+      "contactMessage": "Hello, I have a question about paying my booking at Essentia."
+    },
+    "errors": {
+      "changed": "The price has changed since you opened this page and nothing was charged. Reload the page to see the updated amount.",
+      "failed": "We could not open the payment and nothing was charged. Please try again in a few seconds."
+    },
+    "invalid": {
+      "heading": "This link is no longer valid",
+      "body": "It may have expired or may be incomplete. Write to us on WhatsApp and we will send you a new one.",
+      "contactCta": "Ask for a new link",
+      "contactMessage": "Hello, the payment link for my booking at Essentia is no longer valid. Could you send me a new one?"
+    },
+    "paid": {
+      "heading": "This booking is already paid",
+      "body": "There is nothing more to pay. If you need to change something, write to us.",
+      "contactCta": "Write to us on WhatsApp",
+      "contactMessage": "Hello, I have a question about my paid booking at Essentia."
+    },
+    "closed": {
+      "heading": "This booking is no longer available",
+      "body": "It is no longer open for payment. Write to us and we will find another slot together.",
+      "contactCta": "Write to us on WhatsApp",
+      "contactMessage": "Hello, my booking at Essentia is no longer available to pay. Could we find another slot?"
+    },
+    "unavailable": {
+      "heading": "We could not load your booking",
+      "body": "Please try again in a few minutes. If it keeps happening, write to us.",
+      "contactCta": "Write to us on WhatsApp",
+      "contactMessage": "Hello, I cannot open the payment link for my booking at Essentia."
+    },
+    "contact": {
+      "opensWhatsApp": "(opens WhatsApp in a new tab)"
+    }
   }
 }
