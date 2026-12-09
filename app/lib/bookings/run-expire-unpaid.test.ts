@@ -611,6 +611,28 @@ describe("bookings the team made «pendiente de pago» with a payment link", () 
     ]);
   });
 
+  test("a session brought forward after its link was made is released once it has begun, not at the old link's expiry", async () => {
+    const day = (offsetDays: number) =>
+      new Date(NOW.getTime() + offsetDays * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    tables.bookings = [
+      desk("moved-earlier", { date: day(-1), time: "10:00" }),
+      desk("still-ahead", { date: day(3), time: "10:00" }),
+    ];
+    tables.booking_events = [
+      link("moved-earlier", hoursFromNow(5)),
+      link("still-ahead", hoursFromNow(5)),
+    ];
+    expect((await expireUnpaidBookings(NOW)).expired).toEqual([
+      "moved-earlier",
+    ]);
+    expect(tables.bookings.map((b) => b.status)).toEqual([
+      "cancelled",
+      "pending",
+    ]);
+  });
+
   test("the latest link decides: a new one extends the hold", async () => {
     tables.bookings = [desk("renewed")];
     tables.booking_events = [

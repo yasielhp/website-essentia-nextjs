@@ -33,6 +33,8 @@ import {
 import { hasOverpaidDebt } from "@/lib/bookings/refund-rules";
 import type { PaymentEntry } from "@/lib/bookings/refund-rules";
 import { isSlotTaken } from "@/lib/bookings/slot-taken";
+import { DESK_ROLES } from "@/lib/bookings/awaiting-payment";
+import { checkoutChargeOf } from "@/lib/bookings/payment-link";
 
 /**
  * Records money received through Redsys and notifies the client.
@@ -66,7 +68,7 @@ export async function handleBookingPaid(
       // handed an id and an amount, and the row knows which Redsys order paid
       // it. That column is still called `stripe_session_id` for historical
       // reasons.
-      "first_name, last_name, email, service_id, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, status, stripe_session_id, balance_settled_method, contact_id, staff_id",
+      "first_name, last_name, email, service_id, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, status, stripe_session_id, balance_settled_method, contact_id, staff_id, created_by_role",
     )
     .eq("id", bookingId)
     .single();
@@ -111,8 +113,24 @@ export async function handleBookingPaid(
     booking.payment_status !== "deposit_paid" &&
     booking.payment_status !== "paid";
 
+  // A booking the team made and sent a payment link for keeps the price of its
+  // place until the money arrives (the checkout does not rewrite it, so a
+  // client who pays at the counter instead is charged the centre's price): the
+  // money is judged against what THIS order was opened to charge, read from
+  // its `payment/checkout` entry, and that figure becomes the booking's price
+  // in the same write. Null for every web booking (their checkout already
+  // wrote it) and when the entry cannot be found: the stored price is used.
+  const linkCharge =
+    orderId &&
+    (DESK_ROLES as readonly string[]).includes(
+      (booking.created_by_role as string | null) ?? "",
+    )
+      ? checkoutChargeOf(history, orderId)
+      : null;
+
   // A numeric column can arrive as a string.
-  const priceEur = booking.price_eur == null ? 0 : Number(booking.price_eur);
+  const priceEur =
+    linkCharge ?? (booking.price_eur == null ? 0 : Number(booking.price_eur));
   const paidEur = Number(booking.amount_paid_eur ?? 0) + received;
   const paymentStatus = paymentStatusAfter(paidEur, priceEur);
   const owedEur = amountOwed(priceEur, paidEur);
@@ -132,6 +150,9 @@ export async function handleBookingPaid(
       .update({
         payment_status: paymentStatus,
         amount_paid_eur: paidEur,
+        ...(linkCharge !== null
+          ? { price_eur: linkCharge, payment_mode: "full" }
+          : {}),
         ...(confirm ? { status: "confirmed" } : {}),
         ...(orderId ? { stripe_session_id: orderId } : {}),
       })

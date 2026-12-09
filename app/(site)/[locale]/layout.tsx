@@ -13,6 +13,8 @@ import { ServiceStatesProvider } from "@/components/service-states";
 import { metadataBase, siteUrl } from "@/lib/site-url";
 import { listServiceStates } from "@/lib/services/public-state";
 import { giftsShown } from "@/lib/gifts/switch";
+import { isTreatmentHidden } from "@/lib/treatments/public-prices";
+import { METHOD_TREATMENT_ID } from "@/lib/treatments/method";
 import { shownServiceIds, type ServiceId } from "@/lib/services/state";
 
 /**
@@ -191,7 +193,13 @@ export default async function SiteLayout({ children, params }: Props) {
   // the hubs' cards and the booking form. Never throws; a read that fails
   // hides nothing. Kept for five minutes under the `service-states` tag, which
   // a switch pressed in Settings drops, and with it every page that used it.
+  // The method's menu entry is drawn only while its page is up (a hidden
+  // treatment answers 404). Never throws; a read that fails hides nothing.
   const states = await listServiceStates();
+  const methodHidden = await isTreatmentHidden(
+    "manual-therapies",
+    METHOD_TREATMENT_ID,
+  );
   const schemaOrg = buildSchemaOrg(locale, shownServiceIds(states));
   // Whether the gifts' menu entry is drawn: the switch reads a server
   // environment variable, so it is asked here and handed down as a boolean.
@@ -209,7 +217,11 @@ export default async function SiteLayout({ children, params }: Props) {
         <JsonLd data={schemaOrg} />
       </head>
       <body className="antialiased">
-        <ServiceStatesProvider states={states} giftsShown={giftsAreShown}>
+        <ServiceStatesProvider
+          states={states}
+          giftsShown={giftsAreShown}
+          methodShown={!methodHidden}
+        >
           <AuthProvider>
             <ConsentManager locale={locale}>{children}</ConsentManager>
           </AuthProvider>

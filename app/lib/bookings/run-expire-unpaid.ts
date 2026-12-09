@@ -14,6 +14,7 @@ import {
 } from "./expire-unpaid";
 import { notifyPaymentIncomplete } from "./payment-incomplete";
 import { DESK_ROLES, payLinkDeadline } from "./payment-link";
+import { sessionStartsAt } from "./cancellation-window";
 import { RELEASE_SUMMARY } from "./release-abandoned";
 
 /**
@@ -259,7 +260,7 @@ async function release(
 async function releaseExpiredPayLinks(db: Db, now: Date): Promise<string[]> {
   const { data, error } = await db
     .from("bookings")
-    .select("id")
+    .select("id, date, time")
     .eq("status", "pending")
     .in("payment_status", [...AWAITING_PAYMENT_STATUSES])
     .in("created_by_role", [...DESK_ROLES]);
@@ -267,7 +268,17 @@ async function releaseExpiredPayLinks(db: Db, now: Date): Promise<string[]> {
     console.error("[expire-unpaid] payment link bookings unreadable");
     return [];
   }
-  const ids = ((data ?? []) as { id: string }[]).map((row) => row.id);
+  const rows = (data ?? []) as {
+    id: string;
+    date: string | null;
+    time: string | null;
+  }[];
+  // A session brought forward after its link was made is held only until it
+  // starts (`payLinkDeadline`).
+  const startOf = new Map(
+    rows.map((row) => [row.id, sessionStartsAt(row.date, row.time)]),
+  );
+  const ids = rows.map((row) => row.id);
   if (ids.length === 0) return [];
 
   const { data: history, error: historyError } = await selectInChunks<
@@ -300,7 +311,10 @@ async function releaseExpiredPayLinks(db: Db, now: Date): Promise<string[]> {
 
   const released: string[] = [];
   for (const id of ids) {
-    const deadline = payLinkDeadline(byBooking.get(id) ?? []);
+    const deadline = payLinkDeadline(
+      byBooking.get(id) ?? [],
+      startOf.get(id) ?? null,
+    );
     if (!deadline || deadline.getTime() > now.getTime()) continue;
     const { data: updated } = await db
       .from("bookings")

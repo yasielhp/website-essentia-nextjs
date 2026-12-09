@@ -34,6 +34,7 @@ import { readAllPages } from "./paged-read";
 import { pause } from "./pause";
 import { conflictTarget, dealVariants, recipientRow } from "./recipient-rows";
 import { NO_ANSWER_ERROR } from "./run-markers";
+import { unsubscribeHeaders } from "@/lib/one-click-unsubscribe";
 
 /**
  * Sends one campaign, or finishes sending it.
@@ -516,10 +517,10 @@ export async function sendQueued(
           html,
           blindCopy: false,
           tags: { campaign_id: campaign.id },
-          headers: {
-            "List-Unsubscribe": `<${unsubscribeUrl}>`,
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-          },
+          // The header points at the ONE-CLICK address, which a mail
+          // provider POSTs to (RFC 8058); the body's link stays the page.
+          // Without a usable token there is no one-click: the page only.
+          headers: unsubscribeHeaders(appUrl, token, language, unsubscribeUrl),
         };
       }),
     );

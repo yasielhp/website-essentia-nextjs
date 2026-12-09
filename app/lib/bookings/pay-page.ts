@@ -5,6 +5,7 @@ import { eurosToCents } from "@/lib/coupons/rules";
 import { readPaymentSettings } from "@/lib/settings/app-settings";
 import { serviceNameIn, type ServiceLocale } from "@/lib/services/service-name";
 import { verifyPayToken } from "./pay-token";
+import { payLinkProblem } from "./payment-link";
 
 /**
  * What the PAYMENT PAGE of a payment link shows (point 2.5 of the corrections):
@@ -112,6 +113,8 @@ type BookingRow = {
   last_name: string | null;
   email: string | null;
   phone: string | null;
+  created_by_role: string | null;
+  location: string | null;
 };
 
 type TierRow = {
@@ -123,7 +126,7 @@ type TierRow = {
 };
 
 const BOOKING_COLUMNS =
-  "id, service_id, service_title, tier_id, status, payment_status, amount_paid_eur, date, time, first_name, last_name, email, phone";
+  "id, service_id, service_title, tier_id, status, payment_status, amount_paid_eur, date, time, first_name, last_name, email, phone, created_by_role, location";
 const TIER_COLUMNS =
   "service_id, label, duration_minutes, price_eur, price_center_eur";
 
@@ -171,6 +174,10 @@ export async function loadPayPage(
     if (booking.status === "cancelled") return { state: "closed" };
     if (holdsMoney(booking)) return { state: "paid" };
     if (booking.status !== "pending") return { state: "closed" };
+    // The link's own rule, asked again of the booking as it is now (the
+    // checkout asks it too): the team may have moved it off the centre or
+    // brought the session forward since the link was made.
+    if (payLinkProblem(booking, now) !== null) return { state: "closed" };
     if (!booking.tier_id) return { state: "closed" };
 
     const priced = await db

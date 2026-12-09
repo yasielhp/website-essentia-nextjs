@@ -88,6 +88,7 @@ const render = (
   node: ReactNode,
   locale: Locale = "es",
   given: ServiceStates = ALL_SERVICES_ON,
+  methodShown = true,
 ) =>
   renderToStaticMarkup(
     <NextIntlClientProvider
@@ -99,7 +100,9 @@ const render = (
         throw error;
       }}
     >
-      <ServiceStatesProvider states={given}>{node}</ServiceStatesProvider>
+      <ServiceStatesProvider states={given} methodShown={methodShown}>
+        {node}
+      </ServiceStatesProvider>
     </NextIntlClientProvider>,
   );
 
@@ -248,6 +251,22 @@ describe("the header", () => {
       expect(mobileRows(html)).toHaveLength(
         mobileRows(render(<Header />, locale)).length - 1,
       );
+    });
+
+    test(`(${locale}) with the method's own treatment hidden (its session type switched off) the entry goes: its page answers 404`, () => {
+      const html = render(<Header />, locale, ALL_SERVICES_ON, false);
+      const shown = rowEntries(desktopRow(html)).map(nameOf);
+      expect(shown).toContain(names.wellness);
+      expect(shown).toContain(names.medicine);
+      expect(shown).not.toContain(names.method);
+      expect(hrefs(html)).not.toContain(METHOD_LINK[locale]);
+      expect(mobileRows(html)).toHaveLength(
+        mobileRows(render(<Header />, locale)).length - 1,
+      );
+      // The footer draws the same menu.
+      expect(
+        hrefs(render(<Footer />, locale, ALL_SERVICES_ON, false)),
+      ).not.toContain(METHOD_LINK[locale]);
     });
 
     test(`(${locale}) another service off the site leaves it where it is, and so does one that only cannot be booked`, () => {

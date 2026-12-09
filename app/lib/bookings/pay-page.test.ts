@@ -86,6 +86,8 @@ const booking = (over: Record<string, unknown> = {}) => ({
   last_name: LAST,
   email: EMAIL,
   phone: PHONE,
+  created_by_role: "admin",
+  location: "centro",
   ...over,
 });
 
@@ -203,6 +205,20 @@ describe("what the booking is", () => {
   test("a booking that is not waiting for its payment is `closed`", async () => {
     for (const status of ["draft", "confirmed", "completed", "no_show", null]) {
       tables.bookings = [booking({ status })];
+      expect(await loadPayPage(token(), NOW)).toEqual({ state: "closed" });
+    }
+  });
+
+  test("a booking the link's own rule no longer covers is `closed`: moved off the centre, brought forward past its start, or not made by the team", async () => {
+    for (const over of [
+      { location: "habitacion" },
+      { location: "domicilio" },
+      { created_by_role: "client" },
+      { created_by_role: null },
+      // NOW is 2026-12-09 12:00 UTC; the session was moved to a time already gone.
+      { date: "2026-12-09", time: "09:00" },
+    ]) {
+      tables.bookings = [booking(over)];
       expect(await loadPayPage(token(), NOW)).toEqual({ state: "closed" });
     }
   });

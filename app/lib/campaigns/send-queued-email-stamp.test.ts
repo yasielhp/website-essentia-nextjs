@@ -299,12 +299,14 @@ describe("sendQueued on email claims its rows before mailing them", () => {
     expect(batches[0]![0]).toMatchObject({
       blindCopy: false,
       tags: { campaign_id: "camp-1" },
+      // These contacts have no unsubscribe token: no one-click address can
+      // be made, so the header is the page only and claims no one-click.
       headers: {
         "List-Unsubscribe":
           "<https://app.example.test/es/newsletter/unsubscribe?token=>",
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     });
+    expect(batches[0]![0]!.headers).not.toHaveProperty("List-Unsubscribe-Post");
   });
 });
 

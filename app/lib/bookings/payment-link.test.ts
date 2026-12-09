@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   PAY_LINK_CHECKOUT_GRACE_MS,
   PAY_LINK_TTL_MS,
+  checkoutChargeOf,
   payLinkDeadline,
   payLinkExpiry,
   payLinkProblem,
@@ -134,6 +135,31 @@ describe("when the hour of a link booking is released", () => {
     ).toBeNull();
   });
 
+  test("a session brought forward after the link was made is held only until it starts, not for the old link's 24 hours", () => {
+    const start = new Date("2026-12-09T11:00:00Z");
+    expect(
+      payLinkDeadline([link("2026-12-10T09:00:00Z")], start)?.toISOString(),
+    ).toBe("2026-12-09T11:00:00.000Z");
+    // A start after the link's expiry changes nothing.
+    expect(
+      payLinkDeadline(
+        [link("2026-12-10T09:00:00Z")],
+        new Date("2026-12-12T10:00:00Z"),
+      )?.toISOString(),
+    ).toBe("2026-12-10T09:00:00.000Z");
+    // A client at the bank keeps her half hour even past the new start.
+    expect(
+      payLinkDeadline(
+        [link("2026-12-10T09:00:00Z"), checkout("2026-12-09T10:50:00Z")],
+        start,
+      )?.toISOString(),
+    ).toBe("2026-12-09T11:20:00.000Z");
+    // No start known: no cap, as before.
+    expect(
+      payLinkDeadline([link("2026-12-10T09:00:00Z")], null)?.toISOString(),
+    ).toBe("2026-12-10T09:00:00.000Z");
+  });
+
   test("it is the latest expiry of any link", () => {
     const deadline = payLinkDeadline([
       link("2026-12-10T09:00:00Z"),
@@ -183,5 +209,37 @@ describe("when the hour of a link booking is released", () => {
         },
       ]),
     ).toBeNull();
+  });
+});
+
+describe("what a link's order was opened to charge", () => {
+  const entry = (payload: unknown, event = "checkout") => ({ event, payload });
+
+  test("the amount of THAT order's checkout entry, in euros to the cent", () => {
+    expect(
+      checkoutChargeOf(
+        [
+          entry({ orderId: "111", amountEur: 70 }),
+          entry({ orderId: "222", amountEur: 80.999999 }),
+        ],
+        "222",
+      ),
+    ).toBe(81);
+  });
+
+  test("no entry for the order, another event, or no usable amount: null, never a guess", () => {
+    for (const entries of [
+      [],
+      [entry({ orderId: "111", amountEur: 70 })],
+      [entry({ orderId: "222", amountEur: 70 }, "paid")],
+      [entry({ orderId: "222" })],
+      [entry({ orderId: "222", amountEur: "70" })],
+      [entry({ orderId: "222", amountEur: 0 })],
+      [entry({ orderId: "222", amountEur: -5 })],
+      [entry({ orderId: "222", amountEur: Number.NaN })],
+      [entry(null)],
+    ]) {
+      expect(checkoutChargeOf(entries, "222")).toBeNull();
+    }
   });
 });

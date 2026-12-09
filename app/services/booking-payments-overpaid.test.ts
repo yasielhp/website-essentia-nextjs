@@ -658,3 +658,51 @@ describe("a booking that was cancelled for not paying in time", () => {
     ]);
   });
 });
+
+describe("a booking the team made, paid through its payment link", () => {
+  // The desk booking keeps the centre's price (100) until money arrives: the
+  // checkout of a link does not rewrite it, so a client who leaves the bank
+  // and pays at the counter is charged that. The link's order was opened at
+  // the online price (81), and that is what the payment is judged against.
+  const deskLink = () => {
+    booking = {
+      ...booking,
+      created_by_role: "admin",
+      price_eur: 100,
+      payment_mode: "none",
+      stripe_session_id: O1,
+    };
+    history = [{ ...checkout(O1), payload: { orderId: O1, amountEur: 81 } }];
+  };
+
+  test("it is judged against what the link's order charged, which becomes its price: paid in full, never owing the centre's price", async () => {
+    deskLink();
+    await handleBookingPaid("b-1", 8100, O1);
+    expect(booking).toMatchObject({
+      payment_status: "paid",
+      status: "confirmed",
+      amount_paid_eur: 81,
+      price_eur: 81,
+      payment_mode: "full",
+    });
+    expect(payments("overpaid")).toEqual([]);
+    expect(payments("refund_owed")).toEqual([]);
+  });
+
+  test("with no entry for that order nothing is invented: the stored price stands, as before", async () => {
+    deskLink();
+    history = [];
+    await handleBookingPaid("b-1", 8100, O1);
+    expect(booking.price_eur).toBe(100);
+    expect(booking.payment_status).not.toBe("paid");
+  });
+
+  test("a web booking is never re-priced from its history: its checkout already wrote the price", async () => {
+    booking = { ...booking, created_by_role: "client", stripe_session_id: O1 };
+    history = [{ ...checkout(O1), payload: { orderId: O1, amountEur: 70 } }];
+    await handleBookingPaid("b-1", 7000, O1);
+    // Still 63 (the coupon's price): the 7 € over it are the excess, as above.
+    expect(booking.price_eur).toBe(63);
+    expect(payments("overpaid")).toHaveLength(1);
+  });
+});

@@ -125,13 +125,27 @@ export async function subscribeUnlessUnsubscribed(
 export async function emailForUnsubscribeToken(
   token: string,
 ): Promise<string | null> {
-  if (!token) return null;
+  const found = await lookupUnsubscribeToken(token);
+  return "email" in found ? found.email : null;
+}
 
-  const { data } = await getAdminClient()
+/**
+ * The same lookup, telling a token that matches nobody (`email: null`) from a
+ * read that FAILED (`failed`). The one-click unsubscribe needs the difference:
+ * a mail provider is answered «done» only when it is (RFC 8058), and a failed
+ * read must not read as «nobody has that token».
+ */
+export async function lookupUnsubscribeToken(
+  token: string,
+): Promise<{ email: string | null } | { failed: true }> {
+  if (!token) return { email: null };
+
+  const { data, error } = await getAdminClient()
     .database.from("contacts")
     .select("email")
     .eq("unsubscribe_token", token)
     .maybeSingle();
+  if (error) return { failed: true };
 
-  return (data as { email: string | null } | null)?.email ?? null;
+  return { email: (data as { email: string | null } | null)?.email ?? null };
 }

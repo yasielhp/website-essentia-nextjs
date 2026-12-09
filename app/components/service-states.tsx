@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { GIFTS_MENU_HREF, maiMenu } from "@/constants/menu";
+import { METHOD_HREF } from "@/lib/treatments/method";
 import {
   ALL_SERVICES_ON,
   hiddenServiceRoutes,
@@ -34,20 +35,34 @@ const ServiceStatesContext = createContext<ServiceStates>(ALL_SERVICES_ON);
  */
 const GiftsShownContext = createContext<boolean>(false);
 
+/**
+ * Whether the method's own page is up (the treatment «Drenaje Linfático
+ * Integrativo — Método Essentia» is not hidden: its session type switched off
+ * in Settings makes its page answer 404, `isTreatmentHidden`). Read by the
+ * layouts on the server like the gifts' switch; with no provider above it is
+ * true, as it always was before the menu had to ask.
+ */
+const MethodShownContext = createContext<boolean>(true);
+
 export function ServiceStatesProvider({
   states,
   giftsShown = false,
+  methodShown = true,
   children,
 }: {
   states: ServiceStates;
   /** `giftsShown()`, asked by the layout on the server. */
   giftsShown?: boolean;
+  /** The method's treatment is not hidden (`isTreatmentHidden`), asked by the layout on the server. */
+  methodShown?: boolean;
   children: ReactNode;
 }) {
   return (
     <ServiceStatesContext.Provider value={states}>
       <GiftsShownContext.Provider value={giftsShown}>
-        {children}
+        <MethodShownContext.Provider value={methodShown}>
+          {children}
+        </MethodShownContext.Provider>
       </GiftsShownContext.Provider>
     </ServiceStatesContext.Provider>
   );
@@ -67,16 +82,21 @@ export function useServiceStates(): ServiceStates {
  * The site's menu without the services that are off the site («Se ve en la
  * web» switched off): their pages answer 404, so nothing may link to them. The
  * gifts' entry («Regala Essentia») is in it only while the gifts are shown, for
- * the same reason: their page answers 404 otherwise.
+ * the same reason: their page answers 404 otherwise. And «Método Essentia» is
+ * in it only while the method's treatment is not hidden: switching its session
+ * type off in Settings makes that page answer 404 too.
  */
 export function useSiteMenu(): typeof maiMenu {
   const states = useServiceStates();
   const giftsShown = useGiftsShown();
+  const methodShown = useContext(MethodShownContext);
   return useMemo(
     () =>
       menuWithoutRoutes(maiMenu, hiddenServiceRoutes(states)).filter(
-        (section) => giftsShown || section.href !== GIFTS_MENU_HREF,
+        (section) =>
+          (giftsShown || section.href !== GIFTS_MENU_HREF) &&
+          (methodShown || section.href !== METHOD_HREF),
       ),
-    [states, giftsShown],
+    [states, giftsShown, methodShown],
   );
 }

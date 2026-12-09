@@ -9,6 +9,7 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import { formatPrice } from "@/utils/format";
 import { CLAIM_COOKIE, holdsClaim } from "@/lib/bookings/draft-claim";
 import { payTokenIsFor, payUrl } from "@/lib/bookings/pay-token";
+import { payLinkProblem } from "@/lib/bookings/payment-link";
 import {
   couponHistory,
   forwardedIp,
@@ -142,8 +143,11 @@ export async function POST(req: NextRequest) {
     req.cookies.get(CLAIM_COOKIE)?.value,
     bookingId,
   );
+  // One clock for the whole judgement of a link: its token's expiry and the
+  // booking's own rule below are read at the same instant.
+  const now = new Date();
   const holdsLink =
-    !holdsBooking && payTokenIsFor(body.payToken, bookingId, new Date());
+    !holdsBooking && payTokenIsFor(body.payToken, bookingId, now);
   if (!holdsBooking && !holdsLink) {
     return NextResponse.json(
       { error: "This booking was not started here", code: NOT_YOURS },
@@ -162,7 +166,7 @@ export async function POST(req: NextRequest) {
   const { data: bookingRow } = await db
     .from("bookings")
     .select(
-      "id, service_id, tier_id, status, payment_status, amount_paid_eur, stripe_session_id",
+      "id, service_id, tier_id, status, payment_status, amount_paid_eur, stripe_session_id, created_by_role, location, date, time",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -175,6 +179,10 @@ export async function POST(req: NextRequest) {
     payment_status: string | null;
     amount_paid_eur: number | string | null;
     stripe_session_id: string | null;
+    created_by_role: string | null;
+    location: string | null;
+    date: string | null;
+    time: string | null;
   } | null;
   if (!booking) {
     return NextResponse.json({ error: "Booking not found" }, { status: 404 });
@@ -199,6 +207,18 @@ export async function POST(req: NextRequest) {
   // confirmation failed or never happened) and a booking taken at the desk is
   // `confirmed` and priced at the counter.
   if (booking.status !== "pending") {
+    return NextResponse.json(
+      { error: "Booking is not waiting for a payment", code: NOT_OPEN },
+      { status: 409 },
+    );
+  }
+  // A link pays the booking it was made for AS IT STILL IS: the token only
+  // says which booking, and the team may have changed it since (moved it to a
+  // hotel room, which is priced differently, or brought the session forward
+  // so it has begun). The same rule that let the team make the link is asked
+  // again here, at the moment of paying: made at the desk, at the centre,
+  // with a session type, and before the session starts.
+  if (holdsLink && payLinkProblem(booking, now) !== null) {
     return NextResponse.json(
       { error: "Booking is not waiting for a payment", code: NOT_OPEN },
       { status: 409 },
@@ -334,10 +354,22 @@ export async function POST(req: NextRequest) {
       .from("bookings")
       .update({
         stripe_session_id: formData.orderId,
-        // Always "full": a draft written by an old form may say "deposit", and
-        // this is the write that decides what the booking is.
-        payment_mode: "full",
-        price_eur: finalPriceEur,
+        // A booking the team made keeps the price of the place it was made
+        // for (the centre's) until money arrives: a client who leaves the bank
+        // and pays at the counter instead must be charged that price, not the
+        // online one. The webhook writes the price this order charged, and the
+        // mode, when the payment lands (`checkoutChargeOf`, from the history
+        // entry written below). A link is always a desk booking
+        // (`payLinkProblem` above).
+        ...(holdsLink
+          ? {}
+          : {
+              // Always "full": a draft written by an old form may say
+              // "deposit", and this is the write that decides what the
+              // booking is.
+              payment_mode: "full",
+              price_eur: finalPriceEur,
+            }),
       })
       .eq("id", bookingId)
       .eq("status", "pending")

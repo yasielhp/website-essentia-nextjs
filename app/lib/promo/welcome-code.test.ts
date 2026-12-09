@@ -67,8 +67,10 @@ describe("what is sent", () => {
       `https://app.example.test/es/newsletter/unsubscribe?token=${TOKEN}`,
     );
     const headers = message.headers as Record<string, string>;
+    // The header is the ONE-CLICK address a mail provider POSTs to (RFC
+    // 8058); the body's link (below) stays the page.
     expect(headers["List-Unsubscribe"]).toMatch(
-      /^<.*\/es\/newsletter\/unsubscribe\?token=/,
+      new RegExp(`^<.*/api/newsletter/one-click\\?token=${TOKEN}&lang=es>$`),
     );
     expect(headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   });

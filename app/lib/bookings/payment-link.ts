@@ -111,7 +111,16 @@ function expiryOf(payload: unknown): number | null {
  * checkout opened for it when that is later, so a client at the bank is not
  * released mid-payment.
  */
-export function payLinkDeadline(events: readonly PayLinkEvent[]): Date | null {
+export function payLinkDeadline(
+  events: readonly PayLinkEvent[],
+  /**
+   * When the session starts now. A link never outlives the hour it pays
+   * (`payLinkExpiry` caps it when it is made), but the team may bring the
+   * session forward afterwards: the hour is then held only until the new
+   * start, not until the old link's 24 hours. Null or absent: no cap.
+   */
+  sessionStart: Date | null = null,
+): Date | null {
   let expiry: number | null = null;
   let checkout: number | null = null;
   for (const entry of events) {
@@ -127,6 +136,46 @@ export function payLinkDeadline(events: readonly PayLinkEvent[]): Date | null {
     }
   }
   if (expiry === null) return null;
+  if (sessionStart && sessionStart.getTime() < expiry) {
+    expiry = sessionStart.getTime();
+  }
   const held = checkout === null ? 0 : checkout + PAY_LINK_CHECKOUT_GRACE_MS;
   return new Date(Math.max(expiry, held));
+}
+
+/**
+ * What the Redsys order `orderId` was opened to charge, in euros, read from
+ * its `payment/checkout` entry (`payload.orderId`, `payload.amountEur`, written
+ * by the checkout for every order it opens), or null when the history has no
+ * such entry or it carries no usable amount.
+ *
+ * A booking the team made keeps the price of its place until money arrives
+ * (the checkout does not rewrite it for a link): the webhook judges the
+ * payment against THIS figure and writes it as the booking's price, so the
+ * client is never left owing the difference between the online price she was
+ * shown and the centre's.
+ */
+export function checkoutChargeOf(
+  entries: readonly { event: string | null; payload: unknown }[],
+  orderId: string,
+): number | null {
+  for (const entry of entries) {
+    if (entry.event !== "checkout") continue;
+    const payload = entry.payload;
+    if (typeof payload !== "object" || payload === null) continue;
+    const { orderId: opened, amountEur } = payload as {
+      orderId?: unknown;
+      amountEur?: unknown;
+    };
+    if (opened !== orderId) continue;
+    const amount = Number(amountEur);
+    if (
+      typeof amountEur === "number" &&
+      Number.isFinite(amount) &&
+      amount > 0
+    ) {
+      return Math.round(amount * 100) / 100;
+    }
+  }
+  return null;
 }

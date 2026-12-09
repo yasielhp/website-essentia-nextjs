@@ -71,6 +71,11 @@ const BOOKING = {
   payment_status: "pending",
   amount_paid_eur: 0,
   stripe_session_id: null as string | null,
+  /** A web booking, unless a test says otherwise. */
+  created_by_role: "client" as string | null,
+  location: "centro" as string | null,
+  date: "2030-01-15" as string | null,
+  time: "10:00" as string | null,
 };
 let booking: typeof BOOKING = { ...BOOKING };
 /** When true, the conditional write matches nothing: paid in between. */
@@ -449,6 +454,11 @@ describe("a payment link", () => {
     payTokenFor(id, new Date(Date.now() + hours * 3_600_000));
   /** Who opens it is not the browser that wrote the booking: no cookie at all. */
   const noCookie = {};
+  /** A link is only ever made for a booking the team made, at the centre. */
+  const DESK = { ...BOOKING, created_by_role: "admin" };
+  beforeEach(() => {
+    booking = { ...DESK };
+  });
 
   test("opens the payment of the booking it names, at the total its page showed", async () => {
     const { status, sent } = await checkout(
@@ -458,11 +468,35 @@ describe("a payment link", () => {
     expect(status).toBe(200);
     expect(sent?.DS_MERCHANT_AMOUNT).toBe("13000");
     expect(bookingUpdates).toHaveLength(1);
-    expect(bookingUpdates[0]).toMatchObject({
-      payment_mode: "full",
-      price_eur: 130,
-    });
+    // The booking keeps the centre's price until the money arrives: a client
+    // who leaves the bank and pays at the counter pays that price. The webhook
+    // writes the charged price from the history entry below.
+    expect(bookingUpdates[0]).not.toHaveProperty("price_eur");
+    expect(bookingUpdates[0]).not.toHaveProperty("payment_mode");
+    expect(bookingUpdates[0]).toHaveProperty("stripe_session_id");
     expect(inserts).toHaveLength(1);
+  });
+
+  test("the link's own rule is asked again at the moment of paying: moved off the centre, brought forward past its start, or not a desk booking, it opens nothing", async () => {
+    for (const changed of [
+      { location: "habitacion" },
+      { location: "domicilio" },
+      { date: "2020-01-15" },
+      { created_by_role: "client" },
+      { tier_id: null },
+    ]) {
+      booking = { ...DESK, ...changed };
+      bookingUpdates = [];
+      inserts = [];
+      expect(
+        await checkout(
+          { payToken: link(), expectedChargeCents: 13_000 },
+          noCookie,
+        ),
+      ).toMatchObject({ status: 409, code: "not_open" });
+      expect(bookingUpdates).toEqual([]);
+      expect(inserts).toEqual([]);
+    }
   });
 
   test("a link is not a claim: nothing is set on the browser, so it cannot release or discount the booking", async () => {

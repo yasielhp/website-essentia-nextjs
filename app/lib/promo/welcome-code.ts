@@ -6,6 +6,7 @@ import { sendEmail } from "@/emails/send";
 import { euroAmount } from "@/components/promo-modal/decide";
 import { promoBookingHref } from "@/components/promo-modal/booking-href";
 import { getAppUrl } from "@/lib/env";
+import { unsubscribeHeaders } from "@/lib/one-click-unsubscribe";
 import type { PromoDiscount } from "./response";
 import type { PromoLocale } from "./schema";
 
@@ -80,10 +81,14 @@ export const sendWelcomeCode: WelcomeCodeSender = async ({
       html,
       blindCopy: false,
       tags: { kind: "welcome_code" },
-      headers: {
-        "List-Unsubscribe": `<${unsubscribeUrl}>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      },
+      // The header points at the ONE-CLICK address, which a mail provider
+      // POSTs to (RFC 8058); the body's link stays the page.
+      headers: unsubscribeHeaders(
+        appUrl,
+        unsubscribeToken,
+        locale,
+        unsubscribeUrl,
+      ),
     });
     if (error) {
       console.error("[welcome-code] the e-mail was refused");
