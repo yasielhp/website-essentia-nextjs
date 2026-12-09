@@ -181,6 +181,8 @@ const TOUCHERS: Record<string, string[]> = {
     MEDIA,
     READ,
     SEND,
+    // Reads only: whether something of hers was stored after what was drawn.
+    STATE,
     STORE,
     TEMPLATE_SEND,
     WELCOME,

@@ -9,9 +9,11 @@ import {
   groupByDay,
   groupItemsByDay,
   isNearBottom,
+  markKeyOf,
   neverWrote,
   mergeConversations,
   seenAtOf,
+  seenMarkOf,
   threadItems,
   withMessage,
 } from "./thread";
@@ -257,6 +259,69 @@ describe("what may be reported as seen", () => {
     expect(
       seenAtOf({ unreadCount: 2, messages: [thread[1]!], visible: true }),
     ).toBeNull();
+  });
+});
+
+describe("the mark and when it is sent again", () => {
+  const C = "conv-1";
+  const first = message({ id: "a", at: "2026-12-10T10:00:05+00:00" });
+
+  test("the mark carries the LAST message of hers drawn (store order), beside the newest time", () => {
+    const thread = [
+      first,
+      message({ id: "late", at: "2026-12-10T10:00:02+00:00" }),
+      message({ id: "o", direction: "out", author: "team" }),
+    ];
+    expect(
+      seenMarkOf({ unreadCount: 1, messages: thread, visible: true }),
+    ).toEqual({ seenAt: first.at, seenMessageId: "late" });
+    expect(
+      seenMarkOf({ unreadCount: 0, messages: thread, visible: true }),
+    ).toBeNull();
+  });
+
+  test("a wait renewed by a message whose time is NOT newer gives a new key: the open thread marks it again", () => {
+    // Drawn and marked: unread 1, waiting since 10:00:05.
+    const before = seenMarkOf({
+      unreadCount: 1,
+      waiting: true,
+      messages: [first],
+      visible: true,
+    })!;
+    const sent = markKeyOf(C, before, {
+      unreadCount: 1,
+      unansweredSince: first.at,
+    });
+    // Then Meta delivers one of hers sent at 10:00:02: the newest time on
+    // screen is still 10:00:05, but she waits again.
+    const late = message({ id: "late", at: "2026-12-10T10:00:02+00:00" });
+    const after = seenMarkOf({
+      unreadCount: 1,
+      waiting: true,
+      messages: [first, late],
+      visible: true,
+    })!;
+    expect(after.seenAt).toBe(before.seenAt);
+    expect(
+      markKeyOf(C, after, { unreadCount: 1, unansweredSince: late.at }),
+    ).not.toBe(sent);
+    // Even with the same message drawn, a wait that changed is a new key.
+    expect(
+      markKeyOf(C, before, { unreadCount: 1, unansweredSince: late.at }),
+    ).not.toBe(sent);
+  });
+
+  test("the same thread in the same state is the same key: one mark, not one per render", () => {
+    const mark = seenMarkOf({
+      unreadCount: 2,
+      messages: [first],
+      visible: true,
+    })!;
+    const wait = { unreadCount: 2, unansweredSince: first.at };
+    expect(markKeyOf(C, mark, wait)).toBe(
+      markKeyOf(C, { ...mark }, { ...wait }),
+    );
+    expect(markKeyOf("other", mark, wait)).not.toBe(markKeyOf(C, mark, wait));
   });
 });
 
