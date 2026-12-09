@@ -112,6 +112,30 @@ export function isGiftCode(value: unknown): value is string {
   return typeof value === "string" && GIFT_CODE_PATTERN.test(value);
 }
 
+/** A gift's bank order number, `<8 digits>G<3 digits>` (drawn by `orders.ts`). */
+const GIFT_ORDER_PATTERN = /^\d{8}G\d{3}$/;
+
+/** Whether a value is a gift's bank order number, exactly. */
+export function isGiftOrder(value: unknown): value is string {
+  return typeof value === "string" && GIFT_ORDER_PATTERN.test(value);
+}
+
+/**
+ * What the team typed in the gifts list's search, as the list looks it up: a
+ * card's code or its bank order (the number the list shows under the code and
+ * a booking's history names), matched EXACTLY after trimming and upper-casing.
+ * Anything else is null: no partial match, no guessing (a code is worth a
+ * session, and the search is not a way to fish for one).
+ */
+export function giftSearchOf(
+  text: string,
+): { code: string } | { order: string } | null {
+  const query = text.trim().toUpperCase();
+  if (isGiftCode(query)) return { code: query };
+  if (isGiftOrder(query)) return { order: query };
+  return null;
+}
+
 /** Euros as the bank counts them, in whole cents. */
 export function eurosToCents(eur: number): number {
   return Math.round(eur * 100);

@@ -9,9 +9,44 @@ import {
   canaryToday,
   eurosToCents,
   giftExpiry,
+  giftSearchOf,
   isGiftCode,
+  isGiftOrder,
   withdrawalOpen,
 } from "./rules";
+import { giftOrderId } from "./orders";
+
+describe("what the gifts list's search looks up", () => {
+  test("a whole code or a whole bank order, trimmed and upper-cased", () => {
+    expect(giftSearchOf("  ess-abcdefgh ")).toEqual({ code: "ESS-ABCDEFGH" });
+    expect(giftSearchOf("12345678g001")).toEqual({ order: "12345678G001" });
+  });
+
+  test("nothing partial, nothing else", () => {
+    for (const text of [
+      "",
+      "ESS-",
+      "ESS-ABCD",
+      "ABCDEFGH",
+      "ESS-ABCDEFG0",
+      "ESS-ABCDEFGH1",
+      "1234567G001",
+      "12345678B001",
+      "%",
+      "Lucía",
+    ]) {
+      expect(giftSearchOf(text)).toBeNull();
+    }
+  });
+
+  test("every order the checkout draws is recognised as one", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(isGiftOrder(giftOrderId())).toBe(true);
+    }
+    expect(isGiftOrder("12345678G001")).toBe(true);
+    expect(isGiftOrder(" 12345678G001")).toBe(false);
+  });
+});
 
 describe("the constants of the owner's decisions", () => {
   test("12 months and 08:00 until somebody says otherwise", () => {

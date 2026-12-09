@@ -7,16 +7,22 @@ import {
   redeemGiftCard,
   resendGiftCard,
   restoreGiftCard,
+  updateGiftRecipientEmail,
 } from "@/actions/gifts";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { GiftCardView } from "@/lib/gifts/admin";
-import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
+import {
+  GIFT_WITHDRAWAL_DAYS,
+  giftSearchOf,
+  withdrawalOpen,
+} from "@/lib/gifts/rules";
 import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
 import { errorText } from "../_lib/view";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftTable } from "./gift-table";
+import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
 
 type Loaded =
@@ -42,6 +48,18 @@ const RESEND_STALE: string[] = [
   "in_progress",
 ];
 
+/**
+ * Answers to «Corregir correo» after which the row in front of the person is
+ * out of date (redeemed, cancelled or expired meanwhile): the list is read
+ * again and the question closes.
+ */
+const RECIPIENT_STALE: string[] = [
+  "timeout",
+  "not_found",
+  "not_editable",
+  "expired",
+];
+
 /** A guid, as the booking page's address shows it. */
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -50,8 +68,10 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * such with a way to try again: never an empty list, which would read as "no
  * cards yet". Redeeming asks first (and for the booking made for the card,
  * which is optional), and so do cancelling a card (the withdrawal) and putting
- * a redeemed one back; sending again does not. Whatever the server answers is
- * said in words, and what is done reloads the list.
+ * a redeemed one back; sending again does not. Correcting the delivery
+ * address asks for the new one. A card older than the newest 500 is found by
+ * its code or its bank order (the search box: exact, on the server). Whatever
+ * the server answers is said in words, and what is done reloads the list.
  */
 export function GiftList() {
   const locale = useDashboardLocale();
@@ -71,10 +91,19 @@ export function GiftList() {
     kind: "cancel" | "restore";
     card: GiftCardView;
   } | null>(null);
+  /** The card whose delivery address is being corrected, and the new one. */
+  const [editing, setEditing] = useState<GiftCardView | null>(null);
+  const [emailDraft, setEmailDraft] = useState("");
+  /** What the search box holds, and the search in force (normalised), if any. */
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void listGiftCards(getAccessToken(), { includeUnpaid })
+    void listGiftCards(
+      getAccessToken(),
+      search !== null ? { query: search } : { includeUnpaid },
+    )
       .then((reply) => {
         if (cancelled) return;
         setLoaded(
@@ -94,9 +123,65 @@ export function GiftList() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, includeUnpaid]);
+  }, [attempt, includeUnpaid, search]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  /** Closes every open question (one at a time). */
+  function closeQuestions() {
+    setRedeeming(null);
+    setBookingId("");
+    setConfirming(null);
+    setEditing(null);
+    setEmailDraft("");
+  }
+
+  function runSearch() {
+    const found = giftSearchOf(searchText);
+    if (!found) {
+      setNotice({ tone: "error", text: copy.search.invalid });
+      return;
+    }
+    setNotice(null);
+    closeQuestions();
+    setLoaded({ kind: "loading" });
+    setSearch("code" in found ? found.code : found.order);
+  }
+
+  function clearSearch() {
+    setSearchText("");
+    setNotice(null);
+    if (search === null) return;
+    setLoaded({ kind: "loading" });
+    setSearch(null);
+  }
+
+  async function confirmRecipient() {
+    if (!editing) return;
+    const card = editing;
+    setBusyId(card.id);
+    setNotice(null);
+    try {
+      const reply = await updateGiftRecipientEmail(getAccessToken(), {
+        id: card.id,
+        email: emailDraft.trim(),
+      });
+      setNotice(
+        reply.ok
+          ? { tone: "ok", text: copy.recipient.done }
+          : { tone: "error", text: errorText(copy, reply.error) },
+      );
+      if (reply.ok || RECIPIENT_STALE.includes(reply.error)) {
+        setEditing(null);
+        setEmailDraft("");
+        reload();
+      }
+    } catch {
+      setNotice({ tone: "error", text: errorText(copy, "failed") });
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function confirmRedeem() {
     if (!redeeming) return;
@@ -249,6 +334,59 @@ export function GiftList() {
         />
       ) : null}
 
+      {editing ? (
+        <RecipientPanel
+          card={editing}
+          copy={copy}
+          email={emailDraft}
+          busy={busyId !== null}
+          onEmail={setEmailDraft}
+          onConfirm={() => void confirmRecipient()}
+          onBack={() => {
+            setEditing(null);
+            setEmailDraft("");
+          }}
+        />
+      ) : null}
+
+      <form
+        role="search"
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          runSearch();
+        }}
+      >
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-petroleum-700">{copy.search.label}</span>
+          <input
+            type="search"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder={copy.search.placeholder}
+            className="border-sand-200 rounded-lg border px-3 py-2 font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={64}
+          />
+        </label>
+        <button
+          type="submit"
+          className="text-petroleum-700 rounded-full border px-4 py-2 text-sm"
+        >
+          {copy.search.action}
+        </button>
+        {search !== null ? (
+          <button
+            type="button"
+            className="text-petroleum-500 text-sm underline"
+            onClick={clearSearch}
+          >
+            {copy.search.clear}
+          </button>
+        ) : null}
+      </form>
+
       {confirming ? (
         confirming.kind === "cancel" ? (
           <ConfirmPanel
@@ -302,8 +440,15 @@ export function GiftList() {
         </div>
       ) : (
         <>
+          {search !== null ? (
+            <p className="text-petroleum-400 text-xs">
+              {fill(copy.search.showing, { query: search })}
+            </p>
+          ) : null}
           {loaded.cards.length === 0 ? (
-            <p className="text-petroleum-400 text-sm">{copy.empty}</p>
+            <p className="text-petroleum-400 text-sm">
+              {search !== null ? copy.search.none : copy.empty}
+            </p>
           ) : (
             <GiftTable
               cards={loaded.cards}
@@ -312,28 +457,35 @@ export function GiftList() {
               busyId={busyId}
               onRedeem={(card) => {
                 setNotice(null);
-                setConfirming(null);
+                closeQuestions();
                 setRedeeming(card);
               }}
               onResend={(card) => void resend(card)}
               onCancel={(card) => {
                 setNotice(null);
-                setRedeeming(null);
-                setBookingId("");
+                closeQuestions();
                 setConfirming({ kind: "cancel", card });
               }}
               onRestore={(card) => {
                 setNotice(null);
-                setRedeeming(null);
-                setBookingId("");
+                closeQuestions();
                 setConfirming({ kind: "restore", card });
+              }}
+              onEditRecipient={(card) => {
+                setNotice(null);
+                closeQuestions();
+                setEditing(card);
+                setEmailDraft(card.recipientEmail);
               }}
             />
           )}
-          {loaded.truncated ? (
+          {loaded.truncated && search === null ? (
             <p className="text-petroleum-400 text-xs">{copy.truncated}</p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div
+            className="flex flex-wrap items-center gap-3 text-xs"
+            hidden={search !== null}
+          >
             <button
               type="button"
               className="text-petroleum-500 underline"

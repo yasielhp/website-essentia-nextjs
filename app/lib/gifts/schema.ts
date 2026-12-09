@@ -63,7 +63,16 @@ const plainName = z
   .refine((text) => codePointLength(text) <= GIFT_NAME_MAX, "tooLong")
   .refine(isPlainText, "plainTextOnly");
 
-const address = z.string().trim().pipe(z.email().max(GIFT_EMAIL_MAX));
+/**
+ * An e-mail address as a gift takes it (the buyer's, the recipient's): trimmed,
+ * a valid address, at most `GIFT_EMAIL_MAX`. The team's correction of a
+ * recipient's address (`admin.ts`) judges with this same rule.
+ */
+export const giftAddressSchema = z
+  .string()
+  .trim()
+  .pipe(z.email().max(GIFT_EMAIL_MAX));
+const address = giftAddressSchema;
 
 export const giftPurchaseSchema = z.strictObject({
   tierId: z.guid(),

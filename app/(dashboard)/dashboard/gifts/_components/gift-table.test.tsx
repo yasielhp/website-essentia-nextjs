@@ -6,6 +6,7 @@ import type { GiftCardView } from "@/lib/gifts/admin";
 import { GIFT_COPY, fill } from "../_lib/copy";
 import {
   canCancel,
+  canEditRecipient,
   canRedeem,
   canRestore,
   canResend,
@@ -56,6 +57,7 @@ const render = (cards: GiftCardView[], locale: "es" | "en") =>
       onResend={() => {}}
       onCancel={() => {}}
       onRestore={() => {}}
+      onEditRecipient={() => {}}
     />,
   );
 
@@ -160,10 +162,33 @@ describe("the gift cards table", () => {
         onResend={() => {}}
         onCancel={() => {}}
         onRestore={() => {}}
+        onEditRecipient={() => {}}
       />,
     );
-    // paid: redeem, resend, cancel; redeemed: restore. All four wait.
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(4);
+    // paid: redeem, resend, fix the email, cancel; redeemed: restore. All
+    // five wait.
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(5);
+  });
+
+  test("«Corregir correo» is offered on a card that still works, in both languages", () => {
+    expect(GIFT_COPY.es.recipient.action).toBe("Corregir correo");
+    for (const locale of ["es", "en"] as const) {
+      const action = `>${GIFT_COPY[locale].recipient.action}<`;
+      for (const status of ["paid", "delivered"]) {
+        expect(render([card({ status })], locale)).toContain(action);
+      }
+      expect(render([card({ expired: true })], locale)).not.toContain(action);
+      for (const status of ["redeemed", "cancelled", "pending", "failed"]) {
+        expect(render([card({ status })], locale)).not.toContain(action);
+      }
+    }
+    expect(canEditRecipient({ status: "paid", expired: false })).toBe(true);
+    expect(canEditRecipient({ status: "delivered", expired: true })).toBe(
+      false,
+    );
+    expect(canEditRecipient({ status: "redeemed", expired: false })).toBe(
+      false,
+    );
   });
 
   test("an expired card is neither redeemed nor sent again", () => {
@@ -268,6 +293,12 @@ describe("what the screen says about a card", () => {
       ]);
       expect(placeholders(GIFT_COPY[language].restore.prompt)).toEqual([
         "code",
+      ]);
+      expect(placeholders(GIFT_COPY[language].recipient.prompt)).toEqual([
+        "code",
+      ]);
+      expect(placeholders(GIFT_COPY[language].search.showing)).toEqual([
+        "query",
       ]);
     }
   });
@@ -374,6 +405,9 @@ describe("what the screen says about a card", () => {
         "not_redeemed",
         "booking_active",
         "expired",
+        "scheduled",
+        "in_progress",
+        "not_editable",
         "not_found",
         "timeout",
         "forbidden",

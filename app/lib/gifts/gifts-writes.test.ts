@@ -248,11 +248,11 @@ describe("who names and who writes gift_cards", () => {
     }
   });
 
-  test("only `admin.ts` and the door's own module mention the team's five actions", () => {
+  test("only `admin.ts` and the door's own module mention the team's six actions", () => {
     expect(
       all
         .filter((path) =>
-          /\b(redeemGiftCard|resendGiftCard|listGiftCards|cancelGiftCard|restoreGiftCard)\b/.test(
+          /\b(redeemGiftCard|resendGiftCard|listGiftCards|cancelGiftCard|restoreGiftCard|updateGiftRecipientEmail)\b/.test(
             read(path),
           ),
         )
@@ -388,7 +388,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the five actions, all async, and nothing that creates, pays or deletes", () => {
+  test("exports exactly the six actions, all async, and nothing that creates, pays or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -400,6 +400,10 @@ describe("the team's door", () => {
       "async function resendGiftCard",
       "async function cancelGiftCard",
       "async function restoreGiftCard",
+      // Added on purpose (point 19 of the review of 2026-12-09): a WRITE of
+      // `gift_cards` by `admin.ts` (already on WRITERS), the recipient's
+      // address alone, through the team's door like the others.
+      "async function updateGiftRecipientEmail",
     ]);
     expect(source).not.toMatch(/export\s+(const|type|interface|let)\b/);
     expect(source).not.toMatch(
@@ -409,7 +413,16 @@ describe("the team's door", () => {
 
   test("every call goes through the team's door, which asks the role first", () => {
     const admin = read(ADMIN);
-    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(5);
+    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(6);
+    // The six writes and what each writes: the recipient's correction touches
+    // `recipient_email` (and `updated_at`) and nothing else.
+    const recipient = admin.slice(
+      admin.indexOf("export async function updateRecipientEmailCore"),
+    );
+    expect(recipient).toMatch(
+      /\.update\(\{\s*recipient_email: email,\s*updated_at: new Date\(\)\.toISOString\(\),?\s*\}\)/,
+    );
+    expect((recipient.match(/\.update\(/g) ?? []).length).toBe(1);
     const door = read("app/lib/gifts/team-call.ts");
     expect(door).toContain("requireRole(accessToken");
     expect(door).toContain('"admin", "staff"');

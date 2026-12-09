@@ -4,13 +4,15 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import { selectInChunks } from "@/lib/chunk-ids";
 import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
-import { canaryToday } from "@/lib/gifts/rules";
+import { canaryToday, giftSearchOf } from "@/lib/gifts/rules";
+import { giftAddressSchema } from "@/lib/gifts/schema";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 
 /**
- * What the team does with gift cards in the dashboard: see them, mark one
- * redeemed, cancel one (the 14-day withdrawal), put a redeemed one back (its
- * session was cancelled in time), and send a card again. Admin and staff only
+ * What the team does with gift cards in the dashboard: see them (and find one
+ * by its code or bank order), mark one redeemed, cancel one (the 14-day
+ * withdrawal), put a redeemed one back (its session was cancelled in time),
+ * correct the recipient's address, and send a card again. Admin and staff only
  * (`asTeam`), decided on the server in every call. The thin Server Actions are in
  * `app/actions/gifts.ts`; this is the logic, so a test can run it.
  *
@@ -94,9 +96,17 @@ export type GiftListReply =
       /** Orders never paid (`pending`, `failed`), left out unless asked for. */
       hiddenUnpaid: number;
     }
-  | { ok: false; error: TeamFailure };
+  | { ok: false; error: TeamFailure | "invalid" };
 
-const listInput = z.strictObject({ includeUnpaid: z.boolean().optional() });
+const listInput = z.strictObject({
+  includeUnpaid: z.boolean().optional(),
+  /**
+   * A card's code or its bank order, matched exactly after trimming and
+   * upper-casing (`giftSearchOf`): the way to reach a card older than the
+   * newest `LIST_CAP`. Anything else is `invalid`.
+   */
+  query: z.string().max(64).optional(),
+});
 
 type Row = {
   id: string;
@@ -217,35 +227,55 @@ async function readLinkedBookings(
   }
 }
 
-/** The cards, newest first. Unpaid orders are left out unless `includeUnpaid`. */
+/**
+ * The cards, newest first. Unpaid orders are left out unless `includeUnpaid`.
+ * With a `query` (a code or a bank order, exact), only the card that has it,
+ * whatever its state and however old: the list itself stops at `LIST_CAP`.
+ * The input is judged after the role (an outsider is `forbidden`, never told
+ * the input was wrong).
+ */
 export async function listGiftCardsCore(
   accessToken: string | null,
   input: unknown = {},
 ): Promise<GiftListReply> {
-  const parsed = listInput.safeParse(input ?? {});
-  const includeUnpaid = parsed.success && parsed.data.includeUnpaid === true;
   const run = await asTeam(
     accessToken,
     CALL_DEADLINE_MS,
     "list",
-    async ({ db }) => {
+    async ({ db }): Promise<GiftListReply> => {
+      const parsed = listInput.safeParse(input ?? {});
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      const includeUnpaid = parsed.data.includeUnpaid === true;
+      const search =
+        parsed.data.query === undefined
+          ? null
+          : giftSearchOf(parsed.data.query);
+      if (parsed.data.query !== undefined && search === null) {
+        return { ok: false, error: "invalid" };
+      }
+
       const query = db.from("gift_cards").select(LIST_FIELDS);
       const read = await (
-        includeUnpaid
-          ? query
-          : query.in("status", [...PAID_STATES, "cancelled"])
+        search !== null
+          ? "code" in search
+            ? query.eq("code", search.code)
+            : query.eq("redsys_order", search.order)
+          : includeUnpaid
+            ? query
+            : query.in("status", [...PAID_STATES, "cancelled"])
       )
         .order("created_at", { ascending: false })
         .limit(LIST_CAP + 1);
       if (read.error || !Array.isArray(read.data)) throw new Error("read");
 
-      const hidden = includeUnpaid
-        ? { data: [], error: null }
-        : await db
-            .from("gift_cards")
-            .select("id")
-            .in("status", ["pending", "failed"])
-            .limit(1000);
+      const hidden =
+        includeUnpaid || search !== null
+          ? { data: [], error: null }
+          : await db
+              .from("gift_cards")
+              .select("id")
+              .in("status", ["pending", "failed"])
+              .limit(1000);
       if (hidden.error) throw new Error("read");
 
       const rows = (read.data as Row[]).slice(0, LIST_CAP + 1);
@@ -253,6 +283,7 @@ export async function listGiftCardsCore(
       const bookingStatus = await readLinkedBookings(db, shown);
       const now = new Date();
       return {
+        ok: true,
         cards: shown.map((row) =>
           toGiftView(
             row,
@@ -269,9 +300,7 @@ export async function listGiftCardsCore(
       };
     },
   );
-  return run.done
-    ? { ok: true, ...run.value }
-    : { ok: false, error: run.error };
+  return run.done ? run.value : { ok: false, error: run.error };
 }
 
 /**
@@ -686,6 +715,101 @@ export async function resendGiftCardCore(
       call.wrote = true;
       const outcome = await resendCard(call.db, row);
       return outcome === "sent" ? { ok: true } : { ok: false, error: outcome };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
+// ── Correcting the recipient's address ────────────────────────────────────
+
+const recipientInput = z.strictObject({
+  id: z.guid(),
+  /** The address the card goes to: the purchase's own rule (`giftAddressSchema`). */
+  email: giftAddressSchema,
+});
+
+export type RecipientReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | TeamFailure
+        | "invalid"
+        | "not_found"
+        /** Redeemed, cancelled or never paid: the card goes to nobody now. */
+        | "not_editable"
+        /** Past its last day. */
+        | "expired";
+    };
+
+/** The states whose recipient may still be corrected: a card that still works. */
+const RECIPIENT_EDITABLE = ["paid", "delivered"];
+
+/**
+ * Corrects the address a card is sent to (the buyer typed it wrong, and the
+ * Terms promise to send it again), on a card that is paid or delivered and
+ * not past its last day: never one redeemed, cancelled, unpaid or expired.
+ * ONE conditional update of `recipient_email` alone (still in those states,
+ * still valid today), so a card redeemed or cancelled a moment earlier is not
+ * touched. A card not yet sent goes to the new address on its day (the cron
+ * reads the address when it sends); one already sent is sent there with
+ * «Reenviar», which the screen offers next.
+ *
+ * THE AUDIT LINE NAMES NO ADDRESS: the table has no history of its own (a
+ * migration if the owner wants one), so the trace is one server log line with
+ * the card's id and the team member's id, and `updated_at`. The address is a
+ * third person's, given by somebody else: it is never logged, old or new.
+ */
+export async function updateRecipientEmailCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RecipientReply> {
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "recipient",
+    async (call): Promise<RecipientReply> => {
+      const parsed = recipientInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      const { id, email } = parsed.data;
+      const today = canaryToday();
+
+      const { data, error } = await call.db
+        .from("gift_cards")
+        .select("id, status, expires_at")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error("read");
+      const card = data as {
+        id: string;
+        status: string;
+        expires_at: string | null;
+      } | null;
+      if (!card) return { ok: false, error: "not_found" };
+      if (!RECIPIENT_EDITABLE.includes(card.status)) {
+        return { ok: false, error: "not_editable" };
+      }
+      if (card.expires_at === null || card.expires_at < today) {
+        return { ok: false, error: "expired" };
+      }
+
+      call.wrote = true;
+      const { data: taken, error: writeError } = await call.db
+        .from("gift_cards")
+        .update({ recipient_email: email, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .in("status", RECIPIENT_EDITABLE)
+        .gte("expires_at", today)
+        .select("id");
+      if (writeError) throw new Error("write");
+      if (((taken ?? []) as unknown[]).length === 0) {
+        // Redeemed, cancelled or gone between the read and the write.
+        return { ok: false, error: "not_editable" };
+      }
+      console.info(
+        `[gifts] the recipient address of gift ${id} was corrected by team member ${call.team.userId}`,
+      );
+      return { ok: true };
     },
   );
   return run.done ? run.value : { ok: false, error: run.error };

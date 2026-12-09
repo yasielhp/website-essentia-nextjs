@@ -103,6 +103,19 @@ export function canCancel(card: Pick<GiftCardView, "status">) {
   return card.status === "paid" || card.status === "delivered";
 }
 
+/**
+ * Whether the team may correct the address it is sent to: a card that still
+ * works (paid or delivered, not past its last day). The server holds the same
+ * rule in its one conditional write.
+ */
+export function canEditRecipient(
+  card: Pick<GiftCardView, "status" | "expired">,
+) {
+  return (
+    (card.status === "paid" || card.status === "delivered") && !card.expired
+  );
+}
+
 /** Whether the team may put it back: only a redeemed card. */
 export function canRestore(card: Pick<GiftCardView, "status">) {
   return card.status === "redeemed";

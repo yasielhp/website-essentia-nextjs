@@ -3,6 +3,7 @@ import { formatLongDate } from "@/utils/format";
 import type { GiftCopy } from "../_lib/copy";
 import {
   canCancel,
+  canEditRecipient,
   canRedeem,
   canRestore,
   canResend,
@@ -27,6 +28,7 @@ export function GiftTable({
   onResend,
   onCancel,
   onRestore,
+  onEditRecipient,
 }: {
   cards: GiftCardView[];
   copy: GiftCopy;
@@ -37,6 +39,7 @@ export function GiftTable({
   onResend: (card: GiftCardView) => void;
   onCancel: (card: GiftCardView) => void;
   onRestore: (card: GiftCardView) => void;
+  onEditRecipient: (card: GiftCardView) => void;
 }) {
   const c = copy.columns;
   return (
@@ -126,6 +129,16 @@ export function GiftTable({
                       onClick={() => onResend(card)}
                     >
                       {copy.resend.action}
+                    </button>
+                  ) : null}
+                  {canEditRecipient(card) ? (
+                    <button
+                      type="button"
+                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
+                      disabled={busyId !== null}
+                      onClick={() => onEditRecipient(card)}
+                    >
+                      {copy.recipient.action}
                     </button>
                   ) : null}
                   {canRestore(card) ? (

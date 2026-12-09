@@ -51,6 +51,7 @@ let redeem: typeof import("./admin").redeemGiftCardCore;
 let resend: typeof import("./admin").resendGiftCardCore;
 let cancel: typeof import("./admin").cancelGiftCardCore;
 let restore: typeof import("./admin").restoreGiftCardCore;
+let fixRecipient: typeof import("./admin").updateRecipientEmailCore;
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const BOOKING = "22222222-2222-4222-8222-222222222222";
@@ -102,6 +103,7 @@ beforeAll(async () => {
     resendGiftCardCore: resend,
     cancelGiftCardCore: cancel,
     restoreGiftCardCore: restore,
+    updateRecipientEmailCore: fixRecipient,
   } = await import("./admin"));
 });
 
@@ -917,5 +919,219 @@ describe("sending a card again", () => {
     } finally {
       process.env.RESEND_API_KEY = "re_test";
     }
+  });
+});
+
+describe("finding a card by its code or its order (past the list's cap)", () => {
+  /** 501 newer cards and one old one: the old one is past the cap. */
+  const crowded = () =>
+    giftsDb([
+      ...Array.from({ length: 501 }, (_, i) =>
+        gift({
+          id: `new-${i}`,
+          created_at: `2026-11-${String((i % 28) + 1).padStart(2, "0")}`,
+          code: `ESS-NEW${String(i).padStart(5, "0")}`,
+          redsys_order: `${String(10000000 + i)}G001`,
+        }),
+      ),
+      gift({
+        id: "old",
+        created_at: "2025-01-01",
+        code: "ESS-QRSTUVWX",
+        redsys_order: "87654321G009",
+        status: "delivered",
+      }),
+    ]);
+
+  test("the list stops at its cap, and the old card is not on it", async () => {
+    current = crowded();
+    const reply = await list("token");
+    if (!reply.ok) throw new Error("expected a list");
+    expect(reply.truncated).toBe(true);
+    expect(reply.cards.some((c) => c.id === "old")).toBe(false);
+  });
+
+  test("its code, typed as the team types it (spaces, lower case), finds it, and only it", async () => {
+    current = crowded();
+    const reply = await list("token", { query: "  ess-qrstuvwx " });
+    if (!reply.ok) throw new Error("expected a list");
+    expect(reply.cards.map((c) => c.id)).toEqual(["old"]);
+    expect(reply.truncated).toBe(false);
+    expect(reply.hiddenUnpaid).toBe(0);
+    // Exact, on the server: one read by the code, no status filter.
+    const read = current.calls.find(
+      (c) => c.kind === "select" && c.filters.includes('eq(code,"ESS-QRSTUVWX")'),
+    );
+    expect(read?.filters.some((f) => f.startsWith("in(status"))).toBe(false);
+  });
+
+  test("its bank order finds it too (the number a booking's history names)", async () => {
+    current = crowded();
+    const reply = await list("token", { query: "87654321g009" });
+    if (!reply.ok) throw new Error("expected a list");
+    expect(reply.cards.map((c) => c.id)).toEqual(["old"]);
+  });
+
+  test("a code nobody has is an empty answer, not an error", async () => {
+    current = crowded();
+    const reply = await list("token", { query: "ESS-ZZZZZZZZ" });
+    expect(reply).toEqual({
+      ok: true,
+      cards: [],
+      truncated: false,
+      hiddenUnpaid: 0,
+    });
+  });
+
+  test("anything that is not a whole code or order is `invalid`, and nothing is read: no partial match", async () => {
+    current = crowded();
+    for (const query of ["ESS-QRST", "QRSTUVWX", "%", "ess-*", "", "a".repeat(65)]) {
+      expect(await list("token", { query })).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(await list("token", { query: "ESS-QRSTUVWX", other: 1 })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(current.calls).toEqual([]);
+  });
+
+  test("an outsider is `forbidden` before the query is even judged", async () => {
+    current = crowded();
+    who = "partner";
+    expect(await list("token", { query: "nonsense" })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(current.calls).toEqual([]);
+  });
+});
+
+describe("correcting the recipient's address", () => {
+  const NEW = "lucia.bien@example.test";
+
+  test("one conditional write of the address alone, then «Reenviar» sends to the new one", async () => {
+    card().status = "delivered";
+    card().delivered_at = "2026-12-01T10:00:00Z";
+    card().delivery_claimed_at = "2026-12-01T09:59:00Z";
+    const logs = spyOn(console, "info").mockImplementation(() => {});
+    const reply = await fixRecipient("token", { id: ID, email: ` ${NEW} ` });
+    const logged = JSON.stringify(logs.mock.calls);
+    logs.mockRestore();
+    expect(reply).toEqual({ ok: true });
+    expect(card().recipient_email).toBe(NEW);
+    const writes = current.calls.filter((c) => c.kind === "update");
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(writes[0]!.patch!).sort()).toEqual([
+      "recipient_email",
+      "updated_at",
+    ]);
+    expect(writes[0]!.filters).toContain(`eq(id,"${ID}")`);
+    expect(writes[0]!.filters).toContain('in(status,["paid","delivered"])');
+    expect(writes[0]!.filters).toContain('gte(expires_at,"2026-12-07")');
+    // The audit line: the card and who did it, never an address.
+    expect(logged).toContain(ID);
+    expect(logged).toContain("u-admin");
+    expect(logged).not.toContain("@");
+    expect(logged).not.toContain("lucia");
+
+    who = { userId: "u-after-fix", role: "staff" };
+    expect(await resend("token", { id: ID })).toEqual({ ok: true });
+    expect(mails).toEqual([{ to: NEW, blindCopy: false }]);
+  });
+
+  test("a card not sent yet is sent to the new address on its day", async () => {
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: true,
+    });
+    expect(card().status).toBe("paid");
+    expect(card().recipient_email).toBe(NEW);
+  });
+
+  test("never on a card redeemed, cancelled or never paid, nor past its last day", async () => {
+    for (const status of ["redeemed", "cancelled", "pending", "failed"]) {
+      current = giftsDb([paidGift({ id: ID, status })]);
+      expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+        ok: false,
+        error: "not_editable",
+      });
+      expect(card().recipient_email).toBe("lucia@example.test");
+    }
+    current = giftsDb([paidGift({ id: ID, expires_at: "2026-12-06" })]);
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: false,
+      error: "expired",
+    });
+    // Its last day still counts.
+    current = giftsDb([paidGift({ id: ID, expires_at: "2026-12-07" })]);
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: true,
+    });
+  });
+
+  test("a card redeemed or cancelled between the read and the write is not touched", async () => {
+    current = giftsDb([paidGift({ id: ID })], {
+      beforeUpdate: (patch, rows) => {
+        if ("recipient_email" in patch) rows[0]!.status = "cancelled";
+      },
+    });
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: false,
+      error: "not_editable",
+    });
+    expect(card().recipient_email).toBe("lucia@example.test");
+  });
+
+  test("the input is strict and the address must be one", async () => {
+    for (const input of [
+      {},
+      { id: ID },
+      { id: ID, email: "not an address" },
+      { id: ID, email: `${"a".repeat(250)}@x.es` },
+      { id: "nope", email: NEW },
+      { id: ID, email: NEW, status: "paid" },
+      null,
+    ]) {
+      expect(await fixRecipient("token", input)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    current = giftsDb([]);
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  test("for admin and staff; a partner or a stranger is `forbidden` and nothing is read", async () => {
+    for (const other of ["partner", "stranger"] as const) {
+      who = other;
+      expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+        ok: false,
+        error: "forbidden",
+      });
+    }
+    expect(current.calls).toEqual([]);
+    who = { userId: "u-staff", role: "staff" };
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: true,
+    });
+  });
+
+  test("a failed write is `failed`, and the database's text (the row) is never in a log", async () => {
+    current = giftsDb([paidGift({ id: ID })], {
+      updateError: () => ({ code: "42501", message: "lucia@example.test" }),
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(await fixRecipient("token", { id: ID, email: NEW })).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(logged).not.toContain("@");
   });
 });
