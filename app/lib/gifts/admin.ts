@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bookingAccess } from "@/lib/bookings/booking-access";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
+import { selectInChunks } from "@/lib/chunk-ids";
 import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
 import { canaryToday } from "@/lib/gifts/rules";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
@@ -73,6 +74,15 @@ export type GiftCardView = {
    * (`isResendable`, the rule `resendCard` applies again on the server).
    */
   resendable: boolean;
+  /**
+   * For a REDEEMED card linked to a booking: `cancelled` when that booking
+   * has been cancelled since, so the team checks whether to put the card back
+   * («Reponer», by the 24-hour rule of Terms 3.2, which is the team's call:
+   * nothing puts it back by itself, owner's decision of 2026-12-09);
+   * `unreadable` when the booking could not be read (said, never guessed).
+   * Null otherwise: not redeemed, no booking linked, or the booking stands.
+   */
+  redeemedBooking: "cancelled" | "unreadable" | null;
 };
 
 export type GiftListReply =
@@ -110,16 +120,27 @@ type Row = {
   payment_flag: GiftCardView["paymentFlag"];
   receipt_claimed_at: string | null;
   delivery_claimed_at: string | null;
+  redeemed_booking_id: string | null;
 };
 
 const LIST_FIELDS =
-  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at";
+  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at, redeemed_booking_id";
 
 const PAID_STATES = ["paid", "delivered", "redeemed"];
 
-/** One row as the screen gets it (what is derived is decided here, once). */
-export function toGiftView(row: Row, now: Date): GiftCardView {
+/**
+ * One row as the screen gets it (what is derived is decided here, once).
+ * `bookingStatus` is the status of the booking a redeemed card is linked to,
+ * as read; `undefined` when it was not read or is gone, `null` when the read
+ * failed.
+ */
+export function toGiftView(
+  row: Row,
+  now: Date,
+  bookingStatus?: string | null,
+): GiftCardView {
   const today = canaryToday(now);
+  const linked = row.status === "redeemed" && row.redeemed_booking_id !== null;
   return {
     id: row.id,
     code: row.code,
@@ -151,7 +172,49 @@ export function toGiftView(row: Row, now: Date): GiftCardView {
       row.expires_at !== null &&
       row.expires_at < today,
     resendable: isResendable(row, now),
+    redeemedBooking: !linked
+      ? null
+      : bookingStatus === null
+        ? "unreadable"
+        : bookingStatus === "cancelled"
+          ? "cancelled"
+          : null,
   };
+}
+
+/**
+ * The status of the booking each REDEEMED card on the page was used for, by
+ * the booking's id, or null when that read failed (the list still shows, and
+ * the cards say the booking could not be checked). Only the id and the status
+ * are read; a hundred ids a request (`selectInChunks`: the ids travel in the
+ * address). A card whose booking is gone has its link cleared by the database
+ * (ON DELETE SET NULL), so it is not asked for.
+ */
+async function readLinkedBookings(
+  db: TeamCall["db"],
+  rows: Row[],
+): Promise<Map<string, string> | null> {
+  const ids = rows
+    .filter((row) => row.status === "redeemed" && row.redeemed_booking_id)
+    .map((row) => row.redeemed_booking_id as string);
+  const statuses = new Map<string, string>();
+  if (ids.length === 0) return statuses;
+  try {
+    const { data, error } = await selectInChunks(ids, (chunk) =>
+      db.from("bookings").select("id, status").in("id", chunk),
+    );
+    if (error || !Array.isArray(data)) {
+      console.error("[gifts] list: the redeemed cards' bookings could not be read");
+      return null;
+    }
+    for (const booking of data as { id: string; status: string }[]) {
+      statuses.set(booking.id, String(booking.status));
+    }
+    return statuses;
+  } catch {
+    console.error("[gifts] list: the redeemed cards' bookings could not be read");
+    return null;
+  }
 }
 
 /** The cards, newest first. Unpaid orders are left out unless `includeUnpaid`. */
@@ -185,10 +248,22 @@ export async function listGiftCardsCore(
             .limit(1000);
       if (hidden.error) throw new Error("read");
 
-      const rows = read.data as Row[];
+      const rows = (read.data as Row[]).slice(0, LIST_CAP + 1);
+      const shown = rows.slice(0, LIST_CAP);
+      const bookingStatus = await readLinkedBookings(db, shown);
       const now = new Date();
       return {
-        cards: rows.slice(0, LIST_CAP).map((row) => toGiftView(row, now)),
+        cards: shown.map((row) =>
+          toGiftView(
+            row,
+            now,
+            bookingStatus === null
+              ? null
+              : row.redeemed_booking_id
+                ? bookingStatus.get(row.redeemed_booking_id)
+                : undefined,
+          ),
+        ),
         truncated: rows.length > LIST_CAP,
         hiddenUnpaid: ((hidden.data ?? []) as unknown[]).length,
       };

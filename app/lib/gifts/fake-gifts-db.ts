@@ -33,6 +33,8 @@ export type Hooks = {
    * team cancels while the cron is about to stamp it).
    */
   beforeUpdate?: (patch: Row, rows: Row[]) => void;
+  /** An error to answer a read of this table with (the others still work). */
+  failReadOf?: { table: string; error: unknown };
 };
 
 /**
@@ -164,6 +166,9 @@ export function giftsDb(
       calls.push({ kind, filters: [...filters], ...(patch ? { patch } : {}) });
       if (hooks.throwAll) throw new Error("the database is down");
       if (hooks.failAll) return { data: null, error: hooks.failAll };
+      if (kind === "select" && hooks.failReadOf?.table === table) {
+        return { data: null, error: hooks.failReadOf.error };
+      }
 
       if (kind === "insert") {
         const made = (inserted ?? []).map((row, index) => ({

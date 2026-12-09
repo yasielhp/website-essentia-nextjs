@@ -108,6 +108,23 @@ export function canRestore(card: Pick<GiftCardView, "status">) {
   return card.status === "redeemed";
 }
 
+/**
+ * The line drawn beside «Reponer» when the booking a redeemed card paid for
+ * was cancelled since (the team checks the 24-hour rule and decides; nothing
+ * puts the card back by itself), or could not be read. Null otherwise.
+ */
+export function restoreFlag(
+  copy: GiftCopy,
+  card: Pick<GiftCardView, "status" | "redeemedBooking">,
+): string | null {
+  if (card.status !== "redeemed") return null;
+  if (card.redeemedBooking === "cancelled") return copy.flags.bookingCancelled;
+  if (card.redeemedBooking === "unreadable") {
+    return copy.flags.bookingUnreadable;
+  }
+  return null;
+}
+
 /** An error key from the server as the screen's own line, never the key itself. */
 export function errorText(copy: GiftCopy, key: string): string {
   return (copy.errors as Record<string, string>)[key] ?? copy.errors.failed;

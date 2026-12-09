@@ -237,6 +237,82 @@ describe("the list", () => {
     expect(by.used!.resendable).toBe(false);
   });
 
+  test("a redeemed card whose booking was cancelled says so, for «Reponer»; one whose booking stands does not", async () => {
+    const B2 = "33333333-3333-4333-8333-333333333333";
+    const B3 = "44444444-4444-4444-8444-444444444444";
+    current = giftsDb(
+      [
+        gift({
+          id: "cancelled-booking",
+          status: "redeemed",
+          redeemed_at: "2026-12-05T10:00:00Z",
+          redeemed_booking_id: BOOKING,
+        }),
+        gift({
+          id: "standing-booking",
+          status: "redeemed",
+          redeemed_at: "2026-12-05T10:00:00Z",
+          redeemed_booking_id: B2,
+        }),
+        // Redeemed with no booking named, and a booking that is gone.
+        gift({ id: "no-booking", status: "redeemed", redeemed_booking_id: null }),
+        gift({
+          id: "gone-booking",
+          status: "redeemed",
+          redeemed_booking_id: B3,
+        }),
+        gift({ id: "paid" }),
+      ],
+      {},
+      {
+        bookings: [
+          { id: BOOKING, status: "cancelled" },
+          { id: B2, status: "confirmed" },
+        ],
+      },
+    );
+    const reply = await list("token");
+    if (!reply.ok) throw new Error("expected a list");
+    const by = Object.fromEntries(reply.cards.map((c) => [c.id, c]));
+    expect(by["cancelled-booking"]!.redeemedBooking).toBe("cancelled");
+    expect(by["standing-booking"]!.redeemedBooking).toBeNull();
+    expect(by["no-booking"]!.redeemedBooking).toBeNull();
+    expect(by["gone-booking"]!.redeemedBooking).toBeNull();
+    expect(by.paid!.redeemedBooking).toBeNull();
+    // Only the redeemed cards' bookings are asked for, by id, id and status.
+    const bookingReads = current.calls.filter(
+      (c) => c.kind === "select" && c.filters.some((f) => f.startsWith("in(id,")),
+    );
+    expect(bookingReads).toHaveLength(1);
+    expect(bookingReads[0]!.filters[0]).toBe(
+      `in(id,${JSON.stringify([BOOKING, B2, B3])})`,
+    );
+    // Nothing is written: the list only tells; the team decides.
+    expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+  });
+
+  test("a booking read that fails is said on the card, never guessed, and the list still shows", async () => {
+    current = giftsDb(
+      [
+        gift({
+          id: "r",
+          status: "redeemed",
+          redeemed_booking_id: BOOKING,
+        }),
+        gift({ id: "p" }),
+      ],
+      { failReadOf: { table: "bookings", error: { code: "XX000" } } },
+      { bookings: [{ id: BOOKING, status: "cancelled" }] },
+    );
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const reply = await list("token");
+    quiet.mockRestore();
+    if (!reply.ok) throw new Error("expected a list");
+    const by = Object.fromEntries(reply.cards.map((c) => [c.id, c]));
+    expect(by.r!.redeemedBooking).toBe("unreadable");
+    expect(by.p!.redeemedBooking).toBeNull();
+  });
+
   test("unpaid orders are left out and counted, unless asked for", async () => {
     current = giftsDb([
       gift({ id: "a" }),

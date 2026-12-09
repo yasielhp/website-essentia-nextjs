@@ -52,6 +52,10 @@ export type GiftCopy = {
     expired: string;
     /** A cancelled card: the money goes back by hand. */
     cancelled: string;
+    /** Beside «Reponer»: the booking the card paid for was cancelled. */
+    bookingCancelled: string;
+    /** Beside «Reponer»: that booking could not be read. */
+    bookingUnreadable: string;
   };
   redeem: {
     action: string;
@@ -154,6 +158,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Caducada.",
       cancelled:
         "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura bajo el código.",
+      bookingCancelled: "Reserva cancelada: revisar Reponer",
+      bookingUnreadable: "No se pudo comprobar la reserva canjeada.",
     },
     redeem: {
       action: "Canjear",
@@ -251,6 +257,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Expired.",
       cancelled:
         "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown under the code.",
+      bookingCancelled: "Booking cancelled: check Put back",
+      bookingUnreadable: "The redeemed booking could not be checked.",
     },
     redeem: {
       action: "Redeem",

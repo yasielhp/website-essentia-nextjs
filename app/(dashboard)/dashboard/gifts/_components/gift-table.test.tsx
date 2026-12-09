@@ -12,6 +12,7 @@ import {
   deliveryLabel,
   errorText,
   noticesOf,
+  restoreFlag,
   statusLabel,
 } from "../_lib/view";
 import { GiftTable } from "./gift-table";
@@ -40,6 +41,7 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
   receiptPending: false,
   expired: false,
   resendable: true,
+  redeemedBooking: null,
   ...over,
 });
 
@@ -173,6 +175,38 @@ describe("the gift cards table", () => {
     expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
   });
 
+  test("a redeemed card whose booking was cancelled says so beside «Reponer», in both languages", () => {
+    expect(GIFT_COPY.es.flags.bookingCancelled).toBe(
+      "Reserva cancelada: revisar Reponer",
+    );
+    expect(GIFT_COPY.en.flags.bookingCancelled).toBe(
+      "Booking cancelled: check Put back",
+    );
+    for (const locale of ["es", "en"] as const) {
+      const copy = GIFT_COPY[locale];
+      const html = render(
+        [card({ status: "redeemed", redeemedBooking: "cancelled" })],
+        locale,
+      );
+      const restoreAt = html.indexOf(`>${copy.restore.action}<`);
+      const flagAt = html.indexOf(copy.flags.bookingCancelled);
+      expect(restoreAt).toBeGreaterThan(0);
+      // In the same cell, right after the button.
+      expect(flagAt).toBeGreaterThan(restoreAt);
+      expect(html.slice(restoreAt, flagAt)).not.toContain("<td");
+
+      const unread = render(
+        [card({ status: "redeemed", redeemedBooking: "unreadable" })],
+        locale,
+      );
+      expect(unread).toContain(copy.flags.bookingUnreadable);
+
+      const standing = render([card({ status: "redeemed" })], locale);
+      expect(standing).not.toContain(copy.flags.bookingCancelled);
+      expect(standing).not.toContain("data-restore-flag");
+    }
+  });
+
   test("a card set for a later day offers no «Reenviar»: it goes by itself on its day", () => {
     const html = render(
       [card({ deliverOn: "2026-12-24", resendable: false })],
@@ -301,6 +335,21 @@ describe("what the screen says about a card", () => {
     // Set for a later day, or past its last day: the server says no.
     expect(canResend({ status: "paid", resendable: false })).toBe(false);
     expect(canResend({ status: "delivered", resendable: false })).toBe(false);
+  });
+
+  test("the flag beside «Reponer» is only for a redeemed card", () => {
+    expect(
+      restoreFlag(GIFT_COPY.es, {
+        status: "redeemed",
+        redeemedBooking: "cancelled",
+      }),
+    ).toBe(GIFT_COPY.es.flags.bookingCancelled);
+    expect(
+      restoreFlag(GIFT_COPY.es, { status: "paid", redeemedBooking: "cancelled" }),
+    ).toBeNull();
+    expect(
+      restoreFlag(GIFT_COPY.en, { status: "redeemed", redeemedBooking: null }),
+    ).toBeNull();
   });
 
   test("who may be cancelled and who may be put back", () => {

@@ -8,6 +8,7 @@ import {
   canResend,
   deliveryLabel,
   noticesOf,
+  restoreFlag,
   statusLabel,
 } from "../_lib/view";
 
@@ -136,6 +137,14 @@ export function GiftTable({
                     >
                       {copy.restore.action}
                     </button>
+                  ) : null}
+                  {restoreFlag(copy, card) ? (
+                    <span
+                      className="self-center text-xs font-medium whitespace-normal text-yellow-800"
+                      data-restore-flag=""
+                    >
+                      {restoreFlag(copy, card)}
+                    </span>
                   ) : null}
                   {canCancel(card) ? (
                     <button
