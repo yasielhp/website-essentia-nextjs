@@ -189,6 +189,9 @@ export function TermsEN() {
         treatment cannot be carried out for health reasons, Essentia may propose
         another suitable treatment.
       </p>
+      {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the
+          withdrawal asks for the buyer's e-mail address and the date of the
+          purchase, not the code), see the note there. */}
       <p>
         If you buy the card at a distance, you have 14 calendar days from the
         purchase to withdraw, provided the card has not been redeemed. To
@@ -196,8 +199,9 @@ export function TermsEN() {
         <a href="mailto:info@essentiawellnessclub.com">
           info@essentiawellnessclub.com
         </a>{" "}
-        giving the card&apos;s code; the amount will be refunded by the same
-        means of payment and the card will be cancelled. Otherwise, cards are
+        giving the email address you bought it with and the date of the
+        purchase; the amount will be refunded by the same means of payment and
+        the card will be cancelled. Otherwise, cards are
         non-refundable except where required by applicable law.
       </p>
 

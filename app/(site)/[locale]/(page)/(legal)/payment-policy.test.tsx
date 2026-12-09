@@ -1207,6 +1207,30 @@ describe("the Terms, on gift cards", () => {
     );
   });
 
+  test("to withdraw, the buyer gives what she has (her e-mail and the date of the purchase), never the code, which only the recipient receives", () => {
+    expect(termsEs).toContain(
+      "indicando el correo electrónico con el que la compró y la fecha de la compra",
+    );
+    expect(termsEn).toContain(
+      "giving the email address you bought it with and the date of the purchase",
+    );
+    expect(termsEs).not.toContain("indicando el código de la tarjeta");
+    expect(termsEn).not.toContain("giving the card's code");
+    expect(termsEn).not.toContain("giving the card’s code");
+    // The receipt the buyer gets has no code to give.
+    const receipt = readFileSync(
+      join(import.meta.dir, "../../../../../app/emails/templates/gift-receipt.ts"),
+      "utf8",
+    );
+    const receiptCode = receipt.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    expect(receiptCode).not.toMatch(/\bcode\b/);
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks.some((m) => /withdrawal/.test(m))).toBe(true);
+    }
+  });
+
   test("the services listed in clause 1 include the gift cards", () => {
     expect(termsEs).toContain("bonos de sesiones, tarjetas regalo,");
     expect(termsEn).toContain("session vouchers, gift cards,");

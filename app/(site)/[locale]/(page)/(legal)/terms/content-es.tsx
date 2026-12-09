@@ -211,6 +211,11 @@ export function TermsES() {
         tratamiento no puede realizarse por motivos de salud, Essentia podrá
         proponer otro tratamiento adecuado.
       </p>
+      {/* REVIEWED 2026-12-09 (same reviewer, same caveat, NOT a lawyer's
+          opinion): the withdrawal asks for what the BUYER has, the e-mail
+          address she bought with and the day of the purchase (her receipt,
+          gift-receipt.ts, carries no code: the code goes only to the
+          recipient). The 14 days are GIFT_WITHDRAWAL_DAYS (rules.ts). */}
       <p>
         Si adquiere la tarjeta a distancia, dispone de 14 días naturales desde
         la compra para desistir, siempre que la tarjeta no se haya canjeado.
@@ -218,8 +223,9 @@ export function TermsES() {
         <a href="mailto:info@essentiawellnessclub.com">
           info@essentiawellnessclub.com
         </a>{" "}
-        indicando el código de la tarjeta; se le devolverá el importe por el
-        mismo medio de pago y la tarjeta quedará sin efecto. Fuera de ese
+        indicando el correo electrónico con el que la compró y la fecha de la
+        compra; se le devolverá el importe por el mismo medio de pago y la
+        tarjeta quedará sin efecto. Fuera de ese
         supuesto, las tarjetas no son reembolsables salvo cuando así lo exija la
         legislación aplicable.
       </p>
