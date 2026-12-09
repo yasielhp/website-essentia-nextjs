@@ -2,7 +2,7 @@ import { z } from "zod";
 import { bookingAccess } from "@/lib/bookings/booking-access";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
-import { readGift, resendCard } from "@/lib/gifts/delivery";
+import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
 import { canaryToday } from "@/lib/gifts/rules";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 
@@ -67,6 +67,12 @@ export type GiftCardView = {
   receiptPending: boolean;
   /** Paid, not redeemed, and past its last day. */
   expired: boolean;
+  /**
+   * Whether «Reenviar» may send it now: already delivered, or paid and its
+   * day has come; never one set for a later day, never one past its last day
+   * (`isResendable`, the rule `resendCard` applies again on the server).
+   */
+  resendable: boolean;
 };
 
 export type GiftListReply =
@@ -112,7 +118,8 @@ const LIST_FIELDS =
 const PAID_STATES = ["paid", "delivered", "redeemed"];
 
 /** One row as the screen gets it (what is derived is decided here, once). */
-export function toGiftView(row: Row, today: string): GiftCardView {
+export function toGiftView(row: Row, now: Date): GiftCardView {
+  const today = canaryToday(now);
   return {
     id: row.id,
     code: row.code,
@@ -143,6 +150,7 @@ export function toGiftView(row: Row, today: string): GiftCardView {
       (row.status === "paid" || row.status === "delivered") &&
       row.expires_at !== null &&
       row.expires_at < today,
+    resendable: isResendable(row, now),
   };
 }
 
@@ -178,9 +186,9 @@ export async function listGiftCardsCore(
       if (hidden.error) throw new Error("read");
 
       const rows = read.data as Row[];
-      const today = canaryToday();
+      const now = new Date();
       return {
-        cards: rows.slice(0, LIST_CAP).map((row) => toGiftView(row, today)),
+        cards: rows.slice(0, LIST_CAP).map((row) => toGiftView(row, now)),
         truncated: rows.length > LIST_CAP,
         hiddenUnpaid: ((hidden.data ?? []) as unknown[]).length,
       };
@@ -545,17 +553,28 @@ export type ResendReply =
   | {
       ok: false;
       error:
-        TeamFailure | "invalid" | "not_found" | "not_sendable" | "rate_limited";
+        | TeamFailure
+        | "invalid"
+        | "not_found"
+        | "not_sendable"
+        | "expired"
+        | "scheduled"
+        | "in_progress"
+        | "rate_limited";
     };
 
 /** Per member of the team: a brake on a stuck button, in memory. */
 const resendBrake = createRateLimiter({ max: 10, windowMs: 10 * 60_000 });
 
 /**
- * Sends the recipient's card again, to the address on the card. A person
- * decides, so no stamp: the same email as the first time (no price), with the
- * team never BCC'd (the code is worth a session). Marks the card delivered if
- * it was not. Ten a member of the team in ten minutes.
+ * Sends the recipient's card again, to the address on the card: the same
+ * email as the first time (no price), with the team never BCC'd (the code is
+ * worth a session). Only a card that is due (already delivered, or paid and
+ * its day has come): one set for a later day is `scheduled` and goes by
+ * itself, one past its last day is `expired`. It takes the same claim the cron
+ * takes (`resendCard`), so a press while the cron sends that card is
+ * `in_progress` and sends nothing. Marks the card delivered if it was not.
+ * Ten a member of the team in ten minutes.
  */
 export async function resendGiftCardCore(
   accessToken: string | null,
@@ -576,10 +595,7 @@ export async function resendGiftCardCore(
       if (!row) return { ok: false, error: "not_found" };
       call.wrote = true;
       const outcome = await resendCard(call.db, row);
-      if (outcome === "not_sendable") {
-        return { ok: false, error: "not_sendable" };
-      }
-      return outcome === "sent" ? { ok: true } : { ok: false, error: "failed" };
+      return outcome === "sent" ? { ok: true } : { ok: false, error: outcome };
     },
   );
   return run.done ? run.value : { ok: false, error: run.error };

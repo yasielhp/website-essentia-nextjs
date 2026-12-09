@@ -205,10 +205,36 @@ describe("the list", () => {
     expect(by.a!.receiptPending).toBe(false);
     expect(by.d!.expired).toBe(true);
     expect(by.a!.expired).toBe(false);
+    // «Reenviar»: a card due now, never one past its day.
+    expect(by.a!.resendable).toBe(true);
+    expect(by.d!.resendable).toBe(false);
     // The bank's order is, to match a card against the Redsys portal.
     expect(by.a!.redsysOrder).toBe("12345678G001");
     // The dedication is not for the list.
     expect(JSON.stringify(reply)).not.toContain("cariño");
+  });
+
+  test("«Reenviar» is offered for a card sent or due, not for one set for a later day", async () => {
+    current = giftsDb([
+      gift({ id: "now", deliver_on: null }),
+      gift({ id: "today", deliver_on: "2026-12-07" }),
+      gift({ id: "later", deliver_on: "2026-12-24" }),
+      gift({
+        id: "sent",
+        status: "delivered",
+        deliver_on: "2026-12-01",
+        delivered_at: "2026-12-01T08:00:00Z",
+      }),
+      gift({ id: "used", status: "redeemed" }),
+    ]);
+    const reply = await list("token");
+    if (!reply.ok) throw new Error("expected a list");
+    const by = Object.fromEntries(reply.cards.map((c) => [c.id, c]));
+    expect(by.now!.resendable).toBe(true);
+    expect(by.today!.resendable).toBe(true);
+    expect(by.later!.resendable).toBe(false);
+    expect(by.sent!.resendable).toBe(true);
+    expect(by.used!.resendable).toBe(false);
   });
 
   test("unpaid orders are left out and counted, unless asked for", async () => {
@@ -742,17 +768,59 @@ describe("sending a card again", () => {
   });
 
   test("ten in ten minutes for a member of the team, then `rate_limited`; another member is not held", async () => {
+    // Twelve cards: one card pressed twice in a row is a send on its way
+    // (`in_progress`), not what this test is about.
+    const ids = Array.from(
+      { length: 12 },
+      (_, i) => `11111111-1111-4111-8111-1111111111${String(i).padStart(2, "0")}`,
+    );
+    current = giftsDb(ids.map((id) => paidGift({ id })));
     who = { userId: "u-brake", role: "staff" };
     for (let i = 0; i < 10; i++) {
-      expect((await resend("token", { id: ID })).ok).toBe(true);
+      expect((await resend("token", { id: ids[i] })).ok).toBe(true);
     }
-    expect(await resend("token", { id: ID })).toEqual({
+    expect(await resend("token", { id: ids[10] })).toEqual({
       ok: false,
       error: "rate_limited",
     });
     expect(mails).toHaveLength(10);
     who = { userId: "u-other", role: "admin" };
-    expect((await resend("token", { id: ID })).ok).toBe(true);
+    expect((await resend("token", { id: ids[10] })).ok).toBe(true);
+  });
+
+  test("a card set for a later day is not sent early: `scheduled`, and nothing is written", async () => {
+    // A member of her own: the brake is per member and kept in memory.
+    who = { userId: "u-scheduled", role: "staff" };
+    card().deliver_on = "2026-12-24";
+    expect(await resend("token", { id: ID })).toEqual({
+      ok: false,
+      error: "scheduled",
+    });
+    expect(mails).toEqual([]);
+    expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+    // Its day has come: now it goes.
+    card().deliver_on = "2026-12-07";
+    expect(await resend("token", { id: ID })).toEqual({ ok: true });
+  });
+
+  test("a card past its last day is not sent: `expired`", async () => {
+    who = { userId: "u-expired", role: "staff" };
+    card().expires_at = "2026-12-06";
+    expect(await resend("token", { id: ID })).toEqual({
+      ok: false,
+      error: "expired",
+    });
+    expect(mails).toEqual([]);
+  });
+
+  test("a press while the cron is sending the card sends nothing: `in_progress`", async () => {
+    who = { userId: "u-in-progress", role: "staff" };
+    card().delivery_claimed_at = "2026-12-07T11:59:30.000Z";
+    expect(await resend("token", { id: ID })).toEqual({
+      ok: false,
+      error: "in_progress",
+    });
+    expect(mails).toEqual([]);
   });
 
   test("with no mail key nothing is sent and it says `failed`", async () => {

@@ -29,6 +29,19 @@ type Loaded =
       hiddenUnpaid: number;
     };
 
+/**
+ * Answers to «Reenviar» after which the row in front of the person is out of
+ * date (sent meanwhile, past its day, or changed): the list is read again.
+ */
+const RESEND_STALE: string[] = [
+  "timeout",
+  "not_found",
+  "not_sendable",
+  "expired",
+  "scheduled",
+  "in_progress",
+];
+
 /** A guid, as the booking page's address shows it. */
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -191,7 +204,7 @@ export function GiftList() {
           ? { tone: "ok", text: copy.resend.done }
           : { tone: "error", text: errorText(copy, reply.error) },
       );
-      if (reply.ok || reply.error === "timeout") reload();
+      if (reply.ok || RESEND_STALE.includes(reply.error)) reload();
     } catch {
       setNotice({ tone: "error", text: errorText(copy, "failed") });
     } finally {

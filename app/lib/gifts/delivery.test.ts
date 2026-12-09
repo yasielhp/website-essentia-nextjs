@@ -37,6 +37,7 @@ let isCardDue: typeof import("./delivery").isCardDue;
 let isCardExpired: typeof import("./delivery").isCardExpired;
 let sendCard: typeof import("./delivery").sendCard;
 let sendReceipt: typeof import("./delivery").sendReceipt;
+let resendCard: typeof import("./delivery").resendCard;
 
 beforeAll(async () => {
   process.env.RESEND_API_KEY = "re_test";
@@ -54,9 +55,8 @@ beforeAll(async () => {
       return { sent: 1, ids: ["e-1"], error: null, rejected: false };
     },
   }));
-  ({ isCardDue, isCardExpired, sendCard, sendReceipt } = await import(
-    "./delivery"
-  ));
+  ({ isCardDue, isCardExpired, sendCard, sendReceipt, resendCard } =
+    await import("./delivery"));
 });
 
 afterAll(() => {
@@ -151,6 +151,117 @@ describe("sending the card", () => {
     expect(card().status).toBe("cancelled");
     expect(card().delivery_claimed_at).toBeNull();
     expect(card().delivered_at).toBeNull();
+  });
+});
+
+describe("the team's «Reenviar»", () => {
+  const resend = (over: Row = {}) => {
+    Object.assign(card(), over);
+    return resendCard(db(), { ...card() } as unknown as GiftRow, new Date());
+  };
+
+  test("a card due now (paid right after payment, or its day has come) goes, takes the claim and is marked delivered", async () => {
+    expect(await resend()).toBe("sent");
+    expect(mails).toEqual([{ to: "lucia@example.test", blindCopy: false }]);
+    expect(card().status).toBe("delivered");
+    expect(card().delivery_claimed_at).toBe(NOW.toISOString());
+
+    current = giftsDb([paidGift()]);
+    mails = [];
+    expect(await resend({ deliver_on: "2026-12-07" })).toBe("sent");
+    expect(await resend({ deliver_on: "2026-12-01" })).toBe("in_progress");
+    expect(mails).toHaveLength(1);
+  });
+
+  test("never a card set for a later day: nothing is written or sent, it goes by itself on its day", async () => {
+    expect(await resend({ deliver_on: "2026-12-08" })).toBe("scheduled");
+    expect(mails).toEqual([]);
+    expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+    expect(card().status).toBe("paid");
+    expect(card().delivery_claimed_at).toBeNull();
+  });
+
+  test("never a card past its last day, sent before or not", async () => {
+    expect(await resend({ expires_at: "2026-12-06" })).toBe("expired");
+    expect(
+      await resend({
+        status: "delivered",
+        delivered_at: "2026-11-01T10:00:00Z",
+        expires_at: "2026-12-06",
+      }),
+    ).toBe("expired");
+    expect(mails).toEqual([]);
+  });
+
+  test("a card already delivered can be sent again, and stays delivered", async () => {
+    expect(
+      await resend({
+        status: "delivered",
+        delivered_at: "2026-12-01T10:00:00Z",
+        delivery_claimed_at: "2026-12-01T09:59:00Z",
+      }),
+    ).toBe("sent");
+    expect(card().delivered_at).toBe("2026-12-01T10:00:00Z");
+    expect(card().status).toBe("delivered");
+  });
+
+  test("a claim younger than two minutes is a send on its way: nothing is written or sent", async () => {
+    expect(
+      await resend({ delivery_claimed_at: "2026-12-07T09:59:00.000Z" }),
+    ).toBe("in_progress");
+    expect(mails).toEqual([]);
+    expect(card().delivery_claimed_at).toBe("2026-12-07T09:59:00.000Z");
+  });
+
+  test("an older claim on a card never delivered (a send nobody knows went) is taken over and sent", async () => {
+    expect(
+      await resend({ delivery_claimed_at: "2026-12-07T09:00:00.000Z" }),
+    ).toBe("sent");
+    expect(mails).toHaveLength(1);
+    expect(card().delivery_claimed_at).toBe(NOW.toISOString());
+    expect(card().status).toBe("delivered");
+  });
+
+  test("the cron claiming the card between the press's read and its claim: the press sends nothing", async () => {
+    current = giftsDb([paidGift()], {
+      beforeUpdate: (patch, rows) => {
+        // The cron's stamp lands first.
+        if ("delivery_claimed_at" in patch && rows[0]!.delivery_claimed_at === null) {
+          rows[0]!.delivery_claimed_at = "2026-12-07T09:59:59.000Z";
+        }
+      },
+    });
+    expect(await resend()).toBe("in_progress");
+    expect(mails).toEqual([]);
+  });
+
+  test("the cron and a press at the same moment: ONE email", async () => {
+    const read = { ...card() } as unknown as GiftRow;
+    const outcomes = await Promise.all([
+      sendCard(db(), read),
+      resendCard(db(), read, new Date()),
+    ]);
+    expect(mails).toHaveLength(1);
+    expect(outcomes.filter((o) => o === "sent")).toHaveLength(1);
+  });
+
+  test("a refusal gives the claim back as it was; no answer keeps it", async () => {
+    mailAnswer = "refused";
+    expect(await resend()).toBe("failed");
+    expect(card().delivery_claimed_at).toBeNull();
+    expect(card().status).toBe("paid");
+
+    mailAnswer = "unknown";
+    expect(await resend()).toBe("failed");
+    expect(card().delivery_claimed_at).toBe(NOW.toISOString());
+    expect(card().status).toBe("paid");
+  });
+
+  test("a card that is not paid or delivered is not sendable", async () => {
+    for (const status of ["redeemed", "cancelled", "pending", "failed"]) {
+      expect(await resend({ status })).toBe("not_sendable");
+    }
+    expect(mails).toEqual([]);
   });
 });
 

@@ -311,20 +311,113 @@ export async function sendCard(db: Db, row: GiftRow): Promise<SendOutcome> {
 }
 
 /**
- * The team's re-send of a card: no stamp (a person decides), the same email.
- * Marks it delivered if it was not. `ok` is whether Resend took it.
+ * How long a claim of a card is taken to be a send still on its way (the
+ * cron's or the webhook's, or another press of «Reenviar»): a run sends within
+ * a minute of stamping. An older claim with no delivery is a send whose fate
+ * is unknown, which is exactly what «Reenviar» is for.
+ */
+export const CLAIM_IN_FLIGHT_MS = 2 * 60_000;
+
+/** Whether the team may send a card now (`resendCard` decides the same). */
+export function isResendable(
+  row: Pick<GiftRow, "status" | "deliver_on" | "expires_at">,
+  now: Date = new Date(),
+): boolean {
+  if (isCardExpired(row, now)) return false;
+  if (row.status === "delivered") return true;
+  return (
+    row.status === "paid" &&
+    (row.deliver_on === null || row.deliver_on <= canaryToday(now))
+  );
+}
+
+export type ResendOutcome =
+  | "sent"
+  | "failed"
+  | "not_sendable"
+  /** Past its last day: it would arrive unusable. */
+  | "expired"
+  /** Paid and set for a later day: it goes by itself on that day. */
+  | "scheduled"
+  /** Somebody else is sending it right now, or it changed under the press. */
+  | "in_progress";
+
+/**
+ * The team's «Reenviar»: the same email, to the address on the card.
+ *
+ * ONLY A CARD THAT IS DUE: one already delivered, or paid and whose day has
+ * come (right after the payment, or its `deliver_on` is today or past). A card
+ * set for a later day is NOT sent early (`scheduled`): it goes by itself on its
+ * day. Never a card past its last day (`expired`).
+ *
+ * IT TAKES THE SAME CLAIM AS THE CRON, so a press while the cron or the webhook
+ * sends the same card cannot make two emails: `delivery_claimed_at` is moved
+ * from the value read to a new one by ONE conditional update (null, or the
+ * exact claim read, and the card still `paid` or `delivered`), and only the
+ * caller whose update landed sends. A claim younger than `CLAIM_IN_FLIGHT_MS`
+ * is a send on its way (`in_progress`, nothing written); an older one on a card
+ * never delivered is a send whose fate is unknown, and taking it over is the
+ * point of the button. As in the cron, the claim is given back (to what it
+ * was) only when Resend explicitly refused; a send with no answer keeps it.
+ * Marks the card delivered when it was only paid.
  */
 export async function resendCard(
   db: Db,
   row: GiftRow,
-): Promise<"sent" | "failed" | "not_sendable"> {
+  now: Date = new Date(),
+): Promise<ResendOutcome> {
   if (!process.env.RESEND_API_KEY) return "failed";
   if (!row.code || !row.expires_at) return "not_sendable";
-  if (!["paid", "delivered"].includes(row.status)) return "not_sendable";
+  if (row.status !== "paid" && row.status !== "delivered") {
+    return "not_sendable";
+  }
+  if (isCardExpired(row, now)) return "expired";
+  if (!isResendable(row, now)) return "scheduled";
+
+  const held = row.delivery_claimed_at;
+  if (held !== null) {
+    const age = now.getTime() - new Date(held).getTime();
+    if (!Number.isFinite(age) || age < CLAIM_IN_FLIGHT_MS) return "in_progress";
+  }
+
+  const mine = now.toISOString();
+  const claim = db
+    .from("gift_cards")
+    .update({ delivery_claimed_at: mine })
+    .eq("id", row.id)
+    .in("status", ["paid", "delivered"]);
+  const { data, error } = await (
+    held === null
+      ? claim.is("delivery_claimed_at", null)
+      : claim.eq("delivery_claimed_at", held)
+  ).select("id");
+  if (error) {
+    console.error(`[gifts] could not claim the re-send of ${row.id}`);
+    return "failed";
+  }
+  if (((data ?? []) as unknown[]).length === 0) return "in_progress";
+
   const outcome = await send(cardEmail(row), row.id, "card");
-  if (outcome !== "sent") return "failed";
-  if (row.status === "paid") await markDelivered(db, row.id);
-  return "sent";
+  if (outcome === "sent") {
+    if (row.status === "paid") await markDelivered(db, row.id);
+    return "sent";
+  }
+  if (outcome === "refused") {
+    // Nothing left: the card is as it was before the press.
+    const { error: backError } = await db
+      .from("gift_cards")
+      .update({ delivery_claimed_at: held })
+      .eq("id", row.id)
+      .eq("delivery_claimed_at", mine);
+    if (backError) {
+      console.error(`[gifts] could not give back the re-send of ${row.id}`);
+    }
+  } else {
+    console.error(
+      `[gifts] the re-send of ${row.id} is claimed but not confirmed sent`,
+    );
+  }
+  return "failed";
 }
 
 /** One gift by id, with everything a send needs, or null. */

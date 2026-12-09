@@ -86,9 +86,16 @@ export function canRedeem(card: Pick<GiftCardView, "status" | "expired">) {
   );
 }
 
-/** Whether the card can be sent again: paid or delivered. */
-export function canResend(card: Pick<GiftCardView, "status">) {
-  return card.status === "paid" || card.status === "delivered";
+/**
+ * Whether «Reenviar» is offered: a card already delivered, or paid and due
+ * (its day has come), as the server judged it (`resendable`); never a card set
+ * for a later day, which goes by itself on its day, nor one past its last day.
+ * The server applies the same rule again when the button is pressed.
+ */
+export function canResend(card: Pick<GiftCardView, "status" | "resendable">) {
+  return (
+    (card.status === "paid" || card.status === "delivered") && card.resendable
+  );
 }
 
 /** Whether the team may cancel it (the withdrawal): paid or delivered, never one redeemed. */

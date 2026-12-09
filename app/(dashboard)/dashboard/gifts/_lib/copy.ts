@@ -97,6 +97,8 @@ export type GiftCopy = {
     | "expired"
     | "booking_not_found"
     | "not_sendable"
+    | "scheduled"
+    | "in_progress"
     | "rate_limited"
     | "not_cancellable"
     | "already_cancelled"
@@ -191,6 +193,10 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Esta tarjeta ha caducado.",
       booking_not_found: "No se encuentra esa reserva.",
       not_sendable: "Esta tarjeta no se puede enviar.",
+      scheduled:
+        "Esta tarjeta está programada para otro día: se enviará sola ese día.",
+      in_progress:
+        "Esta tarjeta se está enviando ahora mismo, o acaba de cambiar. Recarga la lista en un par de minutos.",
       rate_limited: "Demasiados envíos seguidos. Espera unos minutos.",
       not_cancellable: "Esta tarjeta no se puede anular.",
       already_cancelled: "Esta tarjeta ya está anulada.",
@@ -285,6 +291,10 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "This card has expired.",
       booking_not_found: "That booking could not be found.",
       not_sendable: "This card cannot be sent.",
+      scheduled:
+        "This card is scheduled for a later day: it will be sent by itself that day.",
+      in_progress:
+        "This card is being sent right now, or has just changed. Reload the list in a couple of minutes.",
       rate_limited: "Too many sends in a row. Wait a few minutes.",
       not_cancellable: "This card cannot be cancelled.",
       already_cancelled: "This card is already cancelled.",

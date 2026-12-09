@@ -39,6 +39,7 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
   stuck: false,
   receiptPending: false,
   expired: false,
+  resendable: true,
   ...over,
 });
 
@@ -163,10 +164,24 @@ describe("the gift cards table", () => {
     expect((html.match(/disabled=""/g) ?? []).length).toBe(4);
   });
 
-  test("an expired card can be sent again but not redeemed", () => {
-    const html = render([card({ expired: true })], "es");
+  test("an expired card is neither redeemed nor sent again", () => {
+    const html = render(
+      [card({ expired: true, resendable: false, status: "delivered" })],
+      "es",
+    );
     expect(html).not.toContain(`>${GIFT_COPY.es.redeem.action}<`);
-    expect(html).toContain(GIFT_COPY.es.resend.action);
+    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
+  });
+
+  test("a card set for a later day offers no «Reenviar»: it goes by itself on its day", () => {
+    const html = render(
+      [card({ deliverOn: "2026-12-24", resendable: false })],
+      "es",
+    );
+    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
+    // It can still be redeemed or cancelled.
+    expect(html).toContain(`>${GIFT_COPY.es.redeem.action}<`);
+    expect(html).toContain(`>${GIFT_COPY.es.cancel.action}<`);
   });
 
   test("a card nobody knows was sent says so, and so does a differing amount", () => {
@@ -280,8 +295,12 @@ describe("what the screen says about a card", () => {
     expect(canRedeem({ status: "delivered", expired: false })).toBe(true);
     expect(canRedeem({ status: "paid", expired: true })).toBe(false);
     expect(canRedeem({ status: "pending", expired: false })).toBe(false);
-    expect(canResend({ status: "redeemed" })).toBe(false);
-    expect(canResend({ status: "delivered" })).toBe(true);
+    expect(canResend({ status: "redeemed", resendable: true })).toBe(false);
+    expect(canResend({ status: "delivered", resendable: true })).toBe(true);
+    expect(canResend({ status: "paid", resendable: true })).toBe(true);
+    // Set for a later day, or past its last day: the server says no.
+    expect(canResend({ status: "paid", resendable: false })).toBe(false);
+    expect(canResend({ status: "delivered", resendable: false })).toBe(false);
   });
 
   test("who may be cancelled and who may be put back", () => {
