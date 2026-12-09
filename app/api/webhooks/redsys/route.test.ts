@@ -73,8 +73,12 @@ let bookingRow: Record<string, unknown> | null = null;
 let earlierCheckout: string | null = null;
 let bonusRow: Record<string, unknown> | null = null;
 let giftRow: Record<string, unknown> | null = null;
-/** The gift lookup fails (the table is not there yet): PostgREST answers an error, it does not throw. */
+/** The gift lookup fails (a database blip): PostgREST answers an error, it does not throw. */
 let giftError: { code: string; message: string } | null = null;
+/** The bonus lookup fails the same way. */
+let bonusError: { code: string; message: string } | null = null;
+/** What went to the office (the alarm), with its address. */
+let officeMails: { to: string; subject: string; html: string }[] = [];
 /** Every table the route asked about, in order: the lookups' order is pinned. */
 let queried: string[] = [];
 let writes: Write[] = [];
@@ -105,7 +109,11 @@ function chain(table: string): unknown {
         error: null,
       };
     }
-    if (table === "bonus_orders") return { data: bonusRow, error: null };
+    if (table === "bonus_orders") {
+      return bonusError
+        ? { data: null, error: bonusError }
+        : { data: bonusRow, error: null };
+    }
     if (table === "gift_cards") {
       return giftError
         ? { data: null, error: giftError }
@@ -141,6 +149,7 @@ const real = {
   bonusPaid: { ...(await import("@/services/bonus-payments.service")) },
   giftPaid: { ...(await import("@/services/gift-payments.service")) },
   record: { ...(await import("@/lib/booking-events/record")) },
+  send: { ...(await import("@/emails/send")) },
 };
 const ENV = {
   REDSYS_MERCHANT_CODE: process.env.REDSYS_MERCHANT_CODE,
@@ -184,6 +193,14 @@ beforeAll(async () => {
       recorded.push(e);
     },
   }));
+  mock.module("@/emails/send", () => ({
+    ...real.send,
+    officeAddress: async () => "office@example.test",
+    sendEmail: async (mail: { to: string; subject: string; html: string }) => {
+      officeMails.push({ to: mail.to, subject: mail.subject, html: mail.html });
+      return { error: null, id: "e-1" };
+    },
+  }));
   ({ POST } = await import("./route"));
 });
 
@@ -193,6 +210,7 @@ afterAll(() => {
   mock.module("@/services/bonus-payments.service", () => real.bonusPaid);
   mock.module("@/services/gift-payments.service", () => real.giftPaid);
   mock.module("@/lib/booking-events/record", () => real.record);
+  mock.module("@/emails/send", () => real.send);
   for (const [key, value] of Object.entries(ENV)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -204,6 +222,8 @@ beforeEach(() => {
   bonusRow = null;
   giftRow = null;
   giftError = null;
+  bonusError = null;
+  officeMails = [];
   queried = [];
   earlierCheckout = null;
   writes = [];
@@ -343,15 +363,11 @@ describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
     ]);
   });
 
-  test("the gift table not being there yet (a read that errors) is an unknown order: acknowledged, traced, and nothing is paid or written", async () => {
-    // The code can be deployed dark BEFORE the migration is applied. A payment
-    // for a booking or a bonus never reaches this lookup (the tests below), and
-    // one that is neither ends here with Redsys told "OK" so it stops retrying.
+  test("a gift lookup that errors is NOT an unknown order: PAYMENT NOT RECORDED is logged and the office is e-mailed, with the order and the amount only", async () => {
+    // A database blip used to read as "unknown order", answered OK, and
+    // Redsys does not notify it again: the money was lost in silence.
     bookingRow = null;
-    giftError = {
-      code: "42P01",
-      message: 'relation "gift_cards" does not exist',
-    };
+    giftError = { code: "57014", message: "canceling statement due to timeout" };
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     const res = await post({
       Ds_Order: GIFT_ORDER,
@@ -361,12 +377,105 @@ describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
     });
     const logged = JSON.stringify(quiet.mock.calls);
     quiet.mockRestore();
+    // What Redsys is told does not change.
     expect(res).toEqual({ status: 200, body: "OK" });
-    expect(logged).toContain("no booking, bonus or gift for order");
+    expect(logged).toContain("PAYMENT NOT RECORDED");
+    expect(logged).toContain(GIFT_ORDER);
+    expect(logged).toContain("7000 cents");
+    expect(logged).not.toContain("no booking, bonus or gift for order");
+    // One fixed e-mail to the office: the order and the amount, nothing else.
+    expect(officeMails).toHaveLength(1);
+    expect(officeMails[0]!.to).toBe("office@example.test");
+    expect(officeMails[0]!.subject).toBe(
+      `PAGO NO REGISTRADO: pedido ${GIFT_ORDER}`,
+    );
+    expect(officeMails[0]!.html).toContain(GIFT_ORDER);
+    expect(officeMails[0]!.html).toMatch(/70,00\s€/);
+    expect(officeMails[0]!.html).not.toContain("canceling statement");
+    // Nothing is paid or written on a guess.
     expect(giftPaid).toEqual([]);
     expect(paid).toEqual([]);
     expect(bonusPaid).toEqual([]);
     expect(writes).toEqual([]);
+  });
+
+  test("an earlier lookup that errors (the bonus's) and nothing found is the same alarm", async () => {
+    bookingRow = null;
+    bonusError = { code: "08006", message: "connection failure" };
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({
+      Ds_Order: "1234B5678901",
+      Ds_TransactionType: "0",
+      Ds_Response: "0000",
+      Ds_Amount: "45000",
+    });
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(res).toEqual({ status: 200, body: "OK" });
+    expect(logged).toContain("PAYMENT NOT RECORDED");
+    expect(officeMails).toHaveLength(1);
+    expect(officeMails[0]!.html).toContain("1234B5678901");
+  });
+
+  test("a REFUSAL whose lookup errors is logged, but no money was taken: no alarm e-mail", async () => {
+    bookingRow = null;
+    giftError = { code: "57014", message: "timeout" };
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({
+      Ds_Order: GIFT_ORDER,
+      Ds_TransactionType: "0",
+      Ds_Response: "0190",
+    });
+    const logged = JSON.stringify(quiet.mock.calls);
+    quiet.mockRestore();
+    expect(res).toEqual({ status: 200, body: "OK" });
+    expect(logged).toContain("could not be matched");
+    expect(logged).not.toContain("PAYMENT NOT RECORDED");
+    expect(officeMails).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
+  test("an alarm whose e-mail fails is still logged, and Redsys is still answered OK", async () => {
+    bookingRow = null;
+    giftError = { code: "57014", message: "timeout" };
+    mock.module("@/emails/send", () => ({
+      ...real.send,
+      officeAddress: async () => {
+        throw new Error("down");
+      },
+      sendEmail: async () => ({ error: null }),
+    }));
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await post({
+        Ds_Order: GIFT_ORDER,
+        Ds_TransactionType: "0",
+        Ds_Response: "0000",
+        Ds_Amount: "7000",
+      });
+      expect(res).toEqual({ status: 200, body: "OK" });
+      const logged = JSON.stringify(quiet.mock.calls);
+      expect(logged).toContain("PAYMENT NOT RECORDED");
+      expect(logged).toContain("the office could not be e-mailed");
+    } finally {
+      quiet.mockRestore();
+      mock.module("@/emails/send", () => ({
+        ...real.send,
+        officeAddress: async () => "office@example.test",
+        sendEmail: async (mail: {
+          to: string;
+          subject: string;
+          html: string;
+        }) => {
+          officeMails.push({
+            to: mail.to,
+            subject: mail.subject,
+            html: mail.html,
+          });
+          return { error: null, id: "e-1" };
+        },
+      }));
+    }
   });
 
   test("a booking is found first and the gift table is never asked", async () => {
@@ -434,10 +543,15 @@ describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
       Ds_Response: "0000",
     });
     expect(quiet).toHaveBeenCalled();
+    const logged = JSON.stringify(quiet.mock.calls);
     quiet.mockRestore();
     expect(res).toEqual({ status: 200, body: "OK" });
     expect(giftPaid).toEqual([]);
     expect(writes).toEqual([]);
+    // Every lookup answered: a genuinely unknown order, not an alarm.
+    expect(logged).toContain("no booking, bonus or gift for order");
+    expect(logged).not.toContain("PAYMENT NOT RECORDED");
+    expect(officeMails).toEqual([]);
   });
 
   test("the webhook never looks at whether gifts are on sale", async () => {

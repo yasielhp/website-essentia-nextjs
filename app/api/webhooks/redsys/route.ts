@@ -5,6 +5,7 @@ import { handleBookingPaid } from "@/services/booking-payments.service";
 import { handleBonusPaid } from "@/services/bonus-payments.service";
 import { handleGiftPaid } from "@/services/gift-payments.service";
 import { recordBookingEvent } from "@/lib/booking-events/record";
+import { alertPaymentNotRecorded } from "@/lib/payments/not-recorded-alert";
 
 /** The payment states a refused payment may move to `failed`. */
 const UNPAID = ["pending", "failed"];
@@ -55,11 +56,15 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getAdminClient().database;
-    const { data: booking } = await db
+    // Whether a lookup on the way could not be read: an order that then
+    // matches nothing may be one of ours that the database failed to show.
+    let lookupFailed = false;
+    const { data: booking, error: bookingError } = await db
       .from("bookings")
       .select("id, payment_status")
       .eq("stripe_session_id", orderId)
       .maybeSingle();
+    if (bookingError) lookupFailed = true;
 
     let bookingId = (booking as { id: string } | null)?.id;
     let paymentStatus =
@@ -69,13 +74,14 @@ export async function POST(req: NextRequest) {
       // An EARLIER checkout of a booking (a second tab opened a newer order,
       // which `stripe_session_id` now holds): every order opened is in the
       // booking's history.
-      const { data: opened } = await db
+      const { data: opened, error: openedError } = await db
         .from("booking_events")
         .select("booking_id")
         .eq("channel", "payment")
         .eq("event", "checkout")
         .eq("provider_id", orderId)
         .limit(1);
+      if (openedError) lookupFailed = true;
       const earlier = (opened as { booking_id: string | null }[] | null)?.[0]
         ?.booking_id;
       if (earlier) {
@@ -93,11 +99,12 @@ export async function POST(req: NextRequest) {
     if (!bookingId) {
       // Not a booking: it may be a bonus bought on the website. Their order
       // numbers carry a letter, so the two can never be the same order.
-      const { data: bonusOrder } = await db
+      const { data: bonusOrder, error: bonusError } = await db
         .from("bonus_orders")
         .select("id")
         .eq("redsys_order", orderId)
         .maybeSingle();
+      if (bonusError) lookupFailed = true;
 
       if (bonusOrder) {
         if (event.type === "payment.succeeded") {
@@ -117,11 +124,12 @@ export async function POST(req: NextRequest) {
       // The THIRD case, asked only after the other two missed, and never
       // looking at whether gifts are on sale: a gift paid before the switch
       // went off must still be recorded.
-      const { data: giftOrder } = await db
+      const { data: giftOrder, error: giftError } = await db
         .from("gift_cards")
         .select("id")
         .eq("redsys_order", orderId)
         .maybeSingle();
+      if (giftError) lookupFailed = true;
 
       if (giftOrder) {
         if (event.type === "payment.succeeded") {
@@ -135,6 +143,27 @@ export async function POST(req: NextRequest) {
             .update({ status: "failed", updated_at: new Date().toISOString() })
             .eq("redsys_order", orderId)
             .eq("status", "pending");
+        }
+        return redsysReply("OK");
+      }
+
+      // Nothing found, but a lookup on the way (the gift's, or one before it)
+      // could not be read: this is NOT an unknown order, it may be money
+      // taken for a booking, a voucher or a gift card that nothing records
+      // now. Redsys is answered as always (200 "OK": it is told the same
+      // whatever happens here), so the alarm is the only trace: a loud log
+      // line and an e-mail to the office, with the order and the amount only.
+      if (lookupFailed) {
+        if (event.type === "payment.succeeded") {
+          await alertPaymentNotRecorded({
+            orderId,
+            amountCents: payload.Ds_Amount ?? null,
+          });
+        } else {
+          console.error(
+            "[webhooks/redsys] a refusal could not be matched (a lookup failed) for order",
+            orderId,
+          );
         }
         return redsysReply("OK");
       }
