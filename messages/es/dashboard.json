@@ -2039,8 +2039,10 @@
       },
       "errors": {
         "failed": "No se ha podido leer la bienvenida automática.",
-        "unreadable": "Lo guardado no se puede leer. No se envía nada hasta que lo guardes de nuevo."
-      }
+        "unreadable": "Lo guardado no se puede leer y no se envía nada. Volver a leerlo no lo arregla: puedes reemplazarlo por una bienvenida nueva."
+      },
+      "replace": "Reemplazar",
+      "replaceNote": "Escribe la bienvenida de nuevo: al guardar, sustituye a lo que no se podía leer. Hasta entonces no se envía nada."
     },
     "whatsappAgent": {
       "heading": "Agente de WhatsApp",

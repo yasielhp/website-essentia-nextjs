@@ -35,8 +35,14 @@ import { MessageSwitch } from "./messages/email/message-switch";
  * saves on the button.
  */
 
-/** Which read the card is in. */
-export type WelcomeLoad = "loading" | "ready" | "unreadable" | "failed";
+/**
+ * Which read the card is in. `unreadable` is a stored row the schema refuses
+ * (reading it again says the same: the card offers to replace it), `replacing`
+ * the empty form opened on purpose to write over it, `failed` a read that
+ * could not be made (the card offers to try again).
+ */
+export type WelcomeLoad =
+  "loading" | "ready" | "unreadable" | "replacing" | "failed";
 
 /** The words of the last answer, as keys of `…whatsappWelcome.notice`. */
 export type WelcomeNotice = "saved" | "invalid" | "failed" | "forbidden" | null;
@@ -52,6 +58,7 @@ export function WhatsAppWelcomeView({
   onChange,
   onSave,
   onRetry,
+  onReplace,
 }: {
   load: WelcomeLoad;
   draft: WelcomeSetting;
@@ -62,6 +69,8 @@ export function WhatsAppWelcomeView({
   onChange: (next: WelcomeSetting) => void;
   onSave: () => void;
   onRetry: () => void;
+  /** Opens the empty form to write over a row that cannot be read. */
+  onReplace: () => void;
 }) {
   const t = useTranslations("dashboard.settings.whatsappWelcome");
   const id = useId();
@@ -91,15 +100,28 @@ export function WhatsAppWelcomeView({
           <p role="alert" className="text-sm text-red-600">
             {t(load === "failed" ? "errors.failed" : "errors.unreadable")}
           </p>
-          {load === "failed" && (
+          {load === "failed" ? (
             <Button variant="outline" onClick={onRetry}>
               {t("retry")}
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={onReplace}>
+              {t("replace")}
             </Button>
           )}
         </div>
       )}
 
-      {load === "ready" && (
+      {load === "replacing" && (
+        <p
+          role="status"
+          className="rounded-xl bg-yellow-50 px-4 py-3 text-sm text-yellow-800"
+        >
+          {t("replaceNote")}
+        </p>
+      )}
+
+      {(load === "ready" || load === "replacing") && (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -216,8 +238,12 @@ export function WhatsAppWelcomeSettings() {
           setSaved(reply.setting);
           if (!keepDraft.current) setDraft(reply.setting);
           setLoad("ready");
+        } else if (reply.error === "unreadable") {
+          // After a save that failed while it was being replaced, the text
+          // typed stays on screen in the form.
+          setLoad(keepDraft.current ? "replacing" : "unreadable");
         } else {
-          setLoad(reply.error === "unreadable" ? "unreadable" : "failed");
+          setLoad("failed");
         }
       },
       () => {
@@ -245,6 +271,7 @@ export function WhatsAppWelcomeSettings() {
       if (reply.ok) {
         setSaved(reply.setting);
         setDraft(reply.setting);
+        setLoad("ready");
         setNotice("saved");
         notifySuccess(t("notice.saved"));
       } else {
@@ -271,7 +298,9 @@ export function WhatsAppWelcomeSettings() {
     <WhatsAppWelcomeView
       load={load}
       draft={draft}
-      dirty={!same(draft, saved)}
+      // Replacing a row that cannot be read: whatever is saved replaces it,
+      // switched off and empty included.
+      dirty={load === "replacing" || !same(draft, saved)}
       busy={busy}
       notice={notice}
       onChange={(next) => {
@@ -280,6 +309,12 @@ export function WhatsAppWelcomeSettings() {
       }}
       onSave={() => void save()}
       onRetry={() => reread(false)}
+      onReplace={() => {
+        setSaved(WELCOME_OFF);
+        setDraft(WELCOME_OFF);
+        setNotice(null);
+        setLoad("replacing");
+      }}
     />
   );
 }

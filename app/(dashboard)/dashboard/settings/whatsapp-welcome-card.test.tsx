@@ -70,6 +70,7 @@ const view = (
       onChange={() => {}}
       onSave={() => {}}
       onRetry={() => {}}
+      onReplace={() => {}}
       {...over}
     />,
     locale,
@@ -82,6 +83,7 @@ describe("the card, in both languages", () => {
         "loading",
         "ready",
         "unreadable",
+        "replacing",
         "failed",
       ] as const) {
         expect(() => view({ load }, locale)).not.toThrow();
@@ -158,19 +160,35 @@ describe("what it shows", () => {
     expect(busy).toMatch(/<textarea[^>]*\sdisabled=""/);
   });
 
-  test("a setting that cannot be read is said, with no form to write over it", () => {
+  test("a stored row that cannot be read is said, with no form until «Reemplazar» is pressed", () => {
     const html = view({ load: "unreadable" });
     expect(html).toContain("Lo guardado no se puede leer");
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain('role="switch"');
-    // Nothing to try again: reading it again would say the same.
+    // Nothing to try again: reading it again would say the same. The way out
+    // is to replace it, on purpose.
     expect(html).not.toContain("Reintentar");
+    expect(html).toContain("Reemplazar");
+    expect(view({ load: "unreadable" }, "en")).toContain("Replace");
+  });
+
+  test("replacing it opens the form, empty, with a note that saving replaces what could not be read", () => {
+    const html = view({ load: "replacing", dirty: true });
+    expect(html).toContain("al guardar, sustituye a lo que no se podía leer");
+    expect((html.match(/<textarea/g) ?? []).length).toBe(2);
+    expect(html).toContain('aria-checked="false"');
+    // Saving switched off and empty is a replacement too.
+    expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*\sdisabled=""/);
+    expect(view({ load: "replacing", dirty: true }, "en")).toContain(
+      "saving it replaces what could not be read",
+    );
   });
 
   test("a read that failed offers to try again and shows no form", () => {
     const html = view({ load: "failed" });
     expect(html).toContain("No se ha podido leer la bienvenida automática");
     expect(html).toContain("Reintentar");
+    expect(html).not.toContain("Reemplazar");
     expect(html).not.toContain("<textarea");
   });
 

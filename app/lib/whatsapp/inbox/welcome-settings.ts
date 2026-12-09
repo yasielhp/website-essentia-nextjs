@@ -67,9 +67,14 @@ export async function readWelcomeCore(
       deps.deadlineMs ?? SETTINGS_DEADLINE_MS,
       "read the welcome",
     );
-    return read.kind === "ok"
-      ? { ok: true, setting: read.setting }
-      : { ok: false, error: "unreadable" };
+    // `unreadable` only for a stored row the schema refuses (the card offers
+    // to replace it); a read that could not be made is `failed` (it offers to
+    // try again).
+    if (read.kind === "ok") return { ok: true, setting: read.setting };
+    return {
+      ok: false,
+      error: read.kind === "unreadable" ? "unreadable" : "failed",
+    };
   } catch (err) {
     console.error("[inbox welcome] could not read the setting:", loggable(err));
     return { ok: false, error: "failed" };

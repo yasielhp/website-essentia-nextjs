@@ -59,18 +59,25 @@ const WELCOME_KEY = "whatsapp_welcome";
 
 type Db = ReturnType<typeof getAdminClient>["database"];
 
-/** What a read of the welcome says: the setting, or that it could not be read. */
+/**
+ * What a read of the welcome says: the setting; a row that IS stored and that
+ * the schema refuses (`unreadable`: reading it again says the same, only
+ * replacing it helps); or a read that could not be made (`failed`: the
+ * database refused or the call threw, and trying again may work).
+ */
 export type WelcomeRead =
-  { kind: "ok"; setting: WelcomeSetting } | { kind: "unreadable" };
+  | { kind: "ok"; setting: WelcomeSetting }
+  | { kind: "unreadable" }
+  | { kind: "failed" };
 
 /**
  * The inbox's automatic welcome (see `welcome-rules.ts`). A row that was never
  * saved is the dark default (switched off, no text). A row the schema refuses
- * or a read that fails is `unreadable`: the webhook treats that as off (it
- * never guesses a text to send), and the card says so instead of showing a
- * default that a save would then quietly write over somebody's text. The
- * database is handed in by the webhook (one client per request); the card's
- * action lets it make its own.
+ * is `unreadable` and a read that fails is `failed`: the webhook treats both
+ * as off (it never guesses a text to send), and the card says which instead of
+ * showing a default that a save would then quietly write over somebody's
+ * text. The database is handed in by the webhook (one client per request);
+ * the card's action lets it make its own.
  */
 export async function readWelcomeSetting(
   db: Db = getAdminClient().database,
@@ -82,8 +89,8 @@ export async function readWelcomeSetting(
       .eq("key", WELCOME_KEY)
       .maybeSingle();
     if (error) {
-      console.error("[app-settings] welcome unreadable:", error.message);
-      return { kind: "unreadable" };
+      console.error("[app-settings] welcome not read:", error.message);
+      return { kind: "failed" };
     }
     if (data === null) return { kind: "ok", setting: WELCOME_OFF };
     const parsed = welcomeSettingSchema.safeParse(
@@ -94,10 +101,10 @@ export async function readWelcomeSetting(
       : { kind: "unreadable" };
   } catch (err) {
     console.error(
-      "[app-settings] welcome unreadable:",
+      "[app-settings] welcome not read:",
       err instanceof Error ? err.message : "unknown error",
     );
-    return { kind: "unreadable" };
+    return { kind: "failed" };
   }
 }
 

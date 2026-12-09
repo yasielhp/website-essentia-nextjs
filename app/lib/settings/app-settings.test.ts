@@ -101,3 +101,43 @@ describe("readPaymentSettings", () => {
     });
   }
 });
+
+describe("readWelcomeSetting", () => {
+  // The database is handed in, as the webhook does.
+  const db = { from: () => chain() } as unknown as Parameters<
+    typeof readWelcomeSetting
+  >[0];
+  let readWelcomeSetting: typeof import("./app-settings").readWelcomeSetting;
+  beforeAll(async () => {
+    ({ readWelcomeSetting } = await import("./app-settings"));
+  });
+
+  test("a row never saved is the dark default; a saved one is read as saved", async () => {
+    answer = () => ({ data: null, error: null });
+    expect(await readWelcomeSetting(db)).toEqual({
+      kind: "ok",
+      setting: { enabled: false, es: "", en: "" },
+    });
+    answer = () => ({
+      data: { value: { enabled: true, es: "Hola", en: "Hello" } },
+      error: null,
+    });
+    expect(await readWelcomeSetting(db)).toEqual({
+      kind: "ok",
+      setting: { enabled: true, es: "Hola", en: "Hello" },
+    });
+  });
+
+  test("ONLY a stored row the schema refuses is `unreadable` (replace it); a read that could not be made is `failed` (try again)", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    answer = () => ({ data: { value: { enabled: "yes" } }, error: null });
+    expect(await readWelcomeSetting(db)).toEqual({ kind: "unreadable" });
+    answer = () => ({ data: null, error: { message: "permission denied" } });
+    expect(await readWelcomeSetting(db)).toEqual({ kind: "failed" });
+    answer = () => {
+      throw new Error("network down");
+    };
+    expect(await readWelcomeSetting(db)).toEqual({ kind: "failed" });
+    quiet.mockRestore();
+  });
+});
