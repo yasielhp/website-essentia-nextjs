@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import enMedicine from "../../messages/en/medicine.json";
 import en from "../../messages/en/wellness.json";
@@ -9,6 +9,7 @@ import { manualTherapyTreatments } from "@/data/services-data";
 import {
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
+  ORGANIZATION_LOGO_PATH,
   treatmentMetaTitle,
 } from "@/lib/seo";
 
@@ -276,6 +277,39 @@ describe("the Experiences and Memberships descriptions promise nothing that is n
         expect(description.length).toBeLessThanOrEqual(META_DESCRIPTION_MAX);
         expect(title.length).toBeLessThanOrEqual(META_TITLE_MAX);
       }
+    }
+  });
+});
+
+describe("the logo in schema.org points at a file that exists", () => {
+  const ROOT = join(import.meta.dir, "../..");
+  const SOURCES = [
+    "app/(site)/[locale]/layout.tsx",
+    "app/(site)/[locale]/(page)/blog/[slug]/page.tsx",
+  ];
+
+  test("`ORGANIZATION_LOGO_PATH` is a file of public/", () => {
+    expect(ORGANIZATION_LOGO_PATH.startsWith("/")).toBe(true);
+    expect(existsSync(join(ROOT, "public", ORGANIZATION_LOGO_PATH))).toBe(true);
+  });
+
+  test("every image a JSON-LD block builds on the site's address is a file of public/ (the blog's `/logo.webp` was a 404)", () => {
+    for (const path of SOURCES) {
+      const source = readFileSync(join(ROOT, path), "utf8");
+      const files = [
+        ...source.matchAll(
+          /\$\{siteUrl\}(\/[\w./-]+\.(?:png|webp|jpe?g|svg|ico))/g,
+        ),
+      ].map((match) => match[1]!);
+      for (const file of files) {
+        expect({
+          path,
+          file,
+          exists: existsSync(join(ROOT, "public", file)),
+        }).toEqual({ path, file, exists: true });
+      }
+      // Both build the logo from the one constant.
+      expect(source).toContain("${siteUrl}${ORGANIZATION_LOGO_PATH}");
     }
   });
 });

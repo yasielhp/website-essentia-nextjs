@@ -3,6 +3,15 @@ import type { FaqItem } from "@/components/sections/service-faq";
 
 const base = `https://${contact.domain}`;
 
+/**
+ * The centre's logo for schema.org (`Organization.logo`, `publisher.logo`):
+ * a path under `public/`, a square PNG Google accepts. ONE path for every
+ * block, so none can point at a file that does not exist (the blog's
+ * `BlogPosting` used `/logo.webp`, a 404 in production); `seo.test.ts` checks
+ * that the file is there.
+ */
+export const ORGANIZATION_LOGO_PATH = "/images/logo-for-google-120x120.png";
+
 type BreadcrumbItem = { name: string; url: string };
 
 export function breadcrumbSchema(items: BreadcrumbItem[]) {

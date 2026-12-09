@@ -5,7 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { renderMarkdown } from "@/lib/markdown";
 import { insforgePublic as db } from "@/lib/insforge-public";
 import { contact } from "@/constants/contact";
-import { breadcrumbSchema } from "@/lib/seo";
+import { breadcrumbSchema, ORGANIZATION_LOGO_PATH } from "@/lib/seo";
 import Newsletter from "@/components/sections/newsletter";
 import { getOgImage } from "@/constants/metadata";
 import { JsonLd } from "@/components/json-ld";
@@ -204,7 +204,10 @@ export default async function BlogPostPage({
       "@type": "Organization",
       name: "Essentia",
       url: siteUrl,
-      logo: { "@type": "ImageObject", url: `${siteUrl}/logo.webp` },
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteUrl}${ORGANIZATION_LOGO_PATH}`,
+      },
     },
     mainEntityOfPage: {
       "@type": "WebPage",
