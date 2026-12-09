@@ -31,7 +31,11 @@ import { ToggleRow } from "@/components/dashboard/toggle-row";
 import { usableBonus } from "@/lib/bonuses/balance";
 import { localDateStr } from "@/utils/format";
 import { PaymentFields } from "../_shared/payment-fields";
+import type { PayLinkOutcome } from "../_shared/payment-link-reply";
 import { resolvePrice } from "./form-state";
+import { payLinkBlocker } from "./pay-link";
+import { PayLinkResult } from "./pay-link-result";
+import { PayLinkSwitch } from "./pay-link-switch";
 import { safeDashboardPath } from "@/lib/navigation/safe-dashboard-path";
 
 // ─── Page ─────────────────────────────────────────────────────
@@ -40,6 +44,7 @@ function NewBookingPageInner() {
   const t = useTranslations("dashboard.bookings.form");
   const tToasts = useTranslations("dashboard.toasts");
   const tValidation = useTranslations("dashboard.validation");
+  const tPayLink = useTranslations("dashboard.bookings.payLink");
   const locale = useDashboardLocale();
   const locationOptions = useLocationOptions();
   const { push } = useRouter();
@@ -47,6 +52,12 @@ function NewBookingPageInner() {
   const [async_, dispatchAsync] = useReducer(asyncReducer, asyncInitial);
   const [form, dispatchForm] = useReducer(formReducer, formInitial);
   const submittingRef = useRef(false);
+  // A booking charged by payment link stays on this page, showing its link:
+  // the address can be read only now (see `PayLinkResult`).
+  const [created, setCreated] = useState<{
+    bookingId: string;
+    outcome: PayLinkOutcome;
+  } | null>(null);
 
   const [editingStep, setEditingStep] = useState<
     "service" | "location" | "tier" | "datetime" | null
@@ -77,6 +88,7 @@ function NewBookingPageInner() {
     appointmentNotices,
     payment,
     bonusOptOut,
+    payLink,
   } = form;
 
   const selectedService = services.find((s) => s.id === serviceId) ?? null;
@@ -144,6 +156,17 @@ function NewBookingPageInner() {
     ? contactBonuses.find((b) => b.id === offeredBonus.id)
     : undefined;
   const bonusId = offeredBonus && !bonusOptOut ? offeredBonus.id : null;
+  // The link needs the centre, an hour, no bonus and no money at the counter;
+  // the switch says which is missing, and is only ever ON while all hold.
+  const payLinkBlock = payLinkBlocker({
+    location,
+    tierId,
+    selectedDate,
+    selectedTime,
+    bonusId,
+    payment,
+  });
+  const payLinkOn = payLink && payLinkBlock === null;
 
   const { locationLabel, datetimeLabel } = useStepLabels({
     location,
@@ -166,6 +189,7 @@ function NewBookingPageInner() {
       tier: selectedTier,
       role,
       bonusId,
+      payLink: payLinkOn,
     };
 
     const invalid = validateNewBooking(draft, {
@@ -192,6 +216,7 @@ function NewBookingPageInner() {
         "Your session expired. Please sign in again and try once more.",
       createFailed: t("errors.createFailed"),
       slotTaken: t("errors.slotTaken"),
+      payLinkUnavailable: tPayLink("errors.unavailable"),
     });
 
     dispatchAsync({ type: "SUBMIT_END" });
@@ -199,6 +224,16 @@ function NewBookingPageInner() {
     if (!result.ok) {
       submittingRef.current = false;
       dispatchAsync({ type: "SET_ERROR", payload: result.error });
+      return;
+    }
+
+    // Waiting for her payment is not a confirmed booking: nothing is
+    // announced (the payment webhook sends it all when she pays), and the page
+    // stays to show the link. `submittingRef` stays set, so the form that is
+    // gone cannot be pressed again.
+    if (result.payLink) {
+      notifySuccess(tToasts("bookingCreated"));
+      setCreated({ bookingId: result.bookingId, outcome: result.payLink });
       return;
     }
 
@@ -219,6 +254,16 @@ function NewBookingPageInner() {
       result.bonusFailed
         ? `/dashboard/bookings/${result.bookingId}`
         : (returnTo ?? "/dashboard/bookings"),
+    );
+  }
+
+  if (created) {
+    return (
+      <PayLinkResult
+        bookingId={created.bookingId}
+        outcome={created.outcome}
+        locale={locale}
+      />
     );
   }
 
@@ -344,16 +389,33 @@ function NewBookingPageInner() {
                 disabled={submitting}
               />
             )}
-          {!bonusId && tierId && staffId && selectedDate && selectedTime && (
-            <PaymentFields
-              value={payment}
-              priceEur={
-                selectedTier ? resolvePrice(selectedTier, location) : null
-              }
-              onChange={(value) => dispatchForm({ type: "SET_PAYMENT", value })}
+          {tierId && staffId && selectedDate && selectedTime && (
+            <PayLinkSwitch
+              checked={payLinkOn}
+              blocker={payLinkBlock}
               disabled={submitting}
+              onToggle={() =>
+                dispatchForm({ type: "SET_PAY_LINK", value: !payLinkOn })
+              }
             />
           )}
+          {!bonusId &&
+            !payLinkOn &&
+            tierId &&
+            staffId &&
+            selectedDate &&
+            selectedTime && (
+              <PaymentFields
+                value={payment}
+                priceEur={
+                  selectedTier ? resolvePrice(selectedTier, location) : null
+                }
+                onChange={(value) =>
+                  dispatchForm({ type: "SET_PAYMENT", value })
+                }
+                disabled={submitting}
+              />
+            )}
         </div>
 
         <MobileCreateBar submitting={submitting} />

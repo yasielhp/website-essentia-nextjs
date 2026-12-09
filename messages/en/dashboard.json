@@ -494,7 +494,8 @@
           "overpaid": "Paid too much",
           "bonus_returned": "Session back to the voucher",
           "bonus_lost": "Voucher session lost",
-          "payment_incomplete": "Payment not completed"
+          "payment_incomplete": "Payment not completed",
+          "payment_link": "Payment link"
         },
         "roles": {
           "admin": "Admin",
@@ -593,6 +594,60 @@
       "line": "Coupon {code} · price without coupon {list} · discount −{discount} · total with coupon {total} · {status}",
       "cancelled": "(booking cancelled: this use no longer counts)",
       "repriced": "(the price of the booking is now {price})"
+    },
+    "payLink": {
+      "switch": {
+        "label": "Charge by payment link",
+        "hint": "The booking stays pending payment and a 24-hour link is made to send to the client. At the center only.",
+        "locked": "With a payment link nothing is taken at the counter: the client pays online. To take payment here, turn the link off.",
+        "blocked": {
+          "not_centre": "Only available for bookings at the center.",
+          "no_tier": "Choose a session type first.",
+          "no_hour": "Choose the day and the time first.",
+          "bonus": "This booking uses a voucher: turn the voucher off to charge by link.",
+          "money": "Money is noted at the counter: leave it on “Payment pending” to use the link."
+        }
+      },
+      "panel": {
+        "linkLabel": "Payment link",
+        "copy": "Copy link",
+        "copied": "Link copied",
+        "copyFailed": "Could not copy. Select the link and copy it by hand.",
+        "validUntil": "Valid until {date} at {time}",
+        "reminder": "Send it to the client on WhatsApp from the inbox, or paste it into a message. If she does not pay before then, the hour is released.",
+        "viewedIn": "{language, select, es {The client will see it in Spanish.} other {The client will see it in English.}}"
+      },
+      "result": {
+        "title": "Booking created, pending payment",
+        "titleNoLink": "Booking created",
+        "noLink": "The booking was created, but the payment link could not be made. You can generate it from the booking's page.",
+        "reason": "Reason: {reason}",
+        "goToBooking": "Go to the booking"
+      },
+      "card": {
+        "title": "Payment link",
+        "intro": "This booking is pending payment. Make a link so the client can pay online: the hour is held while the link is valid (24 hours at most).",
+        "held": "The hour is held until {date} at {time}.",
+        "expired": "The link expired on {date} at {time}. The hour may be released at any moment.",
+        "generate": "Generate link (24 h)",
+        "generateNew": "Generate new link (24 h)",
+        "generating": "Generating…",
+        "earlierLinks": "Earlier links keep working until they expire."
+      },
+      "errors": {
+        "invalid": "The link could not be made: the booking's details are not valid.",
+        "not_found": "The booking could not be found.",
+        "forbidden": "You do not have permission to make the link for this booking.",
+        "failed": "The link could not be made. Try again.",
+        "session": "Your session has expired. Sign in again and try once more.",
+        "not_open": "This booking is no longer pending payment.",
+        "already_paid": "This booking already has a payment on record.",
+        "not_desk": "Only bookings made from the dashboard can have a payment link.",
+        "not_centre": "The payment link is only available for bookings at the center.",
+        "no_tier": "The booking has no session type, so there is no price to charge.",
+        "past": "The session has already started or has no day and time.",
+        "unavailable": "A payment link cannot be used with these details: check the place, the time and the money at the counter."
+      }
     }
   },
   "transactions": {
@@ -2103,6 +2158,10 @@
           "label": "Link",
           "desc": "Adds a web address to the message"
         },
+        "payLink": {
+          "label": "Payment link",
+          "desc": "For a booking waiting for payment"
+        },
         "template": {
           "label": "Template",
           "desc": "A message approved by WhatsApp"
@@ -2114,6 +2173,30 @@
         "add": "Add",
         "cancel": "Cancel",
         "invalid": "That does not look like a valid web address."
+      },
+      "payLink": {
+        "title": "Which booking is the payment link for?",
+        "when": "{day} at {time}",
+        "making": "Making the payment link…",
+        "hint": "The text with the link is added to your message for you to read: it is not sent by itself. The link works for 24 hours at most.",
+        "text": {
+          "es": "Hola, aquí tienes el enlace para pagar tu reserva de {treatment} del {day} a las {time}: {url}\nEl enlace es válido hasta el {until_day} a las {until_time}.",
+          "en": "Hi, here is the link to pay for your {treatment} booking on {day} at {time}: {url}\nThe link is valid until {until_day} at {until_time}."
+        },
+        "errors": {
+          "session": "Your session has ended. Sign in again.",
+          "invalid": "A payment link cannot be made for that booking.",
+          "not_found": "That booking no longer exists.",
+          "forbidden": "You do not have permission to make the payment link for that booking.",
+          "failed": "The payment link could not be made. Try again.",
+          "not_open": "That booking is no longer waiting for payment.",
+          "already_paid": "That booking already has a payment: it needs no link.",
+          "not_desk": "Only bookings made by the team can have a payment link.",
+          "not_centre": "A payment link only works for bookings at the centre.",
+          "no_tier": "That booking has no session type, so there is no price to charge.",
+          "past": "That session has already started or has no day and hour: the link cannot be made.",
+          "unknown": "No answer came back. Try again."
+        }
       },
       "templateDialog": {
         "title": "Send a template"

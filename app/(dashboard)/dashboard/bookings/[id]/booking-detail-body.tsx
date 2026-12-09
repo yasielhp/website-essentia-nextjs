@@ -9,6 +9,8 @@ import {
   type BookingCouponView,
 } from "@/lib/coupons/booking-coupon-line";
 import { CouponLine } from "./coupon-line";
+import { PaymentLinkCard } from "./payment-link-card";
+import { payLinkCardView, type PayLinkStateRead } from "./payment-link-view";
 import { RefundCard } from "./refund-card";
 import type {
   BookingDetail,
@@ -47,6 +49,7 @@ export function BookingDetailBody({
   staffPerson,
   refund,
   coupon,
+  payLink,
   locale,
   onPaymentRecorded,
 }: {
@@ -63,12 +66,19 @@ export function BookingDetailBody({
   refund: BookingRefundView | null;
   /** The coupon this booking took, when the read found one; null says nothing. */
   coupon: BookingCouponView | null;
+  /** What the server says of the booking's payment link; null: not read. */
+  payLink: PayLinkStateRead | null;
   locale: SupportedLocale;
   /** Called after money is taken at the counter, so the screen reloads. */
   onPaymentRecorded: () => void;
 }) {
   const notes = displayNotes(booking.notes);
   const couponRow = couponRowOf(coupon, booking);
+  const payLinkView = payLinkCardView({
+    status: booking.status,
+    state: payLink,
+    now: new Date(),
+  });
 
   return (
     <>
@@ -84,6 +94,16 @@ export function BookingDetailBody({
       {couponRow && <CouponLine row={couponRow} locale={locale} />}
 
       <div className="space-y-6">
+        {/* A booking waiting for the client's payment: whether its hour is
+        held and the way to make her a link. Shown only while it waits. */}
+        {payLinkView.show && (
+          <PaymentLinkCard
+            bookingId={booking.id}
+            view={payLinkView}
+            locale={locale}
+            onIssued={onPaymentRecorded}
+          />
+        )}
         {/* First when money went through Redsys: a refund owed is the thing
         on this booking somebody has to act on. */}
         {refund &&

@@ -9,6 +9,7 @@ import {
   type ContactConsents,
   type NextBooking,
 } from "./contact-view";
+import { payableBookings, type PayableBooking } from "./payable-bookings";
 
 /** What the panel shows of the person a conversation is linked to. */
 export type ContactPanelData = {
@@ -24,6 +25,8 @@ export type ContactPanelData = {
   birthdate: string | null;
   consents: ContactConsents;
   next: NextBooking | null;
+  /** The bookings that wait for payment and can be given a payment link. */
+  payable: PayableBooking[];
 };
 
 export type ContactPanelLoad =
@@ -77,6 +80,7 @@ export function useContactPanel(contactId: string | null): {
               birthdate: contact.birthdate ?? null,
               consents: consentsOf(contact),
               next: nextBooking(detail.bookings, Date.now()),
+              payable: payableBookings(detail.bookings, Date.now()),
             },
           },
         });

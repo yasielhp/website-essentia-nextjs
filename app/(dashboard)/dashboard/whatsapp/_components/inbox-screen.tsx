@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { createPaymentLink } from "@/actions/payment-link";
 import {
   markInboxRead,
   sendInboxReply,
@@ -15,6 +16,14 @@ import type { ConversationSummary } from "@/lib/whatsapp/inbox/types";
 import type { FilterName, ThreadRead } from "../_lib/api";
 import { inboxApi } from "../_lib/client";
 import { refreshCounts, useCounts } from "../_lib/counts-browser";
+import { payableOf } from "../_lib/payable-bookings";
+import {
+  draftWithPayLink,
+  payLinkValues,
+  readPayLinkReply,
+  type PayLinkOutcome,
+  type PayLinkReply,
+} from "../_lib/pay-link";
 import { replyBoxState } from "../_lib/reply-state";
 import { INBOX_PATH, parseSelected } from "../_lib/selection";
 import { postMedia } from "../_lib/send-media";
@@ -293,6 +302,41 @@ export function InboxScreen() {
     [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
   );
 
+  // ── The payment link (point 2.5 of the corrections): the bookings of the
+  //    linked contact that wait for payment, and the call that makes the link.
+  //    Its text goes into the draft of the conversation it was asked for, by a
+  //    functional update, so what was typed meanwhile is kept and a switch to
+  //    another conversation in the middle puts it where it belongs. It is
+  //    never sent from here.
+  const payable = payableOf(contactLoad, now);
+  const createPayLink = useCallback(
+    async (bookingId: string): Promise<PayLinkOutcome> => {
+      if (!selectedId) return { ok: false, notice: "unknown" };
+      const id = selectedId;
+      const booking = payable.find((found) => found.id === bookingId);
+      if (!booking) return { ok: false, notice: "not_found" };
+      let reply: PayLinkReply;
+      try {
+        reply = await createPaymentLink(getAccessToken(), { bookingId });
+      } catch {
+        return { ok: false, notice: "unknown" };
+      }
+      const read = readPayLinkReply(reply);
+      if (!read.ok) return read;
+      // The client's text, in HER language, whatever the dashboard's is.
+      const text = t(
+        `reply.payLink.text.${read.link.locale}`,
+        payLinkValues(booking, read.link),
+      );
+      setDrafts((prev) => ({
+        ...prev,
+        [id]: draftWithPayLink(prev[id] ?? "", text),
+      }));
+      return { ok: true };
+    },
+    [selectedId, payable, t],
+  );
+
   const writeAgain = useCallback(
     (text: string) => {
       if (!selectedId) return;
@@ -396,6 +440,11 @@ export function InboxScreen() {
                         : null,
                     onSend: sendTemplate,
                   }}
+                  payLink={
+                    payable.length > 0
+                      ? { bookings: payable, onCreate: createPayLink }
+                      : undefined
+                  }
                 />
               ) : null
             }

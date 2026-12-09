@@ -40,6 +40,7 @@ const ready = (over: Record<string, unknown> = {}): ContactPanelLoad => ({
       serviceTitle: "Manual therapies",
       startsAt: 0,
     },
+    payable: [],
     ...over,
   },
 });

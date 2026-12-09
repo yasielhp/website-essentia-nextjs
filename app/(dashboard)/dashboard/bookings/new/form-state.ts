@@ -11,6 +11,7 @@ import {
   type GenderValue,
 } from "@/constants/gender";
 import type { DeskContactOption } from "@/lib/bookings/desk-consents";
+import { payLinkAvailable } from "./pay-link";
 
 /**
  * A booking being written, and everything the screen is waiting on.
@@ -152,6 +153,12 @@ export type FormState = {
   payment: PaymentValue;
   /** The desk turned off the bonus session offered for this booking. */
   bonusOptOut: boolean;
+  /**
+   * Charge by payment link: the booking is made «pendiente de pago» and the
+   * client pays it on a page of her own. What it needs is in `pay-link.ts`;
+   * the reducer drops it when a change takes that away.
+   */
+  payLink: boolean;
 };
 
 export type FormAction =
@@ -178,6 +185,7 @@ export type FormAction =
   | { type: "NEW_CLIENT" }
   | { type: "CLEAR_CONTACT" }
   | { type: "SET_PAYMENT"; value: PaymentValue }
+  | { type: "SET_PAY_LINK"; value: boolean }
   | { type: "TOGGLE_BONUS" }
   | {
       type: "PREFILL_CLIENT";
@@ -216,9 +224,39 @@ export const formInitial: FormState = {
   appointmentNotices: true,
   payment: EMPTY_PAYMENT,
   bonusOptOut: false,
+  payLink: false,
 };
 
+/**
+ * What changes who the booking is for or what it draws on can change the
+ * bonus it is offered, so the link is asked for again after any of them.
+ */
+const DROPS_PAY_LINK = new Set<FormAction["type"]>([
+  "TOGGLE_BONUS",
+  "SELECT_CONTACT",
+  "NEW_CLIENT",
+  "CLEAR_CONTACT",
+  "PREFILL_CLIENT",
+]);
+
 export function formReducer(state: FormState, action: FormAction): FormState {
+  const next = reduceForm(state, action);
+  // The link is only ever on while everything it needs holds: another place,
+  // an hour taken away, a session type cleared or money noted at the counter
+  // turns it off, and so does anything that may bring a bonus.
+  // (The bonus itself is not in this state; the screen refuses the switch
+  // while one is in use.)
+  if (
+    next.payLink &&
+    (DROPS_PAY_LINK.has(action.type) ||
+      !payLinkAvailable({ ...next, bonusId: null }))
+  ) {
+    return { ...next, payLink: false };
+  }
+  return next;
+}
+
+function reduceForm(state: FormState, action: FormAction): FormState {
   switch (action.type) {
     case "SET_SERVICE":
       return {
@@ -290,6 +328,14 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return { ...state, bonusOptOut: !state.bonusOptOut };
     case "SET_PAYMENT":
       return { ...state, payment: action.value };
+    case "SET_PAY_LINK":
+      // Turning it on takes the counter's money off the form (nothing is
+      // collected here when the client pays online); refused when the booking
+      // cannot be charged that way.
+      if (!action.value) return { ...state, payLink: false };
+      return payLinkAvailable({ ...state, bonusId: null })
+        ? { ...state, payLink: true, payment: EMPTY_PAYMENT }
+        : state;
     case "PREFILL_CLIENT":
       // A contact the search could not offer (no address): her details are
       // shown to be completed, as a new client's.

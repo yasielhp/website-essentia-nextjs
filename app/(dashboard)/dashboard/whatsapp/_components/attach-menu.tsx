@@ -12,7 +12,8 @@ import { useTranslations } from "next-intl";
 import { IconImage } from "@/components/ui/icons";
 
 /** What the clip can add to a reply. */
-export type AttachChoice = "image" | "document" | "audio" | "link" | "template";
+export type AttachChoice =
+  "image" | "document" | "audio" | "link" | "payLink" | "template";
 
 const ICON = "size-5";
 
@@ -54,6 +55,12 @@ const ICONS: Record<AttachChoice, ReactNode> = {
       <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
     </Svg>
   ),
+  payLink: (
+    <Svg>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M7 15h3" />
+    </Svg>
+  ),
   template: (
     <Svg>
       <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -62,14 +69,21 @@ const ICONS: Record<AttachChoice, ReactNode> = {
   ),
 };
 
-/** What can be added, in order: each only when the screen can do it. */
+/**
+ * What can be added, in order: each only when the screen can do it. The
+ * payment link (point 2.5 of the corrections) is offered only when the
+ * conversation's contact has a booking waiting for payment; it follows the
+ * plain link.
+ */
 export function attachChoices(input: {
   files: boolean;
   templates: boolean;
+  payLink?: boolean;
 }): AttachChoice[] {
   return [
     ...(input.files ? (["image", "document", "audio"] as const) : []),
     "link",
+    ...(input.payLink ? (["payLink"] as const) : []),
     ...(input.templates ? (["template"] as const) : []),
   ];
 }
@@ -142,9 +156,9 @@ function isNarrow(): boolean {
 /**
  * What the clip can add, as ONE ROW of choices under the line of how long is
  * left and above the box (the owner's request, 2026-12-07, in place of a small
- * list over the clip): a photo, a document (PDF), an audio, a link and a
- * template, each with a word of what it is for. Each appears only when the
- * screen can do it (`attachChoices`).
+ * list over the clip): a photo, a document (PDF), an audio, a link, a payment
+ * link and a template, each with a word of what it is for. Each appears only
+ * when the screen can do it (`attachChoices`).
  *
  * On a phone (under `sm`) the same choices stand one under another, as a list
  * the width of the box (the owner's request, 2026-12-07): a row would hide the
@@ -160,6 +174,7 @@ export function AttachTray({
   id,
   files,
   templates,
+  payLink = false,
   onChoose,
   onClose,
   autoFocus = true,
@@ -169,6 +184,8 @@ export function AttachTray({
   files: boolean;
   /** A template can be sent from here. */
   templates: boolean;
+  /** The contact has a booking waiting for payment: a payment link can be made. */
+  payLink?: boolean;
   onChoose: (choice: AttachChoice) => void;
   /** Escape: the box closes the row and gives the focus back to the clip. */
   onClose: () => void;
@@ -176,7 +193,7 @@ export function AttachTray({
 }) {
   const t = useTranslations("dashboard.whatsappInbox.reply");
   const row = useRef<HTMLDivElement>(null);
-  const choices = attachChoices({ files, templates });
+  const choices = attachChoices({ files, templates, payLink });
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
 
   useEffect(() => {

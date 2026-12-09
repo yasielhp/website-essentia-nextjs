@@ -494,7 +494,8 @@
           "overpaid": "Pagó de más",
           "bonus_returned": "Sesión devuelta al bono",
           "bonus_lost": "Sesión del bono perdida",
-          "payment_incomplete": "Pago no completado"
+          "payment_incomplete": "Pago no completado",
+          "payment_link": "Enlace de pago"
         },
         "roles": {
           "admin": "Administrador",
@@ -593,6 +594,60 @@
       "line": "Cupón {code} · precio sin cupón {list} · descuento −{discount} · total con cupón {total} · {status}",
       "cancelled": "(reserva cancelada: este uso ya no cuenta)",
       "repriced": "(el precio de la reserva es ahora {price})"
+    },
+    "payLink": {
+      "switch": {
+        "label": "Cobrar por enlace de pago",
+        "hint": "La reserva queda pendiente de pago y se genera un enlace de 24 horas para enviárselo a la clienta. Solo en el centro.",
+        "locked": "Con enlace de pago no se cobra nada en el mostrador: la clienta paga online. Para cobrar aquí, apaga el enlace.",
+        "blocked": {
+          "not_centre": "Solo está disponible para reservas en el centro.",
+          "no_tier": "Elige antes un tipo de sesión.",
+          "no_hour": "Elige antes el día y la hora.",
+          "bonus": "Esta reserva usa un bono: apaga el bono para cobrar por enlace.",
+          "money": "Hay un cobro anotado en el mostrador: déjalo en «Pendiente de pago» para usar el enlace."
+        }
+      },
+      "panel": {
+        "linkLabel": "Enlace de pago",
+        "copy": "Copiar enlace",
+        "copied": "Enlace copiado",
+        "copyFailed": "No se pudo copiar. Selecciona el enlace y cópialo a mano.",
+        "validUntil": "Válido hasta el {date} a las {time}",
+        "reminder": "Envíaselo a la clienta por WhatsApp desde la bandeja o pégalo en un mensaje. Si no paga antes, la hora se libera.",
+        "viewedIn": "{language, select, es {La clienta lo verá en español.} other {La clienta lo verá en inglés.}}"
+      },
+      "result": {
+        "title": "Reserva creada, pendiente de pago",
+        "titleNoLink": "Reserva creada",
+        "noLink": "La reserva se ha creado, pero no se ha podido generar el enlace de pago. Puedes generarlo desde la página de la reserva.",
+        "reason": "Motivo: {reason}",
+        "goToBooking": "Ir a la reserva"
+      },
+      "card": {
+        "title": "Enlace de pago",
+        "intro": "Esta reserva está pendiente de pago. Genera un enlace para que la clienta pague online: la hora queda reservada mientras el enlace sea válido (24 horas como máximo).",
+        "held": "La hora está reservada hasta el {date} a las {time}.",
+        "expired": "El enlace caducó el {date} a las {time}. La hora puede liberarse en cualquier momento.",
+        "generate": "Generar enlace (24 h)",
+        "generateNew": "Generar enlace nuevo (24 h)",
+        "generating": "Generando…",
+        "earlierLinks": "Los enlaces anteriores siguen funcionando hasta que caduquen."
+      },
+      "errors": {
+        "invalid": "No se pudo generar el enlace: los datos de la reserva no son válidos.",
+        "not_found": "No se encuentra la reserva.",
+        "forbidden": "No tienes permiso para generar el enlace de esta reserva.",
+        "failed": "No se pudo generar el enlace. Inténtalo de nuevo.",
+        "session": "Tu sesión ha caducado. Vuelve a iniciar sesión e inténtalo de nuevo.",
+        "not_open": "Esta reserva ya no está pendiente de pago.",
+        "already_paid": "Esta reserva ya tiene un pago registrado.",
+        "not_desk": "Solo las reservas hechas desde el panel pueden tener enlace de pago.",
+        "not_centre": "El enlace de pago solo está disponible para reservas en el centro.",
+        "no_tier": "La reserva no tiene tipo de sesión, así que no hay precio que cobrar.",
+        "past": "La sesión ya ha empezado o no tiene día y hora.",
+        "unavailable": "No se puede cobrar por enlace con estos datos: revisa el lugar, la hora y el cobro del mostrador."
+      }
     }
   },
   "transactions": {
@@ -2103,6 +2158,10 @@
           "label": "Enlace",
           "desc": "Añade una dirección web al mensaje"
         },
+        "payLink": {
+          "label": "Enlace de pago",
+          "desc": "Para una reserva pendiente de pago"
+        },
         "template": {
           "label": "Plantilla",
           "desc": "Un mensaje aprobado por WhatsApp"
@@ -2114,6 +2173,30 @@
         "add": "Añadir",
         "cancel": "Cancelar",
         "invalid": "Esa no parece una dirección web válida."
+      },
+      "payLink": {
+        "title": "¿Para qué reserva es el enlace de pago?",
+        "when": "{day} a las {time}",
+        "making": "Creando el enlace de pago…",
+        "hint": "El texto con el enlace se añade a tu mensaje para que lo revises: no se envía solo. El enlace vale como máximo 24 horas.",
+        "text": {
+          "es": "Hola, aquí tienes el enlace para pagar tu reserva de {treatment} del {day} a las {time}: {url}\nEl enlace es válido hasta el {until_day} a las {until_time}.",
+          "en": "Hi, here is the link to pay for your {treatment} booking on {day} at {time}: {url}\nThe link is valid until {until_day} at {until_time}."
+        },
+        "errors": {
+          "session": "Tu sesión ha terminado. Vuelve a entrar.",
+          "invalid": "No se puede crear un enlace de pago para esa reserva.",
+          "not_found": "Esa reserva ya no existe.",
+          "forbidden": "No tienes permiso para crear el enlace de pago de esa reserva.",
+          "failed": "No se ha podido crear el enlace de pago. Inténtalo de nuevo.",
+          "not_open": "Esa reserva ya no está pendiente de pago.",
+          "already_paid": "Esa reserva ya tiene un pago: no necesita enlace.",
+          "not_desk": "Solo las reservas hechas por el equipo pueden tener enlace de pago.",
+          "not_centre": "El enlace de pago solo vale para reservas en el centro.",
+          "no_tier": "A esa reserva le falta el tipo de sesión, así que no tiene precio que cobrar.",
+          "past": "Esa sesión ya ha empezado o no tiene día y hora: no se puede crear el enlace.",
+          "unknown": "No hemos recibido respuesta. Inténtalo de nuevo."
+        }
       },
       "templateDialog": {
         "title": "Enviar una plantilla"

@@ -12,6 +12,7 @@ import { deleteBooking } from "@/actions/booking-draft";
 import { fetchBookingEvents } from "@/actions/booking-events";
 import { fetchBookingRefund } from "@/actions/booking-refunds";
 import { fetchBookingCoupon } from "@/actions/booking-coupon-view";
+import { getPaymentLinkState } from "@/actions/payment-link";
 import type { BookingCouponView } from "@/lib/coupons/booking-coupon-line";
 import type { BookingRefundView } from "@/lib/bookings/refund-rules";
 import { fetchContactBonuses } from "@/actions/bonuses";
@@ -22,6 +23,7 @@ import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { useRole } from "@/context/role-context";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { BookingDetailBody } from "./booking-detail-body";
+import type { PayLinkStateRead } from "./payment-link-view";
 import type {
   BookingDetail,
   ClientContact,
@@ -128,6 +130,13 @@ export default function BookingDetailPage() {
     view: BookingCouponView | null;
   } | null>(null);
   const coupon = couponRead?.bookingId === id ? couponRead.view : null;
+  // The payment link's state, kept with its booking like the coupon. It is
+  // read only for a booking still waiting for payment (see below).
+  const [payLinkRead, setPayLinkRead] = useState<{
+    bookingId: string;
+    state: PayLinkStateRead | null;
+  } | null>(null);
+  const payLink = payLinkRead?.bookingId === id ? payLinkRead.state : null;
   // Bumped when something on this screen changes the booking (a payment taken
   // at the counter), so the strip and the history are read again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -139,6 +148,7 @@ export default function BookingDetailPage() {
           .join(" ") || null
       : null;
   useDynamicBreadcrumb(fullNameForCrumb);
+  const bookingStatus = state.kind === "loaded" ? state.booking.status : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -274,6 +284,27 @@ export default function BookingDetailPage() {
     };
   }, [id, reloadKey]);
 
+  // Whether a payment link can be made for this booking and until when its
+  // hour is held. Only a booking that is still `pending` can have a card, so
+  // the others do not ask. A failed read is no card, never an error.
+  useEffect(() => {
+    if (bookingStatus !== "pending") return;
+    let cancelled = false;
+    void getPaymentLinkState(getAccessToken(), { bookingId: id }).then(
+      (reply) => {
+        if (!cancelled) {
+          setPayLinkRead({ bookingId: id, state: reply.ok ? reply : null });
+        }
+      },
+      () => {
+        if (!cancelled) setPayLinkRead({ bookingId: id, state: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey, bookingStatus]);
+
   async function handleDelete() {
     setDeleting(true);
     await deleteBooking(getAccessToken(), id);
@@ -363,6 +394,7 @@ export default function BookingDetailPage() {
         staffPerson={staffPerson}
         refund={refund}
         coupon={coupon}
+        payLink={payLink}
         locale={locale}
         onPaymentRecorded={() => setReloadKey((k) => k + 1)}
       />

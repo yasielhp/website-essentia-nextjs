@@ -15,11 +15,14 @@ import {
   type ReplyBoxState,
 } from "../_lib/reply-state";
 import { draftWithLink, linkToInsert } from "../_lib/link-input";
+import type { PayableBooking } from "../_lib/payable-bookings";
+import type { PayLinkNotice, PayLinkOutcome } from "../_lib/pay-link";
 import { formatWeight } from "../_lib/photo-size";
 import { preparePhoto, readPickedFile } from "../_lib/send-media";
 import type { ReplyNotice } from "../_lib/send-outcome";
 import type { TemplateSendResult } from "../_lib/template-state";
 import { AttachButton, AttachTray, type AttachChoice } from "./attach-menu";
+import { PayLinkPicker } from "./pay-link-picker";
 import { TemplateDialog } from "./template-dialog";
 import { TemplateSlot } from "./template-slot";
 
@@ -42,8 +45,12 @@ const CAPTION_MAX = 1024;
  * upload) and Send sends it; what is typed goes under a photo or a PDF as its
  * words, and an audio takes none (the text stays in the box). A link is typed
  * into a small field and added to the text, which WhatsApp then draws with its
- * preview. A template opens a window to choose and fill it: it can be sent
- * while the 24 hours are open too.
+ * preview. A PAYMENT LINK (point 2.5 of the corrections) is offered only when
+ * the contact has a booking waiting for payment: a small list of those
+ * bookings opens above the box, and the one chosen makes the link and puts the
+ * text that carries it into the draft, which a person reads before sending.
+ * A template opens a window to choose and fill it: it can be sent while the 24
+ * hours are open too.
  *
  * What was typed is never lost for a message that did not go: the draft is the
  * screen's, kept until the send is accepted. The send button is off while a
@@ -60,6 +67,7 @@ export function ReplyBox({
   onSendFile,
   inputRef,
   template,
+  payLink,
 }: {
   conversationId: string;
   state: ReplyBoxState;
@@ -88,6 +96,15 @@ export function ReplyBox({
       locale: TemplateLocale;
     }) => Promise<TemplateSendResult>;
   };
+  /**
+   * The payment link: the bookings it can be made for (the choice is offered
+   * only when there is one) and the call that makes it. `onCreate` never
+   * throws: it answers whether the text went into the draft or why not.
+   */
+  payLink?: {
+    bookings: readonly PayableBooking[];
+    onCreate: (bookingId: string) => Promise<PayLinkOutcome>;
+  };
 }) {
   const t = useTranslations("dashboard.whatsappInbox.reply");
   const tCommon = useTranslations("dashboard.common");
@@ -115,6 +132,14 @@ export function ReplyBox({
   );
   const [templateOpen, setTemplateOpen] = useState(false);
 
+  /** The list of bookings for a payment link, when it is open. */
+  const [payOpen, setPayOpen] = useState(false);
+  /** The booking whose link is being made, and why the last one was not. */
+  const [payBusy, setPayBusy] = useState<string | null>(null);
+  const [payNotice, setPayNotice] = useState<PayLinkNotice | null>(null);
+  // One link at a time, even for two presses before the screen is redrawn.
+  const payRunning = useRef(false);
+
   /** The row of what the clip can add, open under the line of how long is left. */
   const [trayOpen, setTrayOpen] = useState(false);
   const trayId = useId();
@@ -141,11 +166,18 @@ export function ReplyBox({
     clip.current?.focus();
   };
 
-  /** What a choice of the row does: open the file picker for that kind, the link field or the template window. */
+  /** What a choice of the row does: open the file picker for that kind, the link field, the payment link's list or the template window. */
   const choose = (choice: AttachChoice) => {
     setTrayOpen(false);
     if (choice === "link") {
+      setPayOpen(false);
       setLink({ text: "", invalid: false });
+      return;
+    }
+    if (choice === "payLink") {
+      setLink(null);
+      setPayNotice(null);
+      setPayOpen(true);
       return;
     }
     if (choice === "template") {
@@ -172,6 +204,38 @@ export function ReplyBox({
     onDraft(draftWithLink(draft, url));
     setLink(null);
     document.getElementById(textareaId)?.focus();
+  };
+
+  /**
+   * Makes the link for a booking: the text goes into the draft (by the
+   * screen, which knows the conversation) and the list closes with the focus
+   * back on the box; a refusal stays on the list, said in a line.
+   */
+  const makePayLink = async (bookingId: string) => {
+    if (!payLink || payRunning.current) return;
+    payRunning.current = true;
+    setPayBusy(bookingId);
+    setPayNotice(null);
+    let outcome: PayLinkOutcome;
+    try {
+      outcome = await payLink.onCreate(bookingId);
+    } catch {
+      outcome = { ok: false, notice: "unknown" };
+    }
+    payRunning.current = false;
+    setPayBusy(null);
+    if (outcome.ok) {
+      setPayOpen(false);
+      document.getElementById(textareaId)?.focus();
+    } else {
+      setPayNotice(outcome.notice);
+    }
+  };
+
+  const closePayLink = () => {
+    setPayOpen(false);
+    setPayNotice(null);
+    clip.current?.focus();
   };
 
   const pick = async (file: File | undefined) => {
@@ -224,6 +288,9 @@ export function ReplyBox({
     onSendFile !== undefined;
 
   const submit = () => {
+    // A link being made is about to go into the draft: nothing is sent
+    // meanwhile, or the send could clear the text that is about to arrive.
+    if (payBusy !== null) return;
     if (picked) {
       if (!canSendFile) return;
       const sent = picked;
@@ -279,8 +346,20 @@ export function ReplyBox({
             id={trayId}
             files={onSendFile !== undefined}
             templates={template !== undefined}
+            payLink={payLink !== undefined}
             onChoose={choose}
             onClose={closeTray}
+          />
+        )}
+        {payOpen && payLink && (
+          <PayLinkPicker
+            bookings={payLink.bookings}
+            busyId={payBusy}
+            disabled={sending}
+            notice={payNotice}
+            locale={locale}
+            onPick={(bookingId) => void makePayLink(bookingId)}
+            onCancel={closePayLink}
           />
         )}
         {preparing && (
@@ -418,7 +497,7 @@ export function ReplyBox({
           />
           <button
             type="submit"
-            disabled={picked ? !canSendFile : !check.ok}
+            disabled={payBusy !== null || (picked ? !canSendFile : !check.ok)}
             className="bg-petroleum-700 hover:bg-petroleum-800 inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium text-white transition-colors disabled:pointer-events-none disabled:opacity-50"
           >
             {sending && <IconSpinner className="size-4 animate-spin" />}

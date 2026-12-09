@@ -13,7 +13,12 @@ import { pushBookingToCalendarsAction } from "@/actions/calendar-propagate";
 import { toStoredGender } from "@/constants/gender";
 import { localDateStr } from "@/utils/format";
 import { amountPaidOf } from "../_shared/payment-fields";
+import {
+  payLinkOutcome,
+  type PayLinkOutcome,
+} from "../_shared/payment-link-reply";
 import type { FormState, Service, Tier } from "./form-state";
+import { payLinkAvailable } from "./pay-link";
 
 /**
  * Taking a booking at the desk: the checks, the write, and telling everyone.
@@ -143,6 +148,11 @@ export type CreateResult =
       bookingId: string;
       /** The booking exists but the bonus could not be applied to it. */
       bonusFailed: boolean;
+      /**
+       * Payment link mode only: the link, or why there is none (the booking
+       * stands either way). Null for every other booking.
+       */
+      payLink: PayLinkOutcome | null;
     }
   | { ok: false; error: string };
 
@@ -158,8 +168,20 @@ export type CreateResult =
  */
 export async function createBooking(
   draft: NewBookingDraft,
-  messages: { sessionExpired: string; createFailed: string; slotTaken: string },
+  messages: {
+    sessionExpired: string;
+    createFailed: string;
+    slotTaken: string;
+    payLinkUnavailable: string;
+  },
 ): Promise<CreateResult> {
+  // The server refuses a link booking that is not for the centre, with a
+  // session type, a day and an hour and nothing taken at the counter; ask the
+  // same before anything is written, so it is never made as a CONFIRMED
+  // booking by mistake and the desk is told what is wrong.
+  if (draft.payLink && !payLinkAvailable(draft)) {
+    return { ok: false, error: messages.payLinkUnavailable };
+  }
   // Before anything is written, the contact included: an expired session would
   // leave a contact behind and then be refused by the server. Asked on the
   // server, which holds the cookie (the browser client never has a user).
@@ -167,8 +189,10 @@ export async function createBooking(
   if (!sessionUser) return { ok: false, error: messages.sessionExpired };
 
   const contactId = await linkContact(draft);
-  // A booking on a bonus takes no money at the counter.
-  const paidEur = draft.bonusId ? 0 : amountPaidOf(draft.payment);
+  // A booking on a bonus takes no money at the counter, and neither does one
+  // the client will pay by link.
+  const paidEur =
+    draft.bonusId || draft.payLink ? 0 : amountPaidOf(draft.payment);
 
   const result = await createDeskBooking(getAccessToken(), {
     serviceId: draft.serviceId,
@@ -184,10 +208,12 @@ export async function createBooking(
     email: draft.email.trim(),
     phone: draft.phone.trim() || null,
     contactId,
+    // Pending and unpaid, and the server answers with the link.
+    ...(draft.payLink ? { payLink: true } : {}),
     payment: {
       status: paidEur > 0 ? draft.payment.status : "pending",
       amountPaidEur: paidEur,
-      method: draft.payment.method || null,
+      method: draft.payLink ? null : draft.payment.method || null,
     },
   });
 
@@ -228,7 +254,12 @@ export async function createBooking(
     bonusFailed = assigned.error !== null;
   }
 
-  return { ok: true, bookingId, bonusFailed };
+  return {
+    ok: true,
+    bookingId,
+    bonusFailed,
+    payLink: draft.payLink ? payLinkOutcome(result.payLink) : null,
+  };
 }
 
 /**
@@ -257,6 +288,10 @@ export async function announceNewBooking(
   bookingId: string,
   draft: NewBookingDraft,
 ): Promise<void> {
+  // A booking waiting for the client's payment is not confirmed: she gets no
+  // «confirmed» email, the professional no WhatsApp and the calendars nothing
+  // until she pays (the payment webhook sends all of it).
+  if (draft.payLink) return;
   const dateStr = dateOf(draft);
 
   if (draft.email.trim() && dateStr) {

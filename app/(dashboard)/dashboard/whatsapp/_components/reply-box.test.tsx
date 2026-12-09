@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { REPLY_MAX } from "../_lib/reply-state";
 import type { ReplyNotice } from "../_lib/send-outcome";
-import { AttachTray } from "./attach-menu";
+import { AttachTray, attachChoices } from "./attach-menu";
 import { ReplyBox } from "./reply-box";
 import { hasAttribute, render, textOf } from "./test-render";
 
@@ -282,6 +282,64 @@ describe("the clip and its row", () => {
     expect(frame).toContain('type="submit"');
     // The text has no border of its own.
     expect(/<textarea[^>]*class="[^"]*\bborder\b/.test(html)).toBe(false);
+  });
+
+  test("the payment link is a sixth choice, after the plain link and before the template, only when the screen offers it", () => {
+    expect(options(menu())).toBe(5);
+    expect(textOf(menu())).not.toContain("Enlace de pago");
+    const html = menu({ payLink: true });
+    expect(options(html)).toBe(6);
+    const text = textOf(html);
+    const order = ["Enlace", "Enlace de pago", "Plantilla"].map((word) =>
+      text.indexOf(word),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).toContain('data-attach="payLink"');
+    expect(text).toContain("Para una reserva pendiente de pago");
+    expect(textOf(menu({ payLink: true }, "en"))).toContain("Payment link");
+    // Still one stop for Tab; the arrows go along the six.
+    const stops = [...html.matchAll(/<button[^>]*tabindex="(-?\d)"/g)].map(
+      (m) => m[1],
+    );
+    expect(stops).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
+    // Without files or templates it is still there, with the plain link.
+    expect(
+      attachChoices({ files: false, templates: false, payLink: true }),
+    ).toEqual(["link", "payLink"]);
+    expect(
+      attachChoices({ files: true, templates: true, payLink: true }),
+    ).toEqual(["image", "document", "audio", "link", "payLink", "template"]);
+    expect(attachChoices({ files: true, templates: true })).toEqual([
+      "image",
+      "document",
+      "audio",
+      "link",
+      "template",
+    ]);
+  });
+
+  test("the box with a payment link to offer starts with the list closed, and the clip is the only way in", () => {
+    const html = withFiles({
+      payLink: {
+        bookings: [
+          {
+            id: "b1",
+            serviceId: "manual-therapies",
+            serviceTitle: "Manual Therapies",
+            date: "2026-12-12",
+            time: "10:00",
+            startsAt: Date.parse("2026-12-12T10:00:00Z"),
+          },
+        ],
+        onCreate: async () => ({ ok: true }),
+      },
+    });
+    expect(html).not.toContain("data-pay-booking");
+    expect(html).not.toContain("Enlace de pago");
+    expect(html).toMatch(CLIP);
+    // The row is closed: the choice is behind the clip, like the others.
+    expect(html).not.toContain('data-attach="payLink"');
   });
 
   test("the link field and the template window start closed", () => {

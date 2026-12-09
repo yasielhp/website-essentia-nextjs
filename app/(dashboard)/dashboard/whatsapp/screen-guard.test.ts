@@ -214,6 +214,7 @@ describe("every request carries the session", () => {
       "sendInboxReply",
       "sendInboxTemplate",
       "markInboxRead",
+      "createPaymentLink",
     ]) {
       expect(screen.source).toMatch(
         new RegExp(`${action}\\(\\s*getAccessToken\\(\\)`),

@@ -78,6 +78,10 @@ describe("the inbox's copy is the same in both languages", () => {
       "reply.file.audio",
       "reply.attach.audio.label",
       "reply.link.placeholder",
+      // The client's text of the payment link: each dashboard file holds both
+      // languages' wording (the text goes in HER language, not the screen's).
+      "reply.payLink.text.es",
+      "reply.payLink.text.en",
       "contact.states.off",
       "contact.states.notStopped",
       "template.languages.es",
@@ -93,6 +97,31 @@ describe("the inbox's copy is the same in both languages", () => {
         key,
         same: false,
       });
+    }
+  });
+});
+
+describe("the payment link's text for the client", () => {
+  test("each language's text is the same in both dashboard files, so it reads the same whatever language the team works in", () => {
+    for (const language of ["es", "en"] as const) {
+      const key = `${NAMESPACE}reply.payLink.text.${language}`;
+      expect(flat.es[key]).toBe(flat.en[key]);
+    }
+  });
+
+  test("each asks for the same values, and the link and the day it works until are in both", () => {
+    const wanted = [
+      "day",
+      "time",
+      "treatment",
+      "until_day",
+      "until_time",
+      "url",
+    ];
+    for (const language of ["es", "en"] as const) {
+      expect(
+        placeholders(flat.es[`${NAMESPACE}reply.payLink.text.${language}`]!),
+      ).toEqual(wanted);
     }
   });
 });
@@ -162,6 +191,12 @@ describe("every key the screen asks for has a text", () => {
       ...FILTERS_FOR_TEST.ticks.map((tick) => `bubble.ticks.${tick}`),
       ...FILTERS_FOR_TEST.notices.map((notice) => `reply.errors.${notice}`),
       ...FILTERS_FOR_TEST.notices.map((notice) => `template.errors.${notice}`),
+      ...FILTERS_FOR_TEST.payLinkNotices.map(
+        (notice) => `reply.payLink.errors.${notice}`,
+      ),
+      ...FILTERS_FOR_TEST.payLinkTextLocales.map(
+        (locale) => `reply.payLink.text.${locale}`,
+      ),
     ];
     for (const key of built) {
       for (const locale of ["es", "en"] as const) {

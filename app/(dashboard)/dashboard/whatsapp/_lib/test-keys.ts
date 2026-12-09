@@ -1,6 +1,7 @@
 import type { ReplyNotice } from "./send-outcome";
 import type { Tick } from "./thread";
 import type { FilterName } from "./api";
+import { PAY_LINK_NOTICES, type PayLinkNotice } from "./pay-link";
 
 /**
  * For the copy test only: the families of keys the screen builds at run time
@@ -36,6 +37,9 @@ export const FILTERS_FOR_TEST = {
   filters: [...filters],
   ticks: [...ticks],
   notices: [...notices],
+  payLinkNotices: [...PAY_LINK_NOTICES],
+  /** The client's text of the payment link, one per language of the client. */
+  payLinkTextLocales: ["es", "en"],
 };
 
 // A filter, a tick or a notice that is not on the list is a compile error.
@@ -45,4 +49,5 @@ export const COMPLETE: [
   Exhaustive<FilterName, typeof filters>,
   Exhaustive<Exclude<Tick, "none">, typeof ticks>,
   Exhaustive<ReplyNotice, typeof notices>,
-] = [true, true, true];
+  Exhaustive<PayLinkNotice, typeof PAY_LINK_NOTICES>,
+] = [true, true, true, true];
