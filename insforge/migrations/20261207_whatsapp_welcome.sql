@@ -1,4 +1,4 @@
--- NOT APPLIED YET. The owner applies it, with their explicit go-ahead, BEFORE the deploy that sends the automatic welcome (the code does nothing, and fails closed, until the column exists; and it is switched off in Settings by default).
+-- APPLIED to the live database on 2026-12-09 (the VPS, as `postgres`, at the owner's go-ahead, before the deploy that sends the welcome), and verified: the column exists, `timestamptz`, nullable, no default; the one conversation had it NULL; `anon` and `authenticated` have no privilege on it and the service key can read and write it. (Was: NOT APPLIED YET. The code does nothing, and fails closed, until the column exists; and it is switched off in Settings by default.)
 --
 -- The automatic welcome of the WhatsApp inbox (docs/plans/2026-12-07-correcciones-web-plan.md,
 -- point 2.4): when somebody writes to the centre's number for the first time,

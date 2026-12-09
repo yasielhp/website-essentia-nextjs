@@ -9,7 +9,7 @@ import { PGlite } from "@electric-sql/pglite";
  * roles of Supabase. What it pins: one nullable column and nothing else; rows
  * that were already there keep NULL; the privileges of the table are as the
  * inbox's migration left them (nothing for the browser's roles, the service
- * key can write the new column); and the file says it is not applied yet.
+ * key can write the new column); and the file says on its first line when it was applied.
  */
 
 const DIR = join(
@@ -51,8 +51,10 @@ afterAll(async () => {
 });
 
 describe("the file", () => {
-  test("says on its first line that it is not applied yet", () => {
-    expect(source.split("\n")[0]).toMatch(/^-- NOT APPLIED YET/);
+  test("says on its first line that it is applied", () => {
+    expect(source.split("\n")[0]).toMatch(
+      /^-- APPLIED to the live database on 2026-12-09 /,
+    );
   });
 
   test("runs in one transaction and has a rollback block", () => {
