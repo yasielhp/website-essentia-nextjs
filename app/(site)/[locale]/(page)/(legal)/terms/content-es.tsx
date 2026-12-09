@@ -179,9 +179,10 @@ export function TermsES() {
         Quien compra indica el nombre y el correo electrónico de la persona que
         recibe el regalo, puede añadir una dedicatoria y elegir que se envíe en
         el momento del pago o en un día posterior, como máximo 3 meses después
-        de la compra, y recibe un justificante por correo electrónico. Quien compra declara que puede facilitarnos los
-        datos de la persona obsequiada y es responsable de escribir bien su
-        correo; si el mensaje no llega, escríbanos y se lo reenviaremos.
+        de la compra, y recibe un justificante por correo electrónico. Quien
+        compra declara que puede facilitarnos los datos de la persona obsequiada
+        y es responsable de escribir bien su correo; si el mensaje no llega,
+        escríbanos y se lo reenviaremos.
       </p>
       <p>
         Cada tarjeta lleva un código único y es válida durante 12 meses desde el
@@ -225,9 +226,8 @@ export function TermsES() {
         </a>{" "}
         indicando el correo electrónico con el que la compró y la fecha de la
         compra; se le devolverá el importe por el mismo medio de pago y la
-        tarjeta quedará sin efecto. Fuera de ese
-        supuesto, las tarjetas no son reembolsables salvo cuando así lo exija la
-        legislación aplicable.
+        tarjeta quedará sin efecto. Fuera de ese supuesto, las tarjetas no son
+        reembolsables salvo cuando así lo exija la legislación aplicable.
       </p>
 
       <h2>4. Salud y seguridad</h2>

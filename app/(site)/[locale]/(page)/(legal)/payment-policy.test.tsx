@@ -1163,7 +1163,13 @@ describe("the Terms, on gift cards", () => {
     for (const file of ["content-es.tsx", "content-en.tsx"]) {
       const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
       const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
-      expect(marks.some((m) => /3 months after the purchase/.test(m) || /GIFT_DELIVERY_MAX_MONTHS/.test(m))).toBe(true);
+      expect(
+        marks.some(
+          (m) =>
+            /3 months after the purchase/.test(m) ||
+            /GIFT_DELIVERY_MAX_MONTHS/.test(m),
+        ),
+      ).toBe(true);
     }
   });
 
@@ -1219,7 +1225,10 @@ describe("the Terms, on gift cards", () => {
     expect(termsEn).not.toContain("giving the card’s code");
     // The receipt the buyer gets has no code to give.
     const receipt = readFileSync(
-      join(import.meta.dir, "../../../../../app/emails/templates/gift-receipt.ts"),
+      join(
+        import.meta.dir,
+        "../../../../../app/emails/templates/gift-receipt.ts",
+      ),
       "utf8",
     );
     const receiptCode = receipt.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");

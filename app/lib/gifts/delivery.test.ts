@@ -8,12 +8,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import {
-  giftsDb,
-  paidGift,
-  type GiftDb,
-  type Row,
-} from "./fake-gifts-db";
+import { giftsDb, paidGift, type GiftDb, type Row } from "./fake-gifts-db";
 import type { GiftRow } from "./delivery";
 
 /**
@@ -226,7 +221,10 @@ describe("the team's «Reenviar»", () => {
     current = giftsDb([paidGift()], {
       beforeUpdate: (patch, rows) => {
         // The cron's stamp lands first.
-        if ("delivery_claimed_at" in patch && rows[0]!.delivery_claimed_at === null) {
+        if (
+          "delivery_claimed_at" in patch &&
+          rows[0]!.delivery_claimed_at === null
+        ) {
           rows[0]!.delivery_claimed_at = "2026-12-07T09:59:59.000Z";
         }
       },

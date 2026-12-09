@@ -376,7 +376,10 @@ describe("what the screen says about a card", () => {
       }),
     ).toBe(GIFT_COPY.es.flags.bookingCancelled);
     expect(
-      restoreFlag(GIFT_COPY.es, { status: "paid", redeemedBooking: "cancelled" }),
+      restoreFlag(GIFT_COPY.es, {
+        status: "paid",
+        redeemedBooking: "cancelled",
+      }),
     ).toBeNull();
     expect(
       restoreFlag(GIFT_COPY.en, { status: "redeemed", redeemedBooking: null }),

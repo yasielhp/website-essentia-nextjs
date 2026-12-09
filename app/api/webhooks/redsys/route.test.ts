@@ -367,7 +367,10 @@ describe("POST /api/webhooks/redsys: gift cards, the third case", () => {
     // A database blip used to read as "unknown order", answered OK, and
     // Redsys does not notify it again: the money was lost in silence.
     bookingRow = null;
-    giftError = { code: "57014", message: "canceling statement due to timeout" };
+    giftError = {
+      code: "57014",
+      message: "canceling statement due to timeout",
+    };
     const quiet = spyOn(console, "error").mockImplementation(() => {});
     const res = await post({
       Ds_Order: GIFT_ORDER,

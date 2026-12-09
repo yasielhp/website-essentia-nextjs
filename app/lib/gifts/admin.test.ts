@@ -257,7 +257,11 @@ describe("the list", () => {
           redeemed_booking_id: B2,
         }),
         // Redeemed with no booking named, and a booking that is gone.
-        gift({ id: "no-booking", status: "redeemed", redeemed_booking_id: null }),
+        gift({
+          id: "no-booking",
+          status: "redeemed",
+          redeemed_booking_id: null,
+        }),
         gift({
           id: "gone-booking",
           status: "redeemed",
@@ -283,7 +287,8 @@ describe("the list", () => {
     expect(by.paid!.redeemedBooking).toBeNull();
     // Only the redeemed cards' bookings are asked for, by id, id and status.
     const bookingReads = current.calls.filter(
-      (c) => c.kind === "select" && c.filters.some((f) => f.startsWith("in(id,")),
+      (c) =>
+        c.kind === "select" && c.filters.some((f) => f.startsWith("in(id,")),
     );
     expect(bookingReads).toHaveLength(1);
     expect(bookingReads[0]!.filters[0]).toBe(
@@ -858,7 +863,8 @@ describe("sending a card again", () => {
     // (`in_progress`), not what this test is about.
     const ids = Array.from(
       { length: 12 },
-      (_, i) => `11111111-1111-4111-8111-1111111111${String(i).padStart(2, "0")}`,
+      (_, i) =>
+        `11111111-1111-4111-8111-1111111111${String(i).padStart(2, "0")}`,
     );
     current = giftsDb(ids.map((id) => paidGift({ id })));
     who = { userId: "u-brake", role: "staff" };
@@ -960,7 +966,8 @@ describe("finding a card by its code or its order (past the list's cap)", () => 
     expect(reply.hiddenUnpaid).toBe(0);
     // Exact, on the server: one read by the code, no status filter.
     const read = current.calls.find(
-      (c) => c.kind === "select" && c.filters.includes('eq(code,"ESS-QRSTUVWX")'),
+      (c) =>
+        c.kind === "select" && c.filters.includes('eq(code,"ESS-QRSTUVWX")'),
     );
     expect(read?.filters.some((f) => f.startsWith("in(status"))).toBe(false);
   });
@@ -985,7 +992,14 @@ describe("finding a card by its code or its order (past the list's cap)", () => 
 
   test("anything that is not a whole code or order is `invalid`, and nothing is read: no partial match", async () => {
     current = crowded();
-    for (const query of ["ESS-QRST", "QRSTUVWX", "%", "ess-*", "", "a".repeat(65)]) {
+    for (const query of [
+      "ESS-QRST",
+      "QRSTUVWX",
+      "%",
+      "ess-*",
+      "",
+      "a".repeat(65),
+    ]) {
       expect(await list("token", { query })).toEqual({
         ok: false,
         error: "invalid",

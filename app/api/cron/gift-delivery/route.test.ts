@@ -269,10 +269,14 @@ describe("who is due", () => {
     // Right after payment, set for a day, and the lapsed ones.
     expect(cardReads).toHaveLength(3);
     expect(
-      cardReads.filter((c) => c.filters.includes('gte(expires_at,"2026-12-07")')),
+      cardReads.filter((c) =>
+        c.filters.includes('gte(expires_at,"2026-12-07")'),
+      ),
     ).toHaveLength(2);
     expect(
-      cardReads.filter((c) => c.filters.includes('lt(expires_at,"2026-12-07")')),
+      cardReads.filter((c) =>
+        c.filters.includes('lt(expires_at,"2026-12-07")'),
+      ),
     ).toHaveLength(1);
   });
 

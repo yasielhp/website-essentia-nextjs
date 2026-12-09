@@ -214,7 +214,9 @@ async function readLinkedBookings(
       db.from("bookings").select("id, status").in("id", chunk),
     );
     if (error || !Array.isArray(data)) {
-      console.error("[gifts] list: the redeemed cards' bookings could not be read");
+      console.error(
+        "[gifts] list: the redeemed cards' bookings could not be read",
+      );
       return null;
     }
     for (const booking of data as { id: string; status: string }[]) {
@@ -222,7 +224,9 @@ async function readLinkedBookings(
     }
     return statuses;
   } catch {
-    console.error("[gifts] list: the redeemed cards' bookings could not be read");
+    console.error(
+      "[gifts] list: the redeemed cards' bookings could not be read",
+    );
     return null;
   }
 }
@@ -796,7 +800,10 @@ export async function updateRecipientEmailCore(
       call.wrote = true;
       const { data: taken, error: writeError } = await call.db
         .from("gift_cards")
-        .update({ recipient_email: email, updated_at: new Date().toISOString() })
+        .update({
+          recipient_email: email,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", id)
         .in("status", RECIPIENT_EDITABLE)
         .gte("expires_at", today)

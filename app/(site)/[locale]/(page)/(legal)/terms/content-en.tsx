@@ -155,10 +155,10 @@ export function TermsEN() {
         The buyer gives the name and email address of the person receiving the
         gift, may add a dedication, may choose to have it sent as soon as the
         payment is made or on a later day, no more than 3 months after the
-        purchase, and receives a receipt by email. The
-        buyer declares that they may give us the recipient&apos;s details and is
-        responsible for writing the recipient&apos;s email correctly; if the
-        message does not arrive, write to us and we will send it again.
+        purchase, and receives a receipt by email. The buyer declares that they
+        may give us the recipient&apos;s details and is responsible for writing
+        the recipient&apos;s email correctly; if the message does not arrive,
+        write to us and we will send it again.
       </p>
       <p>
         Each card carries a unique code and is valid for 12 months from the day
@@ -201,8 +201,8 @@ export function TermsEN() {
         </a>{" "}
         giving the email address you bought it with and the date of the
         purchase; the amount will be refunded by the same means of payment and
-        the card will be cancelled. Otherwise, cards are
-        non-refundable except where required by applicable law.
+        the card will be cancelled. Otherwise, cards are non-refundable except
+        where required by applicable law.
       </p>
 
       <h2>4. Health and Safety</h2>
