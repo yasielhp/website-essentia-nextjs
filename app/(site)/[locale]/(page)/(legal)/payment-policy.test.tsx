@@ -11,6 +11,7 @@ import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
 import { GIFT_VALID_MONTHS, GIFT_WITHDRAWAL_DAYS } from "@/lib/gifts/rules";
+import { GIFT_DELIVERY_MAX_MONTHS } from "@/lib/gifts/schema";
 import { PAY_LINK_TTL_MS } from "@/lib/bookings/payment-link";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
@@ -1148,6 +1149,21 @@ describe("the Terms, on gift cards", () => {
     expect(termsEn).toContain(
       `is valid for ${GIFT_VALID_MONTHS} months from the day of payment`,
     );
+  });
+
+  test("say the delivery can be set at most the months the form allows after the purchase (owner, 2026-12-09)", () => {
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+    expect(termsEs).toContain(
+      `en el momento del pago o en un día posterior, como máximo ${GIFT_DELIVERY_MAX_MONTHS} meses después de la compra`,
+    );
+    expect(termsEn).toContain(
+      `as soon as the payment is made or on a later day, no more than ${GIFT_DELIVERY_MAX_MONTHS} months after the purchase`,
+    );
+    for (const file of ["content-es.tsx", "content-en.tsx"]) {
+      const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
+      const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
+      expect(marks.some((m) => /3 months after the purchase/.test(m) || /GIFT_DELIVERY_MAX_MONTHS/.test(m))).toBe(true);
+    }
   });
 
   test("say it is redeemed once, with the code, by contacting the centre: never an online redemption, which does not exist", () => {

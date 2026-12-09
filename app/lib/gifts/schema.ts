@@ -24,12 +24,19 @@ export const GIFT_NAME_MAX = 80;
 export const GIFT_MESSAGE_MAX = 500;
 export const GIFT_EMAIL_MAX = 254;
 
-/** How far ahead a delivery may be set: one year. */
-export const GIFT_DELIVERY_MAX_MONTHS = 12;
+/**
+ * How far ahead a delivery may be set, in months from the purchase day
+ * (Canary): three (owner's decision, 2026-12-09). Far inside the card's
+ * validity (`GIFT_VALID_MONTHS`, counted from the payment), so a card is never
+ * scheduled for a day it no longer works; a test holds the two apart. The
+ * gifts page's hint and its error say this figure, and so do the Terms (3.6).
+ */
+export const GIFT_DELIVERY_MAX_MONTHS = 3;
 
 /**
- * The first and last Canary day a delivery may be set for: from today to a
- * year ahead (`YYYY-MM-DD`, both inclusive).
+ * The first and last Canary day a delivery may be set for: from today to
+ * `GIFT_DELIVERY_MAX_MONTHS` ahead, on the calendar (the 31st becomes the
+ * month's last day), `YYYY-MM-DD`, both inclusive.
  */
 export function deliverOnBounds(now: Date = new Date()): {
   min: string;

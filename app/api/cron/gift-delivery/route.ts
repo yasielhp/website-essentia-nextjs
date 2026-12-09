@@ -24,6 +24,14 @@ import {
  *    payment and the webhook could not send;
  *  - the RECEIPT to the person who bought it, when the webhook could not.
  *
+ * NEVER A CARD PAST ITS LAST DAY (`expires_at` before today, Canary): it would
+ * arrive unusable. The two card reads ask only for cards still valid today, and
+ * a third read finds the paid cards that reached their last day without being
+ * sent: each is logged BY ID as needing the team (the list flags it too), and
+ * counted as `expired`. Nothing is stamped or sent for them. Since a delivery
+ * can be set at most three months after the purchase and a card is valid for
+ * twelve, only a card whose every send failed for months gets here.
+ *
  * The same pattern as the booking reminders: the row is STAMPED before its
  * email leaves and only the run whose stamp landed sends it, so two runs (or
  * this and the webhook) can never both send one; the stamp is given back only
@@ -76,7 +84,8 @@ async function handle(request: NextRequest) {
   const cards = new Map<string, GiftRow>();
   const receipts = new Map<string, GiftRow>();
 
-  // Cards to go out right after the payment, whatever the hour.
+  // Cards to go out right after the payment, whatever the hour. Still valid
+  // today (an expired one is the team's, below).
   const immediate = await db
     .from("gift_cards")
     .select(GIFT_FIELDS)
@@ -84,9 +93,10 @@ async function handle(request: NextRequest) {
     .is("delivered_at", null)
     .is("delivery_claimed_at", null)
     .is("deliver_on", null)
+    .gte("expires_at", today)
     .order("paid_at")
     .limit(BATCH);
-  // Cards set for a day: only from the delivery hour on.
+  // Cards set for a day: only from the delivery hour on, and still valid.
   const scheduled =
     canaryHour(now) >= DELIVERY_HOUR_CANARY
       ? await db
@@ -96,9 +106,21 @@ async function handle(request: NextRequest) {
           .is("delivered_at", null)
           .is("delivery_claimed_at", null)
           .lte("deliver_on", today)
+          .gte("expires_at", today)
           .order("deliver_on")
           .limit(BATCH)
       : { data: [], error: null };
+  // Paid cards that reached their last day without being sent: never sent
+  // by a run, said to the team by id (only the id is read).
+  const lapsed = await db
+    .from("gift_cards")
+    .select("id")
+    .eq("status", "paid")
+    .is("delivered_at", null)
+    .is("delivery_claimed_at", null)
+    .lt("expires_at", today)
+    .order("expires_at")
+    .limit(BATCH);
   // Receipts nobody has sent yet.
   const owedReceipts = await db
     .from("gift_cards")
@@ -108,9 +130,21 @@ async function handle(request: NextRequest) {
     .order("paid_at")
     .limit(BATCH);
 
-  if (immediate.error || scheduled.error || owedReceipts.error) {
+  if (
+    immediate.error ||
+    scheduled.error ||
+    lapsed.error ||
+    owedReceipts.error
+  ) {
     console.error("[cron/gift-delivery] query failed");
     return NextResponse.json({ error: "Query failed" }, { status: 500 });
+  }
+
+  const expired = ((lapsed.data ?? []) as { id: string }[]).map((r) => r.id);
+  for (const id of expired) {
+    console.error(
+      `[cron/gift-delivery] gift ${id} reached its last day without being sent: not sent, it needs the team`,
+    );
   }
 
   for (const row of [
@@ -126,6 +160,8 @@ async function handle(request: NextRequest) {
   const counts = {
     cards: { sent: 0, refused: 0, unknown: 0, skipped: 0 },
     receipts: { sent: 0, refused: 0, unknown: 0, skipped: 0 },
+    /** Paid cards past their last day, never sent: the team's. */
+    expired: expired.length,
   };
   let asked = 0;
   const pause = async () => {

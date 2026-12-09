@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
+import { GIFT_VALID_MONTHS, addMonthsToDay } from "./rules";
 import {
+  GIFT_DELIVERY_MAX_MONTHS,
   GIFT_MESSAGE_MAX,
   GIFT_NAME_MAX,
   deliverOnBounds,
@@ -24,11 +26,30 @@ const parse = (over: Record<string, unknown>) =>
   giftPurchaseSchema.safeParse({ ...valid, ...over });
 
 describe("deliverOnBounds", () => {
-  test("from the Canary day to a year ahead", () => {
+  test("from the Canary day of the purchase to three months ahead (owner, 2026-12-09)", () => {
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
     expect(deliverOnBounds(new Date("2026-12-07T10:00:00Z"))).toEqual({
       min: "2026-12-07",
-      max: "2027-12-07",
+      max: "2027-03-07",
     });
+    // On the calendar: the 30th of November becomes the last day of February.
+    expect(deliverOnBounds(new Date("2026-11-30T10:00:00Z")).max).toBe(
+      "2027-02-28",
+    );
+  });
+
+  test("the last delivery day is always well before the card's last day", () => {
+    // Even a card paid the day after it was bought (a late bank answer) still
+    // works on the last day it can be scheduled for, by months.
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBeLessThan(GIFT_VALID_MONTHS);
+    for (const now of [
+      "2026-12-07T10:00:00Z",
+      "2027-02-28T22:00:00Z",
+      "2028-02-29T12:00:00Z",
+    ]) {
+      const { min, max } = deliverOnBounds(new Date(now));
+      expect(max < addMonthsToDay(min, GIFT_VALID_MONTHS)).toBe(true);
+    }
   });
 
   test("uses the Canary day, not the UTC one", () => {
@@ -112,7 +133,7 @@ describe("giftPurchaseSchema", () => {
     expect(parse({ locale: undefined }).success).toBe(false);
   });
 
-  test("deliverOn: null, today, a year ahead; nothing earlier or later", () => {
+  test("deliverOn: null, today, three months ahead; nothing earlier or later", () => {
     const { min, max } = deliverOnBounds();
     expect(parse({ deliverOn: null }).success).toBe(true);
     expect(parse({ deliverOn: min }).success).toBe(true);
@@ -120,6 +141,20 @@ describe("giftPurchaseSchema", () => {
     expect(parse({ deliverOn: "2020-01-01" }).success).toBe(false);
     expect(parse({ deliverOn: "2999-01-01" }).success).toBe(false);
     expect(parse({ deliverOn: undefined }).success).toBe(false);
+  });
+
+  test("the day after the three months is refused, as is the card's own last day", () => {
+    setSystemTime(new Date("2026-12-07T10:00:00Z"));
+    try {
+      expect(parse({ deliverOn: "2027-03-07" }).success).toBe(true);
+      const late = parse({ deliverOn: "2027-03-08" });
+      expect(late.success).toBe(false);
+      if (!late.success) expect(late.error.issues[0]!.message).toBe("tooLate");
+      // What a year ahead allowed before: a card sent on the day it expires.
+      expect(parse({ deliverOn: "2027-12-07" }).success).toBe(false);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("deliverOn must be a real day", () => {

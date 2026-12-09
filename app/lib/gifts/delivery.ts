@@ -64,16 +64,39 @@ export type GiftRow = {
 export const GIFT_FIELDS =
   "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, message, deliver_on, locale, amount_paid_cents, expires_at, receipt_claimed_at, delivery_claimed_at, delivered_at";
 
-/** The card of a paid gift, never sent and not yet claimed: due when its day and hour have come. */
+/**
+ * Whether a card's last day has passed (`expires_at` is that day, Canary,
+ * inclusive: it still works on it). A card with no last day is not "expired"
+ * here: a paid card always has one (the table's CHECK), and the senders refuse
+ * a card without it on their own.
+ */
+export function isCardExpired(
+  row: Pick<GiftRow, "expires_at">,
+  now: Date = new Date(),
+): boolean {
+  return row.expires_at !== null && row.expires_at < canaryToday(now);
+}
+
+/**
+ * The card of a paid gift, never sent and not yet claimed: due when its day
+ * and hour have come. NEVER a card past its last day: an expired card sent by
+ * itself would arrive unusable. The cron leaves such a card for the team (it
+ * says so in its log, by id), and the list flags it.
+ */
 export function isCardDue(
   row: Pick<
     GiftRow,
-    "status" | "deliver_on" | "delivered_at" | "delivery_claimed_at"
+    | "status"
+    | "deliver_on"
+    | "delivered_at"
+    | "delivery_claimed_at"
+    | "expires_at"
   >,
   now: Date = new Date(),
 ): boolean {
   if (row.status !== "paid") return false;
   if (row.delivered_at || row.delivery_claimed_at) return false;
+  if (isCardExpired(row, now)) return false;
   // Right after the payment: no hour to wait for, whatever the clock says.
   if (row.deliver_on === null) return true;
   return (
@@ -89,11 +112,10 @@ async function stamp(
   db: Db,
   id: string,
   column: "receipt_claimed_at" | "delivery_claimed_at",
-  extra: Record<string, unknown>,
 ): Promise<boolean> {
   const { data, error } = await db
     .from("gift_cards")
-    .update({ [column]: new Date().toISOString(), ...extra })
+    .update({ [column]: new Date().toISOString() })
     .eq("id", id)
     .is(column, null)
     .select("id");
@@ -159,7 +181,7 @@ export async function sendReceipt(db: Db, row: GiftRow): Promise<SendOutcome> {
     ) {
       return "skipped";
     }
-    if (!(await stamp(db, row.id, "receipt_claimed_at", {}))) return "skipped";
+    if (!(await stamp(db, row.id, "receipt_claimed_at"))) return "skipped";
 
     const locale = row.locale;
     const outcome = await send(
@@ -247,7 +269,9 @@ export async function sendCard(db: Db, row: GiftRow): Promise<SendOutcome> {
     if (row.status !== "paid" || row.delivered_at || row.delivery_claimed_at) {
       return "skipped";
     }
-    if (!(await stamp(db, row.id, "delivery_claimed_at", {}))) return "skipped";
+    // Past its last day it would arrive unusable: the team decides.
+    if (isCardExpired(row)) return "skipped";
+    if (!(await stamp(db, row.id, "delivery_claimed_at"))) return "skipped";
 
     const outcome = await send(cardEmail(row), row.id, "card");
     if (outcome === "sent") {

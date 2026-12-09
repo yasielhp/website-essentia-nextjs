@@ -148,10 +148,14 @@ export function TermsEN() {
         are delivered in digital form only, by email: there is no physical card
         and nothing is sent by post.
       </p>
+      {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the
+          delivery day at most 3 months after the purchase), see the note
+          there. */}
       <p>
         The buyer gives the name and email address of the person receiving the
         gift, may add a dedication, may choose to have it sent as soon as the
-        payment is made or on a later day, and receives a receipt by email. The
+        payment is made or on a later day, no more than 3 months after the
+        purchase, and receives a receipt by email. The
         buyer declares that they may give us the recipient&apos;s details and is
         responsible for writing the recipient&apos;s email correctly; if the
         message does not arrive, write to us and we will send it again.

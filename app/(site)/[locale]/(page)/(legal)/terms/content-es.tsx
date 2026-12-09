@@ -170,11 +170,16 @@ export function TermsES() {
         muestra el precio. Solo se entrega en formato digital, por correo
         electrónico: no hay tarjeta física ni envío postal.
       </p>
+      {/* REVIEWED 2026-12-09 (same reviewer, same caveat, NOT a lawyer's
+          opinion): the delivery day may be set at most GIFT_DELIVERY_MAX_MONTHS
+          (3) after the purchase, owner's decision of 2026-12-09 (schema.ts,
+          deliverOnBounds); the rest of the paragraph is as reviewed on
+          2026-12-08. */}
       <p>
         Quien compra indica el nombre y el correo electrónico de la persona que
         recibe el regalo, puede añadir una dedicatoria y elegir que se envíe en
-        el momento del pago o en un día posterior, y recibe un justificante por
-        correo electrónico. Quien compra declara que puede facilitarnos los
+        el momento del pago o en un día posterior, como máximo 3 meses después
+        de la compra, y recibe un justificante por correo electrónico. Quien compra declara que puede facilitarnos los
         datos de la persona obsequiada y es responsable de escribir bien su
         correo; si el mensaje no llega, escríbanos y se lo reenviaremos.
       </p>
