@@ -1954,7 +1954,7 @@
     },
     "whatsappWelcome": {
       "heading": "Bienvenida automática de WhatsApp",
-      "description": "Cuando alguien escribe por primera vez al número del centro, o después de {days} días sin hablar, la bandeja le responde sola, una vez, con este texto. No cuenta como respuesta: la conversación sigue sin leer para el equipo y el aviso de los 15 minutos sale igual. No se envía a quien ha escrito BAJA o STOP, ni como respuesta a una reacción o a un botón. Cuando el agente de IA se conecte, sustituirá a este mensaje.",
+      "description": "Cuando alguien escribe por primera vez al número del centro, o después de {days} días sin hablar, la bandeja le responde sola, una vez, con este texto. No cuenta como respuesta: la conversación sigue sin leer para el equipo y el aviso de los 15 minutos sale igual. No se envía a quien ha escrito BAJA o STOP, ni como respuesta a una reacción o a un botón.",
       "loading": "Cargando…",
       "retry": "Reintentar",
       "switch": "Enviar la bienvenida automática",

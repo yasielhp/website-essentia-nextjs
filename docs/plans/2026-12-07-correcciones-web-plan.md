@@ -91,7 +91,7 @@ Texto final a confirmar por Yuli.
 **2.4 Mensaje automático de bienvenida en WhatsApp.** Cuando alguien escribe por primera vez (o tras un tiempo sin hablar), la bandeja le responde sola con un texto de bienvenida editable en Ajustes, en su idioma, y la conversación sigue a mano.
 
 - Se puede porque ella escribió primero, así que la ventana de 24 horas está abierta.
-- Es una regla fija, no el agente de IA. El día que el agente se active, este mensaje lo sustituye.
+- Es una regla fija, independiente del agente de IA (decisión del dueño, 2026-12-09: el agente no la sustituye).
 
 **2.5 Enlace de pago por WhatsApp.** Tras el asesoramiento, el equipo crea la reserva desde el panel como **«pendiente de pago»** (hoy una reserva del panel nace confirmada y nunca se cobra online).
 

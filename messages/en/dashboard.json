@@ -1954,7 +1954,7 @@
     },
     "whatsappWelcome": {
       "heading": "Automatic WhatsApp welcome",
-      "description": "When somebody writes to the centre's number for the first time, or after {days} days of silence, the inbox answers by itself, once, with this text. It does not count as an answer: the conversation stays unread for the team and the 15-minute alert still goes out. It is not sent to anybody who wrote BAJA or STOP, nor in reply to a reaction or a button. When the AI agent is connected it will replace this message.",
+      "description": "When somebody writes to the centre's number for the first time, or after {days} days of silence, the inbox answers by itself, once, with this text. It does not count as an answer: the conversation stays unread for the team and the 15-minute alert still goes out. It is not sent to anybody who wrote BAJA or STOP, nor in reply to a reaction or a button.",
       "loading": "Loading…",
       "retry": "Try again",
       "switch": "Send the automatic welcome",

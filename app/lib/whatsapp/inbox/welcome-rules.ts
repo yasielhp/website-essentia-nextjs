@@ -10,8 +10,9 @@ import type { MessageKind } from "@/lib/whatsapp/inbox/types";
  *
  * WHAT THE WELCOME IS. One fixed text, written by an administrator in
  * Settings, in each language, that the inbox sends BY ITSELF to a number the
- * first time it writes to the centre, and again after a long silence. A rule,
- * not the AI assistant: the day the assistant is connected it replaces this.
+ * first time it writes to the centre, and again after a long silence. A rule
+ * of its own, independent of the AI assistant (owner's decision, 2026-12-09: the
+ * assistant does not replace it).
  * It is always inside the 24 hours (she wrote first), it is never a template,
  * and it is NOT an answer: the conversation goes on waiting for the team (the
  * unread mark, the wait and the 15-minute alert email are left as they were).
