@@ -394,10 +394,12 @@ export function DateTimeSection({
   onSelectTime,
   onChangeView,
 }: DateTimeSectionProps) {
+  const t = useTranslations("dashboard.bookings.form");
+  const locale = useDashboardLocale();
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
       <h2 className="text-petroleum-500 mb-4 text-sm font-semibold">
-        Date & Time <span className="text-red-400">*</span>
+        {t("steps.datetime")} <span className="text-red-400">*</span>
       </h2>
       {calendarView === "date" ? (
         <CalendarView
@@ -418,10 +420,10 @@ export function DateTimeSection({
             className="border-sand-300 bg-sand-50 hover:border-petroleum-100 flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-colors duration-200"
           >
             <div className="flex flex-col gap-1">
-              <p className="text-petroleum-400 text-xs">Date</p>
+              <p className="text-petroleum-400 text-xs">{t("date")}</p>
               <p className="text-petroleum-700 font-medium">
                 {selectedDate &&
-                  formatCalendarDay(selectedDate, "en", {
+                  formatCalendarDay(selectedDate, locale, {
                     weekday: "long",
                     day: "numeric",
                     month: "long",
@@ -432,7 +434,7 @@ export function DateTimeSection({
             <ChevronDown className="text-petroleum-400 shrink-0" size={16} />
           </button>
           <div className="flex flex-col gap-3">
-            <p className="text-petroleum-400 text-sm">Available times</p>
+            <p className="text-petroleum-400 text-sm">{t("availableTimes")}</p>
             {loadingSlots ? (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => (

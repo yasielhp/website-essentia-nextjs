@@ -294,6 +294,7 @@
       },
       "noTiers": "No hay tipos de sesión configurados para este servicio.",
       "availableTimes": "Horas disponibles",
+      "date": "Fecha",
       "fields": {
         "reservationNumber": "Número de reserva",
         "reservationNumberPlaceholder": "83943",

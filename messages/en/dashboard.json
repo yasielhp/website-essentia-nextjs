@@ -294,6 +294,7 @@
       },
       "noTiers": "No session types configured for this service.",
       "availableTimes": "Available times",
+      "date": "Date",
       "fields": {
         "reservationNumber": "Reservation number",
         "reservationNumberPlaceholder": "83943",
