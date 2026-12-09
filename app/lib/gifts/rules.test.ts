@@ -3,18 +3,46 @@ import {
   DELIVERY_HOUR_CANARY,
   GIFT_CODE_ALPHABET,
   GIFT_VALID_MONTHS,
+  GIFT_WITHDRAWAL_DAYS,
   addMonthsToDay,
   canaryHour,
   canaryToday,
   eurosToCents,
   giftExpiry,
   isGiftCode,
+  withdrawalOpen,
 } from "./rules";
 
 describe("the constants of the owner's decisions", () => {
   test("12 months and 08:00 until somebody says otherwise", () => {
     expect(GIFT_VALID_MONTHS).toBe(12);
     expect(DELIVERY_HOUR_CANARY).toBe(8);
+  });
+
+  test("14 days to withdraw, as the Terms say", () => {
+    expect(GIFT_WITHDRAWAL_DAYS).toBe(14);
+  });
+});
+
+describe("withdrawalOpen", () => {
+  const paid = "2026-12-01T10:00:00.000Z";
+
+  test("the day of the payment and the 14th day after it count; the 15th does not", () => {
+    expect(withdrawalOpen(paid, new Date("2026-12-01T18:00:00Z"))).toBe(true);
+    expect(withdrawalOpen(paid, new Date("2026-12-15T23:59:00Z"))).toBe(true);
+    expect(withdrawalOpen(paid, new Date("2026-12-16T00:00:00Z"))).toBe(false);
+  });
+
+  test("the days are the Canary calendar's: a payment late on a summer evening is already the next day", () => {
+    // 23:30 UTC on 14 July is 00:30 on the 15th in the Canaries.
+    const late = "2026-07-14T23:30:00.000Z";
+    expect(withdrawalOpen(late, new Date("2026-07-29T12:00:00Z"))).toBe(true);
+    expect(withdrawalOpen(late, new Date("2026-07-30T12:00:00Z"))).toBe(false);
+  });
+
+  test("no payment date, or one that is not a date, has no days", () => {
+    expect(withdrawalOpen(null)).toBe(false);
+    expect(withdrawalOpen("not a date")).toBe(false);
   });
 });
 

@@ -16,6 +16,14 @@
 export const GIFT_VALID_MONTHS = 12;
 
 /**
+ * The days a buyer has to withdraw from a card bought at a distance, counted
+ * in calendar days from the day it was paid (Terms 3.6; the law's 14 days).
+ * The team's «Anular» does not enforce it (a card can be cancelled for another
+ * reason): the screen only warns when the days have passed.
+ */
+export const GIFT_WITHDRAWAL_DAYS = 14;
+
+/**
  * The Canary hour from which a gift is delivered on the day it was set for
  * (08:00): a card scheduled for a day never arrives in the middle of the night.
  * A gift to be sent "right after payment" ignores it.
@@ -63,6 +71,32 @@ export function addMonthsToDay(day: string, months: number): string {
  */
 export function giftExpiry(paidAt: Date): string {
   return addMonthsToDay(canaryToday(paidAt), GIFT_VALID_MONTHS);
+}
+
+/** Whole calendar days from the day `a` to the day `b` (both `YYYY-MM-DD`). */
+function daysBetweenDays(a: string, b: string): number {
+  const at = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((at(b) - at(a)) / 86_400_000);
+}
+
+/**
+ * Whether the withdrawal days of a card are still running: the Canary day it
+ * was paid plus `GIFT_WITHDRAWAL_DAYS`, inclusive (the 14th day still counts).
+ * A card with no payment date has none.
+ */
+export function withdrawalOpen(
+  paidAt: string | Date | null,
+  now: Date = new Date(),
+): boolean {
+  if (paidAt === null) return false;
+  const paid = new Date(paidAt);
+  if (Number.isNaN(paid.getTime())) return false;
+  return (
+    daysBetweenDays(canaryToday(paid), canaryToday(now)) <= GIFT_WITHDRAWAL_DAYS
+  );
 }
 
 /** No 0 O 1 I L: what is read aloud or copied by hand is not confused. */

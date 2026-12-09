@@ -51,6 +51,7 @@ export function noticesOf(
   copy: GiftCopy,
   card: Pick<
     GiftCardView,
+    | "status"
     | "paymentFlag"
     | "stuck"
     | "receiptPending"
@@ -61,6 +62,7 @@ export function noticesOf(
   locale: Locale,
 ): string[] {
   const notices: string[] = [];
+  if (card.status === "cancelled") notices.push(copy.flags.cancelled);
   if (card.paymentFlag === "amount_mismatch") {
     notices.push(
       fill(copy.flags.amountMismatch, {
@@ -87,6 +89,16 @@ export function canRedeem(card: Pick<GiftCardView, "status" | "expired">) {
 /** Whether the card can be sent again: paid or delivered. */
 export function canResend(card: Pick<GiftCardView, "status">) {
   return card.status === "paid" || card.status === "delivered";
+}
+
+/** Whether the team may cancel it (the withdrawal): paid or delivered, never one redeemed. */
+export function canCancel(card: Pick<GiftCardView, "status">) {
+  return card.status === "paid" || card.status === "delivered";
+}
+
+/** Whether the team may put it back: only a redeemed card. */
+export function canRestore(card: Pick<GiftCardView, "status">) {
+  return card.status === "redeemed";
 }
 
 /** An error key from the server as the screen's own line, never the key itself. */

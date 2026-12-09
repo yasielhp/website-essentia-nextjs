@@ -248,11 +248,13 @@ describe("who names and who writes gift_cards", () => {
     }
   });
 
-  test("only `admin.ts` and the door's own module mention the team's three actions", () => {
+  test("only `admin.ts` and the door's own module mention the team's five actions", () => {
     expect(
       all
         .filter((path) =>
-          /\b(redeemGiftCard|resendGiftCard|listGiftCards)\b/.test(read(path)),
+          /\b(redeemGiftCard|resendGiftCard|listGiftCards|cancelGiftCard|restoreGiftCard)\b/.test(
+            read(path),
+          ),
         )
         .sort(),
     ).toEqual(
@@ -386,7 +388,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the three actions, all async, and nothing that creates, pays or deletes", () => {
+  test("exports exactly the five actions, all async, and nothing that creates, pays or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -396,6 +398,8 @@ describe("the team's door", () => {
       "async function listGiftCards",
       "async function redeemGiftCard",
       "async function resendGiftCard",
+      "async function cancelGiftCard",
+      "async function restoreGiftCard",
     ]);
     expect(source).not.toMatch(/export\s+(const|type|interface|let)\b/);
     expect(source).not.toMatch(
@@ -405,7 +409,7 @@ describe("the team's door", () => {
 
   test("every call goes through the team's door, which asks the role first", () => {
     const admin = read(ADMIN);
-    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(3);
+    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(5);
     const door = read("app/lib/gifts/team-call.ts");
     expect(door).toContain("requireRole(accessToken");
     expect(door).toContain('"admin", "staff"');

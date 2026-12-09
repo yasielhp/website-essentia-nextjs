@@ -1,17 +1,21 @@
 "use server";
 
 import {
+  cancelGiftCardCore,
   listGiftCardsCore,
   redeemGiftCardCore,
   resendGiftCardCore,
+  restoreGiftCardCore,
+  type CancelReply,
   type GiftListReply,
   type RedeemReply,
+  type RestoreReply,
   type ResendReply,
 } from "@/lib/gifts/admin";
 
 /**
- * The team's side of gift cards: the list, redeeming a card and sending a card
- * again. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
+ * The team's side of gift cards: the list, redeeming a card, cancelling one
+ * (the withdrawal), putting a redeemed one back and sending a card again. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
  * (who may ask, the strict inputs, one conditional write, an answer within
  * eight seconds whatever the database does). These are public endpoints like
  * every Server Action: the access token is checked on the server, never taken
@@ -24,7 +28,7 @@ import {
  *
  * THERE IS NO DELETE and no action to create a card or to mark one paid: a
  * card exists because Redsys said so (the webhook), and a card that was sold
- * is history. `gifts-writes.test.ts` fails if an action here is named like
+ * is history (cancelling turns its status, it does not remove it). `gifts-writes.test.ts` fails if an action here is named like
  * either.
  *
  * Never throw and never return the database's text: every failure is a key the
@@ -53,4 +57,20 @@ export async function resendGiftCard(
   input: unknown,
 ): Promise<ResendReply> {
   return resendGiftCardCore(accessToken, input);
+}
+
+/** Cancels a card that was paid and not redeemed (the buyer's withdrawal). */
+export async function cancelGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<CancelReply> {
+  return cancelGiftCardCore(accessToken, input);
+}
+
+/** Puts a redeemed card back (its session was cancelled in time). */
+export async function restoreGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RestoreReply> {
+  return restoreGiftCardCore(accessToken, input);
 }

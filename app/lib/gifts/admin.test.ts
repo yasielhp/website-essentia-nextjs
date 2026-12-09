@@ -49,6 +49,8 @@ let mails: { to: string; blindCopy?: boolean }[] = [];
 let list: typeof import("./admin").listGiftCardsCore;
 let redeem: typeof import("./admin").redeemGiftCardCore;
 let resend: typeof import("./admin").resendGiftCardCore;
+let cancel: typeof import("./admin").cancelGiftCardCore;
+let restore: typeof import("./admin").restoreGiftCardCore;
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const BOOKING = "22222222-2222-4222-8222-222222222222";
@@ -98,6 +100,8 @@ beforeAll(async () => {
     listGiftCardsCore: list,
     redeemGiftCardCore: redeem,
     resendGiftCardCore: resend,
+    cancelGiftCardCore: cancel,
+    restoreGiftCardCore: restore,
   } = await import("./admin"));
 });
 
@@ -375,6 +379,306 @@ describe("redeeming", () => {
     });
     quiet.mockRestore();
     expect(card().status).toBe("paid");
+  });
+});
+
+describe("cancelling a card (the withdrawal)", () => {
+  test("one conditional write that only turns the status: no money, no mail, no history", async () => {
+    expect(await cancel("token", { id: ID })).toEqual({ ok: true });
+    const writes = current.calls.filter((c) => c.kind === "update");
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(writes[0]!.patch!).sort()).toEqual([
+      "status",
+      "updated_at",
+    ]);
+    expect(writes[0]!.patch).toMatchObject({ status: "cancelled" });
+    expect(writes[0]!.filters).toContain('in(status,["paid","delivered"])');
+    expect(card().status).toBe("cancelled");
+    // The code and the payment stay on the card: it is history, not deleted.
+    expect(card().code).toBe("ESS-ABCDEFGH");
+    expect(card().paid_at).toBeTruthy();
+    expect(mails).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  test("a delivered card can be cancelled too", async () => {
+    card().status = "delivered";
+    card().delivered_at = "2026-12-07T10:30:00Z";
+    expect(await cancel("token", { id: ID })).toEqual({ ok: true });
+    expect(card().status).toBe("cancelled");
+  });
+
+  test("a card that cannot be cancelled says why and nothing is written", async () => {
+    const cases = [
+      ["redeemed", "already_redeemed"],
+      ["cancelled", "already_cancelled"],
+      ["pending", "not_cancellable"],
+      ["failed", "not_cancellable"],
+    ] as const;
+    for (const [status, error] of cases) {
+      current = giftsDb([
+        paidGift({
+          id: ID,
+          status,
+          redeemed_at: status === "redeemed" ? "2026-12-07T10:00:00Z" : null,
+        }),
+      ]);
+      expect(await cancel("token", { id: ID })).toEqual({ ok: false, error });
+      expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+    }
+    current = giftsDb([]);
+    expect(await cancel("token", { id: ID })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  test("twice is `already_cancelled`, and two at once cancel it once", async () => {
+    const both = await Promise.all([
+      cancel("token", { id: ID }),
+      cancel("token", { id: ID }),
+    ]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.filter((r) => !r.ok)).toEqual([
+      { ok: false, error: "already_cancelled" },
+    ]);
+  });
+
+  test("cancelling and redeeming at the same moment: exactly one of them takes the card", async () => {
+    const [a, b] = await Promise.all([
+      redeem("token", { id: ID }),
+      cancel("token", { id: ID }),
+    ]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    if (a.ok) {
+      expect(card().status).toBe("redeemed");
+      expect(b).toEqual({ ok: false, error: "already_redeemed" });
+    } else {
+      expect(card().status).toBe("cancelled");
+    }
+  });
+
+  test("a cancelled card is no longer redeemable or sendable, and nothing leaves", async () => {
+    expect(await cancel("token", { id: ID })).toEqual({ ok: true });
+    expect(await redeem("token", { id: ID })).toEqual({
+      ok: false,
+      error: "not_redeemable",
+    });
+    expect(await resend("token", { id: ID })).toEqual({
+      ok: false,
+      error: "not_sendable",
+    });
+    expect(mails).toEqual([]);
+    expect(card().status).toBe("cancelled");
+  });
+
+  test("it is for admin and staff; the input is strict", async () => {
+    for (const other of ["partner", "stranger"] as const) {
+      who = other;
+      expect(await cancel("token", { id: ID })).toEqual({
+        ok: false,
+        error: "forbidden",
+      });
+    }
+    who = { userId: "u-staff", role: "staff" };
+    for (const input of [
+      {},
+      { id: "nope" },
+      { id: ID, status: "paid" },
+      null,
+    ]) {
+      expect(await cancel("token", input)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(card().status).toBe("paid");
+    expect(await cancel("token", { id: ID })).toEqual({ ok: true });
+  });
+
+  test("a failed write is `failed`, not a cancellation", async () => {
+    current = giftsDb([paidGift({ id: ID })], {
+      updateError: () => ({ code: "42501", message: "Ana" }),
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(await cancel("token", { id: ID })).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    quiet.mockRestore();
+    expect(card().status).toBe("paid");
+  });
+});
+
+describe("putting a redeemed card back", () => {
+  const redeemed = (over: Row = {}) =>
+    paidGift({
+      id: ID,
+      status: "redeemed",
+      redeemed_at: "2026-12-07T11:00:00Z",
+      redeemed_booking_id: null,
+      ...over,
+    });
+
+  test("one conditional write: back to `paid`, the redemption cleared", async () => {
+    current = giftsDb([redeemed()]);
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+    const writes = current.calls.filter((c) => c.kind === "update");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.patch).toMatchObject({
+      status: "paid",
+      redeemed_at: null,
+      redeemed_booking_id: null,
+    });
+    expect(writes[0]!.filters).toContain('eq(status,"redeemed")');
+    expect(card().status).toBe("paid");
+    expect(card().redeemed_at).toBeNull();
+    expect(events).toEqual([]);
+  });
+
+  test("a card that had been sent goes back to `delivered`", async () => {
+    current = giftsDb([redeemed({ delivered_at: "2026-12-07T10:30:00Z" })]);
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+    expect(card().status).toBe("delivered");
+  });
+
+  test("it can be redeemed again after, and only once more", async () => {
+    current = giftsDb([paidGift({ id: ID })]);
+    expect(await redeem("token", { id: ID })).toEqual({ ok: true });
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+    expect(await redeem("token", { id: ID })).toEqual({ ok: true });
+    expect(await redeem("token", { id: ID })).toEqual({
+      ok: false,
+      error: "already_redeemed",
+    });
+  });
+
+  test("a card that is not redeemed is refused and nothing is written", async () => {
+    for (const status of ["paid", "delivered", "cancelled", "pending"]) {
+      current = giftsDb([paidGift({ id: ID, status })]);
+      expect(await restore("token", { id: ID })).toEqual({
+        ok: false,
+        error: "not_redeemed",
+      });
+      expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+    }
+    current = giftsDb([]);
+    expect(await restore("token", { id: ID })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  test("two at once put it back once", async () => {
+    current = giftsDb([redeemed()]);
+    const both = await Promise.all([
+      restore("token", { id: ID }),
+      restore("token", { id: ID }),
+    ]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(both.filter((r) => !r.ok)).toEqual([
+      { ok: false, error: "not_redeemed" },
+    ]);
+  });
+
+  test("an expired card is not put back, on the Canary calendar: its last day still works", async () => {
+    current = giftsDb([redeemed({ expires_at: "2026-12-06" })]);
+    expect(await restore("token", { id: ID })).toEqual({
+      ok: false,
+      error: "expired",
+    });
+    expect(card().status).toBe("redeemed");
+    card().expires_at = "2026-12-07";
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+  });
+
+  test("with the booking made for it: refused while that booking stands, allowed once it is cancelled, and the booking's history gets one line", async () => {
+    current = giftsDb(
+      [redeemed({ redeemed_booking_id: BOOKING })],
+      {},
+      { bookings: [{ id: BOOKING, status: "confirmed" }] },
+    );
+    for (const status of ["confirmed", "paid", "pending", "completed"]) {
+      current.bookings[0]!.status = status;
+      expect(await restore("token", { id: ID })).toEqual({
+        ok: false,
+        error: "booking_active",
+      });
+    }
+    expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+    expect(card().status).toBe("redeemed");
+    expect(events).toEqual([]);
+
+    current.bookings[0]!.status = "cancelled";
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+    expect(card().status).toBe("paid");
+    expect(card().redeemed_booking_id).toBeNull();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      bookingId: BOOKING,
+      channel: "system",
+      actorId: "u-admin",
+      actorRole: "admin",
+    });
+    expect(String(events[0]!.summary)).toContain("ESS-ABCDEFGH");
+    expect(JSON.stringify(events[0])).not.toMatch(/price|paid_eur|payment/i);
+  });
+
+  test("a booking that is gone (its link was cleared with it) is the team's word", async () => {
+    current = giftsDb([redeemed({ redeemed_booking_id: BOOKING })]);
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+    expect(card().status).toBe("paid");
+  });
+
+  test("a booking that cannot be read is `failed` and nothing is written", async () => {
+    current = giftsDb([redeemed({ redeemed_booking_id: BOOKING })], {
+      failAll: { code: "XX000", message: "Ana" },
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(await restore("token", { id: ID })).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    quiet.mockRestore();
+    expect(current.calls.filter((c) => c.kind === "update")).toEqual([]);
+  });
+
+  test("it is for admin and staff; the input is strict", async () => {
+    current = giftsDb([redeemed()]);
+    for (const other of ["partner", "stranger"] as const) {
+      who = other;
+      expect(await restore("token", { id: ID })).toEqual({
+        ok: false,
+        error: "forbidden",
+      });
+    }
+    who = { userId: "u-staff", role: "staff" };
+    for (const input of [
+      {},
+      { id: "nope" },
+      { id: ID, status: "paid" },
+      null,
+    ]) {
+      expect(await restore("token", input)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(card().status).toBe("redeemed");
+    expect(await restore("token", { id: ID })).toEqual({ ok: true });
+  });
+
+  test("a failed write is `failed`, not a restoration", async () => {
+    current = giftsDb([redeemed()], {
+      updateError: () => ({ code: "42501", message: "Ana" }),
+    });
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    expect(await restore("token", { id: ID })).toEqual({
+      ok: false,
+      error: "failed",
+    });
+    quiet.mockRestore();
+    expect(card().status).toBe("redeemed");
   });
 });
 

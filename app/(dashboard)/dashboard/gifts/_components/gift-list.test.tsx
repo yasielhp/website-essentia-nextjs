@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { GIFT_COPY } from "../_lib/copy";
+import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
 import { RedeemPanel } from "./redeem-panel";
 
@@ -50,8 +51,10 @@ describe("the gift cards screen", () => {
       // Not an empty list passed off as an answer, nor a failure yet.
       expect(html).not.toContain(copy.empty);
       expect(html).not.toContain(copy.loadFailed);
-      // The redeem question is not open.
+      // No question is open.
       expect(html).not.toContain(copy.redeem.confirm);
+      expect(html).not.toContain(copy.cancel.confirm);
+      expect(html).not.toContain(copy.restore.confirm);
     });
   }
 });
@@ -88,6 +91,60 @@ describe("the question before redeeming", () => {
   test("while a call is running both buttons wait", () => {
     const html = panel("es", true);
     expect((html.match(/disabled=""/g) ?? []).length).toBe(2);
+  });
+});
+
+describe("the question before cancelling or putting a card back", () => {
+  const panel = (
+    locale: "es" | "en",
+    options: { busy?: boolean; warning?: string | null } = {},
+  ) =>
+    render(
+      <ConfirmPanel
+        title="Anular la tarjeta ESS-ABCDEFGH"
+        body={GIFT_COPY[locale].cancel.body}
+        warning={options.warning ?? null}
+        confirmLabel={GIFT_COPY[locale].cancel.confirm}
+        backLabel={GIFT_COPY[locale].cancel.back}
+        busy={options.busy ?? false}
+        onConfirm={() => {}}
+        onBack={() => {}}
+      />,
+      locale,
+    );
+
+  for (const locale of ["es", "en"] as const) {
+    test(`${locale}: names the card, says what it does and has both buttons`, () => {
+      const html = panel(locale);
+      const copy = GIFT_COPY[locale];
+      expect(html).toContain("ESS-ABCDEFGH");
+      expect(html).toContain(copy.cancel.body);
+      expect(html).toContain(copy.cancel.confirm);
+      expect(html).toContain(copy.cancel.back);
+      expect(html).not.toContain('disabled=""');
+      expect(html).not.toContain('role="note"');
+    });
+
+    test(`${locale}: the warning, when there is one, is drawn apart`, () => {
+      const html = panel(locale, { warning: "Han pasado más de 14 días" });
+      expect(html).toContain('role="note"');
+      expect(html).toContain("Han pasado más de 14 días");
+    });
+  }
+
+  test("while a call is running both buttons wait", () => {
+    expect(
+      (panel("es", { busy: true }).match(/disabled=""/g) ?? []).length,
+    ).toBe(2);
+  });
+
+  test("the cancellation says the money goes back by hand, and the other one states the 24-hour rule", () => {
+    for (const locale of ["es", "en"] as const) {
+      const copy = GIFT_COPY[locale];
+      expect(copy.cancel.body).toMatch(/Redsys/);
+      expect(copy.restore.body).toMatch(/24/);
+      expect(copy.restore.body).toMatch(/3\.2/);
+    }
   });
 });
 

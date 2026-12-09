@@ -8,7 +8,7 @@ import { serviceFaqs } from "@/data/service-faqs";
 import { PROMO_STATE_KEY } from "@/components/promo-modal/decide";
 import { STORAGE_KEY as BONUS_BUYER_KEY } from "@/lib/bonuses/buyer-storage";
 import { APPLIED_CODE_KEY, USED_CODE_KEY } from "@/lib/coupons/applied-code";
-import { GIFT_VALID_MONTHS } from "@/lib/gifts/rules";
+import { GIFT_VALID_MONTHS, GIFT_WITHDRAWAL_DAYS } from "@/lib/gifts/rules";
 import { buildLlmsFullTxt, buildLlmsTxt } from "@/lib/llms";
 import { REFRESH_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth-session";
 import {
@@ -1134,7 +1134,7 @@ describe("the Terms, on gift cards", () => {
       "al menos 24 horas de antelación, la tarjeta queda disponible",
     );
     expect(termsEs).toContain(
-      "14 días naturales desde la compra para desistir",
+      `${GIFT_WITHDRAWAL_DAYS} días naturales desde la compra para desistir`,
     );
     expect(termsEn).toContain(
       "has no cash value and cannot be exchanged for money",
@@ -1145,7 +1145,9 @@ describe("the Terms, on gift cards", () => {
     expect(termsEn).toContain(
       "at least 24 hours in advance, the card becomes available again",
     );
-    expect(termsEn).toContain("14 calendar days from the purchase to withdraw");
+    expect(termsEn).toContain(
+      `${GIFT_WITHDRAWAL_DAYS} calendar days from the purchase to withdraw`,
+    );
   });
 
   test("the services listed in clause 1 include the gift cards", () => {

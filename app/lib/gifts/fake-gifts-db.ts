@@ -29,12 +29,25 @@ export type Hooks = {
   throwAll?: boolean;
 };
 
-export function giftsDb(initial: Row[], hooks: Hooks = {}) {
+/**
+ * `others.bookings`: the rows of the `bookings` table a card's booking is read
+ * from (READ ONLY: an insert or an update of it throws). Any other table is
+ * refused.
+ */
+export function giftsDb(
+  initial: Row[],
+  hooks: Hooks = {},
+  others: { bookings?: Row[] } = {},
+) {
   const rows: Row[] = initial.map((row) => ({ ...row }));
+  const bookings: Row[] = (others.bookings ?? []).map((row) => ({ ...row }));
   const calls: Call[] = [];
 
   function from(table: string) {
-    if (table !== "gift_cards") throw new Error(`unexpected table ${table}`);
+    if (table !== "gift_cards" && table !== "bookings") {
+      throw new Error(`unexpected table ${table}`);
+    }
+    const store = table === "bookings" ? bookings : rows;
     let kind: Call["kind"] = "select";
     let patch: Row | undefined;
     let inserted: Row[] | undefined;
@@ -66,11 +79,15 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
               wantRows = true;
               break;
             case "update":
+              if (table === "bookings")
+                throw new Error("bookings is read only");
               kind = "update";
               patch = args[0] as Row;
               wantRows = false;
               break;
             case "insert":
+              if (table === "bookings")
+                throw new Error("bookings is read only");
               kind = "insert";
               inserted = args[0] as Row[];
               wantRows = false;
@@ -140,7 +157,7 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
           : { data: made, error: null };
       }
 
-      let matched = rows.filter((row) => tests.every((test) => test(row)));
+      let matched = store.filter((row) => tests.every((test) => test(row)));
       if (sortBy) {
         const key = sortBy;
         matched = [...matched].sort(
@@ -187,6 +204,7 @@ export function giftsDb(initial: Row[], hooks: Hooks = {}) {
   return {
     db: { from } as unknown as GiftDb,
     rows,
+    bookings,
     calls,
   };
 }

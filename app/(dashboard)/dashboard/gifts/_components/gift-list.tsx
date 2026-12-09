@@ -1,12 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { listGiftCards, redeemGiftCard, resendGiftCard } from "@/actions/gifts";
+import {
+  cancelGiftCard,
+  listGiftCards,
+  redeemGiftCard,
+  resendGiftCard,
+  restoreGiftCard,
+} from "@/actions/gifts";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { GiftCardView } from "@/lib/gifts/admin";
+import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
+import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
 import { errorText } from "../_lib/view";
+import { ConfirmPanel } from "./confirm-panel";
 import { GiftTable } from "./gift-table";
 import { RedeemPanel } from "./redeem-panel";
 
@@ -27,7 +36,8 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The gift cards of the centre, for the team. A read that fails is said as
  * such with a way to try again: never an empty list, which would read as "no
  * cards yet". Redeeming asks first (and for the booking made for the card,
- * which is optional); sending again does not. Whatever the server answers is
+ * which is optional), and so do cancelling a card (the withdrawal) and putting
+ * a redeemed one back; sending again does not. Whatever the server answers is
  * said in words, and what is done reloads the list.
  */
 export function GiftList() {
@@ -43,6 +53,11 @@ export function GiftList() {
   } | null>(null);
   const [redeeming, setRedeeming] = useState<GiftCardView | null>(null);
   const [bookingId, setBookingId] = useState("");
+  /** The card a cancellation or a putting-back is being asked about. */
+  const [confirming, setConfirming] = useState<{
+    kind: "cancel" | "restore";
+    card: GiftCardView;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +107,71 @@ export function GiftList() {
       if (reply.ok || reply.error === "timeout") {
         setRedeeming(null);
         setBookingId("");
+        reload();
+      }
+    } catch {
+      setNotice({ tone: "error", text: errorText(copy, "failed") });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** Answers after which the list in front of the person is out of date. */
+  const STALE = [
+    "timeout",
+    "not_found",
+    "already_cancelled",
+    "already_redeemed",
+    "not_cancellable",
+    "not_redeemed",
+  ];
+
+  async function confirmCancel() {
+    if (confirming?.kind !== "cancel") return;
+    const card = confirming.card;
+    setBusyId(card.id);
+    setNotice(null);
+    try {
+      const reply = await cancelGiftCard(getAccessToken(), { id: card.id });
+      setNotice(
+        reply.ok
+          ? {
+              tone: "ok",
+              text: fill(copy.cancel.done, {
+                amount: formatPrice(
+                  (card.amountPaidCents ?? card.priceCents) / 100,
+                  locale === "es" ? "es" : "en",
+                ),
+                order: card.redsysOrder,
+              }),
+            }
+          : { tone: "error", text: errorText(copy, reply.error) },
+      );
+      if (reply.ok || STALE.includes(reply.error)) {
+        setConfirming(null);
+        reload();
+      }
+    } catch {
+      setNotice({ tone: "error", text: errorText(copy, "failed") });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function confirmRestore() {
+    if (confirming?.kind !== "restore") return;
+    const card = confirming.card;
+    setBusyId(card.id);
+    setNotice(null);
+    try {
+      const reply = await restoreGiftCard(getAccessToken(), { id: card.id });
+      setNotice(
+        reply.ok
+          ? { tone: "ok", text: copy.restore.done }
+          : { tone: "error", text: errorText(copy, reply.error) },
+      );
+      if (reply.ok || STALE.includes(reply.error)) {
+        setConfirming(null);
         reload();
       }
     } catch {
@@ -156,6 +236,39 @@ export function GiftList() {
         />
       ) : null}
 
+      {confirming ? (
+        confirming.kind === "cancel" ? (
+          <ConfirmPanel
+            title={fill(copy.cancel.prompt, {
+              code: confirming.card.code ?? "",
+            })}
+            body={copy.cancel.body}
+            warning={
+              withdrawalOpen(confirming.card.paidAt)
+                ? null
+                : fill(copy.cancel.late, { days: GIFT_WITHDRAWAL_DAYS })
+            }
+            confirmLabel={copy.cancel.confirm}
+            backLabel={copy.cancel.back}
+            busy={busyId !== null}
+            onConfirm={() => void confirmCancel()}
+            onBack={() => setConfirming(null)}
+          />
+        ) : (
+          <ConfirmPanel
+            title={fill(copy.restore.prompt, {
+              code: confirming.card.code ?? "",
+            })}
+            body={copy.restore.body}
+            confirmLabel={copy.restore.confirm}
+            backLabel={copy.restore.back}
+            busy={busyId !== null}
+            onConfirm={() => void confirmRestore()}
+            onBack={() => setConfirming(null)}
+          />
+        )
+      ) : null}
+
       {loaded.kind === "loading" ? (
         <p className="text-petroleum-400 text-sm">{copy.loading}</p>
       ) : loaded.kind === "failed" ? (
@@ -186,9 +299,22 @@ export function GiftList() {
               busyId={busyId}
               onRedeem={(card) => {
                 setNotice(null);
+                setConfirming(null);
                 setRedeeming(card);
               }}
               onResend={(card) => void resend(card)}
+              onCancel={(card) => {
+                setNotice(null);
+                setRedeeming(null);
+                setBookingId("");
+                setConfirming({ kind: "cancel", card });
+              }}
+              onRestore={(card) => {
+                setNotice(null);
+                setRedeeming(null);
+                setBookingId("");
+                setConfirming({ kind: "restore", card });
+              }}
             />
           )}
           {loaded.truncated ? (

@@ -50,6 +50,8 @@ export type GiftCopy = {
     amountUnreadable: string;
     receiptPending: string;
     expired: string;
+    /** A cancelled card: the money goes back by hand. */
+    cancelled: string;
   };
   redeem: {
     action: string;
@@ -60,6 +62,29 @@ export type GiftCopy = {
     cancel: string;
   };
   resend: { action: string; done: string };
+  /** The withdrawal: the card stops working, the money is returned by hand. */
+  cancel: {
+    action: string;
+    /** `{code}` */
+    prompt: string;
+    body: string;
+    /** `{days}`: shown only when the withdrawal days have passed. */
+    late: string;
+    confirm: string;
+    back: string;
+    /** `{amount}` and `{order}` */
+    done: string;
+  };
+  /** A redeemed card whose session was cancelled in time goes back. */
+  restore: {
+    action: string;
+    /** `{code}` */
+    prompt: string;
+    body: string;
+    confirm: string;
+    back: string;
+    done: string;
+  };
   redeemed: string;
   errors: Record<
     | "forbidden"
@@ -72,7 +97,11 @@ export type GiftCopy = {
     | "expired"
     | "booking_not_found"
     | "not_sendable"
-    | "rate_limited",
+    | "rate_limited"
+    | "not_cancellable"
+    | "already_cancelled"
+    | "not_redeemed"
+    | "booking_active",
     string
   >;
 };
@@ -121,6 +150,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       amountUnreadable: "No se pudo leer el importe cobrado: revisa.",
       receiptPending: "Falta enviar el justificante a quien la compró.",
       expired: "Caducada.",
+      cancelled:
+        "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura bajo el código.",
     },
     redeem: {
       action: "Canjear",
@@ -131,6 +162,23 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       cancel: "Cancelar",
     },
     resend: { action: "Reenviar", done: "Enviada de nuevo." },
+    cancel: {
+      action: "Anular",
+      prompt: "Anular la tarjeta {code}",
+      body: "La tarjeta deja de servir: no se podrá canjear ni reenviar. El importe no se devuelve solo: hay que devolverlo en el portal de Redsys.",
+      late: "Han pasado más de {days} días desde el pago, así que el plazo de desistimiento ya terminó. Anúlala solo si hay otra razón.",
+      confirm: "Anular tarjeta",
+      back: "Volver",
+      done: "Tarjeta anulada. Devuelve {amount} en el portal de Redsys (pedido {order}).",
+    },
+    restore: {
+      action: "Reponer",
+      prompt: "Reponer la tarjeta {code}",
+      body: "Hazlo solo si la sesión canjeada se canceló con 24 horas o más de antelación (cláusulas 3.2 y 3.6 de los Términos): la tarjeta vuelve a poder canjearse hasta su último día. Si se canceló dentro de las 24 horas, o la persona no vino, la sesión cuenta como usada y la tarjeta no se repone.",
+      confirm: "Reponer tarjeta",
+      back: "Volver",
+      done: "Tarjeta repuesta: se puede volver a canjear.",
+    },
     redeemed: "Tarjeta canjeada.",
     errors: {
       forbidden: "No tienes permiso para esto.",
@@ -144,6 +192,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       booking_not_found: "No se encuentra esa reserva.",
       not_sendable: "Esta tarjeta no se puede enviar.",
       rate_limited: "Demasiados envíos seguidos. Espera unos minutos.",
+      not_cancellable: "Esta tarjeta no se puede anular.",
+      already_cancelled: "Esta tarjeta ya está anulada.",
+      not_redeemed: "Esta tarjeta no está canjeada.",
+      booking_active:
+        "La reserva hecha para esta tarjeta sigue en pie: cancélala antes de reponer la tarjeta.",
     },
   },
   en: {
@@ -190,6 +243,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       amountUnreadable: "The amount collected could not be read: check.",
       receiptPending: "The receipt to the buyer has not been sent.",
       expired: "Expired.",
+      cancelled:
+        "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown under the code.",
     },
     redeem: {
       action: "Redeem",
@@ -201,6 +256,23 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       cancel: "Cancel",
     },
     resend: { action: "Send again", done: "Sent again." },
+    cancel: {
+      action: "Cancel card",
+      prompt: "Cancel card {code}",
+      body: "The card stops working: it can no longer be redeemed or sent again. The money does not go back by itself: it has to be returned in the Redsys portal.",
+      late: "More than {days} days have passed since the payment, so the withdrawal period is over. Cancel it only if there is another reason.",
+      confirm: "Cancel the card",
+      back: "Back",
+      done: "Card cancelled. Return {amount} in the Redsys portal (order {order}).",
+    },
+    restore: {
+      action: "Put back",
+      prompt: "Put back card {code}",
+      body: "Do it only if the redeemed session was cancelled at least 24 hours ahead (clauses 3.2 and 3.6 of the Terms): the card can be redeemed again until its last day. If it was cancelled within the 24 hours, or the person did not come, the session counts as used and the card is not put back.",
+      confirm: "Put the card back",
+      back: "Back",
+      done: "Card put back: it can be redeemed again.",
+    },
     redeemed: "Card redeemed.",
     errors: {
       forbidden: "You are not allowed to do this.",
@@ -214,6 +286,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       booking_not_found: "That booking could not be found.",
       not_sendable: "This card cannot be sent.",
       rate_limited: "Too many sends in a row. Wait a few minutes.",
+      not_cancellable: "This card cannot be cancelled.",
+      already_cancelled: "This card is already cancelled.",
+      not_redeemed: "This card is not redeemed.",
+      booking_active:
+        "The booking made for this card still stands: cancel it before putting the card back.",
     },
   },
 };

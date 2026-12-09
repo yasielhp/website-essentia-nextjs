@@ -2,7 +2,9 @@ import type { GiftCardView } from "@/lib/gifts/admin";
 import { formatLongDate } from "@/utils/format";
 import type { GiftCopy } from "../_lib/copy";
 import {
+  canCancel,
   canRedeem,
+  canRestore,
   canResend,
   deliveryLabel,
   noticesOf,
@@ -22,6 +24,8 @@ export function GiftTable({
   busyId,
   onRedeem,
   onResend,
+  onCancel,
+  onRestore,
 }: {
   cards: GiftCardView[];
   copy: GiftCopy;
@@ -30,6 +34,8 @@ export function GiftTable({
   busyId: string | null;
   onRedeem: (card: GiftCardView) => void;
   onResend: (card: GiftCardView) => void;
+  onCancel: (card: GiftCardView) => void;
+  onRestore: (card: GiftCardView) => void;
 }) {
   const c = copy.columns;
   return (
@@ -119,6 +125,26 @@ export function GiftTable({
                       onClick={() => onResend(card)}
                     >
                       {copy.resend.action}
+                    </button>
+                  ) : null}
+                  {canRestore(card) ? (
+                    <button
+                      type="button"
+                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
+                      disabled={busyId !== null}
+                      onClick={() => onRestore(card)}
+                    >
+                      {copy.restore.action}
+                    </button>
+                  ) : null}
+                  {canCancel(card) ? (
+                    <button
+                      type="button"
+                      className="rounded-full border border-red-200 px-3 py-1 text-xs text-red-700 disabled:opacity-50"
+                      disabled={busyId !== null}
+                      onClick={() => onCancel(card)}
+                    >
+                      {copy.cancel.action}
                     </button>
                   ) : null}
                 </div>

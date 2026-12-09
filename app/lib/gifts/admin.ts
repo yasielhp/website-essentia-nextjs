@@ -4,12 +4,13 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import { readGift, resendCard } from "@/lib/gifts/delivery";
 import { canaryToday } from "@/lib/gifts/rules";
-import { asTeam, type TeamFailure } from "@/lib/gifts/team-call";
+import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 
 /**
  * What the team does with gift cards in the dashboard: see them, mark one
- * redeemed, and send a card again. Admin and staff only (`asTeam`), decided on
- * the server in every call. The thin Server Actions are in
+ * redeemed, cancel one (the 14-day withdrawal), put a redeemed one back (its
+ * session was cancelled in time), and send a card again. Admin and staff only
+ * (`asTeam`), decided on the server in every call. The thin Server Actions are in
  * `app/actions/gifts.ts`; this is the logic, so a test can run it.
  *
  * SERVER ONLY. THE ONLY WRITER of `gift_cards` besides the checkout, the
@@ -309,6 +310,223 @@ export async function redeemGiftCardCore(
           actorId: call.team.userId,
           actorRole: call.team.role === "admin" ? "admin" : "staff",
           summary: `Tarjeta regalo canjeada${card.code ? ` (${card.code})` : ""}`,
+          payload: { giftCardId: id },
+        });
+      }
+      return { ok: true };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
+// ── Cancelling (the withdrawal) ───────────────────────────────────────────
+
+const cancelInput = z.strictObject({ id: z.guid() });
+
+export type CancelReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | TeamFailure
+        | "invalid"
+        | "not_found"
+        | "not_cancellable"
+        | "already_cancelled"
+        | "already_redeemed";
+    };
+
+/** Why a card in this state cannot be cancelled (never for `paid` or `delivered`). */
+function whyNotCancellable(status: string): CancelReply & { ok: false } {
+  if (status === "cancelled") return { ok: false, error: "already_cancelled" };
+  if (status === "redeemed") return { ok: false, error: "already_redeemed" };
+  return { ok: false, error: "not_cancellable" };
+}
+
+/**
+ * Cancels a card that was paid and not redeemed: the buyer withdrew within the
+ * 14 days (Terms 3.6) or the team decides it for another reason. ONE
+ * conditional update (a card that is still `paid` or `delivered`), so a card
+ * redeemed a moment earlier is never cancelled over the session it paid for,
+ * and two clicks cancel it once. A cancelled card is never delivered, sent
+ * again or redeemed (those only take `paid` and `delivered`).
+ *
+ * THE MONEY IS NOT TOUCHED HERE: nothing refunds by itself (`createRefund` of
+ * the bank's provider throws); the team returns the amount in the Redsys
+ * portal, under the order the list shows, and the screen says so. The 14 days
+ * are not enforced: past them the team may still have a reason, and the
+ * screen warns.
+ */
+export async function cancelGiftCardCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<CancelReply> {
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "cancel",
+    async (call): Promise<CancelReply> => {
+      const parsed = cancelInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      const { id } = parsed.data;
+
+      const read = await readStatus(call.db, id);
+      if (read === "gone") return { ok: false, error: "not_found" };
+      if (read !== "paid" && read !== "delivered") {
+        return whyNotCancellable(read);
+      }
+
+      call.wrote = true;
+      const { data: taken, error: writeError } = await call.db
+        .from("gift_cards")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .in("status", ["paid", "delivered"])
+        .select("id");
+      if (writeError) throw new Error("write");
+      if (((taken ?? []) as unknown[]).length === 0) {
+        // Changed between the read and the write: say what it is now.
+        const now = await readStatus(call.db, id);
+        return now === "gone"
+          ? { ok: false, error: "not_found" }
+          : whyNotCancellable(now);
+      }
+      return { ok: true };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
+/** A card's status, or `gone` when there is no such card. Throws on a failed read. */
+async function readStatus(
+  db: TeamCall["db"],
+  id: string,
+): Promise<string | "gone"> {
+  const { data, error } = await db
+    .from("gift_cards")
+    .select("status")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error("read");
+  return data ? String((data as { status: string }).status) : "gone";
+}
+
+// ── Putting a redeemed card back ──────────────────────────────────────────
+
+const restoreInput = z.strictObject({ id: z.guid() });
+
+export type RestoreReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | TeamFailure
+        | "invalid"
+        | "not_found"
+        | "not_redeemed"
+        | "expired"
+        | "booking_active";
+    };
+
+/**
+ * Puts a redeemed card back, so it can be redeemed again: the session it paid
+ * for was cancelled at least 24 hours ahead (Terms 3.6 and 3.2). Whether that
+ * was in time is the TEAM'S call, as «Devolver la sesión al bono» is for a
+ * voucher: the screen states the rule and asks first. What the code holds is:
+ *
+ *  - only a card that is `redeemed` (one conditional update: a card put back a
+ *    moment earlier, or never redeemed, is `not_redeemed`);
+ *  - never past its last day (the Terms promise "within its validity period":
+ *    an expired card would come back unusable);
+ *  - never while the booking made for it still stands: the card was linked to
+ *    a booking at the desk, and putting it back while that booking is not
+ *    cancelled would let one card pay two sessions. A booking that is gone
+ *    (the link is cleared with it) or was never recorded is the team's word.
+ *
+ * It goes back to `delivered` when it had been sent, else `paid`, with the
+ * redemption's time and booking cleared (the table's CHECK only asks for a
+ * time while the card IS redeemed). A linked booking gets one history line.
+ */
+export async function restoreGiftCardCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<RestoreReply> {
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "restore",
+    async (call): Promise<RestoreReply> => {
+      const parsed = restoreInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "invalid" };
+      const { id } = parsed.data;
+
+      const { data, error } = await call.db
+        .from("gift_cards")
+        .select(
+          "id, code, status, expires_at, delivered_at, redeemed_booking_id",
+        )
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error("read");
+      const card = data as {
+        id: string;
+        code: string | null;
+        status: string;
+        expires_at: string | null;
+        delivered_at: string | null;
+        redeemed_booking_id: string | null;
+      } | null;
+      if (!card) return { ok: false, error: "not_found" };
+      const linkedBooking = card.redeemed_booking_id;
+      const code = card.code;
+      const wasSent = card.delivered_at !== null;
+      if (card.status !== "redeemed") {
+        return { ok: false, error: "not_redeemed" };
+      }
+      if (card.expires_at && card.expires_at < canaryToday()) {
+        return { ok: false, error: "expired" };
+      }
+
+      if (linkedBooking) {
+        const booking = await call.db
+          .from("bookings")
+          .select("status")
+          .eq("id", linkedBooking)
+          .maybeSingle();
+        if (booking.error) throw new Error("read");
+        const status = (booking.data as { status: string } | null)?.status;
+        if (status !== undefined && status !== "cancelled") {
+          return { ok: false, error: "booking_active" };
+        }
+      }
+
+      call.wrote = true;
+      const { data: taken, error: writeError } = await call.db
+        .from("gift_cards")
+        .update({
+          status: wasSent ? "delivered" : "paid",
+          redeemed_at: null,
+          redeemed_booking_id: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .eq("status", "redeemed")
+        .select("id");
+      if (writeError) throw new Error("write");
+      if (((taken ?? []) as unknown[]).length === 0) {
+        // Put back (or changed) between the read and the write.
+        return { ok: false, error: "not_redeemed" };
+      }
+
+      if (linkedBooking) {
+        // Never throws: a history line that fails is not worth undoing this for.
+        await recordBookingEvent({
+          bookingId: linkedBooking,
+          channel: "system",
+          event: "edited",
+          actorId: call.team.userId,
+          actorRole: call.team.role === "admin" ? "admin" : "staff",
+          summary: `Tarjeta regalo repuesta${code ? ` (${code})` : ""}`,
           payload: { giftCardId: id },
         });
       }
