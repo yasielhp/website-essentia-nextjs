@@ -55,7 +55,8 @@
       "categories": "Categories",
       "staff": "Staff",
       "segments": "Segments",
-      "consent": "Consent"
+      "consent": "Consent",
+      "authors": "Authors"
     }
   },
   "userMenu": {
@@ -196,6 +197,112 @@
       },
       "errors": {
         "saveFailed": "Failed to save."
+      },
+      "slugLocked": "Published: the slug cannot change, or the old address would stop working. To change it, switch the post to draft and save first."
+    },
+    "authorsLink": "Authors",
+    "errors": {
+      "forbidden": "You are not allowed to do this.",
+      "invalid": "Something in the form is not valid. Check it and try again.",
+      "invalidField": "“{field}” is not valid: check its format and length.",
+      "nothing_to_change": "There is nothing to change.",
+      "not_found": "It no longer exists. Go back to the list.",
+      "slug_taken": "That slug is already used. Choose another one.",
+      "slug_locked": "This post is published, so its slug cannot change: the old address would stop working. Switch it to draft and save first, then change the slug.",
+      "unknown_category": "That category no longer exists. Choose another one.",
+      "unknown_author": "That author does not exist or is switched off. Choose another one.",
+      "unknown_profile": "That account does not exist.",
+      "in_use": "It is in use and cannot be deleted.",
+      "changed": "Somebody changed it meanwhile. Reload the page and try again.",
+      "unreadable": "The saved value cannot be read.",
+      "failed": "It could not be saved. Try again.",
+      "timeout": "There was no answer in time: it may or may not have been saved. Reload the page to check."
+    },
+    "fieldNames": {
+      "title": "Title",
+      "title_es": "Spanish title",
+      "slug": "Slug",
+      "slug_es": "Spanish slug",
+      "excerpt": "Excerpt",
+      "excerpt_es": "Spanish excerpt",
+      "content": "Content",
+      "content_es": "Spanish content",
+      "seo_title": "Meta title",
+      "seo_description": "Meta description",
+      "seo_title_es": "Spanish meta title",
+      "seo_description_es": "Spanish meta description",
+      "cover_image_url": "Featured image",
+      "seo_og_image_url": "Sharing image",
+      "cover_alt": "Alternative text (EN)",
+      "cover_alt_es": "Alternative text (ES)",
+      "category_id": "Category",
+      "author_ref": "Byline",
+      "status": "Status",
+      "name": "Name",
+      "name_es": "Spanish name",
+      "role_en": "Role (EN)",
+      "role_es": "Role (ES)",
+      "bio_en": "Biography (EN)",
+      "bio_es": "Biography (ES)",
+      "credentials": "Credentials",
+      "photo_url": "Photo",
+      "same_as": "Links",
+      "profile_id": "Linked account",
+      "active": "Active",
+      "id": "Identifier"
+    },
+    "byline": {
+      "heading": "Byline",
+      "hint": "The real person who reviews and signs the post. Only authors who are switched on can be chosen.",
+      "none": "No byline",
+      "inactive": "{name} (switched off)",
+      "loadFailed": "The authors could not be loaded."
+    },
+    "coverAlt": {
+      "heading": "Alternative text of the image",
+      "hint": "What the image shows, for people who cannot see it. Up to {max} characters.",
+      "en": "English",
+      "es": "Spanish"
+    },
+    "seoCount": "{count}/{max} characters",
+    "authors_page": {
+      "title": "Authors",
+      "intro": "The bylines a post can carry: real people who review the articles, with what makes the byline verifiable. An author is never deleted: switch her off and she can no longer be chosen, while the posts that carry her name keep it.",
+      "newAuthor": "New author",
+      "editAuthor": "Edit author",
+      "add": "Add author",
+      "saveChanges": "Save changes",
+      "saving": "Saving…",
+      "edit": "Edit",
+      "empty": "No authors yet.",
+      "loadFailed": "The authors could not be loaded.",
+      "retry": "Try again",
+      "saved": "Author saved",
+      "columns": {
+        "name": "Name",
+        "role": "Role",
+        "status": "Status"
+      },
+      "status": {
+        "active": "Active",
+        "inactive": "Switched off"
+      },
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "roleEn": "Role (English)",
+        "roleEs": "Role (Spanish)",
+        "bioEn": "Biography (English)",
+        "bioEs": "Biography (Spanish)",
+        "credentials": "Credentials",
+        "credentialsHint": "Degrees, registrations, years of practice: what a reader can check.",
+        "photoUrl": "Photo address",
+        "photoUrlHint": "An https address of her photo.",
+        "sameAs": "Verifiable links",
+        "sameAsHint": "One https address per line (her professional register, LinkedIn, her page). Up to {max}.",
+        "profileId": "Linked account (optional)",
+        "profileIdHint": "The identifier of her dashboard account, if she has one.",
+        "active": "Can be chosen as a byline"
       }
     }
   },
@@ -1703,7 +1810,10 @@
       },
       "intro": "The window shown to people who enter the website. It can announce a coupon, and its button leads to booking or to the address you choose.",
       "loading": "Loading the welcome window…",
-      "languageName": { "es": "Spanish", "en": "English" },
+      "languageName": {
+        "es": "Spanish",
+        "en": "English"
+      },
       "unreadable": "What was saved cannot be read, so the page starts from a blank window. Saving replaces what was there.",
       "notFound": "This window does not exist: someone may have deleted it.",
       "sections": {
@@ -2050,9 +2160,37 @@
       "heading": "WhatsApp agent",
       "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested.",
       "open": "Open"
+    },
+    "blogAutomation": {
+      "heading": "Blog automation",
+      "description": "The emergency switch and the limits of the blog that an assistant writes. Nothing is published automatically yet: these settings are kept for the next phase, which will obey them.",
+      "loading": "Loading…",
+      "defaults": "Never saved: these are the proposed values. Save to keep them.",
+      "enabled": "Automation switched on",
+      "enabledHelp": "Off, nothing is published, scheduled or illustrated by the assistant; reading and drafts keep working.",
+      "requireApproval": "One-click approval before publishing",
+      "requireApprovalHelp": "On, every article waits for a person to approve it in the dashboard.",
+      "maxPerDay": "Articles per day",
+      "maxPerMonth": "Articles per month",
+      "maxImagesPerMonth": "Images per month",
+      "imageBudget": "Image budget per month (€)",
+      "save": "Save",
+      "saving": "Saving…",
+      "retry": "Try again",
+      "replace": "Replace with the proposed values",
+      "notice": {
+        "saved": "Blog automation saved",
+        "invalid": "Some value is not valid: whole numbers, a day no higher than the month.",
+        "failed": "It could not be saved. Try again.",
+        "forbidden": "Only an administrator can change this.",
+        "timeout": "There was no answer in time: it may or may not have been saved. Reload to check."
+      },
+      "errors": {
+        "failed": "The setting could not be read.",
+        "unreadable": "The saved setting cannot be read. Replace it with the proposed values and save."
+      }
     }
   },
-
   "whatsappInbox": {
     "title": "WhatsApp",
     "list": {
@@ -2313,7 +2451,6 @@
       "bookingAt": "{date}, {time}"
     }
   },
-
   "services": {
     "manual-therapies": "Manual Therapies",
     "facial-therapies": "Therapeutic Facials",
@@ -4148,7 +4285,10 @@
         "booking": "Open the booking"
       },
       "notCounted": "Not counted as a use",
-      "statuses": { "completed": "Completed", "paid": "Paid" },
+      "statuses": {
+        "completed": "Completed",
+        "paid": "Paid"
+      },
       "openBooking": "Open the booking"
     }
   },

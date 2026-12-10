@@ -12,6 +12,7 @@ import { formatMediumDate } from "@/utils/format";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { activatable } from "@/lib/a11y";
 import { applyOnEnter } from "@/utils/filter-modal-keys";
+import { useRole } from "@/context/role-context";
 
 type Post = {
   id: string;
@@ -155,6 +156,7 @@ function FilterModal({
 export default function BlogDashboardPage() {
   const t = useTranslations("dashboard");
   const locale = useDashboardLocale();
+  const { role } = useRole();
   const { push } = useRouter();
   const fetchPosts = useCallback(async (): Promise<Post[]> => {
     const { data } = await insforge.database
@@ -212,6 +214,12 @@ export default function BlogDashboardPage() {
           <Button variant="outline" size="md" href="/dashboard/blog/categories">
             {t("blog.categories")}
           </Button>
+          {/* The bylines are the administrators' (the page checks it too). */}
+          {role === "admin" && (
+            <Button variant="outline" size="md" href="/dashboard/blog/authors">
+              {t("blog.authorsLink")}
+            </Button>
+          )}
         </div>
         <Button
           variant={activeFilterCount > 0 ? "soft" : "outline"}

@@ -9,6 +9,11 @@ import {
   WELCOME_OFF,
   type WelcomeSetting,
 } from "@/lib/whatsapp/inbox/welcome-rules";
+import {
+  BLOG_AUTOMATION_DEFAULTS,
+  blogAutomationSchema,
+  type BlogAutomation,
+} from "@/lib/blog/automation-rules";
 
 /**
  * SERVER ONLY. One row per key in `app_settings`; a missing or malformed row,
@@ -116,6 +121,77 @@ export async function writeWelcomeSetting(
   const { error } = await getAdminClient().database.from("app_settings").upsert(
     {
       key: WELCOME_KEY,
+      value,
+      updated_at: new Date().toISOString(),
+      updated_by: userId,
+    },
+    { onConflict: "key" },
+  );
+  if (error) throw new Error(error.message);
+}
+
+/** The key of the blog's automation switch and caps in `app_settings`. */
+const BLOG_AUTOMATION_KEY = "blog_automation";
+
+/**
+ * What a read of the blog's automation setting says, as `WelcomeRead` does:
+ * the setting (the defaults, `stored: false`, when it was never saved), a
+ * stored row the schema refuses (`unreadable`), or a read that could not be
+ * made (`failed`).
+ */
+export type BlogAutomationRead =
+  | { kind: "ok"; setting: BlogAutomation; stored: boolean }
+  | { kind: "unreadable" }
+  | { kind: "failed" };
+
+/**
+ * The blog's automation switch and caps (`app/lib/blog/automation-rules.ts`).
+ * Never throws. The blog's server module hands in its own client (made by its
+ * door after the role check).
+ */
+export async function readBlogAutomationSetting(
+  db: Db = getAdminClient().database,
+): Promise<BlogAutomationRead> {
+  try {
+    const { data, error } = await db
+      .from("app_settings")
+      .select("value")
+      .eq("key", BLOG_AUTOMATION_KEY)
+      .maybeSingle();
+    if (error) {
+      console.error(
+        "[app-settings] blog automation not read:",
+        (error as { message?: string }).message ?? "unknown error",
+      );
+      return { kind: "failed" };
+    }
+    if (data === null) {
+      return { kind: "ok", setting: BLOG_AUTOMATION_DEFAULTS, stored: false };
+    }
+    const parsed = blogAutomationSchema.safeParse(
+      (data as { value: unknown }).value,
+    );
+    return parsed.success
+      ? { kind: "ok", setting: parsed.data, stored: true }
+      : { kind: "unreadable" };
+  } catch (err) {
+    console.error(
+      "[app-settings] blog automation not read:",
+      err instanceof Error ? err.message : "unknown error",
+    );
+    return { kind: "failed" };
+  }
+}
+
+/** Saves the blog's automation setting. The caller has checked who is asking and the schema. Throws on a database error. */
+export async function writeBlogAutomationSetting(
+  value: BlogAutomation,
+  userId: string,
+  db: Db = getAdminClient().database,
+): Promise<void> {
+  const { error } = await db.from("app_settings").upsert(
+    {
+      key: BLOG_AUTOMATION_KEY,
       value,
       updated_at: new Date().toISOString(),
       updated_by: userId,

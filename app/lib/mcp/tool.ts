@@ -13,6 +13,8 @@ import {
 
 export type AuthInfo = {
   scopes: string[];
+  /** The OAuth client the token was issued to (the assistant's connection). */
+  clientId?: string;
   extra?: { userId?: string; role?: string };
 };
 
@@ -50,6 +52,8 @@ export type ToolAuth = {
   userId: string | null;
   role: McpRole;
   scopes: string[];
+  /** The OAuth client of the connection, for the logs that record it (the blog's). */
+  clientId?: string | null;
 };
 
 /** Null when the caller's role is on the list; otherwise the refusal to return. */
@@ -125,6 +129,7 @@ export function defineTool<S extends z.ZodRawShape>(
           userId: info.extra?.userId ?? null,
           role: info.extra!.role as McpRole,
           scopes: info.scopes,
+          clientId: info.clientId ?? null,
         });
       } catch (err) {
         console.error(

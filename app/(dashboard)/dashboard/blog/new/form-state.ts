@@ -4,6 +4,8 @@
  * Apart from the page because the editor and the sidebar both dispatch into it
  * and have no other reason to import the screen around them.
  */
+import { cleanSlug } from "@/lib/blog/schema";
+
 export type Category = { id: string; name: string };
 
 export type FormState = {
@@ -23,6 +25,10 @@ export type FormState = {
   seoDescription: string;
   seoTitleEs: string;
   seoDescriptionEs: string;
+  /** The byline's id (`blog_authors`), or "" for none. */
+  authorRef: string;
+  coverAlt: string;
+  coverAltEs: string;
 };
 
 export type Action =
@@ -53,7 +59,40 @@ export const init: FormState = {
   seoDescription: "",
   seoTitleEs: "",
   seoDescriptionEs: "",
+  authorRef: "",
+  coverAlt: "",
+  coverAltEs: "",
 };
+
+/**
+ * What the form sends to `createBlogPost`: the columns of the post, an empty
+ * field as nothing at all (the server stores NULL), the cover doubling as the
+ * sharing image as it always has, and the status chosen. The server checks it
+ * all again.
+ */
+export function createPayload(s: FormState): Record<string, unknown> {
+  const text = (value: string) => value.trim() || null;
+  return {
+    title: s.title.trim(),
+    slug: cleanSlug(s.slug),
+    excerpt: text(s.excerpt),
+    content: text(s.content),
+    title_es: text(s.titleEs),
+    excerpt_es: text(s.excerptEs),
+    content_es: text(s.contentEs),
+    cover_image_url: text(s.coverImageUrl),
+    seo_og_image_url: text(s.coverImageUrl),
+    cover_alt: text(s.coverAlt),
+    cover_alt_es: text(s.coverAltEs),
+    category_id: s.categoryId || null,
+    author_ref: s.authorRef || null,
+    seo_title: text(s.seoTitle),
+    seo_description: text(s.seoDescription),
+    seo_title_es: text(s.seoTitleEs),
+    seo_description_es: text(s.seoDescriptionEs),
+    status: s.status,
+  };
+}
 
 export function reducer(s: FormState, a: Action): FormState {
   switch (a.type) {

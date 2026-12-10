@@ -1,40 +1,37 @@
 "use client";
 
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { insforge } from "@/lib/insforge";
-import { revalidateBlog } from "@/actions/revalidate-blog";
+import { createBlogPost } from "@/actions/blog";
 import { getAccessToken } from "@/lib/client-session";
+import { notifySuccess } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
+import { blogErrorText } from "../_lib/blog-errors";
+import { BylineCard, CoverAltCard } from "../_components/byline-cards";
+import { useBlogAuthors } from "../_components/use-blog-authors";
 import { PostEditor } from "./post-editor";
 import { PostSidebar } from "./post-sidebar";
-import { init, reducer, type Category } from "./form-state";
+import { createPayload, init, reducer, type Category } from "./form-state";
 
+/**
+ * A new post. The categories are read from the browser (a public read); the
+ * post is WRITTEN by the server (`createBlogPost`), which checks who is asking,
+ * validates the form, logs the action and keeps the post's history: the
+ * browser no longer writes `blog_posts`.
+ */
 export default function NewPostPage() {
   const t = useTranslations("dashboard.blog.form");
+  const tBlog = useTranslations("dashboard.blog");
+  const tToasts = useTranslations("dashboard.toasts");
   const tCommon = useTranslations("dashboard.common");
   const { push } = useRouter();
   const [state, dispatch] = useReducer(reducer, init);
   const [categories, setCategories] = useState<Category[]>([]);
-  const {
-    saving,
-    error,
-    title,
-    slug,
-    excerpt,
-    content,
-    titleEs,
-    excerptEs,
-    contentEs,
-    coverImageUrl,
-    categoryId,
-    status,
-    seoTitle,
-    seoDescription,
-    seoTitleEs,
-    seoDescriptionEs,
-  } = state;
+  const authors = useBlogAuthors();
+  const working = useRef(false);
+  const { saving, error, title, slug } = state;
 
   useEffect(() => {
     insforge.database
@@ -46,42 +43,29 @@ export default function NewPostPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (working.current) return;
     if (!title.trim() || !slug.trim()) {
-      dispatch({ type: "ERROR", msg: "Title and slug are required." });
+      dispatch({ type: "ERROR", msg: tBlog("errors.invalid") });
       return;
     }
+    working.current = true;
     dispatch({ type: "SAVING" });
-
-    const { error: err } = await insforge.database.from("blog_posts").insert([
-      {
-        title: title.trim(),
-        slug: slug.trim(),
-        excerpt: excerpt.trim() || null,
-        content: content.trim() || null,
-        title_es: titleEs.trim() || null,
-        excerpt_es: excerptEs.trim() || null,
-        content_es: contentEs.trim() || null,
-        cover_image_url: coverImageUrl.trim() || null,
-        category_id: categoryId || null,
-        status,
-        published_at: status === "published" ? new Date().toISOString() : null,
-        seo_title: seoTitle.trim() || null,
-        seo_description: seoDescription.trim() || null,
-        seo_title_es: seoTitleEs.trim() || null,
-        seo_description_es: seoDescriptionEs.trim() || null,
-        seo_og_image_url: coverImageUrl.trim() || null,
-      },
-    ]);
-
-    if (err) {
-      dispatch({
-        type: "ERROR",
-        msg: (err as { message?: string }).message ?? t("errors.saveFailed"),
-      });
-      return;
+    try {
+      const reply = await createBlogPost(
+        getAccessToken(),
+        createPayload(state),
+      );
+      if (!reply.ok) {
+        dispatch({ type: "ERROR", msg: blogErrorText(tBlog, reply) });
+        return;
+      }
+      notifySuccess(tToasts("postSaved"));
+      push("/dashboard/blog");
+    } catch {
+      dispatch({ type: "ERROR", msg: t("errors.saveFailed") });
+    } finally {
+      working.current = false;
     }
-    await revalidateBlog(getAccessToken(), slug.trim());
-    push("/dashboard/blog");
   }
 
   return (
@@ -102,7 +86,10 @@ export default function NewPostPage() {
         </div>
 
         {error && (
-          <p className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600">
+          <p
+            role="alert"
+            className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+          >
             {error}
           </p>
         )}
@@ -111,11 +98,35 @@ export default function NewPostPage() {
           <PostEditor state={state} dispatch={dispatch} />
 
           {/* Sidebar — 1/3 */}
-          <PostSidebar
-            state={state}
-            dispatch={dispatch}
-            categories={categories}
-          />
+          <div className="space-y-6">
+            <PostSidebar
+              state={state}
+              dispatch={dispatch}
+              categories={categories}
+            />
+            <BylineCard
+              authors={authors.authors}
+              loading={authors.loading}
+              failed={authors.failed}
+              value={state.authorRef}
+              disabled={saving}
+              onChange={(value) =>
+                dispatch({ type: "SET", field: "authorRef", value })
+              }
+            />
+            <CoverAltCard
+              en={state.coverAlt}
+              es={state.coverAltEs}
+              disabled={saving}
+              onChange={(language, value) =>
+                dispatch({
+                  type: "SET",
+                  field: language === "en" ? "coverAlt" : "coverAltEs",
+                  value,
+                })
+              }
+            />
+          </div>
         </div>
       </form>
     </div>

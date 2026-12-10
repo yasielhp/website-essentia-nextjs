@@ -1,54 +1,50 @@
 "use client";
 
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { notifySuccess } from "@/lib/feedback";
-import { revalidateBlog } from "@/actions/revalidate-blog";
+import { deleteBlogPost, updateBlogPost } from "@/actions/blog";
 import { getAccessToken } from "@/lib/client-session";
 import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { IconTrash } from "@/components/ui/icons";
+import { blogErrorText } from "../_lib/blog-errors";
+import { BylineCard, CoverAltCard } from "../_components/byline-cards";
+import { useBlogAuthors } from "../_components/use-blog-authors";
 import { PostEditor } from "./post-editor";
 import { PostSidebar } from "./post-sidebar";
-import { init, reducer, type Category } from "./form-state";
+import { init, reducer, savePatch, type Category } from "./form-state";
 
+/**
+ * One post: read from the browser (the team's read of `blog_posts`), WRITTEN
+ * by the server (`updateBlogPost`, `deleteBlogPost`), which checks who is
+ * asking, validates, logs the action and keeps the post's history. A save
+ * sends only what changed since the post was read.
+ */
 export default function EditPostPage() {
   const tToasts = useTranslations("dashboard.toasts");
   const t = useTranslations("dashboard.blog.detail");
+  const tBlog = useTranslations("dashboard.blog");
   const tCommon = useTranslations("dashboard.common");
   const { id } = useParams<{ id: string }>();
   const { push } = useRouter();
   const [state, dispatch] = useReducer(reducer, init);
   const [categories, setCategories] = useState<Category[]>([]);
+  const authors = useBlogAuthors();
   const locale = useDashboardLocale();
   const [lang, setLang] = useState<"en" | "es">(locale);
+  const working = useRef(false);
   const { loading, saving, deleting, confirmDelete, notFound, error } = state;
-  const {
-    title,
-    slug,
-    excerpt,
-    content,
-    titleEs,
-    slugEs,
-    excerptEs,
-    contentEs,
-    coverImageUrl,
-    categoryId,
-    status,
-    seoTitle,
-    seoDescription,
-    seoTitleEs,
-    seoDescriptionEs,
-  } = state;
+  const { title, slug, titleEs, slugEs } = state;
 
   useEffect(() => {
     Promise.all([
       insforge.database
         .from("blog_posts")
         .select(
-          "title, slug, slug_es, excerpt, content, title_es, excerpt_es, content_es, cover_image_url, category_id, status, published_at, seo_title, seo_description, seo_title_es, seo_description_es",
+          "title, slug, slug_es, excerpt, content, title_es, excerpt_es, content_es, cover_image_url, category_id, status, published_at, seo_title, seo_description, seo_title_es, seo_description_es, author_ref, cover_alt, cover_alt_es",
         )
         .eq("id", id)
         .single(),
@@ -79,6 +75,9 @@ export default function EditPostPage() {
         seo_description: string | null;
         seo_title_es: string | null;
         seo_description_es: string | null;
+        author_ref: string | null;
+        cover_alt: string | null;
+        cover_alt_es: string | null;
       };
       dispatch({
         type: "LOADED",
@@ -99,6 +98,9 @@ export default function EditPostPage() {
           seoDescription: p.seo_description ?? "",
           seoTitleEs: p.seo_title_es ?? "",
           seoDescriptionEs: p.seo_description_es ?? "",
+          authorRef: p.author_ref ?? "",
+          coverAlt: p.cover_alt ?? "",
+          coverAltEs: p.cover_alt_es ?? "",
         },
       });
     });
@@ -106,71 +108,52 @@ export default function EditPostPage() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (working.current) return;
     if (!title.trim() || !slug.trim() || !titleEs.trim() || !slugEs.trim()) {
-      dispatch({
-        type: "ERROR",
-        msg: "Title and slug are required in both languages.",
-      });
+      dispatch({ type: "ERROR", msg: tBlog("errors.invalid") });
       return;
     }
+    const patch = savePatch(state);
+    if (Object.keys(patch).length === 0) {
+      push("/dashboard/blog");
+      return;
+    }
+    working.current = true;
     dispatch({ type: "SAVING" });
-
-    const wasPublished = state.publishedAt !== null;
-    const isPublishing = status === "published" && !wasPublished;
-
-    const { error: err } = await insforge.database
-      .from("blog_posts")
-      .update({
-        title: title.trim(),
-        slug: slug.trim(),
-        excerpt: excerpt.trim() || null,
-        content: content.trim() || null,
-        title_es: titleEs.trim() || null,
-        slug_es: slugEs.trim() || null,
-        excerpt_es: excerptEs.trim() || null,
-        content_es: contentEs.trim() || null,
-        cover_image_url: coverImageUrl.trim() || null,
-        category_id: categoryId || null,
-        status,
-        published_at: isPublishing
-          ? new Date().toISOString()
-          : status === "draft"
-            ? null
-            : state.publishedAt,
-        seo_title: seoTitle.trim() || null,
-        seo_description: seoDescription.trim() || null,
-        seo_title_es: seoTitleEs.trim() || null,
-        seo_description_es: seoDescriptionEs.trim() || null,
-        seo_og_image_url: coverImageUrl.trim() || null,
-      })
-      .eq("id", id);
-
-    if (err) {
-      dispatch({
-        type: "ERROR",
-        msg: (err as { message?: string }).message ?? t("errors.saveFailed"),
-      });
-      return;
+    try {
+      const reply = await updateBlogPost(getAccessToken(), id, patch);
+      if (!reply.ok) {
+        dispatch({ type: "ERROR", msg: blogErrorText(tBlog, reply) });
+        return;
+      }
+      notifySuccess(tToasts("postSaved"));
+      push("/dashboard/blog");
+    } catch {
+      dispatch({ type: "ERROR", msg: t("errors.saveFailed") });
+    } finally {
+      working.current = false;
     }
-    await revalidateBlog(
-      getAccessToken(),
-      slug.trim(),
-      slugEs.trim() || undefined,
-    );
-    notifySuccess(tToasts("postSaved"));
-    push("/dashboard/blog");
   }
 
   async function handleDelete() {
+    if (working.current) return;
+    working.current = true;
     dispatch({ type: "DELETING" });
-    await insforge.database.from("blog_posts").delete().eq("id", id);
-    await revalidateBlog(
-      getAccessToken(),
-      slug.trim(),
-      slugEs.trim() || undefined,
-    );
-    notifySuccess(tToasts("postDeleted"));
-    push("/dashboard/blog");
+    try {
+      const reply = await deleteBlogPost(getAccessToken(), id);
+      if (!reply.ok) {
+        dispatch({ type: "CONFIRM_DELETE", open: false });
+        dispatch({ type: "ERROR", msg: blogErrorText(tBlog, reply) });
+        return;
+      }
+      notifySuccess(tToasts("postDeleted"));
+      push("/dashboard/blog");
+    } catch {
+      dispatch({ type: "CONFIRM_DELETE", open: false });
+      dispatch({ type: "ERROR", msg: tBlog("errors.failed") });
+    } finally {
+      working.current = false;
+    }
   }
 
   if (notFound)
@@ -213,7 +196,10 @@ export default function EditPostPage() {
         </div>
 
         {error && (
-          <p className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600">
+          <p
+            role="alert"
+            className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+          >
             {error}
           </p>
         )}
@@ -226,13 +212,37 @@ export default function EditPostPage() {
             setLang={setLang}
           />
 
-          <PostSidebar
-            state={state}
-            dispatch={dispatch}
-            categories={categories}
-            lang={lang}
-            setLang={setLang}
-          />
+          <div className="space-y-6">
+            <PostSidebar
+              state={state}
+              dispatch={dispatch}
+              categories={categories}
+              lang={lang}
+              setLang={setLang}
+            />
+            <BylineCard
+              authors={authors.authors}
+              loading={loading || authors.loading}
+              failed={authors.failed}
+              value={state.authorRef}
+              disabled={saving}
+              onChange={(value) =>
+                dispatch({ type: "SET", field: "authorRef", value })
+              }
+            />
+            <CoverAltCard
+              en={state.coverAlt}
+              es={state.coverAltEs}
+              disabled={saving || loading}
+              onChange={(language, value) =>
+                dispatch({
+                  type: "SET",
+                  field: language === "en" ? "coverAlt" : "coverAltEs",
+                  value,
+                })
+              }
+            />
+          </div>
         </div>
       </form>
 

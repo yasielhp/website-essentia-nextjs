@@ -6,7 +6,7 @@ import { type Dispatch } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { INPUT_CLASS } from "@/constants/form-styles";
-import type { Action, FormState } from "./form-state";
+import { slugLocked, type Action, type FormState } from "./form-state";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
@@ -143,9 +143,23 @@ export function PostEditor({
                       value={slug}
                       onChange={(e) => setSlug(e.target.value)}
                       disabled={saving}
-                      className={`${INPUT_CLASS} rounded-l-none border-l-0`}
+                      readOnly={slugLocked(state, "slug")}
+                      aria-describedby={
+                        slugLocked(state, "slug")
+                          ? "post-slug-locked"
+                          : undefined
+                      }
+                      className={`${INPUT_CLASS} read-only:bg-sand-50 rounded-l-none border-l-0`}
                     />
                   </div>
+                )}
+                {slugLocked(state, "slug") && (
+                  <p
+                    id="post-slug-locked"
+                    className="text-petroleum-400 text-xs"
+                  >
+                    {t("slugLocked")}
+                  </p>
                 )}
               </div>
               <div className="flex flex-col gap-1.5">
@@ -232,9 +246,23 @@ export function PostEditor({
                       value={slugEs}
                       onChange={(e) => setSlugEs(e.target.value)}
                       disabled={saving}
-                      className={`${INPUT_CLASS} rounded-l-none border-l-0`}
+                      readOnly={slugLocked(state, "slugEs")}
+                      aria-describedby={
+                        slugLocked(state, "slugEs")
+                          ? "post-slug-es-locked"
+                          : undefined
+                      }
+                      className={`${INPUT_CLASS} read-only:bg-sand-50 rounded-l-none border-l-0`}
                     />
                   </div>
+                )}
+                {slugLocked(state, "slugEs") && (
+                  <p
+                    id="post-slug-es-locked"
+                    className="text-petroleum-400 text-xs"
+                  >
+                    {t("slugLocked")}
+                  </p>
                 )}
               </div>
               <div className="flex flex-col gap-1.5">

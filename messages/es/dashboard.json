@@ -55,7 +55,8 @@
       "categories": "Categorías",
       "staff": "Personal",
       "segments": "Segmentos",
-      "consent": "Consentimiento"
+      "consent": "Consentimiento",
+      "authors": "Firmas"
     }
   },
   "userMenu": {
@@ -196,6 +197,112 @@
       },
       "errors": {
         "saveFailed": "No se pudo guardar."
+      },
+      "slugLocked": "Publicada: el slug no puede cambiar, o la dirección antigua dejaría de funcionar. Para cambiarlo, pásala a borrador y guarda primero."
+    },
+    "authorsLink": "Firmas",
+    "errors": {
+      "forbidden": "No tienes permiso para hacer esto.",
+      "invalid": "Algo del formulario no es válido. Revísalo y vuelve a intentarlo.",
+      "invalidField": "«{field}» no es válido: revisa su formato y su longitud.",
+      "nothing_to_change": "No hay nada que cambiar.",
+      "not_found": "Ya no existe. Vuelve a la lista.",
+      "slug_taken": "Ese slug ya está en uso. Elige otro.",
+      "slug_locked": "Esta entrada está publicada y su slug no puede cambiar: la dirección antigua dejaría de funcionar. Pásala a borrador y guarda primero; luego cambia el slug.",
+      "unknown_category": "Esa categoría ya no existe. Elige otra.",
+      "unknown_author": "Esa firma no existe o está desactivada. Elige otra.",
+      "unknown_profile": "Esa cuenta no existe.",
+      "in_use": "Está en uso y no se puede eliminar.",
+      "changed": "Alguien lo ha cambiado mientras tanto. Recarga la página y vuelve a intentarlo.",
+      "unreadable": "El valor guardado no se puede leer.",
+      "failed": "No se pudo guardar. Vuelve a intentarlo.",
+      "timeout": "No hubo respuesta a tiempo: puede que se haya guardado o no. Recarga la página para comprobarlo."
+    },
+    "fieldNames": {
+      "title": "Título",
+      "title_es": "Título en español",
+      "slug": "Slug",
+      "slug_es": "Slug en español",
+      "excerpt": "Extracto",
+      "excerpt_es": "Extracto en español",
+      "content": "Contenido",
+      "content_es": "Contenido en español",
+      "seo_title": "Meta título",
+      "seo_description": "Meta descripción",
+      "seo_title_es": "Meta título en español",
+      "seo_description_es": "Meta descripción en español",
+      "cover_image_url": "Imagen destacada",
+      "seo_og_image_url": "Imagen para compartir",
+      "cover_alt": "Texto alternativo (EN)",
+      "cover_alt_es": "Texto alternativo (ES)",
+      "category_id": "Categoría",
+      "author_ref": "Firma",
+      "status": "Estado",
+      "name": "Nombre",
+      "name_es": "Nombre en español",
+      "role_en": "Cargo (EN)",
+      "role_es": "Cargo (ES)",
+      "bio_en": "Biografía (EN)",
+      "bio_es": "Biografía (ES)",
+      "credentials": "Credenciales",
+      "photo_url": "Foto",
+      "same_as": "Enlaces",
+      "profile_id": "Cuenta vinculada",
+      "active": "Activa",
+      "id": "Identificador"
+    },
+    "byline": {
+      "heading": "Firma",
+      "hint": "La persona real que revisa y firma la entrada. Solo se pueden elegir firmas activas.",
+      "none": "Sin firma",
+      "inactive": "{name} (desactivada)",
+      "loadFailed": "No se pudieron cargar las firmas."
+    },
+    "coverAlt": {
+      "heading": "Texto alternativo de la imagen",
+      "hint": "Lo que muestra la imagen, para quien no puede verla. Hasta {max} caracteres.",
+      "en": "Inglés",
+      "es": "Español"
+    },
+    "seoCount": "{count}/{max} caracteres",
+    "authors_page": {
+      "title": "Firmas",
+      "intro": "Las firmas que puede llevar una entrada: personas reales que revisan los artículos, con lo que hace verificable la firma. Una firma nunca se borra: se desactiva y deja de poder elegirse, y las entradas que la llevan la conservan.",
+      "newAuthor": "Nueva firma",
+      "editAuthor": "Editar firma",
+      "add": "Añadir firma",
+      "saveChanges": "Guardar cambios",
+      "saving": "Guardando…",
+      "edit": "Editar",
+      "empty": "Todavía no hay firmas.",
+      "loadFailed": "No se pudieron cargar las firmas.",
+      "retry": "Reintentar",
+      "saved": "Firma guardada",
+      "columns": {
+        "name": "Nombre",
+        "role": "Cargo",
+        "status": "Estado"
+      },
+      "status": {
+        "active": "Activa",
+        "inactive": "Desactivada"
+      },
+      "fields": {
+        "name": "Nombre",
+        "slug": "Slug",
+        "roleEn": "Cargo (inglés)",
+        "roleEs": "Cargo (español)",
+        "bioEn": "Biografía (inglés)",
+        "bioEs": "Biografía (español)",
+        "credentials": "Credenciales",
+        "credentialsHint": "Títulos, colegiaciones, años de práctica: lo que un lector puede comprobar.",
+        "photoUrl": "Dirección de la foto",
+        "photoUrlHint": "Una dirección https de su foto.",
+        "sameAs": "Enlaces verificables",
+        "sameAsHint": "Una dirección https por línea (su colegio profesional, LinkedIn, su página). Hasta {max}.",
+        "profileId": "Cuenta vinculada (opcional)",
+        "profileIdHint": "El identificador de su cuenta del panel, si tiene una.",
+        "active": "Se puede elegir como firma"
       }
     }
   },
@@ -1703,7 +1810,10 @@
       },
       "intro": "La ventana que sale a quien entra en la web. Puede anunciar un cupón, y su botón lleva a reservar o a la dirección que elijas.",
       "loading": "Cargando la ventana de bienvenida…",
-      "languageName": { "es": "español", "en": "inglés" },
+      "languageName": {
+        "es": "español",
+        "en": "inglés"
+      },
       "unreadable": "Lo que había guardado no se puede leer, así que la página parte de una ventana en blanco. Si guardas, sustituyes lo anterior.",
       "notFound": "Esta ventana no existe: puede que alguien la haya eliminado.",
       "sections": {
@@ -2050,9 +2160,37 @@
       "heading": "Agente de WhatsApp",
       "description": "Escribe, prueba y corrige el texto del agente de IA que responderá por WhatsApp. Todavía no está conectado: aquí solo se prueba.",
       "open": "Abrir"
+    },
+    "blogAutomation": {
+      "heading": "Automatización del blog",
+      "description": "El interruptor de emergencia y los límites del blog que escribe un asistente. Todavía no se publica nada automáticamente: estos ajustes se guardan para la siguiente fase, que los respetará.",
+      "loading": "Cargando…",
+      "defaults": "Nunca se ha guardado: estos son los valores propuestos. Guarda para conservarlos.",
+      "enabled": "Automatización activada",
+      "enabledHelp": "Apagada, el asistente no publica, no programa ni genera imágenes; la lectura y los borradores siguen funcionando.",
+      "requireApproval": "Aprobación de un clic antes de publicar",
+      "requireApprovalHelp": "Activada, cada artículo espera a que una persona lo apruebe en el panel.",
+      "maxPerDay": "Artículos al día",
+      "maxPerMonth": "Artículos al mes",
+      "maxImagesPerMonth": "Imágenes al mes",
+      "imageBudget": "Presupuesto de imágenes al mes (€)",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "retry": "Reintentar",
+      "replace": "Sustituir por los valores propuestos",
+      "notice": {
+        "saved": "Automatización del blog guardada",
+        "invalid": "Algún valor no es válido: números enteros, y el día no puede superar al mes.",
+        "failed": "No se pudo guardar. Vuelve a intentarlo.",
+        "forbidden": "Solo un administrador puede cambiar esto.",
+        "timeout": "No hubo respuesta a tiempo: puede que se haya guardado o no. Recarga para comprobarlo."
+      },
+      "errors": {
+        "failed": "No se pudo leer el ajuste.",
+        "unreadable": "El ajuste guardado no se puede leer. Sustitúyelo por los valores propuestos y guarda."
+      }
     }
   },
-
   "whatsappInbox": {
     "title": "WhatsApp",
     "list": {
@@ -2313,7 +2451,6 @@
       "bookingAt": "{date}, {time}"
     }
   },
-
   "services": {
     "manual-therapies": "Terapias manuales",
     "facial-therapies": "Faciales terapéuticos",
@@ -4148,7 +4285,10 @@
         "booking": "Abrir la reserva"
       },
       "notCounted": "No cuenta como uso",
-      "statuses": { "completed": "Completada", "paid": "Pagada" },
+      "statuses": {
+        "completed": "Completada",
+        "paid": "Pagada"
+      },
       "openBooking": "Abrir la reserva"
     }
   },

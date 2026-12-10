@@ -6,8 +6,16 @@ import { useEffect, useReducer, useState } from "react";
 import { useTranslations } from "next-intl";
 import { notifySuccess } from "@/lib/feedback";
 import { insforge } from "@/lib/insforge";
+import {
+  createBlogCategory,
+  deleteBlogCategory,
+  updateBlogCategory,
+} from "@/actions/blog";
+import { getAccessToken } from "@/lib/client-session";
+import { cleanSlug } from "@/lib/blog/schema";
 import { Button } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/constants/form-styles";
+import { blogErrorText } from "../_lib/blog-errors";
 import { CategoryTable } from "./category-table";
 import type { Category } from "./types";
 
@@ -111,6 +119,7 @@ function formReducer(state: FormState, action: FormAction): FormState {
 export default function BlogCategoriesPage() {
   const tToasts = useTranslations("dashboard.toasts");
   const t = useTranslations("dashboard.blog.categories_page");
+  const tBlog = useTranslations("dashboard.blog");
   const tCommon = useTranslations("dashboard.common");
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -161,42 +170,29 @@ export default function BlogCategoriesPage() {
 
     const payload = {
       name: name.trim(),
-      slug: slug.trim(),
-      name_es: nameEs.trim() || null,
-      slug_es: slugEs.trim() || null,
+      slug: cleanSlug(slug),
+      name_es: nameEs.trim(),
+      slug_es: cleanSlug(slugEs),
     };
 
-    // One `finally` for both branches: the reset used to sit on each success
-    // path, so a rejected save left the form disabled for good.
+    // Written by the server (`app/lib/blog/categories.ts`), never from the
+    // browser. One `finally` for both branches: the reset used to sit on each
+    // success path, so a rejected save left the form disabled for good.
     try {
-      if (editing) {
-        const { error: err } = await insforge.database
-          .from("blog_categories")
-          .update(payload)
-          .eq("id", editing.id);
-        if (err) {
-          dispatch({
-            type: "SET_ERROR",
-            message:
-              (err as { message?: string }).message ?? t("errors.saveFailed"),
-          });
-          return;
-        }
-        cancelEdit();
-      } else {
-        const { error: err } = await insforge.database
-          .from("blog_categories")
-          .insert([payload]);
-        if (err) {
-          dispatch({
-            type: "SET_ERROR",
-            message:
-              (err as { message?: string }).message ?? t("errors.createFailed"),
-          });
-          return;
-        }
-        dispatch({ type: "CANCEL_EDIT" });
+      const reply = editing
+        ? await updateBlogCategory(getAccessToken(), editing.id, payload)
+        : await createBlogCategory(getAccessToken(), payload);
+      if (!reply.ok) {
+        dispatch({ type: "SET_ERROR", message: blogErrorText(tBlog, reply) });
+        return;
       }
+      dispatch({ type: "CANCEL_EDIT" });
+    } catch {
+      dispatch({
+        type: "SET_ERROR",
+        message: t(editing ? "errors.saveFailed" : "errors.createFailed"),
+      });
+      return;
     } finally {
       setSaving(false);
     }
@@ -206,7 +202,14 @@ export default function BlogCategoriesPage() {
   }
 
   async function handleDelete(id: string) {
-    await insforge.database.from("blog_categories").delete().eq("id", id);
+    try {
+      const reply = await deleteBlogCategory(getAccessToken(), id);
+      if (!reply.ok) {
+        dispatch({ type: "SET_ERROR", message: blogErrorText(tBlog, reply) });
+      }
+    } catch {
+      dispatch({ type: "SET_ERROR", message: tBlog("errors.failed") });
+    }
     void reload();
   }
 

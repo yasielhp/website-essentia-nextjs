@@ -6,6 +6,7 @@ import { type Dispatch } from "react";
 import { useTranslations } from "next-intl";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { INPUT_CLASS, SELECT_CLASS } from "@/constants/form-styles";
+import { BLOG_LIMITS } from "@/lib/blog/schema";
 import type { Action, Category, FormState } from "./form-state";
 
 /**
@@ -30,6 +31,7 @@ export function PostSidebar({
   const tForm = useTranslations("dashboard.blog.form");
   const tStatus = useTranslations("dashboard.blog.status");
   const tCommon = useTranslations("dashboard.common");
+  const tBlog = useTranslations("dashboard.blog");
   const {
     loading,
     saving,
@@ -163,8 +165,13 @@ export function PostSidebar({
                       disabled={saving}
                       className={INPUT_CLASS}
                     />
-                    <p className="text-petroleum-400 text-xs">
-                      {seoTitle.length}/60 characters
+                    <p
+                      className={`text-xs ${seoTitle.length > BLOG_LIMITS.seoTitle ? "text-red-600" : "text-petroleum-400"}`}
+                    >
+                      {tBlog("seoCount", {
+                        count: String(seoTitle.length),
+                        max: String(BLOG_LIMITS.seoTitle),
+                      })}
                     </p>
                   </>
                 )}
@@ -188,8 +195,13 @@ export function PostSidebar({
                       disabled={saving}
                       className={`${INPUT_CLASS} resize-none`}
                     />
-                    <p className="text-petroleum-400 text-xs">
-                      {seoDescription.length}/160 characters
+                    <p
+                      className={`text-xs ${seoDescription.length > BLOG_LIMITS.seoDescription ? "text-red-600" : "text-petroleum-400"}`}
+                    >
+                      {tBlog("seoCount", {
+                        count: String(seoDescription.length),
+                        max: String(BLOG_LIMITS.seoDescription),
+                      })}
                     </p>
                   </>
                 )}
@@ -217,8 +229,13 @@ export function PostSidebar({
                       disabled={saving}
                       className={INPUT_CLASS}
                     />
-                    <p className="text-petroleum-400 text-xs">
-                      {seoTitleEs.length}/60 characters
+                    <p
+                      className={`text-xs ${seoTitleEs.length > BLOG_LIMITS.seoTitle ? "text-red-600" : "text-petroleum-400"}`}
+                    >
+                      {tBlog("seoCount", {
+                        count: String(seoTitleEs.length),
+                        max: String(BLOG_LIMITS.seoTitle),
+                      })}
                     </p>
                   </>
                 )}
@@ -242,8 +259,13 @@ export function PostSidebar({
                       disabled={saving}
                       className={`${INPUT_CLASS} resize-none`}
                     />
-                    <p className="text-petroleum-400 text-xs">
-                      {seoDescriptionEs.length}/160 characters
+                    <p
+                      className={`text-xs ${seoDescriptionEs.length > BLOG_LIMITS.seoDescription ? "text-red-600" : "text-petroleum-400"}`}
+                    >
+                      {tBlog("seoCount", {
+                        count: String(seoDescriptionEs.length),
+                        max: String(BLOG_LIMITS.seoDescription),
+                      })}
                     </p>
                   </>
                 )}

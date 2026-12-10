@@ -39,6 +39,9 @@ export const TOOL_ACCESS = {
   create_blog_draft: STAFF,
   update_blog_post: STAFF,
   list_blog_drafts: STAFF,
+  // The bylines a post may carry (`author_id` of the two tools above): who is
+  // on the list and her role, never her biography or her linked account.
+  list_blog_authors: STAFF,
 
   // The business
   list_transactions: ADMIN,

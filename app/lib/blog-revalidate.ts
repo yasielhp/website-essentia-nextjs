@@ -6,9 +6,9 @@ import { BLOG_POSTS_CACHE_TAG } from "@/lib/sitemap-data";
  *
  * The blog pages are ISR with a one-hour window, so without this an edited post
  * stays stale for up to an hour and a new one is missing from the listing for
- * just as long. SERVER ONLY and with no check of who is asking: the dashboard's
- * Server Action (`revalidateBlog`) and the MCP tools each do their own before
- * calling it.
+ * just as long. SERVER ONLY and with no check of who is asking: its one caller
+ * is the blog's server module (`app/lib/blog/refresh.ts`), after a write that
+ * passed its role check.
  *
  * Both slugs are passed because a post has one per language, and the Spanish
  * one may be absent, in which case that tree serves the English slug.
