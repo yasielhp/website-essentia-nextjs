@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Additive: apply BEFORE the deploy of `blog/fase-1`, with the owner's go-ahead (see "ORDER" below).
+-- APPLIED to the VPS on 2026-12-10 at the owner's go-ahead and verified (the first apply lacked the REVOKE ALL from service_role below; its privileges were narrowed by hand the same day to exactly what the file now grants). Additive: applied BEFORE the deploy of `blog/fase-1` (see "ORDER" below).
 --
 -- The autonomous blog, PHASE 1 (docs/plans/2026-12-09-blog-autonomo-chatgpt-plan.md,
 -- sections 2, 3 and 8): the public byline of a post, a history of every change
@@ -341,6 +341,11 @@ REVOKE INSERT, UPDATE, DELETE ON public.blog_authors FROM anon, authenticated;
 REVOKE ALL ON public.blog_post_revisions FROM anon, authenticated;
 REVOKE ALL ON public.blog_audit_events FROM anon, authenticated;
 
+-- The VPS's default privileges give service_role ALL on every new table
+-- (seen at the apply of 2026-12-10, which left it UPDATE and DELETE on the
+-- append-only history and log): take everything back first, then grant
+-- exactly what the server module needs.
+REVOKE ALL ON public.blog_authors, public.blog_post_revisions, public.blog_audit_events FROM service_role;
 GRANT SELECT, INSERT, UPDATE ON public.blog_authors TO service_role;
 GRANT SELECT ON public.blog_post_revisions TO service_role;
 GRANT SELECT, INSERT ON public.blog_audit_events TO service_role;

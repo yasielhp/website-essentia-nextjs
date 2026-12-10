@@ -2,7 +2,7 @@
 
 Petición del dueño: que ChatGPT pueda investigar, redactar, ilustrar, optimizar, publicar y analizar los artículos del blog (12 bilingües al mes, zona Atlantic/Canary) a través del servidor MCP, sin intervención humana en el funcionamiento habitual, con permisos limitados al blog, registro, historial, límites, interruptor de emergencia y marcha atrás.
 
-Este documento es un PLAN. **Estado (2026-12-10): la fase 1 está construida en la rama `blog/fase-1`** (sin fusionar, SIN desplegar, y NINGUNA de sus dos migraciones está aplicada): ver «Estado de la fase 1» al final. Las fases 0 y 2 a 6 no están construidas.
+Este documento es un PLAN. **Estado (2026-12-10): la fase 1 está construida en la rama `blog/fase-1`** (sin fusionar ni desplegar; la migración aditiva está APLICADA en el VPS desde el 2026-12-10 y la de cierre NO): ver «Estado de la fase 1» al final. Las fases 0 y 2 a 6 no están construidas.
 
 ---
 

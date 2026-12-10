@@ -55,6 +55,12 @@ const STAND_INS = `
   GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
+  -- The VPS's default privileges give service_role EVERYTHING on a new table
+  -- (seen 2026-12-10: the first apply left it UPDATE and DELETE on the
+  -- append-only history and log), so the migration must REVOKE before it
+  -- GRANTs. Imitated here so the privilege test below sees it.
+  ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA public
+    GRANT ALL ON TABLES TO service_role;
   CREATE SCHEMA auth;
   GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role, app_owner;
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
@@ -239,9 +245,9 @@ afterAll(async () => {
 });
 
 describe("the files", () => {
-  test("say on their first line that they are not applied yet, and when", () => {
+  test("say on their first line whether they are applied, and when", () => {
     expect(additive.split("\n")[0]).toMatch(
-      /^-- NOT APPLIED YET\. Additive: apply BEFORE the deploy/,
+      /^-- APPLIED to the VPS on 2026-12-10 .* Additive: applied BEFORE the deploy/,
     );
     expect(closing.split("\n")[0]).toMatch(
       /^-- NOT APPLIED YET\. Closing: apply only AFTER .* is deployed/,
