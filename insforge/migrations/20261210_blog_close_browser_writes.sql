@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Closing: apply only AFTER `blog/fase-1` is deployed and every dashboard tab is reloaded (see "ORDER" below).
+-- APPLIED to the VPS on 2026-12-10 at the owner's go-ahead, AFTER `blog/fase-1` was deployed to production (main = 30c7eacd), and verified (three SELECT policies; anon and authenticated SELECT only; the public key reads the published posts and the categories and is refused 42501 on a write; the policies before it were saved first: "admin full posts", "admin full categories" (ALL, EXISTS profiles admin/staff), "public read published posts", "public read categories"). Closing: applied only AFTER `blog/fase-1` was deployed (see "ORDER" below).
 --
 -- The blog's two tables, `blog_posts` and `blog_categories`, written from the
 -- browser until now: the dashboard's post editor and its categories screen

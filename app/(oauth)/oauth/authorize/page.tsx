@@ -5,7 +5,11 @@ import { AuthorizeConsent } from "@/components/oauth/authorize-consent";
 import { AuthorizeSignIn } from "@/components/oauth/authorize-sign-in";
 import { getAppUrl } from "@/lib/env";
 import { checkAuthorizeRequest } from "@/lib/oauth/authorize";
-import { OAUTH_ROLES, authorizationRedirect } from "@/lib/oauth/core";
+import {
+  OAUTH_ROLES,
+  authorizationRedirect,
+  grantedScopes,
+} from "@/lib/oauth/core";
 import { getClient } from "@/lib/oauth/server";
 
 type Props = { searchParams: Promise<Record<string, string | undefined>> };
@@ -75,6 +79,10 @@ export default async function AuthorizePage({ searchParams }: Props) {
   }
 
   const allowed = (OAUTH_ROLES as readonly string[]).includes(role ?? "");
+  // What Allow will grant, worked out as the action will (`grantedScopes` of
+  // what the assistant asked for, capped by the role), so the screen never
+  // promises a permission the connection will not hold.
+  const canDraft = grantedScopes(params.scope, role).includes("blog:write");
 
   return (
     <Card>
@@ -92,6 +100,7 @@ export default async function AuthorizePage({ searchParams }: Props) {
       </p>
       <AuthorizeConsent
         allowed={allowed}
+        canDraft={canDraft}
         params={{
           clientId: params.clientId,
           redirectUri: params.redirectUri,

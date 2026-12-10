@@ -1,4 +1,5 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
+import { withConnectScopes } from "@/lib/mcp/auth-meta";
 import { verifyAccessToken } from "@/lib/oauth/server";
 import type { ToolServer } from "@/lib/mcp/tool";
 import { registerBlogTools } from "./tools/blog";
@@ -91,7 +92,17 @@ async function POST(req: Request) {
       );
     }
   }
-  return authedHandler(req);
+  return withConnectScopes(await authedHandler(req));
 }
 
-export { authedHandler as GET, POST };
+/**
+ * The challenge of a 401 names every scope a connection of the team needs
+ * (`withConnectScopes`), not only the `mcp:read` the gate requires: an
+ * assistant asks for exactly the scopes of that challenge, and with `mcp:read`
+ * alone it could never write a draft.
+ */
+async function GET(req: Request) {
+  return withConnectScopes(await authedHandler(req));
+}
+
+export { GET, POST };

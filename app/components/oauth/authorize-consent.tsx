@@ -21,10 +21,13 @@ type Params = {
  */
 export function AuthorizeConsent({
   allowed,
+  canDraft,
   params,
 }: {
   /** Whether this person's role may connect an assistant at all. */
   allowed: boolean;
+  /** Whether Allow grants the blog's write scope (what was asked, capped by the role). */
+  canDraft: boolean;
   params: Params;
 }) {
   const t = useTranslations("oauth.consent");
@@ -48,7 +51,7 @@ export function AuthorizeConsent({
       {allowed ? (
         <ul className="text-petroleum-500 list-disc space-y-1 pl-5 text-sm">
           <li>{t("canRead")}</li>
-          <li>{t("canDraft")}</li>
+          {canDraft && <li>{t("canDraft")}</li>}
         </ul>
       ) : (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">

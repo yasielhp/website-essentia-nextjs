@@ -250,7 +250,7 @@ describe("the files", () => {
       /^-- APPLIED to the VPS on 2026-12-10 .* Additive: applied BEFORE the deploy/,
     );
     expect(closing.split("\n")[0]).toMatch(
-      /^-- NOT APPLIED YET\. Closing: apply only AFTER .* is deployed/,
+      /^-- APPLIED to the VPS on 2026-12-10 .*AFTER `blog\/fase-1` was deployed/,
     );
   });
 

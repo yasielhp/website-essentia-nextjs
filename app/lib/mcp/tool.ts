@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { getAppUrl } from "@/lib/env";
+import { insufficientScopeChallenge, securitySchemesFor } from "./auth-meta";
 import {
   TOOL_ACCESS,
   roleAllowed,
@@ -35,6 +37,8 @@ export const authOf = (extra: ToolExtra): AuthInfo | undefined =>
 export type ToolResult = {
   content: { type: "text"; text: string }[];
   isError?: true;
+  /** `mcp/www_authenticate`: the challenge that asks the assistant to authorize again. */
+  _meta?: Record<string, unknown>;
 };
 
 export const text = (value: string, isError = false): ToolResult => ({
@@ -69,20 +73,36 @@ export function denyUnless(
 
 const WRITE_SCOPE = "blog:write";
 
-/** Writes also need the scope the connection was granted, on top of the role. */
+/**
+ * Writes also need the scope the connection was granted, on top of the role.
+ * The refusal carries the challenge ChatGPT reads to authorize again with the
+ * missing scope (`_meta["mcp/www_authenticate"]`), so the person is asked
+ * instead of being told to reconnect by hand.
+ */
 export function writeDenied(extra: ToolExtra): ToolResult | null {
-  return authOf(extra)?.scopes.includes(WRITE_SCOPE)
-    ? null
-    : fail(
-        "Unauthorized: this connection cannot write. Reconnect the server from your assistant and allow access when asked.",
-      );
+  if (authOf(extra)?.scopes.includes(WRITE_SCOPE)) return null;
+  return {
+    ...fail(
+      "Unauthorized: this connection cannot write. Reconnect the server from your assistant and allow access when asked.",
+    ),
+    _meta: {
+      "mcp/www_authenticate": [
+        insufficientScopeChallenge(getAppUrl().replace(/\/$/, "")),
+      ],
+    },
+  };
 }
 
 /** The slice of the SDK's server that tools need, so they can be tested with a fake. */
 export type ToolServer = {
   registerTool: (
     name: string,
-    config: { title: string; description: string; inputSchema: z.ZodRawShape },
+    config: {
+      title: string;
+      description: string;
+      inputSchema: z.ZodRawShape;
+      _meta?: Record<string, unknown>;
+    },
     callback: (args: never, extra: never) => unknown,
   ) => unknown;
 };
@@ -116,6 +136,12 @@ export function defineTool<S extends z.ZodRawShape>(
       title: config.title,
       description: config.description,
       inputSchema: (config.inputSchema ?? {}) as z.ZodRawShape,
+      // What the tool needs, for assistants that ask per tool (OpenAI's
+      // `securitySchemes`, mirrored under `_meta`, the place its own SDK
+      // examples use and the only one this SDK lists).
+      _meta: {
+        securitySchemes: securitySchemesFor(config.needsWrite === true),
+      },
     },
     (async (args: z.infer<z.ZodObject<S>>, extra: ToolExtra) => {
       const denied =
