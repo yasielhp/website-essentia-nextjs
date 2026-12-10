@@ -6,7 +6,7 @@ import { checkAuthorizeRequest } from "@/lib/oauth/authorize";
 import {
   OAUTH_ROLES,
   authorizationRedirect,
-  grantedScopes,
+  consentScope,
 } from "@/lib/oauth/core";
 import { getClient, issueCode } from "@/lib/oauth/server";
 
@@ -37,6 +37,8 @@ export async function decideAuthorization(input: {
   codeChallenge: string;
   scope?: string;
   resource?: string | null;
+  /** She ticked «also create and edit blog drafts» (offered only when not asked for). */
+  addBlogWrite?: boolean;
 }): Promise<{ url: string | null; error: "invalid" | "forbidden" | null }> {
   const client = await getClient(input.clientId);
   const checked = checkAuthorizeRequest(
@@ -71,7 +73,13 @@ export async function decideAuthorization(input: {
     return { url: null, error: "forbidden" };
   }
 
-  const scope = grantedScopes(params.scope, role).join(" ");
+  // What was asked, plus the blog's write scope only when she ticked it on the
+  // screen; capped by her role either way.
+  const scope = consentScope(
+    params.scope,
+    role,
+    input.addBlogWrite === true,
+  ).join(" ");
   const code = await issueCode({
     clientId: params.clientId,
     userId: user.id,

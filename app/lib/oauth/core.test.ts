@@ -3,6 +3,8 @@ import {
   accessDecision,
   authorizationRedirect,
   codeDecision,
+  consentChoices,
+  consentScope,
   grantedScopes,
   isValidChallenge,
   isValidRedirectUri,
@@ -224,5 +226,57 @@ describe("secrets", () => {
     expect(a).not.toBe(b);
     expect(a.length).toBeGreaterThanOrEqual(43);
     expect(/^[A-Za-z0-9\-_]+$/.test(a)).toBe(true);
+  });
+});
+
+describe("the consent screen's choice of the blog's write scope", () => {
+  it("lists drafting when the assistant asked for it", () => {
+    expect(consentChoices("mcp:read blog:write", "admin")).toEqual({
+      canDraft: true,
+      mayAddDraft: false,
+    });
+  });
+
+  it("offers it as a box when the assistant asked for read only (ChatGPT, 2026-12-10)", () => {
+    expect(consentChoices("mcp:read", "admin")).toEqual({
+      canDraft: false,
+      mayAddDraft: true,
+    });
+    expect(consentChoices("mcp:read", "staff").mayAddDraft).toBe(true);
+  });
+
+  it("offers nothing to a role that cannot hold it", () => {
+    expect(consentChoices("mcp:read", "partner")).toEqual({
+      canDraft: false,
+      mayAddDraft: false,
+    });
+    expect(consentChoices("mcp:read", null).mayAddDraft).toBe(false);
+  });
+
+  it("grants the write scope only when she ticked it, and only to the team", () => {
+    expect(consentScope("mcp:read", "admin", false)).toEqual(["mcp:read"]);
+    expect(consentScope("mcp:read", "admin", true)).toEqual([
+      "mcp:read",
+      "blog:write",
+    ]);
+    expect(consentScope("mcp:read", "staff", true)).toEqual([
+      "mcp:read",
+      "blog:write",
+    ]);
+    expect(consentScope("mcp:read", "partner", true)).toEqual([]);
+    expect(consentScope("mcp:read", "client", true)).toEqual([]);
+  });
+
+  it("adds nothing the request did not already cover", () => {
+    // Nothing asked: the role's whole set, as before, ticked or not.
+    expect(consentScope("", "staff", false)).toEqual([
+      "mcp:read",
+      "blog:write",
+    ]);
+    expect(consentScope("blog:write", "staff", true)).toEqual(["blog:write"]);
+    expect(consentScope("mcp:read nonsense", "admin", true)).toEqual([
+      "mcp:read",
+      "blog:write",
+    ]);
   });
 });

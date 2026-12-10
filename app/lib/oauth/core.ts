@@ -121,6 +121,41 @@ export function grantedScopes(
   return allowed.filter((s) => asked.includes(s));
 }
 
+/**
+ * What the consent screen offers, worked out as the action will grant it.
+ * `canDraft`: Allow grants the blog's write scope because the assistant asked
+ * for it. `mayAddDraft`: it did not ask, but this person's role may hold it,
+ * so the screen offers it as an explicit choice of hers (an authorization
+ * server may grant other scopes than those requested on the resource owner's
+ * instruction, RFC 6749 section 3.3; the token answer says which).
+ *
+ * Why (2026-12-10): ChatGPT keeps asking for the scope it learned when the
+ * connector was set up (`mcp:read`, from the challenge of that day), even
+ * after a new registration and with the server now naming both, so a person
+ * of the team could not give it the write scope at all.
+ */
+export function consentChoices(
+  requested: string | null | undefined,
+  role: string | null | undefined,
+): { canDraft: boolean; mayAddDraft: boolean } {
+  const canDraft = grantedScopes(requested, role).includes("blog:write");
+  return {
+    canDraft,
+    mayAddDraft: !canDraft && scopesForRole(role).includes("blog:write"),
+  };
+}
+
+/** The scope to grant on Allow: what was asked, plus the blog's write scope when she ticked it. */
+export function consentScope(
+  requested: string | null | undefined,
+  role: string | null | undefined,
+  addBlogWrite: boolean,
+): OAuthScope[] {
+  const asked = (requested ?? "").trim();
+  if (!addBlogWrite || asked === "") return grantedScopes(asked, role);
+  return grantedScopes(`${asked} blog:write`, role);
+}
+
 // ─── Lifetimes ────────────────────────────────────────────────
 
 export type CodeRow = {

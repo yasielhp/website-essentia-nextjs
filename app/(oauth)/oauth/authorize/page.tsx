@@ -8,7 +8,7 @@ import { checkAuthorizeRequest } from "@/lib/oauth/authorize";
 import {
   OAUTH_ROLES,
   authorizationRedirect,
-  grantedScopes,
+  consentChoices,
 } from "@/lib/oauth/core";
 import { getClient } from "@/lib/oauth/server";
 
@@ -79,10 +79,11 @@ export default async function AuthorizePage({ searchParams }: Props) {
   }
 
   const allowed = (OAUTH_ROLES as readonly string[]).includes(role ?? "");
-  // What Allow will grant, worked out as the action will (`grantedScopes` of
-  // what the assistant asked for, capped by the role), so the screen never
-  // promises a permission the connection will not hold.
-  const canDraft = grantedScopes(params.scope, role).includes("blog:write");
+  // What Allow will grant, worked out as the action will (what the assistant
+  // asked for, capped by the role), so the screen never promises a permission
+  // the connection will not hold; and, when it did not ask for the blog's
+  // write scope, whether she may add it herself.
+  const { canDraft, mayAddDraft } = consentChoices(params.scope, role);
 
   return (
     <Card>
@@ -101,6 +102,7 @@ export default async function AuthorizePage({ searchParams }: Props) {
       <AuthorizeConsent
         allowed={allowed}
         canDraft={canDraft}
+        mayAddDraft={mayAddDraft}
         params={{
           clientId: params.clientId,
           redirectUri: params.redirectUri,

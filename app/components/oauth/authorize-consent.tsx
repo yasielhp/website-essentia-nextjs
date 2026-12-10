@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/input";
 import { decideAuthorization } from "@/actions/oauth";
 
 type Params = {
@@ -22,22 +23,30 @@ type Params = {
 export function AuthorizeConsent({
   allowed,
   canDraft,
+  mayAddDraft,
   params,
 }: {
   /** Whether this person's role may connect an assistant at all. */
   allowed: boolean;
   /** Whether Allow grants the blog's write scope (what was asked, capped by the role). */
   canDraft: boolean;
+  /** Not asked for, but her role may hold it: offered as a box she ticks. */
+  mayAddDraft: boolean;
   params: Params;
 }) {
   const t = useTranslations("oauth.consent");
   const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [addDraft, setAddDraft] = useState(false);
 
   async function decide(decision: "allow" | "deny") {
     setBusy(decision);
     setError(null);
-    const result = await decideAuthorization({ decision, ...params });
+    const result = await decideAuthorization({
+      decision,
+      ...params,
+      addBlogWrite: mayAddDraft && addDraft,
+    });
     if (result.url) {
       window.location.assign(result.url);
       return;
@@ -49,10 +58,20 @@ export function AuthorizeConsent({
   return (
     <div className="mt-6 flex flex-col gap-4">
       {allowed ? (
-        <ul className="text-petroleum-500 list-disc space-y-1 pl-5 text-sm">
-          <li>{t("canRead")}</li>
-          {canDraft && <li>{t("canDraft")}</li>}
-        </ul>
+        <>
+          <ul className="text-petroleum-500 list-disc space-y-1 pl-5 text-sm">
+            <li>{t("canRead")}</li>
+            {canDraft && <li>{t("canDraft")}</li>}
+          </ul>
+          {mayAddDraft && (
+            <Checkbox
+              label={t("addDraft")}
+              checked={addDraft}
+              onChange={(event) => setAddDraft(event.target.checked)}
+              disabled={busy !== null}
+            />
+          )}
+        </>
       ) : (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {t("forbidden")}
