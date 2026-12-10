@@ -518,8 +518,10 @@ describe("the page's working part", () => {
 
     test(`${locale}: the terms box links the terms and the privacy policy`, () => {
       const html = studio(ALL, BODY_ID, locale);
-      expect(hrefs(html)).toContain("/terms");
-      expect(hrefs(html)).toContain("/privacy");
+      // In her language: `/es/terms` on the Spanish page, never the English one.
+      const prefix = locale === "es" ? "/es" : "";
+      expect(hrefs(html)).toContain(`${prefix}/terms`);
+      expect(hrefs(html)).toContain(`${prefix}/privacy`);
       expect(html).toContain('type="checkbox"');
     });
 

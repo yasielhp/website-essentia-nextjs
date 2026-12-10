@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { legalHref } from "@/lib/legal-href";
 
 /**
  * The privacy page in Spanish.
@@ -704,7 +705,7 @@ export function PrivacyES() {
           anuncios). Meta y Essentia son corresponsables de la recogida y
           transmisión de esos datos a Meta; cada una lo es de su uso posterior.
           Los detalles están en la{" "}
-          <Link href="/cookies">Política de Cookies</Link>.
+          <Link href={legalHref("es", "/cookies")}>Política de Cookies</Link>.
         </li>
         <li>
           <strong>Autoridades legales:</strong> cuando así lo exija la ley o una
@@ -810,7 +811,7 @@ export function PrivacyES() {
       <p>
         Utilizamos cookies y tecnologías similares en nuestro sitio web. Para
         más información, consulte nuestra{" "}
-        <Link href="/cookies">Política de Cookies</Link>.
+        <Link href={legalHref("es", "/cookies")}>Política de Cookies</Link>.
       </p>
 
       <h2>11. Actualizaciones de esta política</h2>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { legalHref } from "@/lib/legal-href";
 import { Button } from "@components/ui/button";
 import { Checkbox } from "@components/ui/input";
 import {
@@ -210,7 +211,7 @@ export function GiftStudio({
                       <span className="text-petroleum-400 text-sm">
                         {t("form.consent.prefix")}{" "}
                         <NextLink
-                          href="/terms"
+                          href={legalHref(locale, "/terms")}
                           className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
                           target="_blank"
                         >
@@ -218,7 +219,7 @@ export function GiftStudio({
                         </NextLink>{" "}
                         {t("form.consent.and")}{" "}
                         <NextLink
-                          href="/privacy"
+                          href={legalHref(locale, "/privacy")}
                           className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
                           target="_blank"
                         >

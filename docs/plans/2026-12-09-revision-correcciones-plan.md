@@ -145,17 +145,18 @@ Si se apaga en Ajustes el tipo de sesión del Drenaje Linfático Integrativo, su
 
 ---
 
-## Estado (2026-12-09, tarde)
+## Estado (2026-12-10)
 
 - **Lote A** (1, 2, 3) y el precio del enlace (4): EN PRODUCCIÓN (`6fc4dfa0`).
-- **Lotes B** (21, 22), **C** (5–10) y **E** (23–27, 29, 30 y el enlace de privacidad del pie): en la PREVIEW (`ecaf8001`), pendientes del «adelante».
-- **Lote D** (11–20): en la PREVIEW (`be9b5740`), pendiente del «adelante». Decisiones del dueño:
+- **Lotes B** (21, 22), **C** (5–10) y **E** (23–27, 29, 30 y el enlace de privacidad del pie): EN PRODUCCIÓN (`9aa43f9c`, 2026-12-09).
+- **Lote D** (11–20): EN PRODUCCIÓN (`9843f730`, 2026-12-10, con el «adelante» del dueño). Decisiones del dueño:
   - entrega programable hasta 3 meses desde la compra;
-  - si se cancela una reserva canjeada, el panel avisa y el equipo pulsa «Reponer».
-- Pendientes:
-  - El 28 (campos de hotel en «En el centro»), que necesita decisión.
-  - Otros formularios que aún enlazan `/privacy` sin idioma: los datos de la reserva, el bono y las inscripciones.
-  - El selector público de tipos de sesión, que sigue con «€70».
+  - si se cancela una reserva canjeada, el panel avisa y el equipo pulsa «Reponer»;
+  - aceptadas las tres del agente: una tarjeta caducada no se reenvía, la corrección del correo de la destinataria queda solo en el registro del servidor (una auditoría real pide migración) y el historial de la reserva muestra el número de pedido del regalo.
+- **Arreglos menores** (en la PREVIEW, pendientes del «adelante»):
+  - Todos los enlaces a términos, privacidad y cookies van en el idioma de la página (`legalHref`, `app/lib/legal-href.ts`): datos de la reserva, bono, inscripciones de carrera y de formación, regalos, y el enlace a cookies dentro de la política de privacidad. `legal-href.test.ts` falla si vuelve un `href="/privacy"` literal.
+  - El selector público de tipos de sesión escribe los precios como las tarjetas («70 €» en español, «€70» en inglés).
+- Pendiente: el 28 (campos de hotel en «En el centro»), que necesita decisión.
 
 ## Orden propuesto
 

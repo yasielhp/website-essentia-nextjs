@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { legalHref } from "@/lib/legal-href";
 import { useValidationMessage } from "@/hooks/use-validation-message";
 import { Checkbox } from "@components/ui/input";
 import { Accordion } from "@components/ui/accordion";
@@ -30,6 +31,7 @@ export function DetailsStep({
 }) {
   const validationMessage = useValidationMessage();
   const t = useTranslations("booking.detailsStep");
+  const locale = useLocale();
   const set =
     (key: keyof DetailsState) => (e: React.ChangeEvent<HTMLInputElement>) => {
       onChange({ ...details, [key]: e.target.value });
@@ -154,7 +156,7 @@ export function DetailsStep({
           <span className="text-petroleum-400 text-sm">
             {t("consentPrefix")}{" "}
             <Link
-              href="/terms"
+              href={legalHref(locale, "/terms")}
               className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
               target="_blank"
             >
@@ -162,7 +164,7 @@ export function DetailsStep({
             </Link>{" "}
             {t("consentAnd")}{" "}
             <Link
-              href="/privacy"
+              href={legalHref(locale, "/privacy")}
               className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
               target="_blank"
             >
@@ -238,7 +240,7 @@ export function DetailsStep({
             </a>
             . {t("fullDetails")}{" "}
             <Link
-              href="/privacy"
+              href={legalHref(locale, "/privacy")}
               className="underline underline-offset-2"
               target="_blank"
             >

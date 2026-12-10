@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { legalHref } from "@/lib/legal-href";
 import { Check } from "lucide-react";
 import { Checkbox } from "@components/ui/input";
 import { EmailInput } from "@/components/ui/email-input";
@@ -321,7 +322,7 @@ export function BonusCheckout({
                   <span className="text-petroleum-400 text-sm">
                     {tDetails("consentPrefix")}{" "}
                     <NextLink
-                      href="/terms"
+                      href={legalHref(locale, "/terms")}
                       className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
                       target="_blank"
                     >
@@ -329,7 +330,7 @@ export function BonusCheckout({
                     </NextLink>{" "}
                     {tDetails("consentAnd")}{" "}
                     <NextLink
-                      href="/privacy"
+                      href={legalHref(locale, "/privacy")}
                       className="text-petroleum-500 hover:text-petroleum-700 underline underline-offset-2 transition-colors"
                       target="_blank"
                     >

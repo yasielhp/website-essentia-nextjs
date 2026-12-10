@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { insforge } from "@/lib/insforge";
 import { fetchTierStaff, type TierStaff } from "@/actions/tier-staff";
 import { sameTreatment } from "@/lib/treatments/match";
+import { cardPrice } from "@/lib/treatments/prices";
 import { StaffSelect } from "@/components/ui/staff-select";
 import {
   TierPicker,
@@ -64,6 +65,7 @@ export function DurationStep({
   preselectedLabel?: string | null;
 }) {
   const tt = useTranslations("booking.durationStep");
+  const locale = useLocale() === "es" ? "es" : "en";
   const [tiers, setTiers] = useState<Tier[] | null>(null);
   const [staff, setStaff] = useState<TierStaff[]>([]);
 
@@ -164,6 +166,9 @@ export function DurationStep({
   const isFixed = tiers.length === 1;
   const options = tiers.map(toPickerOption);
 
+  // Prices as the treatment cards write them («70 €» in Spanish, «€70» in
+  // English), not the picker's bare «€70» in both languages.
+  const priceText = (eur: number) => cardPrice(eur, locale);
   const pickerLabels = {
     fieldLabel: tt("sessionType"),
     placeholder: tt("selectSessionType"),
@@ -178,12 +183,17 @@ export function DurationStep({
         {isFixed ? tt("fixedDescription") : tt("chooseDescription")}
       </p>
       {isFixed ? (
-        <TierSummaryCard option={options[0]!} labels={pickerLabels} />
+        <TierSummaryCard
+          option={options[0]!}
+          labels={pickerLabels}
+          priceText={priceText}
+        />
       ) : (
         <TierPicker
           options={options}
           selectedId={selectedTierId}
           labels={pickerLabels}
+          priceText={priceText}
           onSelect={(o) =>
             onSelect({
               tierId: o.id,

@@ -18,6 +18,7 @@ import {
 } from "@/actions/event-registration";
 import { useAuth } from "@/components/auth-provider";
 import { useLocale, useTranslations } from "next-intl";
+import { legalHref } from "@/lib/legal-href";
 import { EmailInput } from "@/components/ui/email-input";
 
 type Session = {
@@ -303,6 +304,7 @@ function GuestRegistrationForm({
   onSubmit,
 }: GuestFormProps) {
   const td = useTranslations("experiences.education.register.details");
+  const locale = useLocale();
   const tdp = useTranslations("experiences.education.register.dataProtection");
   return (
     <div className="bg-sand-100 rounded-2xl p-8">
@@ -380,7 +382,7 @@ function GuestRegistrationForm({
             <span className="text-petroleum-400 text-sm">
               {td("consent")}{" "}
               <Link
-                href="/terms"
+                href={legalHref(locale, "/terms")}
                 className="text-petroleum-500 hover:text-petroleum-800 underline underline-offset-2 transition-colors"
                 target="_blank"
               >
@@ -388,7 +390,7 @@ function GuestRegistrationForm({
               </Link>{" "}
               {td("consentAnd")}{" "}
               <Link
-                href="/privacy"
+                href={legalHref(locale, "/privacy")}
                 className="text-petroleum-500 hover:text-petroleum-800 underline underline-offset-2 transition-colors"
                 target="_blank"
               >
@@ -443,7 +445,7 @@ function GuestRegistrationForm({
               </a>
               . {tdp("rightsFull")}{" "}
               <Link
-                href="/privacy"
+                href={legalHref(locale, "/privacy")}
                 className="underline underline-offset-2"
                 target="_blank"
               >
