@@ -2,7 +2,7 @@
 
 Petición del dueño: que ChatGPT pueda investigar, redactar, ilustrar, optimizar, publicar y analizar los artículos del blog (12 bilingües al mes, zona Atlantic/Canary) a través del servidor MCP, sin intervención humana en el funcionamiento habitual, con permisos limitados al blog, registro, historial, límites, interruptor de emergencia y marcha atrás.
 
-Este documento es un PLAN. No hay nada construido todavía.
+Este documento es un PLAN. **Estado (2026-12-10): la fase 1 está construida en la rama `blog/fase-1`** (sin fusionar, SIN desplegar, y NINGUNA de sus dos migraciones está aplicada): ver «Estado de la fase 1» al final. Las fases 0 y 2 a 6 no están construidas.
 
 ---
 
@@ -217,3 +217,35 @@ Arreglar:
 | 6    | Prueba completa con ChatGPT: un artículo real aprobado por el dueño, su imagen, programado y publicado por el cron, y comprobación en producción (canonical, hreflang, sitemap, JSON-LD, Search Console). | 1     |
 
 Total aproximado: **10 a 13 días de trabajo**. Cada fase va a preview y sube a `main` solo con el «adelante» del dueño. Las migraciones se aplican antes del despliegue y con su OK.
+
+---
+
+## Estado de la fase 1 (2026-12-10, rama `blog/fase-1`)
+
+Construida y probada con tests, lint y build. **No fusionada, no desplegada, ninguna migración aplicada.** Nadie ha abierto un navegador ni tocado la base viva. El detalle técnico está en CLAUDE.md, «Blog (phase 1)».
+
+**Hecho:**
+
+- **Un solo módulo escribe el blog** (`app/lib/blog/`): `posts.ts`, `categories.ts`, `authors.ts`, `audit.ts` y `automation.ts`, todos a través de `door.ts` (`asBlogCall`: rol antes de nada, plazo de 8 s, errores como claves y nunca el texto de la base, una línea de registro por llamada y las escrituras firmadas para el historial). Los nombres de archivo no son exactamente los de la sección 2 (`save.ts` es `posts.ts` + `categories.ts`; `validate.ts`, `publish.ts` y `media.ts` llegan con las fases 2 y 3).
+- **El panel deja de escribir desde el navegador**: entradas, categorías y firmas se guardan con Server Actions (`app/actions/blog.ts`). Las lecturas del panel siguen en el navegador. Desaparece la acción pública `revalidateBlog`.
+- **Historial por trigger** (`blog_post_revisions`): copia completa en cada alta, cambio y borrado, con versión, quién y canal (`panel`, `mcp`, `cron`, `service`, `browser`, `database`), y una copia `baseline` de cada artículo existente al aplicar la migración.
+- **Registro** (`blog_audit_events`): una línea por acción, con persona, rol, cliente OAuth, canal, acción, objetivo, resultado, motivo y un detalle sin datos personales (nombres de campos, slugs, estados).
+- **Interruptor y topes en Ajustes** («Automatización del blog», solo administradores), en `app_settings.blog_automation`. Valores propuestos: apagado, aprobación de un clic activada, 1 al día, 16 al mes, 40 imágenes y 10 € de imágenes al mes. **Nada lo hace cumplir todavía** (no hay herramientas de publicar ni de imágenes); la fase 2 debe leerlo con `readBlogAutomationEffective`, que da «apagado» si no se puede leer.
+- **Firmas** (`blog_authors`): pantalla para administradores en `/dashboard/blog/authors`; una entrada lleva su firma (`author_ref`) desde el panel y desde `create_blog_draft`/`update_blog_post` (`author_id`, solo firmas activas). Herramienta nueva `list_blog_authors`. Textos alternativos de la portada (`cover_alt`, `cover_alt_es`) en el panel y en las herramientas (la página pública los usará en la fase 4).
+- **Correcciones de la sección 0**: `update_blog_post` ya no cambia el slug de un artículo publicado (tampoco el panel: hay que despublicarlo antes); las herramientas de escritura ya no devuelven el texto de error de la base; `create_blog_draft` admite `request_id` (un reintento devuelve el mismo borrador).
+
+**Migraciones (orden):**
+
+1. `insforge/migrations/20261210_blog_phase1.sql` (aditiva): **antes** del despliegue. El código en producción la ignora y sus escrituras desde el navegador siguen funcionando (y dejan historial).
+2. `insforge/migrations/20261210_blog_close_browser_writes.sql` (cierre): **después** del despliegue y de recargar las pestañas del panel. Antes de aplicarla, guardar la salida de la consulta de políticas de su cabecera: el cierre borra TODAS las políticas de `blog_posts` y `blog_categories` (no se leyeron los nombres reales) y deja exactamente tres de lectura.
+
+**Decisiones tomadas al construir (para que el dueño las revise):**
+
+- El interruptor de automatización arranca **apagado** (nada automático hasta que el dueño lo encienda); la aprobación, encendida.
+- La regla del slug publicado vale también para el panel, no solo para el asistente.
+- Una firma no se borra nunca: se desactiva.
+- Las firmas, y la automatización, son solo de administradores; las entradas y categorías, de administradores y equipo (como hasta ahora).
+- El límite SEO del panel pasa a ser el de CLAUDE.md (65 y 155), antes decía 60 y 160 sin aplicarlo.
+- El panel sigue pudiendo publicar y despublicar con su selector de estado (la aprobación de un clic es fase 2).
+
+**No hecho / no comprobado:** vista del registro y del historial en el panel; restaurar una versión; aviso de título duplicado; comparación de versión al editar (dos personas pueden pisarse el texto, como hoy); la cuenta vinculada de una firma se escribe como identificador; no se ha visto en un navegador ni contra la base real que PostgREST pase las cabeceras `x-blog-*` al trigger (si no las pasa, el historial dice `service` sin persona, y el registro sigue diciendo quién).
