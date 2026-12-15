@@ -37,7 +37,7 @@ export async function fetchBookingEvents(
   const { data } = await db
     .from("booking_events")
     .select(
-      "id, channel, event, actor_id, actor_role, recipient_id, recipient, status, error, summary, created_at, delivered_at, read_at",
+      "id, channel, event, actor_id, actor_role, recipient_id, recipient, status, error, provider_id, summary, created_at, delivered_at, read_at",
     )
     .eq("booking_id", bookingId)
     .order("created_at", { ascending: false });
@@ -52,6 +52,7 @@ export async function fetchBookingEvents(
     recipient: string | null;
     status: string;
     error: string | null;
+    provider_id?: string | null;
     summary: string;
     created_at: string;
     delivered_at: string | null;
@@ -97,6 +98,7 @@ export async function fetchBookingEvents(
     recipient: row.recipient,
     status: row.status as BookingEventStatus,
     error: row.error,
+    providerId: row.provider_id ?? null,
     summary: row.summary,
     createdAt: row.created_at,
     deliveredAt: row.delivered_at,

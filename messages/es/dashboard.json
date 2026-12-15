@@ -807,6 +807,102 @@
       "client": "Cliente",
       "reservedBy": "Reservado por",
       "amount": "Importe"
+    },
+    "detail": {
+      "openRow": "Abrir {title} de {client}",
+      "title": "Transacción",
+      "close": "Cerrar",
+      "data": "Datos",
+      "fields": {
+        "type": "Tipo",
+        "status": "Estado",
+        "service": "Servicio",
+        "client": "Cliente",
+        "date": "Fecha de la sesión",
+        "created": "Creada",
+        "amount": "Importe",
+        "reservedBy": "Reservado por"
+      },
+      "payments": {
+        "title": "Pagos online",
+        "loading": "Leyendo los pagos…",
+        "failed": "No se pudieron leer los pagos de esta reserva.",
+        "retry": "Reintentar",
+        "none": "Esta reserva no tiene ningún pago online: se cobra en el centro o con un bono, o todavía no se abrió el pago.",
+        "order": "Pedido {order}",
+        "noOrder": "Sin número de pedido",
+        "opened": "Pago abierto: {when}",
+        "answered": "Respuesta de Redsys: {when}",
+        "code": "Código de Redsys: {code}",
+        "noCode": "Redsys no envió ningún código.",
+        "openBooking": "Abrir la reserva",
+        "outcome": {
+          "paid": "Pagado",
+          "refused": "Rechazado",
+          "duplicate": "Cobrado dos veces",
+          "waiting": "Esperando respuesta",
+          "no_answer": "Sin respuesta de Redsys"
+        },
+        "outcomeHint": {
+          "waiting": "Se abrió hace poco y Redsys todavía no ha respondido: puede que se esté pagando en este momento.",
+          "no_answer": "Redsys nunca respondió: se salió de la página de pago sin pagar ni pulsar «Cancelar» (por ejemplo, cerrando la pestaña).",
+          "duplicate": "Se cobró dos veces la misma reserva: este cobro hay que devolverlo. Está apuntado en la reserva."
+        }
+      }
+    },
+    "redsys": {
+      "user_cancelled": {
+        "title": "Cancelado en la página de pago",
+        "hint": "Se pulsó «Cancelar» en la página de Redsys. No es un fallo de la tarjeta ni de la web: se puede volver a intentar."
+      },
+      "insufficient_funds": {
+        "title": "Saldo insuficiente",
+        "hint": "La tarjeta no tenía saldo o crédito para ese importe. Se puede probar con otra tarjeta."
+      },
+      "expired_card": {
+        "title": "Tarjeta caducada o fecha incorrecta",
+        "hint": "La tarjeta está caducada o se escribió mal su fecha de caducidad."
+      },
+      "wrong_cvv": {
+        "title": "Código de seguridad incorrecto",
+        "hint": "Se escribió mal el CVV (los tres dígitos del dorso de la tarjeta). Se puede volver a intentar."
+      },
+      "authentication_failed": {
+        "title": "No se completó la verificación del banco",
+        "hint": "Falló o no se terminó la confirmación del banco (el SMS o la app del banco). Suele salir bien al repetirlo con la app del banco a mano."
+      },
+      "fraud_suspected": {
+        "title": "Tarjeta bloqueada por el banco",
+        "hint": "El banco de la tarjeta la tiene bloqueada o sospecha de fraude. Hay que llamar a ese banco o pagar con otra tarjeta."
+      },
+      "card_not_accepted": {
+        "title": "Tarjeta no aceptada",
+        "hint": "La tarjeta no existe, se escribió mal el número o no admite este tipo de pago. Se puede probar con otra tarjeta."
+      },
+      "issuer_declined": {
+        "title": "Denegado por el banco de la tarjeta",
+        "hint": "El banco de la tarjeta rechazó el pago sin dar motivo. Hay que consultar a ese banco o pagar con otra tarjeta."
+      },
+      "issuer_unavailable": {
+        "title": "El banco de la tarjeta no respondió",
+        "hint": "El banco de la tarjeta no estaba disponible en ese momento. Suele funcionar si se intenta un poco más tarde."
+      },
+      "left_halfway": {
+        "title": "Pago a medias",
+        "hint": "El pago se quedó a mitad: había otra operación en curso con la misma tarjeta o la verificación del banco no terminó."
+      },
+      "merchant_setup": {
+        "title": "Configuración del TPV del centro",
+        "hint": "Redsys lo rechazó por cómo está configurado el TPV del centro, no por la tarjeta. Hay que avisar al banco (Santander) con este código."
+      },
+      "system_error": {
+        "title": "Error técnico de Redsys",
+        "hint": "Fallo de Redsys o de la conexión con la web. Si se repite, avisar al banco con este código y el número de pedido."
+      },
+      "unknown": {
+        "title": "Motivo no reconocido",
+        "hint": "Esta pantalla no conoce este código. Se puede buscar en el portal de Redsys con el número de pedido."
+      }
     }
   },
   "users": {

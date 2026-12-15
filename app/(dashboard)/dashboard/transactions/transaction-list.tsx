@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { TxType, UnifiedRow } from "./types";
 
-const TYPE_BADGE: Record<TxType, { cls: string }> = {
+export const TYPE_BADGE: Record<TxType, { cls: string }> = {
   booking: { cls: "bg-blue-100 text-blue-700" },
   membership: { cls: "bg-purple-50 text-purple-700" },
   race: { cls: "bg-green-50 text-green-700" },
@@ -12,7 +12,7 @@ const TYPE_BADGE: Record<TxType, { cls: string }> = {
   bonus: { cls: "bg-teal-50 text-teal-700" },
 };
 
-const SOURCE_BADGE: Record<string, { cls: string }> = {
+export const SOURCE_BADGE: Record<string, { cls: string }> = {
   admin: { cls: "bg-petroleum-100 text-petroleum-700" },
   staff: { cls: "bg-blue-100 text-blue-700" },
   partner: { cls: "bg-yellow-100 text-yellow-700" },
@@ -33,7 +33,7 @@ const STATUS_CLS: Record<string, string> = {
   refunded: "bg-yellow-50 text-yellow-700",
 };
 
-function StatusBadge({ status }: { status: string | null }) {
+export function StatusBadge({ status }: { status: string | null }) {
   const t = useTranslations("dashboard.transactions");
   const s = status ?? "unknown";
   const cls = STATUS_CLS[s] ?? "bg-sand-100 text-petroleum-500";
@@ -54,13 +54,13 @@ function StatusBadge({ status }: { status: string | null }) {
  * such loads a render for an answer that never changes. `useMemo` in the one
  * component that formats keeps the constructors out of the drawing.
  */
-type Formatters = {
+export type Formatters = {
   date: Intl.DateTimeFormat;
   time: Intl.DateTimeFormat;
   amount: Intl.NumberFormat;
 };
 
-function buildFormatters(locale: string): Formatters {
+export function buildFormatters(locale: string): Formatters {
   return {
     date: new Intl.DateTimeFormat(locale, {
       day: "2-digit",
@@ -78,21 +78,21 @@ function buildFormatters(locale: string): Formatters {
   };
 }
 
-function formatDate(value: string | null, fmt: Formatters): string {
+export function formatDate(value: string | null, fmt: Formatters): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return fmt.date.format(d);
 }
 
-function formatTime(value: string | null, fmt: Formatters): string {
+export function formatTime(value: string | null, fmt: Formatters): string {
   if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
   return fmt.time.format(d);
 }
 
-function formatAmount(
+export function formatAmount(
   value: number | null,
   fmt: Formatters,
   listValue?: number | null,
@@ -117,10 +117,13 @@ export function TransactionList({
   rows,
   loading,
   locale,
+  onOpen,
 }: {
   rows: UnifiedRow[];
   loading: boolean;
   locale: string;
+  /** Opens the row's sheet: a click anywhere on it, or its title's button. */
+  onOpen?: (row: UnifiedRow) => void;
 }) {
   const t = useTranslations("dashboard");
   const fmt = useMemo(() => buildFormatters(locale), [locale]);
@@ -156,7 +159,16 @@ export function TransactionList({
             {rows.map((row) => {
               const tb = TYPE_BADGE[row.type];
               return (
-                <div key={row.id} className="px-4 py-4">
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => onOpen?.(row)}
+                  aria-label={t("transactions.detail.openRow", {
+                    title: rowTitle(row),
+                    client: row.client,
+                  })}
+                  className="hover:bg-sand-50 focus-visible:ring-petroleum-500 block w-full px-4 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tb.cls}`}
@@ -209,7 +221,7 @@ export function TransactionList({
                       </span>
                     )}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -291,7 +303,8 @@ export function TransactionList({
                     return (
                       <tr
                         key={row.id}
-                        className="border-sand-50 hover:bg-sand-50 border-b transition-colors"
+                        onClick={() => onOpen?.(row)}
+                        className="border-sand-50 hover:bg-sand-50 cursor-pointer border-b transition-colors"
                       >
                         <td className="px-5 py-4">
                           <p className="text-petroleum-500">
@@ -305,9 +318,22 @@ export function TransactionList({
                           <StatusBadge status={row.status} />
                         </td>
                         <td className="px-5 py-4">
-                          <p className="text-petroleum-700 leading-snug font-medium">
+                          {/* The row's keyboard way in: a click anywhere on
+                              the row does the same. */}
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpen?.(row);
+                            }}
+                            aria-label={t("transactions.detail.openRow", {
+                              title: rowTitle(row),
+                              client: row.client,
+                            })}
+                            className="text-petroleum-700 focus-visible:ring-petroleum-500 rounded text-left leading-snug font-medium hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                          >
                             {rowTitle(row)}
-                          </p>
+                          </button>
                           <div className="mt-1 flex items-center gap-1.5">
                             <span
                               className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${tb.cls}`}

@@ -10,6 +10,7 @@ import { StatCard } from "@/components/dashboard/calendar/stat-card";
 import { IconFilter } from "@/components/ui/icons";
 import { localDateStr } from "@/utils/format";
 import { TransactionList } from "./transaction-list";
+import { TransactionSheet } from "./transaction-sheet";
 import type { UnifiedRow } from "./types";
 import { fetchBonusSales } from "@/actions/bonuses";
 import { getAccessToken } from "@/lib/client-session";
@@ -443,6 +444,8 @@ export default function TransactionsPage() {
   const [pendingFilter, setPendingFilter] = useState<TxFilter>(emptyTxFilter);
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(0);
+  // The transaction whose sheet is open: a click on a row opens it.
+  const [opened, setOpened] = useState<UnifiedRow | null>(null);
   const activeFilterCount =
     (appliedFilter.type ? 1 : 0) +
     (appliedFilter.status ? 1 : 0) +
@@ -523,6 +526,11 @@ export default function TransactionsPage() {
           date: r.date,
           ...bookingMoney(r),
           created_at: r.created_at,
+          paymentWait: {
+            status: r.status,
+            payment_status: r.payment_status,
+            payment_mode: r.payment_mode,
+          },
         });
       }
 
@@ -713,7 +721,12 @@ export default function TransactionsPage() {
         />
       </div>
 
-      <TransactionList rows={pageRows} loading={loading} locale={locale} />
+      <TransactionList
+        rows={pageRows}
+        loading={loading}
+        locale={locale}
+        onOpen={setOpened}
+      />
 
       {totalPages > 1 && (
         <div className="border-sand-200 mt-4 rounded-2xl border bg-white">
@@ -725,6 +738,14 @@ export default function TransactionsPage() {
             className="border-t-0"
           />
         </div>
+      )}
+
+      {opened && (
+        <TransactionSheet
+          row={opened}
+          locale={locale}
+          onClose={() => setOpened(null)}
+        />
       )}
 
       {filterOpen && (

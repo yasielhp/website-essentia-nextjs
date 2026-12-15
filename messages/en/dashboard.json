@@ -807,6 +807,102 @@
       "client": "Client",
       "reservedBy": "Reserved by",
       "amount": "Amount"
+    },
+    "detail": {
+      "openRow": "Open {title} for {client}",
+      "title": "Transaction",
+      "close": "Close",
+      "data": "Details",
+      "fields": {
+        "type": "Type",
+        "status": "Status",
+        "service": "Service",
+        "client": "Client",
+        "date": "Session date",
+        "created": "Created",
+        "amount": "Amount",
+        "reservedBy": "Booked by"
+      },
+      "payments": {
+        "title": "Online payments",
+        "loading": "Reading the payments…",
+        "failed": "The payments of this booking could not be read.",
+        "retry": "Try again",
+        "none": "This booking has no online payment: it is paid at the centre or with a voucher, or no payment has been opened yet.",
+        "order": "Order {order}",
+        "noOrder": "No order number",
+        "opened": "Payment opened: {when}",
+        "answered": "Redsys answered: {when}",
+        "code": "Redsys code: {code}",
+        "noCode": "Redsys sent no code.",
+        "openBooking": "Open the booking",
+        "outcome": {
+          "paid": "Paid",
+          "refused": "Declined",
+          "duplicate": "Charged twice",
+          "waiting": "Waiting for an answer",
+          "no_answer": "No answer from Redsys"
+        },
+        "outcomeHint": {
+          "waiting": "It was opened a moment ago and Redsys has not answered yet: the payment may be in progress right now.",
+          "no_answer": "Redsys never answered: the payment page was left without paying or pressing «Cancel» (by closing the tab, for example).",
+          "duplicate": "The same booking was charged twice: this charge has to be refunded. It is recorded on the booking."
+        }
+      }
+    },
+    "redsys": {
+      "user_cancelled": {
+        "title": "Cancelled on the payment page",
+        "hint": "«Cancel» was pressed on the Redsys page. It is not a card or website problem: it can be tried again."
+      },
+      "insufficient_funds": {
+        "title": "Insufficient funds",
+        "hint": "The card had no balance or credit for that amount. Another card can be tried."
+      },
+      "expired_card": {
+        "title": "Expired card or wrong date",
+        "hint": "The card has expired or its expiry date was mistyped."
+      },
+      "wrong_cvv": {
+        "title": "Wrong security code",
+        "hint": "The CVV (the three digits on the back of the card) was mistyped. It can be tried again."
+      },
+      "authentication_failed": {
+        "title": "The bank's verification was not completed",
+        "hint": "The bank's confirmation (the SMS or the banking app) failed or was not finished. It usually works when tried again with the banking app at hand."
+      },
+      "fraud_suspected": {
+        "title": "Card blocked by the bank",
+        "hint": "The card's bank has blocked it or suspects fraud. That bank has to be called, or another card used."
+      },
+      "card_not_accepted": {
+        "title": "Card not accepted",
+        "hint": "The card does not exist, its number was mistyped or it does not allow this kind of payment. Another card can be tried."
+      },
+      "issuer_declined": {
+        "title": "Declined by the card's bank",
+        "hint": "The card's bank declined the payment without a reason. That bank has to be asked, or another card used."
+      },
+      "issuer_unavailable": {
+        "title": "The card's bank did not answer",
+        "hint": "The card's bank was unavailable at that moment. It usually works a little later."
+      },
+      "left_halfway": {
+        "title": "Payment left halfway",
+        "hint": "The payment stopped halfway: another operation with the same card was in progress, or the bank's verification did not finish."
+      },
+      "merchant_setup": {
+        "title": "The centre's terminal setup",
+        "hint": "Redsys declined it because of how the centre's terminal is set up, not because of the card. Tell the bank (Santander), with this code."
+      },
+      "system_error": {
+        "title": "Redsys technical error",
+        "hint": "A fault at Redsys or in its connection with the website. If it happens again, tell the bank, with this code and the order number."
+      },
+      "unknown": {
+        "title": "Reason not recognised",
+        "hint": "This screen does not know this code. It can be looked up in the Redsys portal with the order number."
+      }
     }
   },
   "users": {

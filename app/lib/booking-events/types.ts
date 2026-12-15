@@ -116,6 +116,12 @@ export type BookingEventRow = {
   recipient: string | null;
   status: BookingEventStatus;
   error: string | null;
+  /**
+   * Meta's `wamid`, Resend's id, Redsys's order number: what ties a payment's
+   * answer to the checkout that opened it (the transactions sheet groups the
+   * attempts by it). Optional so a row built by hand need not name it.
+   */
+  providerId?: string | null;
   summary: string;
   createdAt: string;
   deliveredAt: string | null;

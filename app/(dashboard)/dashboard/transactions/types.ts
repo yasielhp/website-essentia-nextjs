@@ -20,4 +20,14 @@ export type UnifiedRow = {
   owed?: number;
   status: string | null;
   created_at: string | null;
+  /**
+   * A booking's own three fields that say whether it still waits for the
+   * bank (`isAwaitingBankPayment`): the sheet uses them to tell a payment
+   * still in progress from one left at the bank's page.
+   */
+  paymentWait?: {
+    status: string | null;
+    payment_status: string | null;
+    payment_mode: string | null;
+  };
 };
