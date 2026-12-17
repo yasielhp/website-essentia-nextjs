@@ -762,8 +762,8 @@ describe("the bylines", () => {
   const author = (over: Record<string, unknown> = {}) => ({
     name: "Dra. Carla Ruiz",
     slug: "dra-carla-ruiz",
-    role_en: "Physiotherapist",
-    role_es: "Fisioterapeuta",
+    role_en: "Therapist",
+    role_es: "Terapeuta",
     bio_en: null,
     bio_es: null,
     credentials: "Colegiada 1234",

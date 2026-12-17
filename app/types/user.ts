@@ -18,7 +18,7 @@ export type UpdateUserProfileInput = {
   currentEmail: string;
   /** Public URL of the profile photo, or null to clear it. */
   avatarUrl: string | null;
-  /** What they do — "Fisioterapeuta", "Doctora". Staff only; null clears it. */
+  /** What they do — "Terapeuta", "Doctora". Staff only; null clears it. */
   jobTitle?: string | null;
   /** Working days and hours. Only sent for roles that take bookings. */
   schedule?: WeeklySchedule;

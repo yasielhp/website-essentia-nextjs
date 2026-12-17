@@ -963,7 +963,7 @@
         "role": "Rol",
         "preferredLanguage": "Idioma preferido",
         "jobTitle": "Cargo",
-        "jobTitlePlaceholder": "p. ej. Fisioterapeuta",
+        "jobTitlePlaceholder": "p. ej. Terapeuta",
         "sortOrder": "Orden en el selector",
         "sortOrderHint": "Número más bajo, aparece antes. Por defecto 100."
       },

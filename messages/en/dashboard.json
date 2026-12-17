@@ -963,7 +963,7 @@
         "role": "Role",
         "preferredLanguage": "Preferred language",
         "jobTitle": "Job title",
-        "jobTitlePlaceholder": "e.g. Physiotherapist",
+        "jobTitlePlaceholder": "e.g. Therapist",
         "sortOrder": "Order in pickers",
         "sortOrderHint": "Lower number appears first. Defaults to 100."
       },
