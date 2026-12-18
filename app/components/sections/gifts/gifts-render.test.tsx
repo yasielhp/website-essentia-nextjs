@@ -541,13 +541,38 @@ describe("the page's working part", () => {
 
 describe("the home section", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: the words of the page's head and a link to the page of its language`, () => {
+    const page = locale === "es" ? "/es/regalos" : "/gifts";
+    const h = MESSAGES[locale].gifts.home;
+
+    test(`${locale}: with nothing to show, the words of the page's head and a link to the page of its language`, () => {
       const html = render(<GiftHomeSectionView />, locale);
-      const h = MESSAGES[locale].gifts.home;
       expect(html).toContain(h.title);
       expect(html).toContain(h.body);
       expect(html).toContain(h.cta);
-      expect(hrefs(html)).toEqual([locale === "es" ? "/es/regalos" : "/gifts"]);
+      expect(html).not.toContain(h.all);
+      expect(hrefs(html)).toEqual([page]);
+    });
+
+    test(`${locale}: each treatment is a card that opens the page with it chosen, and the button goes to them all`, () => {
+      const html = render(<GiftHomeSectionView items={ALL} />, locale);
+      const g = MESSAGES[locale].gifts;
+      expect(html).toContain(h.title);
+      for (const item of ALL) {
+        expect(html).toContain(item.name);
+        expect(html).toContain(item.priceText);
+        expect(html).toContain(g.catalog.filters[item.group]);
+      }
+      // The site's own words where it has them, none invented where not.
+      expect(count(html, PHRASE[locale])).toBe(1);
+      expect(count(html, h.give)).toBe(ALL.length);
+      expect(html).toContain(h.all);
+      expect(html).not.toContain(h.cta);
+      expect(hrefs(html)).toEqual([
+        `${page}?tier=${FACIAL_ID}`,
+        `${page}?tier=${BODY_ID}`,
+        `${page}?tier=${SIGNATURE_ID}`,
+        page,
+      ]);
     });
   }
 });

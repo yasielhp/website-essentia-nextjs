@@ -90,3 +90,32 @@ export function effectiveFilter(
 export function showsFilters(items: readonly GiftCatalogItem[]): boolean {
   return groupsPresent(items).length >= 2;
 }
+
+/** How many treatments the home page's gifts band shows. */
+export const HOME_GIFTS_LIMIT = 3;
+
+/**
+ * The few treatments the home page shows, taken in turns from each group
+ * (a facial, a body treatment, an experience, then a second facial…) so the
+ * band shows the range rather than the first three of one group. Inside a
+ * group the catalogue's own order is kept; the result is in group order.
+ */
+export function pickHomeGifts(
+  items: readonly GiftCatalogItem[],
+  limit: number = HOME_GIFTS_LIMIT,
+): GiftCatalogItem[] {
+  const queues = GROUP_ORDER.map((group) =>
+    items.filter((item) => item.group === group),
+  );
+  const picked: GiftCatalogItem[] = [];
+  for (let round = 0; picked.length < limit; round++) {
+    const turn = queues.flatMap((queue) =>
+      round < queue.length ? [queue[round]!] : [],
+    );
+    if (turn.length === 0) break;
+    picked.push(...turn.slice(0, limit - picked.length));
+  }
+  return GROUP_ORDER.flatMap((group) =>
+    picked.filter((item) => item.group === group),
+  );
+}

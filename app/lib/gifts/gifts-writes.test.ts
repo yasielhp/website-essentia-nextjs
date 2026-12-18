@@ -163,6 +163,7 @@ const SERVER_GIFTS = [
   "app/lib/gifts/catalog.ts",
   "app/lib/gifts/code.ts",
   "app/lib/gifts/delivery.ts",
+  "app/lib/gifts/home-catalog.ts",
   "app/lib/gifts/orders.ts",
   "app/lib/gifts/team-call.ts",
   "app/services/gift-payments.service.ts",

@@ -3,6 +3,7 @@ import {
   effectiveFilter,
   filterItems,
   groupsPresent,
+  pickHomeGifts,
   showsFilters,
   type GiftCatalogItem,
 } from "./catalog-model";
@@ -68,5 +69,38 @@ describe("showsFilters", () => {
     expect(showsFilters([FACIAL])).toBe(false);
     expect(showsFilters([BODY, BODY2])).toBe(false);
     expect(showsFilters([FACIAL, BODY])).toBe(true);
+  });
+});
+
+describe("pickHomeGifts", () => {
+  const FACIAL2 = item("e", "facial");
+  const EXPERIENCE2 = item("f", "experience");
+
+  test("one of each group first, in the fixed order", () => {
+    expect(
+      pickHomeGifts([EXPERIENCE, BODY, BODY2, FACIAL, FACIAL2]).map(
+        (i) => i.tierId,
+      ),
+    ).toEqual(["a", "b", "d"]);
+  });
+
+  test("a group with nothing leaves its turn to the others", () => {
+    expect(
+      pickHomeGifts([BODY, BODY2, FACIAL, FACIAL2]).map((i) => i.tierId),
+    ).toEqual(["a", "e", "b"]);
+    expect(pickHomeGifts([BODY, BODY2]).map((i) => i.tierId)).toEqual([
+      "b",
+      "c",
+    ]);
+  });
+
+  test("never more than the limit, nothing from nothing", () => {
+    expect(
+      pickHomeGifts([FACIAL, FACIAL2, BODY, BODY2, EXPERIENCE, EXPERIENCE2]),
+    ).toHaveLength(3);
+    expect(
+      pickHomeGifts([FACIAL, BODY, EXPERIENCE], 2).map((i) => i.tierId),
+    ).toEqual(["a", "b"]);
+    expect(pickHomeGifts([])).toEqual([]);
   });
 });
