@@ -252,21 +252,6 @@ describe("the menus without the services that are off the site", () => {
     expect(JSON.stringify(maiMenu)).toBe(before);
   });
 
-  test("a section that is ONE page of a hidden service goes with it: the Essentia Method is a treatment of the manual therapies", () => {
-    const names = (menu: readonly { name: string }[]) =>
-      menu.map((section) => section.name);
-    expect(names(menuWithoutRoutes(maiMenu, []))).toContain("Essentia Method");
-    expect(
-      names(menuWithoutRoutes(maiMenu, [SERVICE_ROUTES["manual-therapies"]])),
-    ).not.toContain("Essentia Method");
-    // Only the service it hangs from takes it: not the other two.
-    for (const other of ["facial-therapies", "intravenous-therapy"] as const) {
-      expect(
-        names(menuWithoutRoutes(maiMenu, [SERVICE_ROUTES[other]])),
-      ).toContain("Essentia Method");
-    }
-  });
-
   test("the hubs are not pages of a service: hiding a service leaves Wellness, Medicine, Experiences and Essentia in place", () => {
     const menu = menuWithoutRoutes(maiMenu, Object.values(SERVICE_ROUTES));
     expect(menu.map((section) => section.href)).toEqual(

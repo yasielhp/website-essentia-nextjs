@@ -11,9 +11,6 @@ import { ScrollReset } from "@components/scroll-reset";
 import { ServiceStatesProvider } from "@components/service-states";
 import { metadataBase } from "@/lib/site-url";
 import { listServiceStates } from "@/lib/services/public-state";
-import { giftsShown } from "@/lib/gifts/switch";
-import { isTreatmentHidden } from "@/lib/treatments/public-prices";
-import { METHOD_TREATMENT_ID } from "@/lib/treatments/method";
 
 /**
  * The account area's root layout.
@@ -43,16 +40,7 @@ export default async function AccountLayout({
   // what the site's own layout does: which services are on the website (one
   // switched off in Settings has no page, and no menu entry may link to it).
   // Never throws; a read that fails hides nothing.
-  // And the method's entry only while its page is up (a hidden treatment
-  // answers 404).
   const serviceStates = await listServiceStates();
-  const methodHidden = await isTreatmentHidden(
-    "manual-therapies",
-    METHOD_TREATMENT_ID,
-  );
-  // The gifts' menu entry too: the switch reads a server environment variable,
-  // so it is asked here and handed down as a boolean.
-  const giftsAreShown = giftsShown();
 
   return (
     <html lang={locale} data-scroll-behavior="smooth" className={fontVariables}>
@@ -60,11 +48,7 @@ export default async function AccountLayout({
         <AuthProvider requireSession>
           <ConsentManager locale={locale} thirdPartyScripts={false}>
             <NextIntlClientProvider messages={messages} locale={locale}>
-              <ServiceStatesProvider
-                states={serviceStates}
-                giftsShown={giftsAreShown}
-                methodShown={!methodHidden}
-              >
+              <ServiceStatesProvider states={serviceStates}>
                 <ScrollReset />
                 <Header />
                 <main>{children}</main>

@@ -1,28 +1,17 @@
-import { METHOD_HREF } from "@/lib/treatments/method";
-
-/**
- * Where the gifts' menu entry goes: the page's route key in `i18n/routing.ts`
- * (`/gifts`, `/es/regalos`). A link to a static route is localised by the
- * navigation's own `Link`, so nothing else is needed to draw it.
- */
-export const GIFTS_MENU_HREF = "/gifts";
-
 /**
  * The sections of the site's menu.
  *
  *  - `topMenu`: drawn in the header's own row. Every section that has pages is
- *    in the footer, whatever this says: «Experiences» is footer-only since
- *    2026-12-07, when «Método Essentia» took its place in the header.
+ *    in the footer, whatever this says.
  *  - `link`: the section is ONE page, a plain link with no panel and no
  *    chevron, and no list in the footer (the footer is a heading over pages).
  *    A section that is not a link opens a panel of its pages, and keeps its
  *    place even when the services' switches leave it with none.
  *
- * The ORDER is the header's: Bienestar · Método Essentia · Medicina · Regala
- * Essentia (the owner's, 2026-12-07). The last one is drawn ONLY while the
- * gifts are shown (`giftsShown()`, read on the server and handed down by the
- * layouts: `useSiteMenu` in `app/components/service-states.tsx` leaves it out
- * otherwise), so a visitor is never sent to a page that answers 404.
+ * The ORDER is the header's: Bienestar · Medicina · Experiencias (the owner's,
+ * 2026-12-18: the row it had before 2026-12-07). «Método Essentia» and «Regala
+ * Essentia» are not entries of the menu: each is a section of the home page
+ * (`MethodBlock`, `GiftHomeSection`).
  */
 export const maiMenu = [
   {
@@ -106,18 +95,6 @@ export const maiMenu = [
     ],
   },
   {
-    name: "Essentia Method",
-    href: METHOD_HREF,
-    topMenu: true,
-    link: true,
-    card: {
-      title: null,
-      description: null,
-      imagen: null,
-    },
-    itemMenu: [],
-  },
-  {
     name: "Medicine",
     href: "/medicine",
     topMenu: true,
@@ -166,21 +143,9 @@ export const maiMenu = [
     ],
   },
   {
-    name: "Gifts",
-    href: GIFTS_MENU_HREF,
-    topMenu: true,
-    link: true,
-    card: {
-      title: null,
-      description: null,
-      imagen: null,
-    },
-    itemMenu: [],
-  },
-  {
     name: "Experiences",
     href: "/experiences",
-    topMenu: false,
+    topMenu: true,
     link: false,
     card: {
       title: "Experiences",

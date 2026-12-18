@@ -14,10 +14,9 @@ type IntlHref = ComponentProps<typeof Link>["href"];
 import gsap from "gsap";
 import { useTranslations } from "next-intl";
 
-import { GIFTS_MENU_HREF, maiMenu } from "@/constants/menu";
+import { maiMenu } from "@/constants/menu";
 import { useSiteMenu } from "@/components/service-states";
 import { contact } from "@/constants/contact";
-import { METHOD_HREF, METHOD_ROUTE } from "@/lib/treatments/method";
 
 import { Button } from "@components/ui/button";
 import { Logo } from "@components/ui/logo";
@@ -37,8 +36,6 @@ const menuNameKeyByHref: Record<string, string> = {
   "/wellness": "wellness",
   "/medicine": "medicine",
   "/experiences": "community",
-  [METHOD_HREF]: "method",
-  [GIFTS_MENU_HREF]: "gifts",
   "/": "essentia",
 };
 
@@ -96,14 +93,9 @@ const adminMenuItems: { href: string; label: string }[] = [
 type MenuItem = (typeof maiMenu)[0];
 type ItemMenu = (typeof maiMenu)[0]["itemMenu"][0];
 
-/**
- * Where a section's own link goes. The method's page has a dynamic segment, so
- * it is given as a route and its parameter and not as the string `href` the
- * menu keeps (that is for matching it against the services' hidden pages):
- * only a route gets the reader's language's address.
- */
+/** Where a section's own link goes: a static route of the site. */
 function sectionHref(menu: MenuItem): IntlHref {
-  return (menu.href === METHOD_HREF ? METHOD_ROUTE : menu.href) as IntlHref;
+  return menu.href as IntlHref;
 }
 
 // ─── Header state ─────────────────────────────────────────────
@@ -552,7 +544,7 @@ function DesktopNav({
   // Without the services switched off the site: the panel a section opens
   // lists only the pages that exist. The section itself stays, since it is a
   // link to its own page. Only the sections of the header's own row
-  // (`topMenu`): «Experiences» is in the footer alone.
+  // (`topMenu`).
   const siteMenu = useSiteMenu().filter((menu) => menu.topMenu);
   return (
     <nav className="hidden md:flex">

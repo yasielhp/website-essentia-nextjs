@@ -1,6 +1,4 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
@@ -34,13 +32,12 @@ const { Footer } = await import("./footer");
 const { Header } = await import("./header");
 
 /**
- * The header's row and the footer's columns (owner's decision, 2026-12-07):
- * Bienestar · Método Essentia · Medicina in the header, with «Método Essentia»
- * a plain link to the page of the Drenaje Linfático Integrativo; «Experiencias»
- * left the header and stays in the footer, with its pages and its member
- * login. What every other entry does when a service is off the site is in
- * `service-states.test.tsx`, and what the pages do in
- * `app/lib/services/site-surfaces.test.ts`.
+ * The header's row and the footer's columns (owner's decision, 2026-12-18, the
+ * row the site had before 2026-12-07): Bienestar · Medicina · Experiencias,
+ * each a panel of its pages. «Método Essentia» and «Regala Essentia» are not
+ * entries of the menu: each is a section of the home page. What every entry
+ * does when a service is off the site is in `service-states.test.tsx`, and
+ * what the pages do in `app/lib/services/site-surfaces.test.ts`.
  */
 
 type Locale = "es" | "en";
@@ -54,29 +51,32 @@ const MESSAGES = {
 const NAME = {
   es: {
     wellness: "Bienestar",
-    method: "Método Essentia",
     medicine: "Medicina",
     experiences: "Experiencias",
   },
   en: {
     wellness: "Wellness",
-    method: "Essentia Method",
     medicine: "Medicine",
     experiences: "Experiences",
   },
 };
 
-/** The page of the Drenaje Linfático Integrativo, as each language's link. */
-const METHOD_LINK: Record<Locale, string> = {
-  es: "/es/bienestar/terapias-manuales/drenaje-linfatico",
-  en: "/wellness/manual-therapies/drenaje-linfatico",
+/** What the menu used to carry and no longer does, in each language. */
+const GONE: Record<Locale, { names: string[]; links: string[] }> = {
+  es: {
+    names: ["Método Essentia", "Regala Essentia"],
+    links: ["/es/bienestar/terapias-manuales/drenaje-linfatico", "/es/regalos"],
+  },
+  en: {
+    names: ["Essentia Method", "Give Essentia"],
+    links: ["/wellness/manual-therapies/drenaje-linfatico", "/gifts"],
+  },
 };
 const EXPERIENCES_LINK: Record<Locale, string> = {
   es: "/es/experiencias",
   en: "/experiences",
 };
 
-const NOT_BOOKABLE = { active: false, visible: true };
 const HIDDEN = { active: true, visible: false };
 
 const states = (over: Partial<ServiceStates> = {}): ServiceStates => ({
@@ -88,7 +88,6 @@ const render = (
   node: ReactNode,
   locale: Locale = "es",
   given: ServiceStates = ALL_SERVICES_ON,
-  methodShown = true,
 ) =>
   renderToStaticMarkup(
     <NextIntlClientProvider
@@ -100,9 +99,7 @@ const render = (
         throw error;
       }}
     >
-      <ServiceStatesProvider states={given} methodShown={methodShown}>
-        {node}
-      </ServiceStatesProvider>
+      <ServiceStatesProvider states={given}>{node}</ServiceStatesProvider>
     </NextIntlClientProvider>,
   );
 
@@ -141,42 +138,33 @@ const mobileRows = (html: string) =>
     .map((row) => row.slice(0, row.indexOf("</nav>")));
 
 describe("the menu's sections", () => {
-  test("the Essentia Method sits between Wellness and Medicine in the header's row; Experiences and Essentia are not in it", () => {
-    const row = maiMenu
-      .filter((section) => section.topMenu)
-      .map((section) => section.name);
-    expect(row.indexOf("Wellness")).toBeGreaterThan(-1);
-    expect(row.indexOf("Essentia Method")).toBeGreaterThan(
-      row.indexOf("Wellness"),
-    );
-    expect(row.indexOf("Medicine")).toBeGreaterThan(
-      row.indexOf("Essentia Method"),
-    );
-    expect(row).not.toContain("Experiences");
-    expect(row).not.toContain("Essentia");
-    // They are still sections of the menu (the footer lists them).
-    const names = maiMenu.map((section) => section.name);
-    expect(names).toContain("Experiences");
-    expect(names).toContain("Essentia");
+  test("the header's row is Wellness, Medicine, Experiences; Essentia is not in it", () => {
+    expect(
+      maiMenu.filter((section) => section.topMenu).map((s) => s.name),
+    ).toEqual(["Wellness", "Medicine", "Experiences"]);
+    // Essentia is still a section of the menu (the footer lists it).
+    expect(maiMenu.map((section) => section.name)).toContain("Essentia");
   });
 
-  test("the method is ONE page: a link with nothing under it, to the treatment's own address", () => {
-    const method = maiMenu.find(
-      (section) => section.name === "Essentia Method",
-    );
-    expect(method?.link).toBe(true);
-    expect(method?.itemMenu).toEqual([]);
-    expect(method?.href).toBe("/wellness/manual-therapies/drenaje-linfatico");
+  test("neither the method nor the gifts are a section any more: each is a section of the home page", () => {
+    const hrefs = maiMenu.map((section) => section.href);
+    expect(hrefs).not.toContain("/wellness/manual-therapies/drenaje-linfatico");
+    expect(hrefs).not.toContain("/gifts");
+    const names = maiMenu.map((section) => section.name);
+    expect(names).not.toContain("Essentia Method");
+    expect(names).not.toContain("Gifts");
     // A link is a page and nothing else: it has no pages under it.
     for (const section of maiMenu.filter((s) => s.link)) {
       expect(section.itemMenu).toEqual([]);
     }
   });
 
-  test("Experiences keeps its pages: it left the header, not the site", () => {
+  test("Experiences is back in the header with its pages", () => {
     const experiences = maiMenu.find(
       (section) => section.href === "/experiences",
     );
+    expect(experiences?.topMenu).toBe(true);
+    expect(experiences?.link).toBe(false);
     expect(experiences?.itemMenu.map((item) => item.href)).toEqual([
       "/experiences/education-programs",
       "/experiences/running-club",
@@ -187,98 +175,52 @@ describe("the menu's sections", () => {
 describe("the header", () => {
   for (const locale of LOCALES) {
     const names = NAME[locale];
+    const gone = GONE[locale];
 
-    test(`(${locale}) ${names.method} is between ${names.wellness} and ${names.medicine} in the row, and Experiences is no longer in it`, () => {
-      const row = desktopRow(render(<Header />, locale));
-      const shown = rowEntries(row).map(nameOf);
-      expect(shown.indexOf(names.wellness)).toBeGreaterThan(-1);
-      expect(shown.indexOf(names.method)).toBeGreaterThan(
-        shown.indexOf(names.wellness),
-      );
-      expect(shown.indexOf(names.medicine)).toBeGreaterThan(
-        shown.indexOf(names.method),
-      );
-      expect(row).not.toContain(names.experiences);
-      expect(hrefs(row)).not.toContain(EXPERIENCES_LINK[locale]);
-    });
-
-    test(`(${locale}) the method's entry goes straight to the page of the Drenaje Linfático Integrativo, in the reader's language, with no panel to open`, () => {
+    test(`(${locale}) the row is ${names.wellness}, ${names.medicine}, ${names.experiences}, each a section that opens its panel`, () => {
       const entries = rowEntries(desktopRow(render(<Header />, locale)));
-      const entry = (name: string) =>
-        entries.find((candidate) => nameOf(candidate) === name)!;
-      expect(hrefs(entry(names.method))).toEqual([METHOD_LINK[locale]]);
-      // A section that opens a panel draws a chevron after its name; this one
-      // is a link and draws nothing.
-      expect(entry(names.method)).not.toContain("<svg");
-      expect(entry(names.wellness)).toContain("<svg");
-      expect(entry(names.medicine)).toContain("<svg");
+      expect(entries.map(nameOf)).toEqual([
+        names.wellness,
+        names.medicine,
+        names.experiences,
+      ]);
+      // A section that opens a panel draws a chevron after its name.
+      for (const entry of entries) expect(entry).toContain("<svg");
+      const experiences = entries.find(
+        (entry) => nameOf(entry) === names.experiences,
+      )!;
+      expect(hrefs(experiences)).toEqual([EXPERIENCES_LINK[locale]]);
     });
 
-    test(`(${locale}) on a phone it is a row that links to the page, not an accordion with nothing in it`, () => {
+    test(`(${locale}) on a phone the same three, in the same order, each an accordion`, () => {
       const rows = mobileRows(render(<Header />, locale));
-      const method = rows.find((row) => row.includes(`>${names.method}<`));
-      expect(method).toBeDefined();
-      expect(hrefs(method!)).toEqual([METHOD_LINK[locale]]);
-      // An accordion's header is a button; this row has none.
-      expect(method).not.toContain("<button");
-      // Its neighbours still are accordions, in the row's order.
       const at = (name: string) =>
         rows.findIndex((row) => row.includes(`>${name}<`));
       expect(at(names.wellness)).toBeGreaterThan(-1);
-      expect(at(names.method)).toBeGreaterThan(at(names.wellness));
-      expect(at(names.medicine)).toBeGreaterThan(at(names.method));
-      expect(rows[at(names.wellness)]).toContain("<button");
-      expect(rows[at(names.medicine)]).toContain("<button");
-      // Experiences is not on the phone's menu either.
-      expect(mobileMenu(render(<Header />, locale))).not.toContain(
-        names.experiences,
-      );
+      expect(at(names.medicine)).toBeGreaterThan(at(names.wellness));
+      expect(at(names.experiences)).toBeGreaterThan(at(names.medicine));
+      for (const name of [names.wellness, names.medicine, names.experiences]) {
+        expect(rows[at(name)]).toContain("<button");
+      }
     });
 
-    test(`(${locale}) with the manual therapies off the site the method goes too: its page is under them and would answer 404`, () => {
+    test(`(${locale}) no word of «Método Essentia» or «Regala Essentia» and no link to their pages, on a desktop or a phone`, () => {
+      const html = render(<Header />, locale);
+      for (const name of gone.names) expect(html).not.toContain(name);
+      for (const link of gone.links) expect(hrefs(html)).not.toContain(link);
+    });
+
+    test(`(${locale}) with the manual therapies off the site the row keeps its three sections`, () => {
       const html = render(
         <Header />,
         locale,
         states({ "manual-therapies": HIDDEN }),
       );
-      const shown = rowEntries(desktopRow(html)).map(nameOf);
-      expect(shown).toContain(names.wellness);
-      expect(shown).toContain(names.medicine);
-      expect(shown).not.toContain(names.method);
-      expect(hrefs(html)).not.toContain(METHOD_LINK[locale]);
-      expect(html).not.toContain(names.method);
-      // One row fewer on the phone than with everything on.
-      expect(mobileRows(html)).toHaveLength(
-        mobileRows(render(<Header />, locale)).length - 1,
-      );
-    });
-
-    test(`(${locale}) with the method's own treatment hidden (its session type switched off) the entry goes: its page answers 404`, () => {
-      const html = render(<Header />, locale, ALL_SERVICES_ON, false);
-      const shown = rowEntries(desktopRow(html)).map(nameOf);
-      expect(shown).toContain(names.wellness);
-      expect(shown).toContain(names.medicine);
-      expect(shown).not.toContain(names.method);
-      expect(hrefs(html)).not.toContain(METHOD_LINK[locale]);
-      expect(mobileRows(html)).toHaveLength(
-        mobileRows(render(<Header />, locale)).length - 1,
-      );
-      // The footer draws the same menu.
-      expect(
-        hrefs(render(<Footer />, locale, ALL_SERVICES_ON, false)),
-      ).not.toContain(METHOD_LINK[locale]);
-    });
-
-    test(`(${locale}) another service off the site leaves it where it is, and so does one that only cannot be booked`, () => {
-      for (const given of [
-        states({ "facial-therapies": HIDDEN }),
-        states({ "intravenous-therapy": HIDDEN }),
-        states({ "manual-therapies": NOT_BOOKABLE }),
-      ]) {
-        const html = render(<Header />, locale, given);
-        expect(hrefs(desktopRow(html))).toContain(METHOD_LINK[locale]);
-        expect(hrefs(mobileMenu(html))).toContain(METHOD_LINK[locale]);
-      }
+      expect(rowEntries(desktopRow(html)).map(nameOf)).toEqual([
+        names.wellness,
+        names.medicine,
+        names.experiences,
+      ]);
     });
   }
 });
@@ -286,8 +228,9 @@ describe("the header", () => {
 describe("the footer", () => {
   for (const locale of LOCALES) {
     const names = NAME[locale];
+    const gone = GONE[locale];
 
-    test(`(${locale}) Experiences is still a column, with its pages and the members' sign-in`, () => {
+    test(`(${locale}) Experiences is a column, with its pages and the members' sign-in`, () => {
       const links = hrefs(render(<Footer />, locale));
       expect(render(<Footer />, locale)).toContain(`>${names.experiences}<`);
       expect(links).toContain(
@@ -315,30 +258,24 @@ describe("the footer", () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
-    test(`(${locale}) the method is not a column of the footer: it is one page, and the manual therapies list its card`, () => {
-      expect(render(<Footer />, locale)).not.toContain(`>${names.method}<`);
-    });
-
-    test(`(${locale}) with the manual therapies off the site Experiences is untouched`, () => {
-      const html = render(
-        <Footer />,
-        locale,
-        states({ "manual-therapies": HIDDEN }),
-      );
-      expect(html).toContain(`>${names.experiences}<`);
-      expect(hrefs(html)).not.toContain(METHOD_LINK[locale]);
+    test(`(${locale}) neither the method nor the gifts are a column`, () => {
+      const html = render(<Footer />, locale);
+      for (const name of gone.names) expect(html).not.toContain(`>${name}<`);
+      expect(hrefs(html)).not.toContain(gone.links[1]);
     });
   }
 });
 
 describe("the names of the entries", () => {
-  test("«Método Essentia» and «Essentia Method» exist, and Experiences is called Experiences again in both of its keys", () => {
-    expect(esNav.method).toBe("Método Essentia");
-    expect(enNav.method).toBe("Essentia Method");
+  test("Experiences is called Experiences in both of its keys, and the method's and the gifts' names are gone", () => {
     expect(esNav.community).toBe("Experiencias");
     expect(esNav.cards.community.title).toBe("Experiencias");
     expect(enNav.community).toBe("Experiences");
     expect(enNav.cards.community.title).toBe("Experiences");
+    for (const nav of [esNav, enNav]) {
+      expect(nav).not.toHaveProperty("method");
+      expect(nav).not.toHaveProperty("gifts");
+    }
   });
 
   test("both languages have the same keys, so a name can never be drawn raw in one of them", () => {
@@ -349,136 +286,5 @@ describe("the names of the entries", () => {
           )
         : [prefix];
     expect(keys(esNav).sort()).toEqual(keys(enNav).sort());
-  });
-
-  test("the header's lookup of names knows the method's address, so its name is translated and not the English one of the menu's data", () => {
-    const source = readFileSync(join(import.meta.dir, "header.tsx"), "utf8");
-    expect(source).toContain('[METHOD_HREF]: "method"');
-  });
-});
-
-/**
- * «Regala Essentia» (owner's decision, 2026-12-07): the fourth entry of the
- * header, drawn ONLY while the gifts are shown. `giftsShown()` reads a server
- * environment variable, so the two layouts ask it on the server and hand the
- * boolean to the provider (`site-surfaces.test.ts` pins that); here it is the
- * provider's `giftsShown` prop.
- */
-describe("«Regala Essentia»", () => {
-  const GIFTS_NAME: Record<Locale, string> = {
-    es: "Regala Essentia",
-    en: "Give Essentia",
-  };
-  const GIFTS_LINK: Record<Locale, string> = {
-    es: "/es/regalos",
-    en: "/gifts",
-  };
-
-  const renderWith = (
-    node: ReactNode,
-    locale: Locale,
-    giftsShown: boolean,
-    given: ServiceStates = ALL_SERVICES_ON,
-  ) =>
-    renderToStaticMarkup(
-      <NextIntlClientProvider
-        locale={locale}
-        timeZone="Atlantic/Canary"
-        messages={MESSAGES[locale]}
-        onError={(error) => {
-          throw error;
-        }}
-      >
-        <ServiceStatesProvider states={given} giftsShown={giftsShown}>
-          {node}
-        </ServiceStatesProvider>
-      </NextIntlClientProvider>,
-    );
-
-  test("it is one page, a link with nothing under it, after Medicine and before the sections that are not in the header's row", () => {
-    const row = maiMenu.filter((section) => section.topMenu);
-    expect(row.map((section) => section.name)).toEqual([
-      "Wellness",
-      "Essentia Method",
-      "Medicine",
-      "Gifts",
-    ]);
-    const gifts = maiMenu.find((section) => section.name === "Gifts");
-    expect(gifts?.link).toBe(true);
-    expect(gifts?.itemMenu).toEqual([]);
-    expect(gifts?.href).toBe("/gifts");
-  });
-
-  test("its address is a route of the site, so the navigation's link gives each language its own", async () => {
-    const { routing } = await import("../../i18n/routing");
-    expect(routing.pathnames["/gifts"]).toEqual({
-      en: "/gifts",
-      es: "/regalos",
-    });
-  });
-
-  for (const locale of LOCALES) {
-    const names = NAME[locale];
-    const gifts = GIFTS_NAME[locale];
-
-    test(`(${locale}) on: ${gifts} is the fourth entry of the row, a plain link to the gifts page, in the order Wellness, Method, Medicine, Gifts`, () => {
-      const row = desktopRow(renderWith(<Header />, locale, true));
-      const shown = rowEntries(row).map(nameOf);
-      expect(shown).toEqual([
-        names.wellness,
-        names.method,
-        names.medicine,
-        gifts,
-      ]);
-      const entry = rowEntries(row).find((e) => nameOf(e) === gifts)!;
-      expect(hrefs(entry)).toEqual([GIFTS_LINK[locale]]);
-      expect(entry).not.toContain("<svg");
-    });
-
-    test(`(${locale}) on: on a phone it is a row that links to the page, after Medicine`, () => {
-      const rows = mobileRows(renderWith(<Header />, locale, true));
-      const at = (name: string) =>
-        rows.findIndex((row) => row.includes(`>${name}<`));
-      expect(at(gifts)).toBeGreaterThan(at(names.medicine));
-      const row = rows[at(gifts)]!;
-      expect(hrefs(row)).toEqual([GIFTS_LINK[locale]]);
-      expect(row).not.toContain("<button");
-    });
-
-    test(`(${locale}) off, which is what a menu with no provider is: no entry, no word and no link to a page that would answer 404`, () => {
-      for (const html of [
-        renderWith(<Header />, locale, false),
-        render(<Header />, locale),
-      ]) {
-        const shown = rowEntries(desktopRow(html)).map(nameOf);
-        expect(shown).toEqual([names.wellness, names.method, names.medicine]);
-        expect(html).not.toContain(gifts);
-        expect(hrefs(html)).not.toContain(GIFTS_LINK[locale]);
-        expect(hrefs(mobileMenu(html))).not.toContain(GIFTS_LINK[locale]);
-      }
-    });
-
-    test(`(${locale}) a service off the site does not take it away, and it is not a column of the footer either way`, () => {
-      const html = renderWith(
-        <Header />,
-        locale,
-        true,
-        states({ "manual-therapies": HIDDEN, "facial-therapies": HIDDEN }),
-      );
-      expect(rowEntries(desktopRow(html)).map(nameOf)).toContain(gifts);
-      for (const on of [true, false]) {
-        expect(renderWith(<Footer />, locale, on)).not.toContain(`>${gifts}<`);
-      }
-    });
-  }
-
-  test("its names exist in both languages", () => {
-    expect(esNav.gifts).toBe("Regala Essentia");
-    expect(enNav.gifts).toBe("Give Essentia");
-  });
-
-  test("the header's lookup of names knows its address", () => {
-    const source = readFileSync(join(import.meta.dir, "header.tsx"), "utf8");
-    expect(source).toContain('[GIFTS_MENU_HREF]: "gifts"');
   });
 });

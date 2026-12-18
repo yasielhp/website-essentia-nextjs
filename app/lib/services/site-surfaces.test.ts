@@ -163,9 +163,7 @@ describe("the site's layout reads the states once and hands them down", () => {
 
   test("on the server, through the cached read, and into the provider the menus, the hubs and the booking form read", () => {
     expect(layout).toContain("const states = await listServiceStates();");
-    expect(layout).toMatch(
-      /<ServiceStatesProvider\s+states=\{states\}\s+giftsShown=\{giftsAreShown\}\s+methodShown=\{!methodHidden\}\s*>/,
-    );
+    expect(layout).toMatch(/<ServiceStatesProvider\s+states=\{states\}\s*>/);
     expect(layout).not.toMatch(/^\s*["']use client["']/m);
     // Everything that draws a service is inside it.
     const provided = layout.slice(
@@ -235,23 +233,12 @@ describe("the site's layout reads the states once and hands them down", () => {
     expect(layout).toMatch(/<ServiceStatesProvider\s+states=\{states\}/);
   });
 
-  test("both layouts ask whether the gifts are shown ON THE SERVER and hand the boolean to the menus: the switch reads an environment variable the browser does not have", () => {
+  test("neither layout asks the gifts' switch or the method's treatment any more: the menus have no entry for either (the owner's choice of 2026-12-18), the home page draws them as sections", () => {
     for (const file of ["(site)/[locale]/layout.tsx", "(account)/layout.tsx"]) {
       const source = read(APP, file);
-      expect(source).toContain(
-        'import { giftsShown } from "@/lib/gifts/switch";',
-      );
-      expect(source).toContain("const giftsAreShown = giftsShown();");
-      expect(source).toContain("giftsShown={giftsAreShown}");
-      expect(source).not.toMatch(/^\s*["']use client["']/m);
-    }
-  });
-
-  test("both layouts ask ON THE SERVER whether the method's treatment is hidden and hand the answer to the menus: its page answers 404 while it is", () => {
-    for (const file of ["(site)/[locale]/layout.tsx", "(account)/layout.tsx"]) {
-      const source = read(APP, file);
-      expect(source).toContain("const methodHidden = await isTreatmentHidden(");
-      expect(source).toContain("methodShown={!methodHidden}");
+      expect(source).not.toContain("giftsShown");
+      expect(source).not.toContain("isTreatmentHidden");
+      expect(source).not.toContain("methodShown");
     }
   });
 
