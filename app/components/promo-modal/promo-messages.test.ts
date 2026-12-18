@@ -45,8 +45,6 @@ describe("the words of the public window", () => {
       "chipFixed",
       "chipPercent",
       "code",
-      "discountFixed",
-      "discountPercent",
       "newTab",
       "reopen.context",
       "reopen.hide",
@@ -63,13 +61,6 @@ describe("the words of the public window", () => {
     }
   });
 
-  test("the discount lines take the number or the amount, and only that", () => {
-    expect(es.promoModal.discountPercent).toBe("{value} % de descuento");
-    expect(en.promoModal.discountPercent).toBe("{value}% off");
-    expect(es.promoModal.discountFixed).toBe("{amount} de descuento");
-    expect(en.promoModal.discountFixed).toBe("{amount} off");
-  });
-
   test("the chip beside the code says the figure alone; the whole phrase is the pill's", () => {
     expect(es.promoModal.chipPercent).toBe("{value} %");
     expect(en.promoModal.chipPercent).toBe("{value}%");
@@ -81,7 +72,7 @@ describe("the words of the public window", () => {
       "utf8",
     );
     expect(source).toContain("discountLine={chipText}");
-    expect(source).toContain('(discountText ?? t("reopen.offer"))');
+    expect(source).toContain('label={welcomeText ?? t("reopen.offer")}');
   });
 
   test("a link to another site says it opens a new tab, in the visitor's language", () => {
@@ -106,11 +97,17 @@ describe("the words of the public window", () => {
     });
   });
 
-  test("the window that asks for an address: the floating button says «−10 % de bienvenida», the words never say «descuento» in the window itself, and the form's own words say what happens next", () => {
+  test("every window's floating button says «−10 % de bienvenida», never «descuento» (the owner's choice of 2026-12-18), and the form's own words say what happens next", () => {
     // The owner's text (the document, page 1), copied word for word.
     expect(es.promoModal.reopen.welcomePercent.replace("{value}", "10")).toBe(
       "−10 % de bienvenida",
     );
+    for (const text of [
+      es.promoModal.reopen.welcomePercent,
+      es.promoModal.reopen.welcomeFixed,
+    ]) {
+      expect(text.toLowerCase()).not.toContain("descuento");
+    }
     for (const text of [
       es.promoModal.capture.successBody,
       es.promoModal.capture.successTitle,
@@ -130,6 +127,8 @@ describe("the words of the public window", () => {
       join(import.meta.dir, "promo-modal.tsx"),
       "utf8",
     );
+    // A button window says it too, not only one that asks for an address.
+    expect(source).not.toContain("isCapture && welcomeText");
     for (const key of [
       "consentLabel",
       "privacyPolicy",

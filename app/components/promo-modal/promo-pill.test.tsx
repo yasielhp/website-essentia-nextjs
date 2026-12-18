@@ -11,7 +11,7 @@ import { PromoPill } from "./promo-pill";
 const render = (over: Partial<Parameters<typeof PromoPill>[0]> = {}) =>
   renderToStaticMarkup(
     <PromoPill
-      label="10 % de descuento"
+      label="−10 % de bienvenida"
       context="Volver a abrir la oferta"
       hideLabel="No mostrar más"
       concealed={false}
@@ -53,7 +53,7 @@ describe("the button that opens the window again", () => {
     expect(html).not.toMatch(/<div data-promo-pill="true" hidden/);
     const open = render({ concealed: true });
     expect(open).toMatch(/<div data-promo-pill="true" hidden=""/);
-    expect(open).toContain("10 % de descuento");
+    expect(open).toContain("−10 % de bienvenida");
   });
 
   test("is two buttons and no link: one opens the window, the other hides the pill", () => {
@@ -63,12 +63,12 @@ describe("the button that opens the window again", () => {
   });
 
   test("shows the discount, and a screen reader hears what it does first, with the visible words still part of its name", () => {
-    expect(html).toContain('<span class="truncate">10 % de descuento</span>');
+    expect(html).toContain('<span class="truncate">−10 % de bienvenida</span>');
     expect(html).toContain(
       '<span class="sr-only">Volver a abrir la oferta: </span>',
     );
     expect(html.indexOf("Volver a abrir la oferta")).toBeLessThan(
-      html.indexOf("10 % de descuento"),
+      html.indexOf("−10 % de bienvenida"),
     );
   });
 

@@ -670,7 +670,7 @@ describe("what the discount line says", () => {
     expect(amount(12_550, "en")).toBe("€125.50");
   });
 
-  test("a whole number of euros loses its cents («10 € de descuento», not «10,00 €»), in both languages; one that is not whole keeps them", () => {
+  test("a whole number of euros loses its cents («10 € de bienvenida», not «10,00 €»), in both languages; one that is not whole keeps them", () => {
     expect(euroAmount(1000, "es")).toMatch(/^10\s€$/);
     expect(euroAmount(1000, "en")).toBe("€10");
     expect(euroAmount(2500, "es")).toMatch(/^25\s€$/);

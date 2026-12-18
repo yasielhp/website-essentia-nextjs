@@ -62,8 +62,6 @@
   },
   "promoModal": {
     "code": "Código",
-    "discountPercent": "{value} % de descuento",
-    "discountFixed": "{amount} de descuento",
     "chipPercent": "{value} %",
     "chipFixed": "{amount}",
     "newTab": "se abre en una pestaña nueva",

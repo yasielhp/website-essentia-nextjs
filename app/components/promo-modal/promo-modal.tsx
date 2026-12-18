@@ -132,8 +132,9 @@ export default function PromoModal({
   };
 
   const line = reply.discount ? discountLine(reply.discount, lang) : null;
-  // The floating button of a capture window names the welcome, not a price
-  // list: «−10 % de bienvenida».
+  // The floating button names the welcome, not a price list: «−10 % de
+  // bienvenida», in every window (the owner's choice of 2026-12-18: the minus
+  // sign already says it is a discount, so the word is not repeated).
   const welcomeText =
     line === null
       ? null
@@ -199,15 +200,9 @@ export default function PromoModal({
         },
       }
     : null;
-  const discountText =
-    line === null
-      ? null
-      : line.key === "discountPercent"
-        ? t("discountPercent", line.values)
-        : t("discountFixed", line.values);
   // The chip beside the code says the figure alone («10 %», the owner's
   // choice of 2026-12-07): the code and the button around it already say it
-  // is a discount. The pill keeps the whole phrase, since it stands alone.
+  // is a discount. The pill keeps a whole phrase, since it stands alone.
   const chipText =
     line === null
       ? null
@@ -219,12 +214,8 @@ export default function PromoModal({
     <>
       {pill && (
         <PromoPill
-          label={
-            isCapture && welcomeText !== null
-              ? welcomeText
-              : (discountText ?? t("reopen.offer"))
-          }
-          context={discountText === null ? null : t("reopen.context")}
+          label={welcomeText ?? t("reopen.offer")}
+          context={welcomeText === null ? null : t("reopen.context")}
           hideLabel={t("reopen.hide")}
           concealed={open}
           onOpen={() => setOpen(true)}

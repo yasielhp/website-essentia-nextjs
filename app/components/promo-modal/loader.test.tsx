@@ -350,11 +350,12 @@ describe("the window's container", () => {
     expect(source).toContain("if (!open && !pill) return null;");
     expect(source).toContain("onOpen={() => setOpen(true)}");
     expect(source).toContain('pageDismissals.add(reply.version, "hidden");');
-    // Its words: the discount when there is one, else «Ver la oferta», and
-    // what a screen reader hears before a discount.
-    expect(source).toContain('(discountText ?? t("reopen.offer"))');
+    // Its words: the welcome when there is a discount («−10 % de
+    // bienvenida»), else «Ver la oferta», and what a screen reader hears
+    // before a discount.
+    expect(source).toContain('label={welcomeText ?? t("reopen.offer")}');
     expect(source).toContain(
-      'context={discountText === null ? null : t("reopen.context")}',
+      'context={welcomeText === null ? null : t("reopen.context")}',
     );
     // While the window is open it is hidden, but stays in the page, so the
     // focus goes back to it.
