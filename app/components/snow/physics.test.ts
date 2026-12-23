@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  createBase,
   createCeiling,
   createPile,
   depositBell,
@@ -8,6 +9,7 @@ import {
   rescalePile,
   settleFactor,
   settlePile,
+  sweepDisk,
 } from "./physics";
 
 /** The pile of snow on the element, column by column, with no browser. */
@@ -141,5 +143,78 @@ describe("the height of the snow at a point", () => {
     expect(heightAt(pile, -1)).toBe(0);
     expect(heightAt(pile, 2.5)).toBe(0);
     expect(heightAt(pile, Number.NaN)).toBe(0);
+  });
+});
+
+describe("an element with rounded corners", () => {
+  test("its top edge follows each corner's curve down, and is straight between them", () => {
+    const base = createBase(200, 16, 16);
+    expect(base[100]).toBe(0);
+    expect(base[16]).toBe(0);
+    // Half a column from the end the curve is most of the radius down.
+    expect(base[0]).toBeGreaterThan(10);
+    expect(base[0]).toBeLessThan(16);
+    for (let i = 0; i < 16; i++) {
+      expect(base[i]).toBeGreaterThanOrEqual(base[i + 1]);
+      expect(base[i]).toBeCloseTo(base[199 - i], 5);
+    }
+  });
+
+  test("a pill's radius is half its height and never more than half its width; square corners have none", () => {
+    expect(Array.from(createBase(50, 0, 0)).every((d) => d === 0)).toBe(true);
+    const narrow = createBase(20, 999, 999);
+    expect(narrow[0]).toBeLessThanOrEqual(10);
+    const onlyLeft = createBase(100, 24, 0);
+    expect(onlyLeft[0]).toBeGreaterThan(0);
+    expect(onlyLeft[99]).toBe(0);
+  });
+
+  test("the snow's ceiling rounds off over each corner's own length", () => {
+    const ceiling = createCeiling(200, MAX, 30, 8);
+    expect(ceiling[100]).toBe(MAX);
+    expect(ceiling[20]).toBeLessThan(MAX);
+    expect(ceiling[190]).toBe(MAX);
+    expect(ceiling[199]).toBeLessThan(MAX / 2);
+  });
+});
+
+describe("the pointer brushing the snow off", () => {
+  const TOP = 100;
+  const full = () => {
+    const pile = createPile(200);
+    pile.fill(20);
+    return pile;
+  };
+
+  test("what it passes through comes off, with all the snow above it; what is under it stays", () => {
+    const pile = full();
+    const base = createBase(200, 0, 0);
+    // Through the middle of the snow, 10 px above the element.
+    const removed = sweepDisk(pile, base, TOP, 100, TOP - 10, 14);
+    expect(removed).toBeGreaterThan(0);
+    // Straight under the centre the disk reaches 4 px above the element.
+    expect(pile[100]).toBeCloseTo(0, 5);
+    expect(pile[90]).toBeGreaterThan(0);
+    expect(pile[90]).toBeLessThan(20);
+    expect(pile[80]).toBe(20);
+    expect(pile[120]).toBe(20);
+    expect(removed).toBeCloseTo(
+      200 * 20 - Array.from(pile).reduce((a, b) => a + b, 0),
+      3,
+    );
+  });
+
+  test("grazing the top only skims it", () => {
+    const pile = full();
+    sweepDisk(pile, createBase(200, 0, 0), TOP, 100, TOP - 30, 14);
+    expect(pile[100]).toBeCloseTo(16, 5);
+  });
+
+  test("above the snow, or inside the element under it, nothing comes off", () => {
+    const pile = full();
+    const base = createBase(200, 0, 0);
+    expect(sweepDisk(pile, base, TOP, 100, TOP - 60, 14)).toBe(0);
+    expect(sweepDisk(pile, base, TOP, 100, TOP + 20, 14)).toBe(0);
+    expect(Array.from(pile).every((h) => h === 20)).toBe(true);
   });
 });

@@ -22,19 +22,62 @@ export function createPile(width: number): Float32Array {
 
 /**
  * The ceiling of each column of a pile `width` columns wide: `maxHeight` in the
- * middle, and a quarter circle at each end, a twentieth of the width long (at
- * least 8 columns, at most half the pile).
+ * middle, and a quarter circle at each end, `leftEdge` and `rightEdge` columns
+ * long (by default a twentieth of the width, at least 8 columns; never more
+ * than half the pile).
  */
-export function createCeiling(width: number, maxHeight: number): Float32Array {
+export function createCeiling(
+  width: number,
+  maxHeight: number,
+  leftEdge = defaultEdge(width),
+  rightEdge = leftEdge,
+): Float32Array {
   const ceiling = createPile(width);
   const n = ceiling.length;
-  const edge = Math.min(n / 2, Math.max(8, n * 0.05));
+  const left = Math.min(n / 2, Math.max(1, leftEdge));
+  const right = Math.min(n / 2, Math.max(1, rightEdge));
   for (let i = 0; i < n; i++) {
-    const fromEnd = Math.min(i + 0.5, n - i - 0.5);
-    const u = fromEnd >= edge ? 0 : 1 - fromEnd / edge;
+    const fromLeft = i + 0.5;
+    const fromRight = n - i - 0.5;
+    const u = Math.max(
+      fromLeft >= left ? 0 : 1 - fromLeft / left,
+      fromRight >= right ? 0 : 1 - fromRight / right,
+    );
     ceiling[i] = maxHeight * Math.sqrt(Math.max(0, 1 - u * u));
   }
   return ceiling;
+}
+
+/** A twentieth of the width, at least 8 columns. */
+export function defaultEdge(width: number) {
+  return Math.max(8, width * 0.05);
+}
+
+/**
+ * How far below the element's top line its top edge is at each column: zero
+ * along the straight part, and the curve of its rounded top corners at the
+ * ends (`leftRadius`, `rightRadius`, in CSS px; each no more than half the
+ * width). The snow sits on THIS line, so on a rounded card or a pill button it
+ * follows the corners down instead of standing square over them.
+ */
+export function createBase(
+  width: number,
+  leftRadius: number,
+  rightRadius: number,
+): Float32Array {
+  const base = createPile(width);
+  const n = base.length;
+  const corner = (r: number, fromEnd: number) => {
+    if (!(r > 0) || fromEnd >= r) return 0;
+    const d = r - fromEnd;
+    return r - Math.sqrt(Math.max(0, r * r - d * d));
+  };
+  const left = Math.min(n / 2, Math.max(0, leftRadius));
+  const right = Math.min(n / 2, Math.max(0, rightRadius));
+  for (let i = 0; i < n; i++) {
+    base[i] = Math.max(corner(left, i + 0.5), corner(right, n - i - 0.5));
+  }
+  return base;
 }
 
 /**
@@ -143,4 +186,39 @@ export function pileArea(pile: Float32Array) {
   let sum = 0;
   for (let i = 0; i < pile.length; i++) sum += pile[i];
   return sum;
+}
+
+/**
+ * A disk of `radius` px at (`column`, `y`) passing through the pile: the snow it
+ * touches, and all the snow above it in that column, is knocked off (a
+ * heightmap cannot hold an overhang). What lies below the disk stays. `top` is
+ * the element's top line on the screen and `base` its corners (`createBase`).
+ * A disk that only touches the element under its snow removes nothing.
+ * Returns how much snow came off, in square pixels.
+ */
+export function sweepDisk(
+  pile: Float32Array,
+  base: Float32Array,
+  top: number,
+  column: number,
+  y: number,
+  radius: number,
+) {
+  let removed = 0;
+  const from = Math.max(0, Math.ceil(column - radius));
+  const to = Math.min(pile.length - 1, Math.floor(column + radius));
+  for (let i = from; i <= to; i++) {
+    const h = pile[i];
+    if (!(h > 0)) continue;
+    const dx = i - column;
+    const reach = Math.sqrt(Math.max(0, radius * radius - dx * dx));
+    const floor = top + (base[i] ?? 0);
+    if (y - reach >= floor || y + reach <= floor - h) continue;
+    const kept = Math.max(0, floor - (y + reach));
+    if (kept < h) {
+      removed += h - kept;
+      pile[i] = kept;
+    }
+  }
+  return removed;
 }

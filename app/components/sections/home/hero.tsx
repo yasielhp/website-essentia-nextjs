@@ -292,7 +292,10 @@ export default function Hero() {
             {t("subheadline")}
           </h1>
           <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 md:flex-row">
+            {/* `data-snow-target`: the winter snow piles up on both buttons
+                too (components/snow). */}
             <Button
+              data-snow-target
               href="/booking"
               variant="white"
               size="lg"
@@ -301,6 +304,7 @@ export default function Hero() {
               {t("ctaBook")}
             </Button>
             <Button
+              data-snow-target
               href="/about"
               variant="outline-white"
               size="lg"
