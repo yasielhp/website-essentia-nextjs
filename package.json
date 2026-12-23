@@ -37,7 +37,7 @@
     "react-dom": "19.3.1",
     "redsys-easy": "5.3.2",
     "resend": "6.37.0",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "sharp": "0.35.5",
     "sonner": "2.0.8",
     "zod": "4.6.7"
@@ -67,7 +67,7 @@
     "unrs-resolver"
   ],
   "overrides": {
-    "postcss": "8.5.10",
+    "postcss": "^8.5.23",
     "cross-spawn": "^7.1.1"
   }
 }
