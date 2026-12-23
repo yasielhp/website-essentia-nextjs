@@ -7,6 +7,7 @@ import { Header } from "@components/header";
 import { Footer } from "@components/footer";
 import { ScrollReset } from "@components/scroll-reset";
 import { PromoModalLoader } from "@components/promo-modal/loader";
+import { SnowLoader } from "@components/snow/loader";
 
 /** The centre is in Tenerife; everything it schedules happens there. */
 const TIME_ZONE = "Atlantic/Canary";
@@ -56,6 +57,9 @@ export default async function PageLayout({ children, params }: Props) {
           site's root layout: the 404 and error screens replace this layout, so
           they never carry it, and the messages it needs are provided here. */}
       <PromoModalLoader locale={locale} />
+      {/* The winter snow: renders nothing, and out of its dates (or under
+          reduced motion) never loads its code (see its loader). */}
+      <SnowLoader />
     </NextIntlClientProvider>
   );
 }

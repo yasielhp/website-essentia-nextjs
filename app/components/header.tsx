@@ -806,7 +806,12 @@ export const Header = () => {
   }, [openMobileMenu]);
 
   return (
-    <header className="text-petroleum-500 fixed top-0 right-0 left-0 z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center rounded-b-2xl bg-white md:mt-16 md:rounded-2xl">
+    // `data-snow-target`: the winter snow piles up on its top edge
+    // (components/snow), where there is room above it on screen.
+    <header
+      data-snow-target
+      className="text-petroleum-500 fixed top-0 right-0 left-0 z-10 mx-auto flex w-full max-w-4xl flex-col items-center justify-center rounded-b-2xl bg-white md:mt-16 md:rounded-2xl"
+    >
       {/* Barra principal: logo, nav desktop, acciones */}
       <section
         className={`flex w-full items-center justify-between px-5 py-4 md:px-6 ${activeMenu ? "border-sand-100 border-b" : ""}`}
