@@ -1,32 +1,56 @@
 /**
- * When it snows on the public site: only between these two moments, and only
- * for a visitor who has not asked her system for less motion.
+ * When it snows on the public site: every year, from 20 December to 6 January
+ * (Reyes), both days included, by the calendar in Tenerife; and only for a
+ * visitor who has not asked her system for less motion.
  *
- * The instants are written with their offset. The Canaries are on UTC+0 in
- * winter, so midnight in Tenerife is midnight UTC. SNOW_UNTIL is EXCLUSIVE:
- * the last day with snow is 6 January, Reyes. To switch it off sooner, move
- * SNOW_UNTIL; to bring it back next winter, set both again.
+ * The season comes back on its own each winter and goes on its own each
+ * January: nothing to deploy. To change it, move these two days; to stop it
+ * for good, take `<SnowLoader />` out of the page layout.
  *
  * Decided in the BROWSER, when the page has loaded (see `loader.tsx`), and not
  * on the server: the pages are prerendered, and a date read at build time
  * would stay whatever it was on the day of the deploy.
  */
-export const SNOW_FROM = "2026-12-20T00:00:00+00:00";
-export const SNOW_UNTIL = "2027-01-07T00:00:00+00:00";
+export const SNOW_SEASON = {
+  from: { month: 12, day: 20 },
+  until: { month: 1, day: 6 },
+} as const;
+
+/** The calendar the days are read in. */
+export const SNOW_TIME_ZONE = "Atlantic/Canary";
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-/** Whether `now` falls inside the snow's season (from inclusive, until exclusive). */
+type Day = { month: number; day: number };
+
+/** The month and day `now` falls on in Tenerife, or null for a date that cannot be read. */
+export function canaryDay(now: Date): Day | null {
+  if (Number.isNaN(now.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SNOW_TIME_ZONE,
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(now);
+  const month = Number(parts.find((p) => p.type === "month")?.value);
+  const day = Number(parts.find((p) => p.type === "day")?.value);
+  return month && day ? { month, day } : null;
+}
+
+/**
+ * Whether `now` falls inside the season, both ends included. A season that
+ * runs over the new year (from December to January) wraps round it.
+ */
 export function inSnowSeason(
   now: Date,
-  from: string = SNOW_FROM,
-  until: string = SNOW_UNTIL,
+  season: { from: Day; until: Day } = SNOW_SEASON,
 ) {
-  const t = now.getTime();
-  const start = Date.parse(from);
-  const end = Date.parse(until);
-  if (Number.isNaN(t) || Number.isNaN(start) || Number.isNaN(end)) return false;
-  return t >= start && t < end;
+  const today = canaryDay(now);
+  if (!today) return false;
+  const key = (d: Day) => d.month * 100 + d.day;
+  const t = key(today);
+  const from = key(season.from);
+  const until = key(season.until);
+  return from <= until ? t >= from && t <= until : t >= from || t <= until;
 }
 
 /** Whether to start the snow at all: in season, and without reduced motion. */
