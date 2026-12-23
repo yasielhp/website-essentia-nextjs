@@ -68,6 +68,11 @@
   ],
   "overrides": {
     "postcss": "^8.5.23",
-    "cross-spawn": "^7.1.1"
+    "cross-spawn": "^7.1.1",
+    "postcss-selector-parser": "^6.1.6",
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
+    "parse5-parser-stream": "^8.1.1"
   }
 }

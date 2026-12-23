@@ -136,3 +136,55 @@ describe("campaignEmail", () => {
     expect(html).toContain("Darse de baja");
   });
 });
+
+/**
+ * Maily's raw-HTML block. A campaign's body is not run through `safe-doc`
+ * (messages' bodies are, and it refuses this block), so an admin can put one
+ * in a campaign, and it is the one block that goes through `juice` (the style
+ * inlined) and `node-html-parser` (the `<head>` dropped). Both sit on the
+ * cheerio/domutils/parse5 family, which the lockfile's overrides bend to close
+ * security alerts: forcing `domutils` 4 there made this block throw
+ * («adapter.isTag is not a function») while every other email stayed the
+ * same. Pinned here so the next override that breaks it fails a test.
+ */
+describe("a campaign's raw-HTML block", () => {
+  const raw = (html: string) => ({
+    type: "doc",
+    content: [
+      {
+        type: "htmlCodeBlock",
+        attrs: { language: "html" },
+        content: [{ type: "text", text: html }],
+      },
+    ],
+  });
+
+  test("its style is inlined into the elements it names", async () => {
+    const html = await renderBodyFragment(
+      raw(
+        '<style>.x{color:red;padding:4px} td p{margin:0}</style><table class="x"><tr><td><p class="x">Hola</p></td></tr></table>',
+      ) as never,
+      {},
+    );
+    expect(html).toContain(
+      '<table class="x" style="color: red; padding: 4px;">',
+    );
+    expect(html).toContain(
+      '<p class="x" style="margin: 0; color: red; padding: 4px;">Hola</p>',
+    );
+    expect(html).not.toContain("<style");
+  });
+
+  test("its head goes and its body stays, entities and all", async () => {
+    const html = await renderBodyFragment(
+      raw(
+        '<html><head><style>a{color:#103838}</style></head><body><a href="https://e.com/?a=1&amp;b=2">enlace</a></body></html>',
+      ) as never,
+      {},
+    );
+    expect(html).not.toContain("<head");
+    expect(html).toContain(
+      '<a href="https://e.com/?a=1&amp;b=2" style="color: #103838;">enlace</a>',
+    );
+  });
+});
