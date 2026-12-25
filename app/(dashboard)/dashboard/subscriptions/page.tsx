@@ -268,7 +268,6 @@ export default function SubscriptionsPage() {
         page={page}
         totalPages={totalPages}
         onPage={setPage}
-        onOpen={(id) => push(`/dashboard/subscriptions/${id}`)}
         locale={locale}
         planLabel={planLabel}
         statusLabel={statusLabel}

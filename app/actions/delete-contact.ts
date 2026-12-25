@@ -24,7 +24,8 @@ export async function deleteContact(
 
   const admin = getAdminClient();
 
-  await Promise.all([
+  // The contact goes last, and only if everything that hangs off it went.
+  const removed = await Promise.all([
     admin.database
       .from("race_registrations")
       .delete()
@@ -35,6 +36,9 @@ export async function deleteContact(
       .eq("contact_id", contactId),
     admin.database.from("bookings").delete().eq("contact_id", contactId),
   ]);
+  if (removed.some((r) => r.error)) {
+    return { error: "Error al eliminar el contacto." };
+  }
 
   const { error } = await admin.database
     .from("contacts")

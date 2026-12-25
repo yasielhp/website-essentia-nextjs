@@ -42,7 +42,7 @@ export function GrantBonusDialog({
 
   const [plans, setPlans] = useState<BonusPlan[] | null>(null);
   const [planId, setPlanId] = useState("");
-  const [method, setMethod] = useState<DeskMethod>("cash");
+  const [method, setMethod] = useState<DeskMethod | "">("");
   const { role } = useRole();
   const methods = canGiveFree(role) ? DESK_METHODS : COUNTER_METHODS;
   const [notes, setNotes] = useState("");
@@ -54,9 +54,7 @@ export function GrantBonusDialog({
     let cancelled = false;
     void fetchBonusPlans(getAccessToken()).then((all) => {
       if (cancelled) return;
-      const active = all.filter((p) => p.active);
-      setPlans(active);
-      setPlanId(active[0]?.id ?? "");
+      setPlans(all.filter((p) => p.active));
     });
     return () => {
       cancelled = true;
@@ -72,7 +70,7 @@ export function GrantBonusDialog({
   }, [onClose]);
 
   async function handleConfirm() {
-    if (!planId) return;
+    if (!planId || !method) return;
     setSaving(true);
     setError(null);
     const result = await grantContactBonus(getAccessToken(), {
@@ -139,6 +137,7 @@ export function GrantBonusDialog({
                   onChange={setPlanId}
                   disabled={saving || plans === null}
                   ariaLabel={t("plan")}
+                  placeholder={tCommon("selectOption")}
                 />
               )}
             </div>
@@ -157,6 +156,7 @@ export function GrantBonusDialog({
                 onChange={setMethod}
                 disabled={saving}
                 ariaLabel={t("method")}
+                placeholder={tCommon("selectOption")}
               />
             </div>
 
@@ -186,7 +186,7 @@ export function GrantBonusDialog({
             variant="solid"
             size="md"
             onClick={() => void handleConfirm()}
-            disabled={saving || !planId}
+            disabled={saving || !planId || !method}
             className="w-full"
           >
             {t("confirm")}

@@ -266,19 +266,13 @@ describe("what the allowed call does", () => {
     expect(h.rows("bookings").map((b) => b.id)).toEqual(["b-2"]);
   });
 
-  // FALLO: `app/actions/delete-contact.ts:28` never reads the errors of the
-  // three deletes that go before the contact's: with the bookings' refused it
-  // deletes the contact anyway and says all went well.
-  test.failing(
-    "deleting a contact stops when her bookings cannot be deleted",
-    async () => {
-      const admin = h.as("admin");
-      h.state.fail = (table, kind) => table === "bookings" && kind === "delete";
-      const res = await a.deleteContact.deleteContact(admin.token, "c-1");
-      expect(res.error).toBeTruthy();
-      expect(h.rows("contacts")).toHaveLength(1);
-    },
-  );
+  test("deleting a contact stops when her bookings cannot be deleted", async () => {
+    const admin = h.as("admin");
+    h.state.fail = (table, kind) => table === "bookings" && kind === "delete";
+    const res = await a.deleteContact.deleteContact(admin.token, "c-1");
+    expect(res.error).toBeTruthy();
+    expect(h.rows("contacts")).toHaveLength(1);
+  });
 
   test("a member of staff writes her OWN hours and nothing else of her profile", async () => {
     const staff = h.as("staff");

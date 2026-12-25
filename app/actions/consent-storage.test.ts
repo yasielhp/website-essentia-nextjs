@@ -106,6 +106,7 @@ afterAll(() => {
   mock.module("@/lib/auth-guard", () => real.guard);
 });
 
+const CONTACT = "00000000-0000-4000-8000-0000000000c1";
 const { submitConsent, fetchContactConsent } =
   await import("@/actions/consent");
 const { REQUIRED_IDS } = await import("@/lib/consent/fields");
@@ -237,7 +238,7 @@ describe("reading the signature back: a download with the service key, never an 
       data: new Blob([PNG], { type: "image/png" }),
       error: null,
     }));
-    const consent = await fetchContactConsent("token", "contact-1");
+    const consent = await fetchContactConsent("token", CONTACT);
     expect(buckets).toEqual(["consents"]);
     expect(download).toHaveBeenCalledTimes(1);
     expect(download.mock.calls[0][0]).toBe("contact-1/1730455200000.png");
@@ -255,7 +256,7 @@ describe("reading the signature back: a download with the service key, never an 
       data: null,
       error: { message: "Object not found" },
     }));
-    const consent = await fetchContactConsent("token", "contact-1");
+    const consent = await fetchContactConsent("token", CONTACT);
     expect(consent?.signedName).toBe("Ana Pérez");
     expect(consent?.signatureDataUrl).toBeNull();
     expect(error).toHaveBeenCalledTimes(1);
@@ -264,7 +265,7 @@ describe("reading the signature back: a download with the service key, never an 
 
   test("the contact's file does not read the bucket at all", async () => {
     consentRow = signed;
-    const consent = await fetchContactConsent("token", "contact-1", {
+    const consent = await fetchContactConsent("token", CONTACT, {
       withSignature: false,
     });
     expect(consent?.signatureDataUrl).toBeNull();
@@ -279,7 +280,7 @@ describe("reading the signature back: a download with the service key, never an 
       data: { surgery: true },
       signature_path: null,
     };
-    const consent = await fetchContactConsent("token", "contact-1");
+    const consent = await fetchContactConsent("token", CONTACT);
     expect(consent?.signatureDataUrl).toBeNull();
     expect(download).not.toHaveBeenCalled();
   });

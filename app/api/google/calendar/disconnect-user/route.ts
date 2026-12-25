@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiRole, toAuthErrorResponse } from "@/lib/auth-guard";
-import { deleteServiceConnection } from "@/services/calendar-config.service";
+import {
+  deleteServiceConnection,
+  listStaffServiceIds,
+} from "@/services/calendar-config.service";
 import { getAdminClient } from "@/lib/insforge-admin";
 
 /**
@@ -9,7 +12,8 @@ import { getAdminClient } from "@/lib/insforge-admin";
  * Without `service_id`, clears the person's own calendar tokens on `profiles`.
  * With it, removes the shared service-level connection instead.
  *
- * Staff may only disconnect their own; admins may disconnect anyone's.
+ * Staff may only disconnect their own; admins may disconnect anyone's. A
+ * service's, only somebody assigned to it.
  */
 export async function DELETE(request: NextRequest) {
   let caller;
@@ -33,6 +37,15 @@ export async function DELETE(request: NextRequest) {
   }
 
   if (caller.role !== "admin" && caller.userId !== staffId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // A service's calendar is shared: only somebody assigned to that service.
+  if (
+    serviceId &&
+    caller.role !== "admin" &&
+    !(await listStaffServiceIds(caller.userId)).includes(serviceId)
+  ) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

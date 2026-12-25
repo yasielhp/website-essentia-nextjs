@@ -110,7 +110,7 @@ export function registerOperationTools(server: ToolServer): void {
     {
       title: "Record a Payment at the Centre",
       description:
-        "Record money already taken at the centre for a booking. It never charges a card. amount_eur cannot exceed what is owed. expected_paid_eur is the paid_eur get_booking shows now: a retry after it was recorded finds another figure and adds nothing. Confirm the amount with the person first.",
+        'Record money already taken at the centre for a booking. It never charges a card. method "free" gives the whole booking away (administrators and staff; amount_eur 0; only a booking with no money, bonus, gift card or coupon on it). Otherwise amount_eur cannot exceed what is owed. expected_paid_eur is the paid_eur get_booking shows now: a retry after it was recorded finds another figure and adds nothing. Confirm the amount with the person first.',
       needsManage: true,
       annotations: { destructiveHint: false, idempotentHint: true },
       inputSchema: {
@@ -133,6 +133,10 @@ export function registerOperationTools(server: ToolServer): void {
           cancelled: "That booking is cancelled.",
           prepaid_booking:
             "That booking is paid with a bonus or a gift card: no money goes on it.",
+          has_payment:
+            "That booking already has money on it: it cannot be given away.",
+          has_coupon:
+            "That booking carries a coupon: take it off in the panel first.",
           exceeds_owed: "That is more than is owed.",
           invalid_amount: "That amount cannot be recorded.",
           conflict:

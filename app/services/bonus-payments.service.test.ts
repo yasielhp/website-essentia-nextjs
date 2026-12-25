@@ -92,26 +92,15 @@ describe("a paid voucher order", () => {
     expect(h.rows("contact_bonuses")).toHaveLength(1);
   });
 
-  // FALLO: `app/services/bonus-payments.service.ts` ignores the error of the
-  // read (line 55) and of the claim (line 85). A database that does not answer
-  // looks like "no order" / "somebody else claimed it": the function returns,
-  // the webhook answers OK, Redsys does not retry and nobody is told. The
-  // client has paid and has no voucher. It should throw.
-  test.failing(
-    "a database that cannot be read is not 'no such order': it throws",
-    async () => {
-      h.state.fail = (table, kind) =>
-        table === "bonus_orders" && kind === "select";
-      await expect(paid()).rejects.toThrow();
-    },
-  );
+  test("a database that cannot be read is not 'no such order': it throws", async () => {
+    h.state.fail = (table, kind) =>
+      table === "bonus_orders" && kind === "select";
+    await expect(paid()).rejects.toThrow();
+  });
 
-  test.failing(
-    "a claim the database refuses is not somebody else's: it throws",
-    async () => {
-      h.state.fail = (table, kind) =>
-        table === "bonus_orders" && kind === "update";
-      await expect(paid()).rejects.toThrow();
-    },
-  );
+  test("a claim the database refuses is not somebody else's: it throws", async () => {
+    h.state.fail = (table, kind) =>
+      table === "bonus_orders" && kind === "update";
+    await expect(paid()).rejects.toThrow();
+  });
 });

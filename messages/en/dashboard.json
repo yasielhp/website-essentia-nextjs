@@ -1228,6 +1228,8 @@
       "checkIn": "Check in",
       "checkingIn": "Checking in…",
       "tableWord": "Table",
+      "verified": "✓ Checked in",
+      "noMatches": "No registration found.",
       "noTableAssigned": "No table assigned"
     },
     "registrations": {
@@ -1340,6 +1342,7 @@
       "apply": "Apply"
     },
     "blocked": "Blocked",
+    "allDay": "All day",
     "sheet": {
       "title": "Booking",
       "notFound": "The booking could not be found.",

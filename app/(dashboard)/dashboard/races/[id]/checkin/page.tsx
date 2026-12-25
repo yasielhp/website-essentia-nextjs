@@ -313,12 +313,12 @@ export default function CheckInPage() {
                 <div className="flex items-center gap-2">
                   {r.table_number != null && (
                     <span className="bg-petroleum-100 text-petroleum-500 rounded-full px-2.5 py-0.5 text-xs font-medium">
-                      Mesa {r.table_number}
+                      {t("table", { number: r.table_number })}
                     </span>
                   )}
                   {r.checked_in_at && (
                     <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                      ✓ Verificado
+                      {t("verified")}
                     </span>
                   )}
                 </div>
@@ -330,7 +330,7 @@ export default function CheckInPage() {
         {/* No results */}
         {q && results.length === 0 && !selected && !loading && (
           <p className="text-petroleum-400 py-4 text-center text-sm">
-            No se encontró ningún registro.
+            {t("noMatches")}
           </p>
         )}
 

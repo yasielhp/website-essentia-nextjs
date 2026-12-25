@@ -10,7 +10,7 @@ import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /**
  * A partner sees only her own clients (`contactAccess`, which the contact's
- * page asks). The other actions on a contact do not ask it: these say so.
+ * page asks). So do the other actions on a contact.
  */
 
 /** A contact with no booking of the partner's. */
@@ -62,16 +62,29 @@ describe("a partner and a contact who is not her client", () => {
     });
   });
 
-  // FALLO: `app/actions/consent.ts:314` `fetchContactConsent` asks only for a
-  // dashboard role: any partner reads any client's health consent.
-  test.failing("cannot read her health consent", async () => {
+  test("cannot read her health consent", async () => {
     expect(await consent.fetchContactConsent(partner(), NOT_HERS)).toBeNull();
   });
 
-  // FALLO: `app/actions/contacts.ts:314` `updateContact`, and the same for
-  // `setWhatsAppConsent` (:387), `setMarketingConsent` (:469) and
-  // `clearWhatsAppUnreachable` (:557).
-  test.failing("cannot rewrite her name or address", async () => {
+  test("cannot open, send, reopen or sign her consent", async () => {
+    expect(await consent.createConsentLink(partner(), NOT_HERS)).toEqual({
+      url: null,
+      signed: false,
+    });
+    for (const act of [
+      consent.sendConsentEmail,
+      consent.resendConsent,
+      consent.reopenConsent,
+    ]) {
+      expect(await act(partner(), NOT_HERS)).toEqual({ error: "forbidden" });
+    }
+    expect(await consent.submitConsentAsStaff(partner(), NOT_HERS, {})).toEqual(
+      { error: "forbidden" },
+    );
+    expect(h.state.writes).toEqual([]);
+  });
+
+  test("cannot rewrite her name or address", async () => {
     await contacts.updateContact(partner(), NOT_HERS, {
       first_name: "Changed",
       last_name: "Changed",
@@ -84,8 +97,19 @@ describe("a partner and a contact who is not her client", () => {
     expect(h.state.writes).toEqual([]);
   });
 
-  test.failing("cannot change a consent of hers", async () => {
+  test("cannot change a consent of hers", async () => {
     await contacts.clearWhatsAppUnreachable(partner(), NOT_HERS);
     expect(h.state.writes).toEqual([]);
+  });
+
+  test("is hers once a booking of that client is hers (the control)", async () => {
+    h.rows("bookings").push({
+      id: "b-2",
+      contact_id: NOT_HERS,
+      partner_id: h.as("partner").id,
+    });
+    expect(
+      await contacts.clearWhatsAppUnreachable(partner(), NOT_HERS),
+    ).toEqual({ ok: true });
   });
 });

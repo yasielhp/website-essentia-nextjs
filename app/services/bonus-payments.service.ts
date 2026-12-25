@@ -48,11 +48,13 @@ export async function handleBonusPaid(
 ): Promise<void> {
   const db = getAdminClient().database;
 
-  const { data } = await db
+  const { data, error: readError } = await db
     .from("bonus_orders")
     .select(ORDER_FIELDS)
     .eq("redsys_order", redsysOrder)
     .maybeSingle();
+  // Not "no such order": the client has paid, so Redsys must try again.
+  if (readError) throw new Error("the bonus order could not be read");
   const order = data as OrderRow | null;
   if (!order) {
     console.error("[handleBonusPaid] no order for", redsysOrder);
@@ -80,7 +82,7 @@ export async function handleBonusPaid(
   }
 
   const paidEur = amountCents / 100;
-  const { data: claimed } = await db
+  const { data: claimed, error: claimError } = await db
     .from("bonus_orders")
     .update({
       status: "paid",
@@ -90,6 +92,8 @@ export async function handleBonusPaid(
     .eq("id", order.id)
     .eq("status", "pending")
     .select("id");
+  // A refused write is not somebody else's claim: nobody has made the bonus.
+  if (claimError) throw new Error("the bonus order could not be claimed");
   if (((claimed ?? []) as unknown[]).length === 0) return;
 
   const release = () =>

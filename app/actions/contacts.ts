@@ -316,8 +316,9 @@ export async function updateContact(
   id: string,
   payload: UpdateContactPayload,
 ): Promise<{ error: string | null }> {
+  let actor;
   try {
-    await requireRole(accessToken);
+    actor = await requireRole(accessToken);
   } catch (err) {
     if (err instanceof AuthError) return { error: err.message };
     throw err;
@@ -327,6 +328,10 @@ export async function updateContact(
   const details = contactDetailsInput.safeParse(payload);
   if (!contactId.success || !details.success) {
     return { error: CONTACT_SAVE_INVALID };
+  }
+  // A partner, only a client of hers.
+  if (!(await contactAccess(actor, contactId.data))) {
+    return { error: CONTACT_SAVE_FAILED };
   }
 
   try {
@@ -390,9 +395,9 @@ export async function setWhatsAppConsent(
   purpose: Extract<WhatsAppPurpose, "appointments">,
   enabled: boolean,
 ): Promise<WhatsAppConsentResult> {
-  let actor: string;
+  let caller;
   try {
-    actor = (await requireRole(accessToken)).userId;
+    caller = await requireRole(accessToken);
   } catch (err) {
     if (err instanceof AuthError) return { ok: false, error: err.message };
     throw err;
@@ -405,6 +410,10 @@ export async function setWhatsAppConsent(
   ) {
     return { ok: false, error: "invalid" };
   }
+  if (!(await contactAccess(caller, contactId))) {
+    return { ok: false, error: "notFound" };
+  }
+  const actor = caller.userId;
 
   const column = whatsappConsentColumn(purpose);
   const returned =
@@ -471,9 +480,9 @@ export async function setMarketingConsent(
   contactId: string,
   enabled: boolean,
 ): Promise<MarketingConsentResult> {
-  let actor: string;
+  let caller;
   try {
-    actor = (await requireRole(accessToken)).userId;
+    caller = await requireRole(accessToken);
   } catch (err) {
     if (err instanceof AuthError) return { ok: false, error: err.message };
     throw err;
@@ -481,6 +490,10 @@ export async function setMarketingConsent(
   if (!z.uuid().safeParse(contactId).success || typeof enabled !== "boolean") {
     return { ok: false, error: "invalid" };
   }
+  if (!(await contactAccess(caller, contactId))) {
+    return { ok: false, error: "notFound" };
+  }
+  const actor = caller.userId;
 
   let result: Awaited<ReturnType<typeof applyMarketingConsent>>;
   try {
@@ -558,14 +571,18 @@ export async function clearWhatsAppUnreachable(
   accessToken: string | null,
   contactId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let caller;
   try {
-    await requireRole(accessToken);
+    caller = await requireRole(accessToken);
   } catch (err) {
     if (err instanceof AuthError) return { ok: false, error: err.message };
     throw err;
   }
   if (!z.uuid().safeParse(contactId).success) {
     return { ok: false, error: "invalid" };
+  }
+  if (!(await contactAccess(caller, contactId))) {
+    return { ok: false, error: "notFound" };
   }
 
   try {

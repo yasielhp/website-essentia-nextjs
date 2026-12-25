@@ -6,7 +6,8 @@ import esOauth from "../../../messages/es/oauth.json";
 
 // The screen's action reaches the database: replaced here, put back after
 // (`mock.module` is process-wide).
-const realActions = await import("@/actions/oauth");
+// Copied: the module object itself turns into the mock.
+const realActions = { ...(await import("@/actions/oauth")) };
 mock.module("@/actions/oauth", () => ({
   decideAuthorization: async () => ({ url: null, error: "invalid" }),
 }));

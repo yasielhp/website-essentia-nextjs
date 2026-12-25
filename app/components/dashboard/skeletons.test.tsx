@@ -114,7 +114,6 @@ const LOADING: [string, ReactNode, string[]][] = [
       page={0}
       totalPages={1}
       onPage={none}
-      onOpen={none}
       locale="es"
       planLabel={() => ""}
       statusLabel={() => ""}

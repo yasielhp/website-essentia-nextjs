@@ -11,6 +11,7 @@ import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /** The team's side of vouchers: the real actions, the database replaced. */
 
+const CONTACT = "00000000-0000-4000-8000-0000000000c1";
 const PLAN = "00000000-0000-4000-8000-0000000000aa";
 const TIER = "00000000-0000-4000-8000-0000000000bb";
 
@@ -49,12 +50,12 @@ beforeEach(() => {
       },
     ],
     // Nothing links this client to the partner.
-    contacts: [{ id: "c-1", email: "ana@example.test" }],
+    contacts: [{ id: CONTACT, email: "ana@example.test" }],
     bookings: [],
     contact_bonuses: [
       {
         id: "bonus-1",
-        contact_id: "c-1",
+        contact_id: CONTACT,
         tier_id: TIER,
         sessions_total: 5,
         price_eur: "300",
@@ -78,7 +79,7 @@ const plan = {
   validityDays: 365,
   active: true,
 };
-const sale = { contactId: "c-1", planId: PLAN, paidMethod: "cash" as const };
+const sale = { contactId: CONTACT, planId: PLAN, paidMethod: "cash" as const };
 const tokenOf = (who: "admin" | "staff" | "partner" | "contact") =>
   h.as(who).token;
 
@@ -117,7 +118,6 @@ describe("selling a voucher at the desk", () => {
       expect(await bonuses.deleteContactBonus(token, "bonus-1")).toEqual({
         error: "forbidden",
       });
-      expect(await bonuses.fetchBonusSales(token)).toEqual([]);
     }
     expect(h.state.writes).toEqual([]);
   });
@@ -129,7 +129,7 @@ describe("selling a voucher at the desk", () => {
     } as never);
     expect(res).toEqual({ error: null });
     expect(h.rows("contact_bonuses")[1]).toMatchObject({
-      contact_id: "c-1",
+      contact_id: CONTACT,
       sessions_total: 5,
       price_eur: 300,
       paid_method: "cash",
@@ -141,7 +141,7 @@ describe("selling a voucher at the desk", () => {
     expect(
       await bonuses.grantContactBonus(tokenOf("staff"), {
         ...sale,
-        paidMethod: "online",
+        paidMethod: "online" as never,
       }),
     ).toEqual({ error: "invalid" });
     h.rows("bonus_plans")[0]!.active = false;
@@ -172,30 +172,21 @@ describe("selling a voucher at the desk", () => {
 
 /**
  * A partner is held to her own clients (`contactAccess`, which
- * `fetchContactBonuses` obeys). These three actions of `app/actions/bonuses.ts`
- * do not ask it.
+ * `fetchContactBonuses` obeys). These actions of `app/actions/bonuses.ts` ask it too.
  */
 describe("a partner and a client who is not hers", () => {
   test("she does not see that client's vouchers", async () => {
     expect(
-      await bonuses.fetchContactBonuses(tokenOf("partner"), "c-1"),
+      await bonuses.fetchContactBonuses(tokenOf("partner"), CONTACT),
     ).toEqual([]);
   });
 
-  // FALLO: `fetchBonusSales` (bonuses.ts:448) lets any dashboard role in and
-  // answers the last 100 sales with each client's name and e-mail.
-  test.failing("she is not given everybody's voucher sales", async () => {
-    expect(await bonuses.fetchBonusSales(tokenOf("partner"))).toEqual([]);
-  });
-
-  // FALLO: `grantContactBonus` (bonuses.ts:190) sells on any contact's file.
-  test.failing("she cannot sell that client a voucher", async () => {
+  test("she cannot sell that client a voucher", async () => {
     await bonuses.grantContactBonus(tokenOf("partner"), sale);
     expect(h.state.writes).toEqual([]);
   });
 
-  // FALLO: `deleteContactBonus` (bonuses.ts:508) deletes any unused voucher.
-  test.failing("she cannot delete that client's voucher", async () => {
+  test("she cannot delete that client's voucher", async () => {
     await bonuses.deleteContactBonus(tokenOf("partner"), "bonus-1");
     expect(h.rows("contact_bonuses")).toHaveLength(1);
   });

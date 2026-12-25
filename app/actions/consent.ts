@@ -1,6 +1,7 @@
 "use server";
 
 import { AuthError, requireRole } from "@/lib/auth-guard";
+import { contactAccess } from "@/lib/bookings/booking-access";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { sendEmail } from "@/emails/send";
 import { consentRequestEmail } from "@/emails/templates/consent-request";
@@ -246,7 +247,9 @@ export async function submitConsentAsStaff(
 ): Promise<SaveResult> {
   let role: string;
   try {
-    role = (await requireRole(accessToken)).role;
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId))) return { error: "forbidden" };
+    role = actor.role;
   } catch (err) {
     if (err instanceof AuthError) return { error: "forbidden" };
     throw err;
@@ -278,7 +281,9 @@ export async function createConsentLink(
   contactId: string,
 ): Promise<{ url: string | null; signed: boolean }> {
   try {
-    await requireRole(accessToken);
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId)))
+      return { url: null, signed: false };
   } catch (err) {
     if (err instanceof AuthError) return { url: null, signed: false };
     throw err;
@@ -306,7 +311,8 @@ export async function createConsentLink(
 
 /**
  * A contact's consent, with the signature read from the private bucket.
- * Dashboard only. Null while there is nothing to show: no answers and no
+ * Dashboard only, and a partner only a client of hers (`contactAccess`), like
+ * every action below that takes a contact. Null while there is nothing to show: no answers and no
  * signature. A consent that was reopened for a new signature comes back with
  * `signedAt: null` and its previous answers, so the desk can see — and
  * pre-fill from — what is waiting to be signed again.
@@ -317,7 +323,8 @@ export async function fetchContactConsent(
   options: { withSignature?: boolean } = {},
 ): Promise<ContactConsent | null> {
   try {
-    await requireRole(accessToken);
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId))) return null;
   } catch (err) {
     if (err instanceof AuthError) return null;
     throw err;
@@ -379,7 +386,8 @@ export async function reopenConsent(
   error: "forbidden" | "not_signed" | "conflict" | "failed" | null;
 }> {
   try {
-    await requireRole(accessToken);
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId))) return { error: "forbidden" };
   } catch (err) {
     if (err instanceof AuthError) return { error: "forbidden" };
     throw err;
@@ -442,7 +450,8 @@ export async function resendConsent(
   email?: string;
 }> {
   try {
-    await requireRole(accessToken);
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId))) return { error: "forbidden" };
   } catch (err) {
     if (err instanceof AuthError) return { error: "forbidden" };
     throw err;
@@ -501,7 +510,8 @@ export async function sendConsentEmail(
   email?: string;
 }> {
   try {
-    await requireRole(accessToken);
+    const actor = await requireRole(accessToken);
+    if (!(await contactAccess(actor, contactId))) return { error: "forbidden" };
   } catch (err) {
     if (err instanceof AuthError) return { error: "forbidden" };
     throw err;

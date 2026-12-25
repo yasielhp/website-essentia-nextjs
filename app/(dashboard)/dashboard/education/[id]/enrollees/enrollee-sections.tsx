@@ -104,7 +104,9 @@ export function EnrolleeRow({
       <td className="px-5 py-4">
         {removeOpen === enrollee.id ? (
           <div className="flex items-center gap-1.5">
-            <span className="text-petroleum-400 text-xs">Remove?</span>
+            <span className="text-petroleum-400 text-xs">
+              {t("removeConfirm")}
+            </span>
             <button
               onClick={() => onRemove(enrollee.id)}
               disabled={removingId === enrollee.id}

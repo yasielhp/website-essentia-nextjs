@@ -120,7 +120,10 @@ export async function recordCounterPayment(
     .eq("id", input.bookingId)
     .eq("amount_paid_eur", Number(row.amount_paid_eur ?? 0))
     .select("id");
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[booking-payment] could not record it:", error);
+    return { error: "failed" };
+  }
   if (((applied ?? []) as unknown[]).length === 0) return { error: "conflict" };
 
   await recordBookingEvent({
@@ -160,7 +163,10 @@ async function giveBookingAway(
     .eq("id", bookingId)
     .eq("amount_paid_eur", 0)
     .select("id");
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[booking-payment] could not record it:", error);
+    return { error: "failed" };
+  }
   if (((applied ?? []) as unknown[]).length === 0) return { error: "conflict" };
 
   await recordBookingEvent({

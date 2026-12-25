@@ -226,6 +226,10 @@ export async function grantContactBonus(
   if (input.paidMethod === FREE_METHOD && !canGiveFree(actor.role)) {
     return { error: "forbidden" };
   }
+  // A partner, only a client of hers.
+  if (!(await contactAccess(actor, input.contactId))) {
+    return { error: "forbidden" };
+  }
   const { requestId } = input;
   if (requestId !== undefined && !z.guid().safeParse(requestId).success) {
     return { error: "invalid" };
@@ -282,9 +286,11 @@ export async function grantContactBonus(
       created_by: actor.userId,
     },
   ]);
-  return {
-    error: error ? ((error as { message?: string }).message ?? "db") : null,
-  };
+  if (error) {
+    console.error("[bonuses] could not grant the bonus:", error);
+    return { error: "failed" };
+  }
+  return { error: null };
 }
 
 type BookingForBonus = {
@@ -375,7 +381,10 @@ export async function assignBookingBonus(
     })
     .eq("id", input.bookingId)
     .is("bonus_id", null);
-  if (error) return { error: (error as { message?: string }).message ?? "db" };
+  if (error) {
+    console.error("[bonuses] the database refused it:", error);
+    return { error: "failed" };
+  }
 
   // The sessions are counted, not reserved: two bookings assigned to the last
   // session at the same moment both pass the check above. Count again now
@@ -442,7 +451,10 @@ export async function clearBookingBonus(
       amount_paid_eur: 0,
     })
     .eq("id", bookingId);
-  if (error) return { error: (error as { message?: string }).message ?? "db" };
+  if (error) {
+    console.error("[bonuses] the database refused it:", error);
+    return { error: "failed" };
+  }
 
   await recordBookingEvent({
     bookingId,
@@ -474,11 +486,17 @@ export async function deleteContactBonus(
   const db = getAdminClient().database;
   const { data } = await db
     .from("contact_bonuses")
-    .select("id, paid_method")
+    .select("id, contact_id, paid_method")
     .eq("id", bonusId)
     .maybeSingle();
-  const bonus = data as { id: string; paid_method: string | null } | null;
-  if (!bonus) return { error: "not_found" };
+  const bonus = data as {
+    id: string;
+    contact_id: string;
+    paid_method: string | null;
+  } | null;
+  if (!bonus || !(await contactAccess(actor, bonus.contact_id))) {
+    return { error: "not_found" };
+  }
   if (bonus.paid_method === "online") return { error: "paid_online" };
 
   const { count } = await db

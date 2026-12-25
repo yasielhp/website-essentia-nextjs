@@ -138,7 +138,7 @@ export function registerVoucherTools(server: ToolServer): void {
     {
       title: "Sell a Bonus",
       description:
-        "Record the sale of a bonus to a contact (plan_id from list_bonus_plans, on sale), paid at the centre with paid_method. Ask the person before calling it. request_id is a new uuid you make for this sale: send the same one on a retry and no second bonus is created.",
+        'Record the sale of a bonus to a contact (plan_id from list_bonus_plans, on sale), paid at the centre with paid_method ("free" gives it away: nothing is charged; administrators and staff). Ask the person before calling it. request_id is a new uuid you make for this sale: send the same one on a retry and no second bonus is created.',
       needsManage: true,
       annotations: { destructiveHint: false, idempotentHint: true },
       inputSchema: {

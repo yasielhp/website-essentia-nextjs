@@ -130,6 +130,7 @@ const real = {
 };
 
 let cancelBookingByToken: typeof import("@/actions/booking-cancellation").cancelBookingByToken;
+const CONTACT = "00000000-0000-4000-8000-0000000000c1";
 let sendConsentEmail: typeof import("@/actions/consent").sendConsentEmail;
 let handleBookingPaid: typeof import("@/services/booking-payments.service").handleBookingPaid;
 let handleBonusPaid: typeof import("@/services/bonus-payments.service").handleBonusPaid;
@@ -152,7 +153,7 @@ beforeAll(async () => {
   }));
   mock.module("@/lib/auth-guard", () => ({
     ...real.guard,
-    requireRole: async () => ({ id: "admin-1" }),
+    requireRole: async () => ({ userId: "admin-1", role: "admin" }),
   }));
   mock.module("@/lib/consent/server", () => ({
     ...real.consent,
@@ -317,7 +318,7 @@ describe("consent request (consent_request)", () => {
         };
         const quiet = spyOn(console, "error").mockImplementation(() => {});
         templates = answer;
-        const res = await sendConsentEmail("token", "contact-1");
+        const res = await sendConsentEmail("token", CONTACT);
         quiet.mockRestore();
         expect(res.error).toBeNull();
         expect(sent).toHaveLength(1);
@@ -344,7 +345,7 @@ describe("consent request (consent_request)", () => {
       preferred_language: "es",
     };
     templates = () => ({ data: edited("Texto del centro."), error: null });
-    await sendConsentEmail("token", "contact-1");
+    await sendConsentEmail("token", CONTACT);
     expect(sent[0]!.subject).toBe("Asunto del centro para Ana");
     expect(sent[0]!.html).toContain("Texto del centro.");
     expect(sent[0]!.html).toContain("Rellenar consentimiento");
@@ -590,7 +591,7 @@ describe("a message that is switched off sends nothing, throws nothing and says 
     for (const [label, answer] of OFF) {
       test(`${label}: it answers with a clear error, sends nothing and does not pretend`, async () => {
         templates = answer;
-        const res = await sendConsentEmail("token", "contact-1");
+        const res = await sendConsentEmail("token", CONTACT);
         expect(res).toEqual({ error: "message_off" });
         expect(sent).toHaveLength(0);
       });
@@ -600,7 +601,7 @@ describe("a message that is switched off sends nothing, throws nothing and says 
       templates = () => {
         throw new Error("db down");
       };
-      const res = await sendConsentEmail("token", "contact-1");
+      const res = await sendConsentEmail("token", CONTACT);
       quiet.mockRestore();
       expect(res.error).toBeNull();
       expect(sent).toHaveLength(1);

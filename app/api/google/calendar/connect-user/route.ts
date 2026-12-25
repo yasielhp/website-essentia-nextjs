@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGoogleAuthUrl } from "@/lib/google-calendar";
 import { requireApiRole, toAuthErrorResponse } from "@/lib/auth-guard";
 import { signState } from "@/lib/oauth-state";
+import { listStaffServiceIds } from "@/services/calendar-config.service";
 
 /**
  * POST /api/google/calendar/connect-user  { staff_id, return_to, service_id? }
@@ -53,6 +54,17 @@ export async function POST(request: Request) {
       { error: "You can only connect your own calendar" },
       { status: 403 },
     );
+  }
+
+  // The calendar of a SERVICE is shared (its bookings go to whoever holds it):
+  // only somebody assigned to that service, which is what her account page
+  // offers, or an administrator.
+  if (
+    serviceId &&
+    caller.role !== "admin" &&
+    !(await listStaffServiceIds(caller.userId)).includes(serviceId)
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   // Only same-origin dashboard paths may be used as the post-OAuth destination.

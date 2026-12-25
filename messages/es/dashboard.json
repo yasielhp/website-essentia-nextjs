@@ -1228,6 +1228,8 @@
       "checkIn": "Verificar entrada",
       "checkingIn": "Verificando…",
       "tableWord": "Mesa",
+      "verified": "✓ Verificado",
+      "noMatches": "No se encontró ningún registro.",
       "noTableAssigned": "Sin mesa asignada"
     },
     "registrations": {
@@ -1340,6 +1342,7 @@
       "apply": "Aplicar"
     },
     "blocked": "Bloqueado",
+    "allDay": "Todo el día",
     "sheet": {
       "title": "Reserva",
       "notFound": "No se ha encontrado la reserva.",

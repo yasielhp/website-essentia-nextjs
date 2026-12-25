@@ -216,37 +216,43 @@ describe("what the allowed call does", () => {
     expect(res.status).toBe(400);
   });
 
-  // FALLO: `connect` and `disconnect` of a SERVICE's calendar are for
-  // administrators, but `disconnect-user/route.ts:61` with
-  // `?staff_id=<herself>&service_id=X` deletes the service's connection for
-  // any member of staff or partner.
-  test.failing(
-    "a partner cannot disconnect the centre's service calendar through her own id",
-    async () => {
-      await call("disconnect-user", "DELETE", "partner", {
-        query: `?staff_id=${h.as("partner").id}&service_id=manual-therapies`,
-      });
-      expect(h.rows("service_configs")).toHaveLength(1);
-    },
-  );
+  test("a partner cannot disconnect the centre's service calendar through her own id", async () => {
+    await call("disconnect-user", "DELETE", "partner", {
+      query: `?staff_id=${h.as("partner").id}&service_id=manual-therapies`,
+    });
+    expect(h.rows("service_configs")).toHaveLength(1);
+  });
 
-  // FALLO: the same door to connect: `connect-user/route.ts:61` signs a
-  // `staffsvc__` state for any `service_id`, and `callback` then writes her
-  // Google tokens over `service_configs` for that service, so the centre's
-  // bookings go to her calendar.
-  test.failing(
-    "a partner cannot bind a service's calendar to her own Google account",
-    async () => {
-      const res = await call("connect-user", "POST", "partner", {
-        body: {
-          staff_id: h.as("partner").id,
-          service_id: "manual-therapies",
-          return_to: "/dashboard/account",
-        },
-      });
-      expect(res.status).toBe(403);
-    },
-  );
+  test("a partner cannot bind a service's calendar to her own Google account", async () => {
+    const res = await call("connect-user", "POST", "partner", {
+      body: {
+        staff_id: h.as("partner").id,
+        service_id: "manual-therapies",
+        return_to: "/dashboard/account",
+      },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  test("somebody assigned to the service still connects and disconnects it, as her account page offers", async () => {
+    const me = h.as("partner").id;
+    h.rows("staff_services").push({
+      staff_id: me,
+      service_id: "manual-therapies",
+    });
+    const res = await call("connect-user", "POST", "partner", {
+      body: {
+        staff_id: me,
+        service_id: "manual-therapies",
+        return_to: "/dashboard/account",
+      },
+    });
+    expect(res.status).toBe(200);
+    await call("disconnect-user", "DELETE", "partner", {
+      query: `?staff_id=${me}&service_id=manual-therapies`,
+    });
+    expect(h.rows("service_configs")).toEqual([]);
+  });
 });
 
 describe("the callback Google calls", () => {

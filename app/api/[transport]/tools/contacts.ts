@@ -99,7 +99,7 @@ export function registerContactTools(server: ToolServer): void {
         db()
           .from("contact_bonuses")
           .select(
-            "id, tier_id, sessions_total, price_eur, purchased_at, expires_at, service_tiers(label)",
+            "id, tier_id, sessions_total, price_eur, paid_method, purchased_at, expires_at, service_tiers(label)",
           )
           .eq("contact_id", id)
           .order("purchased_at", { ascending: false }),
@@ -148,6 +148,7 @@ export function registerContactTools(server: ToolServer): void {
         tier_id: string;
         sessions_total: number;
         price_eur: number | string;
+        paid_method: string | null;
         purchased_at: string;
         expires_at: string;
         service_tiers: { label: string | null } | null;
@@ -181,7 +182,10 @@ export function registerContactTools(server: ToolServer): void {
             sessions_left: remaining,
             purchased_at: b.purchased_at,
             expires_at: b.expires_at,
-            ...(isAdmin ? { price_eur: Number(b.price_eur) } : {}),
+            // A bonus given free keeps its price: how it was paid says nothing came in.
+            ...(isAdmin
+              ? { price_eur: Number(b.price_eur), paid_method: b.paid_method }
+              : {}),
           };
         }),
         // Only whether it is signed, and when. The answers are health data.
