@@ -10,6 +10,7 @@
   "consent": {
     "title": "Conectar una aplicación",
     "body": "<strong>«{client}»</strong> quiere conectarse a Essentia como <strong>{email}</strong>.",
+    "returnsTo": "El acceso se entregará a <strong>{host}</strong>. Si no reconoces esa dirección, cancela.",
     "canRead": "Ver los servicios y la disponibilidad de Essentia.",
     "canDraft": "Crear borradores del blog. Nada se publica nunca sin que una persona lo haga desde el panel.",
     "addDraft": "Permitir también crear y editar borradores del blog. Nada se publica nunca sin que una persona lo haga desde el panel.",

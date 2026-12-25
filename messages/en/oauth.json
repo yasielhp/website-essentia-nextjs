@@ -10,6 +10,7 @@
   "consent": {
     "title": "Connect an application",
     "body": "<strong>«{client}»</strong> wants to connect to Essentia as <strong>{email}</strong>.",
+    "returnsTo": "Access will be handed to <strong>{host}</strong>. If you do not recognise that address, cancel.",
     "canRead": "See the services and the availability of Essentia.",
     "canDraft": "Create blog drafts. Nothing is ever published without a person doing it from the dashboard.",
     "addDraft": "Also allow creating and editing blog drafts. Nothing is ever published without a person doing it from the dashboard.",

@@ -200,6 +200,7 @@ export function registerBookingTools(server: ToolServer): void {
     "create_booking",
     {
       title: "Create Booking",
+      needsManage: true,
       annotations: { destructiveHint: false, openWorldHint: true },
       description:
         "Take a booking for a client, as the dashboard does: it is created confirmed and unpaid, the client gets the confirmation email, the professional a WhatsApp, and it goes on the calendars. tier_id is a session type from list_session_types and staff_id a professional assigned to it (list_staff with tier_id); the hour must be free (get_availability / the professional's free hours). Pass dry_run=true to check everything and see what would be created without writing anything or sending anything.",
@@ -269,6 +270,7 @@ export function registerBookingTools(server: ToolServer): void {
     "cancel_booking",
     {
       title: "Cancel Booking",
+      needsManage: true,
       annotations: { idempotentHint: true, openWorldHint: true },
       description:
         "Cancel a booking as the dashboard does: the history, the client's email, the professional's WhatsApp and the calendars. It does NOT return any money. If the booking was paid online and the session is at least 24 hours away, the refund is owed: it is recorded as pending in the booking's history and the office is emailed the amount and the Redsys order number, to return it by hand in the Redsys portal. Within the last 24 hours (or after the session) there is no refund unless refund_late is true, which is the team's decision (for instance when the centre itself cancels); ask before setting it. A session drawn from a bonus goes back to the bonus when cancelled at least 24 hours before; within the last 24 hours it is lost unless bonus_return_late is true, also the team's decision.",

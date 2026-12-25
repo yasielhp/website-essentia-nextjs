@@ -102,6 +102,18 @@ export default async function AuthorizePage({ searchParams }: Props) {
           ),
         })}
       </p>
+      {/* The name is whatever the application called itself; where the answer
+          goes is the one thing here it cannot make up. */}
+      <p className="text-petroleum-500 mt-2 text-sm leading-relaxed">
+        {t.rich("consent.returnsTo", {
+          host: new URL(params.redirectUri).host,
+          strong: (chunks) => (
+            <strong className="text-petroleum-700 font-medium break-all">
+              {chunks}
+            </strong>
+          ),
+        })}
+      </p>
       <AuthorizeConsent
         allowed={allowed}
         canDraft={canDraft}
