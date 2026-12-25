@@ -23,7 +23,7 @@ const AUTOMATIC = "automatic";
 /**
  * The three treatments of the home page's gifts band, a select for each place.
  * Whether a treatment can be given at all is its session type's own switch
- * («Tarjeta regalo»), in the list above.
+ * («Tarjeta regalo»), in the card above.
  *
  * A place offers only what can be given now, so switching a featured treatment
  * off makes its place automatic (which is what the page would do with it
@@ -104,7 +104,7 @@ export function HomeGiftsCard({
 
   return (
     <form
-      className="border-sand-200 flex flex-col gap-5 border-t pt-8"
+      className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (!saving && dirty) void save();

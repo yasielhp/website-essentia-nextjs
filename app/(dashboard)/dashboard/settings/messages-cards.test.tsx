@@ -76,7 +76,6 @@ describe("the cards in the settings page", () => {
 
   test("they come after the four that were there, in this order, each with the id the rest of the dashboard links to", () => {
     const order = [
-      "bookings",
       "bonuses",
       "subscriptions",
       "payments",
@@ -84,11 +83,24 @@ describe("the cards in the settings page", () => {
       "messages",
       "whatsapp-templates",
     ].map((id) => sections.indexOf(`<SettingsCard id="${id}">`));
+    // The sessions and the home page's gifts bring their own two cards.
+    order.unshift(sections.indexOf("<BookingsSettings />"));
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(sections).toContain("settings-");
     // SettingsCard writes `settings-<id>` as the element's id.
-    expect(sections).toContain("id={`settings-${id}`}");
+    const settings = join(
+      import.meta.dir,
+      "../../../components/dashboard/settings",
+    );
+    expect(readFileSync(join(settings, "settings-card.tsx"), "utf8")).toContain(
+      "id={`settings-${id}`}",
+    );
+    const own = readFileSync(join(settings, "bookings-settings.tsx"), "utf8");
+    expect(own.indexOf('<SettingsCard id="bookings">')).toBeGreaterThan(-1);
+    expect(own.indexOf('<SettingsCard id="home-gifts">')).toBeGreaterThan(
+      own.indexOf('<SettingsCard id="bookings">'),
+    );
   });
 
   test("the page is still the admin's alone", () => {

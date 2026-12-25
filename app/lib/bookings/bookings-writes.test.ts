@@ -177,14 +177,13 @@ describe("nothing in the browser writes a booking", () => {
     expect(all.filter((path) => ALIASED.test(read(path)))).toEqual([
       "app/(dashboard)/dashboard-shell.tsx",
       "app/(dashboard)/dashboard/contacts/[id]/page.tsx",
-      "app/(dashboard)/dashboard/settings/settings-sections.tsx",
+      "app/components/dashboard/settings/bookings-settings.tsx",
       "app/constants/nav.tsx",
       "app/lib/campaigns/segment-people.ts",
     ]);
     for (const path of [
       "app/(dashboard)/dashboard-shell.tsx",
       "app/(dashboard)/dashboard/contacts/[id]/page.tsx",
-      "app/(dashboard)/dashboard/settings/settings-sections.tsx",
       "app/constants/nav.tsx",
       "app/lib/campaigns/segment-people.ts",
     ]) {
@@ -193,6 +192,13 @@ describe("nothing in the browser writes a booking", () => {
         from: false,
       });
     }
+    // The Settings card does read a table, and only this one, by its name.
+    const settings = read(
+      "app/components/dashboard/settings/bookings-settings.tsx",
+    );
+    expect(
+      new Set([...settings.matchAll(/\.from\(([^)]*)\)/g)].map((m) => m[1])),
+    ).toEqual(new Set(['"service_tiers"']));
     // The checks themselves.
     expect(NOT_A_READ.test('const q = db.from("bookings");')).toBe(true);
     expect(NOT_A_READ.test('db.from("bookings").insert([row])')).toBe(true);

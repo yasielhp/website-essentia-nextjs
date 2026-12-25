@@ -82,6 +82,11 @@ describe("where the pages lead back to", () => {
     );
     expect(sections).toContain('<SettingsCard id="welcome-window">');
     expect(WELCOME_WINDOW_ANCHOR).toBe("settings-welcome-window");
-    expect(sections).toContain("id={`settings-${id}`}");
+    expect(
+      readFileSync(
+        join(ROOT, "app/components/dashboard/settings/settings-card.tsx"),
+        "utf8",
+      ),
+    ).toContain("id={`settings-${id}`}");
   });
 });
