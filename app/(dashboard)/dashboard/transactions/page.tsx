@@ -643,6 +643,11 @@ export default function TransactionsPage() {
   }, [rows, appliedFilter]);
 
   const stats = useMemo(() => ledgerTotals(filteredRows), [filteredRows]);
+  const euros = numberFormatter(locale, {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  });
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const pageRows = filteredRows.slice(
@@ -675,48 +680,16 @@ export default function TransactionsPage() {
         </Button>
       </div>
 
-      {/* Stats */}
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="border-sand-200 rounded-2xl border bg-white p-6">
-          <p className="text-petroleum-400 text-sm">
-            {t("transactions.stats.revenue")}
-          </p>
-          {loading ? (
-            <div className="bg-sand-100 mt-2 h-8 w-24 animate-pulse rounded-lg" />
-          ) : (
-            <p className="font-display text-petroleum-700 mt-1 text-3xl">
-              {numberFormatter(locale, {
-                style: "currency",
-                currency: "EUR",
-                maximumFractionDigits: 0,
-              }).format(stats.revenue)}
-            </p>
-          )}
-        </div>
+      {/* Two cards of two figures each: the money, and how many. */}
+      <div className="mb-8 grid gap-4 sm:grid-cols-2">
         <StatCard
-          label={t("transactions.stats.completed")}
-          value={stats.completed}
+          label={`${t("transactions.stats.revenue")} / ${t("transactions.stats.owed")}`}
+          value={`${euros.format(stats.revenue)} / ${euros.format(stats.owed)}`}
           loading={loading}
         />
-        <div className="border-sand-200 rounded-2xl border bg-white p-6">
-          <p className="text-petroleum-400 text-sm">
-            {t("transactions.stats.owed")}
-          </p>
-          {loading ? (
-            <div className="bg-sand-100 mt-2 h-8 w-24 animate-pulse rounded-lg" />
-          ) : (
-            <p className="font-display text-petroleum-700 mt-1 text-3xl">
-              {numberFormatter(locale, {
-                style: "currency",
-                currency: "EUR",
-                maximumFractionDigits: 0,
-              }).format(stats.owed)}
-            </p>
-          )}
-        </div>
         <StatCard
-          label={t("transactions.stats.total")}
-          value={stats.total}
+          label={`${t("transactions.stats.completed")} / ${t("transactions.stats.total")}`}
+          value={`${stats.completed} / ${stats.total}`}
           loading={loading}
         />
       </div>

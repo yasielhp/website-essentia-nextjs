@@ -10,7 +10,8 @@ export function StatCard({
   active = false,
 }: {
   label: string;
-  value: number;
+  /** A count, or text when it is money or two figures in one card. */
+  value: number | string;
   loading: boolean;
   href?: string;
   /** Marks the card whose figure is the one the list below is showing. */
