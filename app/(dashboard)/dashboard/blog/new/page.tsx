@@ -9,8 +9,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
 import { blogErrorText } from "../_lib/blog-errors";
-import { BylineCard, CoverAltCard } from "../_components/byline-cards";
-import { useBlogAuthors } from "../_components/use-blog-authors";
+import { CoverAltCard } from "../_components/cover-alt-card";
 import { PostEditor } from "./post-editor";
 import { PostSidebar } from "./post-sidebar";
 import { createPayload, init, reducer, type Category } from "./form-state";
@@ -29,7 +28,6 @@ export default function NewPostPage() {
   const { push } = useRouter();
   const [state, dispatch] = useReducer(reducer, init);
   const [categories, setCategories] = useState<Category[]>([]);
-  const authors = useBlogAuthors();
   const working = useRef(false);
   const { saving, error, title, slug } = state;
 
@@ -103,16 +101,6 @@ export default function NewPostPage() {
               state={state}
               dispatch={dispatch}
               categories={categories}
-            />
-            <BylineCard
-              authors={authors.authors}
-              loading={authors.loading}
-              failed={authors.failed}
-              value={state.authorRef}
-              disabled={saving}
-              onChange={(value) =>
-                dispatch({ type: "SET", field: "authorRef", value })
-              }
             />
             <CoverAltCard
               en={state.coverAlt}

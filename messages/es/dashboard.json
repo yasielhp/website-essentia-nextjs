@@ -56,8 +56,7 @@
       "categories": "Categorías",
       "staff": "Personal",
       "segments": "Segmentos",
-      "consent": "Consentimiento",
-      "authors": "Firmas"
+      "consent": "Consentimiento"
     }
   },
   "userMenu": {
@@ -204,7 +203,6 @@
       },
       "slugLocked": "Publicada: el slug no puede cambiar, o la dirección antigua dejaría de funcionar. Para cambiarlo, pásala a borrador y guarda primero."
     },
-    "authorsLink": "Firmas",
     "errors": {
       "forbidden": "No tienes permiso para hacer esto.",
       "invalid": "Algo del formulario no es válido. Revísalo y vuelve a intentarlo.",
@@ -215,7 +213,6 @@
       "slug_locked": "Esta entrada está publicada y su slug no puede cambiar: la dirección antigua dejaría de funcionar. Pásala a borrador y guarda primero; luego cambia el slug.",
       "unknown_category": "Esa categoría ya no existe. Elige otra.",
       "unknown_author": "Esa firma no existe o está desactivada. Elige otra.",
-      "unknown_profile": "Esa cuenta no existe.",
       "in_use": "Está en uso y no se puede eliminar.",
       "changed": "Alguien lo ha cambiado mientras tanto. Recarga la página y vuelve a intentarlo.",
       "unreadable": "El valor guardado no se puede leer.",
@@ -240,27 +237,10 @@
       "cover_alt": "Texto alternativo (EN)",
       "cover_alt_es": "Texto alternativo (ES)",
       "category_id": "Categoría",
-      "author_ref": "Firma",
       "status": "Estado",
       "name": "Nombre",
       "name_es": "Nombre en español",
-      "role_en": "Cargo (EN)",
-      "role_es": "Cargo (ES)",
-      "bio_en": "Biografía (EN)",
-      "bio_es": "Biografía (ES)",
-      "credentials": "Credenciales",
-      "photo_url": "Foto",
-      "same_as": "Enlaces",
-      "profile_id": "Cuenta vinculada",
-      "active": "Activa",
       "id": "Identificador"
-    },
-    "byline": {
-      "heading": "Firma",
-      "hint": "La persona real que revisa y firma la entrada. Solo se pueden elegir firmas activas.",
-      "none": "Sin firma",
-      "inactive": "{name} (desactivada)",
-      "loadFailed": "No se pudieron cargar las firmas."
     },
     "coverAlt": {
       "heading": "Texto alternativo de la imagen",
@@ -268,47 +248,7 @@
       "en": "Inglés",
       "es": "Español"
     },
-    "seoCount": "{count}/{max} caracteres",
-    "authors_page": {
-      "title": "Firmas",
-      "intro": "Las firmas que puede llevar una entrada: personas reales que revisan los artículos, con lo que hace verificable la firma. Una firma nunca se borra: se desactiva y deja de poder elegirse, y las entradas que la llevan la conservan.",
-      "newAuthor": "Nueva firma",
-      "editAuthor": "Editar firma",
-      "add": "Añadir firma",
-      "saveChanges": "Guardar cambios",
-      "saving": "Guardando…",
-      "edit": "Editar",
-      "empty": "Todavía no hay firmas.",
-      "loadFailed": "No se pudieron cargar las firmas.",
-      "retry": "Reintentar",
-      "saved": "Firma guardada",
-      "columns": {
-        "name": "Nombre",
-        "role": "Cargo",
-        "status": "Estado"
-      },
-      "status": {
-        "active": "Activa",
-        "inactive": "Desactivada"
-      },
-      "fields": {
-        "name": "Nombre",
-        "slug": "Slug",
-        "roleEn": "Cargo (inglés)",
-        "roleEs": "Cargo (español)",
-        "bioEn": "Biografía (inglés)",
-        "bioEs": "Biografía (español)",
-        "credentials": "Credenciales",
-        "credentialsHint": "Títulos, colegiaciones, años de práctica: lo que un lector puede comprobar.",
-        "photoUrl": "Dirección de la foto",
-        "photoUrlHint": "Una dirección https de su foto.",
-        "sameAs": "Enlaces verificables",
-        "sameAsHint": "Una dirección https por línea (su colegio profesional, LinkedIn, su página). Hasta {max}.",
-        "profileId": "Cuenta vinculada (opcional)",
-        "profileIdHint": "El identificador de su cuenta del panel, si tiene una.",
-        "active": "Se puede elegir como firma"
-      }
-    }
+    "seoCount": "{count}/{max} caracteres"
   },
   "bookings": {
     "createBooking": "Crear reserva",

@@ -26,8 +26,6 @@ export type PostFields = {
   seoDescription: string;
   seoTitleEs: string;
   seoDescriptionEs: string;
-  /** The byline's id (`blog_authors`), or "" for none. */
-  authorRef: string;
   coverAlt: string;
   coverAltEs: string;
 };
@@ -75,7 +73,6 @@ const EMPTY: PostFields = {
   seoDescription: "",
   seoTitleEs: "",
   seoDescriptionEs: "",
-  authorRef: "",
   coverAlt: "",
   coverAltEs: "",
 };
@@ -130,7 +127,6 @@ export function columnsOf(f: PostFields): Record<string, string | null> {
     content_es: text(f.contentEs),
     cover_image_url: text(f.coverImageUrl),
     category_id: f.categoryId || null,
-    author_ref: f.authorRef || null,
     cover_alt: text(f.coverAlt),
     cover_alt_es: text(f.coverAltEs),
     seo_title: text(f.seoTitle),

@@ -25,8 +25,6 @@ export type FormState = {
   seoDescription: string;
   seoTitleEs: string;
   seoDescriptionEs: string;
-  /** The byline's id (`blog_authors`), or "" for none. */
-  authorRef: string;
   coverAlt: string;
   coverAltEs: string;
 };
@@ -59,7 +57,6 @@ export const init: FormState = {
   seoDescription: "",
   seoTitleEs: "",
   seoDescriptionEs: "",
-  authorRef: "",
   coverAlt: "",
   coverAltEs: "",
 };
@@ -85,7 +82,6 @@ export function createPayload(s: FormState): Record<string, unknown> {
     cover_alt: text(s.coverAlt),
     cover_alt_es: text(s.coverAltEs),
     category_id: s.categoryId || null,
-    author_ref: s.authorRef || null,
     seo_title: text(s.seoTitle),
     seo_description: text(s.seoDescription),
     seo_title_es: text(s.seoTitleEs),

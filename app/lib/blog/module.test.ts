@@ -217,7 +217,7 @@ describe("who may write", () => {
     expect(store.log).toEqual([]);
   });
 
-  test("staff write posts and categories; the bylines and the automation are the administrators'", async () => {
+  test("staff write posts and categories; the automation is the administrators'", async () => {
     role = "staff";
     userId = STAFF;
     expect(
@@ -240,25 +240,6 @@ describe("who may write", () => {
       ).ok,
     ).toBe(true);
     expect((await authors.listAuthorsCore(panel)).ok).toBe(true);
-    expect(await authors.listAuthorsFullCore(panel)).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
-    expect(
-      await authors.createAuthorCore(panel, {
-        name: "X",
-        slug: "x",
-        role_en: null,
-        role_es: null,
-        bio_en: null,
-        bio_es: null,
-        credentials: null,
-        photo_url: null,
-        same_as: [],
-        profile_id: null,
-        active: true,
-      }),
-    ).toEqual({ ok: false, error: "forbidden" });
     expect(await automation.getBlogAutomationCore(panel)).toEqual({
       ok: false,
       error: "forbidden",
@@ -759,74 +740,7 @@ describe("categories", () => {
 });
 
 describe("the bylines", () => {
-  const author = (over: Record<string, unknown> = {}) => ({
-    name: "Dra. Carla Ruiz",
-    slug: "dra-carla-ruiz",
-    role_en: "Therapist",
-    role_es: "Terapeuta",
-    bio_en: null,
-    bio_es: null,
-    credentials: "Colegiada 1234",
-    photo_url: "https://cdn.example.org/carla.jpg",
-    same_as: ["https://www.linkedin.com/in/carla"],
-    profile_id: PROFILE,
-    active: true,
-    ...over,
-  });
-
-  test("an administrator creates and edits one; the slug is hers alone; a linked account must exist", async () => {
-    const made = await authors.createAuthorCore(panel, author());
-    expect(made.ok).toBe(true);
-    if (!made.ok) return;
-    expect(
-      store.tables.blog_authors!.find((a) => a.id === made.id),
-    ).toMatchObject({
-      name: "Dra. Carla Ruiz",
-      created_by: ADMIN,
-      updated_by: ADMIN,
-    });
-    expect(await authors.createAuthorCore(panel, author())).toEqual({
-      ok: false,
-      error: "slug_taken",
-      field: "slug",
-    });
-    expect(
-      await authors.createAuthorCore(
-        panel,
-        author({
-          slug: "other",
-          profile_id: "e0000000-0000-4000-8000-000000000099",
-        }),
-      ),
-    ).toEqual({ ok: false, error: "unknown_profile", field: "profile_id" });
-    expect(
-      await authors.updateAuthorCore(panel, made.id, { active: false }),
-    ).toEqual({
-      ok: true,
-      id: made.id,
-    });
-    // The log names the fields, never her name, her biography or her links.
-    expect(JSON.stringify(audit())).not.toContain("Carla");
-    expect(JSON.stringify(audit())).not.toContain("linkedin");
-  });
-
-  test("links are https, at most 10 and not repeated; a photo is https", async () => {
-    for (const bad of [
-      { same_as: ["http://example.org"] },
-      { same_as: Array.from({ length: 11 }, (_, i) => `https://x.org/${i}`) },
-      { same_as: ["https://x.org", "https://x.org"] },
-      { photo_url: "data:image/png;base64,AAAA" },
-    ]) {
-      expect(
-        await authors.createAuthorCore(panel, author({ slug: "z", ...bad })),
-      ).toMatchObject({
-        ok: false,
-        error: "invalid",
-      });
-    }
-  });
-
-  test("the editor's list is every byline or only those switched on, summary fields only", async () => {
+  test("the list is every byline or only those switched on, summary fields only", async () => {
     role = "staff";
     const all = await authors.listAuthorsCore(panel);
     const on = await authors.listAuthorsCore(panel, { activeOnly: true });

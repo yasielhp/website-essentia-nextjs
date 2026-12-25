@@ -13,12 +13,6 @@ import {
   type PostFields,
 } from "./[id]/form-state";
 import { createPayload, init as newInit } from "./new/form-state";
-import {
-  authorPayload,
-  EMPTY_AUTHOR_FORM,
-  formOf,
-  linksOf,
-} from "./authors/author-form";
 
 /**
  * What the blog's screens send to the server, as plain functions: an edit
@@ -45,7 +39,6 @@ const LOADED: PostFields = {
   seoDescription: "",
   seoTitleEs: "",
   seoDescriptionEs: "",
-  authorRef: "",
   coverAlt: "",
   coverAltEs: "",
 };
@@ -68,18 +61,16 @@ describe("an edit sends only what changed", () => {
     });
   });
 
-  test("a new cover is also the sharing image; the byline and the alternative texts go as columns", () => {
+  test("a new cover is also the sharing image; the alternative texts go as columns", () => {
     let state = set(
       loaded(),
       "coverImageUrl",
       "https://cdn.example.org/b.webp",
     );
-    state = set(state, "authorRef", "a1");
     state = set(state, "coverAlt", "Hands on a back");
     expect(savePatch(state)).toEqual({
       cover_image_url: "https://cdn.example.org/b.webp",
       seo_og_image_url: "https://cdn.example.org/b.webp",
-      author_ref: "a1",
       cover_alt: "Hands on a back",
     });
   });
@@ -118,7 +109,6 @@ describe("an edit sends only what changed", () => {
   test("the columns are the server's names", () => {
     expect(Object.keys(columnsOf(LOADED)).sort()).toEqual(
       [
-        "author_ref",
         "category_id",
         "content",
         "content_es",
@@ -147,7 +137,6 @@ describe("a new post", () => {
       title: " New ",
       slug: "new-",
       coverImageUrl: "https://cdn.example.org/a.webp",
-      authorRef: "a1",
       status: "published",
     });
     expect(payload).toMatchObject({
@@ -156,63 +145,8 @@ describe("a new post", () => {
       excerpt: null,
       cover_image_url: "https://cdn.example.org/a.webp",
       seo_og_image_url: "https://cdn.example.org/a.webp",
-      author_ref: "a1",
       category_id: null,
       status: "published",
-    });
-  });
-});
-
-describe("a byline's form", () => {
-  test("one link per line, blanks dropped; empty texts as null", () => {
-    expect(linksOf(" https://a.org \n\n https://b.org\r\n")).toEqual([
-      "https://a.org",
-      "https://b.org",
-    ]);
-    expect(
-      authorPayload({
-        ...EMPTY_AUTHOR_FORM,
-        name: " Ana ",
-        slug: "ana-",
-        sameAs: "https://a.org",
-      }),
-    ).toEqual({
-      name: "Ana",
-      slug: "ana",
-      role_en: null,
-      role_es: null,
-      bio_en: null,
-      bio_es: null,
-      credentials: null,
-      photo_url: null,
-      same_as: ["https://a.org"],
-      profile_id: null,
-      active: true,
-    });
-  });
-
-  test("a row read back fills the form as it was", () => {
-    const form = formOf({
-      id: "a1",
-      name: "Ana",
-      slug: "ana",
-      role_en: "Physio",
-      role_es: null,
-      active: false,
-      bio_en: null,
-      bio_es: "Bio",
-      credentials: null,
-      photo_url: null,
-      same_as: ["https://a.org", "https://b.org"],
-      profile_id: null,
-      updated_at: "2026-12-10T00:00:00Z",
-    });
-    expect(form).toMatchObject({
-      roleEn: "Physio",
-      roleEs: "",
-      bioEs: "Bio",
-      sameAs: "https://a.org\nhttps://b.org",
-      active: false,
     });
   });
 });
@@ -246,7 +180,5 @@ describe("every refusal of the server has words, in both languages", () => {
         ? Object.entries(value).flatMap(([k, v]) => keys(v, `${prefix}${k}.`))
         : [prefix.slice(0, -1)];
     expect(keys(es.blog).sort()).toEqual(keys(en.blog).sort());
-    expect(es.breadcrumbs.leaves.authors).toBe("Firmas");
-    expect(en.breadcrumbs.leaves.authors).toBe("Authors");
   });
 });

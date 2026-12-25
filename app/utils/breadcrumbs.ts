@@ -67,8 +67,6 @@ const LEAF_KEYS: Record<string, string> = {
   checkin: "leaves.checkin",
   enrollees: "leaves.enrollees",
   categories: "leaves.categories",
-  // The blog's bylines: Blog › Authors.
-  authors: "leaves.authors",
   staff: "leaves.staff",
   segments: "leaves.segments",
   // The WhatsApp agent's screen, a page of its own under Settings:

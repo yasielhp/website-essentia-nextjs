@@ -56,8 +56,7 @@
       "categories": "Categories",
       "staff": "Staff",
       "segments": "Segments",
-      "consent": "Consent",
-      "authors": "Authors"
+      "consent": "Consent"
     }
   },
   "userMenu": {
@@ -204,7 +203,6 @@
       },
       "slugLocked": "Published: the slug cannot change, or the old address would stop working. To change it, switch the post to draft and save first."
     },
-    "authorsLink": "Authors",
     "errors": {
       "forbidden": "You are not allowed to do this.",
       "invalid": "Something in the form is not valid. Check it and try again.",
@@ -215,7 +213,6 @@
       "slug_locked": "This post is published, so its slug cannot change: the old address would stop working. Switch it to draft and save first, then change the slug.",
       "unknown_category": "That category no longer exists. Choose another one.",
       "unknown_author": "That author does not exist or is switched off. Choose another one.",
-      "unknown_profile": "That account does not exist.",
       "in_use": "It is in use and cannot be deleted.",
       "changed": "Somebody changed it meanwhile. Reload the page and try again.",
       "unreadable": "The saved value cannot be read.",
@@ -240,27 +237,10 @@
       "cover_alt": "Alternative text (EN)",
       "cover_alt_es": "Alternative text (ES)",
       "category_id": "Category",
-      "author_ref": "Byline",
       "status": "Status",
       "name": "Name",
       "name_es": "Spanish name",
-      "role_en": "Role (EN)",
-      "role_es": "Role (ES)",
-      "bio_en": "Biography (EN)",
-      "bio_es": "Biography (ES)",
-      "credentials": "Credentials",
-      "photo_url": "Photo",
-      "same_as": "Links",
-      "profile_id": "Linked account",
-      "active": "Active",
       "id": "Identifier"
-    },
-    "byline": {
-      "heading": "Byline",
-      "hint": "The real person who reviews and signs the post. Only authors who are switched on can be chosen.",
-      "none": "No byline",
-      "inactive": "{name} (switched off)",
-      "loadFailed": "The authors could not be loaded."
     },
     "coverAlt": {
       "heading": "Alternative text of the image",
@@ -268,47 +248,7 @@
       "en": "English",
       "es": "Spanish"
     },
-    "seoCount": "{count}/{max} characters",
-    "authors_page": {
-      "title": "Authors",
-      "intro": "The bylines a post can carry: real people who review the articles, with what makes the byline verifiable. An author is never deleted: switch her off and she can no longer be chosen, while the posts that carry her name keep it.",
-      "newAuthor": "New author",
-      "editAuthor": "Edit author",
-      "add": "Add author",
-      "saveChanges": "Save changes",
-      "saving": "Saving…",
-      "edit": "Edit",
-      "empty": "No authors yet.",
-      "loadFailed": "The authors could not be loaded.",
-      "retry": "Try again",
-      "saved": "Author saved",
-      "columns": {
-        "name": "Name",
-        "role": "Role",
-        "status": "Status"
-      },
-      "status": {
-        "active": "Active",
-        "inactive": "Switched off"
-      },
-      "fields": {
-        "name": "Name",
-        "slug": "Slug",
-        "roleEn": "Role (English)",
-        "roleEs": "Role (Spanish)",
-        "bioEn": "Biography (English)",
-        "bioEs": "Biography (Spanish)",
-        "credentials": "Credentials",
-        "credentialsHint": "Degrees, registrations, years of practice: what a reader can check.",
-        "photoUrl": "Photo address",
-        "photoUrlHint": "An https address of her photo.",
-        "sameAs": "Verifiable links",
-        "sameAsHint": "One https address per line (her professional register, LinkedIn, her page). Up to {max}.",
-        "profileId": "Linked account (optional)",
-        "profileIdHint": "The identifier of her dashboard account, if she has one.",
-        "active": "Can be chosen as a byline"
-      }
-    }
+    "seoCount": "{count}/{max} characters"
   },
   "bookings": {
     "createBooking": "Create Booking",

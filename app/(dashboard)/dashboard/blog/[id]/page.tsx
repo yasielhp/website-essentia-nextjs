@@ -11,8 +11,7 @@ import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { IconTrash } from "@/components/ui/icons";
 import { blogErrorText } from "../_lib/blog-errors";
-import { BylineCard, CoverAltCard } from "../_components/byline-cards";
-import { useBlogAuthors } from "../_components/use-blog-authors";
+import { CoverAltCard } from "../_components/cover-alt-card";
 import { PostEditor } from "./post-editor";
 import { PostSidebar } from "./post-sidebar";
 import { init, reducer, savePatch, type Category } from "./form-state";
@@ -32,7 +31,6 @@ export default function EditPostPage() {
   const { push } = useRouter();
   const [state, dispatch] = useReducer(reducer, init);
   const [categories, setCategories] = useState<Category[]>([]);
-  const authors = useBlogAuthors();
   const locale = useDashboardLocale();
   const [lang, setLang] = useState<"en" | "es">(locale);
   const working = useRef(false);
@@ -44,7 +42,7 @@ export default function EditPostPage() {
       insforge.database
         .from("blog_posts")
         .select(
-          "title, slug, slug_es, excerpt, content, title_es, excerpt_es, content_es, cover_image_url, category_id, status, published_at, seo_title, seo_description, seo_title_es, seo_description_es, author_ref, cover_alt, cover_alt_es",
+          "title, slug, slug_es, excerpt, content, title_es, excerpt_es, content_es, cover_image_url, category_id, status, published_at, seo_title, seo_description, seo_title_es, seo_description_es, cover_alt, cover_alt_es",
         )
         .eq("id", id)
         .single(),
@@ -75,7 +73,6 @@ export default function EditPostPage() {
         seo_description: string | null;
         seo_title_es: string | null;
         seo_description_es: string | null;
-        author_ref: string | null;
         cover_alt: string | null;
         cover_alt_es: string | null;
       };
@@ -98,7 +95,6 @@ export default function EditPostPage() {
           seoDescription: p.seo_description ?? "",
           seoTitleEs: p.seo_title_es ?? "",
           seoDescriptionEs: p.seo_description_es ?? "",
-          authorRef: p.author_ref ?? "",
           coverAlt: p.cover_alt ?? "",
           coverAltEs: p.cover_alt_es ?? "",
         },
@@ -219,16 +215,6 @@ export default function EditPostPage() {
               categories={categories}
               lang={lang}
               setLang={setLang}
-            />
-            <BylineCard
-              authors={authors.authors}
-              loading={loading || authors.loading}
-              failed={authors.failed}
-              value={state.authorRef}
-              disabled={saving}
-              onChange={(value) =>
-                dispatch({ type: "SET", field: "authorRef", value })
-              }
             />
             <CoverAltCard
               en={state.coverAlt}

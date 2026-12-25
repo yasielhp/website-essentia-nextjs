@@ -14,7 +14,7 @@ import { join, relative } from "node:path";
  *
  *   blog_posts           posts.ts        (create, edit, delete)
  *   blog_categories      categories.ts   (create, edit, delete)
- *   blog_authors         authors.ts      (create, edit; never deleted)
+ *   blog_authors         NOTHING        (read only: its screen was taken out)
  *   blog_audit_events    audit.ts        (one line per call, append only)
  *   blog_post_revisions  NOTHING        (the database's trigger writes it)
  *
@@ -80,7 +80,7 @@ const MCP_TOOLS = "app/api/[transport]/tools/blog.ts";
 const WRITERS: Record<string, string[]> = {
   blog_posts: [POSTS],
   blog_categories: [CATEGORIES],
-  blog_authors: [AUTHORS],
+  blog_authors: [],
   blog_audit_events: [AUDIT],
   blog_post_revisions: [],
 };
@@ -267,9 +267,8 @@ describe("the module's door", () => {
     }
     expect(read(POSTS).match(/roles: BLOG_EDITOR_ROLES/g)).toHaveLength(3);
     expect(read(CATEGORIES).match(/roles: BLOG_EDITOR_ROLES/g)).toHaveLength(3);
-    // The bylines' list is the editors'; everything else of them is the administrators'.
+    // The bylines are only read.
     expect(read(AUTHORS).match(/roles: BLOG_EDITOR_ROLES/g)).toHaveLength(1);
-    expect(read(AUTHORS).match(/roles: BLOG_ADMIN_ROLES/g)).toHaveLength(3);
     expect(read(AUTOMATION).match(/roles: BLOG_ADMIN_ROLES/g)).toHaveLength(2);
   });
 
@@ -305,7 +304,7 @@ describe("the doors onto it", () => {
     const source = read(ACTIONS);
     expect(/^"use server";/.test(source)).toBe(true);
     const exports = source.match(/^export\b.*$/gm) ?? [];
-    expect(exports.length).toBe(10);
+    expect(exports.length).toBe(6);
     for (const line of exports)
       expect(line).toMatch(/^export async function \w+\(/);
     expect(source).not.toMatch(
@@ -336,9 +335,9 @@ describe("the doors onto it", () => {
         ).test(source),
       }).toEqual({ core, throughTheAssistant: true });
     }
-    // No tool of an assistant deletes, publishes or reaches the bylines' writes.
+    // No tool of an assistant deletes, publishes or changes the automation.
     expect(source).not.toMatch(
-      /delete(Post|Category)Core|createAuthorCore|updateAuthorCore|saveBlogAutomationCore/,
+      /delete(Post|Category)Core|saveBlogAutomationCore/,
     );
   });
 

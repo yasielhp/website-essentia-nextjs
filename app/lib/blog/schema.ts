@@ -33,13 +33,6 @@ export const BLOG_LIMITS = {
   coverAlt: 300,
   categoryName: 80,
   categorySlug: 80,
-  authorName: 120,
-  authorSlug: 80,
-  authorRole: 120,
-  authorBio: 2_000,
-  authorCredentials: 500,
-  authorLink: 500,
-  authorLinks: 10,
 } as const;
 
 /** The two statuses a post has in phase 1. Scheduling and review come with phase 2. */
@@ -197,27 +190,7 @@ export const categoryCreateSchema = z.strictObject({
 export const categoryPatchSchema = categoryCreateSchema.partial();
 export type CategoryInput = z.input<typeof categoryCreateSchema>;
 
-/** A byline. Every text optional but the name and the slug. */
-export const authorSchema = z.strictObject({
-  name: required(BLOG_LIMITS.authorName),
-  slug: slug(BLOG_LIMITS.authorSlug),
-  role_en: optional(BLOG_LIMITS.authorRole),
-  role_es: optional(BLOG_LIMITS.authorRole),
-  bio_en: optional(BLOG_LIMITS.authorBio),
-  bio_es: optional(BLOG_LIMITS.authorBio),
-  credentials: optional(BLOG_LIMITS.authorCredentials),
-  photo_url: optionalUrl(BLOG_LIMITS.url),
-  same_as: z
-    .array(httpsUrl(BLOG_LIMITS.authorLink))
-    .max(BLOG_LIMITS.authorLinks)
-    .refine((links) => new Set(links).size === links.length),
-  profile_id: z.uuid().nullable(),
-  active: z.boolean(),
-});
-export const authorPatchSchema = authorSchema.partial();
-export type AuthorInput = z.input<typeof authorSchema>;
-
-/** A byline as the post editor lists it. */
+/** A byline as the assistants' tool lists it. */
 export type AuthorSummary = {
   id: string;
   name: string;
@@ -225,17 +198,6 @@ export type AuthorSummary = {
   role_en: string | null;
   role_es: string | null;
   active: boolean;
-};
-
-/** A byline as the administrators' screen edits it. */
-export type AuthorRow = AuthorSummary & {
-  bio_en: string | null;
-  bio_es: string | null;
-  credentials: string | null;
-  photo_url: string | null;
-  same_as: string[];
-  profile_id: string | null;
-  updated_at: string;
 };
 
 /**
@@ -251,7 +213,6 @@ export const BLOG_ERRORS = [
   "slug_locked",
   "unknown_category",
   "unknown_author",
-  "unknown_profile",
   "in_use",
   "changed",
   "unreadable",

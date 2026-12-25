@@ -48,7 +48,7 @@ export type BlogRole = "admin" | "staff";
 
 /** Who may write posts and categories: the team that runs the blog. */
 export const BLOG_EDITOR_ROLES: UserRole[] = ["admin", "staff"];
-/** Who may change the bylines and the automation: administrators. */
+/** Who may change the automation: administrators. */
 export const BLOG_ADMIN_ROLES: UserRole[] = ["admin"];
 
 /** The deadline of every call: the screen and the assistant wait this long at most. */
