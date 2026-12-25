@@ -451,7 +451,9 @@
           "has_payment": "This booking already has money collected: it cannot be made free.",
           "prepaid_booking": "This booking is already paid with a voucher or a gift card.",
           "has_coupon": "This booking carries a coupon: remove it before making it free."
-        }
+        },
+        "bonus_voided": "This booking uses a voided bonus: remove the bonus before reactivating it.",
+        "bonus_full": "This booking’s bonus has no free session: remove the bonus before reactivating it."
       },
       "refund": {
         "inAdvance": "{amount} was paid online and the session is 24 hours or more away: saving records a pending refund of {amount} and emails the administrator the Redsys order number.",
@@ -1665,12 +1667,14 @@
           "not_found": "This voucher no longer exists.",
           "in_use": "Cannot delete: it already has sessions on bookings.",
           "paid_online": "A voucher the client paid for online cannot be deleted.",
-          "failed": "Could not delete."
+          "failed": "Could not delete.",
+          "voided": "A voided bonus cannot be deleted."
         },
         "state": {
           "active": "Active",
           "used": "Used up",
-          "expired": "Expired"
+          "expired": "Expired",
+          "voided": "Voided"
         },
         "total": "Total: {count, plural, one {# voucher} other {# vouchers}}",
         "heading": "Vouchers",
@@ -1689,7 +1693,45 @@
           "noPlans": "There are no active vouchers. Create them in Settings → Vouchers.",
           "error": "The voucher could not be added."
         },
-        "lost": "{count, plural, one {# lost} other {# lost}}"
+        "lost": "{count, plural, one {# lost} other {# lost}}",
+        "edit": "Edit",
+        "void": "Void",
+        "updated": "Bonus updated",
+        "voidedToast": "Bonus voided",
+        "voidedOn": "Voided: {date}",
+        "editDialog": {
+          "title": "Edit bonus",
+          "sessions": "Sessions",
+          "expires": "Expires",
+          "notes": "Notes",
+          "confirm": "Save",
+          "saving": "Saving…"
+        },
+        "voidDialog": {
+          "title": "Void bonus",
+          "body": "The {bonus} can no longer be used and keeps its history. Any refund is made separately.",
+          "upcoming": "{count, plural, one {# upcoming booking it already covers stays as it is.} other {# upcoming bookings it already covers stay as they are.}}",
+          "reason": "Reason (optional)",
+          "confirm": "Yes, void",
+          "voiding": "Voiding…"
+        },
+        "updateError": {
+          "forbidden": "You do not have permission.",
+          "invalid": "Check the sessions (1 to 50), the date and the notes.",
+          "not_found": "This bonus no longer exists.",
+          "voided": "This bonus is voided.",
+          "below_used": "It cannot have fewer sessions than those already used.",
+          "before_purchase": "It cannot expire before it was bought.",
+          "changed": "Someone changed it at the same time. Open it again.",
+          "failed": "The bonus could not be saved."
+        },
+        "voidError": {
+          "forbidden": "You do not have permission.",
+          "invalid": "The reason is too long.",
+          "not_found": "This bonus no longer exists.",
+          "not_ready": "Bonuses cannot be voided yet: the database needs updating.",
+          "failed": "The bonus could not be voided."
+        }
       },
       "showAll": "See all ({count})",
       "showLess": "See less",

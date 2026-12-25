@@ -111,6 +111,7 @@ describe("the bonus balance counts a lost session as used", () => {
     tierId: "t",
     sessionsTotal: 5,
     expiresAt: "2027-01-01",
+    voidedAt: null,
   };
 
   it("a lost cancellation is used; a returned one is not", () => {

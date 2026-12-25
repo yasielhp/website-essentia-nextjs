@@ -88,11 +88,11 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
       ),
       all<BonusSource & { created_by: string | null }>((a, b) =>
         dated(
-          db
-            .from("contact_bonuses")
-            .select(
-              "id, contact_id, sessions_total, price_eur, purchased_at, created_at, paid_method, created_by, service_tiers(label), contacts(first_name, last_name, email)",
-            ),
+          db.from("contact_bonuses").select(
+            // Every column: naming `voided_at` would fail the ledger on a
+            // database that does not have it yet.
+            "*, service_tiers(label), contacts(first_name, last_name, email)",
+          ),
           a,
           b,
         ),

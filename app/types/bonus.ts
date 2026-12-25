@@ -41,6 +41,9 @@ export type ContactBonus = {
   purchasedAt: string;
   expiresAt: string;
   notes: string | null;
+  /** When the team voided it; null while it stands. */
+  voidedAt: string | null;
+  voidReason: string | null;
   used: number;
   remaining: number;
   /** Of `used`, the sessions lost to a late cancellation. */

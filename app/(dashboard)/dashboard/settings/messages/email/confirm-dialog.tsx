@@ -25,6 +25,7 @@ export function ConfirmDialog({
   title,
   body,
   note,
+  children,
   error,
   yesLabel,
   yesVariant = "danger",
@@ -36,7 +37,9 @@ export function ConfirmDialog({
   onConfirm,
 }: {
   title: string;
-  body: string;
+  body?: string;
+  /** Fields that go with the question. */
+  children?: React.ReactNode;
   /** A second line that matters before saying yes (the reminder stays off). */
   note?: string;
   /** Why the last try failed; shown inside. */
@@ -113,9 +116,10 @@ export function ConfirmDialog({
           id={bodyId}
           className="text-petroleum-400 mt-2 flex flex-col gap-2 text-sm"
         >
-          <p>{body}</p>
+          {body && <p>{body}</p>}
           {note && <p className="text-petroleum-700 font-medium">{note}</p>}
         </div>
+        {children && <div className="mt-4 flex flex-col gap-4">{children}</div>}
         {error && (
           <p
             role="alert"

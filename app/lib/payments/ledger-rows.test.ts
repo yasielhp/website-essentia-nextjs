@@ -275,6 +275,15 @@ describe("the other lines", () => {
     });
   });
 
+  test("a voided bonus is listed as cancelled and counts no income", () => {
+    const row = bonusRow(
+      { ...bonus, paid_method: "cash", voided_at: "2026-12-25T10:00:00Z" },
+      "admin",
+    );
+    expect(row.status).toBe("cancelled");
+    expect(ledgerTotals([row]).revenue).toBe(0);
+  });
+
   test("memberships, races and courses are listed with no money", () => {
     const base = {
       id: "x",

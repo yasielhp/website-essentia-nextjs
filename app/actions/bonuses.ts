@@ -132,6 +132,9 @@ type ContactBonusDb = {
   purchased_at: string;
   expires_at: string;
   notes: string | null;
+  /** Missing until the migration that adds them is applied. */
+  voided_at?: string | null;
+  void_reason?: string | null;
   service_tiers: { label: string | null } | null;
 };
 
@@ -155,9 +158,9 @@ export async function fetchContactBonuses(
   const db = getAdminClient().database;
   const { data } = await db
     .from("contact_bonuses")
-    .select(
-      "id, plan_id, tier_id, sessions_total, price_eur, paid_method, purchased_at, expires_at, notes, service_tiers(label)",
-    )
+    // Every column: naming `voided_at` would fail the whole read on a database
+    // that does not have it yet.
+    .select("*, service_tiers(label)")
     .eq("contact_id", contactId)
     .order("purchased_at", { ascending: false });
   const bonuses = (data ?? []) as unknown as ContactBonusDb[];
@@ -173,6 +176,7 @@ export async function fetchContactBonuses(
       tierId: b.tier_id,
       sessionsTotal: b.sessions_total,
       expiresAt: b.expires_at,
+      voidedAt: b.voided_at ?? null,
     };
     const mine = uses.filter((u) => u.bonus_id === b.id);
     const { used, remaining } = bonusBalance(
@@ -197,6 +201,8 @@ export async function fetchContactBonuses(
       purchasedAt: b.purchased_at,
       expiresAt: b.expires_at,
       notes: b.notes,
+      voidedAt: b.voided_at ?? null,
+      voidReason: b.void_reason ?? null,
       used,
       remaining,
       lost,
@@ -358,6 +364,7 @@ export async function assignBookingBonus(
     tierId: b.tierId,
     sessionsTotal: b.sessionsTotal,
     expiresAt: b.expiresAt,
+    voidedAt: b.voidedAt,
   }));
   const uses = bonuses.flatMap((b) =>
     b.bookings.map((u) => ({ bonusId: b.id, status: u.status ?? "" })),
@@ -387,13 +394,20 @@ export async function assignBookingBonus(
   }
 
   // The sessions are counted, not reserved: two bookings assigned to the last
-  // session at the same moment both pass the check above. Count again now
-  // that this one is written, and give it back if the bonus went over.
+  // session at the same moment both pass the check above, and the bonus can be
+  // voided or cut down in between. Read and count again now that this one is
+  // written, and give it back if the bonus no longer holds it.
   // Lost sessions count too: a session cancelled late is used up.
+  const after = await readBonus(usable.id);
   const count = (await readBonusUses([usable.id])).filter((u) =>
     USES_SESSION.has(u.status),
   ).length;
-  if (count > chosen.sessionsTotal) {
+  if (
+    !after ||
+    after === "failed" ||
+    after.voided_at ||
+    count > after.sessions_total
+  ) {
     await db
       .from("bookings")
       .update({
@@ -468,6 +482,198 @@ export async function clearBookingBonus(
   return { error: null };
 }
 
+/** Changing, voiding and deleting a sold bonus: never a partner's. */
+function managesBonuses(actor: AuthContext): boolean {
+  return actor.role === "admin" || actor.role === "staff";
+}
+
+/**
+ * The row of one bonus, every column (`voided_at` and `void_reason` are only
+ * there once their migration is applied). `failed` when it cannot be read.
+ */
+async function readBonus(bonusId: string) {
+  const { data, error } = await getAdminClient()
+    .database.from("contact_bonuses")
+    .select("*")
+    .eq("id", bonusId)
+    .maybeSingle();
+  if (error) return "failed" as const;
+  return data as
+    (Omit<ContactBonusDb, "service_tiers"> & { contact_id: string }) | null;
+}
+
+const updateInput = z
+  .strictObject({
+    bonusId: z.string().min(1),
+    sessionsTotal: z.number().int().min(1).max(50).optional(),
+    expiresAt: z.iso.date().optional(),
+    notes: z.string().trim().max(500).nullable().optional(),
+  })
+  .refine(
+    (v) =>
+      v.sessionsTotal !== undefined ||
+      v.expiresAt !== undefined ||
+      v.notes !== undefined,
+  );
+
+export type UpdateBonusError =
+  | "forbidden"
+  | "invalid"
+  | "not_found"
+  | "voided"
+  | "below_used"
+  | "before_purchase"
+  | "changed"
+  | "failed";
+
+/**
+ * Changes a sold bonus: its last day, its number of sessions and its notes.
+ * Never the price nor how it was paid. Only what is sent is written.
+ *
+ * The sessions never go under the ones already used (lost ones included). The
+ * count is checked before writing and again after: a booking that drew a
+ * session in between makes one of the two sides undo its own write
+ * (`assignBookingBonus` reads the total back the same way).
+ */
+export async function updateContactBonus(
+  accessToken: string | null,
+  input: {
+    bonusId: string;
+    sessionsTotal?: number;
+    expiresAt?: string;
+    notes?: string | null;
+  },
+): Promise<{ error: UpdateBonusError | null }> {
+  const actor = await authorize(accessToken);
+  if (!actor || !managesBonuses(actor)) return { error: "forbidden" };
+  const parsed = updateInput.safeParse(input);
+  if (!parsed.success) return { error: "invalid" };
+  const { bonusId, sessionsTotal, expiresAt, notes } = parsed.data;
+
+  const bonus = await readBonus(bonusId);
+  if (bonus === "failed") return { error: "failed" };
+  if (!bonus) return { error: "not_found" };
+  if (bonus.voided_at) return { error: "voided" };
+  if (expiresAt !== undefined && expiresAt < bonus.purchased_at.slice(0, 10)) {
+    return { error: "before_purchase" };
+  }
+
+  const usedSessions = async () =>
+    (await readBonusUses([bonusId], { strict: true })).filter((u) =>
+      USES_SESSION.has(u.status),
+    ).length;
+  // Only a lower total can leave a session without room.
+  const lowered =
+    sessionsTotal !== undefined && sessionsTotal < bonus.sessions_total
+      ? sessionsTotal
+      : null;
+
+  const next = {
+    ...(sessionsTotal !== undefined ? { sessions_total: sessionsTotal } : {}),
+    ...(expiresAt !== undefined ? { expires_at: expiresAt } : {}),
+    ...(notes !== undefined ? { notes: notes || null } : {}),
+  };
+  const previous = {
+    sessions_total: bonus.sessions_total,
+    expires_at: bonus.expires_at,
+    notes: bonus.notes,
+  };
+  const db = getAdminClient().database;
+  try {
+    if (lowered !== null && (await usedSessions()) > lowered) {
+      return { error: "below_used" };
+    }
+    // Only over the total that was read: two people at once do not overwrite
+    // each other's sessions. And never over a bonus voided in between.
+    let write = db
+      .from("contact_bonuses")
+      .update(next)
+      .eq("id", bonusId)
+      .eq("sessions_total", bonus.sessions_total);
+    if (bonus.voided_at !== undefined) write = write.is("voided_at", null);
+    const { data: written, error } = await write.select("id");
+    if (error) {
+      console.error("[bonuses] could not change the bonus:", error);
+      return { error: "failed" };
+    }
+    if (((written ?? []) as unknown[]).length === 0) {
+      return { error: "changed" };
+    }
+    if (lowered !== null) {
+      let fits = false;
+      try {
+        fits = (await usedSessions()) <= lowered;
+      } finally {
+        // Put back also when the second count cannot be made.
+        if (!fits) {
+          await db
+            .from("contact_bonuses")
+            .update(previous)
+            .eq("id", bonusId)
+            .eq("sessions_total", lowered);
+        }
+      }
+      if (!fits) return { error: "below_used" };
+    }
+  } catch (err) {
+    console.error("[bonuses] could not change the bonus:", err);
+    return { error: "failed" };
+  }
+  console.info("[bonuses] changed a bonus", { bonusId, by: actor.userId });
+  return { error: null };
+}
+
+const voidInput = z.strictObject({
+  bonusId: z.string().min(1),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export type VoidBonusError =
+  "forbidden" | "invalid" | "not_found" | "not_ready" | "failed";
+
+/**
+ * Voids a bonus: nothing more can be drawn from it, and it stays on the
+ * client's file with its history. Bookings it already covers are left as they
+ * are. No money moves: a refund is made apart. Voiding one already voided
+ * answers as done. `not_ready` while the database lacks the columns
+ * (`20261225_bonus_void.sql`).
+ */
+export async function voidContactBonus(
+  accessToken: string | null,
+  input: { bonusId: string; reason?: string },
+): Promise<{ error: VoidBonusError | null }> {
+  const actor = await authorize(accessToken);
+  if (!actor || !managesBonuses(actor)) return { error: "forbidden" };
+  const parsed = voidInput.safeParse(input);
+  if (!parsed.success) return { error: "invalid" };
+  const { bonusId, reason } = parsed.data;
+
+  const bonus = await readBonus(bonusId);
+  if (bonus === "failed") return { error: "failed" };
+  if (!bonus) return { error: "not_found" };
+  if (bonus.voided_at) return { error: null };
+
+  const { error } = await getAdminClient()
+    .database.from("contact_bonuses")
+    .update({
+      voided_at: new Date().toISOString(),
+      voided_by: actor.userId,
+      void_reason: reason || null,
+    })
+    .eq("id", bonusId)
+    .is("voided_at", null);
+  if (error) {
+    console.error("[bonuses] could not void the bonus:", error);
+    // PostgREST's and Postgres' word for a column that is not there.
+    const { code } = error as { code?: string };
+    return {
+      error: code === "PGRST204" || code === "42703" ? "not_ready" : "failed",
+    };
+  }
+  console.info("[bonuses] voided a bonus", { bonusId, by: actor.userId });
+  return { error: null };
+}
+
 /**
  * Removes a bonus that was added by mistake. Only while nothing has been taken
  * from it: a bonus with a session on a booking is money and history, and the
@@ -478,31 +684,31 @@ export async function deleteContactBonus(
   accessToken: string | null,
   bonusId: string,
 ): Promise<{
-  error: "forbidden" | "not_found" | "in_use" | "paid_online" | "failed" | null;
+  error:
+    | "forbidden"
+    | "not_found"
+    | "voided"
+    | "in_use"
+    | "paid_online"
+    | "failed"
+    | null;
 }> {
   const actor = await authorize(accessToken);
-  if (!actor) return { error: "forbidden" };
+  if (!actor || !managesBonuses(actor)) return { error: "forbidden" };
 
-  const db = getAdminClient().database;
-  const { data } = await db
-    .from("contact_bonuses")
-    .select("id, contact_id, paid_method")
-    .eq("id", bonusId)
-    .maybeSingle();
-  const bonus = data as {
-    id: string;
-    contact_id: string;
-    paid_method: string | null;
-  } | null;
-  if (!bonus || !(await contactAccess(actor, bonus.contact_id))) {
-    return { error: "not_found" };
-  }
+  const bonus = await readBonus(bonusId);
+  if (bonus === "failed") return { error: "failed" };
+  if (!bonus) return { error: "not_found" };
+  // A voided bonus is kept for its history.
+  if (bonus.voided_at) return { error: "voided" };
   if (bonus.paid_method === "online") return { error: "paid_online" };
 
-  const { count } = await db
+  const db = getAdminClient().database;
+  const { count, error: countError } = await db
     .from("bookings")
     .select("id", { count: "exact", head: true })
     .eq("bonus_id", bonusId);
+  if (countError) return { error: "failed" };
   if ((count ?? 0) > 0) return { error: "in_use" };
 
   const { error } = await db.from("contact_bonuses").delete().eq("id", bonusId);

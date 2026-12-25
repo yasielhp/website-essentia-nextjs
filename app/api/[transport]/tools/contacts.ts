@@ -98,9 +98,7 @@ export function registerContactTools(server: ToolServer): void {
           : Promise.resolve({ data: [] }),
         db()
           .from("contact_bonuses")
-          .select(
-            "id, tier_id, sessions_total, price_eur, paid_method, purchased_at, expires_at, service_tiers(label)",
-          )
+          .select("*, service_tiers(label)")
           .eq("contact_id", id)
           .order("purchased_at", { ascending: false }),
         db()
@@ -151,6 +149,7 @@ export function registerContactTools(server: ToolServer): void {
         paid_method: string | null;
         purchased_at: string;
         expires_at: string;
+        voided_at?: string | null;
         service_tiers: { label: string | null } | null;
       }[];
       // A session lost to a late cancellation counts as used.
@@ -169,6 +168,7 @@ export function registerContactTools(server: ToolServer): void {
               tierId: b.tier_id,
               sessionsTotal: b.sessions_total,
               expiresAt: b.expires_at,
+              voidedAt: b.voided_at ?? null,
             },
             uses,
           );
@@ -182,6 +182,7 @@ export function registerContactTools(server: ToolServer): void {
             sessions_left: remaining,
             purchased_at: b.purchased_at,
             expires_at: b.expires_at,
+            voided_at: b.voided_at ?? null,
             // A bonus given free keeps its price: how it was paid says nothing came in.
             ...(isAdmin
               ? { price_eur: Number(b.price_eur), paid_method: b.paid_method }

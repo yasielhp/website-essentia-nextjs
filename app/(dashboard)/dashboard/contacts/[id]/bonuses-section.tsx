@@ -11,20 +11,28 @@ import { localDateStr } from "@/utils/format";
 import type { ContactBonus } from "@/types/bonus";
 import { GrantBonusDialog } from "./grant-bonus-dialog";
 import { deleteContactBonus } from "@/actions/bonuses";
+import { EditBonusDialog, VoidBonusDialog } from "./bonus-dialogs";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
-const STATE_CLASS: Record<"active" | "used" | "expired", string> = {
+const STATE_CLASS: Record<"active" | "used" | "expired" | "voided", string> = {
   active: "bg-green-100 text-green-700",
   used: "bg-sand-100 text-petroleum-500",
   expired: "bg-red-100 text-red-600",
+  voided: "bg-red-100 text-red-600",
 };
+
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
 
 /**
  * The bonuses this contact bought, one line each: what it is, how many of its
  * sessions are used, when it expires, and — while there is a session left to
  * take and the bonus has not expired — a button to redeem one, which starts a
  * booking for this contact with the bonus ready to be used.
+ *
+ * Changing, voiding and deleting are for administrators and staff: a partner
+ * sees and sells (the actions refuse her too).
  */
 export function BonusesSection({
   loading,
@@ -42,6 +50,9 @@ export function BonusesSection({
   const tPay = useTranslations("dashboard.bookings.detail.payment");
   const { role } = useRole();
   const [granting, setGranting] = useState(false);
+  const [editing, setEditing] = useState<ContactBonus | null>(null);
+  const [voiding, setVoiding] = useState<ContactBonus | null>(null);
+  const manages = role === "admin" || role === "staff";
   const [removing, setRemoving] = useState<ContactBonus | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -54,6 +65,7 @@ export function BonusesSection({
     setRemoveBusy(false);
     if (error) {
       setRemoveError(t(`deleteError.${error}`));
+      notifyError(t(`deleteError.${error}`));
       return;
     }
     setRemoving(null);
@@ -87,15 +99,21 @@ export function BonusesSection({
         <div className="flex flex-col gap-4">
           {bonuses.map((b) => {
             const expired = b.expiresAt < today;
+            const voided = b.voidedAt !== null;
             const canRedeem = b.remaining > 0 && !expired;
             // What the bonus is right now. Used up wins over expired: a bonus
             // with nothing left to take is finished whatever the date says.
-            const state =
-              b.remaining === 0 ? "used" : expired ? "expired" : "active";
+            const state = voided
+              ? "voided"
+              : b.remaining === 0
+                ? "used"
+                : expired
+                  ? "expired"
+                  : "active";
             return (
               <div
                 key={b.id}
-                className="border-sand-200 flex items-center justify-between gap-4 rounded-2xl border bg-white p-5"
+                className="border-sand-200 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-5"
               >
                 <div className="min-w-0">
                   <span
@@ -113,12 +131,26 @@ export function BonusesSection({
                     {/* Of the used, the sessions lost to a late
                     cancellation: they are why the count is not the visits. */}
                     {b.lost > 0 && <>{t("lost", { count: b.lost })} · </>}
-                    {t(expired ? "expiredOn" : "expiresOn", {
-                      date: shortDate(b.expiresAt),
-                    })}
+                    {b.voidedAt
+                      ? t("voidedOn", { date: shortDate(b.voidedAt) })
+                      : t(expired ? "expiredOn" : "expiresOn", {
+                          date: shortDate(b.expiresAt),
+                        })}
                   </p>
+                  {/* What the team wrote about it. */}
+                  {[b.voidReason, b.notes].map(
+                    (line, i) =>
+                      line && (
+                        <p
+                          key={i}
+                          className="text-petroleum-400 mt-1 text-sm break-words"
+                        >
+                          {line}
+                        </p>
+                      ),
+                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {role === "admin" && (
                     <Link
                       href={transactionHref(b.id, "bonus")}
@@ -130,18 +162,41 @@ export function BonusesSection({
                   {/* Only a bonus nobody has drawn from, and not one the client
                       paid for online: those are money, and a mistake in them
                       is undone on the booking or by the bank. */}
-                  {b.used === 0 && b.paidMethod !== "online" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRemoveError(null);
-                        setRemoving(b);
-                      }}
-                      className="text-sm text-red-500 underline underline-offset-4 hover:text-red-600"
-                    >
-                      {t("delete")}
-                    </button>
+                  {manages && !voided && (
+                    <>
+                      <button
+                        id={`bonus-edit-${b.id}`}
+                        type="button"
+                        onClick={() => setEditing(b)}
+                        className={`text-petroleum-500 ${LINK_CLASS}`}
+                      >
+                        {t("edit")}
+                      </button>
+                      <button
+                        id={`bonus-void-${b.id}`}
+                        type="button"
+                        onClick={() => setVoiding(b)}
+                        className={`text-red-500 hover:text-red-600 ${LINK_CLASS}`}
+                      >
+                        {t("void")}
+                      </button>
+                    </>
                   )}
+                  {manages &&
+                    !voided &&
+                    b.used === 0 &&
+                    b.paidMethod !== "online" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRemoveError(null);
+                          setRemoving(b);
+                        }}
+                        className={`text-red-500 hover:text-red-600 ${LINK_CLASS}`}
+                      >
+                        {t("delete")}
+                      </button>
+                    )}
                   {canRedeem && (
                     <Button
                       variant="solid"
@@ -207,6 +262,29 @@ export function BonusesSection({
             </div>
           </div>
         </div>
+      )}
+
+      {editing && (
+        <EditBonusDialog
+          bonus={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            onChanged();
+          }}
+        />
+      )}
+
+      {voiding && (
+        <VoidBonusDialog
+          bonus={voiding}
+          today={today}
+          onClose={() => setVoiding(null)}
+          onDone={() => {
+            setVoiding(null);
+            onChanged();
+          }}
+        />
       )}
 
       {granting && (

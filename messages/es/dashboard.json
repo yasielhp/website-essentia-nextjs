@@ -451,7 +451,9 @@
           "has_payment": "Esta reserva ya tiene dinero cobrado: no se puede poner como gratis.",
           "prepaid_booking": "Esta reserva ya está pagada con un bono o una tarjeta regalo.",
           "has_coupon": "Esta reserva lleva un cupón: quítalo antes de ponerla como gratis."
-        }
+        },
+        "bonus_voided": "Esta reserva usa un bono anulado: quita el bono antes de reactivarla.",
+        "bonus_full": "El bono de esta reserva no tiene sesiones libres: quita el bono antes de reactivarla."
       },
       "refund": {
         "inAdvance": "Se pagaron {amount} online y faltan 24 horas o más: al guardar quedará un reembolso pendiente de {amount} y el administrador recibirá un correo con el número de pedido de Redsys.",
@@ -1665,12 +1667,14 @@
           "not_found": "Este bono ya no existe.",
           "in_use": "No se puede eliminar: ya tiene sesiones en reservas.",
           "paid_online": "No se puede eliminar un bono pagado online por la clienta.",
-          "failed": "No se ha podido eliminar."
+          "failed": "No se ha podido eliminar.",
+          "voided": "Un bono anulado no se puede eliminar."
         },
         "state": {
           "active": "Activo",
           "used": "Agotado",
-          "expired": "Caducado"
+          "expired": "Caducado",
+          "voided": "Anulado"
         },
         "total": "Total de {count, plural, one {# bono} other {# bonos}}",
         "heading": "Bonos",
@@ -1689,7 +1693,45 @@
           "noPlans": "No hay bonos activos. Créalos en Ajustes → Bonos.",
           "error": "No se ha podido añadir el bono."
         },
-        "lost": "{count, plural, one {# perdida} other {# perdidas}}"
+        "lost": "{count, plural, one {# perdida} other {# perdidas}}",
+        "edit": "Modificar",
+        "void": "Anular",
+        "updated": "Bono modificado",
+        "voidedToast": "Bono anulado",
+        "voidedOn": "Anulado: {date}",
+        "editDialog": {
+          "title": "Modificar bono",
+          "sessions": "Sesiones",
+          "expires": "Caduca",
+          "notes": "Notas",
+          "confirm": "Guardar",
+          "saving": "Guardando…"
+        },
+        "voidDialog": {
+          "title": "Anular bono",
+          "body": "El {bonus} no se podrá volver a usar y conserva su historial. Devolver el dinero se hace aparte.",
+          "upcoming": "{count, plural, one {# reserva futura ya cubierta sigue como está.} other {# reservas futuras ya cubiertas siguen como están.}}",
+          "reason": "Motivo (opcional)",
+          "confirm": "Sí, anular",
+          "voiding": "Anulando…"
+        },
+        "updateError": {
+          "forbidden": "No tienes permiso.",
+          "invalid": "Revisa las sesiones (de 1 a 50), la fecha y las notas.",
+          "not_found": "Este bono ya no existe.",
+          "voided": "Este bono está anulado.",
+          "below_used": "No puede tener menos sesiones que las ya usadas.",
+          "before_purchase": "La caducidad no puede ser anterior a la compra.",
+          "changed": "Alguien lo ha cambiado a la vez. Vuelve a abrirlo.",
+          "failed": "No se ha podido guardar el bono."
+        },
+        "voidError": {
+          "forbidden": "No tienes permiso.",
+          "invalid": "El motivo es demasiado largo.",
+          "not_found": "Este bono ya no existe.",
+          "not_ready": "Todavía no se pueden anular bonos: falta actualizar la base de datos.",
+          "failed": "No se ha podido anular el bono."
+        }
       },
       "showAll": "Ver todas ({count})",
       "showLess": "Ver menos",

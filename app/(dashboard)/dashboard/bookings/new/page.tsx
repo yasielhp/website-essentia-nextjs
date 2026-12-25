@@ -139,6 +139,7 @@ function NewBookingPageInner() {
           tierId: redeemBonus.tierId,
           sessionsTotal: redeemBonus.sessionsTotal,
           expiresAt: redeemBonus.expiresAt,
+          voidedAt: redeemBonus.voidedAt,
         }
       : usableBonus(
           contactBonuses.map((b) => ({
@@ -146,6 +147,7 @@ function NewBookingPageInner() {
             tierId: b.tierId,
             sessionsTotal: b.sessionsTotal,
             expiresAt: b.expiresAt,
+            voidedAt: b.voidedAt,
           })),
           contactBonuses.flatMap((b) =>
             b.bookings.map((u) => ({ bonusId: b.id, status: u.status ?? "" })),

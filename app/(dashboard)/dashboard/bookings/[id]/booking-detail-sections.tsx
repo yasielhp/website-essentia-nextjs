@@ -180,6 +180,7 @@ export function MetaStrip({
             tierId: b.tierId,
             sessionsTotal: b.sessionsTotal,
             expiresAt: b.expiresAt,
+            voidedAt: b.voidedAt,
           })),
           bonuses.flatMap((b) =>
             b.bookings.map((u) => ({ bonusId: b.id, status: u.status ?? "" })),

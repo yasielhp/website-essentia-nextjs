@@ -11,6 +11,7 @@ const bonus: BonusRow = {
   tierId: "t1",
   sessionsTotal: 5,
   expiresAt: "2027-05-01",
+  voidedAt: null,
 };
 const use = (status: string): BonusUse => ({ bonusId: "b1", status });
 
