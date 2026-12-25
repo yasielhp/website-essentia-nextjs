@@ -22,117 +22,81 @@ import {
 } from "./form-model";
 
 /**
- * The personalisation fields: who gives, who receives, the dedication, where
- * and when the card is sent. Controlled by the studio, which holds the state
- * (the preview beside it is drawn from the same values) and does the judging:
- * this draws what it is told, so each error is the page's own sentence (a key
- * of `gifts.form.errors`), never the schema's.
+ * The fields of the two steps where something is typed: what the card says
+ * (`GiftCardFields`) and where and when it goes (`GiftDeliveryFields`).
+ * Controlled by the studio, which holds the state (the preview beside the
+ * first is drawn from the same values) and does the judging: these draw what
+ * they are told, so each error is the page's own sentence (a key of
+ * `gifts.form.errors`), never the schema's.
  *
  * Nothing here is stored: no `localStorage`, no cookie, no log. The recipient's
- * name and address are somebody else's, and they live in this component's
- * state until the buyer pays or leaves.
+ * name and address are somebody else's, and they live in the studio's state
+ * until the buyer pays or leaves.
  */
-export function GiftForm({
-  values,
-  errors,
-  bounds,
-  deliveryTime,
-  onChange,
-}: {
+type FieldsProps = {
   values: GiftFormValues;
   errors: GiftFormErrors;
-  /** The earliest and latest day a card can be scheduled for (`YYYY-MM-DD`). */
-  bounds: { min: string; max: string };
-  /** The hour a scheduled card goes out from, written (`08:00`). */
-  deliveryTime: string;
   onChange: <K extends keyof GiftFormValues>(
     field: K,
     value: GiftFormValues[K],
   ) => void;
-}) {
-  const t = useTranslations("gifts.form");
+};
 
-  const error = (field: GiftField): string | undefined => {
-    const key: GiftErrorKey | undefined = errors[field];
-    // `months` is what the date's sentence names; the others ignore it.
-    return key
-      ? t(`errors.${key}`, { months: GIFT_DELIVERY_MAX_MONTHS })
-      : undefined;
+/** The words of a field's error, and how its control looks with or without one. */
+function useFieldState(errors: GiftFormErrors) {
+  const t = useTranslations("gifts.form");
+  return {
+    error: (field: GiftField): string | undefined => {
+      const key: GiftErrorKey | undefined = errors[field];
+      // `months` is what the date's sentence names; the others ignore it.
+      return key
+        ? t(`errors.${key}`, { months: GIFT_DELIVERY_MAX_MONTHS })
+        : undefined;
+    },
+    cls: (field: GiftField) =>
+      `${inputClass} ${errors[field] ? inputErr : inputOk}`,
   };
-  const cls = (field: GiftField) =>
-    `${inputClass} ${errors[field] ? inputErr : inputOk}`;
+}
+
+/** Who gives, who receives and the dedication: everything written on the card. */
+export function GiftCardFields({ values, errors, onChange }: FieldsProps) {
+  const t = useTranslations("gifts.form");
+  const { error, cls } = useFieldState(errors);
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <Field
-          label={t("fields.senderName")}
+      <Field
+        label={t("fields.senderName")}
+        id={fieldId("senderName")}
+        required
+        error={error("senderName")}
+      >
+        <input
           id={fieldId("senderName")}
-          required
-          error={error("senderName")}
-        >
-          <input
-            id={fieldId("senderName")}
-            type="text"
-            autoComplete="name"
-            maxLength={GIFT_NAME_MAX}
-            value={values.senderName}
-            onChange={(e) => onChange("senderName", e.target.value)}
-            className={cls("senderName")}
-          />
-        </Field>
-        <Field
-          label={t("fields.senderEmail")}
-          id={fieldId("senderEmail")}
-          required
-          error={error("senderEmail")}
-        >
-          <EmailInput
-            id={fieldId("senderEmail")}
-            maxLength={160}
-            value={values.senderEmail}
-            onChange={(value) => onChange("senderEmail", value)}
-            hasError={!!errors.senderEmail}
-            className={cls("senderEmail")}
-          />
-        </Field>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <Field
-          label={t("fields.recipientName")}
+          type="text"
+          autoComplete="name"
+          maxLength={GIFT_NAME_MAX}
+          value={values.senderName}
+          onChange={(e) => onChange("senderName", e.target.value)}
+          className={cls("senderName")}
+        />
+      </Field>
+      <Field
+        label={t("fields.recipientName")}
+        id={fieldId("recipientName")}
+        required
+        error={error("recipientName")}
+      >
+        <input
           id={fieldId("recipientName")}
-          required
-          error={error("recipientName")}
-        >
-          <input
-            id={fieldId("recipientName")}
-            type="text"
-            autoComplete="off"
-            maxLength={GIFT_NAME_MAX}
-            value={values.recipientName}
-            onChange={(e) => onChange("recipientName", e.target.value)}
-            className={cls("recipientName")}
-          />
-        </Field>
-        <Field
-          label={t("fields.recipientEmail")}
-          id={fieldId("recipientEmail")}
-          required
-          error={error("recipientEmail")}
-        >
-          <EmailInput
-            id={fieldId("recipientEmail")}
-            autoComplete="off"
-            maxLength={160}
-            value={values.recipientEmail}
-            onChange={(value) => onChange("recipientEmail", value)}
-            hasError={!!errors.recipientEmail}
-            className={cls("recipientEmail")}
-          />
-        </Field>
-      </div>
-
+          type="text"
+          autoComplete="off"
+          maxLength={GIFT_NAME_MAX}
+          value={values.recipientName}
+          onChange={(e) => onChange("recipientName", e.target.value)}
+          className={cls("recipientName")}
+        />
+      </Field>
       <Field
         label={t("fields.message")}
         id={fieldId("message")}
@@ -153,6 +117,49 @@ export function GiftForm({
           max: GIFT_MESSAGE_MAX,
         })}
       </p>
+    </div>
+  );
+}
+
+/** Where the card is sent and when, and where the buyer gets her receipt. */
+export function GiftDeliveryFields({
+  values,
+  errors,
+  bounds,
+  deliveryTime,
+  onChange,
+}: FieldsProps & {
+  /** The earliest and latest day a card can be scheduled for (`YYYY-MM-DD`). */
+  bounds: { min: string; max: string };
+  /** The hour a scheduled card goes out from, written (`08:00`). */
+  deliveryTime: string;
+}) {
+  const t = useTranslations("gifts.form");
+  const { error, cls } = useFieldState(errors);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Field
+          label={t("fields.recipientEmail")}
+          id={fieldId("recipientEmail")}
+          required
+          error={error("recipientEmail")}
+        >
+          <EmailInput
+            id={fieldId("recipientEmail")}
+            autoComplete="off"
+            maxLength={160}
+            value={values.recipientEmail}
+            onChange={(value) => onChange("recipientEmail", value)}
+            hasError={!!errors.recipientEmail}
+            className={cls("recipientEmail")}
+          />
+        </Field>
+        {/* The recipient's data comes from another person: say what it is
+            for, where it is entered. */}
+        <p className="text-petroleum-400 text-xs">{t("dataNote")}</p>
+      </div>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-petroleum-500 mb-1 text-sm font-medium">
@@ -201,6 +208,25 @@ export function GiftForm({
           </div>
         )}
       </fieldset>
+
+      <div className="border-sand-200 flex flex-col gap-2 border-t pt-6">
+        <Field
+          label={t("fields.senderEmail")}
+          id={fieldId("senderEmail")}
+          required
+          error={error("senderEmail")}
+        >
+          <EmailInput
+            id={fieldId("senderEmail")}
+            maxLength={160}
+            value={values.senderEmail}
+            onChange={(value) => onChange("senderEmail", value)}
+            hasError={!!errors.senderEmail}
+            className={cls("senderEmail")}
+          />
+        </Field>
+        <p className="text-petroleum-400 text-xs">{t("receiptNote")}</p>
+      </div>
     </div>
   );
 }

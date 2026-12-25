@@ -8,7 +8,7 @@ import {
 } from "@/data/services-data";
 import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/seo";
 import type { GiftCheckoutError } from "./checkout";
-import type { GiftErrorKey } from "./form-model";
+import { GIFT_STEPS, type GiftErrorKey } from "./form-model";
 
 /**
  * The copy of the gifts page. The source document's words are copied as they
@@ -90,7 +90,6 @@ describe("the source document's words", () => {
     expect(esGifts.header.body).toBe(
       "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
     );
-    expect(esGifts.header.cta).toBe("Elegir tratamiento");
   });
 
   test("the card (pages 5 and 6), in Spanish, letter for letter", () => {
@@ -185,6 +184,15 @@ describe("the keys the code builds at run time", () => {
     }
     expect(ES["form.errors.consent"]).toBeTruthy();
     expect(EN["form.errors.consent"]).toBeTruthy();
+  });
+
+  test("every step has its name and its heading in both languages", () => {
+    for (const step of GIFT_STEPS) {
+      for (const part of ["steps", "headings"]) {
+        expect(ES[`${part}.${step}`]).toBeTruthy();
+        expect(EN[`${part}.${step}`]).toBeTruthy();
+      }
+    }
   });
 
   test("the filters, the notices and the buttons that are picked by name exist", () => {

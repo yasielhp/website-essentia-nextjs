@@ -6,8 +6,7 @@
   "header": {
     "title": "Give an Essentia experience",
     "tagline": "Give time. Give care.",
-    "body": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special.",
-    "cta": "Choose a treatment"
+    "body": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special."
   },
   "notices": {
     "thanks": {
@@ -19,8 +18,19 @@
       "body": "You can try again whenever you like."
     }
   },
+  "steps": {
+    "treatment": "Treatment",
+    "card": "Card",
+    "delivery": "Delivery",
+    "confirm": "Confirm"
+  },
+  "headings": {
+    "treatment": "Choose a treatment",
+    "card": "Personalise your card",
+    "delivery": "Where shall we send it?",
+    "confirm": "Review your gift"
+  },
   "catalog": {
-    "heading": "Choose a treatment",
     "filters": {
       "label": "Filter treatments",
       "all": "All",
@@ -51,8 +61,6 @@
     }
   },
   "form": {
-    "heading": "Personalise your card",
-    "chooseFirst": "Choose a treatment to personalise the card.",
     "fields": {
       "senderName": "Your name",
       "senderEmail": "Your email",
@@ -66,6 +74,9 @@
       "deliverOn": "Delivery date"
     },
     "deliveryHint": "The email is sent that day from {time} (Canary Islands time). You can schedule it up to {months, plural, one {# month} other {# months}} after the purchase.",
+    "scheduledFor": "{date}, from {time} (Canary Islands time)",
+    "receiptNote": "We will send your purchase receipt here.",
+    "minutes": "{minutes} min",
     "errors": {
       "required": "This field is required.",
       "emailInvalid": "Check the email: something is missing or there is an extra character.",

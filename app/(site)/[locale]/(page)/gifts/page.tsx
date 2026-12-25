@@ -45,7 +45,8 @@ export async function generateMetadata({
 }
 
 /**
- * Gifts: the treatments the centre offers, as cards that can be given. A
+ * Gifts: a treatment given as a card, bought in steps like a booking
+ * (`GiftStudio`), the treatments the centre offers being the first. A
  * dark launch: the page exists only while `giftsShown()` (the switch is on, or
  * this is not production), and what can be BOUGHT is decided again by the
  * checkout (`giftsOnSale()`), so a preview can be looked at and nothing paid.
@@ -73,16 +74,19 @@ export default async function GiftsPage({ params, searchParams }: Props) {
   });
 
   return (
-    <>
-      <GiftsHeader hasTreatments={model.items.length > 0} />
-      {model.notice && <GiftNotice kind={model.notice} />}
-      <GiftStudio
-        items={model.items}
-        initialTierId={model.initialTierId}
-        expiry={model.expiry}
-        bounds={model.bounds}
-        deliveryTime={model.deliveryTime}
-      />
-    </>
+    // The same frame as the booking page, so the two flows read as one.
+    <section className="bg-sand-50 md:min-h-dvh">
+      <div className="mx-auto max-w-4xl px-5 pt-32 pb-24 md:pt-48">
+        <GiftsHeader />
+        {model.notice && <GiftNotice kind={model.notice} />}
+        <GiftStudio
+          items={model.items}
+          initialTierId={model.initialTierId}
+          expiry={model.expiry}
+          bounds={model.bounds}
+          deliveryTime={model.deliveryTime}
+        />
+      </div>
+    </section>
   );
 }

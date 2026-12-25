@@ -51,15 +51,15 @@ export type GiftPayload = {
   expectedPriceCents: number;
 };
 
-/** The fields an error can sit on, in the order the form draws them. */
+/** The fields an error can sit on, in the order the steps draw them. */
 export const GIFT_FIELDS = [
   "tierId",
   "senderName",
-  "senderEmail",
   "recipientName",
-  "recipientEmail",
   "message",
+  "recipientEmail",
   "deliverOn",
+  "senderEmail",
 ] as const;
 
 export type GiftField = (typeof GIFT_FIELDS)[number];
@@ -200,9 +200,48 @@ export function validateGiftForm(
     : { ok: true, payload };
 }
 
-/** The first field with an error, in the order the form draws them. */
+/** The first field with an error, in the order the steps draw them. */
 export function firstInvalidField(errors: GiftFormErrors): GiftField | null {
   return GIFT_FIELDS.find((field) => errors[field]) ?? null;
+}
+
+/**
+ * The steps of the page, in order: which treatment, what the card says, where
+ * and when it goes, and the payment. Each is a key of `gifts.steps`.
+ */
+export const GIFT_STEPS = ["treatment", "card", "delivery", "confirm"] as const;
+
+export type GiftStepId = (typeof GIFT_STEPS)[number];
+
+/** The step that draws each field: where an error on it is put right. */
+const STEP_OF_FIELD: Record<GiftField, GiftStepId> = {
+  tierId: "treatment",
+  senderName: "card",
+  recipientName: "card",
+  message: "card",
+  recipientEmail: "delivery",
+  deliverOn: "delivery",
+  senderEmail: "delivery",
+};
+
+/** The position of the step a field is on. */
+export function stepOfField(field: GiftField): number {
+  return GIFT_STEPS.indexOf(STEP_OF_FIELD[field]);
+}
+
+/**
+ * The errors of one step alone: going on from it is not refused for a field
+ * the buyer has not reached yet.
+ */
+export function errorsOfStep(
+  errors: GiftFormErrors,
+  step: GiftStepId,
+): GiftFormErrors {
+  return Object.fromEntries(
+    Object.entries(errors).filter(
+      ([field, key]) => key && STEP_OF_FIELD[field as GiftField] === step,
+    ),
+  );
 }
 
 /** The element id of a field's control, for the label and for the focus. */

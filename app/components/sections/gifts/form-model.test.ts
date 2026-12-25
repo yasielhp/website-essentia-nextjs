@@ -4,8 +4,11 @@ import {
   buildGiftPayload,
   EMPTY_GIFT_FORM,
   fieldId,
+  errorsOfStep,
   firstInvalidField,
   GIFT_FIELDS,
+  GIFT_STEPS,
+  stepOfField,
   validateGiftForm,
   type GiftFormValues,
 } from "./form-model";
@@ -187,11 +190,44 @@ describe("the form's order", () => {
   test("the first invalid field follows the order the form draws", () => {
     expect(firstInvalidField({})).toBeNull();
     expect(
-      firstInvalidField({ message: "tooLong", senderEmail: "required" }),
-    ).toBe("senderEmail");
+      firstInvalidField({ senderEmail: "required", message: "tooLong" }),
+    ).toBe("message");
     expect(
       firstInvalidField({ deliverOn: "required", tierId: "chooseTreatment" }),
     ).toBe("tierId");
+  });
+
+  test("the steps draw every field once, and in the order of the fields", () => {
+    const at = GIFT_FIELDS.map(stepOfField);
+    expect(at.every((step) => step > -1)).toBe(true);
+    // So the first invalid field is always on the earliest step with one.
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // The last step only reads and pays: nothing is typed on it.
+    expect(Math.max(...at)).toBe(GIFT_STEPS.length - 2);
+  });
+
+  test("a step is refused for its own fields, never for one further on", () => {
+    const verdict = validateGiftForm(EMPTY_GIFT_FORM, TIER, "es", PRICE);
+    if (verdict.ok) throw new Error("an empty form cannot pass");
+    expect(errorsOfStep(verdict.errors, "treatment")).toEqual({});
+    expect(errorsOfStep(verdict.errors, "card")).toEqual({
+      senderName: "required",
+      recipientName: "required",
+    });
+    expect(errorsOfStep(verdict.errors, "delivery")).toEqual({
+      recipientEmail: "required",
+      senderEmail: "required",
+    });
+    expect(errorsOfStep(verdict.errors, "confirm")).toEqual({});
+    // Nothing is lost between them: a form no step refuses is a form that pays.
+    const seen = GIFT_STEPS.flatMap((step) =>
+      Object.keys(errorsOfStep(verdict.errors, step)),
+    );
+    expect(seen.sort()).toEqual(Object.keys(verdict.errors).sort());
+  });
+
+  test("a field put right (its error undefined) does not hold the step", () => {
+    expect(errorsOfStep({ senderName: undefined }, "card")).toEqual({});
   });
 
   test("every field has its own element id", () => {

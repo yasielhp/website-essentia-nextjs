@@ -2,12 +2,15 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
+import enBooking from "../../../../messages/en/booking.json";
 import enCommon from "../../../../messages/en/common.json";
 import enGifts from "../../../../messages/en/gifts.json";
+import esBooking from "../../../../messages/es/booking.json";
 import esCommon from "../../../../messages/es/common.json";
 import esGifts from "../../../../messages/es/gifts.json";
 import { GIFT_DELIVERY_MAX_MONTHS } from "@/lib/gifts/schema";
 import type { GiftCatalogItem } from "./catalog-model";
+import type { GiftFormErrors, GiftFormValues } from "./form-model";
 
 // The components are drawn without a mounted app: the router's hooks are
 // replaced and the real module put back afterwards (`mock.module` is
@@ -27,7 +30,8 @@ afterAll(() => {
 const { GiftButton } = await import("@/components/gifts/gift-button");
 const { GiftCardFace } = await import("./gift-card-face");
 const { GiftCatalog } = await import("./gift-catalog");
-const { GiftForm } = await import("./gift-form");
+const { GiftCardFields, GiftDeliveryFields } = await import("./gift-form");
+const { GiftConfirm } = await import("./gift-confirm");
 const { GiftHomeSectionView } = await import("./gift-home-section");
 const { GiftNotice } = await import("./gift-notice");
 const { GiftStudio } = await import("./gift-studio");
@@ -45,8 +49,8 @@ const { EMPTY_GIFT_FORM } = await import("./form-model");
 type Locale = "es" | "en";
 
 const MESSAGES = {
-  es: { common: esCommon, gifts: esGifts },
-  en: { common: enCommon, gifts: enGifts },
+  es: { booking: esBooking, common: esCommon, gifts: esGifts },
+  en: { booking: enBooking, common: enCommon, gifts: enGifts },
 };
 
 // The markup writes an apostrophe as `&#x27;`; the messages have it as typed.
@@ -131,32 +135,23 @@ describe("the head of the page", () => {
       title: "Regala una experiencia Essentia",
       tagline: "Regala tiempo. Regala cuidado.",
       body: "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
-      cta: "Elegir tratamiento",
     },
     en: {
       title: "Give an Essentia experience",
       tagline: "Give time. Give care.",
       body: "Some gifts go beyond the material.",
-      cta: "Choose a treatment",
     },
   };
 
   for (const locale of LOCALES) {
-    test(`${locale}: the source's words, the line in bold, the button to the cards`, () => {
-      const html = render(<GiftsHeader hasTreatments />, locale);
+    test(`${locale}: the source's words and the line in bold, over the steps`, () => {
+      const html = render(<GiftsHeader />, locale);
       expect(count(html, "<h1")).toBe(1);
       expect(html).toContain(WORDS[locale].title);
       expect(html).toContain(
         `<strong class="font-medium">${WORDS[locale].tagline}</strong>`,
       );
       expect(html).toContain(WORDS[locale].body);
-      expect(html).toContain(WORDS[locale].cta);
-      expect(hrefs(html)).toEqual(["#gift-catalog"]);
-    });
-
-    test(`${locale}: with nothing to choose from there is no button to the cards`, () => {
-      const html = render(<GiftsHeader hasTreatments={false} />, locale);
-      expect(html).not.toContain(WORDS[locale].cta);
       expect(hrefs(html)).toEqual([]);
     });
   }
@@ -352,47 +347,73 @@ describe("the card the recipient gets", () => {
   }
 });
 
-describe("the form", () => {
+/** The steps where something is typed, drawn from the same values. */
+const cardFields = (
+  values: GiftFormValues,
+  errors: GiftFormErrors,
+  locale: Locale,
+) =>
+  render(
+    <GiftCardFields values={values} errors={errors} onChange={() => {}} />,
+    locale,
+  );
+const deliveryFields = (
+  values: GiftFormValues,
+  errors: GiftFormErrors,
+  locale: Locale,
+) =>
+  render(
+    <GiftDeliveryFields
+      values={values}
+      errors={errors}
+      bounds={BOUNDS}
+      deliveryTime="08:00"
+      onChange={() => {}}
+    />,
+    locale,
+  );
+
+const inOrder = (html: string, labels: string[]) => {
+  const order = labels.map((label) => html.indexOf(`>${label}<`));
+  expect(order.every((at) => at > -1)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+};
+
+describe("the fields", () => {
   for (const locale of LOCALES) {
     const f = MESSAGES[locale].gifts.form;
 
-    test(`${locale}: has the source's fields, in order, each with its own label`, () => {
-      const html = render(
-        <GiftForm
-          values={EMPTY_GIFT_FORM}
-          errors={{}}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-          onChange={() => {}}
-        />,
-        locale,
-      );
-      const order = [
+    test(`${locale}: the card's step asks for what the card says, and nothing else`, () => {
+      const html = cardFields(EMPTY_GIFT_FORM, {}, locale);
+      inOrder(html, [
         f.fields.senderName,
-        f.fields.senderEmail,
         f.fields.recipientName,
-        f.fields.recipientEmail,
         f.fields.message,
+      ]);
+      expect(html).not.toContain('type="email"');
+      expect(html).not.toContain('type="radio"');
+    });
+
+    test(`${locale}: the delivery's step asks where, when, and where the receipt goes, and explains both addresses`, () => {
+      const html = deliveryFields(EMPTY_GIFT_FORM, {}, locale);
+      inOrder(html, [
+        f.fields.recipientEmail,
+        f.dataNote,
         f.fields.delivery,
         f.fields.deliveryNow,
         f.fields.deliveryDate,
-      ].map((label) => html.indexOf(`>${label}<`));
-      expect(order.every((at) => at > -1)).toBe(true);
-      expect([...order].sort((a, b) => a - b)).toEqual(order);
+        f.fields.senderEmail,
+        f.receiptNote,
+      ]);
       // No date picker until a date is chosen.
       expect(html).not.toContain('type="date"');
       expect(html).not.toContain(f.fields.deliverOn);
     });
 
     test(`${locale}: a scheduled delivery asks for a day inside the bounds and says from what hour`, () => {
-      const html = render(
-        <GiftForm
-          values={{ ...EMPTY_GIFT_FORM, delivery: "date" }}
-          errors={{}}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-          onChange={() => {}}
-        />,
+      const html = deliveryFields(
+        { ...EMPTY_GIFT_FORM, delivery: "date" },
+        {},
         locale,
       );
       expect(html).toContain('type="date"');
@@ -409,18 +430,9 @@ describe("the form", () => {
     });
 
     test(`${locale}: a day out of the window says the window, in months`, () => {
-      const html = render(
-        <GiftForm
-          values={{
-            ...EMPTY_GIFT_FORM,
-            delivery: "date",
-            deliverOn: "2099-01-01",
-          }}
-          errors={{ deliverOn: "dateInvalid" }}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-          onChange={() => {}}
-        />,
+      const html = deliveryFields(
+        { ...EMPTY_GIFT_FORM, delivery: "date", deliverOn: "2099-01-01" },
+        { deliverOn: "dateInvalid" },
         locale,
       );
       expect(html).toContain(
@@ -432,35 +444,24 @@ describe("the form", () => {
     });
 
     test(`${locale}: each error is the page's own sentence, in the field it belongs to`, () => {
-      const html = render(
-        <GiftForm
-          values={EMPTY_GIFT_FORM}
-          errors={{
-            senderName: "required",
-            recipientEmail: "emailInvalid",
-            message: "invalidText",
-          }}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-          onChange={() => {}}
-        />,
-        locale,
-      );
-      expect(html).toContain(f.errors.required);
-      expect(html).toContain(f.errors.emailInvalid);
-      expect(html).toContain(f.errors.invalidText);
-      expect(count(html, 'aria-invalid="true"')).toBe(3);
+      const errors: GiftFormErrors = {
+        senderName: "required",
+        recipientEmail: "emailInvalid",
+        message: "invalidText",
+      };
+      const card = cardFields(EMPTY_GIFT_FORM, errors, locale);
+      expect(card).toContain(f.errors.required);
+      expect(card).toContain(f.errors.invalidText);
+      expect(count(card, 'aria-invalid="true"')).toBe(2);
+      const delivery = deliveryFields(EMPTY_GIFT_FORM, errors, locale);
+      expect(delivery).toContain(f.errors.emailInvalid);
+      expect(count(delivery, 'aria-invalid="true"')).toBe(1);
     });
 
     test(`${locale}: the dedication counts its characters against the contract's limit`, () => {
-      const html = render(
-        <GiftForm
-          values={{ ...EMPTY_GIFT_FORM, message: "hola" }}
-          errors={{}}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-          onChange={() => {}}
-        />,
+      const html = cardFields(
+        { ...EMPTY_GIFT_FORM, message: "hola" },
+        {},
         locale,
       );
       expect(html).toContain("4 / 500");
@@ -470,71 +471,139 @@ describe("the form", () => {
   }
 });
 
-describe("the page's working part", () => {
+describe("the last step", () => {
+  const FILLED: GiftFormValues = {
+    senderName: "Ana",
+    senderEmail: "ana@example.com",
+    recipientName: "Luis",
+    recipientEmail: "luis@example.com",
+    message: "Feliz cumpleaños",
+    delivery: "now",
+    deliverOn: "",
+  };
+  const confirm = (
+    locale: Locale,
+    over: Partial<GiftFormValues> = {},
+    more: { expiry?: null; consentError?: boolean } = {},
+  ) =>
+    render(
+      <GiftConfirm
+        item={body}
+        values={{ ...FILLED, ...over }}
+        expiry={more.expiry === null ? null : { months: 12, date: "7 DATE" }}
+        deliveryTime="08:00"
+        consent={false}
+        consentError={more.consentError ?? false}
+        onConsent={() => {}}
+      />,
+      locale,
+    );
+
   for (const locale of LOCALES) {
-    const g = MESSAGES[locale].gifts;
+    const f = MESSAGES[locale].gifts.form;
 
-    test(`${locale}: nothing chosen, it asks for a treatment and shows no form or price to pay`, () => {
-      const html = studio(ALL, null, locale);
-      expect(html).toContain(g.form.chooseFirst);
-      expect(html).not.toContain(g.form.fields.senderName);
-      expect(html).not.toContain(g.form.total);
+    test(`${locale}: reads back the treatment, its price and everything she typed`, () => {
+      const html = confirm(locale);
+      for (const said of [
+        "Espira",
+        "90 min",
+        "PRICE-BODY",
+        "Ana",
+        "ana@example.com",
+        "Luis",
+        "luis@example.com",
+        "Feliz cumpleaños",
+        f.fields.deliveryNow,
+      ]) {
+        expect(html).toContain(`>${said}<`);
+      }
+      // No row for a dedication she did not write.
+      expect(confirm(locale, { message: "  " })).not.toContain(
+        `>${f.fields.message}<`,
+      );
     });
 
-    test(`${locale}: a treatment chosen from the address opens its form, preview and payment`, () => {
-      const html = studio(ALL, BODY_ID, locale);
-      expect(html).toContain(g.form.fields.senderName);
-      expect(html).toContain(g.form.previewLabel);
-      // The total and the button carry the catalogue's price of THAT treatment.
-      expect(html).toContain(g.form.pay.replace("{price}", "PRICE-BODY"));
-      expect(count(html, "PRICE-BODY")).toBeGreaterThanOrEqual(3);
-      expect(html).not.toContain("PRICE-FACIAL (");
-      // The preview is the card, with no price on it.
-      const preview = html.slice(html.indexOf(g.form.previewLabel));
-      expect(preview).not.toContain("PRICE-BODY");
-      expect(preview).toContain("ESS-XXXXXXXX");
+    test(`${locale}: a scheduled card says its day and its hour, whatever a day typed before said`, () => {
+      const day = { es: "14 de febrero de 2027", en: "14 February 2027" };
+      expect(
+        confirm(locale, { delivery: "date", deliverOn: "2027-02-14" }),
+      ).toContain(
+        f.scheduledFor
+          .replace("{date}", day[locale])
+          .replace("{time}", "08:00"),
+      );
+      const now = confirm(locale, { delivery: "now", deliverOn: "2027-02-14" });
+      expect(now).toContain(`>${f.fields.deliveryNow}<`);
+      expect(now).not.toContain("2027");
     });
 
-    test(`${locale}: the expiry is worked out, in an ICU plural, and the recipient's data is explained`, () => {
-      const html = studio(ALL, BODY_ID, locale);
+    test(`${locale}: the expiry is worked out, in an ICU plural, and left out rather than half said`, () => {
       const months = locale === "es" ? "durante 12 meses" : "for 12 months";
+      const html = confirm(locale);
       expect(html).toContain(months);
       expect(html).toContain("7 DATE");
-      expect(html).toContain(g.form.dataNote);
-      // Without the day the sentence is left out rather than half said.
-      const none = render(
-        <GiftStudio
-          items={ALL}
-          initialTierId={BODY_ID}
-          expiry={null}
-          bounds={BOUNDS}
-          deliveryTime="08:00"
-        />,
-        locale,
-      );
-      expect(none).not.toContain(months);
-      expect(none).toContain(g.form.dataNote);
+      expect(confirm(locale, {}, { expiry: null })).not.toContain(months);
     });
 
-    test(`${locale}: the terms box links the terms and the privacy policy`, () => {
-      const html = studio(ALL, BODY_ID, locale);
+    test(`${locale}: the terms box links the terms and the privacy policy, and says when it is owed`, () => {
+      const html = confirm(locale);
       // In her language: `/es/terms` on the Spanish page, never the English one.
       const prefix = locale === "es" ? "/es" : "";
-      expect(hrefs(html)).toContain(`${prefix}/terms`);
-      expect(hrefs(html)).toContain(`${prefix}/privacy`);
+      expect(hrefs(html)).toEqual([`${prefix}/terms`, `${prefix}/privacy`]);
       expect(html).toContain('type="checkbox"');
+      expect(html).not.toContain(f.errors.consent);
+      expect(confirm(locale, {}, { consentError: true })).toContain(
+        f.errors.consent,
+      );
+    });
+  }
+});
+
+describe("the steps", () => {
+  for (const locale of LOCALES) {
+    const g = MESSAGES[locale].gifts;
+    const nav = MESSAGES[locale].booking.nav;
+    const next = (label: string) => nav.nextWithLabel.replace("{label}", label);
+
+    test(`${locale}: nothing chosen, it opens on the treatments, with the whole way ahead in view`, () => {
+      const html = studio(ALL, null, locale);
+      for (const label of Object.values(g.steps)) {
+        expect(html).toContain(`>${label}</span>`);
+      }
+      expect(html).toContain(`>${g.headings.treatment}</h2>`);
+      expect(count(html, "<article")).toBe(3);
+      expect(html).not.toContain(g.form.fields.senderName);
+      // There is no going on without a treatment, and nothing to go back to.
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>/);
+      expect(html).not.toContain(nav.back);
     });
 
-    test(`${locale}: nothing to give says so, and draws no form`, () => {
+    test(`${locale}: a treatment chosen from the address opens on its card, with the way back to the treatments`, () => {
+      const html = studio(ALL, BODY_ID, locale);
+      expect(html).toContain(`>${g.headings.card}</h2>`);
+      expect(html).toContain(g.form.fields.senderName);
+      expect(html).toContain(nav.back);
+      expect(html).toContain(next(g.steps.delivery));
+      expect(html).not.toContain('disabled=""');
+      expect(count(html, "<article")).toBe(0);
+      // The preview is that treatment's card, with no price on it.
+      const preview = html.slice(html.indexOf(g.form.previewLabel));
+      expect(preview).toContain("Espira");
+      expect(preview).toContain("ESS-XXXXXXXX");
+      expect(html).not.toContain("PRICE-");
+    });
+
+    test(`${locale}: nothing to give says so, and draws no step`, () => {
       const html = studio([], null, locale);
       expect(html).toContain(g.catalog.empty);
-      expect(html).not.toContain("<form");
-      expect(html).not.toContain(g.form.heading);
+      expect(html).not.toContain("<h2");
+      expect(html).not.toContain("<button");
     });
 
-    test(`${locale}: a treatment in the address that is not on offer opens nothing`, () => {
+    test(`${locale}: a treatment in the address that is not on offer opens on the treatments`, () => {
       const html = studio([facial], BODY_ID, locale);
-      expect(html).toContain(g.form.chooseFirst);
+      expect(html).toContain(`>${g.headings.treatment}</h2>`);
+      expect(html).not.toContain(g.form.fields.senderName);
     });
   }
 });

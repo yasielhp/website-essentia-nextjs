@@ -6,8 +6,7 @@
   "header": {
     "title": "Regala una experiencia Essentia",
     "tagline": "Regala tiempo. Regala cuidado.",
-    "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
-    "cta": "Elegir tratamiento"
+    "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial."
   },
   "notices": {
     "thanks": {
@@ -19,8 +18,19 @@
       "body": "Puedes volver a intentarlo cuando quieras."
     }
   },
+  "steps": {
+    "treatment": "Tratamiento",
+    "card": "Tarjeta",
+    "delivery": "Envío",
+    "confirm": "Confirmar"
+  },
+  "headings": {
+    "treatment": "Elige un tratamiento",
+    "card": "Personaliza tu tarjeta",
+    "delivery": "¿A dónde la enviamos?",
+    "confirm": "Revisa tu regalo"
+  },
   "catalog": {
-    "heading": "Elige un tratamiento",
     "filters": {
       "label": "Filtrar tratamientos",
       "all": "Todos",
@@ -51,8 +61,6 @@
     }
   },
   "form": {
-    "heading": "Personaliza tu tarjeta",
-    "chooseFirst": "Elige un tratamiento para personalizar la tarjeta.",
     "fields": {
       "senderName": "Tu nombre",
       "senderEmail": "Tu correo",
@@ -66,6 +74,9 @@
       "deliverOn": "Fecha de envío"
     },
     "deliveryHint": "El correo se envía ese día a partir de las {time} (hora de Canarias). Puedes programarlo hasta {months, plural, one {# mes} other {# meses}} después de la compra.",
+    "scheduledFor": "{date}, a partir de las {time} (hora de Canarias)",
+    "receiptNote": "Aquí te enviaremos el justificante de la compra.",
+    "minutes": "{minutes} min",
     "errors": {
       "required": "Este campo es obligatorio.",
       "emailInvalid": "Revisa el correo: falta algo o hay un carácter de más.",
