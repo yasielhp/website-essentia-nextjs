@@ -1,4 +1,4 @@
--- NOT APPLIED YET to the live database: the owner's go-ahead is needed.
+-- APPLIED to the live database on 2026-12-25 (the VPS, as `postgres`, at the owner's go-ahead), and verified: the grants below, RLS on, not a definer.
 --
 -- A gift card given for one treatment and used for another (owner's decision
 -- of 2026-12-25, Terms 3.6): what the card is worth pays for any other
