@@ -178,6 +178,10 @@ export function consentScope(
   }
   granted.delete("essentia:write");
   if (addManageWrite) granted.add("essentia:write");
+  // Never an empty scope for the team: stored, it would read as "all".
+  if (granted.size === 0 && scopesForRole(role).length > 0) {
+    granted.add("mcp:read");
+  }
   return scopesForRole(role).filter((scope) => granted.has(scope));
 }
 

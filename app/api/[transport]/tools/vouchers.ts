@@ -73,7 +73,17 @@ export function registerVoucherTools(server: ToolServer): void {
       },
     },
     async (input, auth) => {
-      const { error } = await upsertBonusPlan(actorToken(auth), {
+      const token = actorToken(auth);
+      // The action's update of an id nobody has changes nothing and says ok.
+      if (
+        input.id &&
+        !(await fetchBonusPlans(token)).some((plan) => plan.id === input.id)
+      ) {
+        return refusal("not_found", {
+          not_found: "No bonus plan has that id.",
+        });
+      }
+      const { error } = await upsertBonusPlan(token, {
         ...(input.id ? { id: input.id } : {}),
         tierId: input.tier_id,
         sessions: input.sessions,

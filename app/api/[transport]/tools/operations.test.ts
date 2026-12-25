@@ -334,6 +334,11 @@ describe("coupons", () => {
 
   test("another coupon with that code is refused", async () => {
     ok(await call("create_coupon", coupon));
+    const limited = await call("create_coupon", {
+      ...coupon,
+      max_per_client: 3,
+    });
+    expect(said(limited)).toContain("already has that code");
     const other = await call("create_coupon", { ...coupon, percent: 20 });
     expect(said(other)).toContain("already has that code");
   });
@@ -443,6 +448,15 @@ describe("contacts and bookings", () => {
       notes: "x",
     });
     expect(said(result)).toContain("not as you last saw it");
+    expect(saves).toEqual([]);
+  });
+
+  test("a day or hour the edit screen does not offer is not written", async () => {
+    bookingDb();
+    for (const change of [{ time: "03:00" }, { date: "2020-01-01" }]) {
+      const result = await call("update_booking", { ...seen, ...change });
+      expect(said(result)).toContain("does not offer");
+    }
     expect(saves).toEqual([]);
   });
 

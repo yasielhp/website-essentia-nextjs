@@ -96,6 +96,8 @@ export function registerOperationTools(server: ToolServer): void {
           not_assigned:
             "That professional does not perform this session type (see list_staff).",
           slot_taken: "That professional already has a booking at that hour.",
+          not_offered:
+            "The dashboard does not offer that day or hour: a day from tomorrow to sixty days on, within the centre's hours.",
         });
       }
       return json({ saved: true, id: input.id });

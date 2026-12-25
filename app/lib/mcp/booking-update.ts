@@ -7,6 +7,11 @@ import {
 import { notifyStaffWhatsApp } from "@/actions/staff-whatsapp";
 import { SLOT_TAKEN } from "@/lib/bookings/slot-taken";
 import { getAdminClient } from "@/lib/insforge-admin";
+import {
+  getTimeSlotsForDashboard,
+  isAvailableDay,
+} from "@/utils/calendar-helpers";
+import { parseDurationMinutes } from "@/utils/format";
 
 /**
  * An assistant's change of a booking: what the dashboard's edit screen does
@@ -61,6 +66,7 @@ export type BookingUpdateResult =
         | "not_editable"
         | "not_assigned"
         | "slot_taken"
+        | "not_offered"
         | "invalid"
         | "failed";
     };
@@ -104,6 +110,24 @@ export async function updateBookingFromAssistant(
     email: change.client?.email ?? row.email ?? "",
     phone: change.client?.phone ?? row.phone,
   };
+
+  // A new day or hour is one the edit screen would offer: a day of its
+  // calendar (tomorrow to sixty days on) and a time of its grid.
+  if (next.date !== day || next.time !== hour) {
+    const [year, month, date] = (next.date ?? "").split("-").map(Number);
+    const picked = new Date(year!, month! - 1, date);
+    const offered = getTimeSlotsForDashboard(
+      picked,
+      undefined,
+      parseDurationMinutes(row.duration),
+    );
+    if (
+      (next.date !== day && !isAvailableDay(picked)) ||
+      !offered.some((slot) => slot.time === next.time)
+    ) {
+      return { ok: false, error: "not_offered" };
+    }
+  }
 
   if (next.staffId && next.staffId !== row.staff_id && row.tier_id) {
     const { data: assigned } = await db

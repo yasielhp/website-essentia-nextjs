@@ -1,10 +1,14 @@
+import { isDeepStrictEqual } from "node:util";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { actorToken } from "@/lib/mcp/actor";
 import { dayShape } from "@/lib/mcp/paging";
 import { refusal } from "@/lib/mcp/refusal";
 import { defineTool, fail, json, type ToolServer } from "@/lib/mcp/tool";
-import { newClientConditions } from "@/lib/coupons/eligibility";
+import {
+  newClientConditions,
+  parseEligibility,
+} from "@/lib/coupons/eligibility";
 import { canaryDayEnd, canaryDayStart } from "@/lib/coupons/form-state";
 import { getCouponCore, listCouponsCore } from "@/lib/coupons/read";
 import { eurosToCents, normalizeCouponCode } from "@/lib/coupons/rules";
@@ -136,7 +140,7 @@ export function registerCouponWriteTools(server: ToolServer): void {
         return json({ created: true, id: reply.id, code: reply.code });
       }
       if (reply.error === "code_taken") {
-        // A retry of a creation that did land.
+        // A retry of a creation that did land: every value the same.
         const list = await listCouponsCore(token);
         const code = normalizeCouponCode(input.code);
         const made = list.ok
@@ -144,11 +148,34 @@ export function registerCouponWriteTools(server: ToolServer): void {
           : undefined;
         if (
           made &&
-          made.name === input.name.trim() &&
-          made.discountType === input.discount_type &&
-          made.discountValue === value &&
-          made.startsAt === form.startsAt &&
-          made.endsAt === form.endsAt
+          isDeepStrictEqual(
+            {
+              name: made.name,
+              discountType: made.discountType,
+              discountValue: made.discountValue,
+              serviceIds: [...made.serviceIds].sort(),
+              tierIds: [...made.tierIds].sort(),
+              startsAt: made.startsAt,
+              endsAt: made.endsAt,
+              maxRedemptions: made.maxRedemptions,
+              maxPerClient: made.maxPerClient,
+              eligibility: made.eligibility,
+              active: made.active,
+            },
+            {
+              name: input.name.trim(),
+              discountType: form.discountType,
+              discountValue: form.discountValue,
+              serviceIds: [...form.serviceIds].sort(),
+              tierIds: form.tierIds.map((id) => id.toLowerCase()).sort(),
+              startsAt: form.startsAt,
+              endsAt: form.endsAt,
+              maxRedemptions: form.maxRedemptions,
+              maxPerClient: form.maxPerClient,
+              eligibility: parseEligibility(form.eligibility),
+              active: form.active,
+            },
+          )
         ) {
           return json({
             created: false,

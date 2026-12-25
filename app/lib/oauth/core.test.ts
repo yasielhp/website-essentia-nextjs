@@ -310,6 +310,12 @@ describe("essentia:write is only ever granted by its own box", () => {
     ]);
   });
 
+  it("asked alone and left unticked is a read connection, not an empty one", () => {
+    expect(consentScope("essentia:write", "admin", false)).toEqual([
+      "mcp:read",
+    ]);
+  });
+
   it("is never granted to a partner, a client or nobody", () => {
     for (const role of ["partner", "client", null]) {
       expect(consentScope(asked, role, true, true)).toEqual([]);
