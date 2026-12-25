@@ -45,3 +45,25 @@ export async function purgeOldAuthEvents(
     return { ok: false };
   }
 }
+
+/** A day is far past the half hour the public form counts back. */
+const PUBLIC_HOLDS_RETENTION_MS = 86_400_000;
+
+/** Empties the public form's shared brake (`public_holds`). Best effort. */
+export async function purgeOldHolds(now: Date = new Date()): Promise<void> {
+  try {
+    const { error } = await getAdminClient()
+      .database.from("public_holds")
+      .delete()
+      .lt(
+        "created_at",
+        new Date(now.getTime() - PUBLIC_HOLDS_RETENTION_MS).toISOString(),
+      );
+    if (error) console.error("[public-holds] purge failed:", error.message);
+  } catch (error) {
+    console.error(
+      "[public-holds] purge failed:",
+      error instanceof Error ? error.message : "unknown",
+    );
+  }
+}

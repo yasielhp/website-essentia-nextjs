@@ -43,6 +43,7 @@ beforeAll(async () => {
     purgeOldAuthEvents: async () => {
       purged += 1;
     },
+    purgeOldHolds: async () => {},
   }));
   mock.module("@/lib/calendar-sync", () => ({
     ...real.sync,

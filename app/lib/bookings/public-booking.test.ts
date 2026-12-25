@@ -1561,3 +1561,76 @@ describe("the last step: the coupon", () => {
     expect(admin.log.length).toBeGreaterThan(0);
   });
 });
+
+describe("one person's booking never names another", () => {
+  test("a draft that changes address lets go of the first one's contact", async () => {
+    const first = await actions.savePublicDraft(null, details());
+    expect(only().contact_id).toBe(CONTACT);
+    await actions.savePublicDraft(
+      null,
+      details({
+        draftId: (first as { bookingId: string }).bookingId,
+        contactId: null,
+        email: "someone@else.com",
+      }),
+    );
+    expect(only()).toMatchObject({
+      email: "someone@else.com",
+      contact_id: null,
+    });
+  });
+
+  test("the same address with no contact this time keeps the one it had", async () => {
+    const first = await actions.savePublicDraft(null, details());
+    await actions.savePublicDraft(
+      null,
+      details({
+        draftId: (first as { bookingId: string }).bookingId,
+        contactId: null,
+      }),
+    );
+    expect(only().contact_id).toBe(CONTACT);
+  });
+});
+
+describe("one caller cannot fill the calendar by changing address", () => {
+  const confirmFrom = (ip: string | null, n: number) =>
+    core.confirmPublicBookingCore(
+      null,
+      confirmation({
+        draftId: null,
+        contactId: null,
+        email: `visitor${n}@example.com`,
+        // A day each, so the hour is always free.
+        date: `2099-08-${String(n + 1).padStart(2, "0")}`,
+      }),
+      // Fresh limiters each time: another instance of the server.
+      { visitor: { claims: null, ip }, limiters: core.createPublicLimiters() },
+    );
+
+  test("past the cap she is refused, on any instance; another caller is not", async () => {
+    tables.public_holds = [];
+    for (let n = 0; n < core.MAX_HOLDS_PER_CALLER; n++) {
+      expect((await confirmFrom("203.0.113.9", n)).kind).toBe("created");
+    }
+    const held = tables.bookings.length;
+    expect(await confirmFrom("203.0.113.9", held)).toEqual({
+      kind: "rate_limited",
+    });
+    expect(tables.bookings).toHaveLength(held);
+    expect((await confirmFrom("198.51.100.7", held)).kind).toBe("created");
+    // The address itself is never written.
+    expect(JSON.stringify(tables.public_holds)).not.toContain("203.0.113.9");
+  });
+
+  test("without the table (before its migration) a client still books", async () => {
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      failure = { table: "public_holds", kind: "insert" };
+      expect((await confirmFrom("203.0.113.9", 1)).kind).toBe("created");
+    } finally {
+      console.error = quiet;
+    }
+  });
+});

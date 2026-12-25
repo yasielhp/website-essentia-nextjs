@@ -35,6 +35,8 @@ export type FakeTables = {
   service_settings: Row[];
   /** Only for the tests that read who is of the team. */
   profiles?: Row[];
+  /** Only for the tests of the public form's shared brake. */
+  public_holds?: Row[];
   /** Only for the tests that read a booking's history. */
   booking_events?: Row[];
 };
@@ -215,7 +217,13 @@ export function fakeBookingsDb(
     }
 
     const found = rows.filter((r) => matches(r, filters));
+    const counted = chain.some(
+      (s) =>
+        s.name === "select" &&
+        (s.args[1] as { count?: string } | undefined)?.count,
+    );
     return {
+      ...(counted ? { count: found.length } : {}),
       data: wantsOne ? (found[0] ? { ...found[0] } : null) : found,
       error: null,
     };

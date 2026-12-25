@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { authenticate } from "@/lib/auth-guard";
@@ -18,6 +19,8 @@ import type { ConfirmCouponRefused } from "@/lib/coupons/types";
 import { normalizeEmail } from "@/utils/contact";
 import { readServiceState } from "@/lib/services/read-state";
 import { isOffered } from "@/lib/services/state";
+import { signingSecret } from "@/lib/env";
+import { UNPAID_EXPIRY_MS } from "./expire-unpaid";
 import { isSlotTaken } from "./slot-taken";
 import { holdsClaim } from "./draft-claim";
 import { sessionStartsAt } from "./cancellation-window";
@@ -199,6 +202,11 @@ export const PUBLIC_LIMITS = { draft: 10, time: 60, confirm: 10 } as const;
 const TEN_MINUTES = 10 * 60_000;
 /** How many bookings one address may keep waiting for their payment. */
 export const MAX_PENDING_PER_EMAIL = 3;
+/**
+ * How many hours one caller may take in the time an unpaid booking holds its
+ * own, whatever addresses she types (a household or an office share one).
+ */
+export const MAX_HOLDS_PER_CALLER = 8;
 
 export type PublicLimiters = {
   draft: RateLimiter;
@@ -505,6 +513,43 @@ async function pendingHolds(
 }
 
 /**
+ * Whether this caller may hold one more hour, whatever addresses she types.
+ *
+ * The brake in memory is each instance's own and the cap above counts the
+ * address typed, so neither stops one caller from filling the calendar. This
+ * one is shared: a row per confirmation in `public_holds` (the caller as a
+ * keyed hash, never the address), written BEFORE counting so that calls at the
+ * same moment see each other. Without the table, or with no address to count
+ * by, it lets her through: a real client is worth more than the brake.
+ */
+async function holdAllowed(
+  db: Db,
+  ip: string | null,
+  now: number,
+): Promise<boolean> {
+  if (!ip) return true;
+  try {
+    const caller = createHmac("sha256", signingSecret("booking-claim"))
+      .update(`public-hold:${ip}`)
+      .digest("hex");
+    const { error } = await db
+      .from("public_holds")
+      .insert([{ caller, created_at: new Date(now).toISOString() }]);
+    if (error) throw error;
+    const { count, error: readError } = await db
+      .from("public_holds")
+      .select("id", { count: "exact", head: true })
+      .eq("caller", caller)
+      .gte("created_at", new Date(now - UNPAID_EXPIRY_MS).toISOString());
+    if (readError) throw readError;
+    return (count ?? 0) <= MAX_HOLDS_PER_CALLER;
+  } catch (err) {
+    console.error("[booking] the caller's holds could not be counted:", err);
+    return true;
+  }
+}
+
+/**
  * The professional who will see her: the one she chose, if that hour is
  * offered and free for her; otherwise, when she left it to the centre, the
  * first assigned person for whom it is. Null when nobody has it.
@@ -557,6 +602,20 @@ export async function savePublicDraftCore(
     const columns = bookingColumns(input, choice.tier, session, contactId);
 
     if (input.draftId && holdsClaim(deps.visitor.claims, input.draftId)) {
+      // Another address and no contact of its own: the old one is let go, or
+      // the booking would name one person and write to another.
+      if (!contactId) {
+        const { data: old, error: oldError } = await db
+          .from("bookings")
+          .select("email")
+          .eq("id", input.draftId)
+          .maybeSingle();
+        if (oldError) return { ok: false, error: "failed" };
+        const before = (old as { email: string | null } | null)?.email;
+        if (normalizeEmail(before ?? "") !== normalizeEmail(input.email)) {
+          columns.contact_id = null;
+        }
+      }
       const { data, error } = await db
         .from("bookings")
         .update(columns)
@@ -762,6 +821,11 @@ export async function confirmPublicBookingCore(
       // booking goes on without it.
       if (decision.kind === "attach") couponId = decision.couponId;
     }
+    // Last, so an answer that writes nothing spends nothing.
+    if (!(await holdAllowed(db, deps.visitor.ip, now))) {
+      return { kind: "rate_limited" };
+    }
+
     // Only when a coupon is attached does the payload mention the column.
     const coupon = couponId ? { coupon_id: couponId } : {};
 

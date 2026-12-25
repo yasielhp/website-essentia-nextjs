@@ -103,6 +103,9 @@ export async function loadConsentByToken(
 /**
  * The link to put in an email, or null when there is nothing to ask: the
  * client already signed, the contact cannot be found, or the lookup failed.
+ *
+ * The link opens the contact's details, so it only ever goes to HER address:
+ * with an `email`, a `contactId` of another address asks for nothing.
  * Never throws — a confirmation must go out whether or not this works.
  */
 export async function pendingConsentUrl(
@@ -111,14 +114,18 @@ export async function pendingConsentUrl(
 ): Promise<string | null> {
   try {
     let contactId = who.contactId ?? null;
-    if (!contactId && who.email) {
-      const { data } = await getAdminClient()
+    const address = who.email?.trim().toLowerCase();
+    if (address) {
+      const contacts = getAdminClient()
         .database.from("contacts")
-        .select("id")
-        .eq("email", who.email.trim().toLowerCase())
+        .select("id, email");
+      const { data } = await (
+        contactId ? contacts.eq("id", contactId) : contacts.eq("email", address)
+      )
         .limit(1)
         .maybeSingle();
-      contactId = (data as { id: string } | null)?.id ?? null;
+      const row = data as { id: string; email: string | null } | null;
+      contactId = row?.email?.trim().toLowerCase() === address ? row.id : null;
     }
     if (!contactId) return null;
 
