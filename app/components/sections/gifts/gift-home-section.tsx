@@ -42,8 +42,8 @@ function GiftHomeCard({
     copy && tCard.has(`${copy}.phrase`) ? tCard(`${copy}.phrase`) : null;
 
   return (
-    <article className="bg-petroleum-800 relative flex h-full flex-col overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
-      <div className="bg-petroleum-600 relative aspect-4/3">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-white text-left">
+      <div className="bg-sand-100 relative aspect-4/3">
         {item.image && (
           <Image
             src={item.image}
@@ -55,23 +55,23 @@ function GiftHomeCard({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-6">
-        <p className="text-sand-500 text-xs tracking-[0.3em] uppercase">
+        <p className="text-petroleum-400 text-xs tracking-[0.3em] uppercase">
           {tCatalog(`groups.${item.group}`)}
         </p>
-        <h3 className="font-display text-sand-50 text-2xl text-balance">
+        <h3 className="font-display text-petroleum-700 text-2xl text-balance">
           {item.name}
         </h3>
         {phrase && (
-          <p className="text-sand-100 text-sm text-balance">{phrase}</p>
+          <p className="text-petroleum-500 text-sm text-balance">{phrase}</p>
         )}
-        <p className="text-sand-500 mt-auto pt-1 text-sm tracking-wide">
+        <p className="text-petroleum-400 mt-auto pt-1 text-sm tracking-wide">
           {tCatalog("meta", { minutes: item.minutes, price: item.priceText })}
         </p>
         {/* The link covers the whole card (`after:inset-0`), so the picture
             opens it too; its name says which treatment, so a list of links
             read aloud tells them apart. */}
         <Button
-          variant="outline-white"
+          variant="outline"
           size="md"
           href={giftsHref(locale, item.tierId)}
           aria-label={`${t("give")}: ${item.name}`}
@@ -113,7 +113,7 @@ export function GiftHomeSectionView({
           </ul>
         )}
         <Button
-          variant="white"
+          variant="outline-white"
           size="md"
           href={giftsHref(locale)}
           className={`${items.length > 0 ? "mt-12" : "mt-8"} w-full sm:w-auto`}
