@@ -670,23 +670,23 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
     id: "essentia-signature",
     title: "Essentia Signature",
     description:
-      "Our most complete ritual: exfoliation, hydrating wrap, rejuvenating facial and full-body massage for a premium renewal experience.",
-    body: "Essentia is our most exclusive ritual, designed to revitalise the skin, restore balance in the body and turn self-care into a complete sensory experience.\n\nIt opens with a natural-fibre body peeling to renew the skin and prepare it to take in the actives. An ultra-hydrating, toning wrap then brings nourishment, softness and comfort to the body.\n\nThe experience continues with a rejuvenating facial and craniofacial massage, using high-end products such as Aurum Cream, formulated with micro-active gold and aloe vera to bring radiance, hydration and an immediate sense of freshness and renewal.\n\nTo close, a relaxing full-body massage helps release tension, deepen the feeling of rest and finish the ritual in a state of profound wellbeing.\n\nAs a final touch, we include an exclusive wash bag with selected products from the treatment, so the Essentia experience stays with you beyond the session.",
+      "A facial, body and sensory experience in which the excellence of manual techniques meets the pleasure of feeling cared for.",
+    body: "Essentia Signature is the most complete expression of our philosophy of care. A signature experience that brings together facial, body and sensory care, combining specialised manual techniques with carefully selected cosmetics.\n\nA journey through three stages, conceived to renew, revitalise and restore, respecting the needs and the individuality of each person.\n\nScents, textures, music, lighting and temperature accompany every moment, creating an atmosphere of intimacy and wellbeing in which nothing is left to chance. An experience that cares for the skin, releases tension and invites you to recover your calm.\n\nTwo hours in which there is nothing else you need to take care of.",
     highlights: [
       {
-        title: "Complete body renewal",
+        title: "01 · Renew",
         description:
-          "Natural-fibre peeling and a hydrating wrap to soften, nourish and bring comfort back to the skin.",
+          "Cleansing, exfoliation and renewal of the skin. An awakening of the senses.",
       },
       {
-        title: "Rejuvenating facial",
+        title: "02 · Revitalise",
         description:
-          "A facial ritual with craniofacial massage, Aurum Cream, micro-active gold and aloe vera for radiance, hydration and freshness.",
+          "Personalised care and manual techniques that favour radiance, vitality and comfort.",
       },
       {
-        title: "Premium wellbeing",
+        title: "03 · Restore",
         description:
-          "A full-body massage and an exclusive wash bag, so the experience carries on past the treatment.",
+          "Intensive hydration, release of tension and deep relaxation.",
       },
     ],
     durations: ["120 min"],

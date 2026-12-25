@@ -115,7 +115,7 @@
       },
       "essentia-signature": {
         "title": "Essentia Signature",
-        "description": "Nuestro ritual más completo: exfoliación, envoltura hidratante, facial rejuvenecedor y masaje corporal para una experiencia premium de renovación."
+        "description": "Una experiencia facial, corporal y sensorial en la que la excelencia de las técnicas manuales se une al placer de sentirse cuidado."
       }
     },
     "serviceDetail": {
@@ -317,21 +317,28 @@
       },
       "essentia-signature": {
         "title": "Essentia Signature",
-        "description": "Nuestro ritual más completo: una experiencia premium de renovación corporal y facial que combina exfoliación, envoltura hidratante, facial rejuvenecedor y masaje de cuerpo completo.",
-        "body": "Essentia es nuestro ritual más exclusivo, diseñado para revitalizar la piel, restaurar el equilibrio corporal y transformar el cuidado personal en una experiencia sensorial completa.\n\nEl tratamiento comienza con un peeling corporal de fibras naturales para renovar la piel y prepararla para absorber mejor los activos. Después, una envoltura ultrahidratante y tonificante aporta nutrición, suavidad y confort al cuerpo.\n\nLa experiencia continúa con un facial rejuvenecedor con masaje cráneo-facial, utilizando productos de alta gama como Aurum Cream, formulada con oro microactivo y aloe vera para aportar luminosidad, hidratación y una sensación inmediata de frescura y renovación.\n\nPara finalizar, un masaje relajante de cuerpo completo ayuda a liberar tensiones, mejorar la sensación de descanso y cerrar el ritual con un estado profundo de bienestar.\n\nComo detalle final, incluimos un neceser exclusivo con productos seleccionados del tratamiento para que la experiencia Essentia te acompañe más allá de la sesión.",
+        "description": "Nuestra expresión más completa del cuidado. Una experiencia facial, corporal y sensorial en la que la excelencia de las técnicas manuales se une al placer de sentirse cuidado.",
+        "aboutHeading": "Sobre esta experiencia",
+        "body": "Essentia Signature representa la expresión más completa de nuestra filosofía de cuidado. Una experiencia de autor que integra el cuidado facial, corporal y sensorial, combinando técnicas manuales especializadas y cosmética cuidadosamente seleccionada.\n\nUn recorrido a través de tres etapas concebidas para renovar, revitalizar y restaurar, respetando las necesidades y la individualidad de cada persona.\n\nLos aromas, las texturas, la música, la iluminación y la temperatura acompañan cada momento, creando una atmósfera de intimidad y bienestar en la que nada es casual. Una experiencia que cuida la piel, libera tensiones e invita a recuperar la calma.\n\nDos horas en las que no tienes que ocuparte de nada más.",
+        "closing": "Una experiencia creada por Essentia, que solo puede vivirse en Essentia.",
+        "highlightsHeading": "Tres etapas. Una experiencia.",
         "highlights": {
           "0": {
-            "title": "Renovación corporal completa",
-            "description": "Peeling de fibras naturales y envoltura hidratante para suavizar, nutrir y devolver confort a la piel."
+            "title": "01 · Renew — Renovar",
+            "description": "Limpieza, exfoliación y renovación de la piel. Un despertar de los sentidos."
           },
           "1": {
-            "title": "Facial rejuvenecedor",
-            "description": "Ritual facial con masaje cráneo-facial, Aurum Cream, oro microactivo y aloe vera para aportar luminosidad, hidratación y frescura."
+            "title": "02 · Revitalize — Revitalizar",
+            "description": "Cuidado personalizado y técnicas manuales que favorecen la luminosidad, la vitalidad y el confort."
           },
           "2": {
-            "title": "Bienestar premium",
-            "description": "Masaje corporal completo y un neceser exclusivo para prolongar la experiencia más allá del tratamiento."
+            "title": "03 · Restore — Restaurar",
+            "description": "Hidratación intensiva, liberación de tensiones y relajación profunda."
           }
+        },
+        "seal": {
+          "label": "El sello Essentia",
+          "text": "experiencia de autor · excelencia manual · cuidado multisensorial · atención exclusiva y personalizada."
         }
       },
       "anesis": {

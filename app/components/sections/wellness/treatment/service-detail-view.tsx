@@ -173,7 +173,11 @@ function ServiceDetails({ service }: DetailProps) {
             {/* Body text */}
             <div>
               <h2 className="font-display text-petroleum-700 text-3xl md:text-4xl">
-                {t("aboutHeading")}
+                {/* Optional: a treatment presented as something else (an
+                    experience) says so in its own heading. */}
+                {t.has(`${service.id}.aboutHeading`)
+                  ? t(`${service.id}.aboutHeading`)
+                  : t("aboutHeading")}
               </h2>
               {/* Paragraphs are separated by a blank line in the message */}
               <div className="mt-6 flex flex-col gap-4">
@@ -203,7 +207,13 @@ function ServiceDetails({ service }: DetailProps) {
               </div>
             </div>
 
-            {/* Highlights grid */}
+            {/* Highlights grid, under a heading of its own where they are
+                the stages of one session rather than three qualities. */}
+            {t.has(`${service.id}.highlightsHeading`) && (
+              <h2 className="font-display text-petroleum-700 -mb-4 text-2xl md:text-3xl">
+                {t(`${service.id}.highlightsHeading`)}
+              </h2>
+            )}
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               {(service.highlights ?? []).map((_, i) => {
                 // The position is the translation key, so the resolved title
@@ -219,6 +229,16 @@ function ServiceDetails({ service }: DetailProps) {
                 );
               })}
             </div>
+
+            {/* Optional: the line that signs the treatment. */}
+            {t.has(`${service.id}.seal.text`) && (
+              <p className="text-petroleum-500 text-center text-sm leading-relaxed text-balance">
+                <strong className="text-petroleum-700 font-medium">
+                  {t(`${service.id}.seal.label`)}:
+                </strong>{" "}
+                {t(`${service.id}.seal.text`)}
+              </p>
+            )}
           </div>
         </div>
       </div>

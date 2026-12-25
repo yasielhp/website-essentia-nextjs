@@ -115,7 +115,7 @@
       },
       "essentia-signature": {
         "title": "Essentia Signature",
-        "description": "Our most complete ritual: exfoliation, hydrating wrap, rejuvenating facial and full-body massage for a premium renewal experience."
+        "description": "A facial, body and sensory experience in which the excellence of manual techniques meets the pleasure of feeling cared for."
       }
     },
     "serviceDetail": {
@@ -317,21 +317,28 @@
       },
       "essentia-signature": {
         "title": "Essentia Signature",
-        "description": "Our most complete ritual: a premium body and facial renewal experience combining exfoliation, a hydrating wrap, a rejuvenating facial and a full-body massage.",
-        "body": "Essentia is our most exclusive ritual, designed to revitalise the skin, restore balance in the body and turn self-care into a complete sensory experience.\n\nIt opens with a natural-fibre body peeling to renew the skin and prepare it to take in the actives. An ultra-hydrating, toning wrap then brings nourishment, softness and comfort to the body.\n\nThe experience continues with a rejuvenating facial and craniofacial massage, using high-end products such as Aurum Cream, formulated with micro-active gold and aloe vera to bring radiance, hydration and an immediate sense of freshness and renewal.\n\nTo close, a relaxing full-body massage helps release tension, deepen the feeling of rest and finish the ritual in a state of profound wellbeing.\n\nAs a final touch, we include an exclusive wash bag with selected products from the treatment, so the Essentia experience stays with you beyond the session.",
+        "description": "Our most complete expression of care. A facial, body and sensory experience in which the excellence of manual techniques meets the pleasure of feeling cared for.",
+        "aboutHeading": "About this experience",
+        "body": "Essentia Signature is the most complete expression of our philosophy of care. A signature experience that brings together facial, body and sensory care, combining specialised manual techniques with carefully selected cosmetics.\n\nA journey through three stages, conceived to renew, revitalise and restore, respecting the needs and the individuality of each person.\n\nScents, textures, music, lighting and temperature accompany every moment, creating an atmosphere of intimacy and wellbeing in which nothing is left to chance. An experience that cares for the skin, releases tension and invites you to recover your calm.\n\nTwo hours in which there is nothing else you need to take care of.",
+        "closing": "An experience created by Essentia, which can only be lived at Essentia.",
+        "highlightsHeading": "Three stages. One experience.",
         "highlights": {
           "0": {
-            "title": "Complete body renewal",
-            "description": "Natural-fibre peeling and a hydrating wrap to soften, nourish and bring comfort back to the skin."
+            "title": "01 · Renew",
+            "description": "Cleansing, exfoliation and renewal of the skin. An awakening of the senses."
           },
           "1": {
-            "title": "Rejuvenating facial",
-            "description": "A facial ritual with craniofacial massage, Aurum Cream, micro-active gold and aloe vera for radiance, hydration and freshness."
+            "title": "02 · Revitalise",
+            "description": "Personalised care and manual techniques that favour radiance, vitality and comfort."
           },
           "2": {
-            "title": "Premium wellbeing",
-            "description": "A full-body massage and an exclusive wash bag, so the experience carries on past the treatment."
+            "title": "03 · Restore",
+            "description": "Intensive hydration, release of tension and deep relaxation."
           }
+        },
+        "seal": {
+          "label": "The Essentia seal",
+          "text": "signature experience · manual excellence · multisensory care · exclusive, personalised attention."
         }
       },
       "anesis": {

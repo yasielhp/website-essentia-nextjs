@@ -84,6 +84,9 @@ describe("a closing line is set in bold by the page, for any treatment that has 
         .map(([id]) => id)
         .sort();
     expect(withClosing(es)).toEqual(withClosing(en));
-    expect(withClosing(es)).toEqual(["drenaje-linfatico"]);
+    expect(withClosing(es)).toEqual([
+      "drenaje-linfatico",
+      "essentia-signature",
+    ]);
   });
 });

@@ -292,6 +292,40 @@ describe("the page of one treatment", () => {
     });
   }
 
+  // Essentia Signature presents itself as an experience in three stages: its
+  // own headings and its closing line. The common page keeps the common ones.
+  for (const locale of LOCALES) {
+    test(`(${locale}) Essentia Signature has its own headings, its three stages in order and its seal; another treatment has none of them`, () => {
+      const messages = MESSAGES[locale].wellness.treatments.serviceDetail;
+      const words = messages["essentia-signature"];
+      const page = (id: string) =>
+        render(
+          <ServiceDetailView
+            service={manualTherapyTreatments.find((s) => s.id === id)!}
+            bookingHref={BOOK}
+            backHref="/wellness/manual-therapies#treatments"
+          />,
+          locale,
+        );
+      const html = page("essentia-signature");
+      const order = [
+        `${words.aboutHeading}</h2>`,
+        `${words.closing}</strong>`,
+        `${words.highlightsHeading}</h2>`,
+        ...Object.values(words.highlights).map(({ title }) => `${title}</h3>`),
+        `${words.seal.label}:</strong> ${words.seal.text}`,
+      ].map((text) => html.replaceAll("<!-- -->", "").indexOf(text));
+      expect(order.every((at) => at > -1)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      expect(html).not.toContain(`${messages.aboutHeading}</h2>`);
+
+      const other = page("espira");
+      expect(other).toContain(`${messages.aboutHeading}</h2>`);
+      expect(other).not.toContain(words.highlightsHeading);
+      expect(other).not.toContain(words.seal.label);
+    });
+  }
+
   test("and no voucher is offered: the plans are not even read while it cannot be booked", () => {
     const source = readFileSync(
       join(
