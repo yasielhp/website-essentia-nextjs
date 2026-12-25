@@ -20,6 +20,7 @@ import {
 import { bonusExpiry, bonusToday } from "@/lib/bonuses/expiry";
 import { bonusLabelEs } from "@/lib/bonuses/label";
 import { readBonusUses } from "@/lib/bonuses/uses";
+import { DESK_METHODS } from "@/lib/payments/methods";
 import { bonusPlanSchema } from "@/lib/schemas";
 import type {
   BonusBooking,
@@ -29,7 +30,7 @@ import type {
   ContactBonus,
 } from "@/types/bonus";
 
-const PAID_METHODS: BonusPaidMethod[] = ["cash", "card", "transfer", "other"];
+const PAID_METHODS: readonly BonusPaidMethod[] = DESK_METHODS;
 
 async function authorize(
   accessToken: string | null,
@@ -212,13 +213,38 @@ export async function grantContactBonus(
     planId: string;
     paidMethod: BonusPaidMethod;
     notes?: string;
+    /** The bonus's own id, so a retried sale does not make a second one. */
+    requestId?: string;
   },
 ): Promise<{ error: string | null }> {
   const actor = await authorize(accessToken);
   if (!actor) return { error: "forbidden" };
   if (!PAID_METHODS.includes(input.paidMethod)) return { error: "invalid" };
+  const { requestId } = input;
+  if (requestId !== undefined && !z.guid().safeParse(requestId).success) {
+    return { error: "invalid" };
+  }
 
   const db = getAdminClient().database;
+  if (requestId) {
+    // The same sale asked again is answered as done; the id of another sale
+    // is refused.
+    const { data: made, error: readError } = await db
+      .from("contact_bonuses")
+      .select("contact_id, plan_id")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (readError) return { error: "db" };
+    const sold = made as { contact_id: string; plan_id: string | null } | null;
+    if (sold) {
+      return {
+        error:
+          sold.contact_id === input.contactId && sold.plan_id === input.planId
+            ? null
+            : "request_used",
+      };
+    }
+  }
   const { data: planData } = await db
     .from("bonus_plans")
     .select("id, tier_id, sessions, price_eur, validity_days, active")
@@ -237,6 +263,7 @@ export async function grantContactBonus(
   const purchasedAt = bonusToday();
   const { error } = await db.from("contact_bonuses").insert([
     {
+      ...(requestId ? { id: requestId } : {}),
       contact_id: input.contactId,
       plan_id: plan.id,
       tier_id: plan.tier_id,

@@ -1709,7 +1709,7 @@
     },
     "mcp": {
       "title": "Connect with ChatGPT or Claude",
-      "hint": "Let an assistant look up Essentia's services and availability and prepare blog drafts. There is no key to copy: the assistant will ask you to sign in and approve.",
+      "hint": "Let an assistant look things up in Essentia, prepare blog drafts and, if you allow it, manage bookings, contacts, vouchers, coupons and gift cards within your role. No keys to copy: the assistant asks you to sign in and approve.",
       "urlLabel": "MCP server address",
       "copy": "Copy",
       "copied": "Copied",

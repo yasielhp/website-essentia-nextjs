@@ -21,6 +21,8 @@ import { SUPPORTED_SCOPES } from "@/lib/oauth/core";
 
 export const MCP_READ_SCOPE = "mcp:read";
 export const BLOG_WRITE_SCOPE = "blog:write";
+export const MANAGE_WRITE_SCOPE = "essentia:write";
+export type WriteScope = typeof BLOG_WRITE_SCOPE | typeof MANAGE_WRITE_SCOPE;
 
 /** What a connection asks for: everything the server offers (the role caps it). */
 export const CONNECT_SCOPES: readonly string[] = [...SUPPORTED_SCOPES];
@@ -68,27 +70,31 @@ export function withConnectScopes(response: Response): Response {
 }
 
 /**
- * What a write tool hands back when the connection was granted `mcp:read`
- * only: the RFC 6750 challenge ChatGPT reads from `_meta["mcp/www_authenticate"]`
- * of a tool result to run the authorization again with the missing scope.
+ * What a write tool hands back when the connection lacks its scope: the
+ * RFC 6750 challenge ChatGPT reads from `_meta["mcp/www_authenticate"]` of a
+ * tool result to run the authorization again. It names what the connection
+ * already holds too, so asking for one write never drops the other.
  */
-export function insufficientScopeChallenge(origin: string): string {
+export function insufficientScopeChallenge(
+  origin: string,
+  scope: WriteScope = BLOG_WRITE_SCOPE,
+  held: readonly string[] = [],
+): string {
+  const wanted = new Set([MCP_READ_SCOPE, scope, ...held]);
   return [
     'Bearer error="insufficient_scope"',
-    'error_description="This connection cannot write to the blog"',
-    `scope="${[MCP_READ_SCOPE, BLOG_WRITE_SCOPE].join(" ")}"`,
+    'error_description="This connection cannot write"',
+    `scope="${CONNECT_SCOPES.filter((s) => wanted.has(s)).join(" ")}"`,
     `resource_metadata="${resourceMetadataUrl(origin)}"`,
   ].join(", ");
 }
 
 /** The per-tool declaration of the scopes it needs (OpenAI's `securitySchemes`). */
-export function securitySchemesFor(needsWrite: boolean) {
+export function securitySchemesFor(write: WriteScope | null) {
   return [
     {
       type: "oauth2" as const,
-      scopes: needsWrite
-        ? [MCP_READ_SCOPE, BLOG_WRITE_SCOPE]
-        : [MCP_READ_SCOPE],
+      scopes: write ? [MCP_READ_SCOPE, write] : [MCP_READ_SCOPE],
     },
   ];
 }

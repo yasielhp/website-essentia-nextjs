@@ -83,7 +83,10 @@ export default async function AuthorizePage({ searchParams }: Props) {
   // asked for, capped by the role), so the screen never promises a permission
   // the connection will not hold; and, when it did not ask for the blog's
   // write scope, whether she may add it herself.
-  const { canDraft, mayAddDraft } = consentChoices(params.scope, role);
+  const { canDraft, mayAddDraft, mayAddManage } = consentChoices(
+    params.scope,
+    role,
+  );
 
   return (
     <Card>
@@ -103,6 +106,7 @@ export default async function AuthorizePage({ searchParams }: Props) {
         allowed={allowed}
         canDraft={canDraft}
         mayAddDraft={mayAddDraft}
+        mayAddManage={mayAddManage}
         params={{
           clientId: params.clientId,
           redirectUri: params.redirectUri,

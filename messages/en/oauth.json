@@ -13,6 +13,7 @@
     "canRead": "See the services and the availability of Essentia.",
     "canDraft": "Create blog drafts. Nothing is ever published without a person doing it from the dashboard.",
     "addDraft": "Also allow creating and editing blog drafts. Nothing is ever published without a person doing it from the dashboard.",
+    "addManage": "Also allow managing bookings, contacts, vouchers, coupons and gift cards, within your role. It can record payments, cancel and email clients.",
     "allow": "Allow",
     "allowing": "Connecting…",
     "cancel": "Cancel",

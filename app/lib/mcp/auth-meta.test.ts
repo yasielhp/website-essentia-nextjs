@@ -46,7 +46,7 @@ describe("what a connection is told to ask for", () => {
     const res = withConnectScopes(await gate(post()));
     expect(res.status).toBe(401);
     const challenge = res.headers.get("WWW-Authenticate")!;
-    expect(challenge).toContain('scope="mcp:read blog:write"');
+    expect(challenge).toContain('scope="mcp:read blog:write essentia:write"');
     expect(challenge).toContain('error="invalid_token"');
     expect(challenge).toContain(
       `resource_metadata="${resourceMetadataUrl(ORIGIN)}"`,
@@ -75,14 +75,17 @@ describe("what a connection is told to ask for", () => {
       }),
     );
     expect(res.headers.get("WWW-Authenticate")).toBe(
-      'Bearer error="insufficient_scope", scope="mcp:read blog:write"',
+      'Bearer error="insufficient_scope", scope="mcp:read blog:write essentia:write"',
     );
   });
 
   test("asking for every scope grants the team both, and nobody else anything", () => {
     const asked = CONNECT_SCOPES.join(" ");
-    expect(grantedScopes(asked, "staff")).toEqual(["mcp:read", "blog:write"]);
-    expect(grantedScopes(asked, "admin")).toEqual(["mcp:read", "blog:write"]);
+    const all = ["mcp:read", "blog:write", "essentia:write"] as ReturnType<
+      typeof grantedScopes
+    >;
+    expect(grantedScopes(asked, "staff")).toEqual(all);
+    expect(grantedScopes(asked, "admin")).toEqual(all);
     expect(grantedScopes(asked, "partner")).toEqual([]);
     expect(grantedScopes(asked, "client")).toEqual([]);
   });
@@ -93,7 +96,7 @@ describe("the protected-resource metadata", () => {
     expect(protectedResourceMetadata(`${ORIGIN}/`)).toEqual({
       resource: `${ORIGIN}/api/mcp`,
       authorization_servers: [ORIGIN],
-      scopes_supported: ["mcp:read", "blog:write"],
+      scopes_supported: ["mcp:read", "blog:write", "essentia:write"],
       bearer_methods_supported: ["header"],
     });
   });
@@ -115,6 +118,16 @@ describe("a write tool on a read-only connection", () => {
     expect(challenges[0]).toContain("resource_metadata=");
   });
 
+  test("asking for the other write keeps what the connection already holds", () => {
+    const denied = writeDenied(
+      extra(["mcp:read", "blog:write"]),
+      "essentia:write",
+    );
+    const [challenge] = denied?._meta?.["mcp/www_authenticate"] as string[];
+    expect(challenge).toContain('scope="mcp:read blog:write essentia:write"');
+    expect(writeDenied(extra(["essentia:write"]), "blog:write")).not.toBeNull();
+  });
+
   test("passes with the write scope", () => {
     expect(writeDenied(extra(["mcp:read", "blog:write"]))).toBeNull();
   });
@@ -128,10 +141,10 @@ describe("a write tool on a read-only connection", () => {
 
 describe("the per-tool declaration", () => {
   test("a read tool needs mcp:read, a write tool both", () => {
-    expect(securitySchemesFor(false)).toEqual([
+    expect(securitySchemesFor(null)).toEqual([
       { type: "oauth2", scopes: ["mcp:read"] },
     ]);
-    expect(securitySchemesFor(true)).toEqual([
+    expect(securitySchemesFor("blog:write")).toEqual([
       { type: "oauth2", scopes: ["mcp:read", "blog:write"] },
     ]);
   });

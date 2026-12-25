@@ -3,7 +3,8 @@
  *
  * It mirrors the dashboard: an administrator can do everything, staff can run
  * the day-to-day (bookings, services, availability, the basics of a contact and
- * the blog), and a partner cannot connect an assistant at all. Keeping the
+ * the blog), and a partner cannot connect an assistant at all. Writing outside
+ * the blog also needs the `essentia:write` scope of the connection. Keeping the
  * table apart from the tools means the rule can be read — and tested — without
  * running a server, and a tool that is not listed here cannot be registered.
  */
@@ -62,6 +63,41 @@ export const TOOL_ACCESS = {
   list_coupon_uses: ADMIN,
   list_welcome_windows: ADMIN,
   get_welcome_window: ADMIN,
+  create_coupon: ADMIN,
+  update_coupon: ADMIN,
+  set_coupon_active: ADMIN,
+  set_welcome_window_enabled: ADMIN,
+
+  // The automatic messages: the administrator's, as in Settings
+  list_automatic_messages: ADMIN,
+  set_automatic_message_enabled: ADMIN,
+
+  // Gift cards: the team redeems and sells them, as in the dashboard
+  list_gift_cards: STAFF,
+  get_gift_card: STAFF,
+  list_giftable_treatments: STAFF,
+  create_gift_card: STAFF,
+  update_gift_card: STAFF,
+  resend_gift_card: STAFF,
+  cancel_gift_card: STAFF,
+  redeem_gift_card: STAFF,
+  restore_gift_card: STAFF,
+  book_gift_card: STAFF,
+
+  // Bonuses: the desk sells and draws them; the plans are the administrator's
+  list_bonus_plans: STAFF,
+  list_contact_bonuses: STAFF,
+  sell_bonus: STAFF,
+  assign_bonus_to_booking: STAFF,
+  remove_bonus_from_booking: STAFF,
+  save_bonus_plan: ADMIN,
+
+  // Changes to bookings and contacts
+  update_booking: STAFF,
+  record_payment: STAFF,
+  create_payment_link: STAFF,
+  create_contact: STAFF,
+  update_contact: STAFF,
 } as const satisfies Record<string, readonly McpRole[]>;
 
 export type ToolName = keyof typeof TOOL_ACCESS;

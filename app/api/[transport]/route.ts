@@ -7,6 +7,10 @@ import { registerBookingTools } from "./tools/bookings";
 import { registerBusinessTools } from "./tools/business";
 import { registerContactTools } from "./tools/contacts";
 import { registerCouponTools } from "./tools/coupons";
+import { registerCouponWriteTools } from "./tools/coupons-write";
+import { registerGiftTools } from "./tools/gifts";
+import { registerOperationTools } from "./tools/operations";
+import { registerVoucherTools } from "./tools/vouchers";
 import { registerFinanceTools } from "./tools/finance";
 import { registerServiceTools } from "./tools/services";
 
@@ -30,6 +34,10 @@ const handler = createMcpHandler(
     registerFinanceTools(tools);
     registerBusinessTools(tools);
     registerCouponTools(tools);
+    registerCouponWriteTools(tools);
+    registerGiftTools(tools);
+    registerOperationTools(tools);
+    registerVoucherTools(tools);
   },
   {
     // `basePath` and `maxDuration` were dropped in mcp-handler 2: the handler

@@ -234,6 +234,7 @@ describe("the consent screen's choice of the blog's write scope", () => {
     expect(consentChoices("mcp:read blog:write", "admin")).toEqual({
       canDraft: true,
       mayAddDraft: false,
+      mayAddManage: true,
     });
   });
 
@@ -241,6 +242,7 @@ describe("the consent screen's choice of the blog's write scope", () => {
     expect(consentChoices("mcp:read", "admin")).toEqual({
       canDraft: false,
       mayAddDraft: true,
+      mayAddManage: true,
     });
     expect(consentChoices("mcp:read", "staff").mayAddDraft).toBe(true);
   });
@@ -249,6 +251,7 @@ describe("the consent screen's choice of the blog's write scope", () => {
     expect(consentChoices("mcp:read", "partner")).toEqual({
       canDraft: false,
       mayAddDraft: false,
+      mayAddManage: false,
     });
     expect(consentChoices("mcp:read", null).mayAddDraft).toBe(false);
   });
@@ -278,5 +281,51 @@ describe("the consent screen's choice of the blog's write scope", () => {
       "mcp:read",
       "blog:write",
     ]);
+  });
+});
+
+describe("essentia:write is only ever granted by its own box", () => {
+  const asked = "mcp:read blog:write essentia:write";
+
+  it("is not part of what an assistant gets by asking for nothing", () => {
+    for (const role of ["admin", "staff"]) {
+      expect(grantedScopes("", role)).not.toContain("essentia:write");
+      expect(consentScope("", role, false)).not.toContain("essentia:write");
+    }
+  });
+
+  it("is not granted by asking for it: the box decides", () => {
+    expect(consentScope(asked, "admin", false, false)).toEqual([
+      "mcp:read",
+      "blog:write",
+    ]);
+    expect(consentScope(asked, "staff", false, true)).toEqual([
+      "mcp:read",
+      "blog:write",
+      "essentia:write",
+    ]);
+    expect(consentScope("mcp:read", "admin", false, true)).toEqual([
+      "mcp:read",
+      "essentia:write",
+    ]);
+  });
+
+  it("asked alone and left unticked is a read connection, not an empty one", () => {
+    expect(consentScope("essentia:write", "admin", false)).toEqual([
+      "mcp:read",
+    ]);
+  });
+
+  it("is never granted to a partner, a client or nobody", () => {
+    for (const role of ["partner", "client", null]) {
+      expect(consentScope(asked, role, true, true)).toEqual([]);
+    }
+  });
+
+  it("is kept by a connection that stores it, and never added to one that does not", () => {
+    expect(grantedScopes(asked, "admin")).toContain("essentia:write");
+    expect(grantedScopes("mcp:read blog:write", "admin")).not.toContain(
+      "essentia:write",
+    );
   });
 });
