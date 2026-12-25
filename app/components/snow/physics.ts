@@ -222,3 +222,31 @@ export function sweepDisk(
   }
   return removed;
 }
+
+/**
+ * How the pointer moves a flake: the change of its velocity (px/s) in `dt`
+ * seconds, for a flake `dx`, `dy` px away from a pointer moving at `vx`, `vy`.
+ * It is pushed straight away from the pointer, a little when that is still and
+ * more the faster it goes, and carried along with it. Nothing at `radius` or
+ * beyond, and stronger the closer (squared, so the edge is not felt).
+ */
+export function pushFrom(
+  dx: number,
+  dy: number,
+  vx: number,
+  vy: number,
+  radius: number,
+  push: number,
+  drag: number,
+  dt: number,
+): [number, number] {
+  const distance = Math.hypot(dx, dy);
+  if (distance >= radius) return [0, 0];
+  const near = (1 - distance / radius) ** 2;
+  const speed = Math.hypot(vx, vy);
+  const away =
+    (push * near * (0.3 + 0.7 * Math.min(1, speed / 600)) * dt) /
+    Math.max(1, distance);
+  const along = drag * near * dt;
+  return [dx * away + vx * along, dy * away + vy * along];
+}

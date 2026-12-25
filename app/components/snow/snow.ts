@@ -5,6 +5,7 @@ import {
   defaultEdge,
   depositBell,
   heightAt,
+  pushFrom,
   rescalePile,
   settleFactor,
   settlePile,
@@ -26,6 +27,9 @@ import { REDUCED_MOTION_QUERY } from "./season";
  *    follows the curve down (`createBase`), so a card or a pill keeps its shape.
  *  - The pointer brushes it off: passing through the snow knocks off what it
  *    touches, which falls away as small bits.
+ *  - A mouse moves the falling flakes too: they part round it, and a quick
+ *    stroke blows them along; they slow down and fall on as before. A finger
+ *    does not (there the pointer is a scroll).
  *  - A press anywhere makes a snowball at the pointer: it grows for an
  *    instant, then drops. On an element it rests on the pile and melts into
  *    it, adding its snow; anywhere else it falls out of the window.
@@ -85,6 +89,14 @@ export const SNOW = {
   smoothing: 0.08,
   /** How far round the pointer the snow is brushed off (px). */
   sweepRadius: 14,
+  /** How far round the mouse the falling flakes feel it (px). */
+  pushRadius: 110,
+  /** How hard it pushes them away (px/s²), and how much of its own speed they take (per second). */
+  pushForce: 1600,
+  pushDrag: 5,
+  /** How soon a pushed flake is falling as before (per second), and the fastest it is thrown (px/s). */
+  pushFade: 2.2,
+  pushMaxSpeed: 420,
   /** Bits of brushed-off snow in the air at most, and their fall (px/s²). */
   maxBits: 240,
   bitGravity: 900,
@@ -113,6 +125,9 @@ type Flake = {
   spin: number;
   alpha: number;
   near: boolean;
+  /** What the mouse has thrown it with (px/s), on top of its fall. */
+  gx: number;
+  gy: number;
 };
 
 /** The snow on one element. */
@@ -147,6 +162,9 @@ type Ball = {
 type Bit = { x: number; y: number; vx: number; vy: number; r: number };
 
 type Point = { x: number; y: number; t: number };
+
+/** Where the mouse is and how fast it goes (px/s). */
+type Mouse = { x: number; y: number; vx: number; vy: number; t: number };
 
 export type SnowOptions = {
   /** The window to draw in; a test hands over a fake one. */
@@ -210,6 +228,7 @@ export function startSnow({
   const heaps: Heap[] = [];
   const trail: Point[] = [];
   let lastPoint: Point | null = null;
+  let mouse: Mouse | null = null;
   let measureFrames = MEASURE_AFTER_SCROLL;
   let frameCount = 0;
   let raf = 0;
@@ -234,6 +253,8 @@ export function startSnow({
     f.x = random() * (width + 40) - 20;
     f.y = scatter ? random() * height : -r - random() * 40;
     f.drawX = f.x;
+    f.gx = 0;
+    f.gy = 0;
     return f;
   }
 
@@ -435,10 +456,37 @@ export function startSnow({
     trail.length = 0;
   }
 
+  /** The mouse pushes the flakes round it; what it threw them with fades. */
+  function pushFlake(f: Flake, dt: number) {
+    if (mouse) {
+      const [ax, ay] = pushFrom(
+        f.drawX - mouse.x,
+        f.y - mouse.y,
+        mouse.vx,
+        mouse.vy,
+        SNOW.pushRadius,
+        SNOW.pushForce,
+        SNOW.pushDrag,
+        dt,
+      );
+      f.gx += ax;
+      f.gy += ay;
+    }
+    if (f.gx === 0 && f.gy === 0) return;
+    const speed = Math.hypot(f.gx, f.gy);
+    const kept =
+      Math.exp(-SNOW.pushFade * dt) * Math.min(1, SNOW.pushMaxSpeed / speed);
+    f.gx *= kept;
+    f.gy *= kept;
+    f.x += f.gx * dt;
+    f.y += f.gy * dt;
+  }
+
   function step(dt: number) {
     for (const f of flakes) {
       const before = f.y + f.r * 0.5;
       f.phase += f.spin * dt;
+      pushFlake(f, dt);
       f.x += SNOW.wind * dt;
       f.y += f.vy * dt;
       if (f.x > width + 30) f.x -= width + 60;
@@ -516,6 +564,13 @@ export function startSnow({
       bit.x += bit.vx * dt;
       bit.y += bit.vy * dt;
       if (bit.y - bit.r > height) bits.splice(i, 1);
+    }
+
+    // Between two moves the mouse is still: its speed is gone in an instant.
+    if (mouse) {
+      const slowed = Math.exp(-12 * dt);
+      mouse.vx *= slowed;
+      mouse.vy *= slowed;
     }
 
     const settle = settleFactor(SNOW.smoothing, dt);
@@ -652,6 +707,20 @@ export function startSnow({
     if (trail.length < 64) {
       trail.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
     }
+    if (event.pointerType !== "mouse") return;
+    const { clientX: x, clientY: y, timeStamp: t } = event;
+    const elapsed = mouse ? t - mouse.t : 0;
+    if (!mouse || elapsed > STROKE_GAP_MS) {
+      mouse = { x, y, vx: 0, vy: 0, t };
+    } else if (elapsed > 0) {
+      const vx = ((x - mouse.x) / elapsed) * 1000;
+      const vy = ((y - mouse.y) / elapsed) * 1000;
+      mouse = { x, y, vx, vy, t };
+    }
+  };
+  /** The mouse left the window: it pushes nothing from where it was. */
+  const onPointerOut = (event: PointerEvent) => {
+    if (event.relatedTarget === null) mouse = null;
   };
   const onPointerDown = (event: PointerEvent) => {
     if (!event.isPrimary) return;
@@ -685,6 +754,7 @@ export function startSnow({
   host.addEventListener("resize", onResize, passive);
   host.addEventListener("scroll", onScroll, passive);
   host.addEventListener("pointermove", onPointerMove, passive);
+  host.addEventListener("pointerout", onPointerOut, passive);
   host.addEventListener("pointerdown", onPointerDown, passive);
   host.addEventListener("pointerup", onPointerUp, passive);
   host.addEventListener("pointercancel", onPointerCancel, passive);
@@ -698,6 +768,7 @@ export function startSnow({
     host.removeEventListener("resize", onResize);
     host.removeEventListener("scroll", onScroll);
     host.removeEventListener("pointermove", onPointerMove);
+    host.removeEventListener("pointerout", onPointerOut);
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("pointerup", onPointerUp);
     host.removeEventListener("pointercancel", onPointerCancel);

@@ -246,9 +246,6 @@ describe("every refusal of the server has words, in both languages", () => {
         ? Object.entries(value).flatMap(([k, v]) => keys(v, `${prefix}${k}.`))
         : [prefix.slice(0, -1)];
     expect(keys(es.blog).sort()).toEqual(keys(en.blog).sort());
-    expect(keys(es.settings.blogAutomation).sort()).toEqual(
-      keys(en.settings.blogAutomation).sort(),
-    );
     expect(es.breadcrumbs.leaves.authors).toBe("Firmas");
     expect(en.breadcrumbs.leaves.authors).toBe("Authors");
   });

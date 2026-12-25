@@ -2232,35 +2232,6 @@
       "description": "Escribe, prueba y corrige el texto del agente de IA que responderá por WhatsApp. Todavía no está conectado: aquí solo se prueba.",
       "open": "Abrir"
     },
-    "blogAutomation": {
-      "heading": "Automatización del blog",
-      "description": "El interruptor de emergencia y los límites del blog que escribe un asistente. Todavía no se publica nada automáticamente: estos ajustes se guardan para la siguiente fase, que los respetará.",
-      "loading": "Cargando…",
-      "defaults": "Nunca se ha guardado: estos son los valores propuestos. Guarda para conservarlos.",
-      "enabled": "Automatización activada",
-      "enabledHelp": "Apagada, el asistente no publica, no programa ni genera imágenes; la lectura y los borradores siguen funcionando.",
-      "requireApproval": "Aprobación de un clic antes de publicar",
-      "requireApprovalHelp": "Activada, cada artículo espera a que una persona lo apruebe en el panel.",
-      "maxPerDay": "Artículos al día",
-      "maxPerMonth": "Artículos al mes",
-      "maxImagesPerMonth": "Imágenes al mes",
-      "imageBudget": "Presupuesto de imágenes al mes (€)",
-      "save": "Guardar",
-      "saving": "Guardando…",
-      "retry": "Reintentar",
-      "replace": "Sustituir por los valores propuestos",
-      "notice": {
-        "saved": "Automatización del blog guardada",
-        "invalid": "Algún valor no es válido: números enteros, y el día no puede superar al mes.",
-        "failed": "No se pudo guardar. Vuelve a intentarlo.",
-        "forbidden": "Solo un administrador puede cambiar esto.",
-        "timeout": "No hubo respuesta a tiempo: puede que se haya guardado o no. Recarga para comprobarlo."
-      },
-      "errors": {
-        "failed": "No se pudo leer el ajuste.",
-        "unreadable": "El ajuste guardado no se puede leer. Sustitúyelo por los valores propuestos y guarda."
-      }
-    },
     "homeGifts": {
       "title": "Regalos en la página de inicio",
       "intro": "Los tres tratamientos del bloque de regalos, en este orden. Solo salen los que tienen «Tarjeta regalo» encendida.",

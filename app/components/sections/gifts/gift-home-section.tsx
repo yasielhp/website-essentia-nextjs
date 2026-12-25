@@ -49,7 +49,7 @@ function GiftHomeCard({
             src={item.image}
             alt=""
             fill
-            sizes="(min-width: 1024px) 352px, (min-width: 640px) 50vw, 100vw"
+            sizes="(min-width: 1024px) 275px, (min-width: 640px) 50vw, 100vw"
             className="object-cover"
           />
         )}
@@ -71,7 +71,7 @@ function GiftHomeCard({
             opens it too; its name says which treatment, so a list of links
             read aloud tells them apart. */}
         <Button
-          variant="outline"
+          variant="solid"
           size="md"
           href={giftsHref(locale, item.tierId)}
           aria-label={`${t("give")}: ${item.name}`}
@@ -93,7 +93,7 @@ export function GiftHomeSectionView({
   const locale = useLocale() === "es" ? "es" : "en";
   return (
     <section className="bg-petroleum-700">
-      <div className="mx-auto flex max-w-6xl flex-col items-center px-5 py-20 text-center md:py-28">
+      <div className="mx-auto flex max-w-4xl flex-col items-center px-5 py-20 text-center md:py-28">
         <h2 className="font-display text-sand-50 max-w-3xl text-4xl text-balance md:text-5xl">
           <strong className="font-normal">{t("title")}</strong>
         </h2>
@@ -101,7 +101,7 @@ export function GiftHomeSectionView({
           {t("body")}
         </p>
         {items.length > 0 && (
-          <ul className="mt-12 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-12 grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => (
               <li key={item.tierId}>
                 <GiftHomeCard item={item} locale={locale} />

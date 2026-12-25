@@ -6,6 +6,7 @@ import {
   depositBell,
   heightAt,
   pileArea,
+  pushFrom,
   rescalePile,
   settleFactor,
   settlePile,
@@ -216,5 +217,27 @@ describe("the pointer brushing the snow off", () => {
     expect(sweepDisk(pile, base, TOP, 100, TOP - 60, 14)).toBe(0);
     expect(sweepDisk(pile, base, TOP, 100, TOP + 20, 14)).toBe(0);
     expect(Array.from(pile).every((h) => h === 20)).toBe(true);
+  });
+});
+
+describe("the mouse pushing a flake", () => {
+  const push = (dx: number, dy: number, vx = 0, vy = 0) =>
+    pushFrom(dx, dy, vx, vy, 100, 1000, 5, 0.01);
+
+  test("away from it, harder the closer, and nothing out of its reach", () => {
+    expect(push(50, 0)[0]).toBeGreaterThan(0);
+    expect(push(-50, 0)[0]).toBeLessThan(0);
+    expect(push(0, -50)[1]).toBeLessThan(0);
+    expect(push(20, 0)[0]).toBeGreaterThan(push(60, 0)[0]);
+    expect(push(100, 0, 900)).toEqual([0, 0]);
+  });
+
+  test("a moving one pushes harder and carries it along", () => {
+    expect(push(0, 50, 0, 600)[1]).toBeGreaterThan(push(0, 50)[1]);
+    expect(push(0, 50, 600)[0]).toBeGreaterThan(0);
+  });
+
+  test("right on top of it, still, it is no more than nothing: never a NaN", () => {
+    expect(push(0, 0)).toEqual([0, 0]);
   });
 });

@@ -2232,35 +2232,6 @@
       "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested.",
       "open": "Open"
     },
-    "blogAutomation": {
-      "heading": "Blog automation",
-      "description": "The emergency switch and the limits of the blog that an assistant writes. Nothing is published automatically yet: these settings are kept for the next phase, which will obey them.",
-      "loading": "Loading…",
-      "defaults": "Never saved: these are the proposed values. Save to keep them.",
-      "enabled": "Automation switched on",
-      "enabledHelp": "Off, nothing is published, scheduled or illustrated by the assistant; reading and drafts keep working.",
-      "requireApproval": "One-click approval before publishing",
-      "requireApprovalHelp": "On, every article waits for a person to approve it in the dashboard.",
-      "maxPerDay": "Articles per day",
-      "maxPerMonth": "Articles per month",
-      "maxImagesPerMonth": "Images per month",
-      "imageBudget": "Image budget per month (€)",
-      "save": "Save",
-      "saving": "Saving…",
-      "retry": "Try again",
-      "replace": "Replace with the proposed values",
-      "notice": {
-        "saved": "Blog automation saved",
-        "invalid": "Some value is not valid: whole numbers, a day no higher than the month.",
-        "failed": "It could not be saved. Try again.",
-        "forbidden": "Only an administrator can change this.",
-        "timeout": "There was no answer in time: it may or may not have been saved. Reload to check."
-      },
-      "errors": {
-        "failed": "The setting could not be read.",
-        "unreadable": "The saved setting cannot be read. Replace it with the proposed values and save."
-      }
-    },
     "homeGifts": {
       "title": "Gifts on the home page",
       "intro": "The three treatments of the gifts block, in this order. Only those with “Gift card” switched on are listed.",

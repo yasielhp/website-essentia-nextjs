@@ -11,9 +11,11 @@ import {
 import { firstField, type BlogReply } from "./schema";
 
 /**
- * The blog's automation switch and caps, as Settings reads and saves them
- * (administrators only), and as the publishing paths of phase 2 will read
- * them. SERVER ONLY. The row itself is written by `app-settings.ts` (the one
+ * The blog's automation switch and caps, read and saved by administrators
+ * only, and as the publishing paths of phase 2 will read them. NO SCREEN has
+ * them since 2026-12-25 (the owner's: the posts come through the MCP
+ * connection and the card changed nothing); phase 2 brings one back if it
+ * enforces them. SERVER ONLY. The row itself is written by `app-settings.ts` (the one
  * writer of `app_settings`), here called after the role check and the schema,
  * with the client the door made, and every save leaves a log line.
  *

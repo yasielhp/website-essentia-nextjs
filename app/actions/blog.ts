@@ -7,11 +7,6 @@ import {
   updateAuthorCore,
 } from "@/lib/blog/authors";
 import {
-  getBlogAutomationCore,
-  saveBlogAutomationCore,
-  type BlogAutomationReply,
-} from "@/lib/blog/automation";
-import {
   createCategoryCore,
   deleteCategoryCore,
   updateCategoryCore,
@@ -28,8 +23,8 @@ import type { AuthorRow, AuthorSummary, BlogReply } from "@/lib/blog/schema";
 /**
  * The dashboard's blog, as Server Actions: thin doors onto the blog's server
  * module (`app/lib/blog/`), which asks who is calling BEFORE anything else
- * (admin and staff for posts and categories, administrators for the bylines
- * and the automation), validates with strict schemas, answers within its
+ * (admin and staff for posts and categories, administrators for the bylines),
+ * validates with strict schemas, answers within its
  * deadline, writes with the service key and leaves a line in the blog's log.
  * The panel no longer writes `blog_posts` or `blog_categories` from the
  * browser.
@@ -114,17 +109,4 @@ export async function updateBlogAuthor(
   input: unknown,
 ): Promise<BlogReply<{ id: string }>> {
   return updateAuthorCore(panel(accessToken), authorId, input);
-}
-
-export async function getBlogAutomation(
-  accessToken: string | null,
-): Promise<BlogAutomationReply> {
-  return getBlogAutomationCore(panel(accessToken));
-}
-
-export async function saveBlogAutomation(
-  accessToken: string | null,
-  input: unknown,
-): Promise<BlogAutomationReply> {
-  return saveBlogAutomationCore(panel(accessToken), input);
 }

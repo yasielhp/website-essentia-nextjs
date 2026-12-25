@@ -57,13 +57,20 @@ function fakeWindow({
   const frames = new Map<number, (time: number) => void>();
   let nextFrame = 1;
   let clock = 0;
-  const draw = { lineTo: [] as [number, number][], arcs: 0, balls: 0 };
+  const draw = {
+    lineTo: [] as [number, number][],
+    arcs: 0,
+    /** Where each one was drawn, in order (the flakes first). */
+    at: [] as [number, number][],
+    balls: 0,
+  };
 
   const pen = {
     setTransform() {},
     clearRect() {
       draw.lineTo = [];
       draw.arcs = 0;
+      draw.at = [];
       draw.balls = 0;
     },
     save() {},
@@ -76,8 +83,9 @@ function fakeWindow({
     closePath() {},
     fill() {},
     stroke() {},
-    arc() {
+    arc(x: number, y: number) {
       draw.arcs++;
+      draw.at.push([x, y]);
     },
     createRadialGradient() {
       draw.balls++;
@@ -295,7 +303,7 @@ describe("starting and stopping the snow", () => {
     expect(w.canvas.style.opacity).toBe("0");
     w.run(1);
     expect(w.canvas.style.opacity).toBe("1");
-    expect(w.listeners()).toBe(8);
+    expect(w.listeners()).toBe(9);
 
     stop();
     expect(w.body.children).toEqual([]);
@@ -332,7 +340,7 @@ describe("starting and stopping the snow", () => {
     const w = fakeWindow();
     startSnow({ host: w.host, random: seeded(4) });
     const all = [...w.on.values()].flat();
-    expect(all.length).toBe(6);
+    expect(all.length).toBe(7);
     for (const l of all) expect(l.options).toEqual({ passive: true });
   });
 
@@ -601,6 +609,66 @@ describe("the pointer brushing the snow off", () => {
       [760, 110],
     ]);
     expect(w.pileHeight(w.targets[0], 690, 710)).toBeGreaterThan(before * 0.8);
+  });
+});
+
+describe("the mouse and the falling flakes", () => {
+  /** The same snow with and without the pointer's moves, at the same instant. */
+  const fall = (event: Record<string, unknown> | null, after = () => {}) => {
+    const w = fakeWindow({ targets: [] });
+    startSnow({ host: w.host, random: seeded(7) });
+    w.run(1);
+    // A quick stroke to the right across the middle of the screen.
+    for (let x = 400; x <= 1000; x += 20) {
+      if (event) {
+        w.press({
+          type: "pointermove",
+          clientX: x,
+          clientY: 450,
+          timeStamp: w.now(),
+          ...event,
+        });
+      }
+      w.run(1);
+    }
+    after();
+    const at = [...w.draw.at];
+    stopSnow();
+    return at;
+  };
+  const moved = (a: [number, number][], b: [number, number][]) =>
+    a.flatMap(([x, y], i) => {
+      const by = Math.hypot(b[i]![0] - x, b[i]![1] - y);
+      return by > 2 ? [{ x, y, dx: b[i]![0] - x }] : [];
+    });
+
+  test("a stroke moves the ones near its path, carried along with it, and no other", () => {
+    const pushed = moved(fall(null), fall({}));
+    expect(pushed.length).toBeGreaterThan(3);
+    const along = pushed.filter(({ dx }) => dx > 0).length;
+    expect(along).toBeGreaterThan(pushed.length / 2);
+    for (const { y } of pushed) {
+      expect(Math.abs(y - 450)).toBeLessThan(SNOW.pushRadius + 80);
+    }
+  });
+
+  test("a finger moves none", () => {
+    expect(fall({ pointerType: "touch" })).toEqual(fall(null));
+  });
+
+  test("out of the window it pushes nothing any more", () => {
+    const w = fakeWindow({ targets: [] });
+    startSnow({ host: w.host, random: seeded(7) });
+    w.run(1);
+    w.press({ type: "pointermove", clientX: 700, clientY: 450 });
+    w.press({ type: "pointerout", relatedTarget: null });
+    w.run(60);
+    const left = [...w.draw.at];
+    stopSnow();
+    const calm = fakeWindow({ targets: [] });
+    startSnow({ host: calm.host, random: seeded(7) });
+    calm.run(61);
+    expect(left).toEqual(calm.draw.at);
   });
 });
 
