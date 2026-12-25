@@ -140,13 +140,13 @@ function SliderDots({
   return (
     <div ref={dotsRef}>
       {/* Mobile: 1 dot per testimonial */}
-      <div className="mt-6 flex items-center justify-center gap-2 md:hidden">
+      <div className="mt-2.5 -mb-3.5 flex items-center justify-center md:hidden">
         {items.map((t, i) => (
           <button
             type="button"
             key={t.id}
             aria-label={`Go to testimonial ${i + 1}`}
-            className="cursor-pointer p-1"
+            className="grid h-11 w-6 cursor-pointer place-items-center"
             onClick={() => {
               const track = mobileTrackRef.current;
               if (!track) return;

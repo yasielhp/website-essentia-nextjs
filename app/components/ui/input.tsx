@@ -27,7 +27,7 @@ export function PasswordInput({
         {...props}
         type={visible ? "text" : "password"}
         className={[
-          "w-full pr-10",
+          "w-full pr-10 max-md:pr-12",
           inputClassName ??
             "border-sand-200 text-petroleum-700 placeholder:text-petroleum-400 focus:border-petroleum-400 focus:ring-petroleum-100 rounded-xl border bg-white px-4 py-3 text-sm outline-none focus:ring-2",
         ].join(" ")}
@@ -36,7 +36,7 @@ export function PasswordInput({
         type="button"
         aria-label={visible ? "Hide password" : "Show password"}
         onClick={() => setVisible((v) => !v)}
-        className="text-petroleum-300 hover:text-petroleum-500 absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+        className="text-petroleum-300 hover:text-petroleum-500 absolute top-1/2 right-3 -translate-y-1/2 transition-colors max-md:right-0.5 max-md:grid max-md:size-11 max-md:place-items-center"
         tabIndex={-1}
       >
         {visible ? <IconEyeOff /> : <IconEye />}

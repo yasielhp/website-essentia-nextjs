@@ -131,7 +131,7 @@ export default function ContactSection() {
                   <button
                     type="button"
                     onClick={() => setSubmitted(false)}
-                    className="text-petroleum-500 hover:text-petroleum-700 mt-6 text-sm underline underline-offset-4 transition-colors"
+                    className="text-petroleum-500 hover:text-petroleum-700 mt-6 text-sm underline underline-offset-4 transition-colors max-md:mt-3 max-md:py-3"
                   >
                     {t("success.sendAnother")}
                   </button>
@@ -287,7 +287,7 @@ export default function ContactSection() {
                       href={social.url}
                       target="_blank"
                       aria-label={social.name}
-                      className="border-petroleum-500 text-petroleum-500 rounded-full border p-2 text-center"
+                      className="border-petroleum-500 text-petroleum-500 rounded-full border p-2 text-center max-md:grid max-md:size-11 max-md:place-items-center"
                     >
                       <social.icon />
                     </AnimatedIconLink>

@@ -17,7 +17,7 @@ export function HamburgerButton({
       onClick={onClick}
       aria-label={setOpenMobileMenu ? "Cerrar menú" : "Abrir menú"}
       aria-expanded={setOpenMobileMenu}
-      className={`border-petroleum-500 relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border bg-transparent ${className ?? ""}`}
+      className={`border-petroleum-500 relative flex size-11 cursor-pointer items-center justify-center rounded-full border bg-transparent ${className ?? ""}`}
     >
       <span
         className="bg-petroleum-500 absolute h-px w-4 transition-[transform,opacity,scale] duration-300 ease-in-out"

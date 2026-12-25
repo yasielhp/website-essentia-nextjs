@@ -162,7 +162,7 @@ function drawContained(from: Drawable, into: HTMLCanvasElement) {
 }
 
 const ICON_BUTTON =
-  "text-petroleum-400 hover:bg-sand-100 hover:text-petroleum-700 flex size-8 items-center justify-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-40";
+  "text-petroleum-400 hover:bg-sand-100 hover:text-petroleum-700 flex size-8 max-md:size-11 items-center justify-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 /**
  * A box to sign in with a finger, a stylus or a mouse.

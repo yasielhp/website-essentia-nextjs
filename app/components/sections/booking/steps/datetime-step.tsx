@@ -53,7 +53,7 @@ function CalendarView({
           type="button"
           onClick={onPrevMonth}
           aria-label={t("prevMonth")}
-          className="text-petroleum-400 hover:text-petroleum-700 hover:bg-sand-200 rounded-lg p-2 transition-colors"
+          className="text-petroleum-400 hover:text-petroleum-700 hover:bg-sand-200 rounded-lg p-2 transition-colors max-md:p-3.5"
         >
           <ChevronLeft size={16} />
         </button>
@@ -69,7 +69,7 @@ function CalendarView({
           type="button"
           onClick={onNextMonth}
           aria-label={t("nextMonth")}
-          className="text-petroleum-400 hover:text-petroleum-700 hover:bg-sand-200 rounded-lg p-2 transition-colors"
+          className="text-petroleum-400 hover:text-petroleum-700 hover:bg-sand-200 rounded-lg p-2 transition-colors max-md:p-3.5"
         >
           <ChevronRight size={16} />
         </button>
@@ -101,7 +101,7 @@ function CalendarView({
               disabled={!available}
               onClick={() => available && onSelect(day)}
               className={[
-                "flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-medium transition-colors",
+                "flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-medium transition-colors max-sm:aspect-auto max-sm:h-11",
                 isSelected
                   ? "bg-petroleum-400 text-sand-50 shadow-sm"
                   : available
@@ -296,7 +296,7 @@ export function DateTimeStep({
   ).map((time) => ({ time, booked: false }));
 
   return view === "date" ? (
-    <div className="mx-auto inline-block w-full rounded-2xl bg-white p-5">
+    <div className="mx-auto inline-block w-full rounded-2xl bg-white p-5 max-sm:p-3">
       <CalendarView
         selected={selectedDate}
         onSelect={handleDateSelect}
@@ -342,7 +342,7 @@ export function DateTimeStep({
             {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
-                className="bg-sand-100 h-10 animate-pulse rounded-xl"
+                className="bg-sand-100 h-10 animate-pulse rounded-xl max-md:h-11"
               />
             ))}
           </div>
@@ -355,7 +355,7 @@ export function DateTimeStep({
             <button
               type="button"
               onClick={handleChangeDate}
-              className="bg-petroleum-700 hover:bg-petroleum-600 mt-1 rounded-xl px-4 py-2 text-sm font-medium text-white transition-colors"
+              className="bg-petroleum-700 hover:bg-petroleum-600 mt-1 rounded-xl px-4 py-2 text-sm font-medium text-white transition-colors max-md:min-h-11"
             >
               {t("chooseAnother")}
             </button>
@@ -368,7 +368,7 @@ export function DateTimeStep({
                 key={time}
                 onClick={() => handleTimeSelect(time)}
                 className={[
-                  "rounded-xl border py-2.5 text-sm font-medium transition-colors",
+                  "rounded-xl border py-2.5 text-sm font-medium transition-colors max-md:min-h-11",
                   selectedTime === time
                     ? "bg-petroleum-400 border-petroleum-400 text-sand-50 shadow-sm"
                     : "bg-petroleum-50 border-petroleum-100 text-petroleum-700 hover:bg-petroleum-100 cursor-pointer",

@@ -266,7 +266,7 @@ export function ServicePicker({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="hover:bg-sand-50 rounded-xl p-2 transition-colors"
+                className="hover:bg-sand-50 rounded-xl p-2 transition-colors max-md:p-3"
                 aria-label={labels.close}
               >
                 <X size={20} className="text-petroleum-400" />

@@ -52,7 +52,7 @@ function ReviewModal({
         <button
           type="button"
           onClick={onClose}
-          className={`${item.mutedColor} absolute top-4 right-4 transition-opacity hover:opacity-70`}
+          className={`${item.mutedColor} absolute top-4 right-4 transition-opacity hover:opacity-70 max-md:top-1 max-md:right-1 max-md:grid max-md:size-11 max-md:place-items-center`}
           aria-label={closeLabel}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none">

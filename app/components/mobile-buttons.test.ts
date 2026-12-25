@@ -33,8 +33,11 @@ const files = (dir: string): string[] =>
   });
 
 /** The opening tags of the buttons of a source, braces and strings respected. */
-function buttonTags(source: string): string[] {
-  return [...source.matchAll(/<(?:Button|GiftButton)\b/g)].map((match) => {
+function buttonTags(
+  source: string,
+  names = /<(?:Button|GiftButton)\b/g,
+): string[] {
+  return [...source.matchAll(names)].map((match) => {
     let depth = 0;
     let quote = "";
     let at = match.index + match[0].length;
@@ -94,5 +97,69 @@ describe("the buttons of the public site on a phone", () => {
     );
     expect(source).toContain("w-full md:w-auto");
     expect(source).not.toContain("sm:flex-row");
+  });
+});
+
+/**
+ * And 44 px tall (the owner's, 2026-12-25: «40px o 44px»), so that a thumb hits
+ * it. The shared `Button` sees to its own; a `<button>` drawn by hand says a
+ * height or the padding that adds up to it, or is on this list.
+ */
+const TALL_WITHOUT_SAYING: Record<string, [number, string]> = {
+  "components/error-view.tsx": [1, "its own CSS: 14 px of padding"],
+  "components/header.tsx": [2, "the account's menu, on a desktop only"],
+  "components/ui/button.tsx": [
+    2,
+    "the shared one (read above) and its comment",
+  ],
+  "components/ui/image-upload.tsx": [1, "the dashboard's"],
+  "components/ui/accordion/header.tsx": [1, "20 px of padding and 24 of text"],
+  "components/ui/service-picker.tsx": [1, "a row with its picture"],
+  "components/ui/tier-picker.tsx": [
+    2,
+    "the field and its rows, with a picture",
+  ],
+  "components/sections/home/hero.tsx": [1, "covers the video"],
+  "components/sections/home/testimonials-carousel.tsx": [
+    1,
+    "the desktop's dots",
+  ],
+  "components/sections/method/method-video.tsx": [1, "covers the video"],
+};
+
+const TALL =
+  /\b(?:min-)?h-11\b|\bsize-11\b|\bp-[45]\b|\bpy-3(?:\.5)?\b|max-md:p-3\b|after:-inset-y-3|\b(?:LINK_BUTTON|ICON_BUTTON|buttonClass)\b|iconTrigger/;
+
+describe("the height of the site's buttons on a phone", () => {
+  test("the shared button is 44 px tall or more in every size", () => {
+    const source = readFileSync(join(APP, "components/ui/button.tsx"), "utf8");
+    expect(source).toMatch(/sm: "[^"]*max-md:h-11/);
+    expect(source).toMatch(/md: "[^"]*max-md:h-11/);
+    expect(source).toMatch(/lg: "h-12/);
+  });
+
+  test("each one drawn by hand says so, or is on the list", () => {
+    const low = Object.fromEntries(
+      [
+        ...files(join(APP, "(site)")),
+        ...files(join(APP, "(account)")),
+        ...files(join(APP, "components")),
+      ]
+        .map((path) => [
+          relative(APP, path),
+          buttonTags(readFileSync(path, "utf8"), /<button\b/g).filter(
+            (tag) => !TALL.test(tag),
+          ).length,
+        ])
+        .filter(([, count]) => count !== 0),
+    );
+    expect(low).toEqual(
+      Object.fromEntries(
+        Object.entries(TALL_WITHOUT_SAYING).map(([path, [count]]) => [
+          path,
+          count,
+        ]),
+      ),
+    );
   });
 });

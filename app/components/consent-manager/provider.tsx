@@ -195,6 +195,7 @@ export default function ConsentManagerClient({
         showWhen="always"
         defaultPosition="bottom-left"
         size="sm"
+        className="max-md:min-h-11 max-md:min-w-11"
       />
       <DevTools disabled={process.env.NODE_ENV === "production"} />
       {children}

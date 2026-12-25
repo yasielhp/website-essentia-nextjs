@@ -214,7 +214,7 @@ export const Footer = () => {
                 href={social.url}
                 target="_blank"
                 aria-label={social.name}
-                className="border-petroleum-500 rounded-full border p-2 text-center"
+                className="border-petroleum-500 rounded-full border p-2 text-center max-md:grid max-md:size-11 max-md:place-items-center"
               >
                 <social.icon />
               </AnimatedIconLink>

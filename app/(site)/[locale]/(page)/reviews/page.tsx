@@ -142,7 +142,7 @@ export default async function ReviewsPage({
               href={writeUrl}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="font-body bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-transparent px-7 py-2.5 text-sm font-medium whitespace-nowrap text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:w-auto"
+              className="font-body bg-petroleum-700 hover:bg-petroleum-800 active:bg-petroleum-900 focus-visible:ring-petroleum-500 mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-transparent px-7 py-2.5 text-sm font-medium whitespace-nowrap text-white transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none max-md:h-11 sm:w-auto"
             >
               {t("writeReview")}
             </a>

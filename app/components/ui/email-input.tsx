@@ -86,7 +86,7 @@ export function EmailInput({
           <button
             type="button"
             onClick={() => onChange(suggestion)}
-            className="text-petroleum-700 font-medium underline underline-offset-2"
+            className="text-petroleum-700 font-medium underline underline-offset-2 max-md:-my-1.5 max-md:py-3.5"
           >
             {suggestion}
           </button>

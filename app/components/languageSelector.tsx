@@ -59,7 +59,7 @@ export default function LanguageSelector() {
   };
 
   return (
-    <div className="border-petroleum-500 relative flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm">
+    <div className="border-petroleum-500 relative flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm max-md:h-11 max-md:py-0">
       <IconWorld />
       {/* The globe carries no text, so the control needs a name of its own —
           without it a screen reader announces only the current language. */}
@@ -67,7 +67,7 @@ export default function LanguageSelector() {
         aria-label={t("languageAriaLabel")}
         value={locale}
         onChange={(e) => void handleChange(e)}
-        className="cursor-pointer appearance-none bg-transparent pr-4 outline-none"
+        className="cursor-pointer appearance-none bg-transparent pr-4 outline-none max-md:h-full"
       >
         {Object.entries(labels).map(([value, label]) => (
           <option key={value} value={value}>

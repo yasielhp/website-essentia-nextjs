@@ -450,7 +450,7 @@ function MobileMenu({
                           onSignOut();
                           setOpenMobileMenu(false);
                         }}
-                        className="text-petroleum-400 flex flex-col pb-2 text-sm font-medium"
+                        className="text-petroleum-400 flex min-h-11 w-full flex-col pb-2 text-left text-sm font-medium"
                       >
                         {tCommon("signOut")}
                       </button>

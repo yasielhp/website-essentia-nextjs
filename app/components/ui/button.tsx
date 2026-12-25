@@ -39,9 +39,12 @@ const variantClasses: Record<Variant, string> = {
     "bg-transparent text-red-500 border border-red-300 hover:bg-red-50 active:bg-red-100",
 };
 
+// On a phone the two smaller sizes are 44 px tall, what a thumb can hit; the
+// design's own height comes back from `md` up. `max-md`, so that a height a
+// caller sets for the desktop still wins there.
 const sizeClasses: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-10 px-7 py-2.5 text-sm gap-2",
+  sm: "h-8 max-md:h-11 px-3 text-sm gap-1.5",
+  md: "h-10 max-md:h-11 px-7 py-2.5 text-sm gap-2",
   lg: "h-12 px-6 text-base gap-2.5",
 };
 

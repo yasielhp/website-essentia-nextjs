@@ -340,7 +340,7 @@ export default function AccountPage() {
                   }
                 }}
                 disabled={newsletterLoading}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 after:absolute after:inset-x-0 after:-inset-y-3 focus:outline-none disabled:opacity-50 ${
                   newsletterSubscribed ? "bg-petroleum-500" : "bg-sand-200"
                 }`}
                 role="switch"

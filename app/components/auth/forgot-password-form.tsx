@@ -267,7 +267,7 @@ export default function ForgotPasswordForm() {
           <button
             type="button"
             onClick={handleResend}
-            className="text-petroleum-700 font-medium underline underline-offset-2"
+            className="text-petroleum-700 font-medium underline underline-offset-2 max-md:-my-3 max-md:py-3"
           >
             {t("reset.resend")}
           </button>

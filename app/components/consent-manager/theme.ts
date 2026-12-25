@@ -33,8 +33,8 @@ export const theme: Theme = {
     consentDialogDescription: "text-[#4a6767]",
     consentWidgetAccordion: "border border-[#d7dbd9]",
     buttonPrimary:
-      "bg-[#4a6767] text-white hover:bg-[#335554] transition-colors",
+      "bg-[#4a6767] text-white hover:bg-[#335554] transition-colors max-md:min-h-11",
     buttonSecondary:
-      "bg-white text-[#103838] border border-[#d7dbd9] hover:bg-[#e7e9e6] transition-colors",
+      "bg-white text-[#103838] border border-[#d7dbd9] hover:bg-[#e7e9e6] transition-colors max-md:min-h-11",
   },
 };

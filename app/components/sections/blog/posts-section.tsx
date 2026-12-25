@@ -109,7 +109,7 @@ export default function PostsSection() {
             <button
               type="button"
               onClick={() => setActiveCategory(null)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors max-md:min-h-11 ${
                 activeCategory === null
                   ? "bg-petroleum-700 text-white"
                   : "bg-sand-200 text-petroleum-500 hover:bg-sand-200"
@@ -122,7 +122,7 @@ export default function PostsSection() {
                 type="button"
                 key={c.id}
                 onClick={() => setActiveCategory(c.id)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors max-md:min-h-11 ${
                   activeCategory === c.id
                     ? "bg-petroleum-700 text-white"
                     : "bg-sand-200 text-petroleum-500 hover:bg-sand-200"

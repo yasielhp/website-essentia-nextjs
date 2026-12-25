@@ -54,7 +54,7 @@ const SPINNER =
 
 /** A button that reads as a link, with a hit area taller than its text. */
 const LINK_BUTTON =
-  "text-petroleum-600 hover:text-petroleum-800 -my-2 py-2 text-sm underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:ring-petroleum-500 focus-visible:outline-none rounded-sm";
+  "text-petroleum-600 hover:text-petroleum-800 -my-2 py-2 max-md:py-3 text-sm underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:ring-petroleum-500 focus-visible:outline-none rounded-sm";
 
 export function CouponField({
   view,

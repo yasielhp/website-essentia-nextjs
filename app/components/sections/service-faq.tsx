@@ -29,7 +29,7 @@ export function ServiceFaq({ faqs }: { faqs: FaqItem[] }) {
                 <button
                   type="button"
                   onClick={() => setOpen(open === i ? null : i)}
-                  className="flex w-full items-start justify-between gap-4 text-left"
+                  className="flex w-full items-start justify-between gap-4 text-left max-md:-my-3 max-md:py-3"
                   aria-expanded={open === i}
                 >
                   <h3 className="text-petroleum-700 text-base leading-snug font-medium">

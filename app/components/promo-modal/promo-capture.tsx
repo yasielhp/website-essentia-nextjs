@@ -243,7 +243,7 @@ export function PromoCaptureForm({
       )}
 
       <details className="text-petroleum-500 text-xs">
-        <summary className="cursor-pointer text-center tracking-wide uppercase">
+        <summary className="cursor-pointer text-center tracking-wide uppercase max-md:py-3.5">
           {data.toggle}
         </summary>
         <p className="pt-2 leading-relaxed">
