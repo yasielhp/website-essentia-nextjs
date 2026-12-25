@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { TierThumbnail } from "@/components/ui/tier-thumbnail";
 import {
   TIME_ZONE,
@@ -959,12 +959,13 @@ export function ClientCard({
       {/* The whole history — every booking, every payment — is one screen away
       and does not belong on this one. */}
       {contact && (
-        <Link
+        <Button
           href={`/dashboard/contacts/${contact.id}`}
-          className="text-petroleum-500 hover:text-petroleum-700 mt-4 inline-block text-sm underline"
+          variant="outline"
+          className="mt-6 w-full"
         >
           {t("viewContact")}
-        </Link>
+        </Button>
       )}
     </div>
   );

@@ -553,7 +553,7 @@
         "clientSince": "Client since",
         "newsletter": "Newsletter"
       },
-      "viewContact": "View client record",
+      "viewContact": "Go to the client",
       "therapist": {
         "male": "Male",
         "female": "Female"
@@ -701,9 +701,13 @@
       "deposit_paid": "Deposit paid"
     },
     "coupon": {
-      "line": "Coupon {code} · price without coupon {list} · discount −{discount} · total with coupon {total} · {status}",
-      "cancelled": "(booking cancelled: this use no longer counts)",
-      "repriced": "(the price of the booking is now {price})"
+      "title": "Coupon",
+      "code": "Code",
+      "list": "Price without coupon",
+      "discount": "Discount",
+      "total": "Total with coupon",
+      "cancelled": "Booking cancelled: this use no longer counts.",
+      "repriced": "The price of the booking is now {price}."
     },
     "payLink": {
       "switch": {

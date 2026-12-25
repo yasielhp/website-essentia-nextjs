@@ -8,7 +8,7 @@ import {
   couponRowOf,
   type BookingCouponView,
 } from "@/lib/coupons/booking-coupon-line";
-import { CouponLine } from "./coupon-line";
+import { CouponCard } from "./coupon-card";
 import { PaymentLinkCard } from "./payment-link-card";
 import { payLinkCardView, type PayLinkStateRead } from "./payment-link-view";
 import { RefundCard } from "./refund-card";
@@ -89,11 +89,10 @@ export function BookingDetailBody({
         onPaymentRecorded={onPaymentRecorded}
       />
 
-      {/* Right under the strip that carries the payment, and full width: its
-      cell is a fifth of the screen and the line is a sentence. */}
-      {couponRow && <CouponLine row={couponRow} locale={locale} />}
-
       <div className="space-y-6">
+        {/* Under the strip that carries the payment: it says why the price is
+        the one it is. */}
+        {couponRow && <CouponCard row={couponRow} locale={locale} />}
         {/* A booking waiting for the client's payment: whether its hour is
         held and the way to make her a link. Shown only while it waits. */}
         {payLinkView.show && (

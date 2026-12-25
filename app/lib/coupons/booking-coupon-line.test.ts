@@ -127,13 +127,12 @@ describe("the payment panel's figures do not know about the coupon", () => {
 });
 
 describe("the line", () => {
-  test("a paid booking: the three amounts in euros, and the panel's own word", () => {
+  test("a paid booking: the three amounts in euros", () => {
     expect(couponRowOf(redemption(), PAID)).toEqual({
       code: "BIENVENIDA10",
       listEur: 50,
       discountEur: 7,
       totalEur: 43,
-      paymentStatus: "paid",
       dimmed: false,
       priceNowEur: null,
     });
@@ -147,37 +146,10 @@ describe("the line", () => {
     expect(row.totalEur).toBe(PAID.price_eur as number);
   });
 
-  test("a pending booking says pending: the amount is what the order was priced at, never 'paid'", () => {
-    const row = couponRowOf(redemption(), PENDING)!;
-    expect(row.paymentStatus).toBe("pending");
-    expect(row.totalEur).toBe(43);
-    expect(row.dimmed).toBe(false);
-  });
-
-  test("a cancelled booking's line is dimmed, and still says how it was paid", () => {
+  test("a cancelled booking's line is dimmed, and still says what was taken off", () => {
     const row = couponRowOf(redemption({ live: false }), CANCELLED)!;
     expect(row.dimmed).toBe(true);
-    expect(row.paymentStatus).toBe("paid");
     expect(row.discountEur).toBe(7);
-  });
-
-  test("a refunded booking: dimmed, and the word is the panel's 'refunded'", () => {
-    const row = couponRowOf(redemption({ live: false }), REFUNDED)!;
-    expect(row.dimmed).toBe(true);
-    expect(row.paymentStatus).toBe("refunded");
-  });
-
-  test("the payment word is the badge's: it follows effectivePayment for every booking", () => {
-    for (const b of [PAID, PENDING, CANCELLED, REFUNDED]) {
-      expect(couponRowOf(redemption(), b)!.paymentStatus).toBe(
-        effectivePayment(b).status,
-      );
-    }
-  });
-
-  test("an old booking with no payment mode reads as it always did (settled at its price)", () => {
-    const old = booking({ payment_mode: null, payment_status: null });
-    expect(couponRowOf(redemption(), old)!.paymentStatus).toBe("paid");
   });
 
   test("a booking re-priced after the order says what it costs now, so the line never contradicts the panel", () => {
@@ -246,36 +218,24 @@ describe("the words", () => {
   test("both languages have the same keys, written, with the same values to fill", () => {
     const [a, b] = [strings(es), strings(en)];
     expect(Object.keys(a)).toEqual(Object.keys(b));
-    expect(Object.keys(a)).toEqual(["line", "cancelled", "repriced"]);
+    expect(Object.keys(a)).toEqual([
+      "title",
+      "code",
+      "list",
+      "discount",
+      "total",
+      "cancelled",
+      "repriced",
+    ]);
     for (const key of Object.keys(a)) {
       expect(a[key]!.trim()).not.toBe("");
       expect(holes(a[key]!)).toEqual(holes(b[key]!));
     }
   });
 
-  test("the line names every figure in words and takes the true minus sign", () => {
-    expect(holes(strings(es).line!)).toEqual([
-      "code",
-      "discount",
-      "list",
-      "status",
-      "total",
-    ]);
-    for (const text of [strings(es).line!, strings(en).line!]) {
-      expect(text).toContain("−{discount}");
-    }
-    expect(strings(es).line).toContain("descuento −{discount}");
-    expect(strings(en).line).toContain("discount −{discount}");
-  });
-
   test("the cancelled note says the use no longer counts, in both", () => {
     expect(strings(es).cancelled).toContain("este uso ya no cuenta");
     expect(strings(en).cancelled).toContain("this use no longer counts");
-  });
-
-  test("the line says 'price without coupon', not 'list price', in both", () => {
-    expect(strings(es).line).toContain("precio sin cupón {list}");
-    expect(strings(en).line).toContain("price without coupon {list}");
   });
 
   test("the re-priced note takes the price now, in both", () => {

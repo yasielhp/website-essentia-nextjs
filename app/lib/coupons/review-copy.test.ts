@@ -96,14 +96,9 @@ const COPY: [string, string, string][] = [
     "Damaged conditions: nobody can use it",
   ],
   [
-    "bookings.coupon.line",
-    "Cupón {code} · precio sin cupón {list} · descuento −{discount} · total con cupón {total} · {status}",
-    "Coupon {code} · price without coupon {list} · discount −{discount} · total with coupon {total} · {status}",
-  ],
-  [
     "bookings.coupon.cancelled",
-    "(reserva cancelada: este uso ya no cuenta)",
-    "(booking cancelled: this use no longer counts)",
+    "Reserva cancelada: este uso ya no cuenta.",
+    "Booking cancelled: this use no longer counts.",
   ],
   [
     "coupons.whoPicker.choiceHelp.conditions",

@@ -1,4 +1,4 @@
-import { effectivePayment } from "@/lib/payments/amounts";
+import type { effectivePayment } from "@/lib/payments/amounts";
 
 /**
  * What the booking page says about a coupon, as plain data: the types of the
@@ -21,8 +21,7 @@ import { effectivePayment } from "@/lib/payments/amounts";
  *
  * The amount on the line is what the order was PRICED at, not a claim that it
  * was paid: a booking that came back from the bank unpaid still has its use,
- * and the line says so with the payment word the panel already shows
- * (`effectivePayment(...).status`), never with its own.
+ * and whether it was paid is said by the panel alone.
  */
 
 /** One use of a coupon on one booking, as the booking page needs it. */
@@ -50,11 +49,6 @@ export type CouponRow = {
   discountEur: number;
   /** What the order was priced at with the coupon: the booking's own price. */
   totalEur: number;
-  /**
-   * The payment word of the panel (`paid`, `pending`, `refunded`...), taken
-   * from `effectivePayment`, so the line cannot disagree with the badge.
-   */
-  paymentStatus: string;
   /** Drawn dimmed, with the note that the use is free: the booking is cancelled. */
   dimmed: boolean;
   /**
@@ -95,7 +89,6 @@ export function couponRowOf(
     listEur: euros(view.listCents),
     discountEur: euros(view.discountCents),
     totalEur: euros(view.finalCents),
-    paymentStatus: effectivePayment(booking).status,
     dimmed: !view.live,
     priceNowEur: priceChangedTo(booking.price_eur, view.finalCents),
   };

@@ -553,7 +553,7 @@
         "clientSince": "Cliente desde",
         "newsletter": "Newsletter"
       },
-      "viewContact": "Ver ficha del cliente",
+      "viewContact": "Ir al cliente",
       "therapist": {
         "male": "Hombre",
         "female": "Mujer"
@@ -701,9 +701,13 @@
       "deposit_paid": "Depósito pagado"
     },
     "coupon": {
-      "line": "Cupón {code} · precio sin cupón {list} · descuento −{discount} · total con cupón {total} · {status}",
-      "cancelled": "(reserva cancelada: este uso ya no cuenta)",
-      "repriced": "(el precio de la reserva es ahora {price})"
+      "title": "Cupón",
+      "code": "Código",
+      "list": "Precio sin cupón",
+      "discount": "Descuento",
+      "total": "Total con cupón",
+      "cancelled": "Reserva cancelada: este uso ya no cuenta.",
+      "repriced": "El precio de la reserva es ahora {price}."
     },
     "payLink": {
       "switch": {
