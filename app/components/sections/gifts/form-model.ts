@@ -207,9 +207,15 @@ export function firstInvalidField(errors: GiftFormErrors): GiftField | null {
 
 /**
  * The steps of the page, in order: which treatment, what the card says, where
- * and when it goes, and the payment. Each is a key of `gifts.steps`.
+ * and when it goes, how it will look, and the payment. Each is a key of `gifts.steps`.
  */
-export const GIFT_STEPS = ["treatment", "card", "delivery", "confirm"] as const;
+export const GIFT_STEPS = [
+  "treatment",
+  "card",
+  "delivery",
+  "preview",
+  "confirm",
+] as const;
 
 export type GiftStepId = (typeof GIFT_STEPS)[number];
 

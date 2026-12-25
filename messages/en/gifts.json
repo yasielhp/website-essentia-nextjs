@@ -28,12 +28,14 @@
     "treatment": "Treatment",
     "card": "Card",
     "delivery": "Delivery",
+    "preview": "Preview",
     "confirm": "Confirm"
   },
   "headings": {
     "treatment": "Which service would you like to give?",
     "card": "Personalise your card",
     "delivery": "Where shall we send it?",
+    "preview": "This is how your card will look",
     "confirm": "Review your gift"
   },
   "catalog": {
@@ -100,7 +102,6 @@
       "and": "and the",
       "privacy": "Privacy Policy"
     },
-    "previewLabel": "Card preview",
     "total": "Total",
     "pay": "Pay {price}",
     "paying": "Opening the payment…",

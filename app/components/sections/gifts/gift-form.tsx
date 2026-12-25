@@ -25,8 +25,8 @@ import {
 /**
  * The fields of the two steps where something is typed: what the card says
  * (`GiftCardFields`) and where and when it goes (`GiftDeliveryFields`).
- * Controlled by the studio, which holds the state (the preview beside the
- * first is drawn from the same values) and does the judging: these draw what
+ * Controlled by the studio, which holds the state (the preview, a step of its
+ * own further on, is drawn from the same values) and does the judging: these draw what
  * they are told, so each error is the page's own sentence (a key of
  * `gifts.form.errors`), never the schema's.
  *

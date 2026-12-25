@@ -28,12 +28,14 @@
     "treatment": "Tratamiento",
     "card": "Tarjeta",
     "delivery": "Envío",
+    "preview": "Vista previa",
     "confirm": "Confirmar"
   },
   "headings": {
     "treatment": "¿Qué servicio deseas regalar?",
     "card": "Personaliza tu tarjeta",
     "delivery": "¿A dónde la enviamos?",
+    "preview": "Así quedará tu tarjeta",
     "confirm": "Revisa tu regalo"
   },
   "catalog": {
@@ -100,7 +102,6 @@
       "and": "y la",
       "privacy": "Política de privacidad"
     },
-    "previewLabel": "Vista previa de la tarjeta",
     "total": "Total",
     "pay": "Pagar {price}",
     "paying": "Abriendo el pago…",

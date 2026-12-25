@@ -202,8 +202,8 @@ describe("the form's order", () => {
     expect(at.every((step) => step > -1)).toBe(true);
     // So the first invalid field is always on the earliest step with one.
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    // The last step only reads and pays: nothing is typed on it.
-    expect(Math.max(...at)).toBe(GIFT_STEPS.length - 2);
+    // The last two only read (the card, then the payment): nothing is typed.
+    expect(Math.max(...at)).toBe(GIFT_STEPS.length - 3);
   });
 
   test("a step is refused for its own fields, never for one further on", () => {

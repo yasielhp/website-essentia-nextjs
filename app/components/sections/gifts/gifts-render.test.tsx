@@ -36,7 +36,7 @@ const { GiftNotice } = await import("./gift-notice");
 const { GiftPicker } = await import("./gift-picker");
 const { GiftStudio } = await import("./gift-studio");
 const { GiftsHeader } = await import("./gifts-header");
-const { EMPTY_GIFT_FORM } = await import("./form-model");
+const { EMPTY_GIFT_FORM, GIFT_STEPS } = await import("./form-model");
 
 /**
  * What the gifts page DRAWS, in both languages: the components are rendered on
@@ -551,6 +551,10 @@ describe("the last step", () => {
 });
 
 describe("the steps", () => {
+  test("the preview is the step right before the payment", () => {
+    expect(GIFT_STEPS.slice(-2)).toEqual(["preview", "confirm"]);
+  });
+
   for (const locale of LOCALES) {
     const g = MESSAGES[locale].gifts;
     const nav = MESSAGES[locale].booking.nav;
@@ -577,10 +581,8 @@ describe("the steps", () => {
       expect(html).toContain(next(g.steps.delivery));
       expect(html).not.toContain('disabled=""');
       expect(html).not.toContain(g.catalog.placeholder);
-      // The preview is that treatment's card, with no price on it.
-      const preview = html.slice(html.indexOf(g.form.previewLabel));
-      expect(preview).toContain("Espira");
-      expect(preview).toContain("ESS-XXXXXXXX");
+      // The card itself is not beside the fields: it has its own step.
+      expect(html).not.toContain("ESS-XXXXXXXX");
       expect(html).not.toContain("PRICE-");
     });
 

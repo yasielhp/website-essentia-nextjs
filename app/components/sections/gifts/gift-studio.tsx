@@ -47,7 +47,7 @@ export type GiftStudioProps = {
 /**
  * Giving a treatment, one step at a time, the way a booking is made (the
  * owner's, 2026-12-25): choose it, write the card, say where and when it goes,
- * read it all once and pay. The indicator, the selector of the first step and
+ * see the card as it will arrive, read it all once and pay. The indicator, the selector of the first step and
  * the back-and-next buttons are the booking's own.
  *
  * Arriving from a treatment's own button (`?tier=`) the first step is already
@@ -209,20 +209,7 @@ export function GiftStudio({
         )}
 
         {stepId === "card" && item && (
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-            <GiftCardFields values={values} errors={errors} onChange={change} />
-            <div>
-              <p className="text-petroleum-400 mb-4 text-center text-xs tracking-[0.2em] uppercase">
-                {t("form.previewLabel")}
-              </p>
-              <GiftCardFace
-                item={item}
-                senderName={values.senderName}
-                recipientName={values.recipientName}
-                message={values.message}
-              />
-            </div>
-          </div>
+          <GiftCardFields values={values} errors={errors} onChange={change} />
         )}
 
         {stepId === "delivery" && (
@@ -232,6 +219,16 @@ export function GiftStudio({
             bounds={bounds}
             deliveryTime={deliveryTime}
             onChange={change}
+          />
+        )}
+
+        {/* On its own, once all of it is written: nothing left to fill in. */}
+        {stepId === "preview" && item && (
+          <GiftCardFace
+            item={item}
+            senderName={values.senderName}
+            recipientName={values.recipientName}
+            message={values.message}
           />
         )}
 
