@@ -10,6 +10,7 @@ import { retryNote, type RetryNote } from "../_lib/media-retry";
 import type { MessageView } from "@/lib/whatsapp/inbox/types";
 import { AudioPlayer } from "./audio-player";
 import { MediaViewer } from "./media-viewer";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 /**
  * The file of a message, as the thread shows it.
@@ -101,7 +102,13 @@ function Drawn({
   // Pressed, it is shown large over the page (`MediaViewer`).
   const [large, setLarge] = useState(false);
 
-  if (address.status === "loading") return <Note>{t("loading")}</Note>;
+  if (address.status === "loading") {
+    return (
+      <LoadingRegion label={t("loading")}>
+        <div className="bg-sand-100 h-40 w-56 max-w-full animate-pulse rounded-xl" />
+      </LoadingRegion>
+    );
+  }
   if (address.status === "error") return <Note>{t("error")}</Note>;
 
   const viewer = large && (

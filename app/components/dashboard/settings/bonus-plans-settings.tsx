@@ -9,6 +9,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { fetchBonusPlans } from "@/actions/bonuses";
 import type { BonusPlan } from "@/types/bonus";
 import { BonusPlanModal, type BonusTierOption } from "./bonus-plan-modal";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 /** The bonus templates the desk sells from a contact's file. */
 export function BonusPlansSettings() {
@@ -63,7 +64,7 @@ export function BonusPlansSettings() {
       </div>
 
       {loading ? (
-        <div className="flex flex-col gap-2">
+        <LoadingRegion className="flex flex-col gap-2">
           {[0, 1].map((i) => (
             <div
               key={i}
@@ -77,7 +78,7 @@ export function BonusPlansSettings() {
               <div className="bg-sand-100 h-10 w-24 animate-pulse rounded-full" />
             </div>
           ))}
-        </div>
+        </LoadingRegion>
       ) : plans.length === 0 ? (
         <p className="text-petroleum-300 text-sm">{t("empty")}</p>
       ) : (

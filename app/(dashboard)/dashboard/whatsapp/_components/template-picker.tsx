@@ -15,6 +15,7 @@ import {
   templateSendCheck,
   type TemplateListState,
 } from "../_lib/template-state";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * The part of the closed reply box where the team answers with a template:
@@ -72,13 +73,7 @@ export function TemplatePicker({
   if (state.status === "loading") {
     return (
       <div className="flex flex-col gap-2">
-        <p
-          role="status"
-          aria-busy="true"
-          className="text-petroleum-400 text-sm"
-        >
-          {t("loading")}
-        </p>
+        <LinesSkeleton label={t("loading")} />
         {/* A refusal that sent the list to be read again still says why. */}
         {line}
       </div>

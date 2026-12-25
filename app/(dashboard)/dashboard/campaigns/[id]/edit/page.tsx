@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getAccessToken } from "@/lib/client-session";
-import { CardSkeleton, HeaderSkeleton } from "@/components/dashboard/skeletons";
+import {
+  CardSkeleton,
+  HeaderSkeleton,
+  LoadingRegion,
+} from "@/components/dashboard/skeletons";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import {
   fetchCampaign,
@@ -81,11 +85,13 @@ export default function EditCampaignPage() {
   if (loaded.kind === "loading") {
     return (
       <div className="px-6 py-8 lg:px-10">
-        <HeaderSkeleton buttons={2} />
-        <div className="flex flex-col gap-4">
-          <CardSkeleton lines={3} />
-          <CardSkeleton lines={2} />
-        </div>
+        <LoadingRegion>
+          <HeaderSkeleton buttons={2} />
+          <div className="flex flex-col gap-4">
+            <CardSkeleton lines={3} />
+            <CardSkeleton lines={2} />
+          </div>
+        </LoadingRegion>
       </div>
     );
   }

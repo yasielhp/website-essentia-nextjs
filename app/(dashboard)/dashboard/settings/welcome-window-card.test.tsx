@@ -151,8 +151,10 @@ describe("the card", () => {
     const html = render(<WelcomeWindowSettings />);
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain("Cargando el estado");
-    // Not a state: neither a table, nor "none", nor a failure.
-    expect(html).not.toContain("<table");
+    // Not a state: no window's row or link, nor "none", nor a failure.
+    expect(html).not.toContain(
+      `href="/dashboard/settings/welcome-window/${A}"`,
+    );
     expect(html).not.toContain("Todavía no hay ninguna ventana");
     expect(html).not.toContain("No se pudo cargar el estado");
   });
@@ -400,7 +402,11 @@ describe("empty, loading and failed", () => {
   test("while it reads it shows a loading shape, not a state", () => {
     const html = view(null);
     expect(html).toContain('aria-busy="true"');
-    expect(html).not.toContain("<table");
+    // The table's own header over placeholders, and no row of a window.
+    expect(
+      [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]),
+    ).toEqual(["Estado", "Nombre", "Fechas", "Cupón"]);
+    expect(html).not.toContain("<a ");
     expect(html).not.toContain("No se pudo");
   });
 

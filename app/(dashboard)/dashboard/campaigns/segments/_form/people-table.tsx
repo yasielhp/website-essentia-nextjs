@@ -6,6 +6,7 @@ import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
 import type { SegmentPerson } from "@/types/campaign";
 import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { headerCheckState, personName } from "@/lib/campaigns/segment-people";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 
 const TH =
   "text-petroleum-400 px-4 py-2.5 text-left text-xs font-medium whitespace-nowrap";
@@ -23,6 +24,28 @@ export function Issue({
     <span className="mt-1 inline-block rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-medium text-yellow-800">
       {t(reason)}
     </span>
+  );
+}
+
+/** The columns after the tick box: read by the header and by the skeleton. */
+function usePeopleColumns() {
+  const t = useTranslations("dashboard.campaigns.segments");
+  const tAudience = useTranslations("dashboard.campaigns.audience");
+  return [
+    { label: t("columns.name"), shape: "wide" as const },
+    { label: t("columns.email"), shape: "wide" as const },
+    { label: t("columns.phone"), shape: "text" as const },
+    { label: t("columns.language"), shape: "number" as const },
+    { label: tAudience("subscription"), shape: "text" as const },
+    { label: t("columns.lastBooking"), shape: "text" as const },
+  ];
+}
+
+/** The people while they are read: the tick box's column and the real header. */
+export function PeopleTableSkeleton() {
+  const columns = usePeopleColumns();
+  return (
+    <TableSkeleton mobile="cards" columns={[{ shape: "number" }, ...columns]} />
   );
 }
 
@@ -59,6 +82,7 @@ export function SegmentPeopleTable({
     if (header.current) header.current.indeterminate = check === "some";
   }, [check]);
 
+  const columns = usePeopleColumns();
   const language = (p: SegmentPerson) => (p.language === "es" ? "ES" : "EN");
   const subscription = (p: SegmentPerson) =>
     p.newsletter ? t("subscribed") : t("notSubscribed");
@@ -82,24 +106,11 @@ export function SegmentPeopleTable({
                   className="accent-petroleum-700 size-4"
                 />
               </th>
-              <th scope="col" className={TH}>
-                {t("columns.name")}
-              </th>
-              <th scope="col" className={TH}>
-                {t("columns.email")}
-              </th>
-              <th scope="col" className={TH}>
-                {t("columns.phone")}
-              </th>
-              <th scope="col" className={TH}>
-                {t("columns.language")}
-              </th>
-              <th scope="col" className={TH}>
-                {tAudience("subscription")}
-              </th>
-              <th scope="col" className={TH}>
-                {t("columns.lastBooking")}
-              </th>
+              {columns.map((column) => (
+                <th key={column.label} scope="col" className={TH}>
+                  {column.label}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>

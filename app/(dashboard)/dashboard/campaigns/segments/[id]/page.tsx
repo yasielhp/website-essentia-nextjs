@@ -23,6 +23,7 @@ import {
 import type { CampaignSegment, SegmentMember } from "@/types/campaign";
 import { segmentKindOf } from "@/lib/campaigns/segment-conditions";
 import { SegmentKindBadge } from "../_form/kind-badge";
+import { MEMBER_COLUMNS } from "../columns";
 import { Issue } from "../_form/people-table";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { describeAudience } from "../../_form/review-step";
@@ -160,7 +161,13 @@ export default function SegmentDetailPage() {
       <div className="px-6 py-8 lg:px-10">
         <HeaderSkeleton buttons={2} />
         <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
-          <TableSkeleton cols={5} />
+          <TableSkeleton
+            mobile="table"
+            columns={MEMBER_COLUMNS.map((column) => ({
+              ...column,
+              label: t(`columns.${column.key}`),
+            }))}
+          />
         </div>
       </div>
     );
@@ -281,7 +288,13 @@ export default function SegmentDetailPage() {
             }}
           />
         ) : members === null ? (
-          <TableSkeleton cols={5} />
+          <TableSkeleton
+            mobile="table"
+            columns={MEMBER_COLUMNS.map((column) => ({
+              ...column,
+              label: t(`columns.${column.key}`),
+            }))}
+          />
         ) : members.length === 0 ? (
           <p className="text-petroleum-400 px-6 py-12 text-center text-sm">
             {t("membersEmpty")}
@@ -291,20 +304,12 @@ export default function SegmentDetailPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b text-left">
-                  {(
-                    [
-                      "name",
-                      "email",
-                      "phone",
-                      "language",
-                      "newsletter",
-                    ] as const
-                  ).map((column) => (
+                  {MEMBER_COLUMNS.map((column) => (
                     <th
-                      key={column}
+                      key={column.key}
                       className="text-petroleum-400 px-6 py-2.5 text-xs font-medium whitespace-nowrap"
                     >
-                      {t(`columns.${column}`)}
+                      {t(`columns.${column.key}`)}
                     </th>
                   ))}
                 </tr>

@@ -44,7 +44,7 @@ export function CategoryTable({
             {loading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <tr key={i} className="border-sand-50 border-b">
-                  {[1, 2, 3, 4].map((j) => (
+                  {[1, 2, 3].map((j) => (
                     <td key={j} className="px-5 py-4">
                       <div className="bg-sand-100 h-4 animate-pulse rounded" />
                     </td>

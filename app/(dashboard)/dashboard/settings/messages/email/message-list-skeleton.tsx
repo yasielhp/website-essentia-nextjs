@@ -16,9 +16,12 @@ const ROWS = messageListRows([], [], []);
  */
 export function MessageListSkeleton() {
   const t = useTranslations("dashboard.messages.email");
+  const tCommon = useTranslations("dashboard.common");
   return (
     <div
+      role="status"
       aria-busy="true"
+      aria-label={tCommon("loading")}
       className="border-sand-200 overflow-hidden rounded-2xl border bg-white"
     >
       <div className="hidden md:block">

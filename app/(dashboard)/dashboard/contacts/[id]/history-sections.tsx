@@ -27,6 +27,7 @@ import type {
   ContactRaceReg as RaceReg,
   ContactEduReg as EduReg,
 } from "@/types/contact";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 /**
  * The four views of one person's history: every payment, their bookings, the
@@ -36,6 +37,19 @@ import type {
  * dialog and the loading reducer — some seven hundred lines, of which this is
  * the part nobody was looking for when they opened the file.
  */
+/** Each table's columns, read by its header and by its skeleton. */
+const TRANSACTION_COLUMNS = ["type", "concept", "date", "amount", "status"];
+const BOOKING_COLUMNS = [
+  "created",
+  "status",
+  "service",
+  "location",
+  "datetime",
+  "reservedBy",
+];
+const RACE_COLUMNS = ["race", "date", "location", "registered"];
+const SESSION_COLUMNS = ["session", "date", "location", "registered"];
+
 /** Rows shown before "See all": enough to see how things stand, short enough to scroll past. */
 const PREVIEW_ROWS = 5;
 
@@ -66,14 +80,35 @@ function ShowAllToggle({
   );
 }
 
-function RowSkeleton({ cols }: { cols: number }) {
+function RowSkeleton({ heads }: { heads: string[] }) {
   return (
-    <div className="space-y-3">
-      {Array.from({ length: 2 }).map((_, i) => (
-        <div key={i} className="bg-sand-100 h-10 animate-pulse rounded-xl" />
-      ))}
-      <span className="sr-only">{cols}</span>
-    </div>
+    <LoadingRegion className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-sand-100 border-b text-left">
+            {heads.map((head) => (
+              <th
+                key={head}
+                className="text-petroleum-400 pr-4 pb-2.5 font-medium"
+              >
+                {head}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 2 }).map((_, i) => (
+            <tr key={i} className="border-sand-50 border-b last:border-0">
+              {heads.map((head) => (
+                <td key={head} className="py-3 pr-4">
+                  <div className="bg-sand-100 h-4 w-20 animate-pulse rounded" />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </LoadingRegion>
   );
 }
 
@@ -214,7 +249,9 @@ export function TransactionsSection({
         )}
       </div>
       {loading ? (
-        <RowSkeleton cols={5} />
+        <RowSkeleton
+          heads={TRANSACTION_COLUMNS.map((h) => t(`columns.${h}`))}
+        />
       ) : rows.length === 0 ? (
         <p className="text-petroleum-300 text-sm">{t("empty")}</p>
       ) : (
@@ -222,7 +259,7 @@ export function TransactionsSection({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-sand-100 border-b text-left">
-                {["type", "concept", "date", "amount", "status"].map((h) => (
+                {TRANSACTION_COLUMNS.map((h) => (
                   <th
                     key={h}
                     className="text-petroleum-400 pr-4 pb-2.5 font-medium"
@@ -309,7 +346,9 @@ function BookingsSection({
         </Button>
       </div>
       {loading ? (
-        <RowSkeleton cols={5} />
+        <RowSkeleton
+          heads={BOOKING_COLUMNS.map((h) => tSection(`columns.${h}`))}
+        />
       ) : bookings.length === 0 ? (
         <p className="text-petroleum-300 text-sm">{tSection("empty")}</p>
       ) : (
@@ -317,14 +356,7 @@ function BookingsSection({
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-sand-100 border-b text-left">
-                {[
-                  "created",
-                  "status",
-                  "service",
-                  "location",
-                  "datetime",
-                  "reservedBy",
-                ].map((h) => (
+                {BOOKING_COLUMNS.map((h) => (
                   <th
                     key={h}
                     className="text-petroleum-400 pr-4 pb-2.5 font-medium"
@@ -428,7 +460,7 @@ export function RaceRegsSection({
   return (
     <div>
       {loading ? (
-        <RowSkeleton cols={4} />
+        <RowSkeleton heads={RACE_COLUMNS.map((h) => t(`columns.${h}`))} />
       ) : raceRegs.length === 0 ? (
         <p className="text-petroleum-300 text-sm">{t("empty")}</p>
       ) : (
@@ -436,7 +468,7 @@ export function RaceRegsSection({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-sand-100 border-b text-left">
-                {["race", "date", "location", "registered"].map((h) => (
+                {RACE_COLUMNS.map((h) => (
                   <th
                     key={h}
                     className="text-petroleum-400 pr-4 pb-2.5 font-medium"
@@ -486,7 +518,7 @@ export function EduRegsSection({
   return (
     <div>
       {loading ? (
-        <RowSkeleton cols={4} />
+        <RowSkeleton heads={SESSION_COLUMNS.map((h) => t(`columns.${h}`))} />
       ) : eduRegs.length === 0 ? (
         <p className="text-petroleum-300 text-sm">{t("empty")}</p>
       ) : (
@@ -494,7 +526,7 @@ export function EduRegsSection({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-sand-100 border-b text-left">
-                {["session", "date", "location", "registered"].map((h) => (
+                {SESSION_COLUMNS.map((h) => (
                   <th
                     key={h}
                     className="text-petroleum-400 pr-4 pb-2.5 font-medium"

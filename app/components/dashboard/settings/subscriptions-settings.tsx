@@ -5,6 +5,7 @@ import { insforge } from "@/lib/insforge";
 import { PlansTabContent } from "@/components/dashboard/settings/plans-tab-content";
 import { PlanModal } from "@/components/dashboard/settings/plan-modal";
 import type { PlanRow } from "@/types/settings";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 export function SubscriptionsSettings() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -30,7 +31,7 @@ export function SubscriptionsSettings() {
   return (
     <div>
       {loading ? (
-        <div className="flex flex-col gap-4">
+        <LoadingRegion className="flex flex-col gap-4">
           <div className="flex h-10 items-center">
             <div className="bg-sand-100 h-7 w-48 animate-pulse rounded" />
           </div>
@@ -49,7 +50,7 @@ export function SubscriptionsSettings() {
               </div>
             ))}
           </div>
-        </div>
+        </LoadingRegion>
       ) : (
         <PlansTabContent plans={plans} onEdit={(plan) => setPlanModal(plan)} />
       )}

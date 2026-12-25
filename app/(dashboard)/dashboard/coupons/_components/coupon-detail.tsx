@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CardSkeleton, HeaderSkeleton } from "@/components/dashboard/skeletons";
+import {
+  CardSkeleton,
+  HeaderSkeleton,
+  LoadingRegion,
+} from "@/components/dashboard/skeletons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { getCoupon, listCouponUses } from "@/actions/coupons";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
@@ -81,10 +85,15 @@ export function CouponDetail({ id }: { id: string }) {
 
   if (loaded.kind === "loading") {
     return (
-      <div role="status" aria-label={t("detail.loading")}>
+      <LoadingRegion label={t("detail.loading")}>
         <HeaderSkeleton buttons={2} />
-        <CardSkeleton lines={4} />
-      </div>
+        {/* The form's steps, then who used it. */}
+        <div className="flex flex-col gap-6">
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={4} />
+          <CardSkeleton lines={3} />
+        </div>
+      </LoadingRegion>
     );
   }
   if (loaded.kind === "failed" && loaded.tooLarge) {

@@ -12,7 +12,7 @@ import { formatMediumDate } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   HeaderSkeleton,
-  TableSkeleton,
+  LoadingRegion,
 } from "@/components/dashboard/skeletons";
 import {
   activateCampaign,
@@ -38,7 +38,7 @@ import {
   variantBreakdown,
   type ReportTile,
 } from "@/lib/campaigns/report";
-import { RecipientTable } from "./recipient-table";
+import { RecipientTable, RecipientTableSkeleton } from "./recipient-table";
 import { refusalText as sayRefusal } from "../_form/form-actions";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 
@@ -162,21 +162,21 @@ export default function CampaignDetailPage() {
   if (state.kind === "loading") {
     return (
       <div className="px-6 py-8 lg:px-10">
-        <HeaderSkeleton buttons={2} />
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div
-              key={i}
-              className="border-sand-200 rounded-2xl border bg-white p-4"
-            >
-              <div className="bg-sand-100 h-3 w-16 animate-pulse rounded" />
-              <div className="bg-sand-100 mt-2 h-7 w-10 animate-pulse rounded-lg" />
-            </div>
-          ))}
-        </div>
-        <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
-          <TableSkeleton cols={5} />
-        </div>
+        <LoadingRegion>
+          <HeaderSkeleton buttons={2} />
+          <div className="mb-6 grid gap-3 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="border-sand-200 rounded-2xl border bg-white p-4"
+              >
+                <div className="bg-sand-100 h-3 w-24 animate-pulse rounded" />
+                <div className="bg-sand-100 mt-2 h-7 w-16 animate-pulse rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </LoadingRegion>
+        <RecipientTableSkeleton />
       </div>
     );
   }

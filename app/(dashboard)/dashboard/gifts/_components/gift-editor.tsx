@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CompletedRow } from "@/(dashboard)/dashboard/bookings/new/completed-row";
 import { createGiftCard, giftDeskTreatments } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
-import { CardSkeleton } from "@/components/dashboard/skeletons";
+import { CardSkeleton, LoadingRegion } from "@/components/dashboard/skeletons";
 import { StepCard } from "@/components/dashboard/step-card";
 import { treatmentImage } from "@/components/sections/gifts/catalog-items";
 import { GROUP_ORDER } from "@/components/sections/gifts/catalog-model";
@@ -400,10 +400,9 @@ export function GiftEditor() {
       )}
 
       {loaded.kind === "loading" && (
-        <div aria-busy="true">
-          <p className="sr-only">{copy.loading}</p>
+        <LoadingRegion label={copy.loading}>
           <CardSkeleton lines={1} />
-        </div>
+        </LoadingRegion>
       )}
       {loaded.kind === "failed" && (
         <LoadFailed

@@ -31,6 +31,7 @@ import {
   type Formatters,
 } from "./transaction-list";
 import type { UnifiedRow } from "./types";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 const OUTCOME_CLS: Record<PaymentOutcome, string> = {
   paid: "bg-green-50 text-green-700",
@@ -240,9 +241,7 @@ export function PaymentsView({
   return (
     <Card title={t("title")}>
       {state.kind === "loading" && (
-        <p className="text-petroleum-400 py-2 text-sm" role="status">
-          {t("loading")}
-        </p>
+        <LinesSkeleton label={t("loading")} className="py-2" />
       )}
       {state.kind === "failed" && (
         <div className="py-2">

@@ -11,6 +11,7 @@ import { fetchBonusPlans, grantContactBonus } from "@/actions/bonuses";
 import { formatPrice } from "@/utils/format";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { BonusPaidMethod, BonusPlan } from "@/types/bonus";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 const METHODS: Exclude<BonusPaidMethod, "online">[] = [
   "cash",
@@ -119,18 +120,22 @@ export function GrantBonusDialog({
               >
                 {t("plan")}
               </label>
-              <OptionSelect
-                id="grant-plan"
-                value={planId}
-                options={(plans ?? []).map((p) => ({
-                  value: p.id,
-                  label: tBonuses("label", { sessions: p.sessions }),
-                  desc: `${p.tierLabel ?? "—"} · ${formatPrice(p.priceEur, locale)}`,
-                }))}
-                onChange={setPlanId}
-                disabled={saving || plans === null}
-                ariaLabel={t("plan")}
-              />
+              {plans === null ? (
+                <LinesSkeleton lines={1} className="h-11 justify-center" />
+              ) : (
+                <OptionSelect
+                  id="grant-plan"
+                  value={planId}
+                  options={(plans ?? []).map((p) => ({
+                    value: p.id,
+                    label: tBonuses("label", { sessions: p.sessions }),
+                    desc: `${p.tierLabel ?? "—"} · ${formatPrice(p.priceEur, locale)}`,
+                  }))}
+                  onChange={setPlanId}
+                  disabled={saving || plans === null}
+                  ariaLabel={t("plan")}
+                />
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5">

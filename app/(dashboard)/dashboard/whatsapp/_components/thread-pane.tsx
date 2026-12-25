@@ -13,6 +13,7 @@ import { groupItemsByDay, isNearBottom, threadItems } from "../_lib/thread";
 import type { PolledStatus } from "../_lib/use-polled";
 import { ContactSheet } from "./contact-sheet";
 import { MessageBubble } from "./message-bubble";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 /**
  * The right column: who she is, her messages, and (below them, handed in) the
@@ -91,13 +92,17 @@ export function ThreadPane({
   }
   if (!conversation) {
     return (
-      <p
-        role="status"
-        aria-busy="true"
-        className="text-petroleum-400 flex flex-1 items-center justify-center px-6 text-center text-sm"
+      <LoadingRegion
+        label={t("thread.loading")}
+        className="flex flex-1 flex-col justify-end gap-3 px-4 py-4"
       >
-        {t("thread.loading")}
-      </p>
+        {["w-1/2", "w-2/3 self-end", "w-1/3", "w-1/2 self-end"].map((size) => (
+          <div
+            key={size}
+            className={`bg-sand-100 h-12 animate-pulse rounded-2xl ${size}`}
+          />
+        ))}
+      </LoadingRegion>
     );
   }
 

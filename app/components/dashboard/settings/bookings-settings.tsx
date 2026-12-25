@@ -16,6 +16,7 @@ import { SettingsCard } from "@/components/dashboard/settings/settings-card";
 import { HomeGiftsCard } from "@/components/dashboard/settings/home-gifts-card";
 import { Button } from "@/components/ui/button";
 import { TierThumbnail } from "@/components/ui/tier-thumbnail";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 // ─── Reducer ──────────────────────────────────────────────────────────────────
 
@@ -275,7 +276,7 @@ export function BookingsSettings() {
       <SettingsCard id="bookings">
         {!data.mounted ? (
           // ── Skeleton ──
-          <div className="flex flex-col gap-4">
+          <LoadingRegion className="flex flex-col gap-4">
             {/* Same shape as the loaded list: one list of rows. */}
             <div className="flex h-10 items-center">
               <div className="bg-sand-100 h-7 w-48 animate-pulse rounded" />
@@ -295,7 +296,7 @@ export function BookingsSettings() {
                 </div>
               ))}
             </div>
-          </div>
+          </LoadingRegion>
         ) : (
           <div>
             <ServicesContent

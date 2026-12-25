@@ -42,6 +42,18 @@ function dateOf(campaign: CampaignRow): string | null {
 const TH =
   "text-petroleum-400 px-5 py-3 text-left text-xs font-medium whitespace-nowrap";
 
+/** The columns, in order: read by the header and by the skeleton. */
+const CAMPAIGN_COLUMNS = [
+  { key: "name", shape: "two" },
+  { key: "type", shape: "pill" },
+  { key: "status", shape: "pill" },
+  { key: "recipients", shape: "number", align: "right" },
+  { key: "delivered", shape: "number", align: "right" },
+  { key: "openedOrRead", shape: "number", align: "right" },
+  { key: "clicked", shape: "number", align: "right" },
+  { key: "date", shape: "text" },
+] as const;
+
 export function CampaignTable({
   campaigns,
   loading,
@@ -67,7 +79,13 @@ export function CampaignTable({
   return (
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
       {loading ? (
-        <TableSkeleton cols={8} />
+        <TableSkeleton
+          mobile="cards"
+          columns={CAMPAIGN_COLUMNS.map((column) => ({
+            ...column,
+            label: t(`table.${column.key}`),
+          }))}
+        />
       ) : campaigns.length === 0 ? (
         <div className="text-petroleum-400 py-20 text-center text-sm">
           {empty ?? t("empty")}
@@ -79,18 +97,14 @@ export function CampaignTable({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b">
-                  <th className={TH}>{t("table.name")}</th>
-                  <th className={TH}>{t("table.type")}</th>
-                  <th className={TH}>{t("table.status")}</th>
-                  <th className={`${TH} text-right`}>
-                    {t("table.recipients")}
-                  </th>
-                  <th className={`${TH} text-right`}>{t("table.delivered")}</th>
-                  <th className={`${TH} text-right`}>
-                    {t("table.openedOrRead")}
-                  </th>
-                  <th className={`${TH} text-right`}>{t("table.clicked")}</th>
-                  <th className={TH}>{t("table.date")}</th>
+                  {CAMPAIGN_COLUMNS.map((column) => (
+                    <th
+                      key={column.key}
+                      className={"align" in column ? `${TH} text-right` : TH}
+                    >
+                      {t(`table.${column.key}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

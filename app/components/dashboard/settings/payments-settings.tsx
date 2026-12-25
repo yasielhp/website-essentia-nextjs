@@ -14,6 +14,7 @@ import {
   DEFAULT_PAYMENT_SETTINGS,
   type PaymentSettings,
 } from "@/lib/payments/amounts";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * What the public booking form charges. Paying is always required to book from
@@ -77,17 +78,21 @@ export function PaymentsSettings() {
           >
             {t("fullDiscount")}
           </label>
-          <input
-            id="full-discount"
-            type="number"
-            min={0}
-            max={50}
-            step={1}
-            value={discount}
-            onChange={(e) => setDiscount(e.target.value)}
-            disabled={!loaded || saving}
-            className={INPUT_CLASS}
-          />
+          {!loaded ? (
+            <LinesSkeleton lines={1} className="h-11 justify-center" />
+          ) : (
+            <input
+              id="full-discount"
+              type="number"
+              min={0}
+              max={50}
+              step={1}
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+              disabled={!loaded || saving}
+              className={INPUT_CLASS}
+            />
+          )}
           <p className="text-petroleum-400 text-xs">{t("fullDiscountHint")}</p>
         </div>
       </div>

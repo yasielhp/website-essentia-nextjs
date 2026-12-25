@@ -8,7 +8,13 @@ import { useTranslations } from "next-intl";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { slugLocked, type Action, type FormState } from "./form-state";
 
-const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
+const MDEditor = dynamic(() => import("@uiw/react-md-editor"), {
+  ssr: false,
+  // The height the editor is given below.
+  loading: () => (
+    <div className="bg-sand-100 h-[480px] animate-pulse rounded-xl" />
+  ),
+});
 
 /**
  * Title, slug, excerpt and body — in English, then in Spanish.

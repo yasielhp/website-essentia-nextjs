@@ -12,6 +12,7 @@ import { inboxHref } from "../_lib/selection";
 import { listTime } from "../_lib/times";
 import { badgeText } from "../_lib/unread-cue";
 import type { PolledStatus } from "../_lib/use-polled";
+import { ListRowsSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * The left column: the search with the filter beside it, and the
@@ -235,15 +236,7 @@ export function ConversationList({
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {status === "loading" && (
-          <p
-            role="status"
-            aria-busy="true"
-            className="text-petroleum-400 px-4 py-8 text-center text-sm"
-          >
-            …
-          </p>
-        )}
+        {status === "loading" && <ListRowsSkeleton />}
         {status === "failed" && (
           <LoadFailed className="px-4 py-10" onRetry={onRetry} />
         )}

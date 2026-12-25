@@ -49,6 +49,12 @@ export function EnrolleeTable({
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white">
+      {loading && (
+        <div className="border-sand-100 flex justify-between border-b px-5 py-3">
+          <div className="bg-sand-100 h-5 w-24 animate-pulse rounded" />
+          <div className="bg-sand-100 h-5 w-28 animate-pulse rounded" />
+        </div>
+      )}
       {!loading && session && (
         <div className="border-sand-100 flex items-center justify-between border-b px-5 py-3">
           <p className="text-petroleum-400 text-sm">
