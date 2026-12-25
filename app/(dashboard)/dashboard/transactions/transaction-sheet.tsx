@@ -28,6 +28,7 @@ import {
   formatAmount,
   formatDate,
   formatTime,
+  usePaidWithLabel,
   type Formatters,
 } from "./transaction-list";
 import type { UnifiedRow } from "./types";
@@ -302,6 +303,7 @@ export function TransactionSheet({
     row.bonusSessions !== undefined
       ? t("bonuses.label", { sessions: row.bonusSessions })
       : row.title;
+  const paidWith = usePaidWithLabel()(row);
   const mode = row.paymentWait?.payment_mode;
   const source = row.reservedBy
     ? (SOURCE_BADGE[row.reservedBy] ?? SOURCE_BADGE["anonymous"])
@@ -357,6 +359,20 @@ export function TransactionSheet({
           <Row label={t("transactions.detail.fields.created")}>
             {when(row.created_at, fmt)}
           </Row>
+          {row.coupon && (
+            <>
+              <Row label={t("transactions.detail.fields.price")}>
+                {formatAmount(row.coupon.listEur, fmt)}
+              </Row>
+              <Row
+                label={t("transactions.paidWith.coupon", {
+                  code: row.coupon.code,
+                })}
+              >
+                −{formatAmount(row.coupon.discountEur, fmt)}
+              </Row>
+            </>
+          )}
           <Row label={t("transactions.detail.fields.amount")}>
             {formatAmount(row.amount, fmt, row.listAmount)}
           </Row>
@@ -365,9 +381,10 @@ export function TransactionSheet({
               {formatAmount(row.owed ?? 0, fmt)}
             </Row>
           )}
-          {mode && t.has(`bookings.detail.payment.mode.${mode}`) && (
+          {(paidWith ||
+            (mode && t.has(`bookings.detail.payment.mode.${mode}`))) && (
             <Row label={t("transactions.detail.fields.mode")}>
-              {t(`bookings.detail.payment.mode.${mode}`)}
+              {paidWith ?? t(`bookings.detail.payment.mode.${mode}`)}
             </Row>
           )}
           {source && row.reservedBy && (

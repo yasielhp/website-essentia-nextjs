@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRole } from "@/context/role-context";
+import { transactionHref } from "@/lib/payments/transaction-link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { shortDate } from "./consent-date";
@@ -36,6 +39,8 @@ export function BonusesSection({
 }) {
   const t = useTranslations("dashboard.contacts.detail.bonuses");
   const tBonuses = useTranslations("dashboard.bonuses");
+  const tPay = useTranslations("dashboard.bookings.detail.payment");
+  const { role } = useRole();
   const [granting, setGranting] = useState(false);
   const [removing, setRemoving] = useState<ContactBonus | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
@@ -114,6 +119,14 @@ export function BonusesSection({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
+                  {role === "admin" && (
+                    <Link
+                      href={transactionHref(b.id, "bonus")}
+                      className="text-petroleum-500 inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                    >
+                      {tPay("openTransaction")}
+                    </Link>
+                  )}
                   {/* Only a bonus nobody has drawn from, and not one the client
                       paid for online: those are money, and a mistake in them
                       is undone on the booking or by the bank. */}

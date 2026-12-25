@@ -446,7 +446,9 @@ describe("redeeming", () => {
   });
 
   test("with a booking: access is checked BEFORE the card is written, and the history gets one line", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
     const reply = await redeem("token", { id: ID, bookingId: BOOKING });
+    quiet.mockRestore();
     expect(reply).toEqual({ ok: true });
     expect(accessCalls).toHaveLength(1);
     expect(accessCalls[0]![1]).toBe(BOOKING);
@@ -463,9 +465,9 @@ describe("redeeming", () => {
     expect(JSON.stringify(events[0])).not.toContain("ESS-ABCDEFGH");
     expect(String(events[0]!.summary)).toContain("(pedido 12345678G001)");
     expect(events[0]!.payload).toEqual({ giftCardId: ID });
-    // The booking's money is not this action's business: nothing but the
-    // history line is written for the booking (the fake database refuses any
-    // other table).
+    // The booking is marked as paid with the card apart (`payBookingWithCard`,
+    // in settle.test.ts; this fake database refuses any other table, so here
+    // it only logs). The history line carries no money.
     expect(JSON.stringify(events[0])).not.toMatch(/price|paid_eur|payment/i);
   });
 

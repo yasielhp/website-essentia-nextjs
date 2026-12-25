@@ -577,7 +577,8 @@
           "full": "Pago completo online",
           "bonus": "Bono",
           "gift": "Tarjeta regalo",
-          "none": "Sin pago"
+          "none": "Sin pago",
+          "free": "Gratis"
         },
         "dialog": {
           "title": "Cobrar en el centro",
@@ -588,7 +589,8 @@
             "card": "Tarjeta",
             "transfer": "Transferencia",
             "other": "Otro",
-            "online": "Online (Redsys)"
+            "online": "Online (Redsys)",
+            "free": "Gratis"
           },
           "confirm": "Registrar cobro",
           "cancel": "Cancelar",
@@ -640,7 +642,8 @@
       "pending": "Pendiente de pago",
       "failed": "Pago fallido",
       "refunded": "Reembolsada",
-      "deposit_paid": "Depósito pagado"
+      "deposit_paid": "Depósito pagado",
+      "free": "Gratis"
     },
     "coupon": {
       "title": "Cupón",
@@ -720,7 +723,9 @@
       "membership": "Membresía",
       "race": "Carrera",
       "education": "Formación",
-      "bonus": "Bono"
+      "bonus": "Bono",
+      "gift": "Tarjeta regalo",
+      "giftUse": "Canje"
     },
     "status": {
       "completed": "Completada",
@@ -771,7 +776,8 @@
         "amount": "Importe",
         "reservedBy": "Reservado por",
         "owed": "Pendiente",
-        "mode": "Forma de pago"
+        "mode": "Forma de pago",
+        "price": "Precio"
       },
       "payments": {
         "title": "Pagos online",
@@ -859,6 +865,19 @@
         "title": "Motivo no reconocido",
         "hint": "Esta pantalla no conoce este código. Se puede buscar en el portal de Redsys con el número de pedido."
       }
+    },
+    "loadFailed": "No se pudieron leer las transacciones.",
+    "truncated": "Hay más movimientos de los que se muestran.",
+    "paidWith": {
+      "online": "Online",
+      "cash": "Efectivo",
+      "card": "Tarjeta",
+      "transfer": "Transferencia",
+      "other": "Otro",
+      "free": "Gratis",
+      "bonus": "Bono",
+      "gift": "Tarjeta regalo",
+      "coupon": "Cupón {code}"
     }
   },
   "users": {

@@ -10,14 +10,14 @@ import { getAccessToken } from "@/lib/client-session";
 import { fetchBonusPlans, grantContactBonus } from "@/actions/bonuses";
 import { formatPrice } from "@/utils/format";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import type { BonusPaidMethod, BonusPlan } from "@/types/bonus";
-
-const METHODS: Exclude<BonusPaidMethod, "online">[] = [
-  "cash",
-  "card",
-  "transfer",
-  "other",
-];
+import { useRole } from "@/context/role-context";
+import {
+  COUNTER_METHODS,
+  DESK_METHODS,
+  canGiveFree,
+  type DeskMethod,
+} from "@/lib/payments/methods";
+import type { BonusPlan } from "@/types/bonus";
 
 /** Sells one of the active bonus plans to this contact. */
 export function GrantBonusDialog({
@@ -39,7 +39,9 @@ export function GrantBonusDialog({
 
   const [plans, setPlans] = useState<BonusPlan[] | null>(null);
   const [planId, setPlanId] = useState("");
-  const [method, setMethod] = useState<(typeof METHODS)[number]>("cash");
+  const [method, setMethod] = useState<DeskMethod>("cash");
+  const { role } = useRole();
+  const methods = canGiveFree(role) ? DESK_METHODS : COUNTER_METHODS;
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +145,7 @@ export function GrantBonusDialog({
               <OptionSelect
                 id="grant-method"
                 value={method}
-                options={METHODS.map((m) => ({ value: m, label: tMethods(m) }))}
+                options={methods.map((m) => ({ value: m, label: tMethods(m) }))}
                 onChange={setMethod}
                 disabled={saving}
                 ariaLabel={t("method")}

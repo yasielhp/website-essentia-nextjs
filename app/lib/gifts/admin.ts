@@ -7,6 +7,7 @@ import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
 import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 import { canaryToday, giftSearchOf } from "@/lib/gifts/rules";
 import { giftPurchaseSchema } from "@/lib/gifts/schema";
+import { payBookingWithCard } from "@/lib/gifts/settle";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 
 /**
@@ -439,10 +440,10 @@ export type RedeemReply =
  *
  * `bookingId` is optional: the team has made the booking at the desk («Nueva
  * reserva») and says which. It must exist and be one this person may act on
- * (`bookingAccess`), and the booking's history gets one line. THE BOOKING'S
- * MONEY FIELDS ARE NOT TOUCHED: it still reads as unpaid at the desk until the
- * team marks it paid by gift as they see fit. That accounting decision is the
- * owner's and is open (see the plan, 4A).
+ * (`bookingAccess`), and the booking's history gets one line. A booking that
+ * has taken nothing (no money, bonus or coupon) is then paid with the card:
+ * 0 € collected and nothing owed, so the money counts once, in the card's sale
+ * (the owner's, 2026-12-25). Any other is left as it is.
  */
 export async function redeemGiftCardCore(
   accessToken: string | null,
@@ -517,6 +518,7 @@ export async function redeemGiftCardCore(
       }
 
       if (bookingId) {
+        await payBookingWithCard(bookingId);
         // Never throws: a history line that fails is not worth undoing a
         // redemption for.
         await recordBookingEvent({

@@ -419,3 +419,40 @@ describe("payment link mode", () => {
     expect(tables.booking_events).toEqual([]);
   });
 });
+
+describe("«Gratis» at the desk", () => {
+  const free = { status: "paid", amountPaidEur: 0, method: "free" };
+
+  test("confirmed, paid, 0 € collected and the list price kept", async () => {
+    expect((await createDeskBooking("token", form({ payment: free }))).ok).toBe(
+      true,
+    );
+    expect(only()).toMatchObject({
+      status: "confirmed",
+      payment_status: "paid",
+      payment_mode: "free",
+      amount_paid_eur: 0,
+      price_eur: 90,
+    });
+    expect(only().balance_settled_method).toBeUndefined();
+  });
+
+  test("a partner cannot give a session away", async () => {
+    role = "partner";
+    expect(await createDeskBooking("token", form({ payment: free }))).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(tables.bookings).toEqual([]);
+  });
+
+  test.each([
+    { ...free, amountPaidEur: 10 },
+    { ...free, status: "pending" },
+  ])("free with money, or not paid, is refused", async (payment) => {
+    expect(await createDeskBooking("token", form({ payment }))).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  });
+});

@@ -89,6 +89,8 @@ const TOUCHERS = [
   DELIVERY,
   DESK,
   ONLINE,
+  // The transactions ledger (a read): each card sold is a line of it.
+  "app/lib/payments/read-ledger.ts",
   SERVICE,
   SETTLE,
   WEBHOOK,

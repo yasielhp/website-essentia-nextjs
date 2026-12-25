@@ -410,6 +410,7 @@ function NewBookingPageInner() {
             selectedDate &&
             selectedTime && (
               <PaymentFields
+                canGiveFree={role === "admin" || role === "staff"}
                 value={payment}
                 priceEur={
                   selectedTier ? resolvePrice(selectedTier, location) : null

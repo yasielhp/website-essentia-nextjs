@@ -100,6 +100,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 function paymentAmounts(booking: CalendarBooking): string {
   if (booking.payment_mode === "bonus") return " (con bono)";
   if (booking.payment_mode === "gift") return " (con tarjeta regalo)";
+  if (booking.payment_mode === "free") return " (gratis)";
   if (booking.amount_paid_eur == null) return "";
   const paid = Number(booking.amount_paid_eur);
   if (!(paid > 0)) return "";

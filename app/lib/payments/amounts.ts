@@ -94,12 +94,14 @@ export function amountOverpaid(
 }
 
 /**
- * Whether the session was paid for before it was booked: drawn from a bonus or
- * redeemed with a gift card. Such a booking takes no money of its own (its
- * `amount_paid_eur` stays 0) and owes none.
+ * Whether the booking takes no money of its own: drawn from a bonus or
+ * redeemed with a gift card (paid for before it was booked), or given away
+ * (`free`). Its `amount_paid_eur` stays 0 and it owes nothing.
  */
 export function isPrepaid(paymentMode: string | null | undefined): boolean {
-  return paymentMode === "bonus" || paymentMode === "gift";
+  return (
+    paymentMode === "bonus" || paymentMode === "gift" || paymentMode === "free"
+  );
 }
 
 /**

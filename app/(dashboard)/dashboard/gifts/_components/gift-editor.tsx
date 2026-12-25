@@ -681,7 +681,10 @@ export function GiftEditor() {
                   {f.total}
                 </span>
                 <span className="font-display text-petroleum-700 text-xl tabular-nums">
-                  {chosen ? money(chosen.priceCents) : "—"}
+                  {/* Given away: nothing is collected. */}
+                  {chosen
+                    ? money(method === "free" ? 0 : chosen.priceCents)
+                    : "—"}
                 </span>
               </div>
             </StepCard>

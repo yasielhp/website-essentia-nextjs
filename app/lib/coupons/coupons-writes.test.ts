@@ -169,6 +169,8 @@ const REDEMPTION_READERS: string[] = [
   READ,
   SAVE,
   "app/lib/coupons/validate.ts",
+  // The transactions ledger: what a coupon took off each booking.
+  "app/lib/payments/read-ledger.ts",
   "app/lib/promo/public-load.ts",
   "app/lib/promo/save.ts",
 ];

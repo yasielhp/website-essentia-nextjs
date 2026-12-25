@@ -577,7 +577,8 @@
           "full": "Paid in full online",
           "bonus": "Voucher",
           "gift": "Gift card",
-          "none": "No payment"
+          "none": "No payment",
+          "free": "Free"
         },
         "dialog": {
           "title": "Collect at the centre",
@@ -588,7 +589,8 @@
             "card": "Card",
             "transfer": "Bank transfer",
             "other": "Other",
-            "online": "Online (Redsys)"
+            "online": "Online (Redsys)",
+            "free": "Free"
           },
           "confirm": "Record payment",
           "cancel": "Cancel",
@@ -640,7 +642,8 @@
       "pending": "Payment pending",
       "failed": "Payment failed",
       "refunded": "Refunded",
-      "deposit_paid": "Deposit paid"
+      "deposit_paid": "Deposit paid",
+      "free": "Free"
     },
     "coupon": {
       "title": "Coupon",
@@ -720,7 +723,9 @@
       "membership": "Membership",
       "race": "Race",
       "education": "Education",
-      "bonus": "Voucher"
+      "bonus": "Voucher",
+      "gift": "Gift card",
+      "giftUse": "Redemption"
     },
     "status": {
       "completed": "Completed",
@@ -771,7 +776,8 @@
         "amount": "Amount",
         "reservedBy": "Booked by",
         "owed": "Owed",
-        "mode": "Payment method"
+        "mode": "Payment method",
+        "price": "Price"
       },
       "payments": {
         "title": "Online payments",
@@ -859,6 +865,19 @@
         "title": "Reason not recognised",
         "hint": "This screen does not know this code. It can be looked up in the Redsys portal with the order number."
       }
+    },
+    "loadFailed": "The transactions could not be read.",
+    "truncated": "There are more entries than are shown.",
+    "paidWith": {
+      "online": "Online",
+      "cash": "Cash",
+      "card": "Card",
+      "transfer": "Bank transfer",
+      "other": "Other",
+      "free": "Free",
+      "bonus": "Voucher",
+      "gift": "Gift card",
+      "coupon": "Coupon {code}"
     }
   },
   "users": {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRole } from "@/context/role-context";
+import { FREE_METHOD } from "@/lib/payments/methods";
 import {
   bookGiftCard,
   cancelGiftCard,
@@ -77,6 +79,7 @@ const STALE: string[] = [
  * A read that fails is not "not found": only an answer that says so is.
  */
 export function GiftDetail({ id }: { id: string }) {
+  const { role } = useRole();
   const locale = useDashboardLocale() === "es" ? "es" : "en";
   const copy = GIFT_COPY[locale];
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
@@ -198,18 +201,26 @@ export function GiftDetail({ id }: { id: string }) {
   const cancel = () =>
     void act(
       () => cancelGiftCard(getAccessToken(), { id: card.id }),
-      fill(card.paidMethod ? copy.cancel.doneDesk : copy.cancel.done, {
-        amount: formatPrice(
-          (card.amountPaidCents ?? card.priceCents) / 100,
-          locale,
-        ),
-        order: card.redsysOrder,
-      }),
+      fill(
+        card.paidMethod === FREE_METHOD
+          ? copy.cancel.doneFree
+          : card.paidMethod
+            ? copy.cancel.doneDesk
+            : copy.cancel.done,
+        {
+          amount: formatPrice(
+            (card.amountPaidCents ?? card.priceCents) / 100,
+            locale,
+          ),
+          order: card.redsysOrder,
+        },
+      ),
     );
 
   return (
     <div>
       <GiftHeader
+        transaction={role === "admin"}
         card={card}
         copy={copy}
         busy={busy}
@@ -280,7 +291,13 @@ export function GiftDetail({ id }: { id: string }) {
       {question === "cancel" ? (
         <ConfirmDialog
           title={fill(copy.cancel.prompt, { code })}
-          body={card.paidMethod ? copy.cancel.bodyDesk : copy.cancel.body}
+          body={
+            card.paidMethod === FREE_METHOD
+              ? copy.cancel.bodyFree
+              : card.paidMethod
+                ? copy.cancel.bodyDesk
+                : copy.cancel.body
+          }
           note={
             withdrawalOpen(card.paidAt)
               ? undefined

@@ -22,6 +22,7 @@ import { Notices } from "./gift-marks";
  * thing that can, with «Cambiar» at its end (the owner's, 2026-12-25: no
  * «Editar» button). Presentational: the page holds the state.
  */
+import { transactionHref } from "@/lib/payments/transaction-link";
 
 type Locale = "es" | "en";
 type Words = { card: GiftCardDetail; copy: GiftCopy; locale: Locale };
@@ -48,7 +49,10 @@ export function GiftHeader({
   busy,
   onResend,
   onCancel,
+  transaction = false,
 }: Omit<Words, "locale"> & {
+  /** Links to its line in the ledger: administrators, for a card paid for. */
+  transaction?: boolean;
   busy: boolean;
   onResend: () => void;
   onCancel: () => void;
@@ -59,6 +63,15 @@ export function GiftHeader({
         {card.code ?? card.redsysOrder}
       </h1>
       <div className="flex shrink-0 items-center gap-3">
+        {transaction && card.paidAt && (
+          <Button
+            variant="outline"
+            size="md"
+            href={transactionHref(card.id, "gift")}
+          >
+            {copy.detail.transaction}
+          </Button>
+        )}
         {canResend(card) && (
           <Button
             variant="outline"

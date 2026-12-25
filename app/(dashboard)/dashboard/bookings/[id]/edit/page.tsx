@@ -419,6 +419,7 @@ export default function EditBookingPage() {
 
           {/* ── 7. Payment ── */}
           <PaymentFields
+            canGiveFree={role === "admin" || role === "staff"}
             value={payment}
             priceEur={paymentSeedPrice({
               original: origPricing,

@@ -117,7 +117,9 @@ const WRITERS = [
   // A cancelled booking paid with a gift card that is brought back when its
   // card is no longer free: it owes its price again (`payment_mode` and
   // `payment_status` alone, only while the mode is still `gift`). Its callers
-  // have decided who is asking.
+  // have decided who is asking. And a card redeemed by the team for a booking
+  // that had taken nothing marks it as paid with the card (conditional on no
+  // money).
   "app/lib/gifts/settle.ts",
   "app/services/booking-payments.service.ts",
 ];
@@ -325,7 +327,7 @@ describe("the doors that write instead of the browser", () => {
     });
   });
 
-  test("`coupon_id` of a booking is named by four writers and no other: the voucher draw, which only READS it, the form's last step, which attaches it only when a coupon is attached, the coupon's own action, and the checkout's coupon module (never the route itself)", () => {
+  test("`coupon_id` of a booking is named by these writers and no other: the voucher draw, which only READS it, the form's last step, which attaches it only when a coupon is attached, the coupon's own action, and the checkout's coupon module (never the route itself)", () => {
     // The key is in a payload only when a coupon is attached (a booking with
     // none must work on a database without the coupons migration, applied to
     // the live one on 2026-11-28: the test of the last step checks that the
@@ -343,6 +345,8 @@ describe("the doors that write instead of the browser", () => {
       "app/lib/bookings/public-booking.ts",
       "app/lib/coupons/booking-coupon.ts",
       "app/lib/coupons/checkout-coupon.ts",
+      // Reads it so a booking with a coupon is not marked as paid with a card.
+      "app/lib/gifts/settle.ts",
     ]);
     expect(read("app/api/checkout/booking-session/route.ts")).not.toMatch(
       /\bcoupon_id\b/,

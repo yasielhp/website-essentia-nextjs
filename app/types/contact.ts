@@ -60,6 +60,7 @@ export type ContactBooking = {
   location_address: string | null;
   status: string | null;
   payment_status: string | null;
+  payment_mode?: string | null;
   price_eur: number | null;
   amount_paid_eur?: number | null;
   created_by_role: string | null;

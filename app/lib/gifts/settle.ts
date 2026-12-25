@@ -175,3 +175,54 @@ export async function retakeGiftOnReactivation(
     );
   }
 }
+
+/**
+ * The booking the card was redeemed for, marked as paid with it. Conditional
+ * on holding nothing; a waiting one is confirmed, as the redeem function does.
+ * Never throws: the card is redeemed by then, and the ledger shows the booking
+ * as it is.
+ */
+export async function payBookingWithCard(bookingId: string): Promise<void> {
+  try {
+    const db = getAdminClient().database;
+    const { data } = await db
+      .from("bookings")
+      .select(
+        "status, payment_status, payment_mode, amount_paid_eur, bonus_id, coupon_id",
+      )
+      .eq("id", bookingId)
+      .maybeSingle();
+    const booking = data as {
+      status: string | null;
+      payment_status: string | null;
+      payment_mode: string | null;
+      amount_paid_eur: number | string | null;
+      bonus_id?: string | null;
+      coupon_id?: string | null;
+    } | null;
+    if (
+      !booking ||
+      booking.status === "cancelled" ||
+      !["pending", "failed"].includes(booking.payment_status ?? "pending") ||
+      ![null, "none", "full"].includes(booking.payment_mode) ||
+      Number(booking.amount_paid_eur ?? 0) > 0 ||
+      booking.bonus_id ||
+      booking.coupon_id
+    ) {
+      return;
+    }
+    const { error } = await db
+      .from("bookings")
+      .update({
+        payment_mode: "gift",
+        payment_status: "paid",
+        amount_paid_eur: 0,
+        ...(booking.status === "pending" ? { status: "confirmed" } : {}),
+      })
+      .eq("id", bookingId)
+      .eq("amount_paid_eur", 0);
+    if (error) throw new Error("write");
+  } catch {
+    console.error(`[gifts] booking ${bookingId} was not marked as paid`);
+  }
+}

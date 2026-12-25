@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getAdminClient } from "@/lib/insforge-admin";
 import type { AuthContext } from "@/lib/auth-guard";
 import { parseIsoDate } from "@/utils/format";
+import { DESK_METHODS, FREE_METHOD, canGiveFree } from "@/lib/payments/methods";
 import {
   issuePaymentLinkCore,
   type IssuePaymentLinkReply,
@@ -77,7 +78,7 @@ export const deskBookingSchema = z.strictObject({
   payment: z.strictObject({
     status: z.enum(["pending", "deposit_paid", "paid"]),
     amountPaidEur: z.number().finite().min(0).max(100_000),
-    method: z.enum(["cash", "card", "transfer", "other"]).nullable(),
+    method: z.enum(DESK_METHODS).nullable(),
   }),
 });
 export type DeskBookingInput = z.input<typeof deskBookingSchema>;
@@ -153,6 +154,21 @@ export async function createDeskBookingCore(
     return { ok: false, error: "invalid" };
   }
 
+  // «Gratis»: nothing taken and nothing owed. The centre's to give, never a
+  // partner's, and never with an amount beside it.
+  const free = input.payment.method === FREE_METHOD;
+  if (free) {
+    if (!canGiveFree(actor.role)) return { ok: false, error: "forbidden" };
+    if (
+      input.payment.status !== "paid" ||
+      input.payment.amountPaidEur > 0 ||
+      payLink ||
+      waiting
+    ) {
+      return { ok: false, error: "invalid" };
+    }
+  }
+
   // A partner books into the centre or a hotel room; a home visit is not
   // hers to offer (the screen does not show it to her either).
   const isPartner = actor.role === "partner";
@@ -197,8 +213,13 @@ export async function createDeskBookingCore(
     // Money taken is a status with an amount; nothing taken is "pending".
     const paid =
       input.payment.status === "pending" ? 0 : input.payment.amountPaidEur;
-    const paymentStatus = paid > 0 ? input.payment.status : "pending";
-    const settled = paymentStatus === "paid" && input.payment.method !== null;
+    const paymentStatus = free
+      ? "paid"
+      : paid > 0
+        ? input.payment.status
+        : "pending";
+    const settled =
+      !free && paymentStatus === "paid" && input.payment.method !== null;
 
     const bookingId = crypto.randomUUID();
     const { error } = await db.from("bookings").insert([
@@ -227,7 +248,11 @@ export async function createDeskBookingCore(
         payment_status: paymentStatus,
         // Never `deposit`: money taken in part at the counter is a booking
         // paid at the centre (`none`) with something still owed.
-        payment_mode: paymentStatus === "paid" ? "full" : "none",
+        payment_mode: free
+          ? FREE_METHOD
+          : paymentStatus === "paid"
+            ? "full"
+            : "none",
         amount_paid_eur: paid,
         ...(settled
           ? {

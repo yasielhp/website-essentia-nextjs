@@ -452,3 +452,15 @@ describe("one sale, one card", () => {
     expect(current.rows).toHaveLength(20);
   });
 });
+
+describe("«Gratis»: a card the centre gives away", () => {
+  test("0 cents collected, the price kept, and the receipt claims no payment", async () => {
+    expect((await create("t", sale({ paidMethod: "free" }))).ok).toBe(true);
+    expect(current.rows[0]).toMatchObject({
+      paid_method: "free",
+      amount_paid_cents: 0,
+      price_cents: 7000,
+      status: expect.stringMatching(/paid|delivered/),
+    });
+  });
+});

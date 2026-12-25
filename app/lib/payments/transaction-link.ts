@@ -1,22 +1,31 @@
 /**
- * The address that opens a booking's transaction: the transactions screen with
- * its sheet already open. Written here because two screens must agree on the
- * parameter: the booking that links and the list that reads it.
+ * The address that opens one transaction: the transactions screen with its
+ * sheet already open. Written here because two screens must agree on the
+ * parameter: the one that links and the list that reads it.
  */
-export const TRANSACTION_BOOKING_PARAM = "booking";
-
 export const TRANSACTIONS_PATH = "/dashboard/transactions";
 
-export function transactionHref(bookingId: string): string {
-  return `${TRANSACTIONS_PATH}?${TRANSACTION_BOOKING_PARAM}=${encodeURIComponent(bookingId)}`;
+/** What can link to its own line, and the parameter of each. */
+export const TRANSACTION_KINDS = ["booking", "bonus", "gift"] as const;
+
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+export function transactionHref(
+  id: string,
+  kind: TransactionKind = "booking",
+): string {
+  return `${TRANSACTIONS_PATH}?${kind}=${encodeURIComponent(id)}`;
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The booking the address asks for, or null for none or for anything else. */
-export function requestedBooking(params: {
+/** The line the address asks for, or null for none or for anything else. */
+export function requestedTransaction(params: {
   get(name: string): string | null;
-}): string | null {
-  const id = params.get(TRANSACTION_BOOKING_PARAM);
-  return id && UUID.test(id) ? id : null;
+}): { kind: TransactionKind; id: string } | null {
+  for (const kind of TRANSACTION_KINDS) {
+    const id = params.get(kind);
+    if (id && UUID.test(id)) return { kind, id };
+  }
+  return null;
 }
