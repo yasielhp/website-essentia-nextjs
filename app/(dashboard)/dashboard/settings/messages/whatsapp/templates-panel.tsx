@@ -21,6 +21,7 @@ import { useActionToast } from "./action-error";
 import { SyncStamp } from "./sync-stamp";
 import { TemplateDetail } from "./template-detail";
 import { TemplateTable } from "./template-table";
+import { notifySuccess } from "@/lib/feedback";
 
 type ListState = {
   templates: WhatsAppTemplateRow[];
@@ -77,6 +78,7 @@ export function TemplatesPanel({
   actionsSlot?: HTMLElement | null;
 } = {}) {
   const t = useTranslations("dashboard.messages.whatsapp");
+  const tToasts = useTranslations("dashboard.toasts");
   const router = useRouter();
   const locale = useDashboardLocale();
   const showError = useActionToast();
@@ -125,14 +127,17 @@ export function TemplatesPanel({
   const lastSync = useMemo(() => latestSync(templates), [templates]);
 
   /** Asks Meta, quietly: the list is redrawn if it answers, a notice if not. */
-  async function syncNow() {
+  async function syncNow(asked = false) {
     lastAutoSyncAt = Date.now();
     setSyncing(true);
     setSyncFailed(false);
     try {
       const result = await syncWhatsAppTemplates(getAccessToken());
-      if (result.ok) reload();
-      else setSyncFailed(true);
+      if (result.ok) {
+        reload();
+        // Only the button says so: the refresh made by itself stays quiet.
+        if (asked) notifySuccess(tToasts("templatesSynced"));
+      } else setSyncFailed(true);
     } catch {
       setSyncFailed(true);
     } finally {
@@ -197,7 +202,11 @@ export function TemplatesPanel({
           className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-yellow-300 bg-yellow-50 px-5 py-4 text-sm text-yellow-800"
         >
           <p>{t("autoSync.failed")}</p>
-          <Button variant="outline" size="sm" onClick={() => void syncNow()}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void syncNow(true)}
+          >
             {t("retry")}
           </Button>
         </div>

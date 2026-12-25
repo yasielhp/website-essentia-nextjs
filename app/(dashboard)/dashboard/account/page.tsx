@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useState, Suspense } from "react";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { PasswordSection } from "./password-section";
@@ -43,6 +43,7 @@ function CalendarServiceRow({
 }) {
   const t = useTranslations("dashboard.account.calendar");
   const locale = useDashboardLocale();
+  const tToasts = useTranslations("dashboard.toasts");
   // Derived from the prop rather than copied into state: a copy taken on the
   // first render kept showing the old address after the parent refetched.
   // `disconnected` records only what this row itself did.
@@ -54,9 +55,16 @@ function CalendarServiceRow({
 
   async function handleDisconnect() {
     setDisconnecting(true);
-    await disconnectStaffCalendar(staffId, svc.service_id);
-    setDisconnected(true);
+    const ok = await disconnectStaffCalendar(staffId, svc.service_id).catch(
+      () => false,
+    );
     setDisconnecting(false);
+    if (!ok) {
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
+    setDisconnected(true);
+    notifySuccess(tToasts("calendarDisconnected"));
   }
 
   return (
@@ -295,7 +303,7 @@ export default function DashboardAccountPage() {
     const trimmedFirst = firstName.trim();
     const fullName = [trimmedFirst, lastName.trim()].filter(Boolean).join(" ");
 
-    await insforge.database
+    const { error: saveError } = await insforge.database
       .from("profiles")
       .update({
         first_name: trimmedFirst,
@@ -308,6 +316,11 @@ export default function DashboardAccountPage() {
       .eq("id", user!.id);
 
     dispatch({ type: "SET_SAVING", value: false });
+    if (saveError) {
+      dispatch({ type: "SET_ERROR", error: tToasts("actionFailed") });
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
     await setPreferredLanguage(language);
     notifySuccess(tToasts("accountSaved"));
     refresh();

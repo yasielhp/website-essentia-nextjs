@@ -6,6 +6,7 @@ import { insforge } from "@/lib/insforge";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import type { PlanRow } from "@/types/settings";
 import { IconX } from "@/components/ui/icons";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
 type FormState = { label: string; price: string; saving: boolean };
 type FormAction =
@@ -38,6 +39,7 @@ export function PlanModal({
 }) {
   const t = useTranslations("dashboard.settings.plans");
   const tCommon = useTranslations("dashboard.common");
+  const tToasts = useTranslations("dashboard.toasts");
   const [form, dispatch] = useReducer(formReducer, {
     label: plan.label,
     price: plan.price_monthly != null ? String(plan.price_monthly) : "",
@@ -59,7 +61,7 @@ export function PlanModal({
 
   async function handleSave() {
     dispatch({ type: "SAVING_START" });
-    await insforge.database
+    const { error } = await insforge.database
       .from("membership_plans")
       .update({
         label: form.label.trim() || plan.label,
@@ -67,6 +69,13 @@ export function PlanModal({
         updated_at: new Date().toISOString(),
       })
       .eq("id", plan.id);
+    if (error) {
+      // The window stays open with what was typed.
+      dispatch({ type: "SAVING_END" });
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
+    notifySuccess(tToasts("planSaved"));
     await onSaved();
     dispatch({ type: "SAVING_END" });
     onClose();

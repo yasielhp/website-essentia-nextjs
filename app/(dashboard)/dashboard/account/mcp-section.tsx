@@ -15,6 +15,7 @@ import {
   type ConnectionGroup,
   type KnownAssistant,
 } from "@/lib/oauth/assistants";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
 type Rows = Awaited<ReturnType<typeof fetchMcpConnections>>;
 
@@ -95,6 +96,7 @@ function ConnectionStatus({
  * disconnected.
  */
 export function McpSection() {
+  const tToasts = useTranslations("dashboard.toasts");
   const t = useTranslations("dashboard.account.mcp");
   const [rows, setRows] = useState<Rows | null>(null);
   const [tab, setTab] = useState<KnownAssistant>("chatgpt");
@@ -116,6 +118,7 @@ export function McpSection() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(MCP_URL);
+      notifySuccess(tToasts("linkCopied"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -125,7 +128,17 @@ export function McpSection() {
 
   async function disconnect(group: ConnectionGroup) {
     setRevoking(group.ids[0]!);
-    await revokeMcpConnections(getAccessToken(), group.ids);
+    const { error } = await revokeMcpConnections(
+      getAccessToken(),
+      group.ids,
+    ).catch(() => ({ error: "failed" as const }));
+    // `not_found` is a connection already gone: the row leaves all the same.
+    if (error && error !== "not_found") {
+      setRevoking(null);
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
+    notifySuccess(tToasts("connectionRevoked"));
     setRows((current) =>
       (current ?? []).filter((row) => !group.ids.includes(row.id)),
     );

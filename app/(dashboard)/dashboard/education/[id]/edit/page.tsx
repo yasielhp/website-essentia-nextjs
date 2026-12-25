@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { DeleteModal } from "./delete-modal";
@@ -154,11 +154,21 @@ export default function EditSessionPage() {
 
   async function handleDelete() {
     dispatch({ type: "SET_DELETING", value: true });
-    await insforge.database
+    const registrations = await insforge.database
       .from("education_registrations")
       .delete()
       .eq("session_id", id);
-    await insforge.database.from("education_sessions").delete().eq("id", id);
+    const removed = registrations.error
+      ? registrations
+      : await insforge.database
+          .from("education_sessions")
+          .delete()
+          .eq("id", id);
+    if (removed.error) {
+      dispatch({ type: "SET_DELETING", value: false });
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
     notifySuccess(tToasts("sessionDeleted"));
     push("/dashboard/education");
   }

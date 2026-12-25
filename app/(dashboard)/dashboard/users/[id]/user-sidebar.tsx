@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { IconCalendarConnect } from "@/components/ui/icons";
 import {
@@ -37,6 +37,7 @@ export function UserSidebar({
   onDisconnected: () => void;
 }) {
   const t = useTranslations("dashboard.users.detail");
+  const tToasts = useTranslations("dashboard.toasts");
   const tCalendar = useTranslations("dashboard.users.calendarBox");
   const [resyncing, setResyncing] = useState(false);
 
@@ -105,7 +106,14 @@ export function UserSidebar({
                 <button
                   type="button"
                   onClick={async () => {
-                    await disconnectAccountCalendar(userId);
+                    const ok = await disconnectAccountCalendar(userId).catch(
+                      () => false,
+                    );
+                    if (!ok) {
+                      notifyError(tToasts("actionFailed"));
+                      return;
+                    }
+                    notifySuccess(tToasts("calendarDisconnected"));
                     onDisconnected();
                   }}
                   className="w-full rounded-xl border border-red-200 px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"

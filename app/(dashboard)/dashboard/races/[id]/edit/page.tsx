@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
@@ -142,11 +142,18 @@ export default function EditRacePage() {
 
   async function handleDelete() {
     dispatch({ type: "SET_DELETING", value: true });
-    await insforge.database
+    const registrations = await insforge.database
       .from("race_registrations")
       .delete()
       .eq("race_id", id);
-    await insforge.database.from("races").delete().eq("id", id);
+    const removed = registrations.error
+      ? registrations
+      : await insforge.database.from("races").delete().eq("id", id);
+    if (removed.error) {
+      dispatch({ type: "SET_DELETING", value: false });
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
     notifySuccess(tToasts("raceDeleted"));
     push("/dashboard/races");
   }

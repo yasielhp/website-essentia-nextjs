@@ -9,10 +9,12 @@ import { getAccessToken } from "@/lib/client-session";
 import { fetchBonusPlans } from "@/actions/bonuses";
 import type { BonusPlan } from "@/types/bonus";
 import { BonusPlanModal, type BonusTierOption } from "./bonus-plan-modal";
+import { notifySuccess } from "@/lib/feedback";
 
 /** The bonus templates the desk sells from a contact's file. */
 export function BonusPlansSettings() {
   const t = useTranslations("dashboard.settings.bonuses");
+  const tToasts = useTranslations("dashboard.toasts");
   const [plans, setPlans] = useState<BonusPlan[]>([]);
   const [tiers, setTiers] = useState<BonusTierOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,6 +139,7 @@ export function BonusPlansSettings() {
           tiers={tiers}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
+            notifySuccess(tToasts("planSaved"));
             setEditing(undefined);
             void load();
           }}

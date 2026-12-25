@@ -57,10 +57,14 @@ export function connectAccountCalendar(staffId: string, returnTo: string) {
 }
 
 /** Removes a person's own calendar connection. */
-export async function disconnectAccountCalendar(staffId: string) {
-  await authFetch(`/api/google/calendar/disconnect-user?staff_id=${staffId}`, {
-    method: "DELETE",
-  });
+export async function disconnectAccountCalendar(
+  staffId: string,
+): Promise<boolean> {
+  const res = await authFetch(
+    `/api/google/calendar/disconnect-user?staff_id=${staffId}`,
+    { method: "DELETE" },
+  );
+  return res.ok;
 }
 
 /** Pushes a person's unsynced future bookings to their calendar. */
@@ -79,11 +83,12 @@ export async function resyncAccountCalendar(
 export async function disconnectStaffCalendar(
   staffId: string,
   serviceId: string,
-): Promise<void> {
-  await authFetch(
+): Promise<boolean> {
+  const res = await authFetch(
     `/api/google/calendar/disconnect-user?staff_id=${staffId}&service_id=${serviceId}`,
     { method: "DELETE" },
   );
+  return res.ok;
 }
 
 export type ServiceConnectionRow = {

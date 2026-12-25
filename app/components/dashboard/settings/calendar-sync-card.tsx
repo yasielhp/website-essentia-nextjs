@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { syncAllCalendars } from "@/services/calendar.client";
+import { notifySuccess, notifyWarning } from "@/lib/feedback";
 
 /**
  * One button that puts every missing booking on its calendar.
@@ -34,7 +35,16 @@ export function CalendarSyncCard() {
     setRunning(true);
     setResult(null);
     try {
-      setResult(await syncAllCalendars());
+      const reply = await syncAllCalendars();
+      setResult(reply);
+      if (!reply.ok) return;
+      const done = t("done", {
+        synced: reply.synced ?? 0,
+        calendars: reply.calendars ?? 0,
+      });
+      if (reply.failed)
+        notifyWarning(`${done} · ${t("failedCount", { n: reply.failed })}`);
+      else notifySuccess(done);
     } catch {
       setResult({ ok: false, error: t("failed") });
     } finally {
@@ -61,18 +71,6 @@ export function CalendarSyncCard() {
         >
           {running ? t("running") : t("action")}
         </Button>
-
-        {result?.ok && (
-          <p className="text-petroleum-500 text-sm">
-            {t("done", {
-              synced: result.synced ?? 0,
-              calendars: result.calendars ?? 0,
-            })}
-            {result.failed
-              ? ` · ${t("failedCount", { n: result.failed })}`
-              : ""}
-          </p>
-        )}
 
         {result && !result.ok && (
           <p role="alert" className="text-sm text-red-600">

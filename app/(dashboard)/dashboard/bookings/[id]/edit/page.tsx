@@ -5,7 +5,7 @@ import { paymentSeedPrice } from "@/lib/bookings/edit-price";
 import { useState, useEffect, useReducer } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { getAccessToken } from "@/lib/client-session";
 import { deleteBooking } from "@/actions/booking-draft";
 import { fetchBookingRefund } from "@/actions/booking-refunds";
@@ -273,7 +273,14 @@ export default function EditBookingPage() {
 
   async function handleDelete() {
     setDeleteState((prev) => ({ ...prev, pending: true }));
-    await deleteBooking(getAccessToken(), id);
+    const { error } = await deleteBooking(getAccessToken(), id).catch(() => ({
+      error: "failed",
+    }));
+    if (error) {
+      setDeleteState((prev) => ({ ...prev, pending: false }));
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
     notifySuccess(tToasts("bookingDeleted"));
     push("/dashboard/bookings");
   }
