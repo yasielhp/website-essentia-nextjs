@@ -3040,7 +3040,7 @@
     "bonusGranted": "Voucher added",
     "bonusNotApplied": "The booking is created, but the voucher was not applied",
     "contactNotLinked": "The booking is created without a contact: it could not be saved",
-    "clientNotNotified": "The booking is saved, but the client could not be notified",
+    "clientNotNotified": "The booking is saved, but the email to the client was not sent",
     "consentSaved": "Consent saved",
     "suppressionRemoved": "Removed from the opt-out list",
     "unreachableReset": "Flag removed",

@@ -3040,7 +3040,7 @@
     "bonusGranted": "Bono añadido",
     "bonusNotApplied": "La reserva está creada, pero el bono no se aplicó",
     "contactNotLinked": "La reserva está creada sin contacto: no se pudo guardar",
-    "clientNotNotified": "La reserva está guardada, pero no se pudo avisar al cliente",
+    "clientNotNotified": "La reserva está guardada, pero el correo al cliente no salió",
     "consentSaved": "Consentimiento guardado",
     "suppressionRemoved": "Quitado de la lista de bajas",
     "unreachableReset": "Marca quitada",

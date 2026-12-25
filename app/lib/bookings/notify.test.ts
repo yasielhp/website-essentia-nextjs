@@ -712,6 +712,34 @@ describe("what notifyBookingCore reports about the client's email", () => {
   });
 });
 
+describe("what notifyBooking tells the screen", () => {
+  const ask = () =>
+    notifyBooking(STAFF_TOKEN, {
+      ...payload("cancelled", "es"),
+      bookingId: "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b10",
+    });
+
+  test("a refused email is said, without the provider's words", async () => {
+    failSend = true;
+    expect(await ask()).toEqual({ ok: false, error: "emailNotSent" });
+  });
+
+  test("a message switched off on purpose is not a failure", async () => {
+    templates = () => ({
+      data: {
+        subject: "Asunto",
+        preheader: null,
+        title: null,
+        doc: { type: "doc", content: [] },
+        enabled: false,
+      },
+      error: null,
+    });
+    expect(await ask()).toEqual({ ok: true });
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("the team's confirmation links the client's contact and never rewrites it", () => {
   /**
    * The booking's name and phone are whatever was typed in the form, maybe by
