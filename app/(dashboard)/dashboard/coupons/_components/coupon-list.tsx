@@ -124,20 +124,6 @@ export function CouponList() {
   const shown =
     loaded.kind === "ready" ? filterCoupons(loaded.coupons, applied, now) : [];
 
-  /** A saved switch, put in the list too: «Estado» filters by it. */
-  function onSwitched(id: string, active: boolean) {
-    setLoaded((before) =>
-      before.kind === "ready"
-        ? {
-            kind: "ready",
-            coupons: before.coupons.map((coupon) =>
-              coupon.id === id ? { ...coupon, active } : coupon,
-            ),
-          }
-        : before,
-    );
-  }
-
   return (
     <div>
       {/* The bar over the page already names it: the title is for a screen
@@ -187,11 +173,7 @@ export function CouponList() {
             {t("filters.none")}
           </p>
         ) : (
-          <CouponTable
-            coupons={shown}
-            segmentNames={segmentNames}
-            onSwitched={onSwitched}
-          />
+          <CouponTable coupons={shown} segmentNames={segmentNames} />
         ))}
     </div>
   );

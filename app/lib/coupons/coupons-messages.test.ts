@@ -131,12 +131,8 @@ describe("every key the code builds has a text", () => {
       ["everyone", "conditions", "segment", "custom"],
     ],
     ["coupons.discount.type", ["percent", "fixed"]],
-    ["coupons.uses.totals", ["live", "discount", "income"]],
     ["coupons.uses.statuses", ["completed", "paid"]],
-    [
-      "coupons.uses.columns",
-      ["date", "client", "discount", "final", "status", "booking"],
-    ],
+    ["coupons.uses.columns", ["date", "client", "discount", "final", "status"]],
     [
       "coupons.table",
       [
@@ -161,22 +157,6 @@ describe("every key the code builds has a text", () => {
       }
     });
   }
-
-  test("every phrase of the summary the code can say", () => {
-    const source = readFileSync(
-      join(ROOT, "app/lib/coupons/form-summary.ts"),
-      "utf8",
-    );
-    const said = [...source.matchAll(/\bsay\(\s*"([a-zA-Z]+)"/g)].map(
-      (m) => m[1]!,
-    );
-    expect(said.length).toBeGreaterThan(15);
-    for (const locale of ["es", "en"] as const) {
-      for (const key of said) {
-        expect(flat[locale][`coupons.summary.${key}`]?.trim()).toBeTruthy();
-      }
-    }
-  });
 });
 
 /**

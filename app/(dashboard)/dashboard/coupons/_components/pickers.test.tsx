@@ -632,13 +632,13 @@ describe("where each select of the form opens its list", () => {
   const count = (source: string, needle: string) =>
     source.split(needle).length - 1;
 
-  test("the three of 'who can use it', the last section of the form, open above", () => {
+  test("the three of 'who can use it' open where there is room: with the steps folded the page is short", () => {
     const who = read("who-picker.tsx");
-    expect(count(who, 'placement="top"')).toBe(3);
+    expect(count(who, 'placement="auto"')).toBe(3);
     // the main choice, the conditions and the segment
     expect(count(who, "<OptionSelect")).toBe(2);
     expect(count(who, "<MultiOptionSelect")).toBe(1);
-    expect(count(who, 'placement="auto"')).toBe(0);
+    expect(count(who, 'placement="top"')).toBe(0);
   });
 
   test("every other select of the form (discount type, applies to, services, treatments) opens where there is room", () => {

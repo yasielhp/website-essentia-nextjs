@@ -10,6 +10,7 @@ import { newClientConditions } from "@/lib/coupons/eligibility";
 import type { CouponView } from "@/lib/coupons/read";
 import { buildScopeOptions } from "@/lib/coupons/scope-options";
 import { ConfirmDialog } from "../../settings/messages/email/confirm-dialog";
+import { STEP_IDS, type StepId } from "@/lib/coupons/form-steps";
 import type { ScopeLoad, SegmentsLoad } from "./use-coupon-data";
 
 // The form is a page and asks before a link leaves it (`useUnsavedGuard`),
@@ -106,13 +107,15 @@ const view = (extra: Partial<CouponView> = {}): CouponView => ({
   ...extra,
 });
 
-function render(
+/** The page as it opens, or on the step asked for. */
+function page(
   props: {
     coupon?: CouponView | null;
     codeLocked?: boolean;
     scope?: ScopeLoad;
     segments?: SegmentsLoad;
     locale?: "es" | "en";
+    openAt?: StepId;
   } = {},
 ) {
   const locale = props.locale ?? "es";
@@ -130,10 +133,15 @@ function render(
         onRetryScope={() => {}}
         onNeedSegments={() => {}}
         onRetrySegments={() => {}}
+        openAt={props.openAt}
       />
     </NextIntlClientProvider>,
   );
 }
+
+/** The page on each of its steps, one after the other: every field there is. */
+const render = (props: Parameters<typeof page>[0] = {}) =>
+  STEP_IDS.map((openAt) => page({ ...props, openAt })).join("\n");
 
 /** What a single-choice select shows as chosen: its label, or null while it shows its placeholder. */
 const chosenLabel = (html: string, id: string) => {
@@ -193,32 +201,20 @@ describe("a new coupon", () => {
     expect(chosenLabel(html, "coupon-who")).toBeNull();
     expect(chosenLabel(html, "coupon-discount-type")).toBeNull();
     expect(tagOf(html, "coupon-max-per-client")).toContain('value="1"');
-    expect(html).toContain('role="switch"');
-    expect(html).toContain('aria-checked="true"');
   });
 
-  test("it is ONE column: no side column, and the summary closes the page after the last section", () => {
-    expect(html).not.toContain("lg:grid-cols-");
-    expect(html).not.toContain("lg:sticky");
-    const summary = html.indexOf(">Resumen<");
-    expect(summary).toBeGreaterThan(-1);
-    for (const section of [
-      "Código y nombre",
-      "Descuento",
-      "Se aplica a",
-      "Límites",
-      "Quién puede usarlo",
-    ]) {
-      expect(html.indexOf(`>${section}<`)).toBeLessThan(summary);
-    }
-    // The note on the online discount stays with it, below it.
-    expect(
-      html.indexOf("no se suma al descuento por pago online"),
-    ).toBeGreaterThan(summary);
-  });
-
-  test("the summary waits for a discount", () => {
-    expect(html).toContain("Indica el descuento para ver el resumen.");
+  test("it goes step by step: only the first is there, and Save waits for all of them", () => {
+    const first = page();
+    expect(tagOf(first, "coupon-code")).not.toBe("");
+    expect(first).toContain(">Continuar<");
+    expect(first).not.toContain(">Descuento<");
+    expect(first).not.toContain(">Resumen<");
+    expect(tagOf(first, "coupon-save-button")).toContain('disabled=""');
+    // On the third, the two before it are lines and the rest is not there yet.
+    const third = page({ openAt: "scope" });
+    expect(third.match(/>Cambiar</g)).toHaveLength(2);
+    expect(tagOf(third, "coupon-scope")).not.toBe("");
+    expect(third).not.toContain(">Límites<");
   });
 
   test("the hint that a coupon never leaves less than 1 € is always there", () => {
@@ -227,20 +223,56 @@ describe("a new coupon", () => {
     );
   });
 
-  test("the coupon does not stack with the online discount, and the page says so", () => {
-    expect(html).toContain("no se suma al descuento por pago online");
-  });
-
   test("in English", () => {
     const text = render({ locale: "en" });
     expect(text).toContain(">New coupon<");
     expect(text).toContain("Who can use it");
-    expect(text).toContain("Enter the discount to see the summary.");
   });
 });
 
 describe("an existing coupon", () => {
-  test("is prefilled and its summary is the sentence of what it does", () => {
+  test("opens with every step answered: five lines saying what it holds, and Save at hand", () => {
+    const html = page({
+      coupon: view({
+        serviceIds: ["manual-therapies"],
+        maxRedemptions: 50,
+        endsAt: "2026-12-31T23:59:59.999Z",
+      }),
+    });
+    expect(html.match(/>Cambiar</g)).toHaveLength(5);
+    expect(html).not.toContain(">Continuar<");
+    for (const line of [
+      "BIENVENIDA10 · Bienvenida",
+      "10 %",
+      "Manual Therapies",
+      "Hasta 50 usos en total · Una vez por clienta · Hasta 31 dic 2026",
+      "Todo el mundo",
+    ]) {
+      expect(html).toContain(`>${line}<`);
+    }
+    expect(tagOf(html, "coupon-save-button")).not.toContain('disabled=""');
+  });
+
+  test("one step is changed with the others still in sight", () => {
+    const html = page({ coupon: view(), openAt: "discount" });
+    expect(html.match(/>Cambiar</g)).toHaveLength(4);
+    expect(tagOf(html, "coupon-discount")).toContain('value="10"');
+  });
+
+  test("one nobody can use opens on who can use it", () => {
+    for (const extra of [
+      { eligibility: null, eligibilityKey: "unreadable" as const },
+      {
+        eligibility: { kind: "segment" as const, segmentId: "s1" },
+        eligibilityKey: "segment" as const,
+        segmentMissing: true,
+      },
+    ]) {
+      expect(tagOf(page({ coupon: view(extra) }), "coupon-who")).not.toBe("");
+    }
+  });
+
+  test("is prefilled, and its title is its code alone", () => {
     const html = render({
       coupon: view({
         serviceIds: ["manual-therapies"],
@@ -251,10 +283,11 @@ describe("an existing coupon", () => {
     expect(tagOf(html, "coupon-name")).toContain('value="Bienvenida"');
     expect(tagOf(html, "coupon-discount")).toContain('value="10"');
     expect(tagOf(html, "coupon-ends-on")).toContain('value="2026-12-31"');
-    expect(html).toContain(">Cupón BIENVENIDA10<");
-    expect(html).toContain(
-      "10 % de descuento en Manual Therapies, una vez por clienta, hasta el 31 dic 2026",
-    );
+    const header = html.slice(0, html.indexOf("</header>"));
+    expect(header).toContain(">BIENVENIDA10</h1>");
+    // No badge beside it: the switch below says whether it is on.
+    expect(header).not.toContain("Activo");
+    expect(html).not.toContain(">Resumen<");
   });
 
   test("a coupon that has been used cannot change its code, and says why", () => {
@@ -271,13 +304,6 @@ describe("an existing coupon", () => {
     expect(tagOf(html, "coupon-code")).not.toContain("readOnly");
   });
 
-  test("its state is on the header", () => {
-    expect(render({ coupon: view() })).toContain(">Activo<");
-    expect(render({ coupon: view({ active: false }) })).toContain(
-      ">Desactivado<",
-    );
-  });
-
   test("a fixed amount is shown as euros", () => {
     const html = render({
       coupon: view({ discountType: "fixed", discountValue: 700 }),
@@ -288,11 +314,26 @@ describe("an existing coupon", () => {
 });
 
 describe("the state of the coupon", () => {
-  test("a new coupon has a plain switch in the form, on by default, saved with the rest", () => {
-    const html = render();
-    expect(html).not.toContain('id="coupon-state-switch"');
-    expect(html).toContain('role="switch"');
-    expect(html).toContain("Si está activo, funciona en las reservas nuevas");
+  test("a new coupon has a plain one, once every step is answered", () => {
+    expect(render()).not.toContain('role="switch"');
+    const source = readFileSync(
+      join(import.meta.dir, "coupon-form.tsx"),
+      "utf8",
+    );
+    const last = source.slice(source.indexOf("{!coupon && ready && ("));
+    expect(last).toContain("<ToggleRow");
+  });
+
+  test("the switch is there whatever step is open, over them all", () => {
+    for (const html of [
+      page({ coupon: view() }),
+      page({ coupon: view(), openAt: "who" }),
+    ]) {
+      expect(html.indexOf('id="coupon-state-switch"')).toBeGreaterThan(-1);
+      expect(html.indexOf('id="coupon-state-switch"')).toBeLessThan(
+        html.indexOf("<form"),
+      );
+    }
   });
 
   test("an existing coupon has the real switch, named for it: an edit never writes the state", () => {
@@ -347,8 +388,10 @@ describe("the page is wired to the reducer that decides what a save does", () =>
   });
 
   test("Save is off exactly when the reducer says so (a save or a switch running, a stale coupon, a creation with no answer)", () => {
-    expect(source).toContain("disabled={!canSave(ui)}");
-    expect(source).toContain("if (inFlight.current || !canSave(ui)) return;");
+    expect(source).toContain("disabled={!canSave(ui) || !ready}");
+    expect(source).toContain(
+      "if (inFlight.current || !canSave(ui) || !ready) return;",
+    );
   });
 
   test("an edit names the version of the coupon it was shown, from the reducer", () => {
@@ -397,7 +440,9 @@ describe("the page is wired to the reducer that decides what a save does", () =>
   });
 
   test("the header and the switch use the code as last saved, not the one the page was opened with", () => {
-    expect(source).toContain('t("form.editTitle", { code: initial.code })');
+    expect(source).toContain(
+      'title={coupon ? initial.code : t("form.newTitle")}',
+    );
     expect(source).toContain("code={initial.code}");
     expect(source).not.toContain("coupon.code");
   });
@@ -427,7 +472,7 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
     expect(header).toMatch(/<button type="submit"[^>]*form="coupon-form"/);
     expect(html).toMatch(/<form id="coupon-form"/);
     expect(source).toContain('const FORM_ID = "coupon-form"');
-    expect(source).toContain('<Button type="submit" form={FORM_ID}');
+    expect(source).toMatch(/type="submit"\s+form=\{FORM_ID\}/);
     expect(source).toContain("id={FORM_ID}");
   });
 
@@ -446,7 +491,7 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
       source.indexOf("/>", source.indexOf("actions={")),
     );
     expect(actions).toContain('id="coupon-cancel-button"');
-    expect(actions).toContain('<Button type="submit" form={FORM_ID}');
+    expect(actions).toMatch(/type="submit"\s+form=\{FORM_ID\}/);
     expect(actions).not.toContain("asking");
     // not a conditional that swaps the buttons for something else
     expect(actions).not.toMatch(/^actions=\{\s*\w+ \?/);
@@ -456,33 +501,32 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
   });
 
   test("Save keeps its rules: off while a save or a switch runs, 'Guardando…' while it saves", () => {
-    expect(source).toContain("disabled={!canSave(ui)}");
+    expect(source).toContain("disabled={!canSave(ui) || !ready}");
     expect(source).toContain('submitting ? t("form.saving") : t("form.save")');
     expect(es.coupons.form.saving).toBe("Guardando…");
   });
 
-  test("what Save answered is drawn right under the header, above the sections, and the field errors stay under their inputs", () => {
+  test("what Save answered is drawn right under the header; a refused field opens its step instead", () => {
     const at = (needle: string) => source.indexOf(needle);
     // The element, not the word in the comment above the component.
     const formAt = at("<form\n");
     expect(formAt).toBeGreaterThan(0);
     expect(at("{notice && (")).toBeGreaterThan(at("<MessagePageHeader"));
     expect(at("{notice && (")).toBeLessThan(formAt);
-    expect(at("errors.fieldsToFix")).toBeLessThan(formAt);
     expect(at("{ui.banner && (")).toBeLessThan(formAt);
-    // none of them is inside the form any more
     expect(source.slice(formAt).includes("errors.${notice}")).toBe(false);
-    expect(source.slice(formAt).includes("fieldsToFix")).toBe(false);
+    // Both the form's own refusal and the server's.
+    expect(source).toContain("showRefused(early);");
+    expect(source).toContain("showRefused(outcome.errors);");
     // and the fields still carry their own
     expect(source.slice(formAt)).toContain("error={errors.code}");
   });
 
-  test("the line that says there is something to fix exists in both languages", () => {
-    expect(es.coupons.errors.fieldsToFix).toContain("corregir");
-    expect(en.coupons.errors.fieldsToFix).toContain("fixing");
-  });
-
-  test("Enter in a box does NOT save the form: Save, in the header, is the only way", () => {
+  test("Enter in a box does NOT save the form: it closes the step, and Save, in the header, is the only way", () => {
+    // A select's filter box has no name: Enter there only ends its search.
+    expect(source).toContain(
+      "if ((e.target as HTMLInputElement).name) next();",
+    );
     expect(source).toContain(
       "if (enterWouldSubmit(e.key, e.target as HTMLElement)) {",
     );
@@ -518,10 +562,6 @@ describe("the fields the coupon cannot do without are marked", () => {
     ]) {
       expect(label(id)).not.toContain("*");
     }
-  });
-
-  test("the summary is not a live region that talks over the typing", () => {
-    expect(html).not.toContain("aria-live");
   });
 });
 
@@ -805,8 +845,13 @@ describe("who can use it", () => {
     );
     expect(chosenLabel(html, "coupon-who")).toBeNull();
     expect(triggerOf(html, "coupon-who")).toBe("Elige quién puede usarlo");
-    // ...and the summary says it too instead of sounding like "everyone".
-    expect(html).toContain("con condiciones que no se pueden leer");
+    // ...and so does its line, instead of sounding like "everyone".
+    expect(
+      page({
+        coupon: view({ eligibility: null, eligibilityKey: "unreadable" }),
+        openAt: "identity",
+      }),
+    ).toContain(">No se puede leer<");
   });
 
   test("a segment is picked from the saved ones, with the note about 'never booked'", () => {
@@ -993,64 +1038,6 @@ describe("an 'Until' date that has passed", () => {
     );
     expect(source).toContain("endDatePassed(state.endsOn, now)");
     expect(source).toContain("const [now] = useState(() => new Date());");
-  });
-});
-
-describe("the pill of a coupon's state: amber when it is on and cannot work now", () => {
-  const pill = (html: string) =>
-    html.match(
-      /<span class="inline-flex items-center rounded-full[^"]*">([^<]*)<\/span>/,
-    );
-
-  test("on and working: green 'Activo'", () => {
-    expect(pill(render({ coupon: view() }))?.[1]).toBe("Activo");
-    expect(pill(render({ coupon: view() }))?.[0]).toContain("bg-green-100");
-  });
-
-  test("on but expired, not started or used up: amber, and says which", () => {
-    const expired = render({
-      coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
-    });
-    expect(pill(expired)?.[1]).toBe("Activo, caducado");
-    expect(pill(expired)?.[0]).toContain("bg-yellow-100");
-    expect(
-      pill(
-        render({ coupon: view({ startsAt: "2099-01-01T00:00:00.000Z" }) }),
-      )?.[1],
-    ).toBe("Activo, aún no empieza");
-    expect(
-      pill(
-        render({ coupon: view({ maxRedemptions: 5, uses: 5, usesLeft: 0 }) }),
-      )?.[1],
-    ).toBe("Activo, sin usos");
-    expect(
-      pill(
-        render({
-          coupon: view({ endsAt: "2020-12-31T23:59:59.999Z" }),
-          locale: "en",
-        }),
-      )?.[1],
-    ).toBe("Active, expired");
-  });
-
-  test("off: grey 'Desactivado', whatever its dates", () => {
-    const html = render({
-      coupon: view({ active: false, endsAt: "2020-12-31T23:59:59.999Z" }),
-    });
-    expect(pill(html)?.[1]).toBe("Desactivado");
-    expect(pill(html)?.[0]).toContain("bg-sand-100");
-  });
-
-  test("a new coupon has no pill", () => {
-    expect(pill(render())).toBeNull();
-  });
-
-  test("the pill judges the coupon AS SAVED: the baseline, not what is typed", () => {
-    const source = readFileSync(
-      join(import.meta.dir, "coupon-form.tsx"),
-      "utf8",
-    );
-    expect(source).toContain("standingOf(initial, coupon?.uses ?? 0, now)");
   });
 });
 

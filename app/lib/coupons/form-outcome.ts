@@ -75,6 +75,8 @@ export type FormEvent =
       patch: Partial<CouponFormState>;
       clears?: CouponField[];
     }
+  /** A step was judged before it was closed: these are its errors, or none. */
+  | { type: "judged"; errors: FormErrors }
   | { type: "submit" }
   | {
       type: "outcome";
@@ -134,6 +136,9 @@ export function reduce(ui: FormUi, event: FormEvent): FormUi {
         notice: null,
       };
     }
+
+    case "judged":
+      return { ...ui, errors: event.errors };
 
     case "submit":
       if (!canSave(ui)) return ui;

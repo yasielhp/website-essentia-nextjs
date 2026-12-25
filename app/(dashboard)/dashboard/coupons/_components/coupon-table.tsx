@@ -3,20 +3,11 @@
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
-import { setCouponActive } from "@/actions/coupons";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
 import { makeFormat } from "@/lib/coupons/form-summary";
-import {
-  switchNotice,
-  switchPress,
-  type ErrorKey,
-} from "@/lib/coupons/form-submit";
 import {
   discountLabel,
   scopeLabel,
@@ -27,8 +18,6 @@ import {
 import { couponHref, newCouponHref } from "@/lib/coupons/routes";
 import type { CouponView } from "@/lib/coupons/read";
 import type { SupportedLocale } from "@/utils/format";
-import { MessageSwitch } from "../../settings/messages/email/message-switch";
-import { SwitchOffDialog } from "./switch-off-dialog";
 
 const PILL =
   "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium";
@@ -41,13 +30,12 @@ const ROW_LINK =
   "text-petroleum-700 focus-visible:ring-petroleum-500 rounded font-mono font-medium tracking-wide hover:underline focus-visible:ring-2 focus-visible:outline-none";
 
 /**
- * A click anywhere on a row opens the coupon through its own link, so the
+ * A click anywhere on a row opens its page through its own link, so the
  * navigation is the link's and nothing is done twice when the link itself was
- * clicked. With Cmd, Ctrl or Shift it opens in a new tab, as a link does. The
- * switch is its own: pressing it must not open the page.
+ * clicked. With Cmd, Ctrl or Shift it opens in a new tab, as a link does.
  */
-function openRow(event: MouseEvent<HTMLElement>) {
-  if ((event.target as HTMLElement).closest('a, button, [role="switch"]')) {
+export function openRow(event: MouseEvent<HTMLElement>) {
+  if ((event.target as HTMLElement).closest("a, button")) {
     return;
   }
   const link =
@@ -59,19 +47,6 @@ function openRow(event: MouseEvent<HTMLElement>) {
   }
   link.click();
 }
-
-/** Which of the two drawings of the list a switch is in. */
-type Layout = "table" | "card";
-
-/**
- * The id the switch of a coupon carries in each layout (also where focus
- * returns after its question). The table and the cards are BOTH in the page
- * (CSS decides which one is seen), so one coupon has two switches: they must
- * not share an id, and the question hands focus back to the one that asked,
- * which is the one on screen.
- */
-const switchId = (id: string, layout: Layout) =>
-  `coupon-switch-${id}-${layout}`;
 
 /**
  * The words of one row, written once for the table and the cards: the
@@ -176,114 +151,20 @@ function Chips({ coupon }: { coupon: CouponView }) {
   );
 }
 
-/**
- * The switches of the list: what each coupon was last told to be, the saving,
- * and the question that comes before TURNING OFF (`switchPress`).
- *
- * Turning on is shown at once and put back with a notice if it fails; turning
- * off waits for the answer inside the dialog, which closes on success and
- * keeps the failure inside. A switch writes `active` and nothing else, so it
- * can never undo an edit.
- */
-function useCouponSwitches(onSwitched?: (id: string, active: boolean) => void) {
-  const t = useTranslations("dashboard.coupons");
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [saving, setSaving] = useState<Record<string, boolean>>({});
-  const [asking, setAsking] = useState<{
-    coupon: CouponView;
-    layout: Layout;
-  } | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  const isOn = (coupon: CouponView) => done[coupon.id] ?? coupon.active;
-  const notice = (key: ErrorKey) => t(`errors.${key}`);
-
-  async function write(
-    coupon: CouponView,
-    active: boolean,
-  ): Promise<string | null> {
-    setSaving((now) => ({ ...now, [coupon.id]: true }));
-    const before = done[coupon.id];
-    // Turning on shows at once; turning off waits for the answer.
-    if (active) setDone((now) => ({ ...now, [coupon.id]: true }));
-
-    let problem: string | null = null;
-    try {
-      const reply = await setCouponActive(getAccessToken(), coupon.id, active);
-      const key = switchNotice(reply);
-      if (key === null) {
-        setDone((now) => ({ ...now, [coupon.id]: active }));
-        onSwitched?.(coupon.id, active);
-        if (active) notifySuccess(t("switch.turnedOn", { code: coupon.code }));
-      } else {
-        problem = notice(key);
-      }
-    } catch {
-      problem = notice("generic");
-    }
-
-    if (problem !== null && active) {
-      // Put back: it did not save.
-      setDone((now) => {
-        const next = { ...now };
-        if (before === undefined) delete next[coupon.id];
-        else next[coupon.id] = before;
-        return next;
-      });
-      toast.error(problem);
-    }
-    setSaving((now) => {
-      const next = { ...now };
-      delete next[coupon.id];
-      return next;
-    });
-    return problem;
-  }
-
-  function press(coupon: CouponView, layout: Layout) {
-    if (saving[coupon.id]) return;
-    // A press starts from a clean slate: an earlier failure is not left under
-    // a question that is new.
-    setFailure(null);
-    if (switchPress(isOn(coupon)) === "write") {
-      void write(coupon, true);
-    } else {
-      setAsking({ coupon, layout });
-    }
-  }
-
-  const control = (coupon: CouponView, layout: Layout) => (
-    <MessageSwitch
-      id={switchId(coupon.id, layout)}
-      label={t("switch.label", { code: coupon.code })}
-      checked={isOn(coupon)}
-      busy={saving[coupon.id] === true}
-      onToggle={() => press(coupon, layout)}
-    />
+/** Whether it is on, and nothing to press: the switch is inside the coupon. */
+function StatePill({ active }: { active: boolean }) {
+  const t = useTranslations("dashboard.coupons.filters");
+  return (
+    <span
+      className={`${PILL} ${
+        active
+          ? "bg-green-100 text-green-800"
+          : "bg-sand-100 text-petroleum-500"
+      }`}
+    >
+      {active ? t("on") : t("off")}
+    </span>
   );
-
-  const dialog = asking ? (
-    <SwitchOffDialog
-      code={asking.coupon.code}
-      returnTo={switchId(asking.coupon.id, asking.layout)}
-      busy={saving[asking.coupon.id] === true}
-      error={failure}
-      onCancel={() => setAsking(null)}
-      onConfirm={() => {
-        const { coupon } = asking;
-        void write(coupon, false).then((problem) => {
-          if (problem === null) {
-            notifySuccess(t("switch.turnedOff", { code: coupon.code }));
-            setAsking(null);
-          } else {
-            setFailure(problem);
-          }
-        });
-      }}
-    />
-  ) : null;
-
-  return { control, dialog };
 }
 
 /** The empty list: no coupon yet, and the way to make the first. */
@@ -306,7 +187,7 @@ export function EmptyCoupons() {
 }
 
 /**
- * One row per coupon: its switch, code, name, discount, what it applies to,
+ * One row per coupon: whether it is on, its code, name, discount, what it applies to,
  * who may use it, its uses ("12 of 50", or just "12" with no limit) and its
  * dates. A table on a wide screen and a list of cards on a phone, as the
  * other lists of the dashboard do; both are drawn from the same words.
@@ -314,25 +195,19 @@ export function EmptyCoupons() {
 export function CouponTable({
   coupons,
   segmentNames = {},
-  onSwitched,
 }: {
   coupons: CouponView[];
   /** The names of the saved segments by id, to say a segment coupon's "who" by name. */
   segmentNames?: Record<string, string>;
-  /** A switch was saved: the list around it filters by it. */
-  onSwitched?: (id: string, active: boolean) => void;
 }) {
   const locale = useDashboardLocale();
   // One clock for the whole list, so every row is judged at the same moment.
   const [now] = useState(() => new Date());
   const w = useRowWords(locale, segmentNames, now);
-  const switches = useCouponSwitches(onSwitched);
   const { t } = w;
 
   return (
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
-      {switches.dialog}
-
       {/* Desktop table */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
@@ -363,8 +238,8 @@ export function CouponTable({
                 onClick={openRow}
                 className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b align-top transition-colors last:border-0"
               >
-                <td className="px-5 py-1.5 md:py-2.5">
-                  {switches.control(coupon, "table")}
+                <td className="px-5 py-3.5">
+                  <StatePill active={coupon.active} />
                 </td>
                 <th scope="row" className="px-5 py-3.5 text-left font-normal">
                   <Link
@@ -414,8 +289,8 @@ export function CouponTable({
             key={coupon.id}
             onClick={openRow}
             title={
-              <span className="flex items-start gap-3">
-                {switches.control(coupon, "card")}
+              <span className="flex items-center gap-3">
+                <StatePill active={coupon.active} />
                 <Link
                   href={couponHref(coupon.id)}
                   aria-label={t("list.openRow", { code: coupon.code })}

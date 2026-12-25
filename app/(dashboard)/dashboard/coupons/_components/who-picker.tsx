@@ -121,9 +121,7 @@ export function WhoPicker({
           // The choice shows or hides what is below it: arrows move through the
           // list, and a choice is made by activating an option.
           commitOnArrows={false}
-          // The last section of the form: a list opening downward would run
-          // past the end of the page, so it opens above.
-          placement="top"
+          placement="auto"
           {...aim("who")}
           {...filterWords}
         />
@@ -153,7 +151,7 @@ export function WhoPicker({
               },
             ]}
             placeholder={t("conditionsPlaceholder")}
-            placement="top"
+            placement="auto"
             {...aim("conditions")}
             {...filterWords}
             disabled={disabled}
@@ -227,7 +225,7 @@ export function WhoPicker({
               onChange={onSegment}
               disabled={disabled}
               placeholder={t("segmentPlaceholder")}
-              placement="top"
+              placement="auto"
               {...aim("segment")}
               {...filterWords}
             />

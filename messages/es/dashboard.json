@@ -4113,8 +4113,7 @@
       "stale": "Este cupón ha cambiado desde que abriste la página: alguien lo ha editado, activado o desactivado. No se guardó nada. Recarga para ver la versión actual.",
       "failed": "No se pudo completar. Inténtalo de nuevo.",
       "timeout": "El servidor no contestó a tiempo. Puede que el cupón se haya guardado o no: recarga para comprobarlo antes de volver a guardar.",
-      "generic": "Algo ha fallado. Inténtalo de nuevo.",
-      "fieldsToFix": "Hay datos por corregir: revisa los campos marcados en rojo."
+      "generic": "Algo ha fallado. Inténtalo de nuevo."
     },
     "validation": {
       "selectRequired": "Elige una opción.",
@@ -4147,14 +4146,6 @@
     },
     "form": {
       "newTitle": "Nuevo cupón",
-      "editTitle": "Cupón {code}",
-      "statusOn": "Activo",
-      "statusOff": "Desactivado",
-      "statusBlocked": {
-        "not_started": "Activo, aún no empieza",
-        "expired": "Activo, caducado",
-        "exhausted": "Activo, sin usos"
-      },
       "reload": "Recargar la página",
       "openList": "Ver los cupones",
       "saving": "Guardando…",
@@ -4162,7 +4153,8 @@
       "discardTitle": "¿Descartar los cambios?",
       "discardBody": "Tienes cambios sin guardar. Si sales ahora, se perderán.",
       "discardKeep": "Seguir editando",
-      "discardYes": "Descartar"
+      "discardYes": "Descartar",
+      "continue": "Continuar"
     },
     "sections": {
       "identity": "Código y nombre",
@@ -4181,7 +4173,6 @@
       "help": "Solo lo ve el equipo, por ejemplo «Campaña de reapertura»."
     },
     "discount": {
-      "description": "Un porcentaje del precio o un importe fijo en euros.",
       "typeLabel": "Tipo de descuento",
       "type": {
         "percent": "Porcentaje",
@@ -4196,7 +4187,6 @@
       "neverSome": "En {blocked} de los {covered} tratamientos que cubre, este descuento dejaría menos de 1 € por pagar y no se aplicaría."
     },
     "scope": {
-      "description": "Un servicio completo incluye todos sus tratamientos, también los que añadas más adelante. También puedes elegir tratamientos sueltos.",
       "label": "A qué se aplica el cupón",
       "choice": {
         "all": "Todo",
@@ -4244,7 +4234,6 @@
       "endsPassed": "La fecha «Hasta» ya ha pasado: el cupón no funcionará."
     },
     "whoPicker": {
-      "description": "Se comprueba por el correo de la reserva.",
       "label": "Quién puede usar el cupón",
       "placeholder": "Elige quién puede usarlo",
       "unreadable": "Las condiciones guardadas de este cupón no se pueden leer, así que ahora no lo puede usar nadie. Elige quién puede usarlo para arreglarlo.",
@@ -4279,31 +4268,9 @@
       "segmentHelp": "«Nunca ha reservado» solo cuenta reservas confirmadas o completadas, no las pendientes de pago."
     },
     "summary": {
-      "choose": "Elige el tipo de descuento, a qué se aplica y quién puede usarlo para ver el resumen.",
-      "heading": "Resumen",
-      "empty": "Indica el descuento para ver el resumen.",
-      "notStacked": "El cupón no se suma al descuento por pago online: se cobra el precio más bajo de los dos.",
-      "percent": "{value} % de descuento",
-      "fixed": "{amount} de descuento",
-      "scopeAll": "en todo",
-      "scopeNone": "sin elegir a qué se aplica",
-      "scopeNamed": "en {names}",
-      "scopeServices": "{count, plural, one {# servicio} other {# servicios}}",
-      "scopeTiers": "{count, plural, one {# tratamiento} other {# tratamientos}}",
-      "scopeCounted": "en {what}",
       "oncePerClient": "una vez por clienta",
       "timesPerClient": "{count} veces por clienta",
-      "totalUses": "hasta {count, plural, one {# uso} other {# usos}} en total",
-      "whoNewNewsletter": "solo para clientas nuevas suscritas a la newsletter",
-      "whoNew": "solo para clientas nuevas",
-      "whoNewsletter": "solo para suscritas a la newsletter",
-      "whoSegmentNamed": "solo para el segmento «{name}»",
-      "whoSegment": "solo para un segmento",
-      "whoCustom": "con condiciones personalizadas",
-      "whoUnreadable": "con condiciones que no se pueden leer",
-      "between": "del {from} al {to}",
-      "since": "desde el {from}",
-      "until": "hasta el {to}"
+      "totalUses": "hasta {count, plural, one {# uso} other {# usos}} en total"
     },
     "toasts": {
       "created": "Cupón creado",
@@ -4316,32 +4283,24 @@
     },
     "uses": {
       "title": "Usos",
-      "description": "Cada reserva que ha usado el cupón. Cuenta mientras su reserva no esté cancelada.",
       "loadFailed": "No se pudieron cargar los usos.",
       "tooLarge": "Hay demasiados usos para cargarlos de una vez. Reintentar no lo arreglará: avisa a quien mantiene la web.",
-      "incomeHelp": "Cobrado es lo que esas reservas tienen pagado hoy, menos lo que se ha devuelto. Los totales cuentan todos los usos vigentes.",
-      "totals": {
-        "caption": "Totales de los usos vigentes",
-        "live": "Usos vigentes",
-        "discount": "Descuento dado",
-        "income": "Cobrado de esas reservas"
-      },
-      "truncated": "Se muestran los {count} usos más recientes y hay más. Los totales de arriba sí cuentan todos los usos vigentes.",
+      "truncated": "Se muestran los {count} usos más recientes y hay más.",
       "empty": "Todavía nadie ha usado este cupón.",
       "columns": {
         "date": "Fecha",
         "client": "Correo",
         "discount": "Descuento",
         "final": "Precio final",
-        "status": "Estado de la reserva",
-        "booking": "Abrir la reserva"
+        "status": "Estado de la reserva"
       },
       "notCounted": "No cuenta como uso",
       "statuses": {
         "completed": "Completada",
         "paid": "Pagada"
       },
-      "openBooking": "Abrir la reserva"
+      "noMatch": "Ningún uso coincide con los filtros.",
+      "openRow": "Abrir la reserva de {email}"
     }
   },
   "bonuses": {

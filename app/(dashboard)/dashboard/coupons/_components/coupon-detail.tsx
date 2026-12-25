@@ -64,7 +64,6 @@ export function CouponDetail({ id }: { id: string }) {
                 status: "ready",
                 uses: uses.uses,
                 truncated: uses.truncated,
-                totals: uses.totals,
               }
             : {
                 status: "failed",

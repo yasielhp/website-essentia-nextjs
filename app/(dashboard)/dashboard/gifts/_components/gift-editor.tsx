@@ -6,6 +6,7 @@ import { CompletedRow } from "@/(dashboard)/dashboard/bookings/new/completed-row
 import { createGiftCard, giftDeskTreatments } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { CardSkeleton } from "@/components/dashboard/skeletons";
+import { StepCard } from "@/components/dashboard/step-card";
 import { treatmentImage } from "@/components/sections/gifts/catalog-items";
 import { GROUP_ORDER } from "@/components/sections/gifts/catalog-model";
 import {
@@ -82,40 +83,6 @@ const stepOfErrors = (errors: GiftFormErrors) =>
   STEPS.findIndex(({ fields }) =>
     fields.some((field) => errors[field] !== undefined),
   );
-
-/** The step being answered: a white card, as in «Nueva reserva». */
-function StepCard({
-  title,
-  next,
-  onNext,
-  disabled,
-  children,
-}: {
-  title: string;
-  /** The button that closes the step; none on the last one. */
-  next?: string;
-  onNext?: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section className="border-sand-200 animate-fade-in-up flex flex-col gap-4 rounded-2xl border bg-white p-6">
-      <h2 className="text-petroleum-500 text-sm font-semibold">{title}</h2>
-      {children}
-      {next && (
-        <Button
-          type="button"
-          size="sm"
-          onClick={onNext}
-          disabled={disabled}
-          className="self-start"
-        >
-          {next}
-        </Button>
-      )}
-    </section>
-  );
-}
 
 /** A label over its control, with its help and its error under it. */
 function Field({

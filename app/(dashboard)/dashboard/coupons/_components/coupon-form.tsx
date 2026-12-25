@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/option-select";
+import { StepCard } from "@/components/dashboard/step-card";
 import { ToggleRow } from "@/components/dashboard/toggle-row";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { createCoupon, updateCoupon } from "@/actions/coupons";
@@ -27,6 +35,7 @@ import {
   type BadDates,
   type CouponFormState,
   type DiscountType,
+  type FormErrors,
 } from "@/lib/coupons/form-state";
 import {
   canSave,
@@ -34,22 +43,29 @@ import {
   initialUi,
   reduce,
 } from "@/lib/coupons/form-outcome";
+import { makeFormat, neverApplies } from "@/lib/coupons/form-summary";
 import {
-  makeFormat,
-  neverApplies,
-  summarize,
-} from "@/lib/coupons/form-summary";
+  allAnswered,
+  finishStep,
+  initialSteps,
+  STEP_IDS,
+  stepErrors,
+  stepOfErrors,
+  stepView,
+  type StepId,
+} from "@/lib/coupons/form-steps";
 import { submitCoupon } from "@/lib/coupons/form-submit";
-import { standingOf } from "@/lib/coupons/standing";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
 import type { CouponField } from "@/lib/coupons/input";
 import type { CouponView } from "@/lib/coupons/read";
+import { CompletedRow } from "../../bookings/new/completed-row";
 import { MessagePageHeader } from "../../settings/messages/email/page-parts";
 import { ConfirmDialog } from "../../settings/messages/email/confirm-dialog";
 import { closeDecision } from "../../settings/messages/whatsapp/close-decision";
 import { CouponStateSwitch } from "./coupon-state-switch";
-import { ErrorLine, Field, Section } from "./field";
+import { ErrorLine, Field } from "./field";
 import { ScopePicker } from "./scope-picker";
+import { stepValues } from "./step-values";
 import type { ScopeLoad, SegmentsLoad } from "./use-coupon-data";
 import { WhoPicker } from "./who-picker";
 
@@ -59,20 +75,20 @@ import { WhoPicker } from "./who-picker";
  * Enter in a box does not submit (`enterWouldSubmit`).
  */
 const FORM_ID = "coupon-form";
+const SAVE_ID = "coupon-save-button";
 
-/** Moves the cursor to the first field that was refused, or brings the first message into view. */
-function focusFirstError(form: HTMLFormElement | null) {
-  // The errors render on the next frame; look for the flagged field then.
-  requestAnimationFrame(() => {
-    const field = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    if (field) {
-      field.focus();
-      return;
-    }
-    form
-      ?.querySelector<HTMLElement>('[role="alert"]')
-      ?.scrollIntoView({ block: "center" });
-  });
+/**
+ * Where the keyboard lands when a step opens: on what was refused, or on its
+ * first control. With every step answered there is none: on Save.
+ */
+function focusStep(form: HTMLFormElement | null) {
+  const target =
+    form?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+    form?.querySelector<HTMLElement>(
+      'input:not([readonly]), [role="combobox"]',
+    ) ??
+    document.getElementById(SAVE_ID);
+  target?.focus();
 }
 
 /**
@@ -88,15 +104,19 @@ function readBadDates(form: HTMLFormElement | null): BadDates {
 }
 
 /**
- * The page of a coupon: new, or an existing one prefilled. Sections in white
- * cards in ONE column, with the summary of what is being written at the foot
- * of it, after the last section. Cancel and Save are in the HEADER, with the title,
- * so they are in reach however far down the form is; the header is outside the
- * `<form>`, which is why the form has an id and Save is a submit button of it
- * (`form=`). What a press of Save answers (a notice, or a line saying there is
- * something to fix) is drawn right under the header, where the buttons are;
- * the field errors stay under their inputs. Cancel asks before throwing away
- * what was typed, and so does a link that leaves the page
+ * The page of a coupon, step by step as a booking and a campaign are (the
+ * owner's, 2026-12-25): one card is open, and what was answered folds into a
+ * line with «Cambiar» (`form-steps.ts`). A new coupon goes from step to step
+ * and can be saved once all are answered; a saved
+ * one opens with every step folded and «Guardar» at hand. A refusal opens the
+ * step it is about and lands on the field.
+ *
+ * Cancel and Save are in the HEADER, outside the `<form>`, which is why the
+ * form has an id and Save is a submit button of it (`form=`). A notice of what
+ * a press of Save answered is drawn right under it. The switch that turns a
+ * saved coupon on and off is under the header too, whatever step is open: it is
+ * the only one there is (the list only says whether it is on). Cancel asks
+ * before throwing away what was typed, and so does a link that leaves the page
  * (`useUnsavedGuard`).
  *
  * All the deciding is in `app/lib/coupons/` (what each field means, what is
@@ -117,6 +137,7 @@ export function CouponForm({
   onRetryScope,
   onNeedSegments,
   onRetrySegments,
+  openAt,
 }: {
   coupon: CouponView | null;
   codeLocked: boolean;
@@ -125,6 +146,8 @@ export function CouponForm({
   onRetryScope: () => void;
   onNeedSegments: () => void;
   onRetrySegments: () => void;
+  /** The step to open on, instead of the one the coupon asks for. */
+  openAt?: StepId;
 }) {
   const t = useTranslations("dashboard.coupons");
   const tCommon = useTranslations("dashboard.common");
@@ -141,6 +164,18 @@ export function CouponForm({
     ),
   );
   const { initial, state, errors, notice, submitting } = ui;
+  const [steps, setSteps] = useState(() => {
+    const first = initialSteps(
+      !coupon,
+      blockedErrors(initial, { startsOn: false, endsOn: false }) ??
+        (coupon?.segmentMissing ? { eligibility: "unknownSegment" } : null),
+    );
+    if (!openAt) return first;
+    const open = STEP_IDS.indexOf(openAt);
+    return { open, done: Math.max(first.done, open) };
+  });
+  /** Moves the focus once the step that was asked for is drawn. */
+  const [landing, setLanding] = useState<object | null>(null);
   const [asking, setAsking] = useState(false);
   // One clock for what the page says about dates (a past end, the pill).
   const [now] = useState(() => new Date());
@@ -157,6 +192,10 @@ export function CouponForm({
   useEffect(() => {
     if (reloadAsked && ui.leaving) window.location.reload();
   }, [reloadAsked, ui.leaving]);
+
+  useEffect(() => {
+    if (landing) focusStep(formRef.current);
+  }, [landing]);
 
   // A coupon for everyone never reads the segments; one for a segment does.
   useEffect(() => {
@@ -184,12 +223,8 @@ export function CouponForm({
     return { services, tiers, segments: segmentNames };
   }, [scope, segments]);
 
-  const summary = summarize(
-    state,
-    names,
-    (key, values) => t(`summary.${key}`, values),
-    makeFormat(locale),
-  );
+  const format = makeFormat(locale);
+  const values = stepValues(state, names, t, format);
   const never = neverApplies(
     state,
     scope.status === "ready" ? scope.services : null,
@@ -208,9 +243,68 @@ export function CouponForm({
     else if (decision === "ask") setAsking(true);
   }
 
+  /** The open step has something wrong: it stays, and says what. */
+  function openIsWrong(): boolean {
+    if (steps.open === null) return false;
+    const wrong = stepErrors(steps.open, state, readBadDates(formRef.current));
+    dispatch({ type: "judged", errors: wrong ?? {} });
+    if (wrong) setLanding({});
+    return wrong !== null;
+  }
+
+  function next() {
+    if (submitting || openIsWrong()) return;
+    setSteps(finishStep(steps));
+    setLanding({});
+  }
+
+  /** «Cambiar»: a step that was answered is not left wrong behind it. */
+  function reopen(step: number) {
+    if (submitting) return;
+    const answered = steps.open !== null && steps.open < steps.done;
+    if (answered && openIsWrong()) return;
+    setSteps({ ...steps, open: step });
+    setLanding({});
+  }
+
+  /** Opens the first step that was refused. */
+  function showRefused(refused: FormErrors) {
+    const step = stepOfErrors(refused);
+    if (step === null) return;
+    setSteps((now) => ({ ...now, open: step }));
+    setLanding({});
+  }
+
+  /** A step as it is now: its card, its line, or nothing yet. */
+  function step(id: StepId, fields: ReactNode) {
+    const at = STEP_IDS.indexOf(id);
+    const view = stepView(steps, at);
+    if (view === "hidden") return null;
+    const title = t(`sections.${id}`);
+    return view === "folded" ? (
+      <CompletedRow
+        label={title}
+        value={values[id]}
+        onEdit={() => reopen(at)}
+      />
+    ) : (
+      <StepCard
+        title={title}
+        next={t("form.continue")}
+        onNext={next}
+        disabled={submitting}
+      >
+        {fields}
+      </StepCard>
+    );
+  }
+
+  /** A new coupon is saved once every step is answered. */
+  const ready = coupon !== null || allAnswered(steps);
+
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
-    if (inFlight.current || !canSave(ui)) return;
+    if (inFlight.current || !canSave(ui) || !ready) return;
 
     // What the form can see is wrong, half-typed dates included (the box
     // knows; the state reads it as "no date").
@@ -229,7 +323,7 @@ export function CouponForm({
         submitted,
         bounds,
       });
-      focusFirstError(formRef.current);
+      showRefused(early);
       return;
     }
 
@@ -254,71 +348,50 @@ export function CouponForm({
     });
 
     if (outcome.kind === "blocked" || outcome.kind === "refused") {
-      focusFirstError(formRef.current);
+      showRefused(outcome.errors);
     } else if (outcome.kind === "saved") {
+      setSteps({ open: null, done: STEP_IDS.length });
       notifySuccess(t(coupon ? "toasts.saved" : "toasts.created"));
       if (!coupon) router.push(COUPONS_PATH);
     }
   }
 
-  // The coupon as saved: off, on, or on but not working now (the pill).
-  const standing = standingOf(initial, coupon?.uses ?? 0, now);
-
-  const title = coupon
-    ? t("form.editTitle", { code: initial.code })
-    : t("form.newTitle");
-
   return (
     <div className="flex flex-col gap-6">
       <MessagePageHeader
-        title={title}
-        status={
-          coupon
-            ? standing.kind === "off"
-              ? { text: t("form.statusOff"), tone: "default" }
-              : standing.kind === "blocked"
-                ? // On, but it cannot work now: amber, saying why.
-                  {
-                    text: t(`form.statusBlocked.${standing.reason}`),
-                    tone: "warning",
-                  }
-                : { text: t("form.statusOn"), tone: "custom" }
-            : null
-        }
+        // The code as last saved, and nothing else: the switch below says
+        // whether it is on.
+        title={coupon ? initial.code : t("form.newTitle")}
         actions={
           <>
             <Button
               id="coupon-cancel-button"
-              variant="ghost"
+              variant="outline"
               onClick={requestClose}
               disabled={submitting}
             >
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" form={FORM_ID} disabled={!canSave(ui)}>
+            <Button
+              id={SAVE_ID}
+              type="submit"
+              form={FORM_ID}
+              disabled={!canSave(ui) || !ready}
+            >
               {submitting ? t("form.saving") : t("form.save")}
             </Button>
           </>
         }
       />
 
-      {/* What pressing Save answered, where Save is: a refusal that has no
-          field to sit under, or a line saying the fields marked below need a
-          look (focus goes to the first of them). */}
+      {/* What pressing Save answered, where Save is, when it has no field to
+          sit under; one that has opens its step instead. */}
       {notice && (
         <p
           role="alert"
           className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
         >
           {t(`errors.${notice}`)}
-        </p>
-      )}
-      {!notice && Object.keys(errors).length > 0 && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {t("errors.fieldsToFix")}
         </p>
       )}
 
@@ -370,23 +443,43 @@ export function CouponForm({
         </div>
       )}
 
+      {coupon && (
+        // An edit never writes the state: this is the real switch, which saves
+        // at once.
+        <CouponStateSwitch
+          couponId={coupon.id}
+          // The code as last saved: after a save that changed it, the switch is
+          // named for the new one (the crumb above keeps the old until the page
+          // is reloaded).
+          code={initial.code}
+          active={state.active}
+          disabled={submitting}
+          onBusy={(busy) => dispatch({ type: "switching", busy })}
+          onChanged={(active, updatedAt) =>
+            dispatch({ type: "switched", active, updatedAt })
+          }
+        />
+      )}
+
       <form
         id={FORM_ID}
         ref={formRef}
         onSubmit={handleSubmit}
-        // Enter in a box never saves the form: Save is in the header and is the
-        // only way (an Enter at the end of the name, or to end a search in a
-        // select's filter box, must not write the coupon).
+        // Enter in a box never saves the form (Save, in the header, is the only
+        // way): in a field it closes the step, as «Continuar» does. A select's
+        // filter box has no name and only ends its search.
         onKeyDown={(e) => {
           if (enterWouldSubmit(e.key, e.target as HTMLElement)) {
             e.preventDefault();
+            if ((e.target as HTMLInputElement).name) next();
           }
         }}
         noValidate
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-4"
       >
-        <div className="flex flex-col gap-6">
-          <Section title={t("sections.identity")}>
+        {step(
+          "identity",
+          <>
             <Field
               id="coupon-code"
               required
@@ -434,12 +527,12 @@ export function CouponForm({
                 className={INPUT_CLASS}
               />
             </Field>
-          </Section>
+          </>,
+        )}
 
-          <Section
-            title={t("sections.discount")}
-            description={t("discount.description")}
-          >
+        {step(
+          "discount",
+          <>
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="coupon-discount-type"
@@ -525,25 +618,12 @@ export function CouponForm({
             <p className="text-petroleum-400 text-xs">
               {t("discount.minimum")}
             </p>
-            {never && never.blocked > 0 && (
-              <p
-                role="status"
-                className="rounded-xl bg-yellow-50 px-4 py-3 text-xs text-yellow-800"
-              >
-                {never.blocked === never.covered
-                  ? t("discount.neverAll")
-                  : t("discount.neverSome", {
-                      blocked: never.blocked,
-                      covered: never.covered,
-                    })}
-              </p>
-            )}
-          </Section>
+          </>,
+        )}
 
-          <Section
-            title={t("sections.scope")}
-            description={t("scope.description")}
-          >
+        {step(
+          "scope",
+          <>
             <ScopePicker
               scope={state.scope}
               serviceIds={state.serviceIds}
@@ -580,9 +660,12 @@ export function CouponForm({
               }
               onRetry={onRetryScope}
             />
-          </Section>
+          </>,
+        )}
 
-          <Section title={t("sections.limits")}>
+        {step(
+          "limits",
+          <>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 id="coupon-max-redemptions"
@@ -669,37 +752,12 @@ export function CouponForm({
                 {t("limits.endsPassed")}
               </p>
             )}
-            {coupon ? (
-              // An edit never writes the switch, so an existing coupon's
-              // is the real one, which saves at once.
-              <CouponStateSwitch
-                couponId={coupon.id}
-                // The code as last saved: after a save that changed it, the
-                // switch is named for the new one (the crumb above keeps
-                // the old until the page is reloaded).
-                code={initial.code}
-                active={state.active}
-                disabled={submitting}
-                onBusy={(busy) => dispatch({ type: "switching", busy })}
-                onChanged={(active, updatedAt) =>
-                  dispatch({ type: "switched", active, updatedAt })
-                }
-              />
-            ) : (
-              <ToggleRow
-                checked={state.active}
-                onToggle={() => change({ active: !state.active })}
-                label={t("limits.active")}
-                hint={t("limits.activeHint")}
-                disabled={submitting}
-              />
-            )}
-          </Section>
+          </>,
+        )}
 
-          <Section
-            title={t("sections.who")}
-            description={t("whoPicker.description")}
-          >
+        {step(
+          "who",
+          <>
             <WhoPicker
               who={state.who}
               hasCustom={state.customEligibility !== null}
@@ -719,33 +777,31 @@ export function CouponForm({
               onSegment={(id) => change({ segmentId: id }, ["eligibility"])}
               onRetrySegments={onRetrySegments}
             />
-          </Section>
+          </>,
+        )}
 
-          <aside className="flex flex-col gap-3">
-            <p className="text-petroleum-500 text-xs font-medium">
-              {t("summary.heading")}
-            </p>
-            <div className="bg-petroleum-50 text-petroleum-700 rounded-2xl p-5 text-sm">
-              {summary ? (
-                <p>{summary}</p>
-              ) : (
-                <p className="text-petroleum-400">
-                  {t(
-                    state.discountValue.trim() !== "" &&
-                      (state.discountType === "" ||
-                        state.scope === "" ||
-                        state.who === "")
-                      ? "summary.choose"
-                      : "summary.empty",
-                  )}
-                </p>
-              )}
-            </div>
-            <p className="text-petroleum-400 text-xs">
-              {t("summary.notStacked")}
-            </p>
-          </aside>
-        </div>
+        {never && never.blocked > 0 && (
+          <p
+            role="status"
+            className="rounded-xl bg-yellow-50 px-4 py-3 text-xs text-yellow-800"
+          >
+            {never.blocked === never.covered
+              ? t("discount.neverAll")
+              : t("discount.neverSome", {
+                  blocked: never.blocked,
+                  covered: never.covered,
+                })}
+          </p>
+        )}
+        {!coupon && ready && (
+          <ToggleRow
+            checked={state.active}
+            onToggle={() => change({ active: !state.active })}
+            label={t("limits.active")}
+            hint={t("limits.activeHint")}
+            disabled={submitting}
+          />
+        )}
       </form>
     </div>
   );

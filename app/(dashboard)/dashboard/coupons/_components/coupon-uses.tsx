@@ -1,12 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ListFilters } from "@/components/dashboard/list-filters";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
+import { Pagination } from "@/components/dashboard/pagination";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { makeFormat } from "@/lib/coupons/form-summary";
-import type { CouponUse, CouponUsesTotals } from "@/lib/coupons/read";
+import type { CouponUse } from "@/lib/coupons/read";
 import { bookingHref } from "@/lib/coupons/routes";
+import {
+  offeredStates,
+  passesFilters,
+  type UseFilters,
+} from "@/lib/coupons/uses-view";
+import { openRow } from "./coupon-table";
 import {
   formatMediumDate,
   formatTimeOfDay,
@@ -14,23 +23,23 @@ import {
 } from "@/utils/format";
 
 /**
- * What the uses panel is told: the uses (newest first) with the totals the
- * server added up over ALL the live uses, or that they could not be read
- * (`tooLarge`: a table outgrew one read, and trying again will not help).
+ * What the uses panel is told: the uses (newest first), or that they could not
+ * be read (`tooLarge`: a table outgrew one read, and trying again will not
+ * help).
  */
 export type UsesLoad =
   | {
       status: "ready";
       uses: CouponUse[];
       truncated: boolean;
-      totals: CouponUsesTotals;
     }
   | { status: "failed"; tooLarge?: boolean };
 
 const TH =
   "text-petroleum-400 px-4 py-3 text-left text-xs font-medium whitespace-nowrap";
-const TOTAL_VALUE =
-  "font-display text-petroleum-700 px-4 py-3 text-left text-xl tabular-nums";
+
+/** Rows on a page, as in the recipients of a campaign. */
+const PAGE_SIZE = 8;
 
 /**
  * The booking's own status in words: the ones this panel names itself
@@ -47,30 +56,43 @@ function useStatusText() {
   };
 }
 
+/** Who used it: the link a keyboard reaches, and the one a click on the row follows. */
+function BookingLink({ use }: { use: CouponUse }) {
+  const t = useTranslations("dashboard.coupons.uses");
+  return (
+    <Link
+      href={bookingHref(use.bookingId)}
+      aria-label={t("openRow", { email: use.email })}
+      data-row-link
+      className="focus-visible:ring-petroleum-500 rounded break-all hover:underline focus-visible:ring-2 focus-visible:outline-none"
+    >
+      {use.email}
+    </Link>
+  );
+}
+
 /** The date and the hour a use was made, in the Canaries. */
 function when(iso: string, locale: SupportedLocale) {
   return `${formatMediumDate(iso, locale)} · ${formatTimeOfDay(iso, locale)}`;
 }
 
 /**
- * The uses of one coupon, as TWO TABLES: the totals (a table of their own, one
- * row under three headers) and, below it, a row per use, with an "nobody has
- * used it yet" row when there is none (the headers are always there, so the
- * panel reads as a table before the first use too). On a phone, where a table
- * does not fit, the totals are three tiles and each use is a card. A use counts
- * while its booking is not cancelled (the same rule that limits the coupon), so
- * a cancelled booking's row is dimmed and says it does not count, and the
- * totals leave it out. Money is in cents on the way in and formatted here once.
- *
- * The totals are the server's, over EVERY live use. When the list is cut at
- * its limit (`truncated`) the panel says the rows are only the latest, so the
- * two are never read as the same count.
+ * The uses of one coupon: a row per use, which opens its booking, with an "nobody has used it yet" row
+ * when there is none (the headers are always there). On a phone, where a table
+ * does not fit, each use is a card. A use counts while its booking is not
+ * cancelled (the same rule that limits the coupon), so a cancelled booking's
+ * row is dimmed and says it does not count. Money is in cents on the way in and
+ * formatted here once. When the list is cut at its limit (`truncated`) the
+ * panel says the rows are only the latest. «Filtros» narrows all of them, not
+ * only the page on screen.
  */
 export function CouponUses({ load }: { load: UsesLoad }) {
   const t = useTranslations("dashboard.coupons.uses");
   const locale = useDashboardLocale();
   const money = makeFormat(locale).money;
   const statusText = useStatusText();
+  const [filters, setFilters] = useState<UseFilters>({});
+  const [page, setPage] = useState(0);
 
   if (load.status === "failed") {
     return (
@@ -85,63 +107,38 @@ export function CouponUses({ load }: { load: UsesLoad }) {
     );
   }
 
-  // The totals are the server's, over every live use: the list below is cut
-  // at its limit and must not be what they add up.
-  const { uses, truncated, totals } = load;
+  const { uses, truncated } = load;
+  const found = uses.filter((use) => passesFilters(use, filters));
+  const totalPages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  const rows = found.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const nobody = t(uses.length === 0 ? "empty" : "noMatch");
 
   return (
     <section className="flex flex-col gap-5 rounded-2xl bg-white p-6">
-      <div>
+      <div className="flex items-center justify-between gap-3">
         <h2 className="font-display text-petroleum-700 text-xl">
           {t("title")}
         </h2>
-        <p className="text-petroleum-400 mt-1 text-sm">{t("description")}</p>
+        <ListFilters
+          filters={[
+            { key: "query", label: t("columns.client") },
+            {
+              key: "status",
+              label: t("columns.status"),
+              options: offeredStates(uses).map((value) => ({
+                value,
+                label:
+                  value === "cancelled" ? t("notCounted") : statusText(value),
+              })),
+            },
+          ]}
+          applied={filters}
+          onApply={(next) => {
+            setFilters({ ...next, query: next.query?.trim() });
+            setPage(0);
+          }}
+        />
       </div>
-
-      {/* The totals are the server's, over every live use; each says what it
-          is, since the money of "income" is not the sum of the final prices.
-          A table of their own from a tablet up, tiles on a phone. */}
-      <div className="border-sand-200 hidden overflow-hidden rounded-xl border md:block">
-        <table className="w-full text-sm">
-          <caption className="sr-only">{t("totals.caption")}</caption>
-          <thead>
-            <tr className="border-sand-100 border-b">
-              {(["live", "discount", "income"] as const).map((key) => (
-                <th key={key} scope="col" className={TH}>
-                  {t(`totals.${key}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className={TOTAL_VALUE}>{totals.uses}</td>
-              <td className={TOTAL_VALUE}>{money(totals.discountCents)}</td>
-              <td className={TOTAL_VALUE}>{money(totals.paidCents)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <dl className="grid gap-3 sm:grid-cols-3 md:hidden">
-        {(
-          [
-            ["live", String(totals.uses)],
-            ["discount", money(totals.discountCents)],
-            ["income", money(totals.paidCents)],
-          ] as const
-        ).map(([key, value]) => (
-          <div
-            key={key}
-            className="bg-sand-50 flex flex-col gap-1 rounded-xl px-4 py-3"
-          >
-            <dt className="text-petroleum-400 text-xs">{t(`totals.${key}`)}</dt>
-            <dd className="font-display text-petroleum-700 text-2xl tabular-nums">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
 
       {truncated && (
         <p
@@ -165,26 +162,24 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                     {t(`columns.${column}`)}
                   </th>
                 ))}
-                <th scope="col" className={TH}>
-                  <span className="sr-only">{t("columns.booking")}</span>
-                </th>
               </tr>
             </thead>
             <tbody>
-              {uses.length === 0 ? (
+              {rows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={5}
                     className="text-petroleum-400 px-4 py-8 text-center text-sm"
                   >
-                    {t("empty")}
+                    {nobody}
                   </td>
                 </tr>
               ) : (
-                uses.map((use) => (
+                rows.map((use) => (
                   <tr
                     key={use.id}
-                    className={`border-sand-100 border-b last:border-0 ${
+                    onClick={openRow}
+                    className={`border-sand-100 hover:bg-sand-50 cursor-pointer border-b transition-colors last:border-0 ${
                       use.live ? "" : "opacity-60"
                     }`}
                   >
@@ -192,7 +187,7 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                       {when(use.createdAt, locale)}
                     </td>
                     <td className="text-petroleum-700 px-4 py-3 break-all">
-                      {use.email}
+                      <BookingLink use={use} />
                     </td>
                     <td className="text-petroleum-700 px-4 py-3 whitespace-nowrap tabular-nums">
                       {money(use.discountCents)}
@@ -208,14 +203,6 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                         ? statusText(use.bookingStatus)
                         : t("notCounted")}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={bookingHref(use.bookingId)}
-                        className="text-petroleum-700 text-xs font-medium underline underline-offset-2"
-                      >
-                        {t("openBooking")}
-                      </Link>
-                    </td>
                   </tr>
                 ))
               )}
@@ -223,16 +210,17 @@ export function CouponUses({ load }: { load: UsesLoad }) {
           </table>
         </div>
 
-        {uses.length === 0 ? (
+        {rows.length === 0 ? (
           <p className="text-petroleum-400 px-4 py-6 text-center text-sm md:hidden">
-            {t("empty")}
+            {nobody}
           </p>
         ) : (
           <ul className="divide-sand-100 divide-y md:hidden">
-            {uses.map((use) => (
+            {rows.map((use) => (
               <MobileRowCard
                 key={use.id}
-                title={<span className="break-all">{use.email}</span>}
+                onClick={openRow}
+                title={<BookingLink use={use} />}
                 description={when(use.createdAt, locale)}
                 facts={[
                   {
@@ -247,21 +235,15 @@ export function CouponUses({ load }: { load: UsesLoad }) {
                       : t("notCounted"),
                   },
                 ]}
-                action={
-                  <Link
-                    href={bookingHref(use.bookingId)}
-                    className="text-petroleum-700 text-xs font-medium underline underline-offset-2"
-                  >
-                    {t("openBooking")}
-                  </Link>
-                }
               />
             ))}
           </ul>
         )}
-      </div>
 
-      <p className="text-petroleum-400 text-xs">{t("incomeHelp")}</p>
+        {totalPages > 1 && (
+          <Pagination page={page} totalPages={totalPages} onPage={setPage} />
+        )}
+      </div>
     </section>
   );
 }

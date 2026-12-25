@@ -31,68 +31,36 @@ const render = (load: UsesLoad, locale: "es" | "en" = "es") =>
     </NextIntlClientProvider>,
   );
 
-const ready = (
-  uses: CouponUse[],
-  truncated = false,
-  totals = { uses: 0, discountCents: 0, paidCents: 0 },
-): UsesLoad => ({ status: "ready", uses, truncated, totals });
+const ready = (uses: CouponUse[], truncated = false): UsesLoad => ({
+  status: "ready",
+  uses,
+  truncated,
+});
 
-/** The text of the three totals, in order (the tiles a phone sees). */
-const totalsOf = (html: string) =>
-  [...html.matchAll(/<dd class="[^"]*font-display[^"]*">([^<]*)<\/dd>/g)].map(
-    (m) => m[1]!.replace(/\s+/g, " "),
-  );
-
-/** The table of the totals: the first of the two tables of the panel. */
-const totalsTable = (html: string) =>
-  html.slice(html.indexOf("<table"), html.indexOf("</table>") + 8);
-
-/** The table of the uses: the second. */
+/** The table of the uses. */
 const usesTable = (html: string) =>
   html.slice(html.lastIndexOf("<table"), html.lastIndexOf("</table>") + 8);
 
-/** The text of each cell of a piece of a table, in order. */
-const cellsOf = (html: string, tag: "th" | "td") =>
-  [...html.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "g"))].map(
-    (m) =>
-      m[1]!
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-  );
-
 describe("the uses of a coupon", () => {
   const html = render(
-    ready(
-      [
-        use(),
-        use({
-          id: "u2",
-          bookingId: "b-2",
-          email: "bea@example.com",
-          discountCents: 700,
-          finalCents: 7300,
-        }),
-        use({
-          id: "u3",
-          bookingId: "b-3",
-          email: "cris@example.com",
-          bookingStatus: "cancelled",
-          live: false,
-        }),
-      ],
-      false,
-      { uses: 2, discountCents: 1500, paidCents: 14500 },
-    ),
+    ready([
+      use(),
+      use({
+        id: "u2",
+        bookingId: "b-2",
+        email: "bea@example.com",
+        discountCents: 700,
+        finalCents: 7300,
+      }),
+      use({
+        id: "u3",
+        bookingId: "b-3",
+        email: "cris@example.com",
+        bookingStatus: "cancelled",
+        live: false,
+      }),
+    ]),
   );
-
-  test("the totals are the server's: live uses, discount given, and what those bookings hold paid", () => {
-    expect(totalsOf(html)).toEqual(["2", "15,00 €", "145,00 €"]);
-    expect(html).toContain("Usos vigentes");
-    expect(html).toContain("Descuento dado");
-    expect(html).toContain("Cobrado de esas reservas");
-    expect(html).toContain("menos lo que se ha devuelto");
-  });
 
   test("every use has its date, client, discount, final price and booking status", () => {
     const body = usesTable(html);
@@ -107,44 +75,20 @@ describe("the uses of a coupon", () => {
     expect(text).toContain("Confirmada");
   });
 
-  test("the totals are a table of their own: three headers that say what each is and one row of values", () => {
-    const table = totalsTable(html);
-    expect(table).toContain("<caption");
-    expect(table).toContain("Totales de los usos vigentes");
-    expect(cellsOf(table, "th")).toEqual([
-      "Usos vigentes",
-      "Descuento dado",
-      "Cobrado de esas reservas",
-    ]);
-    // One row of values (the headers' row is in the head).
-    const body = table.slice(table.indexOf("<tbody>"));
-    expect(body.split("<tr").length - 1).toBe(1);
-    expect(cellsOf(body, "td")).toEqual(["2", "15,00 €", "145,00 €"]);
-    // It is not the uses table's foot any more, and a phone has the tiles.
-    expect(usesTable(html)).not.toContain("<tfoot>");
-    expect(html).not.toContain("<tfoot>");
-    expect(html).toMatch(/<dl class="[^"]*md:hidden/);
+  test("it is ONE table, with no totals over it", () => {
+    expect(html.match(/<table/g)).toHaveLength(1);
+    expect(html).not.toContain("Usos vigentes");
   });
 
-  test("the totals table is above the uses table, and the uses table has none of the totals", () => {
-    expect(html.indexOf("Usos vigentes")).toBeLessThan(
-      html.lastIndexOf("<table"),
-    );
-    expect(usesTable(html)).not.toContain("Usos vigentes");
-    expect(usesTable(html)).not.toContain("Descuento dado");
-  });
-
-  test("the help on what 'paid' means stays, under the table", () => {
-    expect(html.indexOf("menos lo que se ha devuelto")).toBeGreaterThan(
-      html.lastIndexOf("</table>"),
-    );
-  });
-
-  test("each links to the booking's page", () => {
+  test("each row opens its booking, through the link of who used it", () => {
     for (const id of ["b-1", "b-2", "b-3"]) {
       expect(html).toContain(`href="/dashboard/bookings/${id}"`);
     }
-    expect(html).toContain("Abrir la reserva");
+    expect(html).toContain('aria-label="Abrir la reserva de ana@example.com"');
+    expect(html.match(/data-row-link/g)).toHaveLength(6);
+    expect(usesTable(html).match(/<tr[^>]*cursor-pointer/g)).toHaveLength(3);
+    // No column of its own for it.
+    expect(usesTable(html).match(/<th /g)).toHaveLength(5);
   });
 
   test("a cancelled booking's row is dimmed and says it does not count", () => {
@@ -169,26 +113,32 @@ describe("the uses of a coupon", () => {
   });
 });
 
+describe("filters and pages", () => {
+  const many = (n: number) =>
+    render(ready(Array.from({ length: n }, (_, i) => use({ id: `u${i}` }))));
+  const rowsOf = (html: string) =>
+    (usesTable(html).split("<tbody>")[1] ?? "").split("<tr").length - 1;
+
+  test("«Filtros» is beside the heading", () => {
+    const html = many(1);
+    expect(html.indexOf("Filtros")).toBeGreaterThan(html.indexOf("Usos</h2>"));
+    expect(html.indexOf("Filtros")).toBeLessThan(html.indexOf("<table"));
+  });
+
+  test("eight on a page, and the pages only when there are more", () => {
+    expect(rowsOf(many(8))).toBe(8);
+    expect(many(8)).not.toContain("Siguiente");
+    expect(rowsOf(many(9))).toBe(8);
+    expect(many(9)).toContain("Siguiente");
+  });
+});
+
 describe("a list cut at its limit", () => {
-  const totals = { uses: 740, discountCents: 123456, paidCents: 7654321 };
-
-  test("the totals are still of EVERY live use, never added up from the rows shown", () => {
-    const html = render(ready([use()], true, totals));
-    // One row is shown, which would add up to 1 use and 8,00 €.
-    expect(totalsOf(html)).toEqual(["740", "1234,56 €", "76.543,21 €"]);
-  });
-
-  test("and the panel says the rows are only the latest, so the two counts are not confused", () => {
-    const html = render(ready([use()], true, totals));
-    expect(html).toContain("usos más recientes y hay más");
-    expect(html).toContain("sí cuentan todos los usos vigentes");
-    expect(render(ready([use()], true, totals), "en")).toContain(
-      "The totals above do count every live use.",
+  test("says the rows are only the latest", () => {
+    expect(render(ready([use()], true))).toContain(
+      "usos más recientes y hay más",
     );
-  });
-
-  test("with no truncation there is no such note", () => {
-    expect(render(ready([use()], false, totals))).not.toContain("y hay más");
+    expect(render(ready([use()], true), "en")).toContain("there are more");
   });
 });
 
@@ -196,10 +146,9 @@ describe("the other states", () => {
   test("no uses yet", () => {
     const html = render(ready([], false));
     expect(html).toContain("Todavía nadie ha usado este cupón.");
-    expect(totalsOf(html)).toEqual(["0", "0,00 €", "0,00 €"]);
   });
 
-  test("with no uses it is still a table: the headers, one row that says nobody has used it, and the totals' own table above", () => {
+  test("with no uses it is still a table: the headers and one row that says nobody has used it", () => {
     const html = render(ready([], false));
     expect(html).toContain("<table");
     expect(html).toContain("<thead>");
@@ -219,24 +168,22 @@ describe("the other states", () => {
     );
     // One row, as wide as the table, and it is the only one.
     expect(body.split("<tr").length - 1).toBe(1);
-    expect(body).toContain('colSpan="6"');
+    expect(body).toContain('colSpan="5"');
     expect(body).toContain("Todavía nadie ha usado este cupón.");
-    expect(html).not.toContain("<tfoot>");
-    expect(cellsOf(totalsTable(html), "td")).toEqual(["0", "0,00 €", "0,00 €"]);
   });
 
-  test("a read that failed is said, with no totals that would read as zeros", () => {
+  test("a read that failed is said, with no table that would read as empty", () => {
     const html = render({ status: "failed" });
     expect(html).toContain("No se pudieron cargar los usos.");
     expect(html).toContain('role="alert"');
-    expect(html).not.toContain("<dl");
+    expect(html).not.toContain("<table");
   });
 
   test("a table too long to read says retrying will not help, in place of the usual line", () => {
     const html = render({ status: "failed", tooLarge: true });
     expect(html).toContain("Reintentar no lo arreglará");
     expect(html).not.toContain("No se pudieron cargar los usos.");
-    expect(html).not.toContain("<button");
+    expect(html).not.toContain("Filtros");
   });
 
   test("completed and paid bookings have their own words, in both languages, and the column says it is the booking's state", () => {
@@ -275,7 +222,7 @@ describe("the other states", () => {
 
   test("in English, money and dates the English way", () => {
     const html = render(ready([use()]), "en");
-    expect(html).toContain("Live uses");
+    expect(html).toContain(">Uses<");
     expect(html).toContain("29 Nov 2026");
     expect(html).toContain("€8.00");
     expect(html).toContain("Confirmed");

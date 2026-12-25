@@ -47,11 +47,6 @@ const COPY: [string, string, string][] = [
   ["settings.welcomeWindow.languageName.es", "español", "Spanish"],
   ["settings.welcomeWindow.languageName.en", "inglés", "English"],
   [
-    "coupons.scope.description",
-    "Un servicio completo incluye todos sus tratamientos, también los que añadas más adelante. También puedes elegir tratamientos sueltos.",
-    "A whole service includes all its treatments, including any you add later. You can also pick single treatments.",
-  ],
-  [
     "coupons.limits.endsPassed",
     "La fecha «Hasta» ya ha pasado: el cupón no funcionará.",
     "The “Until” date has passed: the coupon will not work.",
@@ -121,16 +116,10 @@ const COPY: [string, string, string][] = [
     "This is how it will look on the website, in the language chosen above. It is only a preview: it cannot be pressed.",
   ],
   ["coupons.list.percent", "{value} %", "{value}%"],
-  ["coupons.summary.percent", "{value} % de descuento", "{value}% off"],
   [
     "bookings.edit.couponNote",
     "Esta reserva usó el cupón {code}: si cambias el tipo de sesión o el lugar, el precio pasa a ser el de la lista, sin el descuento.",
     "This booking used coupon {code}: if you change the session type or the place, the price becomes the list price, without the discount.",
-  ],
-  [
-    "coupons.summary.scopeNone",
-    "sin elegir a qué se aplica",
-    "(nothing chosen yet)",
   ],
   ["coupons.uses.columns.status", "Estado de la reserva", "Booking status"],
   [
