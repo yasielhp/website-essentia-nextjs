@@ -14,6 +14,7 @@ export type Subscription = {
 
 /** One membership as its own page shows it, with the plans it can move to. */
 export type SubscriptionDetail = Subscription & {
+  /** The contact with the same address, if there is one. */
   contact_id: string | null;
   notes: string | null;
 };

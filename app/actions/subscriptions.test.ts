@@ -108,6 +108,7 @@ describe("updateSubscription", () => {
       { ...payload, plan: "gold" },
       { ...payload, status: "paused" },
       { ...payload, email: "x@example.com" },
+      { ...payload, startDate: "" },
     ]) {
       expect(await actions.updateSubscription("t", ID, bad)).toEqual({
         ok: false,

@@ -49,7 +49,10 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
     const rows: T[] = [];
     for (let start = 0; start < LEDGER_CAP; start += PAGE) {
       const { data, error } = await page(start, start + PAGE - 1);
-      if (error) throw new Error("Could not read the ledger.");
+      if (error) {
+        const { code, message } = error as { code?: string; message?: string };
+        throw new Error(`Could not read the ledger: ${code ?? ""} ${message}`);
+      }
       const got = (data ?? []) as T[];
       rows.push(...got);
       if (got.length < PAGE) return rows;
@@ -101,8 +104,10 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
         dated(
           db
             .from("memberships")
+            // Its own name: the table has no `contact_id` nor any relation to
+            // `contacts`, and asking for either fails the whole ledger.
             .select(
-              "id, contact_id, plan, status, start_date, created_at, first_name, last_name, contacts(first_name, last_name)",
+              "id, plan, status, start_date, created_at, first_name, last_name",
             ),
           a,
           b,

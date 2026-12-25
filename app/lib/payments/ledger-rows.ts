@@ -280,14 +280,12 @@ export function giftRows(r: GiftSource): UnifiedRow[] {
 
 export type MembershipSource = {
   id: string;
-  contact_id: string | null;
   plan: string | null;
   status: string | null;
   start_date: string | null;
   created_at: string | null;
   first_name?: string | null;
   last_name?: string | null;
-  contacts?: Person;
 };
 
 /** A membership records no money: it is listed with no amount. */
@@ -297,12 +295,9 @@ export function membershipRow(r: MembershipSource): UnifiedRow {
     type: "membership",
     title: r.plan ?? "Membership",
     subtitle: null,
-    client: fullName(
-      r.contacts?.first_name ?? r.first_name,
-      r.contacts?.last_name ?? r.last_name,
-    ),
+    client: fullName(r.first_name, r.last_name),
     clientEmail: null,
-    contactId: r.contact_id,
+    contactId: null,
     reservedBy: null,
     date: r.start_date,
     amount: null,

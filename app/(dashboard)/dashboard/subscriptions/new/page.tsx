@@ -61,8 +61,8 @@ function PageHeader({ submitting }: { submitting: boolean }) {
  *
  * This replaced a search box plus a full set of name and email inputs. Those
  * inputs invited typing a person who already exists as a contact, producing a
- * membership that pointed at nobody — the insert never stored `contact_id`, it
- * only copied the text. Choosing an existing contact is the whole step.
+ * membership that pointed at nobody. Choosing an existing contact is the whole
+ * step.
  */
 function SubscriberSection({
   contacts,
@@ -340,16 +340,16 @@ export default function NewSubscriptionPage() {
         .from("memberships")
         .insert([
           {
-            // Both the link and the copy: `contact_id` is the relationship, the
-            // rest is what the subscriptions list reads directly off this row.
-            contact_id: contact.id,
+            // The person's details are copied: the table has no contact id, and
+            // her file finds the membership by its address.
             first_name: contact.first_name ?? "",
             last_name: contact.last_name ?? "",
             email: contact.email ?? null,
             phone: contact.phone ?? null,
             plan: form.plan,
             status: form.status,
-            start_date: form.startDate || null,
+            // Left out, the database puts today.
+            ...(form.startDate ? { start_date: form.startDate } : {}),
             end_date: form.endDate || null,
             notes: form.notes.trim() || null,
           },

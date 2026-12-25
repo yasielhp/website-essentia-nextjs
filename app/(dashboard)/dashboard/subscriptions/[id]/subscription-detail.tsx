@@ -136,6 +136,12 @@ function SubscriptionForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.startDate) {
+      notifyError(
+        `${t("form.fields.startDate")}: ${tCommon("selectRequired")}`,
+      );
+      return;
+    }
     setSubmitting(true);
     const result = await updateSubscription(
       getAccessToken(),

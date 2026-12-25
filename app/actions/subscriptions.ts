@@ -5,6 +5,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { AuthError, requireRole } from "@/lib/auth-guard";
 import type {
   PlanOption,
+  Subscription,
   SubscriptionDetail,
   SubscriptionPayload,
 } from "@/(dashboard)/dashboard/subscriptions/types";
@@ -16,7 +17,7 @@ import type {
  */
 
 const COLUMNS =
-  "id, contact_id, first_name, last_name, email, phone, plan, status, start_date, end_date, notes, created_at";
+  "id, first_name, last_name, email, phone, plan, status, start_date, end_date, notes, created_at";
 
 const STATUSES = ["active", "expired", "cancelled"];
 
@@ -25,7 +26,8 @@ const day = z.iso.date().or(z.literal(""));
 const input = z.strictObject({
   plan: z.string().trim().min(1).max(100),
   status: z.string().trim().min(1).max(40),
-  startDate: day,
+  // The column does not take an empty one.
+  startDate: z.iso.date(),
   endDate: day,
   notes: z.string().max(5000),
 }) satisfies z.ZodType<SubscriptionPayload>;
@@ -63,9 +65,24 @@ export async function getSubscription(
   ]);
   if (row.error || plans.error) return { ok: false, error: "failed" };
   if (!row.data) return { ok: false, error: "notFound" };
+
+  // A membership carries the person's address, not a contact id. A contact that
+  // cannot be found only costs the link to her file.
+  const membership = row.data as unknown as Subscription;
+  const { data: contact } = membership.email
+    ? await db
+        .from("contacts")
+        .select("id")
+        .eq("email", membership.email.trim().toLowerCase())
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
   return {
     ok: true,
-    subscription: row.data as unknown as SubscriptionDetail,
+    subscription: {
+      ...(membership as Omit<SubscriptionDetail, "contact_id">),
+      contact_id: (contact as { id: string } | null)?.id ?? null,
+    },
     plans: (plans.data as PlanOption[] | null) ?? [],
   };
 }
@@ -116,7 +133,7 @@ export async function updateSubscription(
     .update({
       plan,
       status,
-      start_date: startDate || null,
+      start_date: startDate,
       end_date: endDate || null,
       notes: notes.trim() || null,
     })

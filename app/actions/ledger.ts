@@ -12,7 +12,10 @@ export async function fetchLedger(
     return { ok: true, ...(await readLedger()) };
   } catch (err) {
     if (!(err instanceof AuthError)) {
-      console.error("[ledger] the transactions could not be read");
+      console.error(
+        "[ledger] the transactions could not be read:",
+        err instanceof Error ? err.message : "error",
+      );
     }
     return { ok: false };
   }
