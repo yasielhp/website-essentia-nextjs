@@ -157,7 +157,7 @@ describe("serverErrorFocus: after the server refused a save", () => {
   test("an error on the version not on screen brings it on screen", () => {
     expect(
       serverErrorFocus({ "content.en.subject": "subjectRequired" }, "es"),
-    ).toEqual({ locale: "en", reopenContent: false });
+    ).toEqual({ locale: "en", reopenContent: false, reopenName: false });
   });
 
   test("the version on screen stays when it has an error of its own", () => {
@@ -169,7 +169,7 @@ describe("serverErrorFocus: after the server refused a save", () => {
         },
         "en",
       ),
-    ).toEqual({ locale: "en", reopenContent: false });
+    ).toEqual({ locale: "en", reopenContent: false, reopenName: false });
   });
 
   test("a WhatsApp template is fixed in the content step, which opens again", () => {
@@ -178,13 +178,22 @@ describe("serverErrorFocus: after the server refused a save", () => {
         { "content.whatsapp.en.templateId": "templateUnavailable" },
         "es",
       ),
-    ).toEqual({ locale: "en", reopenContent: true });
+    ).toEqual({ locale: "en", reopenContent: true, reopenName: false });
   });
 
-  test("an error of nobody's language moves nothing", () => {
+  test("a name another campaign has opens the name step, where the error shows", () => {
     expect(serverErrorFocus({ name: "nameTaken" }, "en")).toEqual({
       locale: null,
       reopenContent: false,
+      reopenName: true,
+    });
+  });
+
+  test("an error of nobody's language and no step of its own moves nothing", () => {
+    expect(serverErrorFocus({ audience: "invalid" }, "en")).toEqual({
+      locale: null,
+      reopenContent: false,
+      reopenName: false,
     });
   });
 });

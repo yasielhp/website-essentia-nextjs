@@ -145,6 +145,8 @@ export type FormAction =
   | { type: "SUBMIT_START" }
   | { type: "SUBMIT_ERROR"; message: string }
   | { type: "SUBMIT_END" }
+  /** The server stored a new campaign under `id`: it is no longer new. */
+  | { type: "SAVED"; id: string }
   | {
       type: "LOAD";
       campaign: CampaignRow;
@@ -401,6 +403,12 @@ function reduce(state: FormState, action: FormAction): FormState {
       return { ...state, submitting: false, error: action.message };
     case "SUBMIT_END":
       return { ...state, submitting: false };
+    case "SAVED":
+      // Every exit saves first. Without the id, the exit after a test (or
+      // after a refused send) would insert the campaign a second time, and
+      // the server would refuse its own name as taken. From here on the form
+      // holds what the server holds: the channel and the kind it was saved as.
+      return { ...state, id: action.id, savedKind: state.kind };
     case "LOAD":
       return {
         ...initialFormState,

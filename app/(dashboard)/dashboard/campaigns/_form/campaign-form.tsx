@@ -207,14 +207,19 @@ export function CampaignForm({
         dispatch({ type: "SET_ERRORS", errors: result.fieldErrors });
         // The error may be on the version that is not on screen: bring it.
         // A template that cannot go out is fixed in the template step.
+        // A name another campaign already has is shown in the name step.
         const focus = serverErrorFocus(result.fieldErrors, state.activeLocale);
         if (focus.locale)
           dispatch({ type: "SET_LOCALE", locale: focus.locale });
-        if (focus.reopenContent) reopen(STEP_OF.content);
+        if (focus.reopenName) reopen(STEP_OF.name);
+        else if (focus.reopenContent) reopen(STEP_OF.content);
       }
       dispatch({ type: "SUBMIT_ERROR", message: errorText(result.error) });
       return null;
     }
+    // A new campaign is stored now: the next exit (the send after a test,
+    // the retry after a refused send) updates it instead of inserting it again.
+    if (!state.id) dispatch({ type: "SAVED", id: result.id });
     dispatch({ type: "SUBMIT_END" });
     return result.id;
   }

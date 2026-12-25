@@ -199,6 +199,39 @@ describe("LOAD", () => {
   });
 });
 
+describe("SAVED: the first save of a new campaign", () => {
+  // A new email, written and ready: what the form holds when "send me a
+  // test" saves it for the first time.
+  const fresh: FormState = {
+    ...initialFormState,
+    name: "Navidad 2026",
+    step: STEP_OF.review,
+  };
+
+  test("the form keeps the id, so the next exit updates that row instead of inserting another", () => {
+    const saved = formReducer(fresh, { type: "SAVED", id: "c-new" });
+    expect(saved.id).toBe("c-new");
+  });
+
+  test("the kind it was saved with is remembered, as when it is loaded", () => {
+    const saved = formReducer(fresh, { type: "SAVED", id: "c-new" });
+    expect(saved.savedKind).toBe("standard");
+  });
+
+  test("nothing else the admin wrote changes", () => {
+    const saved = formReducer(fresh, { type: "SAVED", id: "c-new" });
+    const rest: FormState = { ...saved, id: null, savedKind: null };
+    expect(rest).toEqual(fresh);
+  });
+
+  test("from then on the channel is fixed, as the server holds it", () => {
+    const saved = formReducer(fresh, { type: "SAVED", id: "c-new" });
+    expect(
+      formReducer(saved, { type: "SET_CHANNEL", channel: "whatsapp" }),
+    ).toBe(saved);
+  });
+});
+
 describe("SET_AUDIENCE", () => {
   test("an empty patch changes nothing, the breakdown by language included", () => {
     const before: FormState = {

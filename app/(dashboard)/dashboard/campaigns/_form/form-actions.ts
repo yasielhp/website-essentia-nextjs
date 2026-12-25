@@ -100,18 +100,24 @@ export function contentVerdict(state: FormState): ContentVerdict {
 /**
  * The language to bring on screen after the server refused a save with field
  * errors: the one on screen when it has an error of its own, else the first
- * that has one, else none (the error is nobody's language). And whether the
- * content step must open again: a WhatsApp template is fixed there.
+ * that has one, else none (the error is nobody's language). And which folded
+ * step must open again so its error shows: the content step for a WhatsApp
+ * template, the name step for a name another campaign already has.
  */
 export function serverErrorFocus(
   fieldErrors: Record<string, string>,
   activeLocale: CampaignLocale,
-): { locale: CampaignLocale | null; reopenContent: boolean } {
+): {
+  locale: CampaignLocale | null;
+  reopenContent: boolean;
+  reopenName: boolean;
+} {
   return {
     locale: firstErroredLocale(fieldErrors, activeLocale),
     reopenContent: Object.keys(fieldErrors).some((key) =>
       key.startsWith("content.whatsapp"),
     ),
+    reopenName: "name" in fieldErrors,
   };
 }
 
