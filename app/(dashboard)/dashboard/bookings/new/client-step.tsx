@@ -80,6 +80,7 @@ export function ClientStep({
   const t = useTranslations("dashboard.bookings.form");
   const tClient = useTranslations("dashboard.bookings.form.client");
   const tConsent = useTranslations("dashboard.contacts.detail.whatsapp");
+  const tCommon = useTranslations("dashboard.common");
   const genderOptions = useGenderOptions();
   const appointmentsLock = lockReason(
     contact,
@@ -284,7 +285,11 @@ export function ClientStep({
               <OptionSelect
                 id="client-gender"
                 value={gender}
-                options={genderOptions}
+                // Optional: "not specified" is offered only to undo a choice.
+                options={
+                  gender ? genderOptions : genderOptions.filter((o) => o.value)
+                }
+                placeholder={tCommon("selectOption")}
                 onChange={(next) =>
                   dispatchForm({
                     type: "SET_FIELD",
@@ -316,6 +321,7 @@ export function ClientStep({
                   })
                 }
                 disabled={submitting}
+                placeholder={tCommon("selectOption")}
                 ariaLabel={t("fields.language")}
               />
             </div>

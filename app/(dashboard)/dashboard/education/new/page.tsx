@@ -8,7 +8,7 @@ import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { SessionFields } from "./session-fields";
-import { formReducer } from "./form-state";
+import { formReducer, initialFormState } from "./form-state";
 
 // ─── Form Reducer ─────────────────────────────────────────────
 
@@ -21,17 +21,7 @@ export default function NewSessionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [form, dispatch] = useReducer(formReducer, {
-    title: "",
-    description: "",
-    date: "",
-    time: "",
-    duration: "",
-    location: "",
-    maxParticipants: "",
-    imageUrl: "",
-    access: "members_only",
-  });
+  const [form, dispatch] = useReducer(formReducer, initialFormState);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -40,6 +30,11 @@ export default function NewSessionPage() {
     const trimmedTitle = form.title.trim();
     if (!trimmedTitle || !form.date || !form.time) {
       setError(t("errors.required"));
+      return;
+    }
+
+    if (!form.access) {
+      setError(`${t("fields.access")}: ${tCommon("selectRequired")}`);
       return;
     }
 

@@ -63,8 +63,11 @@ export type PromoFormState = {
   /** Canary calendar days, `YYYY-MM-DD`, or empty for open. */
   startsOn: string;
   endsOn: string;
-  /** Which kind of window: a button, or a form that asks for an address. */
-  kind: PromoKind;
+  /**
+   * Which kind of window: a button, or a form that asks for an address. Empty
+   * on a new window until she chooses.
+   */
+  kind: PromoKind | "";
   content: Record<PromoLocale, PromoFormText>;
   /** The instants the setting came with (see the note on dates above). */
   originalStartsAt: string | null;
@@ -144,6 +147,7 @@ export function formFromSetting(setting: PromoModal): PromoFormState {
  * languages.
  */
 export const PROMO_VALIDATION_KEYS = [
+  "selectRequired",
   "codeInvalid",
   "delayInvalid",
   "dateInvalid",
@@ -208,6 +212,9 @@ export function inputFromForm(state: PromoFormState): BuiltInput {
     errors.name =
       SCHEMA_MESSAGES[name.error.issues[0]?.message ?? ""] ?? "invalidField";
   }
+
+  // Not chosen is not "a button window".
+  if (state.kind === "") errors["content.kind"] = "selectRequired";
 
   let couponCode: string | null = null;
   if (state.couponCode.trim() !== "") {

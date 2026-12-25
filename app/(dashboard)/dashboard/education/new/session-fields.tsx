@@ -24,6 +24,7 @@ export function SessionFields({
   submitting: boolean;
 }) {
   const t = useTranslations("dashboard.education.form");
+  const tCommon = useTranslations("dashboard.common");
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -224,6 +225,9 @@ export function SessionFields({
             disabled={submitting}
             className={INPUT_CLASS}
           >
+            <option value="" disabled>
+              {tCommon("selectOption")}
+            </option>
             <option value="members_only">
               {t("accessOptions.members_only")}
             </option>

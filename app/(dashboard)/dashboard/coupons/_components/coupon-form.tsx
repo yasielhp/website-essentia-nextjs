@@ -48,7 +48,7 @@ import { MessagePageHeader } from "../../settings/messages/email/page-parts";
 import { ConfirmDialog } from "../../settings/messages/email/confirm-dialog";
 import { closeDecision } from "../../settings/messages/whatsapp/close-decision";
 import { CouponStateSwitch } from "./coupon-state-switch";
-import { Field, Section } from "./field";
+import { ErrorLine, Field, Section } from "./field";
 import { ScopePicker } from "./scope-picker";
 import type { ScopeLoad, SegmentsLoad } from "./use-coupon-data";
 import { WhoPicker } from "./who-picker";
@@ -447,9 +447,14 @@ export function CouponForm({
               >
                 {t("discount.typeLabel")}
               </label>
-              <OptionSelect<DiscountType>
+              <OptionSelect<DiscountType | "">
                 id="coupon-discount-type"
                 value={state.discountType}
+                placeholder={tCommon("selectOption")}
+                invalid={Boolean(errors.discountType)}
+                ariaDescribedBy={
+                  errors.discountType ? "coupon-discount-type-error" : undefined
+                }
                 options={(["percent", "fixed"] as const).map((type) => ({
                   value: type,
                   label: t(`discount.type.${type}`),
@@ -460,6 +465,7 @@ export function CouponForm({
                 // option.
                 onChange={(type) =>
                   change({ discountType: type, discountValue: "" }, [
+                    "discountType",
                     "discountValue",
                   ])
                 }
@@ -470,43 +476,52 @@ export function CouponForm({
                 searchPlaceholder={t("scope.searchPlaceholder")}
                 emptyText={t("scope.noMatches")}
               />
+              {errors.discountType && (
+                <ErrorLine
+                  id="coupon-discount-type-error"
+                  code={errors.discountType}
+                />
+              )}
             </div>
-            <Field
-              id="coupon-discount"
-              required
-              label={t(
-                state.discountType === "percent"
-                  ? "discount.percentLabel"
-                  : "discount.fixedLabel",
-              )}
-              help={t(
-                state.discountType === "percent"
-                  ? "discount.percentHelp"
-                  : "discount.fixedHelp",
-              )}
-              error={errors.discountValue}
-            >
-              <input
+            {/* The figure's box says what it takes, so it waits for the type. */}
+            {state.discountType !== "" && (
+              <Field
                 id="coupon-discount"
-                name="discountValue"
-                type="text"
-                inputMode={
-                  state.discountType === "percent" ? "numeric" : "decimal"
-                }
-                value={state.discountValue}
-                onChange={(e) =>
-                  change({ discountValue: e.target.value }, ["discountValue"])
-                }
-                disabled={submitting}
-                autoComplete="off"
-                placeholder={
+                required
+                label={t(
                   state.discountType === "percent"
-                    ? "10"
-                    : formatAmountInput(7, locale)
-                }
-                className={INPUT_CLASS}
-              />
-            </Field>
+                    ? "discount.percentLabel"
+                    : "discount.fixedLabel",
+                )}
+                help={t(
+                  state.discountType === "percent"
+                    ? "discount.percentHelp"
+                    : "discount.fixedHelp",
+                )}
+                error={errors.discountValue}
+              >
+                <input
+                  id="coupon-discount"
+                  name="discountValue"
+                  type="text"
+                  inputMode={
+                    state.discountType === "percent" ? "numeric" : "decimal"
+                  }
+                  value={state.discountValue}
+                  onChange={(e) =>
+                    change({ discountValue: e.target.value }, ["discountValue"])
+                  }
+                  disabled={submitting}
+                  autoComplete="off"
+                  placeholder={
+                    state.discountType === "percent"
+                      ? "10"
+                      : formatAmountInput(7, locale)
+                  }
+                  className={INPUT_CLASS}
+                />
+              </Field>
+            )}
             <p className="text-petroleum-400 text-xs">
               {t("discount.minimum")}
             </p>
@@ -714,7 +729,16 @@ export function CouponForm({
               {summary ? (
                 <p>{summary}</p>
               ) : (
-                <p className="text-petroleum-400">{t("summary.empty")}</p>
+                <p className="text-petroleum-400">
+                  {t(
+                    state.discountValue.trim() !== "" &&
+                      (state.discountType === "" ||
+                        state.scope === "" ||
+                        state.who === "")
+                      ? "summary.choose"
+                      : "summary.empty",
+                  )}
+                </p>
               )}
             </div>
             <p className="text-petroleum-400 text-xs">

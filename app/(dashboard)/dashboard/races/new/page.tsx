@@ -8,7 +8,7 @@ import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { RaceFields } from "./race-fields";
-import { formReducer } from "./form-state";
+import { formReducer, initialFormState } from "./form-state";
 
 // ─── Form Reducer ─────────────────────────────────────────────
 
@@ -21,17 +21,7 @@ export default function NewRacePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [form, dispatch] = useReducer(formReducer, {
-    title: "",
-    description: "",
-    date: "",
-    time: "07:00",
-    distance: "",
-    location: "",
-    maxParticipants: "",
-    imageUrl: "",
-    access: "members",
-  });
+  const [form, dispatch] = useReducer(formReducer, initialFormState);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -40,6 +30,11 @@ export default function NewRacePage() {
     const trimmedTitle = form.title.trim();
     if (!trimmedTitle || !form.date) {
       setError(t("errors.required"));
+      return;
+    }
+
+    if (!form.access) {
+      setError(`${t("fields.access")}: ${tCommon("selectRequired")}`);
       return;
     }
 

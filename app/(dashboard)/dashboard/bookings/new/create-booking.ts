@@ -48,6 +48,8 @@ export type ValidationMessages = {
   emailRequired: string;
   emailInvalid: string;
   reservationRequired: string;
+  languageRequired: string;
+  paymentStatusRequired: string;
 };
 
 /** The first thing wrong with the draft, or null when nothing is. */
@@ -72,6 +74,16 @@ export function validateNewBooking(
     !draft.reservationNumber.trim()
   )
     return messages.reservationRequired;
+  // The two selects that start empty, asked for only while they are on screen:
+  // both appear once there is a session type, a professional, a day and an hour.
+  const lateSteps = Boolean(
+    draft.tierId && draft.staffId && draft.selectedDate && draft.selectedTime,
+  );
+  if (lateSteps && draft.newClient && !draft.language)
+    return messages.languageRequired;
+  // A bonus or a payment link takes the payment section off the screen.
+  if (lateSteps && !draft.bonusId && !draft.payLink && !draft.payment.status)
+    return messages.paymentStatusRequired;
   return null;
 }
 
@@ -211,7 +223,8 @@ export async function createBooking(
     // Pending and unpaid, and the server answers with the link.
     ...(draft.payLink ? { payLink: true } : {}),
     payment: {
-      status: paidEur > 0 ? draft.payment.status : "pending",
+      status:
+        paidEur > 0 && draft.payment.status ? draft.payment.status : "pending",
       amountPaidEur: paidEur,
       method: draft.payLink ? null : draft.payment.method || null,
     },

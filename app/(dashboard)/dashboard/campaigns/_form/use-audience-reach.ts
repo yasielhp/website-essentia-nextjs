@@ -14,10 +14,10 @@ import type { FormAction, FormState } from "./form-state";
  *
  * A query that fails is not a count of zero: the reach is cleared (so the
  * audience cannot be confirmed on it) and `failed` says so, with `retry` to ask
- * again.
+ * again. Nothing is counted until an audience has been picked.
  */
 export function useAudienceReach(
-  state: Pick<FormState, "audience" | "channel" | "kind">,
+  state: Pick<FormState, "audience" | "channel" | "kind" | "chosen">,
   dispatch: Dispatch<FormAction>,
 ): {
   counting: boolean;
@@ -27,6 +27,7 @@ export function useAudienceReach(
   retry: () => void;
 } {
   const { audience, channel, kind } = state;
+  const chosen = state.chosen.audience;
   const [counting, setCounting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [notReady, setNotReady] = useState(false);
@@ -34,6 +35,7 @@ export function useAudienceReach(
   const audienceKey = JSON.stringify(audience);
 
   useEffect(() => {
+    if (!chosen) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       setCounting(true);
@@ -60,7 +62,7 @@ export function useAudienceReach(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [audienceKey, channel, kind, attempt, dispatch]);
+  }, [chosen, audienceKey, channel, kind, attempt, dispatch]);
 
   return {
     counting,

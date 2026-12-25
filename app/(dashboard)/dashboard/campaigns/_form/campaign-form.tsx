@@ -51,6 +51,7 @@ import {
   formReducer,
   formStateForStart,
   initialFormState,
+  missingChoice,
   nextStep,
   type FormAction,
   type FormState,
@@ -149,6 +150,14 @@ export function CampaignForm({
   async function persist(
     mode: "draft" | "full" = "full",
   ): Promise<string | null> {
+    // Nothing is stored on a choice nobody made.
+    const missing = missingChoice(state, mode);
+    if (missing) {
+      dispatch({ type: "SET_ERRORS", errors: { [missing]: "selectRequired" } });
+      reopen(missing === "channel" ? STEP_OF.kind : STEP_OF[missing]);
+      toast.error(errorText(`no_${missing}`));
+      return null;
+    }
     const validate =
       mode === "draft" ? validateCampaignDraft : validateCampaign;
     const check = validate({
@@ -348,7 +357,7 @@ export function CampaignForm({
   }
 
   function confirmAudience() {
-    if (!state.reach) return;
+    if (!state.chosen.audience || !state.reach) return;
     // An appointment notice may start with nobody: it notifies the
     // appointments of whoever switches the notices on later.
     if (state.reach.count === 0 && state.kind !== "appointment") return;

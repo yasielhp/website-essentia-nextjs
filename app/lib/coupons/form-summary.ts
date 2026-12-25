@@ -58,8 +58,9 @@ export type SummaryNames = {
 const MAX_NAMES = 3;
 
 /**
- * The sentence, or null while the discount is not yet a usable figure (a
- * summary of "— off everything" would say nothing).
+ * The sentence, or null while one of its choices is still unmade (it would
+ * read as "nothing" or as "everyone") or the discount is not yet a usable
+ * figure (a summary of "— off everything" would say nothing).
  */
 export function summarize(
   state: CouponFormState,
@@ -67,6 +68,9 @@ export function summarize(
   say: Say,
   format: Format,
 ): string | null {
+  if (state.discountType === "" || state.scope === "" || state.who === "") {
+    return null;
+  }
   const discount = discountFromText(state.discountType, state.discountValue);
   if ("error" in discount) return null;
 
@@ -172,8 +176,9 @@ export function neverApplies(
   state: CouponFormState,
   services: ScopeService[] | null,
 ): { covered: number; blocked: number } | null {
-  if (services === null) return null;
-  const discount = discountFromText(state.discountType, state.discountValue);
+  const type = state.discountType;
+  if (services === null || type === "" || state.scope === "") return null;
+  const discount = discountFromText(type, state.discountValue);
   if ("error" in discount) return null;
 
   const byId = tiersById(services);
@@ -200,7 +205,7 @@ export function neverApplies(
   let blocked = 0;
   for (const listCents of covered.values()) {
     const off = couponDiscountCents(
-      { discount_type: state.discountType, discount_value: discount.value },
+      { discount_type: type, discount_value: discount.value },
       listCents,
     );
     if (off === null) blocked += 1;

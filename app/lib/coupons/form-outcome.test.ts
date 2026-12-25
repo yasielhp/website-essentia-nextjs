@@ -18,6 +18,11 @@ const BOUNDS = { startsAt: null, endsAt: "2026-12-31T23:59:59.999Z" };
 
 const form = (extra: Partial<CouponFormState> = {}): CouponFormState => ({
   ...emptyForm(),
+  // A coupon whose choices are made: a new one starts with none.
+  discountType: "percent",
+  scope: "all",
+  who: "everyone",
+  newClients: true,
   code: "BIENVENIDA10",
   name: "Bienvenida",
   discountValue: "10",

@@ -27,6 +27,7 @@ export function ContactFields({
 }) {
   const t = useTranslations("dashboard.contacts.form");
   const tNewsletter = useTranslations("dashboard.contacts.detail.newsletter");
+  const tCommon = useTranslations("dashboard.common");
   const genderOptions = useGenderOptions();
   const fieldError = useFieldError();
   const {
@@ -175,7 +176,11 @@ export function ContactFields({
           <OptionSelect
             id="gender"
             value={gender}
-            options={genderOptions}
+            // Optional: "not specified" is offered only to undo a choice.
+            options={
+              gender ? genderOptions : genderOptions.filter((o) => o.value)
+            }
+            placeholder={tCommon("selectOption")}
             onChange={(next) => dispatch({ type: "SET_GENDER", gender: next })}
             disabled={submitting}
             ariaLabel={t("fields.gender")}
@@ -199,12 +204,19 @@ export function ContactFields({
               })
             }
             disabled={submitting}
+            aria-invalid={fieldErrors.status ? true : undefined}
             className={INPUT_CLASS}
           >
+            <option value="" disabled>
+              {tCommon("selectOption")}
+            </option>
             <option value="lead">{t("typeOptions.lead")}</option>
             <option value="client">{t("typeOptions.client")}</option>
             <option value="member">{t("typeOptions.member")}</option>
           </select>
+          {fieldErrors.status && (
+            <p className="text-xs text-red-500">{tCommon("selectRequired")}</p>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -226,8 +238,13 @@ export function ContactFields({
               })
             }
             disabled={submitting}
+            placeholder={tCommon("selectOption")}
+            invalid={Boolean(fieldErrors.language)}
             ariaLabel={t("fields.preferredLanguage")}
           />
+          {fieldErrors.language && (
+            <p className="text-xs text-red-500">{tCommon("selectRequired")}</p>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">

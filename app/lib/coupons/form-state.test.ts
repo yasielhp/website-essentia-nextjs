@@ -74,6 +74,11 @@ function editable(v: CouponView) {
 function filled(extra: Partial<CouponFormState> = {}): CouponFormState {
   return {
     ...emptyForm(),
+    // A coupon whose choices are made: a new one starts with none.
+    discountType: "percent",
+    scope: "all",
+    who: "everyone",
+    newClients: true,
     code: "BIENVENIDA10",
     name: "Bienvenida",
     discountValue: "10",
@@ -733,5 +738,49 @@ describe("an 'Until' day that has already passed (a line of information, never a
 
   test("a coupon with a past end can still be saved (it is how an old one is kept off)", () => {
     expect(inputFromForm(filled({ endsOn: "2020-01-01" })).ok).toBe(true);
+  });
+});
+
+describe("a new coupon's choices start empty", () => {
+  const written = {
+    ...emptyForm(),
+    code: "BIENVENIDA10",
+    name: "Bienvenida",
+    discountValue: "10",
+  };
+
+  test("no discount type, no 'applies to', no 'who', and no condition ticked", () => {
+    expect(emptyForm()).toMatchObject({
+      discountType: "",
+      scope: "",
+      who: "",
+      newClients: false,
+      newsletterOnly: false,
+      segmentId: "",
+    });
+  });
+
+  test("saving is refused on each: nothing empty becomes 'everything' or 'everyone'", () => {
+    expect(inputFromForm(written)).toEqual({
+      ok: false,
+      errors: {
+        discountType: "selectRequired",
+        serviceIds: "selectRequired",
+        eligibility: "selectRequired",
+      },
+    });
+  });
+
+  test("one choice left is enough to refuse", () => {
+    const chosen = {
+      ...written,
+      discountType: "percent" as const,
+      scope: "all" as const,
+      who: "everyone" as const,
+    };
+    expect(inputFromForm(chosen).ok).toBe(true);
+    for (const key of ["discountType", "scope", "who"] as const) {
+      expect(inputFromForm({ ...chosen, [key]: "" }).ok).toBe(false);
+    }
   });
 });

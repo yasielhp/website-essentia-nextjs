@@ -166,7 +166,14 @@ export function PromoForm({
   const router = useRouter();
 
   const [ui, dispatch] = useReducer(reduce, undefined, () =>
-    initialUi(formFromSetting(setting), updatedAt, windowId),
+    initialUi(
+      // A new window has no kind until she chooses one.
+      windowId === null
+        ? { ...formFromSetting(setting), kind: "" }
+        : formFromSetting(setting),
+      updatedAt,
+      windowId,
+    ),
   );
   const { initial, state, errors, notice, submitting } = ui;
   const [language, setLanguage] = useState<PromoLocale>("es");
@@ -364,7 +371,10 @@ export function PromoForm({
         { key: "body", multiline: true },
         { key: "button", required: true },
         // Where the button leads, under the button's own text (optional).
-        { key: "url", address: true },
+        // Not asked until the window is known to have a button that leads.
+        ...(state.kind === "button"
+          ? [{ key: "url" as const, address: true }]
+          : []),
       ];
 
   // The page of a window that exists is titled with its name as saved (what the
@@ -572,7 +582,11 @@ export function PromoForm({
               <PromoField
                 id="promo-kind"
                 label={t("kind.label")}
-                help={t(capture ? "kind.captureHelp" : "kind.buttonHelp")}
+                help={
+                  state.kind === ""
+                    ? undefined
+                    : t(capture ? "kind.captureHelp" : "kind.buttonHelp")
+                }
                 error={errors["content.kind"]}
               >
                 <select
@@ -588,6 +602,9 @@ export function PromoForm({
                   disabled={submitting}
                   className={SELECT_CLASS}
                 >
+                  <option value="" disabled>
+                    {tCommon("selectOption")}
+                  </option>
                   {PROMO_KINDS.map((kind) => (
                     <option key={kind} value={kind}>
                       {t(`kind.${kind}`)}
@@ -737,15 +754,18 @@ export function PromoForm({
                   </Button>
                 </div>
               )}
-              <p className="text-petroleum-400 text-xs">
-                {t(
-                  capture
-                    ? "coupon.captureHelp"
-                    : state.couponCode === ""
-                      ? "coupon.noneHelp"
-                      : "coupon.conditionsHelp",
-                )}
-              </p>
+              {/* Each of these says what the button does: not before the kind. */}
+              {state.kind !== "" && (
+                <p className="text-petroleum-400 text-xs">
+                  {t(
+                    capture
+                      ? "coupon.captureHelp"
+                      : state.couponCode === ""
+                        ? "coupon.noneHelp"
+                        : "coupon.conditionsHelp",
+                  )}
+                </p>
+              )}
             </Section>
 
             <Section
@@ -839,13 +859,20 @@ export function PromoForm({
             <p className="text-petroleum-500 text-xs font-medium">
               {t("preview.heading")} · {localeName(language)}
             </p>
-            <PromoPreview
-              text={text}
-              kind={state.kind}
-              code={shownCode}
-              discount={shownDiscount}
-              language={language}
-            />
+            {/* The two kinds are drawn differently: none until one is chosen. */}
+            {state.kind === "" ? (
+              <p className="bg-sand-100 text-petroleum-400 rounded-2xl p-5 text-sm">
+                {t("preview.chooseKind")}
+              </p>
+            ) : (
+              <PromoPreview
+                text={text}
+                kind={state.kind}
+                code={shownCode}
+                discount={shownDiscount}
+                language={language}
+              />
+            )}
             <p className="text-petroleum-400 text-xs">
               {t("preview.note")}
               {delay !== null && <> {t("preview.delay", { seconds: delay })}</>}

@@ -25,6 +25,7 @@ export function PersonFields({
   dispatch: Dispatch<FormAction>;
 }) {
   const t = useTranslations("dashboard.users.form");
+  const tCommon = useTranslations("dashboard.common");
   const genderOptions = useGenderOptions();
   const fieldError = useFieldError();
   const {
@@ -170,7 +171,11 @@ export function PersonFields({
           <OptionSelect
             id="gender"
             value={gender}
-            options={genderOptions}
+            // Optional: "not specified" is offered only to undo a choice.
+            options={
+              gender ? genderOptions : genderOptions.filter((o) => o.value)
+            }
+            placeholder={tCommon("selectOption")}
             onChange={(next) => dispatch({ type: "SET_GENDER", gender: next })}
             disabled={submitting}
             ariaLabel={t("fields.gender")}
@@ -192,8 +197,13 @@ export function PersonFields({
               dispatch({ type: "SET_LANGUAGE", language: next })
             }
             disabled={submitting}
+            placeholder={tCommon("selectOption")}
+            invalid={Boolean(fieldErrors.language)}
             ariaLabel={t("fields.preferredLanguage")}
           />
+          {fieldErrors.language && (
+            <p className="text-xs text-red-500">{tCommon("selectRequired")}</p>
+          )}
         </div>
       </div>
     </div>

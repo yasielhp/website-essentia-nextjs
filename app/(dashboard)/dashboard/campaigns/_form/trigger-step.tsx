@@ -51,9 +51,12 @@ function EventTriggerStep({
 }) {
   const t = useTranslations("dashboard.campaigns.trigger");
   const fieldError = useTranslations("dashboard.validation");
+  const tCommon = useTranslations("dashboard.common");
   const { kind, trigger, submitting, fieldErrors } = state;
+  // The event the kind starts from is not shown as if it had been picked.
+  const picked = state.chosen.trigger ? trigger.event : undefined;
   const events = CHOICES[kind] ?? [];
-  const options: SelectOption<TriggerEvent>[] = events.map((event) => ({
+  const options: SelectOption<TriggerEvent | "">[] = events.map((event) => ({
     value: event,
     label: t(`event.${event}`),
     // "Now and as they come in" is a filter's; a hand-made list does not grow.
@@ -108,10 +111,12 @@ function EventTriggerStep({
           </label>
           <OptionSelect
             id="campaign-trigger-event"
-            value={trigger.event ?? events[0]!}
+            value={picked ?? ""}
             options={options}
+            placeholder={tCommon("selectOption")}
             disabled={submitting}
             onChange={(event) =>
+              event !== "" &&
               dispatch({
                 type: "SET_TRIGGER",
                 trigger: {
@@ -128,7 +133,7 @@ function EventTriggerStep({
           />
         </div>
 
-        {trigger.event === "after_booking" && (
+        {picked === "after_booking" && (
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="campaign-trigger-days"
@@ -168,7 +173,7 @@ function EventTriggerStep({
           </div>
         )}
 
-        {trigger.event === "first_visit" && (
+        {picked === "first_visit" && (
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="campaign-trigger-tier"
@@ -196,7 +201,7 @@ function EventTriggerStep({
           </div>
         )}
 
-        {trigger.event === "first_visit" && (
+        {picked === "first_visit" && (
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="campaign-trigger-hours"
@@ -239,7 +244,7 @@ function EventTriggerStep({
         )}
 
         <div className="flex justify-end">
-          <Button size="md" disabled={submitting} onClick={onDone}>
+          <Button size="md" disabled={submitting || !picked} onClick={onDone}>
             {t("confirm")}
           </Button>
         </div>

@@ -4,7 +4,10 @@ import type { ContactStatus } from "@/types/contact";
 import type { GenderValue } from "@/constants/gender";
 import type { FormErrors, dashboardContactSchema } from "@/lib/schemas";
 
-export type ContactErrors = FormErrors<typeof dashboardContactSchema>;
+export type ContactErrors = FormErrors<typeof dashboardContactSchema> & {
+  status?: string;
+  language?: string;
+};
 
 export type FormState = {
   submitting: boolean;
@@ -18,7 +21,8 @@ export type FormState = {
   /** YYYY-MM-DD or "". */
   birthdate: string;
   gender: GenderValue;
-  status: ContactStatus;
+  /** Empty until chosen, like `language`. */
+  status: ContactStatus | "";
   /** Consent the client gave in person. Off means "not asked", not "no". */
   newsletter: boolean;
 };
@@ -46,12 +50,25 @@ export const initialFormState: FormState = {
   lastName: "",
   email: "",
   phone: "",
-  language: "en",
+  language: "",
   birthdate: "",
   gender: "",
-  status: "lead",
+  status: "",
   newsletter: false,
 };
+
+/**
+ * The selects that must be chosen before the contact can be saved. The value is
+ * a key under `dashboard.common`.
+ */
+export function missingChoices(
+  state: Pick<FormState, "status" | "language">,
+): Pick<ContactErrors, "status" | "language"> {
+  return {
+    ...(state.status ? {} : { status: "selectRequired" }),
+    ...(state.language ? {} : { language: "selectRequired" }),
+  };
+}
 
 export function formReducer(state: FormState, action: FormAction): FormState {
   switch (action.type) {
@@ -64,7 +81,11 @@ export function formReducer(state: FormState, action: FormAction): FormState {
     case "SET_FIELD_ERRORS":
       return { ...state, fieldErrors: action.errors, submitting: false };
     case "SET_STATUS":
-      return { ...state, status: action.status };
+      return {
+        ...state,
+        status: action.status,
+        fieldErrors: { ...state.fieldErrors, status: undefined },
+      };
     case "SET_GENDER":
       return { ...state, gender: action.gender };
     case "TOGGLE_NEWSLETTER":

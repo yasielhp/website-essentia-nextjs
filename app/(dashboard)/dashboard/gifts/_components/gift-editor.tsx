@@ -63,6 +63,10 @@ const STEPS = [
 ] as const satisfies readonly { id: string; fields: readonly GiftField[] }[];
 const LAST = STEPS.length - 1;
 
+/** The three selects, which start empty, and the step each one is in. */
+const CHOICES = { delivery: 3, language: 3, method: 4 } as const;
+type Choice = keyof typeof CHOICES;
+
 const idOf = (field: GiftField) => `gift-new-${field}`;
 /** What the keyboard lands on when a step opens. */
 const START = [
@@ -187,8 +191,12 @@ export function GiftEditor() {
   const [bounds] = useState(() => deliverOnBounds());
   const [tierId, setTierId] = useState("");
   const [values, setValues] = useState<GiftFormValues>(EMPTY_GIFT_FORM);
-  const [language, setLanguage] = useState<"es" | "en">("es");
-  const [method, setMethod] = useState<GiftDeskMethod>("card");
+  // Empty until somebody picks: nobody's card goes out on a value left there.
+  const [delivery, setDelivery] = useState<GiftFormValues["delivery"] | "">("");
+  const [language, setLanguage] = useState<"es" | "en" | "">("");
+  const [method, setMethod] = useState<GiftDeskMethod | "">("");
+  /** The selects refused for being empty. */
+  const [empty, setEmpty] = useState<Choice[]>([]);
   const [errors, setErrors] = useState<GiftFormErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -248,6 +256,36 @@ export function GiftEditor() {
     className: `${base} ${INVALID_BORDER}`,
   });
 
+  /** The empty selects among these steps, marked and landed on; true if any. */
+  function refuseEmpty(upTo: number, from = 0): boolean {
+    const picked = { delivery, language, method };
+    const left = (Object.keys(CHOICES) as Choice[]).filter(
+      (choice) =>
+        !picked[choice] && CHOICES[choice] >= from && CHOICES[choice] <= upTo,
+    );
+    setEmpty(left);
+    const first = left[0];
+    if (!first) return false;
+    show(CHOICES[first]);
+    setLanding({ id: `gift-new-${first}` });
+    return true;
+  }
+  const picking = (choice: Choice) => ({
+    id: `gift-new-${choice}`,
+    placeholder: copy.selectOption,
+    invalid: empty.includes(choice),
+    ariaDescribedBy: empty.includes(choice)
+      ? `gift-new-${choice}-error`
+      : undefined,
+    ariaLabel: f[choice],
+    disabled: saving,
+    placement: "auto" as const,
+  });
+  const emptyError = (choice: Choice) =>
+    empty.includes(choice) ? copy.selectRequired : undefined;
+  const pickedNow = (choice: Choice) =>
+    setEmpty((now) => now.filter((item) => item !== choice));
+
   /** Opens a step on its first field, or on the one that was refused. */
   function show(step: number, wrong: GiftFormErrors = {}) {
     const field = STEPS[step]!.fields.find((name) => wrong[name]);
@@ -261,7 +299,8 @@ export function GiftEditor() {
     validateGiftForm(
       values,
       treatment?.tierId ?? null,
-      language,
+      // Only its fields are judged with it: an empty language stops the step.
+      language || locale,
       treatment?.priceCents ?? null,
     );
 
@@ -279,6 +318,7 @@ export function GiftEditor() {
       }
     }
     if (stepOfErrors(wrong) !== -1) show(open, wrong);
+    else if (refuseEmpty(open, open)) return;
     else show(Math.max(reached, Math.min(open + 1, LAST)));
   }
 
@@ -288,6 +328,10 @@ export function GiftEditor() {
     if (!verdict.ok) {
       setFailure(f.check);
       show(Math.max(stepOfErrors(verdict.errors), 0), verdict.errors);
+      return;
+    }
+    if (refuseEmpty(LAST) || !method) {
+      setFailure(f.check);
       return;
     }
     setErrors({});
@@ -571,35 +615,47 @@ export function GiftEditor() {
               disabled={saving}
             >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Field id="gift-new-delivery" label={f.delivery}>
-                  <OptionSelect
-                    id="gift-new-delivery"
-                    value={values.delivery}
+                <Field
+                  id="gift-new-delivery"
+                  label={f.delivery}
+                  required
+                  error={emptyError("delivery")}
+                >
+                  <OptionSelect<GiftFormValues["delivery"] | "">
+                    {...picking("delivery")}
+                    value={delivery}
                     options={[
-                      { value: "now" as const, label: f.deliveryNow },
-                      { value: "date" as const, label: f.deliveryDate },
+                      { value: "now", label: f.deliveryNow },
+                      { value: "date", label: f.deliveryDate },
                     ]}
-                    onChange={(value) => change("delivery", value)}
-                    disabled={saving}
-                    ariaLabel={f.delivery}
-                    placement="auto"
+                    onChange={(value) => {
+                      if (value === "") return;
+                      setDelivery(value);
+                      change("delivery", value);
+                      pickedNow("delivery");
+                    }}
                   />
                 </Field>
-                <Field id="gift-new-language" label={f.language}>
-                  <OptionSelect
-                    id="gift-new-language"
+                <Field
+                  id="gift-new-language"
+                  label={f.language}
+                  required
+                  error={emptyError("language")}
+                >
+                  <OptionSelect<"es" | "en" | "">
+                    {...picking("language")}
                     value={language}
                     options={(["es", "en"] as const).map((value) => ({
                       value,
                       label: f.languages[value],
                     }))}
-                    onChange={setLanguage}
-                    disabled={saving}
-                    ariaLabel={f.language}
-                    placement="auto"
+                    onChange={(value) => {
+                      setLanguage(value);
+                      pickedNow("language");
+                    }}
                   />
                 </Field>
-                {values.delivery === "date" && (
+                {delivery === "date" && (
                   <Field
                     id={idOf("deliverOn")}
                     label={f.deliverOn}
@@ -623,6 +679,7 @@ export function GiftEditor() {
             </StepCard>
           ) : (
             reached > 3 &&
+            language &&
             row(
               3,
               `${values.delivery === "now" ? f.deliveryNow : formatBookingDate(values.deliverOn, locale)} · ${f.languages[language]}`,
@@ -632,18 +689,24 @@ export function GiftEditor() {
           {/* ── 5: the payment, and the total ── */}
           {isOpen(4) && (
             <StepCard title={f.sections.payment}>
-              <Field id="gift-new-method" label={f.method} help={f.methodHelp}>
-                <OptionSelect
-                  id="gift-new-method"
+              <Field
+                id="gift-new-method"
+                label={f.method}
+                help={f.methodHelp}
+                required
+                error={emptyError("method")}
+              >
+                <OptionSelect<GiftDeskMethod | "">
+                  {...picking("method")}
                   value={method}
                   options={GIFT_DESK_METHODS.map((value) => ({
                     value,
                     label: copy.methods[value],
                   }))}
-                  onChange={setMethod}
-                  disabled={saving}
-                  ariaLabel={f.method}
-                  placement="auto"
+                  onChange={(value) => {
+                    setMethod(value);
+                    pickedNow("method");
+                  }}
                 />
               </Field>
               <div className="border-sand-100 flex items-baseline justify-between border-t pt-4">

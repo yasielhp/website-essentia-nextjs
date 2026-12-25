@@ -10,7 +10,7 @@ import { normalizeEmail, normalizePhone } from "@/utils/contact";
 import { Button } from "@/components/ui/button";
 import { toStoredGender } from "@/constants/gender";
 import { ContactFields } from "./contact-fields";
-import { formReducer, initialFormState } from "./form-state";
+import { formReducer, initialFormState, missingChoices } from "./form-state";
 
 // ---------------------------------------------------------------------------
 // Reducer
@@ -40,14 +40,18 @@ export default function NewContactPage() {
     e.preventDefault();
     dispatch({ type: "CLEAR_ERROR" });
 
-    const errors = parseErrors(dashboardContactSchema, {
-      firstName,
-      lastName,
-      email,
-      phone,
-      gender,
-    });
-    if (Object.keys(errors).length > 0) {
+    const errors = {
+      ...parseErrors(dashboardContactSchema, {
+        firstName,
+        lastName,
+        email,
+        phone,
+        gender,
+      }),
+      ...missingChoices(state),
+    };
+    // `!status` says nothing new to the reader; it tells the types one was chosen.
+    if (Object.keys(errors).length > 0 || !status) {
       dispatch({ type: "SET_FIELD_ERRORS", errors });
       return;
     }

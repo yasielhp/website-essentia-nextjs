@@ -11,12 +11,25 @@ export type FormState = {
   location: string;
   maxParticipants: string;
   imageUrl: string;
-  access: AccessType;
+  /** Empty until chosen. */
+  access: AccessType | "";
 };
 
 export type FormAction =
   | { type: "SET_FIELD"; field: keyof Omit<FormState, "access">; value: string }
   | { type: "SET_ACCESS"; value: AccessType };
+
+export const initialFormState: FormState = {
+  title: "",
+  description: "",
+  date: "",
+  time: "",
+  duration: "",
+  location: "",
+  maxParticipants: "",
+  imageUrl: "",
+  access: "",
+};
 
 export function formReducer(state: FormState, action: FormAction): FormState {
   switch (action.type) {

@@ -12,6 +12,13 @@ import {
   SELECT_CLASS,
   TEXTAREA_CLASS,
 } from "@/constants/form-styles";
+import {
+  formReducer,
+  initialFormState,
+  missingChoice,
+  type FormAction,
+  type FormState,
+} from "./form-state";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -47,29 +54,6 @@ function PageHeader({ submitting }: { submitting: boolean }) {
       </div>
     </div>
   );
-}
-
-type FormState = {
-  plan: string;
-  status: string;
-  startDate: string;
-  endDate: string;
-  notes: string;
-};
-
-type FormAction =
-  | { type: "SET_FIELD"; field: keyof FormState; value: string }
-  | { type: "SET_PLAN"; value: string };
-
-function formReducer(state: FormState, action: FormAction): FormState {
-  switch (action.type) {
-    case "SET_FIELD":
-      return { ...state, [action.field]: action.value };
-    case "SET_PLAN":
-      return { ...state, plan: action.value };
-    default:
-      return state;
-  }
 }
 
 /**
@@ -138,6 +122,7 @@ function SubscriptionDetailsSection({
 }: SubscriptionDetailsSectionProps) {
   const t = useTranslations("dashboard.subscriptions.form");
   const tStatus = useTranslations("dashboard.subscriptions.status");
+  const tCommon = useTranslations("dashboard.common");
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
       <h2 className="text-petroleum-500 mb-4 text-sm font-semibold">
@@ -165,7 +150,11 @@ function SubscriptionDetailsSection({
               disabled={submitting || plans.length === 0}
               className={SELECT_CLASS}
             >
-              {plans.length === 0 && <option value="">Loading plans…</option>}
+              <option value="" disabled>
+                {plans.length === 0
+                  ? "Loading plans…"
+                  : tCommon("selectOption")}
+              </option>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}: €{p.price_monthly}/mo
@@ -193,6 +182,9 @@ function SubscriptionDetailsSection({
               disabled={submitting}
               className={SELECT_CLASS}
             >
+              <option value="" disabled>
+                {tCommon("selectOption")}
+              </option>
               <option value="active">{tStatus("active")}</option>
               <option value="expired">{tStatus("expired")}</option>
               <option value="cancelled">{tStatus("cancelled")}</option>
@@ -280,6 +272,7 @@ function SubscriptionDetailsSection({
 export default function NewSubscriptionPage() {
   const t = useTranslations("dashboard.subscriptions.form");
   const tToasts = useTranslations("dashboard.toasts");
+  const tCommon = useTranslations("dashboard.common");
   const { push } = useRouter();
 
   const [submitting, setSubmitting] = useState(false);
@@ -289,13 +282,9 @@ export default function NewSubscriptionPage() {
   const [contactId, setContactId] = useState("");
   const [contacts, setContacts] = useState<Contact[] | null>(null);
 
-  const [form, dispatchForm] = useReducer(formReducer, {
-    plan: "",
-    status: "active",
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: "",
-    notes: "",
-  });
+  const [form, dispatchForm] = useReducer(formReducer, undefined, () =>
+    initialFormState(new Date().toISOString().slice(0, 10)),
+  );
 
   // Load membership plans from DB on mount
   useEffect(() => {
@@ -305,10 +294,7 @@ export default function NewSubscriptionPage() {
         .select("id, label, price_monthly")
         .eq("active", true)
         .order("price_monthly");
-      const rows = (data as Plan[] | null) ?? [];
-      setPlans(rows);
-      if (rows.length > 0 && rows[0])
-        dispatchForm({ type: "SET_PLAN", value: rows[0].id });
+      setPlans((data as Plan[] | null) ?? []);
     }
     void load();
   }, []);
@@ -335,6 +321,12 @@ export default function NewSubscriptionPage() {
     const contact = (contacts ?? []).find((c) => c.id === contactId);
     if (!contact) {
       setError(t("errors.contactRequired"));
+      return;
+    }
+
+    const missing = missingChoice(form);
+    if (missing) {
+      setError(`${t(`fields.${missing}`)}: ${tCommon("selectRequired")}`);
       return;
     }
 

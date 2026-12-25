@@ -24,6 +24,7 @@ export function RaceFields({
   submitting: boolean;
 }) {
   const t = useTranslations("dashboard.races.form");
+  const tCommon = useTranslations("dashboard.common");
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -225,6 +226,9 @@ export function RaceFields({
             disabled={submitting}
             className={INPUT_CLASS}
           >
+            <option value="" disabled>
+              {tCommon("selectOption")}
+            </option>
             <option value="members">{t("accessOptions.members")}</option>
             <option value="open">{t("accessOptions.open")}</option>
           </select>

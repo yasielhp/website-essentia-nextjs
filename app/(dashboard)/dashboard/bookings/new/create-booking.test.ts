@@ -40,6 +40,7 @@ const real = {
 };
 
 let createBooking: typeof CreateBooking.createBooking;
+let validateNewBooking: typeof CreateBooking.validateNewBooking;
 let announceNewBooking: typeof CreateBooking.announceNewBooking;
 
 beforeAll(async () => {
@@ -91,7 +92,8 @@ beforeAll(async () => {
       calls.push("pushBookingToCalendarsAction");
     },
   }));
-  ({ createBooking, announceNewBooking } = await import("./create-booking"));
+  ({ createBooking, announceNewBooking, validateNewBooking } =
+    await import("./create-booking"));
 });
 
 afterAll(() => {
@@ -289,5 +291,66 @@ describe("announcing a new booking", () => {
       clientEmail: "ana@example.test",
       locale: "es",
     });
+  });
+});
+
+describe("the selects that start empty", () => {
+  const messages = {
+    serviceRequired: "SERVICE",
+    clientRequired: "CLIENT",
+    firstNameRequired: "NAME",
+    emailRequired: "EMAIL",
+    emailInvalid: "EMAIL_INVALID",
+    reservationRequired: "RESERVATION",
+    languageRequired: "LANGUAGE",
+    paymentStatusRequired: "PAYMENT",
+  };
+  const fresh = (over: Record<string, unknown> = {}) =>
+    draft({
+      newClient: true,
+      language: formInitial.language,
+      payment: formInitial.payment,
+      ...over,
+    });
+
+  test("a new booking opens with no language and no payment status", () => {
+    expect(formInitial.language).toBe("");
+    expect(formInitial.payment.status).toBe("");
+  });
+
+  test("it is not saved until both are chosen", () => {
+    expect(validateNewBooking(fresh(), messages)).toBe("LANGUAGE");
+    expect(validateNewBooking(fresh({ language: "es" }), messages)).toBe(
+      "PAYMENT",
+    );
+    expect(
+      validateNewBooking(
+        fresh({
+          language: "es",
+          payment: { status: "pending", amountPaid: "", method: "" },
+        }),
+        messages,
+      ),
+    ).toBeNull();
+  });
+
+  test("a select that is not on screen asks for nothing", () => {
+    for (const over of [{ bonusId: "bonus-1" }, { payLink: true }]) {
+      expect(
+        validateNewBooking(fresh({ language: "es", ...over }), messages),
+      ).toBeNull();
+    }
+    expect(
+      validateNewBooking(fresh({ selectedTime: "" }), messages),
+    ).toBeNull();
+  });
+
+  test("no status chosen leaves the payment link available", async () => {
+    deskAnswer = { ok: true, bookingId: "b-1", payLink: ISSUED };
+    const result = await createBooking(
+      fresh({ language: "es", payLink: true }),
+      MESSAGES,
+    );
+    expect(result.ok).toBe(true);
   });
 });

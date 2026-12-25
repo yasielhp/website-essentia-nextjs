@@ -10,7 +10,9 @@ import {
   formReducer,
   incompleteLocales,
   initialFormState,
+  missingChoice,
   nextStep,
+  type FormAction,
   type FormState,
 } from "./form-state";
 
@@ -44,8 +46,18 @@ const load = (campaign: CampaignRow): FormState =>
   });
 
 describe("SET_CHANNEL", () => {
-  test("a new campaign starts as an email", () => {
-    expect(initialFormState.channel).toBe("email");
+  test("a new campaign has no channel picked; picking email picks it", () => {
+    expect(initialFormState.chosen.channel).toBe(false);
+    const after = formReducer(initialFormState, {
+      type: "SET_CHANNEL",
+      channel: "email",
+    });
+    expect(after.chosen).toEqual({
+      channel: true,
+      kind: false,
+      audience: false,
+      trigger: false,
+    });
   });
   test("switching rewinds to the kind step and forgets the count", () => {
     const before: FormState = {
@@ -62,7 +74,11 @@ describe("SET_CHANNEL", () => {
     expect(after.reach).toBeNull();
   });
   test("choosing the channel it already has changes nothing", () => {
-    const before: FormState = { ...initialFormState, step: 3 };
+    const before: FormState = {
+      ...initialFormState,
+      chosen: { ...initialFormState.chosen, channel: true },
+      step: 3,
+    };
     expect(formReducer(before, { type: "SET_CHANNEL", channel: "email" })).toBe(
       before,
     );
@@ -745,5 +761,98 @@ describe("the language on screen is always one the campaign is written in", () =
     test("nowhere when no language has an error", () => {
       expect(firstErroredLocale({ name: "nameRequired" }, "es")).toBeNull();
     });
+  });
+});
+
+describe("nothing is picked for the admin", () => {
+  const everyone: FormAction = {
+    type: "SET_SEGMENT",
+    id: null,
+    name: null,
+    conditions: {
+      language: "any",
+      newsletter: null,
+      services: [],
+      lastBooking: null,
+      neverBooked: false,
+      hasBooked: false,
+    },
+  };
+  const count = { count: 9, en: 3, es: 6 };
+  const filled = (kind: "standard" | "automated"): FormState => {
+    const state = formReducer(
+      formStateForStart({ channel: "whatsapp", kind }),
+      everyone,
+    );
+    const picked =
+      kind === "automated"
+        ? formReducer(state, {
+            type: "SET_TRIGGER",
+            trigger: { event: "segment_entry" },
+          })
+        : state;
+    return { ...picked, reach: count, step: STEP_OF.review };
+  };
+
+  test("a draft needs its channel and kind; sending needs them all, in order", () => {
+    expect(missingChoice(initialFormState, "draft")).toBe("channel");
+    const linked = formStateForStart({ channel: "email", kind: "automated" });
+    expect(missingChoice(linked, "draft")).toBeNull();
+    expect(missingChoice(linked, "full")).toBe("audience");
+    expect(missingChoice(formReducer(linked, everyone), "full")).toBe(
+      "trigger",
+    );
+    expect(missingChoice(filled("automated"), "full")).toBeNull();
+  });
+
+  test("a kind that picks no event has none missing", () => {
+    expect(missingChoice(filled("standard"), "full")).toBeNull();
+  });
+
+  test("a saved campaign shows what it was saved with", () => {
+    expect(missingChoice(load(whatsappCampaign()), "full")).toBeNull();
+  });
+
+  test("a kind changed at the end goes back to the event it has to pick", () => {
+    const after = formReducer(filled("standard"), {
+      type: "SET_KIND",
+      kind: "automated",
+    });
+    expect(after.step).toBe(STEP_OF.trigger);
+    expect(after.chosen.trigger).toBe(false);
+  });
+
+  test("becoming an appointment notice asks again who it is for", () => {
+    const after = formReducer(filled("standard"), {
+      type: "SET_KIND",
+      kind: "appointment",
+    });
+    expect(after.step).toBe(STEP_OF.audience);
+    expect(after.chosen.audience).toBe(false);
+    expect(
+      formReducer(after, { type: "SET_AUDIENCE", patch: { language: "any" } })
+        .chosen.audience,
+    ).toBe(true);
+  });
+
+  test("leaving the event step for a kind without one does not strand the form", () => {
+    const after = formReducer(
+      { ...filled("automated"), step: STEP_OF.trigger },
+      { type: "SET_KIND", kind: "standard" },
+    );
+    expect(after.step).toBe(STEP_OF.audience);
+  });
+
+  test("a kind the new channel cannot be is left empty", () => {
+    const split = formStateForStart({ channel: "email", kind: "split" });
+    const after = formReducer(split, {
+      type: "SET_CHANNEL",
+      channel: "whatsapp",
+    });
+    expect(after.chosen.kind).toBe(false);
+  });
+
+  test("picking the same audience again keeps its count", () => {
+    expect(formReducer(filled("standard"), everyone).reach).toEqual(count);
   });
 });

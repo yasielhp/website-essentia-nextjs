@@ -21,8 +21,12 @@ const render = (node: React.ReactNode, locale: "es" | "en" = "es") =>
     </NextIntlClientProvider>,
   );
 
+const start = (channel: "email" | "whatsapp"): FormState =>
+  formStateForStart({ channel, kind: "standard" });
+
 const counted = (channel: "email" | "whatsapp"): FormState => ({
-  ...formStateForStart({ channel, kind: "standard" }),
+  ...start(channel),
+  chosen: { channel: true, kind: true, audience: true, trigger: true },
   name: "Reapertura",
   reach: { count: 10, en: 3, es: 7 },
 });
@@ -58,6 +62,21 @@ describe("who an email campaign reaches, under the segment select", () => {
     expect(html).toContain("10 con WhatsApp autorizado");
     expect(html).toContain(es.campaigns.audience.reachWhatsAppNote);
     expect(html).not.toContain(es.campaigns.audience.reachEmailNote);
+  });
+});
+
+describe("before a segment is picked", () => {
+  const html = audience({
+    ...start("email"),
+    reach: { count: 10, en: 3, es: 7 },
+  });
+  test("the select is empty: 'everyone' is not there on its own", () => {
+    expect(html).toContain(es.common.selectOption);
+    expect(html).not.toContain(es.campaigns.segment.everyoneEmail);
+  });
+  test("nobody is counted and the step cannot be confirmed", () => {
+    expect(html).not.toContain("10 suscritos");
+    expect(html).toMatch(/disabled=""><span class="sr-only">Confirmar/);
   });
 });
 

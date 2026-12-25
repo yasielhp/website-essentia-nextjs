@@ -69,6 +69,8 @@
     "filtersWithCount": "Filtros [{count}]",
     "clearAll": "Limpiar todo",
     "noFilter": "Sin filtrar",
+    "selectOption": "Selecciona una opción",
+    "selectRequired": "Elige una opción.",
     "applyFilters": "Aplicar filtros",
     "close": "Cerrar",
     "empty": "—",
@@ -1389,6 +1391,7 @@
     "user": "Usuario"
   },
   "validation": {
+    "selectRequired": "Elige una opción.",
     "firstNameRequired": "El nombre es obligatorio",
     "emailInvalid": "Introduce una dirección de email válida",
     "phoneInvalid": "Introduce un teléfono válido, incluido el prefijo del país",
@@ -2052,6 +2055,7 @@
         }
       },
       "preview": {
+        "chooseKind": "Elige el tipo de ventana para ver cómo queda.",
         "heading": "Vista previa",
         "note": "Así se verá en la web, en el idioma elegido arriba. Es solo una vista previa: no se puede pulsar.",
         "delay": "{seconds, plural, =0 {Sale nada más entrar.} one {Sale 1 segundo después de entrar.} other {Sale # segundos después de entrar.}}",
@@ -2099,6 +2103,7 @@
         "deleted": "Ventana eliminada"
       },
       "validation": {
+        "selectRequired": "Elige una opción.",
         "codeInvalid": "Ese código no es válido. Elige un cupón de la lista.",
         "delayInvalid": "Indica un número entero de segundos, de 0 a 60.",
         "dateInvalid": "Esa fecha no es válida.",
@@ -3381,6 +3386,10 @@
     "errors": {
       "not_claimable": "Esta campaña ya se está enviando o ya se envió.",
       "empty_audience": "Nadie la recibiría.",
+      "no_channel": "Elige el canal de la campaña.",
+      "no_kind": "Elige el tipo de campaña.",
+      "no_audience": "Elige a quién va la campaña.",
+      "no_trigger": "Elige cuándo se envía la campaña.",
       "no_api_key": "El envío de email no está configurado en el servidor.",
       "nothing_to_retry": "No hay mensajes que reintentar.",
       "whatsapp_not_configured": "WhatsApp no está configurado en el servidor.",
@@ -3429,6 +3438,7 @@
       "channelLocked": "El canal no se puede cambiar en una campaña ya guardada. Crea una campaña nueva para usar el otro.",
       "appointment": "Aviso de cita",
       "appointmentDesc": "Un mensaje de WhatsApp antes o después de cada cita: recordatorio o seguimiento. Solo a quien aceptó los avisos de la cita.",
+      "channelFirst": "Elige primero el canal",
       "kindLocked": "Una campaña guardada no puede pasar a ser un Aviso de cita ni dejar de serlo: cuenta citas, no listas.",
       "consentNoteWhatsApp": "WhatsApp solo escribe a quien aceptó recibir novedades y ofertas, con una plantilla aprobada por Meta. El Aviso de cita es la excepción: va a quien activó los avisos de la cita.",
       "consentNoteEmail": "El email solo llega a quien está suscrito a la newsletter (aceptó recibir novedades y ofertas), con un email válido y sin haberse dado de baja ni haber rebotado. Ninguna condición ni lista hecha a mano se salta esta regla."
@@ -4123,6 +4133,7 @@
       "fieldsToFix": "Hay datos por corregir: revisa los campos marcados en rojo."
     },
     "validation": {
+      "selectRequired": "Elige una opción.",
       "codeInvalid": "El código lleva de 3 a 32 caracteres: letras, números, guion y guion bajo, sin espacios.",
       "nameRequired": "Ponle un nombre para el equipo.",
       "nameTooLong": "El nombre admite 80 caracteres como máximo.",
@@ -4284,6 +4295,7 @@
       "segmentHelp": "«Nunca ha reservado» solo cuenta reservas confirmadas o completadas, no las pendientes de pago."
     },
     "summary": {
+      "choose": "Elige el tipo de descuento, a qué se aplica y quién puede usarlo para ver el resumen.",
       "heading": "Resumen",
       "empty": "Indica el descuento para ver el resumen.",
       "notStacked": "El cupón no se suma al descuento por pago online: se cobra el precio más bajo de los dos.",

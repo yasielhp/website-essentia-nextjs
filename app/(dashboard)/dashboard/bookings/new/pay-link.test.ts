@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { EMPTY_PAYMENT, type PaymentValue } from "../_shared/payment-fields";
+import {
+  EMPTY_PAYMENT,
+  NEW_PAYMENT,
+  type PaymentValue,
+} from "../_shared/payment-fields";
 import {
   formInitial,
   formReducer,
@@ -111,7 +115,8 @@ describe("the form's reducer keeps the switch honest", () => {
   test("it starts off, and turning it on takes the counter's money away", () => {
     expect(formInitial.payLink).toBe(false);
     expect(on.payLink).toBe(true);
-    expect(on.payment).toEqual(EMPTY_PAYMENT);
+    // Back to nothing chosen, so it is asked again if the link is turned off.
+    expect(on.payment).toEqual(NEW_PAYMENT);
   });
 
   test("it will not turn on while the booking cannot be charged that way", () => {

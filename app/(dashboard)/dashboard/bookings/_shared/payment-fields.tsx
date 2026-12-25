@@ -15,6 +15,20 @@ export type PaymentValue = {
   method: BalanceMethod | "";
 };
 
+/**
+ * The same on the screen that creates a booking, where nobody has chosen a
+ * status yet. What `PaymentFields` hands back always has one.
+ */
+export type NewPaymentValue = Omit<PaymentValue, "status"> & {
+  status: PaymentFormStatus | "";
+};
+
+export const NEW_PAYMENT: NewPaymentValue = {
+  status: "",
+  amountPaid: "",
+  method: "",
+};
+
 export const EMPTY_PAYMENT: PaymentValue = {
   status: "pending",
   amountPaid: "",
@@ -66,8 +80,8 @@ export function paymentModeFor(status: PaymentFormStatus): "none" | "full" {
 }
 
 /** The euros typed, 0 when empty or unreadable. */
-export function amountPaidOf(value: PaymentValue): number {
-  if (value.status === "pending") return 0;
+export function amountPaidOf(value: NewPaymentValue): number {
+  if (value.status === "" || value.status === "pending") return 0;
   const n = Number(value.amountPaid.replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -79,7 +93,7 @@ export function PaymentFields({
   disabled = false,
   keepPartial = false,
 }: {
-  value: PaymentValue;
+  value: NewPaymentValue;
   /** The price of the booking, used to prefill "paid in full". */
   priceEur: number | null;
   onChange: (next: PaymentValue) => void;
@@ -93,9 +107,15 @@ export function PaymentFields({
 }) {
   const t = useTranslations("dashboard.bookings.form.payment");
   const tStatus = useTranslations("dashboard.bookings.paymentStatus");
+  const tCommon = useTranslations("dashboard.common");
   const tMethods = useTranslations(
     "dashboard.bookings.detail.payment.dialog.methods",
   );
+
+  // The amount and method belong to a status that says money came in.
+  const chosen: PaymentValue | null = value.status
+    ? { ...value, status: value.status }
+    : null;
 
   function setStatus(status: PaymentFormStatus) {
     if (status === "pending") {
@@ -131,13 +151,15 @@ export function PaymentFields({
             options={(keepPartial ? STATUSES_WITH_PARTIAL : STATUSES).map(
               (s) => ({ value: s, label: tStatus(s) }),
             )}
-            onChange={setStatus}
+            // Only a status of the list can be picked, never the empty one.
+            onChange={(next) => next && setStatus(next)}
             disabled={disabled}
+            placeholder={tCommon("selectOption")}
             ariaLabel={t("status")}
           />
         </div>
 
-        {value.status !== "pending" && (
+        {chosen && chosen.status !== "pending" && (
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label
@@ -152,7 +174,7 @@ export function PaymentFields({
                 inputMode="decimal"
                 value={value.amountPaid}
                 onChange={(e) =>
-                  onChange({ ...value, amountPaid: e.target.value })
+                  onChange({ ...chosen, amountPaid: e.target.value })
                 }
                 disabled={disabled}
                 className={INPUT_CLASS}
@@ -169,7 +191,7 @@ export function PaymentFields({
                 id="payment-method"
                 value={value.method}
                 options={METHODS.map((m) => ({ value: m, label: tMethods(m) }))}
-                onChange={(method) => onChange({ ...value, method })}
+                onChange={(method) => onChange({ ...chosen, method })}
                 disabled={disabled}
                 placeholder={t("methodPlaceholder")}
                 ariaLabel={t("method")}

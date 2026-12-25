@@ -18,6 +18,7 @@ import {
   formReducer,
   initialState,
   isSystemRole,
+  missingChoices,
   ROLE_VALUES,
   type NewUserKind,
 } from "./form-state";
@@ -37,7 +38,7 @@ export default function NewUserPage() {
   const t = useTranslations("dashboard.users.form");
   const tToasts = useTranslations("dashboard.toasts");
   const tCommon = useTranslations("dashboard.common");
-  const roles: SelectOption<NewUserKind>[] = ROLE_VALUES.map((value) => ({
+  const roles: SelectOption<NewUserKind | "">[] = ROLE_VALUES.map((value) => ({
     value,
     label: t(`roles.${value}.label`),
     desc: t(`roles.${value}.desc`),
@@ -60,15 +61,19 @@ export default function NewUserPage() {
     e.preventDefault();
     dispatch({ type: "CLEAR_ERROR" });
 
-    const errors = parseErrors(newDashboardPersonSchema, {
-      firstName,
-      lastName,
-      email,
-      phone,
-      gender,
-      role,
-    });
-    if (Object.keys(errors).length > 0) {
+    const errors = {
+      ...parseErrors(newDashboardPersonSchema, {
+        firstName,
+        lastName,
+        email,
+        phone,
+        gender,
+        role,
+      }),
+      ...missingChoices(state),
+    };
+    // `!role` says nothing new to the reader; it tells the types one was chosen.
+    if (Object.keys(errors).length > 0 || !role) {
       dispatch({ type: "SET_FIELD_ERRORS", errors });
       return;
     }
@@ -223,11 +228,18 @@ export default function NewUserPage() {
               value={role}
               options={roles}
               onChange={(nextRole) =>
-                dispatch({ type: "SET_ROLE", role: nextRole })
+                nextRole && dispatch({ type: "SET_ROLE", role: nextRole })
               }
               disabled={submitting}
+              placeholder={tCommon("selectOption")}
+              invalid={Boolean(state.fieldErrors.role)}
               ariaLabel={t("fields.role")}
             />
+            {state.fieldErrors.role && (
+              <p className="mt-1.5 text-xs text-red-500">
+                {tCommon("selectRequired")}
+              </p>
+            )}
           </div>
 
           {/* Details */}

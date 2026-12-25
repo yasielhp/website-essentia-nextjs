@@ -661,3 +661,12 @@ describe("the kind of window, in the form", () => {
     expect(PROMO_VALIDATION_KEYS).toContain("couponRequired");
   });
 });
+
+describe("a new window's kind", () => {
+  test("left unchosen it is refused, never saved as a button window", () => {
+    expect(inputFromForm(form({ kind: "" }))).toMatchObject({
+      ok: false,
+      errors: { "content.kind": "selectRequired" },
+    });
+  });
+});

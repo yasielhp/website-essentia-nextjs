@@ -45,6 +45,8 @@ function NewBookingPageInner() {
   const tToasts = useTranslations("dashboard.toasts");
   const tValidation = useTranslations("dashboard.validation");
   const tPayLink = useTranslations("dashboard.bookings.payLink");
+  const tPayment = useTranslations("dashboard.bookings.form.payment");
+  const tCommon = useTranslations("dashboard.common");
   const locale = useDashboardLocale();
   const locationOptions = useLocationOptions();
   const { push } = useRouter();
@@ -199,6 +201,8 @@ function NewBookingPageInner() {
       emailRequired: tValidation("emailRequired"),
       emailInvalid: tValidation("emailInvalid"),
       reservationRequired: t("errors.reservationRequired"),
+      languageRequired: `${t("fields.language")}: ${tCommon("selectRequired")}`,
+      paymentStatusRequired: `${tPayment("status")}: ${tCommon("selectRequired")}`,
     });
     if (invalid) {
       dispatchAsync({ type: "SET_ERROR", payload: invalid });

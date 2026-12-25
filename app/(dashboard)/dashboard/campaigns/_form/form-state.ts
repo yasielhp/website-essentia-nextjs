@@ -75,6 +75,22 @@ export const AVAILABLE_KINDS: CampaignKind[] = [
   "appointment",
 ];
 
+/** The kinds whose event is picked from a select; the others bring their own. */
+export function kindPicksEvent(kind: CampaignKind): boolean {
+  return kind === "automated" || kind === "dateBased";
+}
+
+/**
+ * What the admin has actually picked. A new campaign has nothing picked: its
+ * selects show their placeholder and their step cannot be passed, even though
+ * `channel`, `kind`, `audience` and `trigger` always hold a value the rest of
+ * the form can read.
+ */
+export type Chosen = Record<
+  "channel" | "kind" | "audience" | "trigger",
+  boolean
+>;
+
 export type PickedContact = { id: string; name: string; email: string };
 
 export type FormState = {
@@ -86,6 +102,7 @@ export type FormState = {
   /** The kind the campaign was saved with; null while it is new. */
   savedKind: CampaignKind | null;
   trigger: CampaignTrigger;
+  chosen: Chosen;
   name: string;
   /** The saved segment the conditions came from; null means everyone or ad hoc. */
   segmentId: string | null;
@@ -161,6 +178,7 @@ export const initialFormState: FormState = {
   kind: "standard",
   savedKind: null,
   trigger: {},
+  chosen: { channel: false, kind: false, audience: false, trigger: false },
   name: "",
   segmentId: null,
   segmentName: null,
@@ -208,6 +226,41 @@ function settle(state: FormState): FormState {
     : { ...state, activeLocale };
 }
 
+/**
+ * The same audience keeps its count: it is only counted again when it changes,
+ * so clearing it on a re-pick would leave the step waiting for a count that
+ * never comes.
+ */
+function sameAudience(a: CampaignAudience, b: CampaignAudience): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The furthest step still reached once the kind is `kind`. */
+function stepAfterKind(step: Step, kind: CampaignKind, chosen: Chosen): Step {
+  const triggerStep = kindPicksEvent(kind) || kind === "appointment";
+  let reached: number = step;
+  if (!chosen.trigger) reached = Math.min(reached, STEP_OF.trigger);
+  if (!chosen.audience || (reached === STEP_OF.trigger && !triggerStep)) {
+    reached = Math.min(reached, STEP_OF.audience);
+  }
+  return reached as Step;
+}
+
+/**
+ * The first select left empty, or null. A draft only needs to know what it is
+ * (its channel and kind); anything that leaves the building needs them all.
+ */
+export function missingChoice(
+  state: FormState,
+  mode: "draft" | "full",
+): keyof Chosen | null {
+  const needed: (keyof Chosen)[] =
+    mode === "draft"
+      ? ["channel", "kind"]
+      : ["channel", "kind", "audience", "trigger"];
+  return needed.find((key) => !state.chosen[key]) ?? null;
+}
+
 export function formReducer(state: FormState, action: FormAction): FormState {
   return settle(reduce(state, action));
 }
@@ -222,7 +275,10 @@ function reduce(state: FormState, action: FormAction): FormState {
       };
     case "SET_CHANNEL": {
       // A saved campaign keeps its channel (the action refuses to change it).
-      if (state.id || action.channel === state.channel) return state;
+      if (state.id) return state;
+      if (state.chosen.channel && action.channel === state.channel) {
+        return state;
+      }
       const kindFits = kindAllowedForChannel(state.kind, action.channel);
       return {
         ...state,
@@ -235,6 +291,15 @@ function reduce(state: FormState, action: FormAction): FormState {
         fieldErrors: {},
         kind: kindFits ? state.kind : "standard",
         trigger: kindFits ? state.trigger : {},
+        chosen: {
+          channel: true,
+          // A kind the new channel cannot be is picked again, not swapped.
+          kind: kindFits && state.chosen.kind,
+          // An appointment notice was aimed at bookings: that is no list.
+          audience:
+            state.chosen.audience && (kindFits || state.kind !== "appointment"),
+          trigger: kindFits && state.chosen.trigger,
+        },
       };
     }
     case "SET_WHATSAPP":
@@ -255,21 +320,33 @@ function reduce(state: FormState, action: FormAction): FormState {
           `content.whatsapp.${action.locale}`,
         ),
       };
-    case "SET_KIND":
+    case "SET_KIND": {
       if (!AVAILABLE_KINDS.includes(action.kind)) return state;
       if (!kindAllowedForChannel(action.kind, state.channel)) return state;
       // A saved campaign cannot become an appointment notice, or stop being one.
       if (state.id && !kindSwitchAllowed(state.savedKind, action.kind)) {
         return state;
       }
+      const sameKind = action.kind === state.kind;
+      const chosen: Chosen = {
+        channel: state.chosen.channel,
+        kind: true,
+        // Bookings and lists are different audiences: neither stands for the other.
+        audience:
+          state.chosen.audience &&
+          (action.kind === "appointment") === (state.kind === "appointment"),
+        trigger:
+          !kindPicksEvent(action.kind) || (sameKind && state.chosen.trigger),
+      };
       return {
         ...state,
         kind: action.kind,
+        chosen,
+        // A kind changed late goes back to the first step it leaves unpicked.
+        step: stepAfterKind(state.step, action.kind, chosen),
+        fieldErrors: without(state.fieldErrors, "kind"),
         // A new kind starts from its default event; the admin refines it.
-        trigger:
-          action.kind === state.kind
-            ? state.trigger
-            : { ...DEFAULT_TRIGGER[action.kind] },
+        trigger: sameKind ? state.trigger : { ...DEFAULT_TRIGGER[action.kind] },
         // An appointment notice is aimed at bookings, not at a list: no
         // segment, nobody by hand, none of the filters about past bookings.
         // Nothing of the audience carries over: it starts for every client,
@@ -284,32 +361,40 @@ function reduce(state: FormState, action: FormAction): FormState {
             }
           : {}),
       };
+    }
     case "SET_TRIGGER":
-      return { ...state, trigger: action.trigger };
-    case "SET_SEGMENT":
+      return {
+        ...state,
+        trigger: action.trigger,
+        chosen: { ...state.chosen, trigger: true },
+      };
+    case "SET_SEGMENT": {
+      // The conditions come from the segment; the hand-picked extras stay
+      // with the campaign. Its language decides which versions are written.
+      const audience: CampaignAudience = {
+        ...action.conditions,
+        // A hand-made list brings its people and `manualOnly` along; a filter
+        // leaves the campaign's own hand-picked extras alone and is not one.
+        // Leaving a list must not leave its people behind as invisible
+        // extras: what survives is only what was picked by hand IN this
+        // campaign (the chips show those), never the list's ids.
+        manualIds: action.conditions.manualOnly
+          ? (action.conditions.manualIds ?? [])
+          : state.audience.manualOnly
+            ? state.pickedContacts.map((c) => c.id)
+            : state.audience.manualIds,
+        manualOnly: action.conditions.manualOnly === true ? true : undefined,
+      };
       return {
         ...state,
         segmentId: action.id,
         segmentName: action.name,
-        reach: null,
-        // The conditions come from the segment; the hand-picked extras stay
-        // with the campaign. Its language decides which versions are written.
-        audience: {
-          ...action.conditions,
-          // A hand-made list brings its people and `manualOnly` along; a filter
-          // leaves the campaign's own hand-picked extras alone and is not one.
-          // Leaving a list must not leave its people behind as invisible
-          // extras: what survives is only what was picked by hand IN this
-          // campaign (the chips show those), never the list's ids.
-          manualIds: action.conditions.manualOnly
-            ? (action.conditions.manualIds ?? [])
-            : state.audience.manualOnly
-              ? state.pickedContacts.map((c) => c.id)
-              : state.audience.manualIds,
-          manualOnly: action.conditions.manualOnly === true ? true : undefined,
-        },
+        chosen: { ...state.chosen, audience: true },
+        reach: sameAudience(audience, state.audience) ? state.reach : null,
+        audience,
         fieldErrors: without(state.fieldErrors, "audience"),
       };
+    }
     case "SET_AUDIENCE": {
       const audience = { ...state.audience, ...action.patch };
       // A campaign has no "send language" any more: it is written in every
@@ -321,12 +406,15 @@ function reduce(state: FormState, action: FormAction): FormState {
         audience.lastBooking = null;
         audience.hasBooked = false;
       }
-      // A patch that changes nothing leaves the count as it is.
-      const unchanged = Object.keys(action.patch).length === 0;
       return {
         ...state,
         audience,
-        reach: unchanged ? state.reach : null,
+        // The language is the one thing an appointment notice must pick.
+        chosen:
+          action.patch.language === undefined
+            ? state.chosen
+            : { ...state.chosen, audience: true },
+        reach: sameAudience(audience, state.audience) ? state.reach : null,
         fieldErrors: without(state.fieldErrors, "audience"),
       };
     }
@@ -417,6 +505,7 @@ function reduce(state: FormState, action: FormAction): FormState {
         kind: action.campaign.kind ?? "standard",
         savedKind: action.campaign.kind ?? "standard",
         trigger: action.campaign.trigger ?? {},
+        chosen: { channel: true, kind: true, audience: true, trigger: true },
         name: action.campaign.name,
         segmentId: action.campaign.segment_id ?? null,
         segmentName: action.segmentName,

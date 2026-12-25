@@ -108,6 +108,10 @@ const option = (html: string, value: string) =>
     new RegExp(`<option[^>]*value="${value}"[^>]*>[^<]*</option>`),
   )?.[0];
 
+/** An `<option>` of the coupon's own picker (the kind's select comes first). */
+const couponOption = (html: string, value: string) =>
+  option(html.slice(html.indexOf('id="promo-coupon"')), value);
+
 describe("what the page opens as", () => {
   test("in Spanish: the window's name as the title, the switch, the wait, the four cards and the picture", () => {
     const html = render();
@@ -192,6 +196,19 @@ describe("what the page opens as", () => {
     ).toMatch(/<h1[^>]*>New welcome window<\/h1>/);
   });
 
+  test("a new window has no kind chosen, and draws no window until it has one", () => {
+    const html = render({
+      windowId: null,
+      setting: defaultPromoModal(),
+      updatedAt: null,
+    });
+    expect(html).toMatch(
+      /<option[^>]*value=""[^>]*disabled=""[^>]*selected=""[^>]*>Selecciona una opción/,
+    );
+    expect(html).not.toMatch(/value="button"[^>]*selected/);
+    expect(html).toContain("Elige el tipo de ventana");
+  });
+
   test("a saved value that cannot be read says so", () => {
     expect(render({ unreadable: true })).toContain(
       "no se puede leer, así que la página parte de una ventana en blanco",
@@ -212,9 +229,9 @@ describe("the coupon picker", () => {
         ],
       },
     });
-    expect(option(html, "")).toContain("Sin cupón");
-    expect(option(html, "BIENVENIDA10")).toContain("BIENVENIDA10 · 10 %");
-    expect(option(html, "FIJO")).toMatch(/FIJO · 7,00/);
+    expect(couponOption(html, "")).toContain("Sin cupón");
+    expect(couponOption(html, "BIENVENIDA10")).toContain("BIENVENIDA10 · 10 %");
+    expect(couponOption(html, "FIJO")).toMatch(/FIJO · 7,00/);
   });
 
   test.each([
@@ -224,9 +241,9 @@ describe("the coupon picker", () => {
     "the saved coupon is still the chosen one while the list is %s: never 'no coupon' over it",
     (_name, coupons) => {
       const html = render({ coupons });
-      expect(option(html, "BIENVENIDA10")).toContain("selected");
-      expect(option(html, "")).not.toContain("selected");
-      expect(option(html, "BIENVENIDA10")).toContain("sin comprobar");
+      expect(couponOption(html, "BIENVENIDA10")).toContain("selected");
+      expect(couponOption(html, "")).not.toContain("selected");
+      expect(couponOption(html, "BIENVENIDA10")).toContain("sin comprobar");
     },
   );
 
@@ -234,8 +251,8 @@ describe("the coupon picker", () => {
     const html = render({
       coupons: { status: "ready", coupons: [listed({ code: "OTRO" })] },
     });
-    expect(option(html, "BIENVENIDA10")).toContain("selected");
-    expect(option(html, "BIENVENIDA10")).toContain("no existe");
+    expect(couponOption(html, "BIENVENIDA10")).toContain("selected");
+    expect(couponOption(html, "BIENVENIDA10")).toContain("no existe");
   });
 
   test("a coupon that would not work says why beside its name", () => {
@@ -248,8 +265,8 @@ describe("the coupon picker", () => {
         ],
       },
     });
-    expect(option(html, "BIENVENIDA10")).toContain("(desactivado)");
-    expect(option(html, "B")).toContain("(sin usos)");
+    expect(couponOption(html, "BIENVENIDA10")).toContain("(desactivado)");
+    expect(couponOption(html, "B")).toContain("(sin usos)");
   });
 
   test("a list that failed says so, with a way to read it again", () => {

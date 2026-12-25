@@ -41,6 +41,9 @@ export function conditionsOf(audience: CampaignAudience): SegmentConditions {
   };
 }
 
+/** The option for no segment; the empty value is "nothing picked yet". */
+const EVERYONE_OPTION = "everyone";
+
 export const EVERYONE: SegmentConditions = conditionsOf(EMPTY_AUDIENCE);
 
 /**
@@ -267,7 +270,10 @@ function ListAudienceStep({
 }) {
   const t = useTranslations("dashboard.campaigns.audience");
   const tSeg = useTranslations("dashboard.campaigns.segment");
-  const { reach, submitting, segmentId, channel } = state;
+  const tCommon = useTranslations("dashboard.common");
+  const { submitting, segmentId, channel } = state;
+  const chosen = state.chosen.audience;
+  const reach = chosen ? state.reach : null;
 
   const [list, setList] = useState<SegmentList | null>(null);
   const [listAttempt, setListAttempt] = useState(0);
@@ -296,7 +302,7 @@ function ListAudienceStep({
   const selected = segments.find((s) => s.id === segmentId) ?? null;
 
   function pickSegment(id: string) {
-    if (id === "") {
+    if (id === EVERYONE_OPTION) {
       dispatch({
         type: "SET_SEGMENT",
         id: null,
@@ -320,7 +326,7 @@ function ListAudienceStep({
     channel === "whatsapp" ? tSeg("everyone") : tSeg("everyoneEmail");
   const options: SelectOption<string>[] = [
     {
-      value: "",
+      value: EVERYONE_OPTION,
       label: list && !listFailed ? `${everyone} (${list.everyone})` : everyone,
     },
     ...segments.map((segment) => ({
@@ -348,11 +354,11 @@ function ListAudienceStep({
         <div className="sm:flex-1">
           <OptionSelect
             id="campaign-segment"
-            value={segmentId ?? ""}
+            value={chosen ? (segmentId ?? EVERYONE_OPTION) : ""}
             options={options}
             disabled={submitting || list === null}
             ariaLabel={tSeg("title")}
-            placeholder={everyone}
+            placeholder={tCommon("selectOption")}
             onChange={pickSegment}
           />
         </div>
@@ -383,7 +389,7 @@ function ListAudienceStep({
       )}
       {/* A hand-made list has no conditions to show: it is its people, counted
           as the send will resolve them. */}
-      {state.audience.manualOnly && (
+      {chosen && state.audience.manualOnly && (
         <p className="text-petroleum-700 mt-3 text-sm font-medium">
           {tSeg("manualListHint", {
             count: reach ? reach.count : state.audience.manualIds.length,

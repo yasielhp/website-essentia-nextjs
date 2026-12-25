@@ -21,6 +21,11 @@ const SEGMENT = "0a1b2c3d-1111-4222-8333-444455556666";
 
 const form = (extra: Partial<CouponFormState> = {}): CouponFormState => ({
   ...emptyForm(),
+  // A coupon whose choices are made: a new one starts with none.
+  discountType: "percent",
+  scope: "all",
+  who: "everyone",
+  newClients: true,
   code: "BIENVENIDA10",
   name: "Bienvenida",
   discountValue: "10",

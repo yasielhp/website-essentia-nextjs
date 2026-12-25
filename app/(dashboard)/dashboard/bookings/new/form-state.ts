@@ -4,7 +4,7 @@ import type {
   LocationAddress,
 } from "../_shared/location-options";
 import { EMPTY_ADDRESS } from "../_shared/location-options";
-import { EMPTY_PAYMENT, type PaymentValue } from "../_shared/payment-fields";
+import { NEW_PAYMENT, type NewPaymentValue } from "../_shared/payment-fields";
 import {
   GENDER_UNSPECIFIED,
   GENDER_VALUES,
@@ -128,7 +128,10 @@ export type FormState = {
   firstName: string;
   /** Stored on the contact, not the booking: it describes the person. */
   gender: GenderValue;
-  /** Which language to write to this client in, theirs rather than ours. */
+  /**
+   * Which language to write to this client in, theirs rather than ours.
+   * Empty until chosen for a new client.
+   */
   language: string;
   lastName: string;
   email: string;
@@ -150,7 +153,7 @@ export type FormState = {
   /** "Appointment notices" on WhatsApp: on unless the desk turns it off. */
   appointmentNotices: boolean;
   /** Money already taken, for a booking made by phone or at the desk. */
-  payment: PaymentValue;
+  payment: NewPaymentValue;
   /** The desk turned off the bonus session offered for this booking. */
   bonusOptOut: boolean;
   /**
@@ -184,7 +187,7 @@ export type FormAction =
   | { type: "SELECT_CONTACT"; value: DeskContactOption }
   | { type: "NEW_CLIENT" }
   | { type: "CLEAR_CONTACT" }
-  | { type: "SET_PAYMENT"; value: PaymentValue }
+  | { type: "SET_PAYMENT"; value: NewPaymentValue }
   | { type: "SET_PAY_LINK"; value: boolean }
   | { type: "TOGGLE_BONUS" }
   | {
@@ -195,7 +198,7 @@ export type FormAction =
         email: string;
         phone: string;
         gender: GenderValue;
-        language: "en" | "es";
+        language: "en" | "es" | "";
       };
     }
   | { type: "RESET_TIERS" };
@@ -213,7 +216,7 @@ export const formInitial: FormState = {
   calendarView: "date",
   firstName: "",
   gender: GENDER_UNSPECIFIED,
-  language: "es",
+  language: "",
   lastName: "",
   email: "",
   phone: "",
@@ -222,7 +225,7 @@ export const formInitial: FormState = {
   newClient: false,
   marketing: false,
   appointmentNotices: true,
-  payment: EMPTY_PAYMENT,
+  payment: NEW_PAYMENT,
   bonusOptOut: false,
   payLink: false,
 };
@@ -318,7 +321,7 @@ function reduceForm(state: FormState, action: FormAction): FormState {
         email: "",
         phone: "",
         gender: GENDER_UNSPECIFIED,
-        language: "es",
+        language: "",
         marketing: false,
         appointmentNotices: true,
       };
@@ -334,7 +337,7 @@ function reduceForm(state: FormState, action: FormAction): FormState {
       // cannot be charged that way.
       if (!action.value) return { ...state, payLink: false };
       return payLinkAvailable({ ...state, bonusId: null })
-        ? { ...state, payLink: true, payment: EMPTY_PAYMENT }
+        ? { ...state, payLink: true, payment: NEW_PAYMENT }
         : state;
     case "PREFILL_CLIENT":
       // A contact the search could not offer (no address): her details are

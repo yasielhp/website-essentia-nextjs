@@ -32,9 +32,12 @@ import { useActionToast } from "./action-error";
 import { closeDecision } from "./close-decision";
 import { TemplatePreview } from "@/components/dashboard/template-preview";
 
-/** `es` and `en` are the choices; a rewritten template may carry another. */
+/**
+ * `es` and `en` are the choices; a rewritten template may carry another. Empty,
+ * like a new template's category and a new button's type, until she chooses.
+ */
 type Language = string;
-type ButtonType = "URL" | "QUICK_REPLY";
+type ButtonType = "URL" | "QUICK_REPLY" | "";
 
 /** A button as typed: both fields are kept so switching type loses nothing. */
 type ButtonDraft = { type: ButtonType; text: string; url: string };
@@ -42,7 +45,7 @@ type ButtonDraft = { type: ButtonType; text: string; url: string };
 type FormState = {
   name: string;
   language: Language;
-  category: WhatsAppTemplateCategory;
+  category: WhatsAppTemplateCategory | "";
   headerText: string;
   body: string;
   footerText: string;
@@ -61,7 +64,7 @@ type TextField = "name" | "headerText" | "body" | "footerText";
 type FormAction =
   | { type: "set"; field: TextField; value: string }
   | { type: "language"; value: Language }
-  | { type: "category"; value: WhatsAppTemplateCategory }
+  | { type: "category"; value: WhatsAppTemplateCategory | "" }
   | { type: "example"; index: number; value: string }
   | { type: "addButton" }
   | { type: "removeButton"; index: number }
@@ -89,9 +92,18 @@ function reducer(state: FormState, action: FormAction): FormState {
         nameTaken: action.field === "name" ? false : state.nameTaken,
       };
     case "language":
-      return { ...state, language: action.value, nameTaken: false };
+      return {
+        ...state,
+        language: action.value,
+        nameTaken: false,
+        errors: dropErrors(state.errors, (k) => k === "language"),
+      };
     case "category":
-      return { ...state, category: action.value };
+      return {
+        ...state,
+        category: action.value,
+        errors: dropErrors(state.errors, (k) => k === "category"),
+      };
     case "example": {
       const examples = [...state.examples];
       examples[action.index] = action.value;
@@ -108,7 +120,7 @@ function reducer(state: FormState, action: FormAction): FormState {
       if (state.buttons.length >= MAX_BUTTONS) return state;
       return {
         ...state,
-        buttons: [...state.buttons, { type: "QUICK_REPLY", text: "", url: "" }],
+        buttons: [...state.buttons, { type: "", text: "", url: "" }],
         errors: dropErrors(state.errors, (k) => k === "buttons"),
       };
     case "removeButton":
@@ -147,8 +159,8 @@ function initialState(
     name,
     // Kept as it came: a template in another language is shown, and the
     // schema says it cannot be sent from here, instead of becoming Spanish.
-    language: seed?.language ?? "es",
-    category: seed?.category ?? "UTILITY",
+    language: seed?.language ?? "",
+    category: seed?.category ?? "",
     headerText: seed?.header_text ?? "",
     body: seed?.body ?? "",
     footerText: seed?.footer_text ?? "",
@@ -181,13 +193,28 @@ function toInput(state: FormState) {
     headerText: state.headerText,
     body: state.body,
     footerText: state.footerText,
+    // A type not chosen goes as it is, for the schema to refuse.
     buttons: state.buttons.map((b) =>
       b.type === "URL"
-        ? ({ type: "URL", text: b.text, url: b.url } as const)
-        : ({ type: "QUICK_REPLY", text: b.text } as const),
+        ? { type: b.type, text: b.text, url: b.url }
+        : { type: b.type, text: b.text },
     ),
     exampleParams: examplesFor(state),
   };
+}
+
+/** The selects still empty, keyed like the action's `fieldErrors`. */
+export function missingChoices(input: {
+  language: string;
+  category: string;
+  buttons: { type: string }[];
+}): Record<string, string> {
+  const paths = [
+    ...(input.language ? [] : ["language"]),
+    ...(input.category ? [] : ["category"]),
+    ...input.buttons.flatMap((b, i) => (b.type ? [] : [`buttons.${i}.type`])),
+  ];
+  return Object.fromEntries(paths.map((path) => [path, "selectRequired"]));
 }
 
 /** Whether anything was typed that the seed did not already hold. */
@@ -370,7 +397,7 @@ export function TemplateForm({
       ? state.errors.body
       : undefined;
   const languageOptions = ["es", "en", initial.language]
-    .filter((code, i, all) => all.indexOf(code) === i)
+    .filter((code, i, all) => code !== "" && all.indexOf(code) === i)
     .map((code) => ({
       value: code,
       label: t.has(`languages.${code}`) ? t(`languages.${code}`) : code,
@@ -384,7 +411,11 @@ export function TemplateForm({
     const input = toInput(state);
     const check = validateWhatsAppTemplate(input);
     if (!check.ok) {
-      dispatch({ type: "errors", errors: check.fieldErrors });
+      // An empty select says so, not that its value is wrong.
+      dispatch({
+        type: "errors",
+        errors: { ...check.fieldErrors, ...missingChoices(input) },
+      });
       showError({ error: "invalid" });
       focusFirstError(formRef.current);
       return;
@@ -505,6 +536,11 @@ export function TemplateForm({
                   value={state.language}
                   options={languageOptions}
                   onChange={(value) => dispatch({ type: "language", value })}
+                  placeholder={tCommon("selectOption")}
+                  invalid={Boolean(state.errors.language)}
+                  ariaDescribedBy={
+                    state.errors.language ? "wa-language-error" : undefined
+                  }
                   disabled={state.submitting}
                   ariaLabel={t("fields.language")}
                 />
@@ -514,7 +550,7 @@ export function TemplateForm({
                 label={t("fields.category")}
                 error={state.errors.category}
               >
-                <OptionSelect<WhatsAppTemplateCategory>
+                <OptionSelect<WhatsAppTemplateCategory | "">
                   id="wa-category"
                   value={state.category}
                   options={WHATSAPP_TEMPLATE_CATEGORIES.map((value) => ({
@@ -522,6 +558,11 @@ export function TemplateForm({
                     label: t(`categories.${value}`),
                   }))}
                   onChange={(value) => dispatch({ type: "category", value })}
+                  placeholder={tCommon("selectOption")}
+                  invalid={Boolean(state.errors.category)}
+                  ariaDescribedBy={
+                    state.errors.category ? "wa-category-error" : undefined
+                  }
                   disabled={state.submitting}
                   ariaLabel={t("fields.category")}
                 />
@@ -678,6 +719,7 @@ export function TemplateForm({
                   <Field
                     id={`wa-button-${i}-type`}
                     label={t("fields.buttonType")}
+                    error={state.errors[`buttons.${i}.type`]}
                   >
                     <OptionSelect<ButtonType>
                       id={`wa-button-${i}-type`}
@@ -698,6 +740,13 @@ export function TemplateForm({
                       }
                       disabled={state.submitting}
                       ariaLabel={t("fields.buttonType")}
+                      placeholder={tCommon("selectOption")}
+                      invalid={Boolean(state.errors[`buttons.${i}.type`])}
+                      ariaDescribedBy={
+                        state.errors[`buttons.${i}.type`]
+                          ? `wa-button-${i}-type-error`
+                          : undefined
+                      }
                     />
                   </Field>
                   <Field
@@ -803,10 +852,15 @@ export function TemplateForm({
               headerText={state.headerText.trim() || null}
               body={state.body || " "}
               footerText={state.footerText.trim() || null}
-              buttons={state.buttons.map((b) =>
-                b.type === "URL"
-                  ? { type: "URL", text: b.text, url: b.url }
-                  : { type: "QUICK_REPLY", text: b.text },
+              // A button of no chosen type is not drawn yet.
+              buttons={state.buttons.flatMap<
+                WhatsAppTemplateRow["buttons"][number]
+              >((b) =>
+                b.type === ""
+                  ? []
+                  : b.type === "URL"
+                    ? [{ type: b.type, text: b.text, url: b.url }]
+                    : [{ type: b.type, text: b.text }],
               )}
               examples={examples}
             />

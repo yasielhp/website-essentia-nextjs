@@ -54,19 +54,21 @@ export function ScopePicker({
   onRemoveUnknown,
   onRetry,
 }: {
-  scope: ScopeChoice;
+  /** Empty while she has not chosen. */
+  scope: ScopeChoice | "";
   serviceIds: string[];
   tierIds: string[];
   load: ScopeLoad;
   error?: ValidationKey;
   disabled: boolean;
-  onScope: (choice: ScopeChoice) => void;
+  onScope: (choice: ScopeChoice | "") => void;
   onToggleService: (id: string) => void;
   onToggleTier: (id: string) => void;
   onRemoveUnknown: (kind: "service" | "tier", id: string) => void;
   onRetry: () => void;
 }) {
   const t = useTranslations("dashboard.coupons.scope");
+  const tCommon = useTranslations("dashboard.common");
   const services = load.status === "ready" ? load.services : [];
   const unknown = unknownScope(services, serviceIds, tierIds);
   const hasUnknown =
@@ -100,9 +102,10 @@ export function ScopePicker({
         >
           {t("label")}
         </label>
-        <OptionSelect<ScopeChoice>
+        <OptionSelect<ScopeChoice | "">
           id="coupon-scope"
           value={scope}
+          placeholder={tCommon("selectOption")}
           options={(["all", "some"] as const).map((choice) => ({
             value: choice,
             label: t(`choice.${choice}`),

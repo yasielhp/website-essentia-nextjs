@@ -21,6 +21,9 @@ export type GiftCopy = {
   empty: string;
   /** The table when the filters leave no card. */
   noMatch: string;
+  /** A select nobody has touched yet, and its error. */
+  selectOption: string;
+  selectRequired: string;
   truncated: string;
   /** Whether the card is paid; the bank's order nobody paid is pending. */
   payment: { paid: string; pending: string };
@@ -206,6 +209,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     retry: "Reintentar",
     empty: "Todavía no hay tarjetas regalo.",
     noMatch: "Ninguna tarjeta coincide con los filtros.",
+    selectOption: "Selecciona una opción",
+    selectRequired: "Elige una opción.",
     truncated: "Se muestran las 500 más recientes.",
     payment: { paid: "Pagada", pending: "Pendiente" },
     columns: {
@@ -385,6 +390,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     retry: "Try again",
     empty: "There are no gift cards yet.",
     noMatch: "No card matches the filters.",
+    selectOption: "Select an option",
+    selectRequired: "Choose an option.",
     truncated: "The 500 most recent are shown.",
     payment: { paid: "Paid", pending: "Pending" },
     columns: {

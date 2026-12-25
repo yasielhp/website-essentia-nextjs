@@ -69,6 +69,8 @@
     "filtersWithCount": "Filters [{count}]",
     "clearAll": "Clear all",
     "noFilter": "No filter",
+    "selectOption": "Select an option",
+    "selectRequired": "Choose an option.",
     "applyFilters": "Apply filters",
     "close": "Close",
     "empty": "—",
@@ -1389,6 +1391,7 @@
     "user": "User"
   },
   "validation": {
+    "selectRequired": "Choose an option.",
     "firstNameRequired": "First name is required",
     "emailInvalid": "Enter a valid email address",
     "phoneInvalid": "Enter a valid phone number, including the country code",
@@ -2052,6 +2055,7 @@
         }
       },
       "preview": {
+        "chooseKind": "Choose the kind of window to see it.",
         "heading": "Preview",
         "note": "This is how it will look on the website, in the language chosen above. It is only a preview: it cannot be pressed.",
         "delay": "{seconds, plural, =0 {It shows as soon as the page opens.} one {It shows 1 second after the page opens.} other {It shows # seconds after the page opens.}}",
@@ -2099,6 +2103,7 @@
         "deleted": "Window deleted"
       },
       "validation": {
+        "selectRequired": "Choose an option.",
         "codeInvalid": "That code is not valid. Choose a coupon from the list.",
         "delayInvalid": "Enter a whole number of seconds, from 0 to 60.",
         "dateInvalid": "That date is not valid.",
@@ -3381,6 +3386,10 @@
     "errors": {
       "not_claimable": "This campaign is already being sent, or was sent.",
       "empty_audience": "Nobody would receive it.",
+      "no_channel": "Choose the campaign's channel.",
+      "no_kind": "Choose the campaign type.",
+      "no_audience": "Choose who the campaign is for.",
+      "no_trigger": "Choose when the campaign is sent.",
       "no_api_key": "Email sending is not configured on the server.",
       "nothing_to_retry": "There are no messages to retry.",
       "whatsapp_not_configured": "WhatsApp is not configured on the server.",
@@ -3429,6 +3438,7 @@
       "channelLocked": "The channel cannot be changed on a campaign that is already saved. Create a new campaign to use the other one.",
       "appointment": "Appointment notice",
       "appointmentDesc": "A WhatsApp message before or after each appointment: reminder or follow-up. Only to clients who accepted appointment notices.",
+      "channelFirst": "Choose the channel first",
       "kindLocked": "A saved campaign cannot become an Appointment notice or stop being one: it counts appointments, not lists.",
       "consentNoteWhatsApp": "WhatsApp only writes to people who agreed to receive news and offers, using a template approved by Meta. The Appointment notice is the exception: it goes to clients who switched on appointment notices.",
       "consentNoteEmail": "An email only goes to people subscribed to the newsletter (who agreed to receive news and offers), with a valid address, no unsubscribe and no bounce. No condition and no hand-made list gets round this rule."
@@ -4123,6 +4133,7 @@
       "fieldsToFix": "Some data needs fixing: check the fields marked in red."
     },
     "validation": {
+      "selectRequired": "Choose an option.",
       "codeInvalid": "The code is 3 to 32 characters: letters, numbers, hyphen and underscore, no spaces.",
       "nameRequired": "Give it a name for the team.",
       "nameTooLong": "The name takes 80 characters at most.",
@@ -4284,6 +4295,7 @@
       "segmentHelp": "“Never booked” counts only confirmed or completed bookings, not those still waiting for payment."
     },
     "summary": {
+      "choose": "Choose the type of discount, what it applies to and who can use it to see the summary.",
       "heading": "Summary",
       "empty": "Enter the discount to see the summary.",
       "notStacked": "The coupon does not add to the online payment discount: the lower of the two prices is charged.",

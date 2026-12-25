@@ -39,4 +39,17 @@ describe("the page to make a gift card", () => {
     );
     expect(source.match(/\bsubmit\(\)/g)).toHaveLength(2);
   });
+
+  test("its selects start empty, and the card is not made until they are picked", () => {
+    for (const setter of ["setDelivery", "setLanguage", "setMethod"]) {
+      expect(source).toMatch(
+        new RegExp(`${setter}\\] = useState<[^(]+>\\(\\s*""`),
+      );
+    }
+    // Each step refuses its own, and the last button refuses them all.
+    expect(source).toContain("else if (refuseEmpty(open, open)) return;");
+    expect(source).toContain("if (refuseEmpty(LAST) || !method) {");
+    expect(GIFT_COPY.es.selectOption).toBe(es.common.selectOption);
+    expect(GIFT_COPY.es.selectRequired).toBe(es.common.selectRequired);
+  });
 });

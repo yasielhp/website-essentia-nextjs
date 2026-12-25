@@ -20,7 +20,7 @@ mock.module("next/navigation", () => ({
 afterAll(() => {
   mock.module("next/navigation", () => realNavigation);
 });
-const { TemplateForm } = await import("./template-form");
+const { TemplateForm, missingChoices } = await import("./template-form");
 
 const wrap = (locale: "es" | "en", seed: WhatsAppTemplateRow | null = null) =>
   renderToStaticMarkup(
@@ -92,5 +92,40 @@ describe("the quick-reply button that should unsubscribe", () => {
     expect(en.messages.whatsapp.help.optOutButton).toBe(
       "For a button to unsubscribe the client, its text must be exactly STOP (or BAJA in Spanish).",
     );
+  });
+});
+
+describe("the selects of a new template", () => {
+  test("language and category open empty", () => {
+    expect(wrap("es").match(/Selecciona una opción/g)).toHaveLength(2);
+  });
+  test("a rewritten template keeps its own", () => {
+    const html = wrap("es", {
+      name: "aviso",
+      language: "es",
+      category: "MARKETING",
+      body: "Hola",
+      header_text: null,
+      footer_text: null,
+      example_params: [],
+      buttons: [],
+    } as unknown as WhatsAppTemplateRow);
+    expect(html).not.toContain("Selecciona una opción");
+  });
+  test("each one left empty is named, the button's type included", () => {
+    expect(
+      missingChoices({ language: "", category: "", buttons: [{ type: "" }] }),
+    ).toEqual({
+      language: "selectRequired",
+      category: "selectRequired",
+      "buttons.0.type": "selectRequired",
+    });
+    expect(
+      missingChoices({
+        language: "es",
+        category: "UTILITY",
+        buttons: [{ type: "URL" }],
+      }),
+    ).toEqual({});
   });
 });

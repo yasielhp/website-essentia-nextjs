@@ -31,13 +31,17 @@ export function AppointmentAudience({
   const t = useTranslations("dashboard.campaigns.audience");
   const ta = useTranslations("dashboard.campaigns.audience.appointment");
   const serviceOptions = serviceOptionsIn(useDashboardLocale());
-  const { audience, reach, submitting } = state;
+  const tCommon = useTranslations("dashboard.common");
+  const { audience, submitting } = state;
+  // No language picked yet: nothing to count, and nothing to confirm.
+  const chosen = state.chosen.audience;
+  const reach = chosen ? state.reach : null;
   const { counting, failed, notReady, retry } = useAudienceReach(
     state,
     dispatch,
   );
 
-  const languageOptions: SelectOption<CampaignLanguage>[] = [
+  const languageOptions: SelectOption<CampaignLanguage | "">[] = [
     { value: "any", label: t("languageAny") },
     { value: "es", label: t("languageEs") },
     { value: "en", label: t("languageEn") },
@@ -81,10 +85,12 @@ export function AppointmentAudience({
           </label>
           <OptionSelect
             id="campaign-appointment-language"
-            value={audience.language}
+            value={chosen ? audience.language : ""}
             options={languageOptions}
+            placeholder={tCommon("selectOption")}
             disabled={submitting}
             onChange={(language) =>
+              language !== "" &&
               dispatch({ type: "SET_AUDIENCE", patch: { language } })
             }
           />
@@ -96,7 +102,7 @@ export function AppointmentAudience({
             aria-live="polite"
             className="text-petroleum-700 text-sm font-medium"
           >
-            {failed ? null : reach && !counting ? (
+            {failed || !chosen ? null : reach && !counting ? (
               <>
                 {ta("reach", { count: reach.count })}
                 <span className="text-petroleum-400 font-normal">

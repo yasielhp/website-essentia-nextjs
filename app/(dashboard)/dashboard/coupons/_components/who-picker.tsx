@@ -46,7 +46,8 @@ export function WhoPicker({
   onSegment,
   onRetrySegments,
 }: {
-  who: WhoChoice;
+  /** Empty while she has not chosen. */
+  who: WhoChoice | "";
   /**
    * The coupon holds conditions the form cannot build. The choice stays
    * offered for as long as it does, so picking "everyone" to look is never a

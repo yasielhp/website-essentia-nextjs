@@ -1,5 +1,5 @@
 import type { DashboardLocation } from "../_shared/location-options";
-import { amountPaidOf, type PaymentValue } from "../_shared/payment-fields";
+import { amountPaidOf, type NewPaymentValue } from "../_shared/payment-fields";
 
 /**
  * When the desk may charge a booking BY PAYMENT LINK (point 2.5 of the
@@ -21,7 +21,7 @@ export type PayLinkDraft = {
   selectedTime: string;
   /** The bonus the booking draws a session from, if the desk accepted one. */
   bonusId: string | null;
-  payment: PaymentValue;
+  payment: NewPaymentValue;
 };
 
 /** Why a link cannot be used, in the order the screen would fix them. */
@@ -42,7 +42,9 @@ export const PAY_LINK_BLOCKERS: readonly PayLinkBlocker[] = [
  * Even «Pagado» with nothing typed counts: it is a choice the desk made and
  * the link would silently replace it.
  */
-export function hasCounterMoney(payment: PaymentValue): boolean {
+export function hasCounterMoney(payment: NewPaymentValue): boolean {
+  // Nothing chosen yet is not a note of money.
+  if (payment.status === "") return false;
   return payment.status !== "pending" || amountPaidOf(payment) > 0;
 }
 

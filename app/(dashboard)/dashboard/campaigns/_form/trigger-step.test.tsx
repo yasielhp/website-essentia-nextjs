@@ -10,7 +10,11 @@ process.env.NEXT_PUBLIC_INSFORGE_URL ??= "http://localhost:0";
 process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY ??= "test";
 const { TriggerStep } = await import("./trigger-step");
 
-const base = formStateForStart({ channel: "email", kind: "automated" });
+const start = formStateForStart({ channel: "email", kind: "automated" });
+const base: FormState = {
+  ...start,
+  chosen: { ...start.chosen, trigger: true },
+};
 
 function render(state: FormState) {
   return renderToStaticMarkup(
@@ -38,4 +42,11 @@ describe("the description of the segment-entry trigger", () => {
     expect(html).toContain("Se envía una vez a las personas de la lista.");
     expect(html).not.toContain(es.campaigns.trigger.eventDesc.segment_entry);
   });
+});
+
+test("a new campaign has no event picked, and cannot go on without one", () => {
+  const html = render(start);
+  expect(html).toContain(es.common.selectOption);
+  expect(html).not.toContain(es.campaigns.trigger.event.segment_entry);
+  expect(html).toMatch(/disabled=""><span class="sr-only">Confirmar/);
 });

@@ -52,10 +52,11 @@ export type WhoChoice =
 export type CouponFormState = {
   code: string;
   name: string;
-  discountType: DiscountType;
+  /** Empty on a new coupon until she chooses; so are `scope` and `who`. */
+  discountType: DiscountType | "";
   /** As typed: a whole percent, or euros the Spanish or the English way. */
   discountValue: string;
-  scope: ScopeChoice;
+  scope: ScopeChoice | "";
   /** Independent of `tierIds`: a coupon holding both keeps both (they add up). */
   serviceIds: string[];
   tierIds: string[];
@@ -65,7 +66,7 @@ export type CouponFormState = {
   /** As typed; empty is no limit. */
   maxRedemptions: string;
   maxPerClient: string;
-  who: WhoChoice;
+  who: WhoChoice | "";
   newClients: boolean;
   newsletterOnly: boolean;
   segmentId: string;
@@ -81,17 +82,17 @@ export function emptyForm(): CouponFormState {
   return {
     code: "",
     name: "",
-    discountType: "percent",
+    discountType: "",
     discountValue: "",
-    scope: "all",
+    scope: "",
     serviceIds: [],
     tierIds: [],
     startsOn: "",
     endsOn: "",
     maxRedemptions: "",
     maxPerClient: "1",
-    who: "everyone",
-    newClients: true,
+    who: "",
+    newClients: false,
     newsletterOnly: false,
     segmentId: "",
     customEligibility: null,
@@ -212,6 +213,7 @@ export function formFromView(
  * languages.
  */
 export const VALIDATION_KEYS = [
+  "selectRequired",
   "codeInvalid",
   "nameRequired",
   "nameTooLong",
@@ -293,6 +295,8 @@ function eligibilityFor(
   state: CouponFormState,
 ): { value: CouponEligibility } | { error: ValidationKey } {
   switch (state.who) {
+    case "":
+      return { error: "selectRequired" };
     case "everyone":
       return { value: { kind: "everyone" } };
     case "conditions":
@@ -352,14 +356,23 @@ export function inputFromForm(state: CouponFormState): BuiltInput {
   if (name === "") errors.name = "nameRequired";
   else if (name.length > COUPON_NAME_MAX) errors.name = "nameTooLong";
 
-  const discount = discountFromText(state.discountType, state.discountValue);
-  if ("error" in discount) errors.discountValue = discount.error;
+  // The figure is judged once it is known what it is a figure of.
+  const discount =
+    state.discountType === ""
+      ? null
+      : discountFromText(state.discountType, state.discountValue);
+  if (state.discountType === "") errors.discountType = "selectRequired";
+  else if (discount && "error" in discount) {
+    errors.discountValue = discount.error;
+  }
 
   const serviceIds = state.scope === "all" ? [] : state.serviceIds;
   const tierIds = state.scope === "all" ? [] : state.tierIds;
   if (state.scope === "some" && serviceIds.length + tierIds.length === 0) {
     errors.serviceIds = "scopeEmpty";
   }
+  // Not chosen is not "everything", though both lists are empty.
+  if (state.scope === "") errors.serviceIds = "selectRequired";
 
   const maxRedemptions =
     state.maxRedemptions.trim() === ""
@@ -393,7 +406,7 @@ export function inputFromForm(state: CouponFormState): BuiltInput {
   const input: CouponInput = {
     code: code!,
     name,
-    discountType: state.discountType,
+    discountType: state.discountType as DiscountType,
     discountValue: (discount as { value: number }).value,
     serviceIds: [...serviceIds],
     tierIds: [...tierIds],

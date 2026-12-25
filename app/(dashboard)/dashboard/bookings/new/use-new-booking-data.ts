@@ -97,7 +97,11 @@ export function useNewBookingData({
           email: contact.email ?? "",
           phone: contact.phone ?? "",
           gender: contact.gender ?? GENDER_UNSPECIFIED,
-          language: contact.preferred_language === "en" ? "en" : "es",
+          language:
+            contact.preferred_language === "en" ||
+            contact.preferred_language === "es"
+              ? contact.preferred_language
+              : "",
         },
       });
     });

@@ -175,19 +175,23 @@ describe("a new coupon", () => {
     expect(html).not.toContain("<dialog");
   });
 
-  test("the code is free to type and uppercase; the discount starts as a percent", () => {
+  test("the code is free to type and uppercase; the figure's box waits for the type", () => {
     const code = tagOf(html, "coupon-code");
     expect(code).not.toContain("readonly");
     expect(code).toContain('maxLength="32"');
     expect(html).toContain("Lo que escribe la clienta para usarlo");
     expect(html).not.toContain("ya se ha usado");
-    expect(html).toContain("Porcentaje de descuento");
+    expect(tagOf(html, "coupon-discount")).toBe("");
   });
 
-  test("defaults: everything, everyone, once per client, active", () => {
-    expect(chosenLabel(html, "coupon-scope")).toBe("Todo");
-    expect(chosenLabel(html, "coupon-who")).toBe("Todo el mundo");
-    expect(chosenLabel(html, "coupon-discount-type")).toBe("Porcentaje");
+  test("no select comes chosen; once per client, active", () => {
+    expect(triggerOf(html, "coupon-discount-type")).toBe(
+      "Selecciona una opción",
+    );
+    expect(triggerOf(html, "coupon-scope")).toBe("Selecciona una opción");
+    expect(chosenLabel(html, "coupon-scope")).toBeNull();
+    expect(chosenLabel(html, "coupon-who")).toBeNull();
+    expect(chosenLabel(html, "coupon-discount-type")).toBeNull();
     expect(tagOf(html, "coupon-max-per-client")).toContain('value="1"');
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
@@ -497,10 +501,11 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
 
 describe("the fields the coupon cannot do without are marked", () => {
   const html = render();
-  const label = (id: string) =>
-    html.match(new RegExp(`<label for="${id}"[^>]*>(.*?)</label>`))?.[1] ?? "";
-
   test("code, name and discount carry the asterisk the dashboard's forms use; the optional ones do not", () => {
+    const html = render({ coupon: view() });
+    const label = (id: string) =>
+      html.match(new RegExp(`<label for="${id}"[^>]*>(.*?)</label>`))?.[1] ??
+      "";
     for (const id of ["coupon-code", "coupon-name", "coupon-discount"]) {
       expect(label(id)).toContain("*");
       expect(tagOf(html, id)).toContain('aria-required="true"');
@@ -537,7 +542,7 @@ describe("every single choice of the form is a select: no radio, no box", () => 
   });
 
   test("the discount's type is a select with a visible label bound to it, showing the chosen type", () => {
-    const html = render();
+    const html = render({ coupon: view() });
     expect(html).toMatch(
       /<label for="coupon-discount-type"[^>]*>Tipo de descuento<\/label>/,
     );
@@ -563,7 +568,7 @@ describe("every single choice of the form is a select: no radio, no box", () => 
       join(import.meta.dir, "coupon-form.tsx"),
       "utf8",
     );
-    expect(source).toContain("<OptionSelect<DiscountType>");
+    expect(source).toContain('<OptionSelect<DiscountType | "">');
     expect(source).toContain(
       'change({ discountType: type, discountValue: "" }, [',
     );
@@ -572,7 +577,7 @@ describe("every single choice of the form is a select: no radio, no box", () => 
   });
 
   test("the field below the type keeps its label, help and placeholder for the type chosen", () => {
-    const percent = render();
+    const percent = render({ coupon: view() });
     expect(percent).toContain("Porcentaje de descuento");
     expect(tagOf(percent, "coupon-discount")).toContain('placeholder="10"');
     const fixed = render({
