@@ -13,7 +13,6 @@ import { BonusPlanModal, type BonusTierOption } from "./bonus-plan-modal";
 /** The bonus templates the desk sells from a contact's file. */
 export function BonusPlansSettings() {
   const t = useTranslations("dashboard.settings.bonuses");
-  const tTiers = useTranslations("dashboard.settings.tiers");
   const [plans, setPlans] = useState<BonusPlan[]>([]);
   const [tiers, setTiers] = useState<BonusTierOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,7 +108,7 @@ export function BonusPlansSettings() {
                       : "text-petroleum-400 bg-white/90"
                   }`}
                 >
-                  {plan.active ? tTiers("active") : tTiers("off")}
+                  {plan.active ? t("active") : t("off")}
                 </span>
               </div>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -1,4 +1,6 @@
--- NOT APPLIED YET.
+-- APPLIED to the live database on 2026-12-25 (the VPS, as `postgres`, at the
+-- owner's go-ahead), and verified: boolean, NOT NULL, default true; `anon` reads
+-- it and cannot write it; the 27 session types are all bookable.
 --
 -- «Se puede reservar», per session type (the owner's, 2026-12-25). Until now it
 -- was one switch for a whole service (`service_settings.active`); each session
