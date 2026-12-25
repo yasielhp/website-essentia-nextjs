@@ -490,7 +490,8 @@ function whyNotCancellable(status: string): CancelReply & { ok: false } {
  *
  * THE MONEY IS NOT TOUCHED HERE: nothing refunds by itself (`createRefund` of
  * the bank's provider throws); the team returns the amount in the Redsys
- * portal, under the order the list shows, and the screen says so. The 14 days
+ * portal, under the order the list shows, and the screen says so (a card paid
+ * at the centre, `paidMethod`, is returned at the centre). The 14 days
  * are not enforced: past them the team may still have a reason, and the
  * screen warns.
  */

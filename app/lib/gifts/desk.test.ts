@@ -408,7 +408,7 @@ describe("one sale, one card", () => {
     use([], {
       beforeInsert: (inserted, rows) => {
         rows.push(
-          paidGift({ id: crypto.randomUUID(), ...{ code: inserted[0]!.code } }),
+          paidGift({ id: crypto.randomUUID(), code: inserted[0]!.code }),
         );
       },
     });
