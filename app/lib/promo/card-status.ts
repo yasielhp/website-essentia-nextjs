@@ -20,7 +20,7 @@ import { parsePromoWindowId, type PromoWindowSummary } from "./windows";
  * What the windows' CARD in Settings says about them, decided apart from the
  * component that draws it: one row per window with its state, its Canary
  * dates and its coupon, which one is showing on the website now (the card
- * draws its preview), what a press of a row's switch means, or that the list
+ * draws its preview), what a press of a window's switch means, or that the list
  * could not be read.
  *
  * It reuses what each window's own page uses and derives nothing a second
@@ -225,25 +225,6 @@ export function cardListOf(data: WelcomeCardData): WelcomeCardList {
   };
 }
 
-/**
- * The data with one window's switch moved, after a switch that LANDED: the
- * table says so at once, while the list is read again behind it.
- */
-export function withEnabled(
-  data: WelcomeCardData,
-  id: string,
-  enabled: boolean,
-): WelcomeCardData {
-  return {
-    ...data,
-    windows: data.windows.map((summary) =>
-      summary.id === id && summary.window !== null
-        ? { ...summary, window: { ...summary.window, enabled } }
-        : summary,
-    ),
-  };
-}
-
 /** What the card asks of the server; both are the administrator's own actions. */
 export type WelcomeCardDeps = {
   /** `listPromoWindows(token)`. */
@@ -285,9 +266,9 @@ export async function loadWelcomeData(
 }
 
 /**
- * The keys of `dashboard.settings.welcomeWindow.card.switchErrors`: why a
- * row's switch did not move, said next to the table with the row's name (and
- * the other window's, for an overlap the server could name).
+ * The keys of `dashboard.settings.welcomeWindow.switchErrors`: why the switch
+ * on a window's page did not move, said under its header (with the other
+ * window's name, for an overlap the server could name).
  */
 export const WELCOME_SWITCH_ERROR_KEYS = [
   "overlaps",
@@ -303,40 +284,42 @@ export const WELCOME_SWITCH_ERROR_KEYS = [
 export type WelcomeSwitchErrorKey = (typeof WELCOME_SWITCH_ERROR_KEYS)[number];
 
 export type WelcomeSwitchOutcome =
-  /** It landed: the table shows it at once and the list is read again. */
-  | { kind: "done" }
+  /** It landed, at this version: the one the page's next save names. */
+  | { kind: "done"; updatedAt: string | null }
   /**
-   * It did not move (or may not have): the switch stays where it was, the
-   * reason is said, and `reread` says whether the list must be read again (a
-   * window that is gone, an answer that never came).
+   * It did not move (or, for `timeout`, may have): the switch stays where it
+   * was and the reason is said.
    */
   | {
       kind: "refused";
       problem: WelcomeSwitchErrorKey;
       clash: PromoClash | null;
-      reread: boolean;
     };
 
 /**
- * What the answer of `setPromoWindowEnabled` means for the card. `undefined`
+ * What the answer of `setPromoWindowEnabled` means for the page. `undefined`
  * is a call that threw (the network, a session that lapsed): like a timeout,
- * the switch may or may not have moved, so the list is read again.
+ * the switch may or may not have moved.
  */
 export function switchOutcome(reply: unknown): WelcomeSwitchOutcome {
-  if (isObject(reply) && reply.ok === true) return { kind: "done" };
+  if (isObject(reply) && reply.ok === true) {
+    return {
+      kind: "done",
+      updatedAt: typeof reply.updatedAt === "string" ? reply.updatedAt : null,
+    };
+  }
   const refused = (
     problem: WelcomeSwitchErrorKey,
-    reread = false,
     clash: PromoClash | null = null,
-  ): WelcomeSwitchOutcome => ({ kind: "refused", problem, clash, reread });
-  if (!isObject(reply)) return refused("timeout", true);
+  ): WelcomeSwitchOutcome => ({ kind: "refused", problem, clash });
+  if (!isObject(reply)) return refused("timeout");
   switch (reply.error) {
     case "overlaps": {
       const other = reply.overlapsWith as Partial<PromoClash> | undefined;
       return typeof other?.id === "string" &&
         typeof other.name === "string" &&
         other.name.trim() !== ""
-        ? refused("overlapsWith", false, {
+        ? refused("overlapsWith", {
             id: other.id,
             name: other.name.trim(),
           })
@@ -351,9 +334,9 @@ export function switchOutcome(reply: unknown): WelcomeSwitchOutcome {
         reply.field === "couponCode" ? "couponRequired" : "generic",
       );
     case "not_found":
-      return refused("notFound", true);
+      return refused("notFound");
     case "timeout":
-      return refused("timeout", true);
+      return refused("timeout");
     case "forbidden":
     case "failed":
       return refused(reply.error);

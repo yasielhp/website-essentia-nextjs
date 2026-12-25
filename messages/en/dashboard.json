@@ -1838,8 +1838,7 @@
           "name": "Name",
           "state": "State",
           "dates": "Dates",
-          "coupon": "Coupon",
-          "switch": "On"
+          "coupon": "Coupon"
         },
         "state": {
           "showing": "Showing now",
@@ -1857,22 +1856,6 @@
         },
         "noValue": "—",
         "openRow": "Open the window {name}",
-        "switchLabel": "Switch the window {name} on or off",
-        "switch": {
-          "turnedOn": "Window “{name}” switched on",
-          "turnedOff": "Window “{name}” switched off"
-        },
-        "switchErrors": {
-          "overlaps": "“{name}” cannot be switched on: its dates clash with another window that is on.",
-          "overlapsWith": "“{name}” cannot be switched on: its dates clash with the window “{other}”, which is on.",
-          "unknownCoupon": "“{name}” cannot be switched on: the coupon it announces no longer exists. Open it and choose another.",
-          "couponRequired": "“{name}” cannot be switched on: it asks for an address and has no coupon, and the coupon is the code that gets sent. Open it and choose one.",
-          "notFound": "The window “{name}” no longer exists: someone may have deleted it.",
-          "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
-          "failed": "“{name}” could not be changed. Try again.",
-          "timeout": "The server did not answer in time: “{name}” may or may not have changed. The list is loading again so you can check.",
-          "generic": "Something went wrong. Try again."
-        },
         "couponsUnchecked": "The coupons could not be checked: the state of the windows that are on and announce one may not be exact."
       },
       "intro": "The window shown to people who enter the website. It can announce a coupon, and its button leads to booking or to the address you choose.",
@@ -1903,8 +1886,6 @@
         "help": "To tell it apart in the list in Settings. Only the team sees it: visitors never do."
       },
       "form": {
-        "statusOn": "On",
-        "statusOff": "Off",
         "statusBlocked": "On, but not showing",
         "save": "Save",
         "saving": "Saving…",
@@ -1935,8 +1916,8 @@
         "description": "It never shows on the booking pages, in the account or while the cookie notice is waiting for an answer. It does not come back by itself for someone who closed it unless you change its content: changing only the switch, the delay or the dates does not make it come back. Whoever closes it keeps a small button at the bottom centre to open it again while it is showing; it goes if they hide it with its ✕ or use the window. Changes can take up to a minute to show on the website."
       },
       "enabled": {
-        "label": "Window on",
-        "hint": "When it is on, it shows to people entering the website, within the dates below. It saves with the form."
+        "label": "On",
+        "hint": "It shows on the website, within the dates below."
       },
       "delay": {
         "label": "Seconds to wait",
@@ -2068,6 +2049,24 @@
         "nameRequired": "Give it a name: it is how you tell it apart in the list in Settings.",
         "overlaps": "Clashes with another window that is on.",
         "couponRequired": "A window that asks for an address needs a coupon: it is the code that gets sent. Pick one from the list."
+      },
+      "switch": {
+        "on": "On",
+        "off": "Off",
+        "label": "Switch the window {name} on or off",
+        "turnedOn": "Window switched on",
+        "turnedOff": "Window switched off"
+      },
+      "switchErrors": {
+        "overlaps": "“{name}” cannot be switched on: its dates clash with another window that is on.",
+        "overlapsWith": "“{name}” cannot be switched on: its dates clash with the window “{other}”, which is on.",
+        "unknownCoupon": "“{name}” cannot be switched on: the coupon it announces no longer exists. Choose another and save.",
+        "couponRequired": "“{name}” cannot be switched on: it asks for an address and has no coupon, and the coupon is the code that gets sent. Choose one and save.",
+        "notFound": "The window “{name}” no longer exists: someone may have deleted it.",
+        "forbidden": "You do not have permission or your session has expired. Sign in again and try again.",
+        "failed": "“{name}” could not be changed. Try again.",
+        "timeout": "The server did not answer in time: “{name}” may or may not have changed. Reload the page to check.",
+        "generic": "Something went wrong. Try again."
       }
     },
     "calendar": {

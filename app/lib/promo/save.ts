@@ -500,17 +500,17 @@ type SwitchedRow = Pick<
 /**
  * Switches a window on or off (`{ id, enabled }`, strict; the switch a real
  * boolean). It writes `enabled`, `updated_at` and `updated_by` and NOTHING
- * else, so the switch in the list never undoes an edit somebody is making,
+ * else, so the window's switch never undoes an edit somebody is making,
  * and it bumps the version, so a page opened before it is stale on its next
  * save. Switching ON is judged as a save that is on: the window must exist
  * (`not_found`); a window that asks for an address must name a coupon, the
  * save's own rule (`isCaptureWithoutCoupon`), refused as the save refuses it,
- * `invalid` on the field `couponCode` (the card says «couponRequired»); its
- * coupon must exist (`unknown_coupon`, said with no field: the list has none),
+ * `invalid` on the field `couponCode` (the page says «couponRequired»); its
+ * coupon must exist (`unknown_coupon`, said with no field),
  * and it must not share a moment with another window that is on (`overlaps`,
  * naming it). Switching OFF is never refused but for a window that is not
  * there, so a window left on that a save would refuse can always be switched
- * off. No version is asked: what it changes is one column, and the list's
+ * off. No version is asked: what it changes is one column, and the
  * switch shows the state it read.
  */
 export async function setPromoWindowEnabledCore(

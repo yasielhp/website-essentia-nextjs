@@ -262,17 +262,14 @@ describe("every key the code builds has a text", () => {
       ["captureSends", "captureNoCoupon", "emailField"],
     ],
     ["settings.welcomeWindow.delete.errors", PROMO_DELETE_ERROR_KEYS],
-    ["settings.welcomeWindow.card.switchErrors", WELCOME_SWITCH_ERROR_KEYS],
+    ["settings.welcomeWindow.switchErrors", WELCOME_SWITCH_ERROR_KEYS],
     // `t(state)` of the row's pill, every state `card-status.ts` can give.
     [
       "settings.welcomeWindow.card.state",
       ["showing", "scheduled", "ended", "blocked", "off", "unreadable"],
     ],
     // The columns of the table's head, built from their names.
-    [
-      "settings.welcomeWindow.card.table",
-      ["name", "state", "dates", "coupon", "switch"],
-    ],
+    ["settings.welcomeWindow.card.table", ["state", "name", "dates", "coupon"]],
     // The crumbs of a new window's page and of a window's, while it is read.
     ["breadcrumbs.leaves", ["newWelcomeWindow", "editWelcomeWindow"]],
   ];

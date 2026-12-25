@@ -99,20 +99,10 @@ const listOf = (
   known: CouponsKnown = coupons,
 ): WelcomeCardList => cardListOf({ windows, coupons: known, at: NOW });
 
-const IDLE = { busyId: null, problem: null, onToggle: () => {} };
 const view = (
   list: WelcomeCardList | "failed" | null,
   locale: "es" | "en" = "es",
-  switches: {
-    busyId: string | null;
-    problem: string | null;
-    onToggle: () => void;
-  } = IDLE,
-) =>
-  render(
-    <WelcomeWindowsView list={list} onRetry={() => {}} switches={switches} />,
-    locale,
-  );
+) => render(<WelcomeWindowsView list={list} onRetry={() => {}} />, locale);
 
 /** The desktop table, alone (the cards for phones are drawn too, under it). */
 const tableOf = (html: string) =>
@@ -192,20 +182,14 @@ describe("the card", () => {
 });
 
 describe("the table", () => {
-  test("has the columns Nombre, Estado, Fechas, Cupón and the switch", () => {
+  test("has the state first, then Nombre, Fechas and Cupón", () => {
     const head = tableOf(view(THREE())).match(/<thead[\s\S]*?<\/thead>/)?.[0];
     const columns = [...(head ?? "").matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(
       (m) => m[1],
     );
-    expect(columns).toEqual([
-      "Nombre",
-      "Estado",
-      "Fechas",
-      "Cupón",
-      "Encendida",
-    ]);
+    expect(columns).toEqual(["Estado", "Nombre", "Fechas", "Cupón"]);
     const english = tableOf(view(THREE(), "en"));
-    for (const column of ["Name", "State", "Dates", "Coupon", "On"]) {
+    for (const column of ["State", "Name", "Dates", "Coupon"]) {
       expect(english).toContain(`>${column}</th>`);
     }
   });
@@ -237,14 +221,14 @@ describe("the table", () => {
           startsAt: "2026-11-01T00:00:00.000Z",
           endsAt: "2026-11-30T23:59:59.999Z",
         }),
-        summary(C, { name: "Apagada", enabled: false }),
+        summary(C, { name: "Parada", enabled: false }),
       ]),
     );
     expect(rowOf(html, "Ahora")).toContain("bg-green-100 text-green-800");
     expect(rowOf(html, "Ahora")).toContain(">Sale ahora<");
     expect(rowOf(html, "Sin texto")).toContain(">Terminada<");
-    expect(rowOf(html, "Apagada")).toContain("bg-sand-100 text-petroleum-500");
-    expect(rowOf(html, "Apagada")).toContain(">Apagada<");
+    expect(rowOf(html, "Parada")).toContain("bg-sand-100 text-petroleum-500");
+    expect(rowOf(html, "Parada")).toContain(">Inactiva<");
   });
 
   test.each([
@@ -254,7 +238,7 @@ describe("the table", () => {
       "bg-petroleum-50 text-petroleum-700",
     ],
     [
-      "Encendida, pero no sale",
+      "Activa, pero no sale",
       {
         content: {
           es: { eyebrow: "", title: "", body: "", button: "", url: "" },
@@ -279,16 +263,15 @@ describe("the table", () => {
       ),
       "Bienvenida",
     );
-    expect(row).toContain(">Encendida, pero no sale<");
+    expect(row).toContain(">Activa, pero no sale<");
     expect(row).not.toContain("bg-green-100");
   });
 
-  test("a row that cannot be read says so, in red, with no switch and nothing to judge", () => {
+  test("a row that cannot be read says so, in red, with nothing to judge", () => {
     const html = view(listOf([summary(A, null)]));
     const row = rowOf(html, "Rota");
     expect(row).toContain(">No se puede leer<");
     expect(row).toContain("bg-red-100 text-red-700");
-    expect(row).not.toContain('role="switch"');
     expect(row).toContain(">—<");
   });
 
@@ -319,43 +302,13 @@ describe("the table", () => {
     expect(view(listOf([summary(A)]), "en")).toContain(">No dates<");
   });
 
-  test("each window that can be read has its switch, named by the window, showing what is saved", () => {
-    const html = view(THREE());
-    expect(rowOf(html, "Bienvenida")).toMatch(
-      /role="switch" aria-checked="true" aria-label="Encender o apagar la ventana Bienvenida"/,
+  test("no switch in the list, on a wide screen or on a phone: a window is switched on its own page", () => {
+    expect(view(THREE())).not.toContain('role="switch"');
+    const source = readFileSync(
+      join(import.meta.dir, "welcome-window-card.tsx"),
+      "utf8",
     );
-    expect(rowOf(html, "Vieja")).toMatch(/role="switch" aria-checked="false"/);
-    // The table and the phone's cards each have their switch, with ids of their own.
-    expect(html).toContain(`id="welcome-switch-${A}-table"`);
-    expect(html).toContain(`id="welcome-switch-${A}-card"`);
-  });
-
-  test("while one switch waits, every switch waits: none can be pressed twice or into each other", () => {
-    const html = view(THREE(), "es", { ...IDLE, busyId: A });
-    const switches = [...html.matchAll(/<button[^>]*role="switch"[^>]*>/g)];
-    expect(switches.length).toBe(6);
-    for (const [button] of switches) {
-      expect(button).toContain('aria-busy="true"');
-      expect(button).toMatch(/\sdisabled=""/);
-    }
-    for (const [button] of [
-      ...view(THREE()).matchAll(/<button[^>]*role="switch"[^>]*>/g),
-    ]) {
-      expect(button).not.toMatch(/\sdisabled=""/);
-    }
-  });
-
-  test("a switch that did not move says why next to the table, as an alert, above it", () => {
-    const html = view(THREE(), "es", {
-      ...IDLE,
-      problem:
-        "No se puede encender “Enero”: sus fechas chocan con la ventana “Bienvenida”, que está encendida.",
-    });
-    const alert = html.indexOf('role="alert"');
-    expect(alert).toBeGreaterThan(-1);
-    expect(alert).toBeLessThan(html.indexOf("<table"));
-    expect(html).toContain("chocan con la ventana “Bienvenida”");
-    expect(view(THREE())).not.toContain('role="alert"');
+    expect(source).not.toContain("setPromoWindowEnabled");
   });
 
   test("on a phone the same rows are cards, each with its state, dates and coupon labelled", () => {
@@ -478,7 +431,7 @@ describe("empty, loading and failed", () => {
           }),
         ]),
       ]) {
-        const html = view(list, locale, { ...IDLE, problem: "x" });
+        const html = view(list, locale);
         expect(html).not.toContain("settings.welcomeWindow");
         expect(html).not.toContain("dashboard.settings");
       }
@@ -486,42 +439,6 @@ describe("empty, loading and failed", () => {
         "settings.welcomeWindow",
       );
     }
-  });
-});
-
-describe("pressing a switch, in the source", () => {
-  const source = readFileSync(
-    join(import.meta.dir, "welcome-window-card.tsx"),
-    "utf8",
-  ).replace(/\s+/g, " ");
-
-  test("it writes the switch alone, through the windows' own action, and nothing while another waits", () => {
-    expect(source).toContain(
-      "setPromoWindowEnabled(getAccessToken(), { id: row.id, enabled, })",
-    );
-    expect(source).toContain(
-      "if (busyId !== null || row.enabled === null) return;",
-    );
-  });
-
-  test("what the answer means is the shared decision; a refusal leaves the list as it was and is said, a success shows and reads the list again", () => {
-    expect(source).toContain("const outcome = switchOutcome(reply);");
-    expect(source).toContain("withEnabled(now.data, row.id, enabled)");
-    // On success: shown at once, then read again.
-    const done = source.indexOf('if (outcome.kind === "done")');
-    const refused = source.indexOf("} else {", done);
-    expect(source.slice(done, refused)).toContain("reread();");
-    // A refusal moves nothing: no `withEnabled` after it.
-    expect(source.slice(refused, refused + 400)).not.toContain("withEnabled");
-    expect(source.slice(refused, refused + 400)).toContain("setProblem(");
-    expect(source.slice(refused, refused + 400)).toContain(
-      "if (outcome.reread) reread();",
-    );
-  });
-
-  test("a read again does not blank the table: only Retry after a failure shows the loading shape", () => {
-    expect(source).toContain("const reread = () => setAttempt((n) => n + 1);");
-    expect(source.match(/setLoad\(\{ kind: "loading" \}\)/g)).toHaveLength(1);
   });
 });
 

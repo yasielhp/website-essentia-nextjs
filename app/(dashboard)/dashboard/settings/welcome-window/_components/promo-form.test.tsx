@@ -116,8 +116,8 @@ describe("what the page opens as", () => {
   test("in Spanish: the window's name as the title, the switch, the wait, the four cards and the picture", () => {
     const html = render();
     expect(html).toMatch(/<h1[^>]*>Bienvenida · apertura<\/h1>/);
-    expect(html).toContain("Encendida");
-    expect(html).toContain('role="switch"');
+    expect(html).toContain(">Activo<");
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(html).toMatch(/name="delaySeconds"[^>]*value="7"/);
     for (const section of [
       "Nombre",
@@ -172,7 +172,7 @@ describe("what the page opens as", () => {
 
   test("a window that is off opens as off", () => {
     const html = render({ setting: setting({ enabled: false }) });
-    expect(html).toContain("Apagada");
+    expect(html).toContain(">Inactivo<");
     expect(html).toMatch(/role="switch"[^>]*aria-checked="false"/);
   });
 
@@ -187,7 +187,7 @@ describe("what the page opens as", () => {
     expect(html).toMatch(/role="switch"[^>]*aria-checked="false"/);
     expect(html).toMatch(/<input[^>]*name="name"[^>]*value=""/);
     // A window not made yet has no state to tell, and nothing to delete.
-    expect(html).not.toContain("Apagada");
+    expect(html).not.toContain("Inactivo");
     expect(html).not.toContain("Eliminar");
     expect(html).not.toContain("data-incomplete");
     expect(html).not.toContain('role="status"');
@@ -477,9 +477,9 @@ describe("the save is assembled in one place, with the token and the version", (
     );
   });
 
-  test("it does not spell the version or the window out anywhere else; the token is taken once per call (the save's, and the delete's)", () => {
+  test("it does not spell the version or the window out anywhere else; the token is taken once per call (the save's, the delete's and the switch's)", () => {
     expect(form).not.toContain("expectedUpdatedAt");
-    expect(form.match(/getAccessToken\(\)/g)).toHaveLength(2);
+    expect(form.match(/getAccessToken\(\)/g)).toHaveLength(3);
     expect(form.match(/submitPromo\(/g)).toHaveLength(1);
     expect(form.match(/deletePromo\(/g)).toHaveLength(1);
   });
@@ -1108,8 +1108,6 @@ describe("what the modal says and offers", () => {
         "save",
         "saving",
         "statusBlocked",
-        "statusOff",
-        "statusOn",
       ]);
     }
   });
@@ -1138,16 +1136,59 @@ describe("which question is asked, from the page's two ways of asking", () => {
   });
 });
 
+describe("the switch of the window's state", () => {
+  const switches = (html: string) =>
+    [...html.matchAll(/<button[^>]*role="switch"[^>]*>/g)].map((m) => m[0]);
+
+  test("a saved window has ONE, in the header before the form, named by the window", () => {
+    const html = render();
+    const found = switches(html);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('id="promo-state-switch"');
+    expect(found[0]).toContain(
+      'aria-label="Activar o desactivar la ventana Bienvenida · apertura"',
+    );
+    expect(html.indexOf(found[0]!)).toBeLessThan(html.indexOf("<form"));
+    expect(switches(render({ locale: "en" }))[0]).toContain(
+      'aria-label="Switch the window Bienvenida · apertura on or off"',
+    );
+  });
+
+  test("a new window, or one that cannot be read, has it in the form: there is nothing saved to switch", () => {
+    for (const html of [
+      render({ windowId: null, setting: defaultPromoModal(), updatedAt: null }),
+      render({ unreadable: true, setting: defaultPromoModal() }),
+    ]) {
+      const found = switches(html);
+      expect(found).toHaveLength(1);
+      expect(found[0]).not.toContain("promo-state-switch");
+      expect(html.indexOf(found[0]!)).toBeGreaterThan(html.indexOf("<form"));
+      expect(html).toContain(">Activo<");
+    }
+  });
+
+  test("it writes the switch alone, at once, and tells the form the version it wrote", () => {
+    const src = sourceOf("promo-form.tsx").replace(/\s+/g, " ");
+    expect(src).toContain(
+      "await setPromoWindowEnabled(getAccessToken(), { id: ui.windowId, enabled, })",
+    );
+    expect(src).toContain(
+      'dispatch({ type: "switched", enabled, updatedAt: outcome.updatedAt });',
+    );
+    expect(src).toContain('dispatch({ type: "switchFailed" });');
+  });
+});
+
 describe("the pill of the window's state: amber when it is on and nobody would see it", () => {
   const pill = (html: string) =>
     html.match(
       /<span class="inline-flex items-center rounded-full[^"]*">([^<]*)<\/span>/,
     );
 
-  test("on and working: green 'Encendida'", () => {
+  test("on and working: no pill, the switch says it", () => {
     const html = render();
-    expect(pill(html)?.[1]).toBe("Encendida");
-    expect(pill(html)?.[0]).toContain("bg-green-100");
+    expect(pill(html)).toBeNull();
+    expect(html).toContain(">Activo<");
   });
 
   test("on, naming a coupon that has expired: amber, and says it does not show", () => {
@@ -1157,7 +1198,7 @@ describe("the pill of the window's state: amber when it is on and nobody would s
         coupons: [listed({ endsAt: "2020-01-01T00:00:00.000Z" })],
       },
     });
-    expect(pill(html)?.[1]).toBe("Encendida, pero no sale");
+    expect(pill(html)?.[1]).toBe("Activa, pero no sale");
     expect(pill(html)?.[0]).toContain("bg-yellow-100");
     expect(pill(html)?.[0]).not.toContain("bg-green-100");
     expect(
@@ -1180,19 +1221,19 @@ describe("the pill of the window's state: amber when it is on and nobody would s
           coupons: { status: "ready", coupons: [listed({ code: "X" })] },
         }),
       )?.[1],
-    ).toBe("Encendida, pero no sale");
+    ).toBe("Activa, pero no sale");
     expect(
       pill(
         render({ setting: setting({ content: defaultPromoModal().content }) }),
       )?.[1],
-    ).toBe("Encendida, pero no sale");
+    ).toBe("Activa, pero no sale");
   });
 
-  test("one language written and the other not is still working: green", () => {
-    expect(pill(render())?.[1]).toBe("Encendida");
+  test("one language written and the other not is still working: no pill", () => {
+    expect(pill(render())).toBeNull();
   });
 
-  test("off: the grey 'Apagada', whatever its coupon", () => {
+  test("off: no pill, whatever its coupon", () => {
     const html = render({
       setting: setting({ enabled: false }),
       coupons: {
@@ -1200,8 +1241,8 @@ describe("the pill of the window's state: amber when it is on and nobody would s
         coupons: [listed({ endsAt: "2020-01-01T00:00:00.000Z" })],
       },
     });
-    expect(pill(html)?.[1]).toBe("Apagada");
-    expect(pill(html)?.[0]).toContain("bg-sand-100");
+    expect(pill(html)).toBeNull();
+    expect(html).toContain(">Inactivo<");
   });
 
   test("the pill is the window as SAVED, not as typed (the source judges the baseline)", () => {
@@ -1307,10 +1348,10 @@ describe("a refusal for an overlap", () => {
 
   test("in the owner's words, in both languages, with and without the other's name", () => {
     expect(es.settings.welcomeWindow.errors.overlapsWith).toBe(
-      "Las fechas chocan con la ventana “{name}”, que está encendida.",
+      "Las fechas chocan con la ventana “{name}”, que está activa.",
     );
     expect(es.settings.welcomeWindow.errors.overlaps).toBe(
-      "Las fechas chocan con otra ventana que está encendida.",
+      "Las fechas chocan con otra ventana que está activa.",
     );
     expect(en.settings.welcomeWindow.errors.overlapsWith).toBe(
       "The dates clash with the window “{name}”, which is on.",

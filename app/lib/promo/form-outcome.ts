@@ -38,7 +38,11 @@ import type { PromoField } from "./schema";
  *  - AFTER A STALE ANSWER THERE IS NOTHING TO SAVE: the window changed under
  *    the form, saving again would only be refused again, so Save stays off
  *    until the page is reloaded.
- *  - A SAVE AND A DELETE NEVER OVERLAP: each is off while the other runs.
+ *  - A SAVE, A DELETE AND THE SWITCH NEVER OVERLAP: each is off while another
+ *    runs.
+ *  - THE SWITCH SAVES AT ONCE and moves nothing but itself: what is typed stays
+ *    typed, and the version it wrote is the one the next save names, so that
+ *    save is not refused for a change this same page made.
  */
 
 /** Why a banner asks for the page, or the list, to be looked at again. */
@@ -64,6 +68,8 @@ export type PromoUi = {
   /** A creation of this form got no answer: it may exist, so nothing more is created from here. */
   createMaybe: boolean;
   submitting: boolean;
+  /** The switch of the window's state is saving. */
+  switching: boolean;
   /** The page is being left or reloaded on purpose: nothing unsaved is worth asking about. */
   leaving: boolean;
   /** The window this page edits; null until it has been created. */
@@ -91,6 +97,7 @@ export function initialUi(
     banner: null,
     createMaybe: false,
     submitting: false,
+    switching: false,
     leaving: false,
     windowId,
     expectedAt,
@@ -122,46 +129,65 @@ export type PromoEvent =
   /** The question was answered "yes": the delete runs. */
   | { type: "deleteStart" }
   | { type: "deleteOutcome"; outcome: PromoDeleteOutcome }
+  /** The state switch was pressed: it saves at once. */
+  | { type: "switchStart" }
+  /** It landed: the window is as `enabled` says, at that version. */
+  | { type: "switched"; enabled: boolean; updatedAt: string | null }
+  /** It did not move, or its answer never came. */
+  | { type: "switchFailed" }
   /** The page is about to be left or reloaded on purpose. */
   | { type: "leave" };
 
 /**
- * Whether Save may be pressed: not while a save or a delete runs, not after
+ * Whether Save may be pressed: not while a save, a delete or the switch runs, not after
  * the window changed under the form, and not after a creation whose answer is
  * unknown.
  */
 export function canSave(ui: PromoUi): boolean {
   return (
     !ui.submitting &&
+    !ui.switching &&
     !ui.deletion.busy &&
     ui.banner !== "stale" &&
     !ui.createMaybe
   );
 }
 
-/** Whether «Eliminar» may be pressed: only a window that exists, and not while a save or a delete runs. */
+/**
+ * Whether «Eliminar» and the state switch may be pressed: only on a window that
+ * exists, and not while a save, a delete or the switch runs.
+ */
 export function canDelete(ui: PromoUi): boolean {
   return (
-    ui.windowId !== null && !ui.submitting && !ui.deletion.busy && !ui.leaving
+    ui.windowId !== null &&
+    !ui.submitting &&
+    !ui.switching &&
+    !ui.deletion.busy &&
+    !ui.leaving
   );
 }
 
 /** What moves the window's span or its switch: an overlap refusal was about them. */
 const CLASH_FIELDS = ["enabled", "startsOn", "endsOn"] as const;
 
+/** The errors without the marks of an overlap (a date that is wrong for another reason keeps its own). */
+function withoutClash(errors: PromoFormErrors): PromoFormErrors {
+  const kept = { ...errors };
+  for (const field of ["startsAt", "endsAt"] as const) {
+    if (kept[field] === "overlaps") delete kept[field];
+  }
+  return kept;
+}
+
 export function reduce(ui: PromoUi, event: PromoEvent): PromoUi {
   switch (event.type) {
     case "edit": {
-      const errors = { ...ui.errors };
-      for (const field of event.clears ?? []) delete errors[field];
       // An overlap is about the dates AND the switch: changing either is
-      // answering it, so its marks go (a date that is wrong for another
-      // reason keeps its own).
-      if (CLASH_FIELDS.some((key) => key in event.patch)) {
-        for (const field of ["startsAt", "endsAt"] as const) {
-          if (errors[field] === "overlaps") delete errors[field];
-        }
-      }
+      // answering it, so its marks go.
+      const errors = CLASH_FIELDS.some((key) => key in event.patch)
+        ? withoutClash(ui.errors)
+        : { ...ui.errors };
+      for (const field of event.clears ?? []) delete errors[field];
       return {
         ...ui,
         state: { ...ui.state, ...event.patch },
@@ -187,6 +213,30 @@ export function reduce(ui: PromoUi, event: PromoEvent): PromoUi {
         banner: null,
         submitting: true,
       };
+
+    case "switchStart":
+      if (!canDelete(ui)) return ui;
+      return { ...ui, switching: true };
+
+    case "switchFailed":
+      return { ...ui, switching: false };
+
+    case "switched": {
+      const clashed = ui.notice === "overlaps";
+      return {
+        ...ui,
+        switching: false,
+        initial: { ...ui.initial, enabled: event.enabled },
+        state: { ...ui.state, enabled: event.enabled },
+        errors: withoutClash(ui.errors),
+        notice: clashed ? null : ui.notice,
+        clash: clashed ? null : ui.clash,
+        expectedAt:
+          event.updatedAt === null
+            ? ui.expectedAt
+            : laterOf(ui.expectedAt, event.updatedAt),
+      };
+    }
 
     case "leave":
       return { ...ui, leaving: true };

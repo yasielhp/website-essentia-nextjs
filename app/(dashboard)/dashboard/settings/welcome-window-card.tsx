@@ -8,17 +8,14 @@ import { IconPlus } from "@/components/ui/icons";
 import { LoadWhenVisible } from "@/components/dashboard/load-when-visible";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
 import { listCoupons } from "@/actions/coupons";
-import { listPromoWindows, setPromoWindowEnabled } from "@/actions/promo-modal";
+import { listPromoWindows } from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useKeepAnchorInView } from "@/hooks/use-keep-anchor-in-view";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
 import { makeFormat } from "@/lib/coupons/form-summary";
 import {
   cardListOf,
   loadWelcomeData,
-  switchOutcome,
-  withEnabled,
   type WelcomeCardData,
   type WelcomeCardList,
   type WelcomeRow,
@@ -29,7 +26,6 @@ import {
   newWelcomeWindowHref,
   welcomeWindowHref,
 } from "@/lib/promo/routes";
-import { MessageSwitch } from "./messages/email/message-switch";
 
 const PILL =
   "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
@@ -59,11 +55,10 @@ const ROW_LINK =
 /**
  * A click anywhere on a row opens the window through its own link (the coupon
  * table's rule), so the navigation is the link's and nothing is done twice
- * when the link itself was clicked. The switch is its own: pressing it must
- * not open the page.
+ * when the link itself was clicked.
  */
 function openRow(event: MouseEvent<HTMLElement>) {
-  if ((event.target as HTMLElement).closest('a, button, [role="switch"]')) {
+  if ((event.target as HTMLElement).closest("a, button")) {
     return;
   }
   const link =
@@ -76,21 +71,6 @@ function openRow(event: MouseEvent<HTMLElement>) {
   link.click();
 }
 
-/** Which of the two drawings of the table a switch is in: both are in the page (CSS decides). */
-type Layout = "table" | "card";
-
-const switchId = (id: string, layout: Layout) =>
-  `welcome-switch-${id}-${layout}`;
-
-/** What the table needs to press a switch: which one is waiting, why the last one did not move, and the press. */
-export type WelcomeSwitches = {
-  /** The window whose switch is waiting; while one waits, every switch does. */
-  busyId: string | null;
-  /** Why the last press did not move its switch, in words; said next to the table. */
-  problem: string | null;
-  onToggle: (row: WelcomeRow) => void;
-};
-
 /** The state of a row as a pill. */
 function StatePill({ state }: { state: WelcomeRowState }) {
   const t = useTranslations("dashboard.settings.welcomeWindow.card.state");
@@ -100,7 +80,8 @@ function StatePill({ state }: { state: WelcomeRowState }) {
 /**
  * What the card shows while it reads, and what it shows of the list: a table
  * of the windows (a table on a wide screen and a list of cards on a phone, as
- * the coupons' list does, both drawn from the same words). The table is all
+ * the coupons' list does, both drawn from the same words), the state first. A
+ * window is switched on or off on its own page, not here. The table is all
  * there is: which window a visitor sees now is its row's green «Sale ahora»,
  * and what it looks like is on the window's own page (the owner asked for the
  * preview off this card, 2026-12-07). A plain component over a list the pure
@@ -110,12 +91,10 @@ function StatePill({ state }: { state: WelcomeRowState }) {
 export function WelcomeWindowsView({
   list,
   onRetry,
-  switches,
 }: {
   /** `null` while the list is being read; `failed` when it could not be. */
   list: WelcomeCardList | "failed" | null;
   onRetry: () => void;
-  switches: WelcomeSwitches;
 }) {
   const t = useTranslations("dashboard.settings.welcomeWindow.card");
   const format = makeFormat(useDashboardLocale());
@@ -163,16 +142,6 @@ export function WelcomeWindowsView({
     return t("dates.none");
   };
   const coupon = (row: WelcomeRow) => row.couponCode ?? t("noValue");
-  const control = (row: WelcomeRow, layout: Layout) =>
-    row.enabled === null ? null : (
-      <MessageSwitch
-        id={switchId(row.id, layout)}
-        label={t("switchLabel", { name: row.name })}
-        checked={row.enabled}
-        busy={switches.busyId !== null}
-        onToggle={() => switches.onToggle(row)}
-      />
-    );
   const link = (row: WelcomeRow, extra = "") => (
     <Link
       href={welcomeWindowHref(row.id)}
@@ -186,14 +155,6 @@ export function WelcomeWindowsView({
 
   return (
     <div className="flex flex-col gap-3">
-      {switches.problem && (
-        <p
-          role="alert"
-          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {switches.problem}
-        </p>
-      )}
       {list.couponsUnchecked && (
         <p className="text-xs text-yellow-800">{t("couponsUnchecked")}</p>
       )}
@@ -204,7 +165,7 @@ export function WelcomeWindowsView({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-sand-100 border-b">
-                {(["name", "state", "dates", "coupon", "switch"] as const).map(
+                {(["state", "name", "dates", "coupon"] as const).map(
                   (column) => (
                     <th key={column} scope="col" className={TH}>
                       {t(`table.${column}`)}
@@ -220,20 +181,17 @@ export function WelcomeWindowsView({
                   onClick={openRow}
                   className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b align-top transition-colors last:border-0"
                 >
-                  <th scope="row" className="px-5 py-3.5 text-left font-normal">
-                    {link(row)}
-                  </th>
                   <td className="px-5 py-3.5">
                     <StatePill state={row.state} />
                   </td>
+                  <th scope="row" className="px-5 py-3.5 text-left font-normal">
+                    {link(row)}
+                  </th>
                   <td className="text-petroleum-500 px-5 py-3.5 text-xs whitespace-nowrap">
                     {dates(row)}
                   </td>
                   <td className="text-petroleum-700 px-5 py-3.5 font-mono text-xs tracking-wide">
                     {coupon(row)}
-                  </td>
-                  <td className="px-5 py-1.5 md:py-2.5">
-                    {control(row, "table")}
                   </td>
                 </tr>
               ))}
@@ -247,12 +205,7 @@ export function WelcomeWindowsView({
             <MobileRowCard
               key={row.id}
               onClick={openRow}
-              title={
-                <span className="flex items-start gap-3">
-                  {control(row, "card")}
-                  {link(row, "inline-flex min-h-11 items-center")}
-                </span>
-              }
+              title={link(row, "inline-flex min-h-11 items-center")}
               facts={[
                 {
                   label: t("table.state"),
@@ -270,28 +223,18 @@ export function WelcomeWindowsView({
 }
 
 /**
- * Reads the list and presses the switches. Called only once the card is near
+ * Reads the list. Called only once the card is near
  * the screen (`LoadWhenVisible` below): one admin call for the windows, and,
  * when one of them names a coupon, a second one for the coupons (every coupon
  * and its uses), which Settings should not pay for just by being opened.
- *
- * A switch saves at once (`setPromoWindowEnabled`, which writes nothing but
- * the switch). While it waits every switch is off, so two presses never answer
- * into each other. A refusal leaves the switch where it was and says why next
- * to the table (an overlap names the other window); one that landed shows at
- * once, and the list is read again behind it, since switching one window can
- * change what the others' states mean.
  */
 function WelcomeWindows() {
-  const t = useTranslations("dashboard.settings.welcomeWindow.card");
   const [load, setLoad] = useState<
     | { kind: "loading" }
     | { kind: "failed" }
     | { kind: "ready"; data: WelcomeCardData }
   >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -308,48 +251,6 @@ function WelcomeWindows() {
     };
   }, [attempt]);
 
-  // Read again without blanking the table: the new list replaces it when it comes.
-  const reread = () => setAttempt((n) => n + 1);
-
-  async function toggle(row: WelcomeRow) {
-    if (busyId !== null || row.enabled === null) return;
-    const enabled = !row.enabled;
-    setBusyId(row.id);
-    setProblem(null);
-    let reply: unknown;
-    try {
-      reply = await setPromoWindowEnabled(getAccessToken(), {
-        id: row.id,
-        enabled,
-      });
-    } catch {
-      reply = undefined;
-    }
-    const outcome = switchOutcome(reply);
-    if (outcome.kind === "done") {
-      setLoad((now) =>
-        now.kind === "ready"
-          ? { kind: "ready", data: withEnabled(now.data, row.id, enabled) }
-          : now,
-      );
-      notifySuccess(
-        t(enabled ? "switch.turnedOn" : "switch.turnedOff", {
-          name: row.name,
-        }),
-      );
-      reread();
-    } else {
-      setProblem(
-        t(`switchErrors.${outcome.problem}`, {
-          name: row.name,
-          other: outcome.clash?.name ?? "",
-        }),
-      );
-      if (outcome.reread) reread();
-    }
-    setBusyId(null);
-  }
-
   return (
     <WelcomeWindowsView
       list={
@@ -361,12 +262,7 @@ function WelcomeWindows() {
       }
       onRetry={() => {
         setLoad({ kind: "loading" });
-        reread();
-      }}
-      switches={{
-        busyId,
-        problem,
-        onToggle: (row) => void toggle(row),
+        setAttempt((n) => n + 1);
       }}
     />
   );
@@ -374,8 +270,8 @@ function WelcomeWindows() {
 
 /**
  * "Welcome window": the windows visitors see when they enter the website, as a
- * table (each with its state, its dates, its coupon and its switch), the one
- * showing now drawn under it, and the way to make a new one. A card of
+ * table (each with its state, its dates and its coupon), and the way to make a
+ * new one. A card of
  * Settings like the others (its own heading, then its content), with the
  * button in the header, to the right of the title and its description, as the
  * WhatsApp templates' card has it. Each window is edited on its own page, a
@@ -408,13 +304,7 @@ export function WelcomeWindowSettings() {
         </Button>
       </div>
       <LoadWhenVisible
-        placeholder={
-          <WelcomeWindowsView
-            list={null}
-            onRetry={() => {}}
-            switches={{ busyId: null, problem: null, onToggle: () => {} }}
-          />
-        }
+        placeholder={<WelcomeWindowsView list={null} onRetry={() => {}} />}
       >
         <WelcomeWindows />
       </LoadWhenVisible>

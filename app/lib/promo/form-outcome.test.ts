@@ -400,3 +400,89 @@ describe("what the server said about the coupon", () => {
     ).toBeNull();
   });
 });
+
+describe("the switch of the window's state", () => {
+  const typed: PromoEvent = { type: "edit", patch: { name: "Otra" } };
+  const on = (updatedAt: string | null = V2): PromoEvent => ({
+    type: "switched",
+    enabled: true,
+    updatedAt,
+  });
+
+  test("while it runs nothing else does: no save, no delete, no second press", () => {
+    const ui = apply(start(), { type: "switchStart" });
+    expect(ui.switching).toBe(true);
+    expect(canSave(ui)).toBe(false);
+    expect(canDelete(ui)).toBe(false);
+    expect(reduce(ui, { type: "submit" })).toBe(ui);
+    expect(reduce(ui, { type: "switchStart" })).toBe(ui);
+  });
+
+  test("it does not start on a window that is not saved, or while a save runs", () => {
+    expect(apply(fresh(), { type: "switchStart" }).switching).toBe(false);
+    expect(
+      apply(start(), { type: "submit" }, { type: "switchStart" }).switching,
+    ).toBe(false);
+  });
+
+  test("landed: the state moves on screen and in the baseline, what is typed stays, and the next save names its version", () => {
+    const ui = apply(start(), typed, { type: "switchStart" }, on());
+    expect(ui.initial).toEqual({ ...BASE, enabled: true });
+    expect(ui.state).toEqual({ ...BASE, enabled: true, name: "Otra" });
+    expect(ui.expectedAt).toBe(V2);
+    expect(canSave(ui)).toBe(true);
+  });
+
+  test("the version never goes back, and an answer without one keeps the one held", () => {
+    expect(apply(start(V2), { type: "switchStart" }, on(V1)).expectedAt).toBe(
+      V2,
+    );
+    expect(apply(start(V1), { type: "switchStart" }, on(null)).expectedAt).toBe(
+      V1,
+    );
+  });
+
+  test("refused: everything stays as it was", () => {
+    const before = apply(start(), typed);
+    expect(
+      apply(before, { type: "switchStart" }, { type: "switchFailed" }),
+    ).toEqual(before);
+  });
+
+  test("switching off answers an overlap: its marks and its notice go, other errors stay", () => {
+    const refused = apply(
+      start(),
+      { type: "submit" },
+      outcome({
+        kind: "refused",
+        errors: {
+          startsAt: "overlaps",
+          endsAt: "overlaps",
+          name: "nameRequired",
+        },
+        notice: "overlaps",
+        clash: { id: NEW_ID, name: "Navidad" },
+      }),
+    );
+    const ui = apply(
+      refused,
+      { type: "switchStart" },
+      { type: "switched", enabled: false, updatedAt: V2 },
+    );
+    expect(ui.errors).toEqual({ name: "nameRequired" });
+    expect(ui.notice).toBeNull();
+    expect(ui.clash).toBeNull();
+  });
+
+  test("a window that changed under the form still cannot be saved after a switch", () => {
+    const ui = apply(
+      start(),
+      { type: "submit" },
+      outcome({ kind: "stale" }),
+      { type: "switchStart" },
+      on(),
+    );
+    expect(ui.banner).toBe("stale");
+    expect(canSave(ui)).toBe(false);
+  });
+});

@@ -6,7 +6,6 @@ import {
   switchOutcome,
   WELCOME_SWITCH_ERROR_KEYS,
   windowsFrom,
-  withEnabled,
   type WelcomeCardData,
   type WelcomeCardDeps,
 } from "./card-status";
@@ -261,17 +260,6 @@ describe("the table and the window showing now", () => {
         .couponsUnchecked,
     ).toBe(false);
   });
-
-  test("a switch that landed shows at once: only that window moves", () => {
-    const before = data([summary({}, A), summary({ enabled: false }, B)]);
-    const after = withEnabled(before, B, true);
-    expect(after.windows[1]!.window?.enabled).toBe(true);
-    expect(after.windows[0]).toBe(before.windows[0]);
-    expect(before.windows[1]!.window?.enabled).toBe(false);
-    // A row that cannot be read has no switch to move.
-    const broken = data([summary(null, C)]);
-    expect(withEnabled(broken, C, true)).toEqual(broken);
-  });
 });
 
 describe("the answer of the list is checked, not trusted", () => {
@@ -452,14 +440,19 @@ describe("reading it", () => {
   });
 });
 
-describe("what a press of a row's switch means", () => {
+describe("what a press of a window's switch means", () => {
   test("it landed", () => {
     expect(
       switchOutcome({ ok: true, id: A, updatedAt: V, couponWarning: null }),
-    ).toEqual({ kind: "done" });
+    ).toEqual({ kind: "done", updatedAt: V });
+    // An answer with no version: the page keeps the one it has.
+    expect(switchOutcome({ ok: true })).toEqual({
+      kind: "done",
+      updatedAt: null,
+    });
   });
 
-  test("an overlap names the other window when the server did, and the list is not read again (nothing moved)", () => {
+  test("an overlap names the other window when the server did", () => {
     expect(
       switchOutcome({
         ok: false,
@@ -471,29 +464,24 @@ describe("what a press of a row's switch means", () => {
       kind: "refused",
       problem: "overlapsWith",
       clash: { id: B, name: "Navidad" },
-      reread: false,
     });
     expect(switchOutcome({ ok: false, error: "overlaps" })).toEqual({
       kind: "refused",
       problem: "overlaps",
       clash: null,
-      reread: false,
     });
   });
 
-  test("a window that is gone, or an answer that never came, reads the list again", () => {
+  test("a window that is gone, or an answer that never came, says so", () => {
     expect(switchOutcome({ ok: false, error: "not_found" })).toMatchObject({
       problem: "notFound",
-      reread: true,
     });
     expect(switchOutcome({ ok: false, error: "timeout" })).toMatchObject({
       problem: "timeout",
-      reread: true,
     });
     // A call that threw (the network): it may have moved.
     expect(switchOutcome(undefined)).toMatchObject({
       problem: "timeout",
-      reread: true,
     });
   });
 
@@ -502,12 +490,10 @@ describe("what a press of a row's switch means", () => {
       kind: "refused",
       problem: "unknownCoupon",
       clash: null,
-      reread: false,
     });
     for (const error of ["forbidden", "failed"] as const) {
       expect(switchOutcome({ ok: false, error })).toMatchObject({
         problem: error,
-        reread: false,
       });
     }
     for (const reply of [
@@ -526,7 +512,6 @@ describe("what a press of a row's switch means", () => {
       kind: "refused",
       problem: "couponRequired",
       clash: null,
-      reread: false,
     });
     expect(
       switchOutcome({ ok: false, error: "invalid", field: "startsAt" }),

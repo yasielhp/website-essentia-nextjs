@@ -14,6 +14,7 @@ import {
 import {
   createPromoWindow,
   deletePromoWindow,
+  setPromoWindowEnabled,
   updatePromoWindow,
 } from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
@@ -22,6 +23,7 @@ import { enterWouldSubmit } from "@/utils/enter-key";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { makeFormat } from "@/lib/coupons/form-summary";
+import { switchOutcome } from "@/lib/promo/card-status";
 import { couponOptions, type CouponOption } from "@/lib/promo/coupon-options";
 import { readBadDates } from "@/lib/promo/bad-dates";
 import { DISCARD_RETURN_TO, discardAsk } from "@/lib/promo/discard";
@@ -69,6 +71,7 @@ import {
 } from "@/lib/promo/schema";
 import { closeDecision } from "../../messages/whatsapp/close-decision";
 import { ConfirmDialog } from "../../messages/email/confirm-dialog";
+import { MessageSwitch } from "../../messages/email/message-switch";
 import { MessagePageHeader } from "../../messages/email/page-parts";
 import { Section } from "../../../coupons/_components/field";
 import { PromoField } from "./promo-field";
@@ -86,6 +89,9 @@ const PROMO_NOTICE_ID = "promo-notice";
 
 /** «Eliminar», in the header: where the focus goes back when its question closes. */
 const PROMO_DELETE_ID = "promo-delete-button";
+
+/** The switch of the window's state, in the header. */
+const PROMO_SWITCH_ID = "promo-state-switch";
 
 /** Moves the cursor to the first field that was refused, or brings the first message into view. */
 function focusFirstError(form: HTMLFormElement | null) {
@@ -138,8 +144,13 @@ function secondsOf(text: string): number | null {
  *
  * All the deciding is in `app/lib/promo/` (what each field means, what is sent,
  * what each answer of the server becomes, what to warn of): this file only
- * draws it and presses the buttons. The switch saves with the form (the list's
- * switch in Settings saves at once): one window, one Save.
+ * draws it and presses the buttons.
+ *
+ * THE SWITCH OF A WINDOW THAT EXISTS IS IN THE HEADER AND SAVES AT ONCE (the
+ * owner's decision of 2026-12-25: the list in Settings only says the state),
+ * apart from what is typed: it judges the window as saved, and a refusal is
+ * said under the header with the switch left where it was. A window that is not
+ * saved yet, or that cannot be read, has the switch in the form, saved with it.
  */
 export function PromoForm({
   windowId,
@@ -178,6 +189,8 @@ export function PromoForm({
   const { initial, state, errors, notice, submitting } = ui;
   const [language, setLanguage] = useState<PromoLocale>("es");
   const [asking, setAsking] = useState(false);
+  // Why the last press did not move the switch, in words.
+  const [switchProblem, setSwitchProblem] = useState<string | null>(null);
   // Where the page goes when it is left ON PURPOSE (the banner's reload or its
   // way back to Settings, a delete that landed, a creation that landed): the
   // unsaved-changes guard has to stand down first (its `beforeunload` question
@@ -301,6 +314,7 @@ export function PromoForm({
     }
 
     inFlight.current = true;
+    setSwitchProblem(null);
     dispatch({ type: "submit" });
     const outcome = await submitPromo(
       submitRequest(submitted, ui, getAccessToken(), {
@@ -319,6 +333,36 @@ export function PromoForm({
       setExit({ to: "window", id: outcome.id });
     } else if (outcome.kind === "saved") {
       notifySuccess(t("toasts.saved"));
+    }
+  }
+
+  async function handleSwitch() {
+    if (ui.windowId === null || !canDelete(ui)) return;
+    const enabled = !initial.enabled;
+    const name = initial.name.trim() || t("title");
+    setSwitchProblem(null);
+    dispatch({ type: "switchStart" });
+    let reply: unknown;
+    try {
+      reply = await setPromoWindowEnabled(getAccessToken(), {
+        id: ui.windowId,
+        enabled,
+      });
+    } catch {
+      reply = undefined;
+    }
+    const outcome = switchOutcome(reply);
+    if (outcome.kind === "done") {
+      dispatch({ type: "switched", enabled, updatedAt: outcome.updatedAt });
+      notifySuccess(t(enabled ? "switch.turnedOn" : "switch.turnedOff"));
+    } else {
+      dispatch({ type: "switchFailed" });
+      setSwitchProblem(
+        t(`switchErrors.${outcome.problem}`, {
+          name,
+          other: outcome.clash?.name ?? "",
+        }),
+      );
     }
   }
 
@@ -384,22 +428,38 @@ export function PromoForm({
       ? t("form.newTitle")
       : initial.name.trim() || t("title");
 
+  // Until a save lands: after it, what is saved is a window that reads.
+  const stillUnreadable = unreadable && ui.expectedAt === updatedAt;
+  // The switch saves at once only for a window that is saved and can be read.
+  const switchInHeader = windowId !== null && !stillUnreadable;
+
   return (
     <div className="flex flex-col gap-6">
       <MessagePageHeader
         title={title}
         status={
-          // A window not made yet has no state to tell.
-          ui.windowId === null
-            ? null
-            : !initial.enabled
-              ? { text: t("form.statusOff"), tone: "default" }
-              : savedBlocked
-                ? { text: t("form.statusBlocked"), tone: "warning" }
-                : { text: t("form.statusOn"), tone: "custom" }
+          // On and off are the switch's to say; only what it cannot say is
+          // said here: a window that is on and that nobody sees.
+          ui.windowId !== null && savedBlocked
+            ? { text: t("form.statusBlocked"), tone: "warning" }
+            : null
         }
         actions={
           <>
+            {switchInHeader && (
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true" className="text-petroleum-500 text-sm">
+                  {t(initial.enabled ? "switch.on" : "switch.off")}
+                </span>
+                <MessageSwitch
+                  id={PROMO_SWITCH_ID}
+                  label={t("switch.label", { name: title })}
+                  checked={initial.enabled}
+                  busy={!canDelete(ui)}
+                  onToggle={() => void handleSwitch()}
+                />
+              </span>
+            )}
             {windowId !== null && (
               <Button
                 id={PROMO_DELETE_ID}
@@ -427,6 +487,14 @@ export function PromoForm({
       />
       <p className="text-petroleum-400 -mt-3 max-w-2xl text-sm">{t("intro")}</p>
 
+      {switchProblem && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {switchProblem}
+        </p>
+      )}
       {notice && (
         <p
           id={PROMO_NOTICE_ID}
@@ -520,8 +588,7 @@ export function PromoForm({
         </div>
       )}
 
-      {/* Until a save lands: after it, what is saved is a window that reads. */}
-      {unreadable && ui.expectedAt === updatedAt && (
+      {stillUnreadable && (
         <p
           role="status"
           className="rounded-xl bg-yellow-50 px-4 py-3 text-sm text-yellow-800"
@@ -638,15 +705,17 @@ export function PromoForm({
               title={t("sections.when")}
               description={t("when.description")}
             >
-              <ToggleRow
-                checked={state.enabled}
-                onToggle={() =>
-                  change({ enabled: !state.enabled }, ["enabled"])
-                }
-                label={t("enabled.label")}
-                hint={t("enabled.hint")}
-                disabled={submitting}
-              />
+              {!switchInHeader && (
+                <ToggleRow
+                  checked={state.enabled}
+                  onToggle={() =>
+                    change({ enabled: !state.enabled }, ["enabled"])
+                  }
+                  label={t("enabled.label")}
+                  hint={t("enabled.hint")}
+                  disabled={submitting}
+                />
+              )}
               <div className="grid gap-4 sm:grid-cols-3">
                 <PromoField
                   id="promo-delay"
