@@ -131,25 +131,16 @@ const THREE = () =>
   ]);
 
 describe("the card", () => {
-  test("has a heading of its own like the other cards (a second-level heading in a row of the same height) and says what the windows are, and the one rule", () => {
+  test("has a heading of its own like the other cards (a second-level heading in a row of the same height), and no description", () => {
     const html = render(<WelcomeWindowSettings />);
     expect(html).toContain("<h2");
     expect(html).toContain("h-10");
     expect(html).toContain(">Ventana de bienvenida<");
-    expect(html).toContain(
-      "La ventana que ven las visitantes al entrar en la web",
-    );
-    expect(html).toContain("Los cambios pueden tardar un minuto en verse");
-    expect(html).toContain(
-      "dos encendidas no pueden coincidir en ninguna fecha",
-    );
   });
 
   test("and in English", () => {
     const html = render(<WelcomeWindowSettings />, "en");
     expect(html).toContain(">Welcome window<");
-    expect(html).toContain("Changes can take about a minute to show");
-    expect(html).toContain("two that are on cannot share any date");
     expect(html).toContain("Create new");
   });
 
@@ -159,10 +150,10 @@ describe("the card", () => {
       /<a[^>]*href="\/dashboard\/settings\/welcome-window\/new"[^>]*>[\s\S]*Crear nueva[\s\S]*<\/a>/,
     );
     expect(html).not.toContain("Configurar");
-    // Two columns from the top, like the WhatsApp card's header: the title with
-    // its description, and the button to their right (below them on a phone).
+    // Two columns from the top, like the WhatsApp card's header: the title,
+    // and the button to its right (below it on a phone).
     expect(html).toMatch(
-      /<div class="[^"]*mb-6[^"]*flex-col[^"]*sm:flex-row[^"]*sm:items-start[^"]*sm:justify-between[^"]*"><div class="min-w-0"><div class="mb-4 flex h-10 items-center"><h2/,
+      /<div class="[^"]*mb-4[^"]*flex-col[^"]*sm:flex-row[^"]*sm:items-start[^"]*sm:justify-between[^"]*"><div class="flex h-10 items-center"><h2/,
     );
   });
 

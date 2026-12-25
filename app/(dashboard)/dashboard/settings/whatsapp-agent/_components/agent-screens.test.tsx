@@ -1007,13 +1007,13 @@ describe("the corrections", () => {
 });
 
 describe("the card in Settings", () => {
-  test("a heading like the other cards, what it is, and the link to the page", async () => {
+  test("a heading like the other cards and the link to the page, with no description", async () => {
     const { WhatsAppAgentSettings } = await import("../../whatsapp-agent-card");
     const html = render(<WhatsAppAgentSettings />);
     expect(html).toContain("<h2");
     expect(html).toContain(">Agente de WhatsApp<");
     expect(html).toContain('href="/dashboard/settings/whatsapp-agent"');
-    expect(html).toContain("Todavía no está conectado");
+    expect(html).not.toContain("<p");
     expect(render(<WhatsAppAgentSettings />, "en")).toContain(
       ">WhatsApp agent<",
     );

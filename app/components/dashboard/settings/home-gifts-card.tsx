@@ -110,12 +110,7 @@ export function HomeGiftsCard({
         if (!saving && dirty) void save();
       }}
     >
-      <div>
-        <h2 className="font-display text-petroleum-700 text-xl">
-          {t("title")}
-        </h2>
-        <p className="text-petroleum-400 mt-1 text-sm">{t("intro")}</p>
-      </div>
+      <h2 className="font-display text-petroleum-700 text-xl">{t("title")}</h2>
       {gone && (
         <p
           role="status"

@@ -88,15 +88,9 @@ export function EmailPanel() {
 
   const reload = () => setReloadKey((n) => n + 1);
 
-  // While it loads: the tab's own intro (it does not depend on what is read)
-  // and the list in its own shape, so nothing moves when the rows arrive.
+  // While it loads, the list in its own shape, so nothing moves when the rows arrive.
   if (state.status === "loading") {
-    return (
-      <div className="flex flex-col gap-6">
-        <p className="text-petroleum-400 max-w-full text-sm">{t("intro")}</p>
-        <MessageListSkeleton />
-      </div>
-    );
+    return <MessageListSkeleton />;
   }
   if (state.status === "error") {
     return (
@@ -111,7 +105,6 @@ export function EmailPanel() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-petroleum-400 max-w-full text-sm">{t("intro")}</p>
       {waTemplates.status === "error" && (
         <div
           role="alert"

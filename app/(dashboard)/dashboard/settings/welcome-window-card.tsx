@@ -392,16 +392,11 @@ export function WelcomeWindowSettings() {
   useKeepAnchorInView(WELCOME_WINDOW_ANCHOR);
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="mb-4 flex h-10 items-center">
-            <h2 className="font-display text-petroleum-700 text-xl">
-              {t("heading")}
-            </h2>
-          </div>
-          <p className="text-petroleum-400 max-w-full text-sm">
-            {t("intro")} {t("overlapRule")}
-          </p>
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex h-10 items-center">
+          <h2 className="font-display text-petroleum-700 text-xl">
+            {t("heading")}
+          </h2>
         </div>
         <Button
           href={newWelcomeWindowHref()}

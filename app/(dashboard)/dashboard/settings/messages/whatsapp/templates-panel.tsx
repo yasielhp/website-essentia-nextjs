@@ -184,16 +184,10 @@ export function TemplatesPanel({
   return (
     <div>
       {actionsSlot && createPortal(actions, actionsSlot)}
-      {/* In a card, the description lives in the card's own header, beside the
-          button's column; only on its own does the panel draw both. */}
+      {/* In a card, the button lives in the card's own header. */}
       {actionsSlot === undefined && (
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-petroleum-400 max-w-full text-sm">
-              {t("intro")}
-            </p>
-          </div>
-          <div className="flex max-w-full flex-wrap gap-3">{actions}</div>
+        <div className="mb-6 flex max-w-full flex-wrap justify-end gap-3">
+          {actions}
         </div>
       )}
 

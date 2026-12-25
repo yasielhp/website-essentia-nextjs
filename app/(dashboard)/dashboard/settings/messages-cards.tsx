@@ -37,12 +37,7 @@ export function AutomaticMessagesSettings() {
       <LoadWhenVisible
         placeholder={
           // What the panel itself shows while it loads, so nothing jumps.
-          <div className="flex flex-col gap-6">
-            <p className="text-petroleum-400 max-w-full text-sm">
-              {t("intro")}
-            </p>
-            <MessageListSkeleton />
-          </div>
+          <MessageListSkeleton />
         }
       >
         <EmailPanel />
@@ -71,14 +66,11 @@ export function WhatsAppTemplatesSettings() {
           the line under it, centred on it. Neither pushes the other: the table
           starts after the taller one. On a phone they stack, the button's
           column under the description. */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="mb-4 flex h-10 items-center">
-            <h2 className="font-display text-petroleum-700 text-xl">
-              {t("heading")}
-            </h2>
-          </div>
-          <p className="text-petroleum-400 max-w-full text-sm">{t("intro")}</p>
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex h-10 items-center">
+          <h2 className="font-display text-petroleum-700 text-xl">
+            {t("heading")}
+          </h2>
         </div>
         <div ref={setActionsSlot} className="flex shrink-0 self-start" />
       </div>

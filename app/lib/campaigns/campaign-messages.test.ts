@@ -487,12 +487,6 @@ describe("the two sides of an appointment notice", () => {
 });
 
 describe("texts that read the wrong way before", () => {
-  test("the emails 'automatically', not 'only' to clients (which read as 'solely')", () => {
-    expect(locales.es["messages.email.intro"]).toContain(
-      "envía automáticamente a los clientes",
-    );
-    expect(locales.es["messages.email.intro"]).not.toContain("envía solo");
-  });
   test("the reminder is a reminder email two days before", () => {
     expect(locales.es["messages.keyHints.booking_reminder"]).toBe(
       "Un correo de recordatorio unos dos días antes de la cita.",

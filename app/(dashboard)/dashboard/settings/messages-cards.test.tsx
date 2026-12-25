@@ -42,8 +42,7 @@ describe("the two cards of Messages in Settings", () => {
 
   test("nothing is read until the card is near the screen: what is drawn first is the content's own loading shape", () => {
     const email = render(<AutomaticMessagesSettings />);
-    // The intro, and the list's skeleton (busy), not the list.
-    expect(email).toContain("Los correos que el sistema envía automáticamente");
+    // The list's skeleton (busy), not the list.
     expect(email).toContain('aria-busy="true"');
     expect(email).not.toContain('role="switch"');
     const whatsapp = render(<WhatsAppTemplatesSettings />);
@@ -51,31 +50,10 @@ describe("the two cards of Messages in Settings", () => {
     expect(whatsapp).not.toContain("<dialog");
   });
 
-  test("the WhatsApp card's header is two columns from the top: title with its description right under it, and a place for the button and its line", () => {
-    const html = render(<WhatsAppTemplatesSettings />);
-    expect(html).toMatch(
-      /<div class="[^"]*mb-6[^"]*flex-col[^"]*sm:flex-row[^"]*sm:items-start[^"]*sm:justify-between[^"]*"><div class="min-w-0"><div class="mb-4 flex h-10 items-center"><h2[^>]*>Plantillas de WhatsApp<\/h2><\/div><p class="[^"]*text-sm[^"]*">Meta revisa cada plantilla[^<]*<\/p><\/div><div class="[^"]*shrink-0[^"]*self-start[^"]*"><\/div><\/div>/,
+  test("the WhatsApp card's header is the title and a place for the button, on one row, with no description", () => {
+    expect(render(<WhatsAppTemplatesSettings />)).toMatch(
+      /<div class="mb-4 [^"]*sm:flex-row[^"]*sm:justify-between[^"]*"><div class="flex h-10 items-center"><h2[^>]*>Plantillas de WhatsApp<\/h2><\/div><div class="[^"]*shrink-0[^"]*self-start[^"]*"><\/div><\/div>/,
     );
-  });
-
-  test("its vertical rhythm is the other card's: the same heading row, then the description at the same space, then a card gap before what follows", () => {
-    const row = (html: string) =>
-      /<div class="(mb-4 flex h-10 items-center)"><h2/.exec(html)?.[1];
-    expect(row(render(<WhatsAppTemplatesSettings />))).toBe(
-      row(render(<AutomaticMessagesSettings />)),
-    );
-    // The automatic messages card puts its description 24 px above the list; so does this header.
-    expect(render(<WhatsAppTemplatesSettings />)).toContain("mb-6");
-  });
-
-  test("the description is in the header, and the panel does not draw it a second time inside the card", () => {
-    const panel = readFileSync(
-      join(import.meta.dir, "messages/whatsapp/templates-panel.tsx"),
-      "utf8",
-    );
-    expect(panel).toContain("actionsSlot === undefined && (");
-    // Only that branch holds the description.
-    expect(panel.split('t("intro")')).toHaveLength(2);
   });
 
   test("there are no tabs and no page header of its own left in the cards", () => {
