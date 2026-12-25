@@ -2,8 +2,8 @@ import { afterAll, describe, expect, mock, test } from "bun:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import es from "../../../../messages/es/dashboard.json";
-import en from "../../../../messages/en/dashboard.json";
+import es from "../../../../../../messages/es/dashboard.json";
+import en from "../../../../../../messages/en/dashboard.json";
 import {
   WELCOME_AFTER_SILENCE_DAYS,
   WELCOME_OFF,
@@ -23,10 +23,10 @@ mock.module("next/navigation", () => ({
 afterAll(() => {
   mock.module("next/navigation", () => realNavigation);
 });
-const { WhatsAppWelcomeView } = await import("./whatsapp-welcome-card");
+const { WhatsAppWelcomeView } = await import("./welcome-panel");
 
 /**
- * «Bienvenida automática de WhatsApp» in Settings, drawn on the server in both
+ * «Bienvenida automática de WhatsApp» in the WhatsApp agent's page, drawn on the server in both
  * languages and in every state it can be in. A translation key that is missing
  * throws, so every word exists in Spanish and in English. What a save DOES is
  * the server's (`welcome-settings.test.ts`).

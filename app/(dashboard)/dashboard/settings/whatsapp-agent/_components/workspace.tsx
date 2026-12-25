@@ -11,12 +11,13 @@ import { CorrectionsPanel } from "./corrections-panel";
 import { PlaygroundPanel } from "./playground-panel";
 import { PromptEditor } from "./prompt-editor";
 import { useAgentEditor } from "./use-agent-editor";
+import { WhatsAppWelcomeSettings } from "./welcome-panel";
 
-type Tab = "prompt" | "corrections";
-const TABS: readonly Tab[] = ["prompt", "corrections"];
+type Tab = "prompt" | "corrections" | "welcome";
+const TABS: readonly Tab[] = ["prompt", "corrections", "welcome"];
 
 /**
- * The page's two sections, as tabs of ONE page and both kept mounted (the one
+ * The page's three sections, as tabs of ONE page and both kept mounted (the one
  * that is not shown is only hidden): what was typed in the editor survives a
  * visit to the corrections, a conversation of the playground survives it too,
  * and a draft the suggestion just wrote is already in the editor when it is
@@ -25,6 +26,10 @@ const TABS: readonly Tab[] = ["prompt", "corrections"];
  *
  * Unsaved text is protected: a link that would leave the page asks first, and
  * the browser asks before the tab is closed.
+ *
+ * The third is the inbox's automatic welcome: not the agent's (no model writes
+ * it, and it does go out when switched on), but the other thing WhatsApp says
+ * by itself, so the two are set in one place.
  *
  * What is known about the model's key comes from the server with the page
  * (`keyStatus`, never the key) and is kept here, because saving a key in its
@@ -43,8 +48,8 @@ export function AgentWorkspace({
   const [keyStatus, setKeyStatus] = useState(initialKeyStatus);
   const configured = keyStatus === null || keyStatus.source !== "none";
   const [tab, setTab] = useState<Tab>("prompt");
-  // The corrections are read the first time they are opened, not before.
-  const [visited, setVisited] = useState(false);
+  // The corrections and the welcome are read when first opened, not before.
+  const [visited, setVisited] = useState<Tab[]>([]);
   const guard = useUnsavedGuard(
     isDirty(editor.state) && editor.state.busy === null,
   );
@@ -54,7 +59,7 @@ export function AgentWorkspace({
 
   function show(next: Tab) {
     setTab(next);
-    if (next === "corrections") setVisited(true);
+    setVisited((now) => (now.includes(next) ? now : [...now, next]));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -134,7 +139,7 @@ export function AgentWorkspace({
         hidden={tab !== "corrections"}
         className="mt-6"
       >
-        {visited && (
+        {visited.includes("corrections") && (
           <CorrectionsPanel
             configured={configured}
             editor={editor}
@@ -143,6 +148,20 @@ export function AgentWorkspace({
               document.getElementById(tabId("prompt"))?.focus();
             }}
           />
+        )}
+      </div>
+
+      <div
+        id={panelId("welcome")}
+        role="tabpanel"
+        aria-labelledby={tabId("welcome")}
+        hidden={tab !== "welcome"}
+        className="mt-6"
+      >
+        {visited.includes("welcome") && (
+          <section className="border-sand-200 rounded-2xl border bg-white p-6">
+            <WhatsAppWelcomeSettings />
+          </section>
         )}
       </div>
 

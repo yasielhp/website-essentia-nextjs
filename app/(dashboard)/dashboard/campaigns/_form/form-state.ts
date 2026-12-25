@@ -20,6 +20,7 @@ import {
   whatsappBlocks,
 } from "@/lib/campaigns/whatsapp-content";
 import { missingLocales } from "@/lib/campaigns/languages";
+import { anyWords } from "@/lib/campaigns/starting-content";
 import { kindSwitchAllowed } from "@/lib/campaigns/appointment-form";
 import { kindAllowedForChannel } from "@/lib/campaigns/whatsapp-form";
 
@@ -245,6 +246,62 @@ function stepAfterKind(step: Step, kind: CampaignKind, chosen: Chosen): Step {
   }
   return reached as Step;
 }
+
+/**
+ * A saved campaign opens where it was left, with everything already answered
+ * folded above it, and not on its first step alone as if the rest were lost.
+ *
+ * A draft may have been saved at any point, and an audience or an event nobody
+ * picked is stored as the value it starts from. So one of those counts as
+ * picked only when something says so: it differs from that value, or the
+ * content after it is written. Otherwise its step opens to be answered.
+ */
+function reopened(status: CampaignRow["status"], loaded: FormState): FormState {
+  const whatsapp = loaded.channel === "whatsapp";
+  const written =
+    status !== "draft" ||
+    (whatsapp
+      ? Object.values(
+          whatsappBlocks(loaded.content.whatsapp, loaded.audience),
+        ).some((block) => block?.templateId)
+      : anyWords(loaded.content));
+  const audience =
+    written ||
+    loaded.segmentId !== null ||
+    !sameAudience(loaded.audience, EMPTY_AUDIENCE);
+  const eventChanged =
+    written ||
+    JSON.stringify(sorted(loaded.trigger)) !==
+      JSON.stringify(sorted(DEFAULT_TRIGGER[loaded.kind]));
+  const hasTrigger =
+    kindPicksEvent(loaded.kind) || loaded.kind === "appointment";
+  const chosen: Chosen = {
+    channel: true,
+    kind: true,
+    audience,
+    trigger: !kindPicksEvent(loaded.kind) || eventChanged,
+  };
+  let step: Step;
+  if (!audience) step = STEP_OF.audience;
+  else if (hasTrigger && !eventChanged) step = STEP_OF.trigger;
+  else if (!written) step = whatsapp ? STEP_OF.content : STEP_OF.template;
+  else {
+    const complete = validateCampaign({
+      name: loaded.name,
+      channel: loaded.channel,
+      kind: loaded.kind,
+      trigger: loaded.trigger,
+      audience: loaded.audience,
+      content: contentOf(loaded),
+    }).ok;
+    step = complete ? STEP_OF.review : STEP_OF.content;
+  }
+  return { ...loaded, chosen, step };
+}
+
+/** The database hands a trigger's keys back in an order of its own. */
+const sorted = (trigger: CampaignTrigger) =>
+  Object.entries(trigger).sort(([a], [b]) => a.localeCompare(b));
 
 /**
  * The first select left empty, or null. A draft only needs to know what it is
@@ -498,7 +555,7 @@ function reduce(state: FormState, action: FormAction): FormState {
       // holds what the server holds: the channel and the kind it was saved as.
       return { ...state, id: action.id, savedKind: state.kind };
     case "LOAD":
-      return {
+      return reopened(action.campaign.status, {
         ...initialFormState,
         id: action.campaign.id,
         channel: action.campaign.channel ?? "email",
@@ -531,7 +588,7 @@ function reduce(state: FormState, action: FormAction): FormState {
         // The first language it is written in; `settle` sees to it.
         activeLocale: "es",
         pickedContacts: action.picked,
-      };
+      });
     default:
       return state;
   }

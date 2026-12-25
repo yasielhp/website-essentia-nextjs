@@ -10,7 +10,7 @@ import type { FormAction, FormState } from "./form-state";
 import { serviceOptionsIn } from "./service-options";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { ReachFailed } from "./reach-failed";
-import { useAudienceReach } from "./use-audience-reach";
+import type { AudienceCount } from "./use-audience-reach";
 
 /**
  * Who gets an appointment notice: the audience is the appointments, so there
@@ -22,10 +22,12 @@ import { useAudienceReach } from "./use-audience-reach";
 export function AppointmentAudience({
   state,
   dispatch,
+  count,
   onDone,
 }: {
   state: FormState;
   dispatch: Dispatch<FormAction>;
+  count: AudienceCount;
   onDone: () => void;
 }) {
   const t = useTranslations("dashboard.campaigns.audience");
@@ -36,10 +38,7 @@ export function AppointmentAudience({
   // No language picked yet: nothing to count, and nothing to confirm.
   const chosen = state.chosen.audience;
   const reach = chosen ? state.reach : null;
-  const { counting, failed, notReady, retry } = useAudienceReach(
-    state,
-    dispatch,
-  );
+  const { counting, failed, notReady, retry } = count;
 
   const languageOptions: SelectOption<CampaignLanguage | "">[] = [
     { value: "any", label: t("languageAny") },

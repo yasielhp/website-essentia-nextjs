@@ -43,6 +43,7 @@ import { TriggerStep, hasTriggerStep } from "./trigger-step";
 import { TemplateStep } from "./template-step";
 import { ReviewStep } from "./review-step";
 import { WhatsAppStep } from "./whatsapp-step";
+import { useAudienceReach } from "./use-audience-reach";
 import { useWhatsAppTemplates } from "./use-whatsapp-templates";
 import {
   STEP_OF,
@@ -121,6 +122,7 @@ export function CampaignForm({
   // previous campaign), for its folded summary. Not part of the campaign.
   const [startName, setStartName] = useState<string | null>(null);
   const templates = useWhatsAppTemplates(whatsapp, templatesKey);
+  const audienceCount = useAudienceReach(state, dispatch);
 
   const errorText = (code: string) =>
     t.has(`errors.${code}`) ? t(`errors.${code}`) : t("errors.generic");
@@ -531,6 +533,7 @@ export function CampaignForm({
             <AudienceStep
               state={state}
               dispatch={dispatch}
+              count={audienceCount}
               onDone={confirmAudience}
             />
           ))}
@@ -600,6 +603,7 @@ export function CampaignForm({
           <ReviewStep
             state={state}
             templates={templates}
+            audienceCount={audienceCount}
             onLocale={(locale) => dispatch({ type: "SET_LOCALE", locale })}
             onTest={handleTest}
             onSchedule={handleSchedule}

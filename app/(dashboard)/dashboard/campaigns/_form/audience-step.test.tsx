@@ -21,6 +21,13 @@ const render = (node: React.ReactNode, locale: "es" | "en" = "es") =>
     </NextIntlClientProvider>,
   );
 
+const COUNTED = {
+  counting: false,
+  failed: false,
+  notReady: false,
+  retry: () => {},
+};
+
 const start = (channel: "email" | "whatsapp"): FormState =>
   formStateForStart({ channel, kind: "standard" });
 
@@ -33,7 +40,12 @@ const counted = (channel: "email" | "whatsapp"): FormState => ({
 
 const audience = (state: FormState, locale: "es" | "en" = "es") =>
   render(
-    <AudienceStep state={state} dispatch={() => {}} onDone={() => {}} />,
+    <AudienceStep
+      state={state}
+      dispatch={() => {}}
+      count={COUNTED}
+      onDone={() => {}}
+    />,
     locale,
   );
 
@@ -86,6 +98,7 @@ describe("the review of an email campaign", () => {
       <ReviewStep
         state={{ ...state, step: 6 }}
         templates={{ status: "idle" }}
+        audienceCount={COUNTED}
         onLocale={() => {}}
         onTest={async () => {}}
         onSchedule={async () => {}}

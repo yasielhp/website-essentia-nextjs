@@ -23,6 +23,8 @@ import {
 import { TemplatePreview } from "@/components/dashboard/template-preview";
 import { useAppointmentTrigger } from "../kind-line";
 import type { FormState } from "./form-state";
+import { ReachFailed } from "./reach-failed";
+import type { AudienceCount } from "./use-audience-reach";
 import type { TemplatesState } from "./use-whatsapp-templates";
 
 const META_PRICING_URL =
@@ -103,6 +105,7 @@ function defaultScheduleValue(): string {
 export function ReviewStep({
   state,
   templates,
+  audienceCount,
   onLocale,
   onTest,
   onSchedule,
@@ -112,6 +115,8 @@ export function ReviewStep({
   state: FormState;
   /** The account's templates; only a WhatsApp campaign has one to show. */
   templates: TemplatesState;
+  /** How the count is going: a campaign reopened here has none at first. */
+  audienceCount: AudienceCount;
   /** Puts another of the campaign's languages on screen. */
   onLocale: (locale: CampaignLocale) => void;
   /** Sends the version on screen to the admin. */
@@ -194,7 +199,18 @@ export function ReviewStep({
           <h2 className="text-petroleum-500 mb-3 text-sm font-semibold">
             {t("audienceSummary")}
           </h2>
-          <p className="font-display text-petroleum-700 text-3xl">{count}</p>
+          <p
+            aria-live="polite"
+            className="font-display text-petroleum-700 text-3xl"
+          >
+            {reach ? count : audienceCount.failed ? "—" : "…"}
+          </p>
+          {audienceCount.failed && (
+            <ReachFailed
+              onRetry={audienceCount.retry}
+              notReady={audienceCount.notReady}
+            />
+          )}
           {reach && (
             <p className="text-petroleum-400 mt-0.5 text-xs">
               {tAudience("reachByLanguage", { en: reach.en, es: reach.es })}

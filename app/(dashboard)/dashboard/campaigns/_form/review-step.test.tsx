@@ -29,6 +29,12 @@ const render = (
       messages={{ dashboard: locale === "es" ? es : en }}
     >
       <ReviewStep
+        audienceCount={{
+          counting: false,
+          failed: false,
+          notReady: false,
+          retry: () => {},
+        }}
         state={state}
         templates={templates}
         onLocale={() => {}}

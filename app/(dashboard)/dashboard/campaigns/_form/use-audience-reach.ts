@@ -6,6 +6,14 @@ import { previewAudience } from "@/actions/campaigns";
 import { reachOutcome } from "@/lib/campaigns/audience-reach";
 import type { FormAction, FormState } from "./form-state";
 
+export type AudienceCount = {
+  counting: boolean;
+  failed: boolean;
+  /** Failed because the server is not set up for WhatsApp: no retry will help. */
+  notReady: boolean;
+  retry: () => void;
+};
+
 /**
  * The count of who the audience reaches, from the same resolver the send uses.
  * Every change re-counts after a short pause, so a quick succession of picks
@@ -14,18 +22,14 @@ import type { FormAction, FormState } from "./form-state";
  *
  * A query that fails is not a count of zero: the reach is cleared (so the
  * audience cannot be confirmed on it) and `failed` says so, with `retry` to ask
- * again. Nothing is counted until an audience has been picked.
+ * again. Nothing is counted until an audience has been picked. The form asks,
+ * not the audience's step: a saved campaign reopens past it, and its review
+ * needs the figure too.
  */
 export function useAudienceReach(
   state: Pick<FormState, "audience" | "channel" | "kind" | "chosen">,
   dispatch: Dispatch<FormAction>,
-): {
-  counting: boolean;
-  failed: boolean;
-  /** Failed because the server is not set up for WhatsApp: no retry will help. */
-  notReady: boolean;
-  retry: () => void;
-} {
+): AudienceCount {
   const { audience, channel, kind } = state;
   const chosen = state.chosen.audience;
   const [counting, setCounting] = useState(false);

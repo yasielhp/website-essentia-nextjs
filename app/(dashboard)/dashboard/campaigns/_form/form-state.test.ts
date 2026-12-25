@@ -856,3 +856,77 @@ describe("nothing is picked for the admin", () => {
     expect(formReducer(filled("standard"), everyone).reach).toEqual(count);
   });
 });
+
+describe("a saved campaign reopens where it was left", () => {
+  const words = { subject: "Navidad", preheader: "", title: "", doc: null };
+  const none = { subject: "", preheader: "", title: "", doc: null };
+  const email = (over: Partial<CampaignRow> = {}) =>
+    load(
+      whatsappCampaign({
+        channel: "email",
+        kind: "standard",
+        trigger: {},
+        audience: EMPTY_AUDIENCE,
+        content: { es: none, en: none },
+        ...over,
+      }),
+    );
+
+  test("with only a name, on the audience, which nobody picked yet", () => {
+    const state = email();
+    expect(state.step).toBe(STEP_OF.audience);
+    expect(state.chosen).toEqual({
+      channel: true,
+      kind: true,
+      audience: false,
+      trigger: true,
+    });
+  });
+
+  test("with a segment, on where the words start from", () => {
+    const state = email({ segment_id: "seg" });
+    expect(state.step).toBe(STEP_OF.template);
+    expect(state.chosen.audience).toBe(true);
+  });
+
+  test("with something written, on its content, the audience folded", () => {
+    const state = email({ content: { es: words, en: none } });
+    expect(state.step).toBe(STEP_OF.content);
+    expect(state.chosen.audience).toBe(true);
+  });
+
+  test("an event nobody picked is asked for; one that was, is not", () => {
+    const audience = { ...EMPTY_AUDIENCE, language: "es" as const };
+    const start = email({
+      kind: "automated",
+      trigger: { event: "segment_entry" },
+      audience,
+    });
+    expect(start.step).toBe(STEP_OF.trigger);
+    expect(start.chosen.trigger).toBe(false);
+    const picked = email({
+      kind: "automated",
+      trigger: { days: 2, event: "after_booking" },
+      audience,
+    });
+    expect(picked.step).toBe(STEP_OF.template);
+    expect(picked.chosen.trigger).toBe(true);
+  });
+
+  test("a complete one, and one that was already scheduled, on the review", () => {
+    const row = whatsappCampaign({
+      audience: { ...EMPTY_AUDIENCE, language: "es" },
+    });
+    row.content = {
+      ...row.content,
+      whatsapp: {
+        es: {
+          templateId: "6f1c2a3e-1111-4222-8333-444455556661",
+          params: [],
+        },
+      },
+    };
+    expect(load(row).step).toBe(STEP_OF.review);
+    expect(load({ ...row, status: "scheduled" }).step).toBe(STEP_OF.review);
+  });
+});

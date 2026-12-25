@@ -20,7 +20,7 @@ import {
   type WelcomeLocale,
   type WelcomeSetting,
 } from "@/lib/whatsapp/inbox/welcome-rules";
-import { MessageSwitch } from "./messages/email/message-switch";
+import { MessageSwitch } from "../../messages/email/message-switch";
 
 /**
  * «Bienvenida automática de WhatsApp»: the text the inbox sends by itself to a
@@ -30,6 +30,9 @@ import { MessageSwitch } from "./messages/email/message-switch";
  * one language on screen at a time, saved together with one button. BOTH texts
  * are required (the owner's, 2026-12-25): the server refuses a save without
  * one, and the card goes to the language that has none.
+ *
+ * It lives on the agent's page, in a tab of its own (the owner's, 2026-12-25),
+ * but it is NOT the agent: it sends when switched on, with no model behind it.
  *
  * What the card must never do: show a default in place of what could not be
  * read (a save would then write over somebody's text), or hide that the
@@ -264,7 +267,7 @@ export function WhatsAppWelcomeView({
 const same = (a: WelcomeSetting, b: WelcomeSetting) =>
   a.enabled === b.enabled && a.es === b.es && a.en === b.en;
 
-/** The card of Settings: reads the setting once and saves it on the button. */
+/** The tab of the WhatsApp agent's page: reads the setting once and saves it on the button. */
 export function WhatsAppWelcomeSettings() {
   const [load, setLoad] = useState<WelcomeLoad>("loading");
   const [saved, setSaved] = useState<WelcomeSetting>(WELCOME_OFF);

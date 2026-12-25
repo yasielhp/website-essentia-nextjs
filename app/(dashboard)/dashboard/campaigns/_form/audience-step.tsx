@@ -21,7 +21,7 @@ import { serviceOptionsIn } from "./service-options";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { FormAction, FormState } from "./form-state";
 import { ReachFailed } from "./reach-failed";
-import { useAudienceReach } from "./use-audience-reach";
+import type { AudienceCount } from "./use-audience-reach";
 
 const LANGUAGES: { value: CampaignLanguage; key: string }[] = [
   { value: "any", key: "languageAny" },
@@ -248,6 +248,8 @@ export function AudienceConditions({
 export function AudienceStep(props: {
   state: FormState;
   dispatch: Dispatch<FormAction>;
+  /** How the count of who it reaches is going (the figure is in `state`). */
+  count: AudienceCount;
   /** Confirms the audience as it stands and opens the next step. */
   onDone: () => void;
 }) {
@@ -262,10 +264,12 @@ export function AudienceStep(props: {
 function ListAudienceStep({
   state,
   dispatch,
+  count,
   onDone,
 }: {
   state: FormState;
   dispatch: Dispatch<FormAction>;
+  count: AudienceCount;
   onDone: () => void;
 }) {
   const t = useTranslations("dashboard.campaigns.audience");
@@ -277,10 +281,7 @@ function ListAudienceStep({
 
   const [list, setList] = useState<SegmentList | null>(null);
   const [listAttempt, setListAttempt] = useState(0);
-  const { counting, failed, notReady, retry } = useAudienceReach(
-    state,
-    dispatch,
-  );
+  const { counting, failed, notReady, retry } = count;
 
   useEffect(() => {
     let cancelled = false;

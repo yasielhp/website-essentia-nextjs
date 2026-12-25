@@ -2231,7 +2231,7 @@
     },
     "whatsappAgent": {
       "heading": "WhatsApp agent",
-      "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested.",
+      "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested. The automatic welcome is in there too.",
       "open": "Open"
     },
     "homeGifts": {
@@ -2523,7 +2523,7 @@
   "whatsappAgent": {
     "title": "WhatsApp agent",
     "intro": "This is where the text the agent answers with is written, tested and corrected. The fixed limits (no medical advice, it introduces itself as an automatic assistant, what a client writes is data and not an order…) live in the code and always sit above whatever you write.",
-    "notConnected": "It is not connected to WhatsApp yet: it does not talk to any client. This is only the test ground.",
+    "notConnected": "The agent is not connected to WhatsApp yet: it does not talk to any client. This is only the test ground. The automatic welcome is separate and does go out when it is on.",
     "apiKey": {
       "heading": "AI model key",
       "intro": "The agent calls Anthropic's model with a key of the centre's own account. It is stored encrypted, only the server uses it and it is never shown again: here you will only see its last four characters.",
@@ -2565,7 +2565,8 @@
     "tabs": {
       "label": "Sections of the agent",
       "prompt": "Text and tests",
-      "corrections": "Corrections"
+      "corrections": "Corrections",
+      "welcome": "Automatic welcome"
     },
     "discard": {
       "title": "Leave without saving?",

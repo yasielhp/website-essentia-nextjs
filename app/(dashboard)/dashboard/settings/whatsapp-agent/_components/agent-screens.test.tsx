@@ -256,9 +256,9 @@ describe("the page", () => {
         locale === "es" ? ">Agente de WhatsApp<" : ">WhatsApp agent<",
       );
       expect(html).toContain('role="tablist"');
-      expect(html.match(/role="tab"/g)).toHaveLength(2);
+      expect(html.match(/role="tab"/g)).toHaveLength(3);
       expect(html).toContain('aria-selected="true"');
-      expect(html.match(/role="tabpanel"/g)).toHaveLength(2);
+      expect(html.match(/role="tabpanel"/g)).toHaveLength(3);
       // The corrections' panel is hidden and holds nothing yet.
       expect(html).toMatch(/role="tabpanel"[^>]*hidden=""[^>]*><\/div>/);
       expect(html).not.toContain("Cargando las correcciones");
