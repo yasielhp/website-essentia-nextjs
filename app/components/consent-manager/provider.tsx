@@ -20,12 +20,13 @@ import {
 /**
  * The cookie banner and its settings dialog.
  *
- * What the site really loads, and the banner must say (read in the public GTM
+ * What the site really loads, and the settings dialog must say, with the banner
+ * saying what for (read in the public GTM
  * container GTM-PG2XXVKW on 2026-12-06): Google Analytics 4 (the Google tag),
  * Microsoft Clarity (needs `analytics_storage`, i.e. "measurement") and the
  * Meta pixel (needs `ad_storage` and `ad_user_data`, i.e. "marketing"). So
  * only three categories are offered: a purpose the site does not have is not
- * offered. If a tag is added to the container, the banner text, the categories
+ * offered. If a tag is added to the container, the texts, the categories
  * and the Cookie Policy table change with it.
  *
  * GTM itself is loaded in every case by c15t (Consent Mode v2, everything
@@ -44,12 +45,12 @@ const esTranslations = {
   cookieBanner: {
     title: "Cookies en Essentia",
     description:
-      "Usamos cookies propias necesarias para que la web funcione. Solo si las aceptas, usaremos también cookies de terceros: Google Analytics y Microsoft Clarity, para saber cómo se usa la web (Clarity graba de forma anónima clics y desplazamientos), y el píxel de Meta, para medir nuestros anuncios. Puedes aceptarlas, rechazarlas o elegir cuáles, y cambiar de opinión cuando quieras con el botón de la huella.",
+      "Usamos cookies propias y de terceros para que la web funcione, saber cómo se usa y medir nuestros anuncios. Tú decides cuáles aceptas.",
   },
   consentManagerDialog: {
     title: "Configuración de cookies",
     description:
-      "Elige qué cookies permites. Las necesarias no se pueden desactivar. Puedes cambiar tu elección en cualquier momento con el botón de la huella, abajo a la izquierda.",
+      "Las cookies necesarias son nuestras y no se pueden desactivar. Solo si las aceptas, usaremos también cookies de terceros: Google Analytics y Microsoft Clarity, para saber cómo se usa la web (Clarity graba de forma anónima clics y desplazamientos), y el píxel de Meta, para medir nuestros anuncios. Puedes cambiar tu elección cuando quieras con el botón de la huella, abajo a la izquierda.",
   },
   consentTypes: {
     necessary: {
@@ -87,12 +88,12 @@ const enTranslations = {
   cookieBanner: {
     title: "Cookies at Essentia",
     description:
-      "We use our own cookies, which the website needs to work. Only if you accept them will we also use third-party cookies: Google Analytics and Microsoft Clarity, to learn how the website is used (Clarity anonymously records clicks and scrolling), and the Meta pixel, to measure our ads. You can accept them, reject them or choose which ones, and change your mind at any time with the fingerprint button.",
+      "We use our own and third-party cookies to make the website work, learn how it is used and measure our ads. You decide which ones to accept.",
   },
   consentManagerDialog: {
     title: "Cookie settings",
     description:
-      "Choose which cookies you allow. The necessary ones cannot be switched off. You can change your choice at any time with the fingerprint button, bottom left.",
+      "The necessary cookies are our own and cannot be switched off. Only if you accept them will we also use third-party cookies: Google Analytics and Microsoft Clarity, to learn how the website is used (Clarity anonymously records clicks and scrolling), and the Meta pixel, to measure our ads. You can change your choice at any time with the fingerprint button, bottom left.",
   },
   consentTypes: {
     necessary: {
@@ -188,8 +189,11 @@ export default function ConsentManagerClient({
         },
       }}
     >
-      <ConsentBanner legalLinks={["privacyPolicy", "cookiePolicy"]} />
-      <ConsentDialog />
+      {/* The banner is short and has no links (the owner's, 2026-12-25): who sets
+          them, what for, and «Configurar», which opens the full text and both
+          policies. */}
+      <ConsentBanner legalLinks={null} />
+      <ConsentDialog legalLinks={["privacyPolicy", "cookiePolicy"]} />
       <ConsentDialogTrigger
         icon="fingerprint"
         showWhen="always"
