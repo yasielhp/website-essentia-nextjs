@@ -132,11 +132,17 @@ export function ServicePicker({
   selected,
   onSelect,
   labels,
+  id,
+  describedBy,
 }: {
   options: ServicePickerOption[];
   selected: ServicePickerOption | null;
   onSelect: (option: ServicePickerOption) => void;
   labels: ServicePickerLabels;
+  /** Of the button, for a form that puts the focus on it. */
+  id?: string;
+  /** The id of its error, while it has one. */
+  describedBy?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const { triggerRef, dropdownRef, dropdownStyle } = useDropdownPortal(isOpen);
@@ -183,6 +189,8 @@ export function ServicePicker({
     <div>
       <button
         ref={triggerRef}
+        id={id}
+        aria-describedby={describedBy}
         type="button"
         onClick={() => setIsOpen((o) => !o)}
         className={[

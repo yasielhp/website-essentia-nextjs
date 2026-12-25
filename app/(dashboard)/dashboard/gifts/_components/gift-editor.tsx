@@ -6,7 +6,8 @@ import { CompletedRow } from "@/(dashboard)/dashboard/bookings/new/completed-row
 import { createGiftCard, giftDeskTreatments } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { CardSkeleton } from "@/components/dashboard/skeletons";
-import { TreatmentThumb } from "@/components/dashboard/treatment-thumb";
+import { treatmentImage } from "@/components/sections/gifts/catalog-items";
+import { GROUP_ORDER } from "@/components/sections/gifts/catalog-model";
 import {
   EMPTY_GIFT_FORM,
   validateGiftForm,
@@ -17,6 +18,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmailInput } from "@/components/ui/email-input";
 import { OptionSelect } from "@/components/ui/option-select";
+import {
+  ServicePicker,
+  type ServicePickerOption,
+} from "@/components/ui/service-picker";
 import {
   INPUT_CLASS,
   INVALID_BORDER,
@@ -336,6 +341,14 @@ export function GiftEditor() {
       minutes: item.minutes,
       price: money(item.priceCents),
     });
+  /** What can be given, in the same selector as «Nueva reserva». */
+  const options: ServicePickerOption[] = treatments.map((item) => ({
+    id: item.tierId,
+    title: item.name,
+    description: treatmentText(item),
+    category: item.group,
+    image: treatmentImage(item.name) ?? undefined,
+  }));
   const ready = loaded.kind === "ready" && treatments.length > 0;
   const buttons = (className: string) => (
     <>
@@ -401,37 +414,36 @@ export function GiftEditor() {
           {/* ── 1: what is given. Choosing it is answering it. ── */}
           {isOpen(0) || !chosen ? (
             <StepCard title={f.sections.treatment}>
-              <Field
+              <ServicePicker
                 id={idOf("tierId")}
-                label={f.treatment}
-                required
-                error={errorOf("tierId")}
-              >
-                <OptionSelect
-                  id={idOf("tierId")}
-                  value={tierId}
-                  placeholder={f.treatmentPlaceholder}
-                  options={treatments.map((item) => ({
-                    value: item.tierId,
-                    label: item.name,
-                    desc: treatmentText(item),
-                    icon: <TreatmentThumb name={item.name} />,
-                  }))}
-                  // Two dozen treatments at most: a list, not a search.
-                  searchableFrom={100}
-                  onChange={(id) => {
-                    setTierId(id);
-                    next(treatments.find((item) => item.tierId === id));
-                  }}
-                  disabled={saving}
-                  invalid={Boolean(errors.tierId)}
-                  ariaDescribedBy={
-                    errors.tierId ? `${idOf("tierId")}-error` : undefined
-                  }
-                  ariaLabel={f.treatment}
-                  placement="auto"
-                />
-              </Field>
+                describedBy={
+                  errors.tierId ? `${idOf("tierId")}-error` : undefined
+                }
+                options={options}
+                selected={options.find(({ id }) => id === tierId) ?? null}
+                onSelect={({ id }) => {
+                  setTierId(id);
+                  next(treatments.find((item) => item.tierId === id));
+                }}
+                labels={{
+                  placeholder: f.treatmentPlaceholder,
+                  modalTitle: f.treatmentModal,
+                  close: f.close,
+                  sections: GROUP_ORDER.map((group) => ({
+                    category: group,
+                    label: f.groups[group],
+                  })),
+                }}
+              />
+              {errors.tierId && (
+                <p
+                  id={`${idOf("tierId")}-error`}
+                  role="alert"
+                  className="text-xs text-red-600"
+                >
+                  {errorOf("tierId")}
+                </p>
+              )}
             </StepCard>
           ) : (
             row(0, `${chosen.name} · ${treatmentText(chosen)}`)

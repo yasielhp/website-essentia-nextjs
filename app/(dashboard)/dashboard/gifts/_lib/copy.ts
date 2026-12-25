@@ -1,3 +1,4 @@
+import type { GiftTreatment } from "@/lib/gifts/catalog";
 import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 
 /**
@@ -122,8 +123,11 @@ export type GiftCopy = {
       delivery: string;
       payment: string;
     };
-    treatment: string;
     treatmentPlaceholder: string;
+    treatmentModal: string;
+    /** The headings the services are listed under. */
+    groups: Record<GiftTreatment["group"], string>;
+    close: string;
     /** `{minutes}` and `{price}` */
     treatmentMeta: string;
     noTreatments: string;
@@ -206,7 +210,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     payment: { paid: "Pagada", pending: "Pendiente" },
     columns: {
       code: "Código",
-      treatment: "Tratamiento",
+      treatment: "Servicio",
       from: "De",
       to: "Para",
       payment: "Pago",
@@ -289,17 +293,23 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     form: {
       title: "Nueva tarjeta regalo",
       sections: {
-        treatment: "Tratamiento",
+        treatment: "Servicio",
         sender: "Quién la regala",
         recipient: "Quién la recibe",
         delivery: "Entrega",
         payment: "Cobro",
       },
-      treatment: "Tratamiento que se regala",
-      treatmentPlaceholder: "Elige un tratamiento",
+      treatmentPlaceholder: "Selecciona un servicio",
+      treatmentModal: "Elige un servicio",
+      groups: {
+        facial: "Faciales",
+        body: "Corporales",
+        experience: "Experiencias",
+        iv: "Terapia IV",
+      },
+      close: "Cerrar",
       treatmentMeta: "{minutes} min · {price}",
-      noTreatments:
-        "Ahora mismo no hay ningún tratamiento que se pueda regalar.",
+      noTreatments: "Ahora mismo no hay ningún servicio que se pueda regalar.",
       senderName: "Nombre",
       senderEmail: "Correo electrónico",
       senderEmailHelp: "Aquí llega el justificante de la compra.",
@@ -327,7 +337,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         tooLong: "El texto es demasiado largo.",
         invalidText: "Usa solo texto, sin etiquetas ni caracteres especiales.",
         dateInvalid: "Elige un día entre hoy y dentro de {months} meses.",
-        chooseTreatment: "Elige un tratamiento.",
+        chooseTreatment: "Selecciona un servicio.",
       },
       check: "Revisa los campos marcados en rojo.",
       timeout:
@@ -362,9 +372,9 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "La reserva hecha para esta tarjeta sigue en pie: cancélala antes de reponer la tarjeta.",
       not_editable:
         "El correo de esta tarjeta ya no se puede cambiar: está canjeada, anulada o sin pagar.",
-      not_giftable: "Ese tratamiento ya no se puede regalar. Elige otro.",
+      not_giftable: "Ese servicio ya no se puede regalar. Elige otro.",
       price_changed:
-        "El precio de ese tratamiento acaba de cambiar. Comprueba el total y vuelve a crear la tarjeta.",
+        "El precio de ese servicio acaba de cambiar. Comprueba el total y vuelve a crear la tarjeta.",
     },
   },
   en: {
@@ -379,7 +389,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     payment: { paid: "Paid", pending: "Pending" },
     columns: {
       code: "Code",
-      treatment: "Treatment",
+      treatment: "Service",
       from: "From",
       to: "To",
       payment: "Payment",
@@ -464,16 +474,23 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     form: {
       title: "New gift card",
       sections: {
-        treatment: "Treatment",
+        treatment: "Service",
         sender: "Who gives it",
         recipient: "Who receives it",
         delivery: "Delivery",
         payment: "Payment",
       },
-      treatment: "Treatment to give",
-      treatmentPlaceholder: "Choose a treatment",
+      treatmentPlaceholder: "Select a service",
+      treatmentModal: "Choose a service",
+      groups: {
+        facial: "Facials",
+        body: "Body",
+        experience: "Experiences",
+        iv: "IV therapy",
+      },
+      close: "Close",
       treatmentMeta: "{minutes} min · {price}",
-      noTreatments: "There is no treatment that can be given right now.",
+      noTreatments: "There is no service that can be given right now.",
       senderName: "Name",
       senderEmail: "Email",
       senderEmailHelp: "The purchase receipt goes here.",
@@ -503,7 +520,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         tooLong: "The text is too long.",
         invalidText: "Use plain text only, without tags or special characters.",
         dateInvalid: "Choose a day between today and {months} months from now.",
-        chooseTreatment: "Choose a treatment.",
+        chooseTreatment: "Select a service.",
       },
       check: "Check the fields marked in red.",
       timeout:
@@ -538,9 +555,9 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "The booking made for this card still stands: cancel it before putting the card back.",
       not_editable:
         "This card's email can no longer be changed: it is redeemed, cancelled or unpaid.",
-      not_giftable: "That treatment can no longer be given. Choose another.",
+      not_giftable: "That service can no longer be given. Choose another.",
       price_changed:
-        "The price of that treatment has just changed. Check the total and create the card again.",
+        "The price of that service has just changed. Check the total and create the card again.",
     },
   },
 };
