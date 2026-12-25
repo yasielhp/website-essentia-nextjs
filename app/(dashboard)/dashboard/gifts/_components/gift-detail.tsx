@@ -36,6 +36,7 @@ import {
   STATUS_SELECT,
   type GiftWhen,
 } from "./gift-status-panel";
+import { notifySuccess } from "@/lib/feedback";
 
 type Loaded =
   | { kind: "loading" }
@@ -132,16 +133,19 @@ export function GiftDetail({ id }: { id: string }) {
   async function act(
     call: () => Promise<{ ok: true } | { ok: false; error: string }>,
     done: string,
+    // For an answer that says what is still to be done by hand: a toast goes.
+    keep = false,
   ) {
     setBusy(true);
     setNotice(null);
     try {
       const reply = await call();
-      setNotice(
-        reply.ok
-          ? { tone: "ok", text: done }
-          : { tone: "error", text: errorText(copy, reply.error) },
-      );
+      if (reply.ok) {
+        notifySuccess(done);
+        if (keep) setNotice({ tone: "ok", text: done });
+      } else {
+        setNotice({ tone: "error", text: errorText(copy, reply.error) });
+      }
       if (reply.ok || STALE.includes(reply.error)) {
         setQuestion(null);
         setOpen(null);
@@ -205,6 +209,7 @@ export function GiftDetail({ id }: { id: string }) {
         ),
         order: card.redsysOrder,
       }),
+      true,
     );
 
   return (

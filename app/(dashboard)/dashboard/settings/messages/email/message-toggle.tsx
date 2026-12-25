@@ -40,6 +40,7 @@ export function MessageToggle({
 }) {
   const t = useTranslations("dashboard.messages.email");
   const tKeys = useTranslations("dashboard.messages.keys");
+  const tToasts = useTranslations("dashboard.toasts");
   const showError = useEmailActionToast();
   const failureText = useEmailActionText();
   // What it was last told to be here, until the page is loaded again.
@@ -88,7 +89,7 @@ export function MessageToggle({
         setTold(enabled);
         setAsking(false);
         onSaved?.(enabled);
-        if (enabled) notifySuccess(t("switch.turnedOn"));
+        notifySuccess(enabled ? t("switch.turnedOn") : tToasts("messageOff"));
       } else failed(result);
     } catch {
       failed({ error: "generic" });

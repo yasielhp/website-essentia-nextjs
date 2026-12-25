@@ -206,7 +206,7 @@ export default function BlogCategoriesPage() {
       const reply = await deleteBlogCategory(getAccessToken(), id);
       if (!reply.ok) {
         dispatch({ type: "SET_ERROR", message: blogErrorText(tBlog, reply) });
-      }
+      } else notifySuccess(tToasts("categoryDeleted"));
     } catch {
       dispatch({ type: "SET_ERROR", message: tBlog("errors.failed") });
     }

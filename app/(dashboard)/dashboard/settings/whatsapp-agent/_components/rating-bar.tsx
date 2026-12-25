@@ -22,6 +22,7 @@ import {
   type RateProblem,
 } from "@/lib/whatsapp/agent/rating-state";
 import { BadRatingDialog } from "./bad-rating-dialog";
+import { notifySuccess } from "@/lib/feedback";
 
 const PILL =
   "focus-visible:ring-petroleum-500 inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60";
@@ -50,6 +51,7 @@ export function RatingBar({
   onRated: (index: number, rating: LineRating) => void;
 }) {
   const t = useTranslations("dashboard.whatsappAgent.rating");
+  const tToasts = useTranslations("dashboard.toasts");
   const id = useId();
   const badButtonId = `${id}-bad`;
   const noteId = `${id}-note`;
@@ -61,7 +63,11 @@ export function RatingBar({
 
   async function send(input: RateInput) {
     try {
-      return rateOutcome(await rateAgentMessage(getAccessToken(), input));
+      const outcome = rateOutcome(
+        await rateAgentMessage(getAccessToken(), input),
+      );
+      if (outcome.kind === "saved") notifySuccess(tToasts("ratingSaved"));
+      return outcome;
     } catch {
       return RATE_CALL_FAILED;
     }

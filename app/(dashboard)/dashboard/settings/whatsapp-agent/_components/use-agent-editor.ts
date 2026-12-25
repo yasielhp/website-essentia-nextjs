@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useTranslations } from "next-intl";
 import {
   getAgentPrompt,
   publishAgentPrompt,
@@ -17,6 +18,7 @@ import {
   type EditorState,
   type EditorWrite,
 } from "@/lib/whatsapp/agent/editor-state";
+import { notifySuccess } from "@/lib/feedback";
 import type { PromptWriteReply } from "@/lib/whatsapp/agent/prompts";
 
 /**
@@ -27,7 +29,14 @@ import type { PromptWriteReply } from "@/lib/whatsapp/agent/prompts";
  * connection dropped) is `settledUnknown`: nobody knows whether it landed, and
  * the screen says so and asks to read again.
  */
+const WRITTEN = {
+  save: "saved",
+  publish: "published",
+  restore: "restored",
+} as const;
+
 export function useAgentEditor() {
+  const t = useTranslations("dashboard.whatsappAgent.editor");
   const [state, dispatch] = useReducer(editorReducer, INITIAL_EDITOR);
   // The latest state, for a write that is pressed after a render it was not made in.
   const latest = useRef<EditorState>(state);
@@ -75,18 +84,17 @@ export function useAgentEditor() {
       writing.current = true;
       dispatch({ type: "begin", write: kind });
       try {
-        dispatch({
-          type: "settled",
-          write: kind,
-          reply: await call(latest.current),
-        });
+        const reply = await call(latest.current);
+        dispatch({ type: "settled", write: kind, reply });
+        // A refusal is said by the editor itself, over the text.
+        if (reply.ok) notifySuccess(t(`notices.${WRITTEN[kind]}`));
       } catch {
         dispatch({ type: "settledUnknown" });
       } finally {
         writing.current = false;
       }
     },
-    [],
+    [t],
   );
 
   return {
