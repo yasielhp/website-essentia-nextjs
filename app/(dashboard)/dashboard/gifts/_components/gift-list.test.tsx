@@ -6,11 +6,10 @@ import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
 import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
-import { ViewTabs } from "./view-tabs";
 
 /**
  * The screen as it is first drawn (effects do not run in static markup, so
- * this is the title, the intro and the wait), in both languages; and the two
+ * this is the title and the wait), in both languages; and the two
  * small pieces that hold no state, the question before redeeming and the
  * sidebar's icon. The table's own markup is `gift-table.test.tsx`; what the
  * actions answer is `app/lib/gifts/admin.test.ts`.
@@ -43,11 +42,10 @@ const render = (node: React.ReactNode, locale: "es" | "en") =>
 
 describe("the gift cards screen", () => {
   for (const locale of ["es", "en"] as const) {
-    test(`${locale}: title, intro and the wait; no card before the read answers`, () => {
+    test(`${locale}: the wait; no card before the read answers`, () => {
       const html = render(<GiftList />, locale);
       const copy = GIFT_COPY[locale];
       expect(html).toContain(copy.title);
-      expect(html).toContain(copy.intro);
       expect(html).toContain(copy.loading);
       // The shape of the table is drawn while it is read, with nothing in it.
       expect(html).toContain('aria-busy="true"');
@@ -70,36 +68,6 @@ describe("the gift cards screen", () => {
       expect(html).not.toContain("/dashboard/gifts/catalog");
       expect(html).not.toContain('role="search"');
       expect(html).not.toContain('type="search"');
-    });
-  }
-});
-
-describe("the two views over the table", () => {
-  for (const locale of ["es", "en"] as const) {
-    test(`${locale}: the cards and the unpaid orders, one pressed, the unpaid ones counted`, () => {
-      const copy = GIFT_COPY[locale];
-      const tabs = (view: "cards" | "unpaid", unpaid: number | null) =>
-        render(
-          <ViewTabs
-            copy={copy}
-            view={view}
-            unpaid={unpaid}
-            onChange={() => {}}
-          />,
-          locale,
-        );
-      const html = tabs("cards", 3);
-      expect(html).toContain(`aria-label="${copy.views.label}"`);
-      expect(html.match(/aria-pressed="true"[^>]*>([^<]*)/)?.[1]).toBe(
-        copy.views.cards,
-      );
-      expect(html).toContain(">3</span>");
-      expect(
-        tabs("unpaid", 3).match(/aria-pressed="true"[^>]*>([^<]*)/)?.[1],
-      ).toBe(copy.views.unpaid);
-      // Nothing to count, or not read yet: no figure.
-      expect(tabs("cards", 0)).not.toContain("<span");
-      expect(tabs("cards", null)).not.toContain("<span");
     });
   }
 });

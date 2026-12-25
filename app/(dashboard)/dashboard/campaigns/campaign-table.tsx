@@ -5,7 +5,7 @@ import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
 import { Pagination } from "@/components/dashboard/pagination";
 import { TableSkeleton } from "@/components/dashboard/skeletons";
-import type { CampaignChannel, CampaignRow } from "@/types/campaign";
+import type { CampaignRow } from "@/types/campaign";
 import { campaignSentCount } from "@/lib/campaigns/report";
 import { ChannelChip } from "./channel-chip";
 import { CampaignKindLine } from "./kind-line";
@@ -50,7 +50,6 @@ export function CampaignTable({
   onPage,
   onOpen,
   locale,
-  channel = "",
 }: {
   campaigns: CampaignRow[];
   loading: boolean;
@@ -59,15 +58,13 @@ export function CampaignTable({
   onPage: (page: number) => void;
   onOpen: (campaign: CampaignRow) => void;
   locale: SupportedLocale;
-  /** The channel the list is narrowed to; both when empty. */
-  channel?: CampaignChannel | "";
 }) {
   const t = useTranslations("dashboard.campaigns");
 
   return (
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
       {loading ? (
-        <TableSkeleton cols={7} />
+        <TableSkeleton cols={8} />
       ) : campaigns.length === 0 ? (
         <div className="text-petroleum-400 py-20 text-center text-sm">
           {t("empty")}
@@ -80,17 +77,14 @@ export function CampaignTable({
               <thead>
                 <tr className="border-sand-100 border-b">
                   <th className={TH}>{t("table.name")}</th>
+                  <th className={TH}>{t("table.type")}</th>
                   <th className={TH}>{t("table.status")}</th>
                   <th className={`${TH} text-right`}>
                     {t("table.recipients")}
                   </th>
                   <th className={`${TH} text-right`}>{t("table.delivered")}</th>
                   <th className={`${TH} text-right`}>
-                    {channel === "whatsapp"
-                      ? t("detail.read")
-                      : channel === "email"
-                        ? t("table.opened")
-                        : t("table.openedOrRead")}
+                    {t("table.openedOrRead")}
                   </th>
                   <th className={`${TH} text-right`}>{t("table.clicked")}</th>
                   <th className={TH}>{t("table.date")}</th>
@@ -106,25 +100,25 @@ export function CampaignTable({
                       className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b transition-colors last:border-0"
                     >
                       <td className="text-petroleum-700 px-5 py-3.5 font-medium">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {/* The row opens it for a mouse; the name is the
-                              button a keyboard and a screen reader reach. */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpen(campaign);
-                            }}
-                            className="focus-visible:ring-petroleum-500 rounded text-left focus-visible:ring-2 focus-visible:outline-none"
-                          >
-                            {campaign.name}
-                          </button>
-                          <ChannelChip channel={campaign.channel} />
-                        </span>
+                        {/* The row opens it for a mouse; the name is the
+                            button a keyboard and a screen reader reach. */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpen(campaign);
+                          }}
+                          className="focus-visible:ring-petroleum-500 rounded text-left focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          {campaign.name}
+                        </button>
                         <CampaignKindLine
                           kind={campaign.kind}
                           trigger={campaign.trigger}
                         />
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <ChannelChip channel={campaign.channel} />
                       </td>
                       <td className="px-5 py-3.5">
                         <CampaignStatusBadge status={campaign.status} />
@@ -189,6 +183,10 @@ export function CampaignTable({
                   }
                   facts={[
                     {
+                      label: t("table.type"),
+                      value: <ChannelChip channel={campaign.channel} />,
+                    },
+                    {
                       label: t("table.status"),
                       value: <CampaignStatusBadge status={campaign.status} />,
                     },
@@ -208,11 +206,7 @@ export function CampaignTable({
                       value: rate(campaign.delivered_count, sent),
                     },
                   ]}
-                >
-                  <div>
-                    <ChannelChip channel={campaign.channel} />
-                  </div>
-                </MobileRowCard>
+                />
               );
             })}
           </ul>

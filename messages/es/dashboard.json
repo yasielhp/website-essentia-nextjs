@@ -3076,6 +3076,7 @@
     },
     "table": {
       "name": "Nombre",
+      "type": "Tipo",
       "status": "Estado",
       "recipients": "Destinatarios",
       "delivered": "Entregados",
@@ -3623,8 +3624,7 @@
     "channel": {
       "label": "Canal",
       "email": "Email",
-      "whatsapp": "WhatsApp",
-      "all": "Todos"
+      "whatsapp": "WhatsApp"
     },
     "recipientStatusWhatsApp": {
       "opened": "Leído",

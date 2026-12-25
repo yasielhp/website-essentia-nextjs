@@ -12,7 +12,6 @@ import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 
 export type GiftCopy = {
   title: string;
-  intro: string;
   /** The button to the page where the team makes a card. */
   create: string;
   loading: string;
@@ -20,15 +19,14 @@ export type GiftCopy = {
   retry: string;
   empty: string;
   truncated: string;
-  /** The two views over the table: the cards, and the orders never paid. */
-  views: { label: string; cards: string; unpaid: string };
-  /** The table of unpaid orders with none in it. */
-  noUnpaid: string;
+  /** Whether the card is paid; the bank's order nobody paid is pending. */
+  payment: { paid: string; pending: string };
   columns: {
     code: string;
     treatment: string;
     from: string;
     to: string;
+    payment: string;
     status: string;
     delivery: string;
     expires: string;
@@ -38,10 +36,8 @@ export type GiftCopy = {
   methods: Record<GiftDeskMethod, string>;
   /** Under the code of a card made by the team, where a web one has its order. `{method}` */
   paidAtCentre: string;
-  status: Record<
-    "pending" | "paid" | "delivered" | "redeemed" | "cancelled" | "failed",
-    string
-  >;
+  /** Where a paid card is; an unpaid one is nowhere yet. */
+  status: Record<"paid" | "delivered" | "redeemed" | "cancelled", string>;
   delivery: {
     /** Sent right after the payment. */
     immediate: string;
@@ -199,25 +195,19 @@ export type GiftCopy = {
 export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
   es: {
     title: "Tarjetas regalo",
-    intro:
-      "Las compradas en la web y las creadas aquí. Se canjean al reservar la sesión en recepción.",
     create: "Crear tarjeta",
     loading: "Cargando…",
     loadFailed: "No se han podido cargar las tarjetas.",
     retry: "Reintentar",
     empty: "Todavía no hay tarjetas regalo.",
     truncated: "Se muestran las 500 más recientes.",
-    views: {
-      label: "Qué se muestra",
-      cards: "Pagadas",
-      unpaid: "Pendientes",
-    },
-    noUnpaid: "No hay tarjetas pendientes de pago.",
+    payment: { paid: "Pagada", pending: "Pendiente" },
     columns: {
       code: "Código",
       treatment: "Tratamiento",
       from: "De",
       to: "Para",
+      payment: "Pago",
       status: "Estado",
       delivery: "Entrega",
       expires: "Caduca",
@@ -231,12 +221,10 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     paidAtCentre: "En el centro · {method}",
     status: {
-      pending: "Pendiente",
-      paid: "Pagada",
+      paid: "Por enviar",
       delivered: "Enviada",
       redeemed: "Canjeada",
       cancelled: "Cancelada",
-      failed: "Pendiente",
     },
     delivery: {
       immediate: "Al pagar",
@@ -381,21 +369,19 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
   },
   en: {
     title: "Gift cards",
-    intro:
-      "The ones bought on the website and the ones made here. They are redeemed when the session is booked at reception.",
     create: "Create card",
     loading: "Loading…",
     loadFailed: "The cards could not be loaded.",
     retry: "Try again",
     empty: "There are no gift cards yet.",
     truncated: "The 500 most recent are shown.",
-    views: { label: "What is shown", cards: "Paid", unpaid: "Pending" },
-    noUnpaid: "There are no cards pending payment.",
+    payment: { paid: "Paid", pending: "Pending" },
     columns: {
       code: "Code",
       treatment: "Treatment",
       from: "From",
       to: "To",
+      payment: "Payment",
       status: "Status",
       delivery: "Delivery",
       expires: "Expires",
@@ -409,12 +395,10 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     paidAtCentre: "At the centre · {method}",
     status: {
-      pending: "Pending",
-      paid: "Paid",
+      paid: "To be sent",
       delivered: "Sent",
       redeemed: "Redeemed",
       cancelled: "Cancelled",
-      failed: "Pending",
     },
     delivery: {
       immediate: "On payment",

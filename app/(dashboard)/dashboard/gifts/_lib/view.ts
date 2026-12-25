@@ -10,14 +10,7 @@ import { fill, type GiftCopy } from "./copy";
 
 type Locale = "es" | "en";
 
-const STATUSES = [
-  "pending",
-  "paid",
-  "delivered",
-  "redeemed",
-  "cancelled",
-  "failed",
-] as const;
+const STATUSES = ["paid", "delivered", "redeemed", "cancelled"] as const;
 
 /** The status in words; an unknown one is shown as it came. */
 export function statusLabel(copy: GiftCopy, status: string): string {

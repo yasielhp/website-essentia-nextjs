@@ -19,12 +19,11 @@ import { newGiftHref } from "@/lib/gifts/routes";
 import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
 import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
-import { errorText, isUnpaid } from "../_lib/view";
+import { errorText } from "../_lib/view";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftTable } from "./gift-table";
 import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
-import { ViewTabs, type GiftListView } from "./view-tabs";
 
 type Loaded =
   | { kind: "loading" }
@@ -64,7 +63,8 @@ const RECIPIENT_STALE: string[] = [
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The gift cards of the centre, for the team. A read that fails is said as
+ * The gift cards of the centre, for the team, the orders never paid among them
+ * (the column «Pago» tells them apart). A read that fails is said as
  * such with a way to try again: never an empty list, which would read as "no
  * cards yet". Redeeming asks first (and for the booking made for the card,
  * which is optional), and so do cancelling a card (the withdrawal) and putting
@@ -78,9 +78,6 @@ export function GiftList() {
   const copy = GIFT_COPY[locale === "es" ? "es" : "en"];
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<GiftListView>("cards");
-  /** The orders never paid, for their tab; null until the first read. */
-  const [unpaid, setUnpaid] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "ok" | "error";
@@ -99,19 +96,18 @@ export function GiftList() {
 
   useEffect(() => {
     let cancelled = false;
-    void listGiftCards(getAccessToken(), { includeUnpaid: view === "unpaid" })
+    void listGiftCards(getAccessToken(), { includeUnpaid: true })
       .then((reply) => {
         if (cancelled) return;
         if (!reply.ok) {
           setLoaded({ kind: "failed" });
           return;
         }
-        // The server hands the unpaid orders among the cards: their view is
-        // them alone.
-        const cards =
-          view === "unpaid" ? reply.cards.filter(isUnpaid) : reply.cards;
-        setLoaded({ kind: "ready", cards, truncated: reply.truncated });
-        setUnpaid(view === "unpaid" ? cards.length : reply.hiddenUnpaid);
+        setLoaded({
+          kind: "ready",
+          cards: reply.cards,
+          truncated: reply.truncated,
+        });
       })
       .catch(() => {
         if (!cancelled) setLoaded({ kind: "failed" });
@@ -119,7 +115,7 @@ export function GiftList() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, view]);
+  }, [attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -278,13 +274,10 @@ export function GiftList() {
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="mb-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-petroleum-700 text-3xl">
-            {copy.title}
-          </h1>
-          <p className="text-petroleum-400 mt-1 text-sm">{copy.intro}</p>
-        </div>
+      {/* The bar over the page already names it: the title is for a screen
+          reader. */}
+      <h1 className="sr-only">{copy.title}</h1>
+      <header className="mb-2 flex items-center gap-3">
         <Button href={newGiftHref()} className="gap-2">
           <IconPlus />
           {copy.create}
@@ -371,26 +364,13 @@ export function GiftList() {
         )
       ) : null}
 
-      <ViewTabs
-        copy={copy}
-        view={view}
-        unpaid={unpaid}
-        onChange={(next) => {
-          if (next === view) return;
-          setNotice(null);
-          closeQuestions();
-          setLoaded({ kind: "loading" });
-          setView(next);
-        }}
-      />
-
       {loaded.kind === "loading" ? (
         <div
           aria-busy="true"
           className="border-sand-200 overflow-hidden rounded-2xl border bg-white"
         >
           <p className="sr-only">{copy.loading}</p>
-          <TableSkeleton cols={8} />
+          <TableSkeleton cols={9} />
         </div>
       ) : loaded.kind === "failed" ? (
         <div className="flex flex-col items-start gap-3">
@@ -415,7 +395,6 @@ export function GiftList() {
             copy={copy}
             locale={locale === "es" ? "es" : "en"}
             busyId={busyId}
-            empty={view === "unpaid" ? copy.noUnpaid : copy.empty}
             onRedeem={(card) => {
               setNotice(null);
               closeQuestions();

@@ -42,6 +42,14 @@ const html = renderToStaticMarkup(
   </NextIntlClientProvider>,
 );
 
+describe("the campaign list", () => {
+  test("says in a column of its own whether each one is an email or a WhatsApp", () => {
+    const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
+    expect(table).toContain(">Tipo</th>");
+    expect(table).toMatch(/<td[^>]*><span[^>]*>.*?WhatsApp<\/span><\/td>/);
+  });
+});
+
 describe("the campaign list, for a keyboard", () => {
   test("the name of a row is a button, in the table and in the cards", () => {
     const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));

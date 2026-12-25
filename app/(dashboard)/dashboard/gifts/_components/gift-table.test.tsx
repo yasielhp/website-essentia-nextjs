@@ -145,6 +145,31 @@ describe("the gift cards table", () => {
     }
   });
 
+  test("the payment has its own column: pending for an order nobody paid, which has no state yet, and paid for the rest", () => {
+    for (const locale of ["es", "en"] as const) {
+      const { payment, status: states } = GIFT_COPY[locale];
+      for (const status of [
+        "pending",
+        "failed",
+        "paid",
+        "delivered",
+        "redeemed",
+        "cancelled",
+      ]) {
+        const html = render([card({ status })], locale);
+        const unpaid = isUnpaid({ status });
+        // In the table and in the phone's list.
+        const count = (text: string) =>
+          html.split(`>${text}</span>`).length - 1;
+        expect(count(payment.pending)).toBe(unpaid ? 2 : 0);
+        expect(count(payment.paid)).toBe(unpaid ? 0 : 2);
+        const state = states[status as keyof typeof states];
+        if (state) expect(count(state)).toBe(2);
+        else expect(html).not.toContain(`>${status}<`);
+      }
+    }
+  });
+
   test("a cancelled card says the money goes back by hand, under the code's order", () => {
     for (const locale of ["es", "en"] as const) {
       const html = render([card({ status: "cancelled" })], locale);

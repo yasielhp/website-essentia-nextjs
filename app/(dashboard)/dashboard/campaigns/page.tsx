@@ -9,13 +9,11 @@ import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { fetchCampaignStatusCounts, listCampaigns } from "@/actions/campaigns";
 import type {
-  CampaignChannel,
   CampaignRow,
   CampaignStatus,
   CampaignStatusCounts,
 } from "@/types/campaign";
 import { CampaignTable, campaignHref } from "./campaign-table";
-import { ChannelFilter } from "./channel-filter";
 
 const PAGE_SIZE = 20;
 
@@ -55,7 +53,6 @@ export default function CampaignsPage() {
   });
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState<CampaignStatus | "">("");
-  const [channel, setChannel] = useState<CampaignChannel | "">("");
   const [counts, setCounts] = useState<CampaignStatusCounts | null>(null);
   // The totals could not be counted: the cards say so, they never show zeros.
   const [countsFailed, setCountsFailed] = useState(false);
@@ -66,7 +63,6 @@ export default function CampaignsPage() {
     dispatch({ type: "loading" });
     void listCampaigns(getAccessToken(), {
       status,
-      channel,
       page,
       pageSize: PAGE_SIZE,
     })
@@ -82,11 +78,11 @@ export default function CampaignsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, status, channel]);
+  }, [page, status]);
 
   useEffect(() => {
     let cancelled = false;
-    void fetchCampaignStatusCounts(getAccessToken(), channel)
+    void fetchCampaignStatusCounts(getAccessToken())
       .catch(() => null)
       .then((result) => {
         if (cancelled) return;
@@ -96,7 +92,7 @@ export default function CampaignsPage() {
     return () => {
       cancelled = true;
     };
-  }, [channel, countsAttempt]);
+  }, [countsAttempt]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -114,16 +110,6 @@ export default function CampaignsPage() {
         >
           {t("segments.title")}
         </Button>
-      </div>
-
-      <div className="mb-4">
-        <ChannelFilter
-          value={channel}
-          onChange={(next) => {
-            setChannel(next);
-            setPage(0);
-          }}
-        />
       </div>
 
       {/* One card per state; the card is the filter. */}
@@ -194,7 +180,6 @@ export default function CampaignsPage() {
         onPage={setPage}
         onOpen={(campaign) => push(campaignHref(campaign))}
         locale={locale}
-        channel={channel}
       />
     </div>
   );

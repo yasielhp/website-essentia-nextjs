@@ -80,10 +80,10 @@ export function CouponList() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="font-display text-petroleum-700 text-3xl">
-          {t("title")}
-        </h1>
+      {/* The bar over the page already names it: the title is for a screen
+          reader, and the button sits where Campaigns has its own. */}
+      <h1 className="sr-only">{t("title")}</h1>
+      <div className="mb-6 flex items-center gap-3">
         <Button href={newCouponHref()} className="gap-2">
           <IconPlus />
           {t("new")}

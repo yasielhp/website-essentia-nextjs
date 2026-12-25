@@ -9,6 +9,7 @@ import {
   canRestore,
   canResend,
   deliveryLabel,
+  isUnpaid,
   noticesOf,
   paymentLabel,
   restoreFlag,
@@ -28,8 +29,6 @@ const TONE: Record<string, string> = {
   delivered: "bg-green-100 text-green-800",
   redeemed: "bg-sand-200 text-petroleum-700",
   cancelled: "bg-red-100 text-red-700",
-  failed: "bg-red-100 text-red-700",
-  pending: "bg-yellow-100 text-yellow-800",
 };
 
 type Handlers = {
@@ -40,7 +39,19 @@ type Handlers = {
   onEditRecipient: (card: GiftCardView) => void;
 };
 
-/** The state, and under it whatever about the card needs a person. */
+/** Whether it is paid: an order the bank never charged is pending. */
+function Payment({ card, copy }: { card: GiftCardView; copy: GiftCopy }) {
+  const unpaid = isUnpaid(card);
+  return (
+    <span
+      className={`${PILL} ${unpaid ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}
+    >
+      {unpaid ? copy.payment.pending : copy.payment.paid}
+    </span>
+  );
+}
+
+/** The state (an unpaid card has none yet), and under it whatever about the card needs a person. */
 function Status({
   card,
   copy,
@@ -52,11 +63,15 @@ function Status({
 }) {
   return (
     <>
-      <span
-        className={`${PILL} ${TONE[card.status] ?? "bg-sand-100 text-petroleum-500"}`}
-      >
-        {statusLabel(copy, card.status)}
-      </span>
+      {isUnpaid(card) ? (
+        <span className="text-petroleum-400 max-md:hidden">—</span>
+      ) : (
+        <span
+          className={`${PILL} ${TONE[card.status] ?? "bg-sand-100 text-petroleum-500"}`}
+        >
+          {statusLabel(copy, card.status)}
+        </span>
+      )}
       {noticesOf(copy, card, locale).map((notice) => (
         <span
           key={notice}
@@ -133,7 +148,6 @@ export function GiftTable({
   copy,
   locale,
   busyId,
-  empty = copy.empty,
   ...handlers
 }: Handlers & {
   cards: GiftCardView[];
@@ -141,8 +155,6 @@ export function GiftTable({
   locale: "es" | "en";
   /** The card an action is running on: every button waits. */
   busyId: string | null;
-  /** What the table says with nothing in it. */
-  empty?: string;
 }) {
   const c = copy.columns;
   const busy = busyId !== null;
@@ -160,6 +172,7 @@ export function GiftTable({
                 c.treatment,
                 c.from,
                 c.to,
+                c.payment,
                 c.status,
                 c.delivery,
                 c.expires,
@@ -175,10 +188,10 @@ export function GiftTable({
             {cards.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="text-petroleum-400 px-5 py-16 text-center"
                 >
-                  {empty}
+                  {copy.empty}
                 </td>
               </tr>
             ) : null}
@@ -213,6 +226,9 @@ export function GiftTable({
                   </span>
                 </td>
                 <td className="px-5 py-3.5">
+                  <Payment card={card} copy={copy} />
+                </td>
+                <td className="px-5 py-3.5">
                   <Status card={card} copy={copy} locale={locale} />
                 </td>
                 <td className="text-petroleum-500 px-5 py-3.5 text-xs">
@@ -232,7 +248,7 @@ export function GiftTable({
 
       {cards.length === 0 ? (
         <p className="text-petroleum-400 px-5 py-16 text-center text-sm md:hidden">
-          {empty}
+          {copy.empty}
         </p>
       ) : (
         <ul className="divide-sand-100 divide-y md:hidden">
@@ -242,6 +258,10 @@ export function GiftTable({
               title={<span className="font-mono">{card.code ?? "—"}</span>}
               description={paymentLabel(copy, card)}
               facts={[
+                {
+                  label: c.payment,
+                  value: <Payment card={card} copy={copy} />,
+                },
                 {
                   label: c.treatment,
                   value: `${card.treatmentName} · ${card.minutes} min`,

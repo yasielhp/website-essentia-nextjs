@@ -305,7 +305,7 @@ describe("the doors onto it", () => {
     const source = read(ACTIONS);
     expect(/^"use server";/.test(source)).toBe(true);
     const exports = source.match(/^export\b.*$/gm) ?? [];
-    expect(exports.length).toBe(12);
+    expect(exports.length).toBe(10);
     for (const line of exports)
       expect(line).toMatch(/^export async function \w+\(/);
     expect(source).not.toMatch(
