@@ -1,5 +1,4 @@
 import type { CampaignLocale, EmailDoc } from "@/types/campaign";
-import { plainDoc } from "@/lib/messages/editor-state";
 import type { FormAction } from "./form-state";
 
 /**
@@ -57,9 +56,7 @@ export function createDocFlusher(
     const action: FormAction = {
       type: "SET_DOC",
       locale: last.locale,
-      // The editor's own objects do not survive a Server Action: the form
-      // would find the campaign right and the server would refuse to save it.
-      doc: plainDoc(last.read()),
+      doc: last.read(),
     };
     dispatch(action);
     return action;

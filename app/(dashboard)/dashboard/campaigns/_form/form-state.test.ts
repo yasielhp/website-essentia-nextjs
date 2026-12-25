@@ -310,6 +310,22 @@ describe("contentOf", () => {
       contentOf({ ...withBoth, channel: "email" }).whatsapp,
     ).toBeUndefined();
   });
+  test("an email's documents go plain, even if the form holds the editor's own objects", () => {
+    const attrs = Object.assign(Object.create(null), { textAlign: "left" });
+    const doc = { type: "doc", content: [{ type: "paragraph", attrs }] };
+    const { es, en } = contentOf({
+      ...initialFormState,
+      channel: "email",
+      content: {
+        ...initialFormState.content,
+        es: { ...initialFormState.content.es, doc },
+      },
+    });
+    const sent = es.doc!.content![0]!.attrs!;
+    expect(Object.getPrototypeOf(sent)).toBe(Object.prototype);
+    expect(sent).toEqual({ textAlign: "left" });
+    expect(en.doc).toBeNull();
+  });
   test("a WhatsApp campaign keeps it, a template per language", () => {
     expect(contentOf({ ...withBoth, channel: "whatsapp" }).whatsapp).toEqual({
       es: { templateId: "tpl-1", params: [] },

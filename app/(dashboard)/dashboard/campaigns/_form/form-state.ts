@@ -21,6 +21,7 @@ import {
 } from "@/lib/campaigns/whatsapp-content";
 import { missingLocales } from "@/lib/campaigns/languages";
 import { anyWords } from "@/lib/campaigns/starting-content";
+import { plainDoc } from "@/lib/messages/editor-state";
 import { kindSwitchAllowed } from "@/lib/campaigns/appointment-form";
 import { kindAllowedForChannel } from "@/lib/campaigns/whatsapp-form";
 
@@ -629,11 +630,18 @@ export function incompleteLocales(state: FormState): CampaignLocale[] {
 /**
  * The `content` the server should store. An email carries no WhatsApp block,
  * even if the admin picked a template before switching channel back.
+ *
+ * Its documents are plain, whatever put them in the form (`plainDoc`): this is
+ * the last stop before a Server Action, which does not carry the editor's own
+ * objects, and the server would refuse a campaign the form finds right.
  */
 export function contentOf(state: FormState): CampaignContent {
   if (state.channel === "whatsapp") return state.content;
-  const { en, es } = state.content;
-  return { en, es };
+  const plain = (block: CampaignLocaleContent): CampaignLocaleContent => ({
+    ...block,
+    doc: block.doc && plainDoc(block.doc),
+  });
+  return { en: plain(state.content.en), es: plain(state.content.es) };
 }
 
 /**

@@ -59,23 +59,6 @@ const both: FormState = {
 };
 
 describe("the email editor's words on their way to the form", () => {
-  test("what the form holds is plain, or the server could not read it and would refuse the save", () => {
-    const f = form(both);
-    const flusher = createDocFlusher(f.dispatch, manualTimers().timers);
-    // As the editor hands it over: attributes in an object with no prototype.
-    const attrs = Object.assign(Object.create(null), { textAlign: "left" });
-    flusher.typed("es", () => ({
-      type: "doc",
-      content: [
-        { type: "paragraph", attrs, content: [{ type: "text", text: "Hola" }] },
-      ],
-    }));
-    flusher.flush();
-    const held = f.state().content.es.doc!.content![0]!.attrs!;
-    expect(Object.getPrototypeOf(held)).toBe(Object.prototype);
-    expect(held).toEqual({ textAlign: "left" });
-  });
-
   test("typing is told to the form a beat after the last keystroke, once", () => {
     const f = form(both);
     const clock = manualTimers();
