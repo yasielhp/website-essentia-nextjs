@@ -9,7 +9,6 @@ import {
   type ListFilter,
 } from "@/components/dashboard/list-filters";
 import { LoadFailed } from "@/components/dashboard/load-failed";
-import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { listSegments } from "@/actions/campaigns";
 import { listCoupons } from "@/actions/coupons";
 import { getAccessToken } from "@/lib/client-session";
@@ -20,7 +19,7 @@ import {
 } from "@/lib/coupons/list-view";
 import { newCouponHref } from "@/lib/coupons/routes";
 import type { CouponView } from "@/lib/coupons/read";
-import { CouponTable, EmptyCoupons } from "./coupon-table";
+import { CouponTable, CouponTableSkeleton, EmptyCoupons } from "./coupon-table";
 
 type Loaded =
   | { kind: "loading" }
@@ -137,14 +136,7 @@ export function CouponList() {
         <ListFilters filters={filters} applied={applied} onApply={setApplied} />
       </div>
 
-      {loaded.kind === "loading" && (
-        <div
-          aria-busy="true"
-          className="border-sand-200 overflow-hidden rounded-2xl border bg-white"
-        >
-          <TableSkeleton cols={8} />
-        </div>
-      )}
+      {loaded.kind === "loading" && <CouponTableSkeleton />}
       {loaded.kind === "failed" && loaded.tooLarge && (
         // A table longer than one read holds: trying again will not help.
         <p

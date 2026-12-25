@@ -16,6 +16,16 @@ import {
 const TH =
   "text-petroleum-400 px-5 py-3 text-left text-xs font-medium whitespace-nowrap";
 
+/** The columns, in order: read by the header and by the skeleton. */
+const TEMPLATE_COLUMNS = [
+  { key: "status", shape: "pill" },
+  { key: "name", shape: "wide" },
+  { key: "language", shape: "text" },
+  { key: "category", shape: "text" },
+  { key: "params", shape: "number", align: "right" },
+  { key: "updated", shape: "text" },
+] as const;
+
 /** What goes under a state: why it was rejected, or that Meta may have lost it. */
 function StatusNotes({
   template,
@@ -65,15 +75,11 @@ export function TemplateTable({
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
       {loading ? (
         <TableSkeleton
-          cols={6}
-          head={[
-            { label: t("table.status"), className: TH },
-            { label: t("table.name"), className: TH },
-            { label: t("table.language"), className: TH },
-            { label: t("table.category"), className: TH },
-            { label: t("table.params"), className: `${TH} text-right` },
-            { label: t("table.updated"), className: TH },
-          ]}
+          mobile="cards"
+          columns={TEMPLATE_COLUMNS.map((column) => ({
+            ...column,
+            label: t(`table.${column.key}`),
+          }))}
         />
       ) : templates.length === 0 ? (
         <div className="text-petroleum-400 px-6 py-20 text-center text-sm">
@@ -86,12 +92,14 @@ export function TemplateTable({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b">
-                  <th className={TH}>{t("table.status")}</th>
-                  <th className={TH}>{t("table.name")}</th>
-                  <th className={TH}>{t("table.language")}</th>
-                  <th className={TH}>{t("table.category")}</th>
-                  <th className={`${TH} text-right`}>{t("table.params")}</th>
-                  <th className={TH}>{t("table.updated")}</th>
+                  {TEMPLATE_COLUMNS.map((column) => (
+                    <th
+                      key={column.key}
+                      className={"align" in column ? `${TH} text-right` : TH}
+                    >
+                      {t(`table.${column.key}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

@@ -7,6 +7,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { renderCampaignPreview } from "@/actions/campaigns";
 import type { CampaignLocale, CampaignLocaleContent } from "@/types/campaign";
 import { shownPreview, type RenderedPreview } from "./preview-state";
+import { LoadingRegion } from "@/components/dashboard/skeletons";
 
 /**
  * The email as it will look, drawn by the same template that sends it.
@@ -74,9 +75,9 @@ export function EmailPreview({
       </div>
       <div className="border-sand-200 bg-sand-50 flex justify-center overflow-hidden rounded-2xl border p-3">
         {html === null ? (
-          <div className="text-petroleum-400 flex h-160 items-center text-sm">
-            {t("previewLoading")}
-          </div>
+          <LoadingRegion label={t("previewLoading")} className="w-full">
+            <div className="bg-sand-100 h-160 animate-pulse rounded-xl" />
+          </LoadingRegion>
         ) : (
           <iframe
             title={t("preview")}

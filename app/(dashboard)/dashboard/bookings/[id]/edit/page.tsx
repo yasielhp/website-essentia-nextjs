@@ -48,6 +48,7 @@ import { RefundOnCancel } from "./refund-on-cancel";
 import { BonusOnCancel } from "./bonus-on-cancel";
 import { CouponNote } from "./coupon-note";
 import { bonusChoiceOnSave } from "@/lib/bonuses/cancellation";
+import { CardSkeleton, LoadingRegion } from "@/components/dashboard/skeletons";
 
 // ─── Helpers ──────────────────────────────────────────────────
 
@@ -279,6 +280,26 @@ export default function EditBookingPage() {
   }
 
   const loading = bookingLoading || servicesLoading;
+
+  // The fields only mean something once the booking is read: empty ones would
+  // look like a booking with no client, no date and nothing paid.
+  if (loading) {
+    return (
+      <div className="px-6 py-8 lg:px-10">
+        <EditHeader
+          loading
+          submitting={false}
+          error={null}
+          onDelete={() => {}}
+        />
+        <LoadingRegion className="space-y-3">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </LoadingRegion>
+      </div>
+    );
+  }
 
   return (
     <div className="px-6 py-8 lg:px-10">

@@ -23,9 +23,38 @@ import type {
   CampaignRecipientRow,
 } from "@/types/campaign";
 import { RecipientStatusBadge, useRecipientStatusLabel } from "../status-badge";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 
 /** Rows on a page: few enough to see the whole table at once (the owner's). */
 const PAGE_SIZE = 8;
+
+/**
+ * The recipients while the report is read: the card, its title bar and the
+ * columns every campaign has. The first one is an address or a phone, which
+ * only the campaign says, so it has no name yet.
+ */
+export function RecipientTableSkeleton() {
+  const t = useTranslations("dashboard.campaigns.detail");
+  return (
+    <section className="border-sand-200 rounded-2xl border bg-white">
+      <div className="border-sand-100 flex items-center justify-between gap-3 border-b px-6 py-4">
+        <h2 className="text-petroleum-500 text-sm font-semibold">
+          {t("recipients")}
+        </h2>
+        <div className="bg-sand-100 h-10 w-24 animate-pulse rounded-full" />
+      </div>
+      <TableSkeleton
+        mobile="cards"
+        columns={[
+          { shape: "two" },
+          { label: t("columns.language"), shape: "number" },
+          { label: t("columns.status"), shape: "pill" },
+          { label: t("columns.date"), shape: "text" },
+        ]}
+      />
+    </section>
+  );
+}
 
 /**
  * Everyone the campaign went to, with what happened to each. Failures come

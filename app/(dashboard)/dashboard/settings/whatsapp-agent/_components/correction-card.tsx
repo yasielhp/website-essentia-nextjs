@@ -21,6 +21,7 @@ import type {
   FeedbackStatus,
   TranscriptEntry,
 } from "@/lib/whatsapp/agent/types";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 type Conversation =
   | { state: "idle" }
@@ -248,9 +249,7 @@ export function CorrectionCard({
         {open && (
           <div className="border-sand-200 bg-sand-50 flex flex-col gap-2 rounded-xl border p-3 text-sm">
             {conversation.state === "loading" && (
-              <p role="status" className="text-petroleum-400 text-xs">
-                {t("loadingConversation")}
-              </p>
+              <LinesSkeleton lines={3} label={t("loadingConversation")} />
             )}
             {conversation.state === "failed" && (
               <p role="alert" className="text-xs text-red-600">

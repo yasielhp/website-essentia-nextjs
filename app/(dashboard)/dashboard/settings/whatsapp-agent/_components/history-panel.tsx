@@ -10,6 +10,7 @@ import { diffLines } from "@/lib/whatsapp/agent/prompt-diff";
 import { formatStamp, clip } from "@/lib/whatsapp/agent/screen-format";
 import type { PromptView } from "@/lib/whatsapp/agent/prompts";
 import { DiffView } from "./diff-view";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 type Loaded =
   { state: "loading" } | { state: "failed" } | { state: "ready"; body: string };
@@ -115,9 +116,7 @@ export function HistoryPanel({
               {isOpen && (
                 <div className="flex flex-col gap-2">
                   {(shown === undefined || shown.state === "loading") && (
-                    <p role="status" className="text-petroleum-400 text-xs">
-                      {t("loading")}
-                    </p>
+                    <LinesSkeleton lines={3} label={t("loading")} />
                   )}
                   {shown?.state === "failed" && (
                     <p role="alert" className="text-xs text-red-600">

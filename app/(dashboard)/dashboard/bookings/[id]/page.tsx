@@ -30,6 +30,12 @@ import type {
   CreatorProfile,
   StaffPerson,
 } from "./types";
+import {
+  CardSkeleton,
+  HeaderSkeleton,
+  LoadingRegion,
+  StripSkeleton,
+} from "@/components/dashboard/skeletons";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -315,27 +321,16 @@ export default function BookingDetailPage() {
   if (state.kind === "loading") {
     return (
       <div className="px-6 py-8 lg:px-10">
-        <div className="mb-8 flex items-center justify-between">
-          <div className="bg-sand-100 h-9 w-48 animate-pulse rounded-xl" />
-          <div className="flex gap-3">
-            <div className="bg-sand-100 h-10 w-20 animate-pulse rounded-xl" />
-            <div className="bg-sand-100 h-10 w-20 animate-pulse rounded-xl" />
+        <LoadingRegion>
+          <HeaderSkeleton buttons={2} className="mb-6" />
+          {/* The payment strip, then the cards under it. */}
+          <StripSkeleton />
+          <div className="space-y-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <CardSkeleton key={i} />
+            ))}
           </div>
-        </div>
-        <div className="space-y-6">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="border-sand-200 rounded-2xl border bg-white p-6"
-            >
-              <div className="bg-sand-100 mb-4 h-4 w-24 animate-pulse rounded" />
-              <div className="space-y-3">
-                <div className="bg-sand-100 h-4 w-full animate-pulse rounded" />
-                <div className="bg-sand-100 h-4 w-2/3 animate-pulse rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
+        </LoadingRegion>
       </div>
     );
   }

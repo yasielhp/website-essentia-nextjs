@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { LoadWhenVisible } from "@/components/dashboard/load-when-visible";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { listCoupons } from "@/actions/coupons";
 import { listPromoWindows } from "@/actions/promo-modal";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
@@ -77,6 +78,14 @@ function StatePill({ state }: { state: WelcomeRowState }) {
   return <span className={`${PILL} ${STATE_TONE[state]}`}>{t(state)}</span>;
 }
 
+/** The columns, in order: read by the header and by the skeleton. */
+const WINDOW_COLUMNS = [
+  ["state", "pill"],
+  ["name", "wide"],
+  ["dates", "text"],
+  ["coupon", "text"],
+] as const;
+
 /**
  * What the card shows while it reads, and what it shows of the list: a table
  * of the windows (a table on a wide screen and a list of cards on a phone, as
@@ -102,15 +111,16 @@ export function WelcomeWindowsView({
   if (list === null) {
     // The shape of what replaces it, so nothing jumps.
     return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label={t("loading")}
-        className="flex flex-col gap-2"
-      >
-        <div className="bg-sand-100 h-6 w-24 animate-pulse rounded-full" />
-        <div className="bg-sand-100 h-4 w-64 max-w-full animate-pulse rounded" />
-        <div className="bg-sand-100 h-4 w-40 animate-pulse rounded" />
+      <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
+        <TableSkeleton
+          rows={3}
+          mobile="cards"
+          label={t("loading")}
+          columns={WINDOW_COLUMNS.map(([column, shape]) => ({
+            label: t(`table.${column}`),
+            shape,
+          }))}
+        />
       </div>
     );
   }
@@ -165,13 +175,11 @@ export function WelcomeWindowsView({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-sand-100 border-b">
-                {(["state", "name", "dates", "coupon"] as const).map(
-                  (column) => (
-                    <th key={column} scope="col" className={TH}>
-                      {t(`table.${column}`)}
-                    </th>
-                  ),
-                )}
+                {WINDOW_COLUMNS.map(([column]) => (
+                  <th key={column} scope="col" className={TH}>
+                    {t(`table.${column}`)}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>

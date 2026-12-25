@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { makeFormat } from "@/lib/coupons/form-summary";
 import {
@@ -167,6 +168,34 @@ function StatePill({ active }: { active: boolean }) {
   );
 }
 
+/** The columns, in order: read by the header and by the skeleton. */
+const COUPON_COLUMNS = [
+  ["state", "pill"],
+  ["code", "wide"],
+  ["name", "wide"],
+  ["discount", "text"],
+  ["appliesTo", "text"],
+  ["who", "text"],
+  ["uses", "text"],
+  ["validity", "text"],
+] as const;
+
+/** The list while it loads, with the table's own header. */
+export function CouponTableSkeleton() {
+  const t = useTranslations("dashboard.coupons");
+  return (
+    <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
+      <TableSkeleton
+        mobile="cards"
+        columns={COUPON_COLUMNS.map(([column, shape]) => ({
+          label: t(`table.${column}`),
+          shape,
+        }))}
+      />
+    </div>
+  );
+}
+
 /** The empty list: no coupon yet, and the way to make the first. */
 export function EmptyCoupons() {
   const tEmpty = useTranslations("dashboard.coupons.empty");
@@ -213,18 +242,7 @@ export function CouponTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-sand-100 border-b">
-              {(
-                [
-                  "state",
-                  "code",
-                  "name",
-                  "discount",
-                  "appliesTo",
-                  "who",
-                  "uses",
-                  "validity",
-                ] as const
-              ).map((column) => (
+              {COUPON_COLUMNS.map(([column]) => (
                 <th key={column} scope="col" className={TH}>
                   {t(`table.${column}`)}
                 </th>

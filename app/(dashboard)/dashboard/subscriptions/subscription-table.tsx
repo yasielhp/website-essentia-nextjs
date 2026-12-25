@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { Pagination } from "@/components/dashboard/pagination";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 import type { Subscription } from "./types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -17,6 +18,16 @@ const PLAN_STYLES: Record<string, string> = {
   premium: "bg-blue-50 text-blue-700",
   founder: "bg-purple-50 text-purple-700",
 };
+
+/** The columns, in order: read by the header and by the skeleton. */
+const SUBSCRIPTION_COLUMNS = [
+  ["name", "wide"],
+  ["contact", "two"],
+  ["plan", "pill"],
+  ["status", "pill"],
+  ["start", "text"],
+  ["expires", "text"],
+] as const;
 
 /**
  * The list of memberships, in the two shapes it needs: cards on a phone, a
@@ -49,56 +60,13 @@ export function SubscriptionTable({
   return (
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
       {loading ? (
-        <>
-          {/* Mobile skeleton */}
-          <div className="divide-sand-100 divide-y md:hidden">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between px-5 py-4"
-              >
-                <div>
-                  <div className="bg-sand-100 h-4 w-32 animate-pulse rounded" />
-                  <div className="bg-sand-100 mt-1.5 h-3 w-44 animate-pulse rounded" />
-                </div>
-                <div className="ml-4 flex flex-col items-end gap-1.5">
-                  <div className="bg-sand-100 h-5 w-16 animate-pulse rounded-full" />
-                  <div className="bg-sand-100 h-5 w-14 animate-pulse rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-          {/* Desktop skeleton */}
-          <div className="hidden md:block">
-            <table className="w-full text-sm">
-              <tbody>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i} className="border-sand-100 border-b">
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-4 w-32 animate-pulse rounded" />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-4 w-40 animate-pulse rounded" />
-                      <div className="bg-sand-100 mt-1.5 h-3 w-24 animate-pulse rounded" />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-5 w-20 animate-pulse rounded-full" />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-5 w-16 animate-pulse rounded-full" />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-4 w-20 animate-pulse rounded" />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="bg-sand-100 h-4 w-20 animate-pulse rounded" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+        <TableSkeleton
+          rows={6}
+          columns={SUBSCRIPTION_COLUMNS.map(([column, shape]) => ({
+            label: t(`subscriptions.columns.${column}`),
+            shape,
+          }))}
+        />
       ) : subscriptions.length === 0 ? (
         <div className="text-petroleum-300 py-20 text-center text-sm">
           {t("subscriptions.empty")}
@@ -110,24 +78,14 @@ export function SubscriptionTable({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b">
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.name")}
-                  </th>
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.contact")}
-                  </th>
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.plan")}
-                  </th>
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.status")}
-                  </th>
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.start")}
-                  </th>
-                  <th className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium">
-                    {t("subscriptions.columns.expires")}
-                  </th>
+                  {SUBSCRIPTION_COLUMNS.map(([column]) => (
+                    <th
+                      key={column}
+                      className="text-petroleum-400 px-5 py-3 text-left text-xs font-medium"
+                    >
+                      {t(`subscriptions.columns.${column}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

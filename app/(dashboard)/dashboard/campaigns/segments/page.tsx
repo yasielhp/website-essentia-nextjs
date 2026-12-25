@@ -16,6 +16,7 @@ import { formatMediumDate } from "@/utils/format";
 import { describeAudience } from "../_form/review-step";
 import { segmentKindOf } from "@/lib/campaigns/segment-conditions";
 import { SegmentKindBadge } from "./_form/kind-badge";
+import { SEGMENT_COLUMNS } from "./columns";
 
 const TH =
   "text-petroleum-400 px-5 py-3 text-left text-xs font-medium whitespace-nowrap";
@@ -61,7 +62,13 @@ export default function SegmentsPage() {
 
       <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
         {list === null ? (
-          <TableSkeleton cols={4} />
+          <TableSkeleton
+            mobile="table"
+            columns={SEGMENT_COLUMNS.map((column) => ({
+              ...column,
+              label: t(`table.${column.key}`),
+            }))}
+          />
         ) : list.failed ? (
           <LoadFailed
             onRetry={() => {
@@ -78,10 +85,14 @@ export default function SegmentsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b">
-                  <th className={TH}>{t("table.created")}</th>
-                  <th className={TH}>{t("table.name")}</th>
-                  <th className={TH}>{t("table.conditions")}</th>
-                  <th className={`${TH} text-right`}>{t("table.people")}</th>
+                  {SEGMENT_COLUMNS.map((column) => (
+                    <th
+                      key={column.key}
+                      className={"align" in column ? `${TH} text-right` : TH}
+                    >
+                      {t(`table.${column.key}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

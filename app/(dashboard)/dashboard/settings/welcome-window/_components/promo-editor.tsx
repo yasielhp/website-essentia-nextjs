@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { CardSkeleton, HeaderSkeleton } from "@/components/dashboard/skeletons";
+import {
+  CardSkeleton,
+  HeaderSkeleton,
+  LoadingRegion,
+} from "@/components/dashboard/skeletons";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { listCoupons } from "@/actions/coupons";
 import { getPromoWindow } from "@/actions/promo-modal";
@@ -89,10 +93,17 @@ export function PromoEditor({ id }: { id: string | null }) {
 
   if (loaded.kind === "loading") {
     return (
-      <div role="status" aria-label={t("loading")}>
+      <LoadingRegion label={t("loading")}>
         <HeaderSkeleton buttons={2} />
-        <CardSkeleton lines={4} />
-      </div>
+        {/* The form beside its preview, as the page is. */}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="flex flex-col gap-6">
+            <CardSkeleton lines={4} />
+            <CardSkeleton lines={4} />
+          </div>
+          <CardSkeleton lines={8} />
+        </div>
+      </LoadingRegion>
     );
   }
   if (loaded.kind === "failed") {

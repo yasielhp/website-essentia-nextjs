@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { openRow } from "@/(dashboard)/dashboard/coupons/_components/coupon-table";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 import type { GiftCardView } from "@/lib/gifts/admin";
 import { giftHref } from "@/lib/gifts/routes";
 import { formatLongDate } from "@/utils/format";
@@ -36,6 +37,32 @@ function CardLink({
   );
 }
 
+/** The columns, in order: read by the header and by the skeleton. */
+const GIFT_COLUMNS = [
+  ["status", "pill"],
+  ["code", "wide"],
+  ["treatment", "wide"],
+  ["from", "wide"],
+  ["to", "wide"],
+  ["expires", "text"],
+] as const;
+
+/** The list while it loads, with the table's own header. */
+export function GiftTableSkeleton({ copy }: { copy: GiftCopy }) {
+  return (
+    <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
+      <TableSkeleton
+        mobile="cards"
+        label={copy.loading}
+        columns={GIFT_COLUMNS.map(([column, shape]) => ({
+          label: copy.columns[column],
+          shape,
+        }))}
+      />
+    </div>
+  );
+}
+
 /**
  * The cards: a table on a wide screen and a list of cards on a phone, in the
  * white frame of the dashboard's other lists. With no cards the table is there
@@ -67,20 +94,18 @@ export function GiftTable({
         <table className="text-petroleum-700 w-full text-left text-sm">
           <thead>
             <tr className="border-sand-100 border-b">
-              {[c.status, c.code, c.treatment, c.from, c.to, c.expires].map(
-                (label) => (
-                  <th key={label} scope="col" className={TH}>
-                    {label}
-                  </th>
-                ),
-              )}
+              {GIFT_COLUMNS.map(([column]) => (
+                <th key={column} scope="col" className={TH}>
+                  {c[column]}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {cards.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={GIFT_COLUMNS.length}
                   className="text-petroleum-400 px-5 py-16 text-center"
                 >
                   {empty}

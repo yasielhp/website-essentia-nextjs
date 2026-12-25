@@ -99,6 +99,7 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "comingSoon": "Coming soon",
+    "loading": "Loading",
     "loadFailed": "It could not be loaded.",
     "retry": "Try again"
   },

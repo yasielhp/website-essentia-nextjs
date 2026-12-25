@@ -105,7 +105,10 @@ export default function DashboardPage() {
           />
         )}
 
-        <div className="border-sand-200 border-y bg-white lg:overflow-hidden lg:rounded-2xl lg:border">
+        <div
+          aria-busy={calendarLoading}
+          className="border-sand-200 border-y bg-white lg:overflow-hidden lg:rounded-2xl lg:border"
+        >
           <CalendarHeader
             view={view}
             periodLabel={periodLabel}

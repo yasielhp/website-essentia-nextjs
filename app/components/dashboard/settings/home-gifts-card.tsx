@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { saveHomeGifts } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
-import { CardSkeleton } from "@/components/dashboard/skeletons";
+import { CardSkeleton, LoadingRegion } from "@/components/dashboard/skeletons";
 import { TreatmentThumb } from "@/components/dashboard/treatment-thumb";
 import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -47,7 +47,13 @@ export function HomeGiftsCard({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<"failed" | "timeout" | null>(null);
 
-  if (gifts === null) return <CardSkeleton lines={4} />;
+  if (gifts === null) {
+    return (
+      <LoadingRegion>
+        <CardSkeleton lines={4} />
+      </LoadingRegion>
+    );
+  }
   if (!gifts.ok) {
     return (
       <LoadFailed className="px-6 py-10" onRetry={() => void onChanged()} />

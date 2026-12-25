@@ -11,7 +11,12 @@ import {
   updateGiftCard,
 } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
-import { CardSkeleton, HeaderSkeleton } from "@/components/dashboard/skeletons";
+import {
+  CardSkeleton,
+  HeaderSkeleton,
+  LoadingRegion,
+  StripSkeleton,
+} from "@/components/dashboard/skeletons";
 import { Button } from "@/components/ui/button";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
@@ -156,10 +161,15 @@ export function GiftDetail({ id }: { id: string }) {
 
   if (loaded.kind === "loading") {
     return (
-      <div role="status" aria-label={copy.loading}>
-        <HeaderSkeleton />
-        <CardSkeleton lines={8} />
-      </div>
+      <LoadingRegion label={copy.loading}>
+        <HeaderSkeleton className="mb-6" />
+        <StripSkeleton />
+        <div className="space-y-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <CardSkeleton key={i} lines={1} />
+          ))}
+        </div>
+      </LoadingRegion>
     );
   }
   if (loaded.kind === "failed") {

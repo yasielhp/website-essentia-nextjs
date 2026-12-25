@@ -21,6 +21,7 @@ import {
   type WelcomeSetting,
 } from "@/lib/whatsapp/inbox/welcome-rules";
 import { MessageSwitch } from "../../messages/email/message-switch";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * «Bienvenida automática de WhatsApp»: the text the inbox sends by itself to a
@@ -138,11 +139,7 @@ export function WhatsAppWelcomeView({
         </p>
       </div>
 
-      {load === "loading" && (
-        <p role="status" className="text-petroleum-400 text-sm">
-          {t("loading")}
-        </p>
-      )}
+      {load === "loading" && <LinesSkeleton lines={4} label={t("loading")} />}
 
       {(load === "failed" || load === "unreadable") && (
         <div className="flex flex-wrap items-center gap-3">

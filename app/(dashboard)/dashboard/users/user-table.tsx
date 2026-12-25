@@ -161,6 +161,7 @@ export function UserTable({
                       {/* Name */}
                       <td className="px-5 py-3">
                         <div className="bg-sand-100 h-4 w-32 animate-pulse rounded" />
+                        <div className="bg-sand-100 mt-1.5 h-3 w-40 animate-pulse rounded" />
                       </td>
                       {/* Phone */}
                       <td className="px-5 py-3">

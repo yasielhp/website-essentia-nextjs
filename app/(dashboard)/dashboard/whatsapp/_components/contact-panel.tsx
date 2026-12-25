@@ -11,6 +11,7 @@ import {
 } from "@/utils/format";
 import type { ContactConsents } from "../_lib/contact-view";
 import type { ContactPanelLoad } from "../_lib/use-contact-panel";
+import { LinesSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * What the thread says of the person on the other end: who she is in our
@@ -207,9 +208,7 @@ export function ContactPanel({
       </Card>
 
       {load.status === "loading" && (
-        <p role="status" className="text-petroleum-400 px-1 text-sm">
-          {t("loading")}
-        </p>
+        <LinesSkeleton lines={4} label={t("loading")} className={CARD} />
       )}
       {load.status === "failed" && (
         <div className={`${CARD} flex items-center justify-between gap-3`}>

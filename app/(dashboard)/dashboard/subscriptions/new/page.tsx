@@ -152,7 +152,7 @@ function SubscriptionDetailsSection({
             >
               <option value="" disabled>
                 {plans.length === 0
-                  ? "Loading plans…"
+                  ? tCommon("loading")
                   : tCommon("selectOption")}
               </option>
               {plans.map((p) => (

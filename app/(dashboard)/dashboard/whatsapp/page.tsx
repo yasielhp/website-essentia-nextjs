@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/actions/auth";
 import { InboxScreen } from "./_components/inbox-screen";
+import { ListRowsSkeleton } from "@/components/dashboard/skeletons";
 
 /**
  * The WhatsApp inbox. Administrators only, decided here on the server (as
@@ -20,7 +21,7 @@ export default async function WhatsAppInboxPage() {
   if (role !== "admin") redirect("/dashboard");
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ListRowsSkeleton />}>
       <InboxScreen />
     </Suspense>
   );

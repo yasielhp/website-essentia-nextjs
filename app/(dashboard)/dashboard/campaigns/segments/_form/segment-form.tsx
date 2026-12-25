@@ -9,7 +9,6 @@ import { INPUT_CLASS } from "@/constants/form-styles";
 import { Button } from "@/components/ui/button";
 import { IconFilter } from "@/components/ui/icons";
 import { Pagination } from "@/components/dashboard/pagination";
-import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { useFieldError } from "@/hooks/use-field-error";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
@@ -37,7 +36,7 @@ import { UnsavedBar } from "../../../settings/messages/email/page-parts";
 import { FilterChips } from "./filter-chips";
 import { PeopleBar } from "./people-bar";
 import { SegmentFilterModal } from "./filter-modal";
-import { SegmentPeopleTable } from "./people-table";
+import { SegmentPeopleTable, PeopleTableSkeleton } from "./people-table";
 
 const LIST = "/dashboard/campaigns/segments";
 const detailOf = (id: string) => `${LIST}/${id}`;
@@ -322,7 +321,7 @@ export function SegmentForm({ segment }: { segment?: CampaignSegment }) {
         )}
 
         {loaded.status === "loading" ? (
-          <TableSkeleton cols={6} />
+          <PeopleTableSkeleton />
         ) : loaded.status === "error" ? (
           <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
             <p role="alert" className="text-petroleum-400 text-sm">

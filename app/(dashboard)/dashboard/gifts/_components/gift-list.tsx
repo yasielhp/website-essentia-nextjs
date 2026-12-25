@@ -8,14 +8,13 @@ import {
   ListFilters,
   type ListFilter,
 } from "@/components/dashboard/list-filters";
-import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { GiftCardView } from "@/lib/gifts/admin";
 import { newGiftHref } from "@/lib/gifts/routes";
 import { GIFT_COPY } from "../_lib/copy";
 import { filterGifts, type GiftFilters } from "../_lib/view";
-import { GiftTable } from "./gift-table";
+import { GiftTable, GiftTableSkeleton } from "./gift-table";
 
 type Loaded =
   | { kind: "loading" }
@@ -88,13 +87,7 @@ export function GiftList() {
       </header>
 
       {loaded.kind === "loading" ? (
-        <div
-          aria-busy="true"
-          className="border-sand-200 overflow-hidden rounded-2xl border bg-white"
-        >
-          <p className="sr-only">{copy.loading}</p>
-          <TableSkeleton cols={6} />
-        </div>
+        <GiftTableSkeleton copy={copy} />
       ) : loaded.kind === "failed" ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="text-petroleum-400 text-sm">
