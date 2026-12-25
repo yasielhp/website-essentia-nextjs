@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /**
@@ -85,7 +93,7 @@ const isEmpty = (answer: unknown): boolean => {
 };
 
 let h: Harness;
-const modules: Record<string, Record<string, unknown>> = {};
+const loaded: Record<string, Record<string, unknown>> = {};
 let realCache: Record<string, unknown>;
 
 beforeAll(async () => {
@@ -97,7 +105,7 @@ beforeAll(async () => {
     revalidateTag: () => {},
     updateTag: () => {},
   }));
-  for (const name of TEAM) modules[name] = await import(`./${name}.ts`);
+  for (const name of TEAM) loaded[name] = await import(`./${name}.ts`);
 });
 
 afterAll(() => {
@@ -125,7 +133,8 @@ const TABLES = [
 ];
 
 beforeEach(() => {
-  for (const who of ["admin", "staff", "partner", "contact"] as const) h.as(who);
+  for (const who of ["admin", "staff", "partner", "contact"] as const)
+    h.as(who);
   h.reset(
     Object.fromEntries(
       TABLES.map((table) => [
@@ -160,12 +169,8 @@ async function probe(fn: (...args: unknown[]) => unknown, args: unknown[]) {
   }
 }
 
-async function expectRefused(
-  module: string,
-  name: string,
-  token: string | null,
-) {
-  const fn = modules[module]![name] as (...args: unknown[]) => unknown;
+async function expectRefused(area: string, name: string, token: string | null) {
+  const fn = loaded[area]![name] as (...args: unknown[]) => unknown;
   for (const second of ARGS) {
     const { answer, thrown } = await probe(fn, [token, second, {}]);
     const said = thrown
@@ -185,24 +190,24 @@ async function expectRefused(
 
 /** The exports, known before any test runs. */
 const exportsOf: Record<string, string[]> = {};
-for (const module of TEAM) {
-  const source = await Bun.file(`${import.meta.dir}/${module}.ts`).text();
-  exportsOf[module] = [...source.matchAll(/^export async function (\w+)/gm)]
+for (const area of TEAM) {
+  const source = await Bun.file(`${import.meta.dir}/${area}.ts`).text();
+  exportsOf[area] = [...source.matchAll(/^export async function (\w+)/gm)]
     .map((m) => m[1]!)
     .filter((name) => !(name in PUBLIC));
 }
 
-for (const module of TEAM) {
-  describe(`app/actions/${module}.ts`, () => {
-    for (const name of exportsOf[module]!) {
+for (const area of TEAM) {
+  describe(`app/actions/${area}.ts`, () => {
+    for (const name of exportsOf[area]!) {
       test(`${name} refuses anonymous and a client`, async () => {
-        await expectRefused(module, name, null);
-        await expectRefused(module, name, h.as("contact").token);
+        await expectRefused(area, name, null);
+        await expectRefused(area, name, h.as("contact").token);
       });
-      if (ADMIN_ONLY.includes(module)) {
+      if (ADMIN_ONLY.includes(area)) {
         test(`${name} refuses staff and a partner`, async () => {
-          await expectRefused(module, name, h.as("staff").token);
-          await expectRefused(module, name, h.as("partner").token);
+          await expectRefused(area, name, h.as("staff").token);
+          await expectRefused(area, name, h.as("partner").token);
         });
       }
     }

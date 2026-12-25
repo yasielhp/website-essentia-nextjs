@@ -22,8 +22,10 @@ export type Harness = Awaited<ReturnType<typeof installHarness>>;
 
 const like = (value: string, pattern: string) =>
   new RegExp(
-    `^${pattern.replace(/\\(.)|([%_])|([.*+?^${}()|[\]])/g, (_m, lit, wild, special) =>
-      lit ? `\\${lit}` : wild ? (wild === "%" ? ".*" : ".") : `\\${special}`,
+    `^${pattern.replace(
+      /\\(.)|([%_])|([.*+?^${}()|[\]])/g,
+      (_m, lit, wild, special) =>
+        lit ? `\\${lit}` : wild ? (wild === "%" ? ".*" : ".") : `\\${special}`,
     )}$`,
     "i",
   ).test(value);
@@ -46,6 +48,7 @@ function memory() {
     let head = false;
     let limit: number | null = null;
     let returning = false;
+    const sorts: { column: string; up: boolean }[] = [];
 
     function run() {
       if (state.fail?.(table, kind)) {
@@ -79,6 +82,19 @@ function memory() {
         out = hit();
       }
       const count = out.length;
+      if (sorts.length > 0) {
+        out = [...out].sort((a, b) => {
+          for (const { column, up } of sorts) {
+            const order = String(a[column] ?? "").localeCompare(
+              String(b[column] ?? ""),
+              "en",
+              { numeric: true },
+            );
+            if (order !== 0) return up ? order : -order;
+          }
+          return 0;
+        });
+      }
       if (limit !== null) out = out.slice(0, limit);
       const copies = out.map((r) => ({ ...r }));
       const data = head
@@ -96,7 +112,9 @@ function memory() {
       (row: Row) => {
         const v = row[column];
         if (v === null || v === undefined) return false;
-        return ok(String(v).localeCompare(String(value), "en", { numeric: true }));
+        return ok(
+          String(v).localeCompare(String(value), "en", { numeric: true }),
+        );
       };
 
     const builder = {
@@ -165,7 +183,8 @@ function memory() {
         filters.push((r) => like(String(r[c] ?? ""), v));
         return builder;
       },
-      order() {
+      order(column: string, options?: { ascending?: boolean }) {
+        sorts.push({ column, up: options?.ascending !== false });
         return builder;
       },
       limit(n: number) {
@@ -181,9 +200,7 @@ function memory() {
         return builder;
       },
       then(ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) {
-        return Promise.resolve()
-          .then(run)
-          .then(ok, bad);
+        return Promise.resolve().then(run).then(ok, bad);
       },
     };
     return builder;

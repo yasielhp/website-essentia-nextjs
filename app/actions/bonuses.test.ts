@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /** The team's side of vouchers: the real actions, the database replaced. */
@@ -27,7 +35,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  for (const who of ["admin", "staff", "partner", "contact"] as const) h.as(who);
+  for (const who of ["admin", "staff", "partner", "contact"] as const)
+    h.as(who);
   h.reset({
     bonus_plans: [
       {
@@ -62,13 +71,25 @@ beforeEach(() => {
   });
 });
 
-const plan = { tierId: TIER, sessions: 10, priceEur: 500, validityDays: 365, active: true };
+const plan = {
+  tierId: TIER,
+  sessions: 10,
+  priceEur: 500,
+  validityDays: 365,
+  active: true,
+};
 const sale = { contactId: "c-1", planId: PLAN, paidMethod: "cash" as const };
-const tokenOf = (who: "admin" | "staff" | "partner" | "contact") => h.as(who).token;
+const tokenOf = (who: "admin" | "staff" | "partner" | "contact") =>
+  h.as(who).token;
 
 describe("voucher plans", () => {
   test("only an administrator writes one", async () => {
-    for (const token of [null, tokenOf("contact"), tokenOf("partner"), tokenOf("staff")]) {
+    for (const token of [
+      null,
+      tokenOf("contact"),
+      tokenOf("partner"),
+      tokenOf("staff"),
+    ]) {
       expect(await bonuses.upsertBonusPlan(token, plan)).toEqual({
         error: "forbidden",
       });
@@ -156,9 +177,9 @@ describe("selling a voucher at the desk", () => {
  */
 describe("a partner and a client who is not hers", () => {
   test("she does not see that client's vouchers", async () => {
-    expect(await bonuses.fetchContactBonuses(tokenOf("partner"), "c-1")).toEqual(
-      [],
-    );
+    expect(
+      await bonuses.fetchContactBonuses(tokenOf("partner"), "c-1"),
+    ).toEqual([]);
   });
 
   // FALLO: `fetchBonusSales` (bonuses.ts:448) lets any dashboard role in and

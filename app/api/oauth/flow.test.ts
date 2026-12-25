@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { pkceChallenge, sha256Hex } from "@/lib/oauth/core";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
@@ -13,7 +21,7 @@ let session: { user: { id: string } | null; role: string | null };
 const realAuth = { ...(await import("@/actions/auth")) };
 let register: typeof import("./register/route").POST;
 let token: typeof import("./token/route").POST;
-let decide: typeof import("@/actions/oauth").decideAuthorization;
+let decide: (typeof import("@/actions/oauth"))["decideAuthorization"];
 let server: typeof import("@/lib/oauth/server");
 
 const REDIRECT = "https://assistant.example.test/callback";
@@ -29,7 +37,10 @@ beforeAll(async () => {
   }));
   ({ POST: register } = await import("./register/route"));
   ({ POST: token } = await import("./token/route"));
-  ({ decideAuthorization: decide } = await import("@/actions/oauth"));
+  // A copy of its own: `authorize-consent.test.tsx` replaces the action and
+  // puts back the module namespace, which is by then the replacement.
+  const fresh = "../../actions/oauth.ts?flow";
+  ({ decideAuthorization: decide } = await import(fresh));
   server = await import("@/lib/oauth/server");
 });
 
@@ -182,9 +193,9 @@ describe("the token endpoint", () => {
   test("whoever stops being of the team loses her connection at once", async () => {
     const clientId = await client();
     const tokens = await (await trade(clientId, await code(clientId))).json();
-    expect(
-      (await server.verifyAccessToken(tokens.access_token))?.role,
-    ).toBe("admin");
+    expect((await server.verifyAccessToken(tokens.access_token))?.role).toBe(
+      "admin",
+    );
     h.rows("profiles").find((p) => p.id === h.as("admin").id)!.role = "contact";
     expect(await server.verifyAccessToken(tokens.access_token)).toBeNull();
   });

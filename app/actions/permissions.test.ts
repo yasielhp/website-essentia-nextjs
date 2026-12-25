@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import type { UserRole } from "@/types";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
@@ -56,12 +64,14 @@ afterAll(() => {
   mock.module("next/cache", () => cache.real);
 });
 
-type Who = "anonymous" | Extract<UserRole, "admin" | "staff" | "partner" | "contact">;
+type Who =
+  "anonymous" | Extract<UserRole, "admin" | "staff" | "partner" | "contact">;
 const tokenOf = (who: Who) => (who === "anonymous" ? null : h.as(who).token);
 
 /** Everybody signs in before the tables are filled, so each has a profile. */
 const everybody = () => {
-  for (const who of ["admin", "staff", "partner", "contact"] as const) h.as(who);
+  for (const who of ["admin", "staff", "partner", "contact"] as const)
+    h.as(who);
 };
 
 beforeEach(() => {
@@ -75,7 +85,9 @@ beforeEach(() => {
     ],
     race_registrations: [{ id: "r-1", contact_id: "c-1" }],
     education_registrations: [{ id: "e-1", contact_id: "c-1" }],
-    whatsapp_templates: [{ id: UUID, name: "t", language: "es", status: "draft" }],
+    whatsapp_templates: [
+      { id: UUID, name: "t", language: "es", status: "draft" },
+    ],
     oauth_tokens: [
       { id: "conn-staff", user_id: h.as("staff").id, revoked_at: null },
       { id: "conn-other", user_id: "other", revoked_at: null },
@@ -237,8 +249,12 @@ describe("what the allowed call does", () => {
     expect(own.error).toBeTruthy();
     untouched();
     await a.removeAccess.removeUserAccess(admin.token, "other");
-    expect(h.rows("profiles").find((p) => p.id === "other")!.role).toBe("contact");
-    expect(h.rows("profiles").find((p) => p.id === admin.id)!.role).toBe("admin");
+    expect(h.rows("profiles").find((p) => p.id === "other")!.role).toBe(
+      "contact",
+    );
+    expect(h.rows("profiles").find((p) => p.id === admin.id)!.role).toBe(
+      "admin",
+    );
   });
 
   test("deleting a contact takes her and hers, and nobody else's", async () => {
@@ -253,13 +269,16 @@ describe("what the allowed call does", () => {
   // FALLO: `app/actions/delete-contact.ts:28` never reads the errors of the
   // three deletes that go before the contact's: with the bookings' refused it
   // deletes the contact anyway and says all went well.
-  test.failing("deleting a contact stops when her bookings cannot be deleted", async () => {
-    const admin = h.as("admin");
-    h.state.fail = (table, kind) => table === "bookings" && kind === "delete";
-    const res = await a.deleteContact.deleteContact(admin.token, "c-1");
-    expect(res.error).toBeTruthy();
-    expect(h.rows("contacts")).toHaveLength(1);
-  });
+  test.failing(
+    "deleting a contact stops when her bookings cannot be deleted",
+    async () => {
+      const admin = h.as("admin");
+      h.state.fail = (table, kind) => table === "bookings" && kind === "delete";
+      const res = await a.deleteContact.deleteContact(admin.token, "c-1");
+      expect(res.error).toBeTruthy();
+      expect(h.rows("contacts")).toHaveLength(1);
+    },
+  );
 
   test("a member of staff writes her OWN hours and nothing else of her profile", async () => {
     const staff = h.as("staff");

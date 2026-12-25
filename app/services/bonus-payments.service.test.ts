@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "bun:test";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /**
@@ -90,15 +97,21 @@ describe("a paid voucher order", () => {
   // looks like "no order" / "somebody else claimed it": the function returns,
   // the webhook answers OK, Redsys does not retry and nobody is told. The
   // client has paid and has no voucher. It should throw.
-  test.failing("a database that cannot be read is not 'no such order': it throws", async () => {
-    h.state.fail = (table, kind) =>
-      table === "bonus_orders" && kind === "select";
-    await expect(paid()).rejects.toThrow();
-  });
+  test.failing(
+    "a database that cannot be read is not 'no such order': it throws",
+    async () => {
+      h.state.fail = (table, kind) =>
+        table === "bonus_orders" && kind === "select";
+      await expect(paid()).rejects.toThrow();
+    },
+  );
 
-  test.failing("a claim the database refuses is not somebody else's: it throws", async () => {
-    h.state.fail = (table, kind) =>
-      table === "bonus_orders" && kind === "update";
-    await expect(paid()).rejects.toThrow();
-  });
+  test.failing(
+    "a claim the database refuses is not somebody else's: it throws",
+    async () => {
+      h.state.fail = (table, kind) =>
+        table === "bonus_orders" && kind === "update";
+      await expect(paid()).rejects.toThrow();
+    },
+  );
 });

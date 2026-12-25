@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
 /** The link of the lock e-mail: it opens a locked account once, in time. */

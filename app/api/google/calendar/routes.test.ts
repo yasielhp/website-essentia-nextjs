@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  test,
+} from "bun:test";
 import { NextRequest } from "next/server";
 import { installHarness, type Harness } from "@/lib/testing/harness";
 
@@ -74,7 +82,8 @@ afterAll(() => {
 type Who = "anonymous" | "admin" | "staff" | "partner" | "contact";
 
 beforeEach(() => {
-  for (const who of ["admin", "staff", "partner", "contact"] as const) h.as(who);
+  for (const who of ["admin", "staff", "partner", "contact"] as const)
+    h.as(who);
   google = [];
   h.reset({
     service_configs: [
@@ -124,14 +133,24 @@ const NOT_ADMIN: Who[] = [...OUT, "partner", "staff"];
 
 const refused: [string, string, Who[], Parameters<typeof call>[3]?][] = [
   ["connect", "POST", NOT_ADMIN, { body: { service_id: "manual-therapies" } }],
-  ["disconnect", "DELETE", NOT_ADMIN, { query: "?service_id=manual-therapies" }],
+  [
+    "disconnect",
+    "DELETE",
+    NOT_ADMIN,
+    { query: "?service_id=manual-therapies" },
+  ],
   ["sync", "POST", NOT_ADMIN, { body: { service_id: "manual-therapies" } }],
   ["sync-all", "POST", NOT_ADMIN],
   ["configs", "GET", OUT],
   ["event", "POST", OUT, { body: event }],
   ["event", "PATCH", OUT, { body: event }],
   ["event", "DELETE", OUT, { body: event }],
-  ["connect-user", "POST", OUT, { body: { staff_id: "x", return_to: "/dashboard" } }],
+  [
+    "connect-user",
+    "POST",
+    OUT,
+    { body: { staff_id: "x", return_to: "/dashboard" } },
+  ],
   ["disconnect-user", "DELETE", OUT, { query: "?staff_id=x" }],
   ["sync-user", "POST", OUT, { body: { staff_id: "x" } }],
   ["user-config", "GET", OUT, { query: "?staff_id=x" }],
@@ -151,7 +170,11 @@ describe("who is refused", () => {
   }
 
   for (const [route, method, options] of [
-    ["connect-user", "POST", { body: { staff_id: "other", return_to: "/dashboard" } }],
+    [
+      "connect-user",
+      "POST",
+      { body: { staff_id: "other", return_to: "/dashboard" } },
+    ],
     ["disconnect-user", "DELETE", { query: "?staff_id=other" }],
     ["sync-user", "POST", { body: { staff_id: "other" } }],
     ["user-config", "GET", { query: "?staff_id=other" }],
@@ -197,27 +220,33 @@ describe("what the allowed call does", () => {
   // administrators, but `disconnect-user/route.ts:61` with
   // `?staff_id=<herself>&service_id=X` deletes the service's connection for
   // any member of staff or partner.
-  test.failing("a partner cannot disconnect the centre's service calendar through her own id", async () => {
-    await call("disconnect-user", "DELETE", "partner", {
-      query: `?staff_id=${h.as("partner").id}&service_id=manual-therapies`,
-    });
-    expect(h.rows("service_configs")).toHaveLength(1);
-  });
+  test.failing(
+    "a partner cannot disconnect the centre's service calendar through her own id",
+    async () => {
+      await call("disconnect-user", "DELETE", "partner", {
+        query: `?staff_id=${h.as("partner").id}&service_id=manual-therapies`,
+      });
+      expect(h.rows("service_configs")).toHaveLength(1);
+    },
+  );
 
   // FALLO: the same door to connect: `connect-user/route.ts:61` signs a
   // `staffsvc__` state for any `service_id`, and `callback` then writes her
   // Google tokens over `service_configs` for that service, so the centre's
   // bookings go to her calendar.
-  test.failing("a partner cannot bind a service's calendar to her own Google account", async () => {
-    const res = await call("connect-user", "POST", "partner", {
-      body: {
-        staff_id: h.as("partner").id,
-        service_id: "manual-therapies",
-        return_to: "/dashboard/account",
-      },
-    });
-    expect(res.status).toBe(403);
-  });
+  test.failing(
+    "a partner cannot bind a service's calendar to her own Google account",
+    async () => {
+      const res = await call("connect-user", "POST", "partner", {
+        body: {
+          staff_id: h.as("partner").id,
+          service_id: "manual-therapies",
+          return_to: "/dashboard/account",
+        },
+      });
+      expect(res.status).toBe(403);
+    },
+  );
 });
 
 describe("the callback Google calls", () => {

@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "bun:test";
 import { NextRequest } from "next/server";
 import { manualTherapyTreatments } from "@/data/services-data";
 import { bonusRouteForTier } from "@/lib/bonuses/routes";
@@ -58,9 +65,7 @@ beforeEach(() => {
     service_tiers: [
       { id: "tier-1", label: LABEL, active: true, bookable: true },
     ],
-    service_settings: [
-      { id: "manual-therapies", active: true, visible: true },
-    ],
+    service_settings: [{ id: "manual-therapies", active: true, visible: true }],
   });
 });
 
@@ -114,7 +119,10 @@ describe("POST /api/checkout/bonus-session", () => {
   const notForSale: [string, () => void][] = [
     ["the plan is off", () => (h.rows("bonus_plans")[0]!.active = false)],
     ["the plan does not exist", () => h.rows("bonus_plans").splice(0)],
-    ["the session type is off", () => (h.rows("service_tiers")[0]!.active = false)],
+    [
+      "the session type is off",
+      () => (h.rows("service_tiers")[0]!.active = false),
+    ],
     [
       "the session type cannot be booked online",
       () => (h.rows("service_tiers")[0]!.bookable = false),
