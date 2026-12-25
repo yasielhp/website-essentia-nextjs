@@ -210,6 +210,10 @@ export async function createBooking(
   const paidEur =
     draft.bonusId || draft.payLink ? 0 : amountPaidOf(draft.payment);
 
+  // A bonus or a link takes the payment section off the screen.
+  const free =
+    !draft.bonusId && !draft.payLink && draft.payment.status === "free";
+
   const result = await createDeskBooking(getAccessToken(), {
     serviceId: draft.serviceId,
     tierId: draft.tierId || null,
@@ -226,12 +230,18 @@ export async function createBooking(
     contactId: contact.id,
     // Pending and unpaid, and the server answers with the link.
     ...(draft.payLink ? { payLink: true } : {}),
-    payment: {
-      status:
-        paidEur > 0 && draft.payment.status ? draft.payment.status : "pending",
-      amountPaidEur: paidEur,
-      method: draft.payLink ? null : draft.payment.method || null,
-    },
+    payment: free
+      ? { status: "paid", amountPaidEur: 0, method: "free" }
+      : {
+          status:
+            paidEur > 0 && draft.payment.status === "deposit_paid"
+              ? "deposit_paid"
+              : paidEur > 0
+                ? "paid"
+                : "pending",
+          amountPaidEur: paidEur,
+          method: draft.payLink ? null : draft.payment.method || null,
+        },
   });
 
   if (!result.ok) {
@@ -251,11 +261,11 @@ export async function createBooking(
   // and the notifications: the history opens with the booking existing, and an
   // entry for a row the insert refused would be worse than no entry at all.
   await recordBookingCreated(getAccessToken(), bookingId);
-  if (paidEur > 0) {
+  if (paidEur > 0 || free) {
     await recordBookingPaymentNote(
       getAccessToken(),
       bookingId,
-      draft.payment.method,
+      free ? "free" : draft.payment.method,
     );
   }
 

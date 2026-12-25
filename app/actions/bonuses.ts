@@ -20,17 +20,20 @@ import {
 import { bonusExpiry, bonusToday } from "@/lib/bonuses/expiry";
 import { bonusLabelEs } from "@/lib/bonuses/label";
 import { readBonusUses } from "@/lib/bonuses/uses";
-import { DESK_METHODS } from "@/lib/payments/methods";
+import { isPrepaid } from "@/lib/payments/amounts";
+import {
+  DESK_METHODS,
+  FREE_METHOD,
+  canGiveFree,
+  type DeskMethod,
+} from "@/lib/payments/methods";
 import { bonusPlanSchema } from "@/lib/schemas";
 import type {
   BonusBooking,
   BonusPaidMethod,
   BonusPlan,
-  BonusSale,
   ContactBonus,
 } from "@/types/bonus";
-
-const PAID_METHODS: readonly BonusPaidMethod[] = DESK_METHODS;
 
 async function authorize(
   accessToken: string | null,
@@ -211,7 +214,7 @@ export async function grantContactBonus(
   input: {
     contactId: string;
     planId: string;
-    paidMethod: BonusPaidMethod;
+    paidMethod: DeskMethod;
     notes?: string;
     /** The bonus's own id, so a retried sale does not make a second one. */
     requestId?: string;
@@ -219,7 +222,10 @@ export async function grantContactBonus(
 ): Promise<{ error: string | null }> {
   const actor = await authorize(accessToken);
   if (!actor) return { error: "forbidden" };
-  if (!PAID_METHODS.includes(input.paidMethod)) return { error: "invalid" };
+  if (!DESK_METHODS.includes(input.paidMethod)) return { error: "invalid" };
+  if (input.paidMethod === FREE_METHOD && !canGiveFree(actor.role)) {
+    return { error: "forbidden" };
+  }
   const { requestId } = input;
   if (requestId !== undefined && !z.guid().safeParse(requestId).success) {
     return { error: "invalid" };
@@ -325,7 +331,9 @@ export async function assignBookingBonus(
   const booking = data as BookingForBonus | null;
   if (!booking) return { error: "not_found" };
   if (!booking.contact_id || !booking.tier_id) return { error: "no_contact" };
-  if (booking.bonus_id || booking.payment_mode === "gift") {
+  // Already paid for another way, or given away: drawing a session would
+  // spend it on something that costs nothing.
+  if (booking.bonus_id || isPrepaid(booking.payment_mode)) {
     return { error: "already_assigned" };
   }
   if (Number(booking.amount_paid_eur ?? 0) > 0) return { error: "has_payment" };
@@ -446,75 +454,6 @@ export async function clearBookingBonus(
     payload: { bonusId: booking.bonus_id },
   });
   return { error: null };
-}
-
-/**
- * The latest bonus sales, for the transactions ledger. A sold bonus is income
- * on the day it is bought; the bookings that draw from it are not.
- */
-export async function fetchBonusSales(
-  accessToken: string | null,
-): Promise<BonusSale[]> {
-  if (!(await authorize(accessToken))) return [];
-
-  const { data } = await getAdminClient()
-    .database.from("contact_bonuses")
-    .select(
-      "id, contact_id, sessions_total, price_eur, purchased_at, created_at, paid_method, created_by, contacts(first_name, last_name, email)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  type Row = {
-    id: string;
-    contact_id: string | null;
-    sessions_total: number;
-    price_eur: number | string;
-    purchased_at: string;
-    created_at: string;
-    paid_method: string | null;
-    created_by: string | null;
-    contacts: {
-      first_name: string | null;
-      last_name: string | null;
-      email: string | null;
-    } | null;
-  };
-  const rows = (data ?? []) as unknown as Row[];
-
-  // A bonus paid online came from the website; one added by hand carries the
-  // role of whoever added it, as a booking does.
-  const creatorIds = [
-    ...new Set(rows.map((r) => r.created_by).filter(Boolean) as string[]),
-  ];
-  const roleById = new Map<string, string>();
-  if (creatorIds.length > 0) {
-    const { data: profiles } = await getAdminClient()
-      .database.from("profiles")
-      .select("id, role")
-      .in("id", creatorIds);
-    for (const p of (profiles ?? []) as { id: string; role: string | null }[]) {
-      if (p.role) roleById.set(p.id, p.role);
-    }
-  }
-
-  return rows.map((r) => ({
-    id: r.id,
-    sessions: r.sessions_total,
-    priceEur: Number(r.price_eur),
-    purchasedAt: r.purchased_at,
-    createdAt: r.created_at,
-    clientName:
-      [r.contacts?.first_name, r.contacts?.last_name]
-        .filter(Boolean)
-        .join(" ") || null,
-    clientEmail: r.contacts?.email ?? null,
-    contactId: r.contact_id,
-    soldBy:
-      r.paid_method === "online"
-        ? "anonymous"
-        : ((r.created_by && roleById.get(r.created_by)) ?? "admin"),
-  }));
 }
 
 /**

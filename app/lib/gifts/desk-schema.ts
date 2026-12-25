@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { giftPurchaseSchema } from "@/lib/gifts/schema";
+import { DESK_METHODS } from "@/lib/payments/methods";
 
 /**
  * What the team sends to create a gift card at the desk (somebody buys it at
@@ -11,8 +12,8 @@ import { giftPurchaseSchema } from "@/lib/gifts/schema";
  * Pure and browser-safe (the dashboard's form imports it).
  */
 
-/** How it was paid at the centre: the ways a voucher sale records. */
-export const GIFT_DESK_METHODS = ["cash", "card", "transfer", "other"] as const;
+/** How it was paid at the centre: the ways a voucher sale records, `free` too. */
+export const GIFT_DESK_METHODS = DESK_METHODS;
 
 export type GiftDeskMethod = (typeof GIFT_DESK_METHODS)[number];
 

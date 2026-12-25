@@ -10,6 +10,8 @@ export const TYPE_BADGE: Record<TxType, { cls: string }> = {
   race: { cls: "bg-green-50 text-green-700" },
   education: { cls: "bg-yellow-50 text-yellow-700" },
   bonus: { cls: "bg-teal-50 text-teal-700" },
+  gift: { cls: "bg-pink-50 text-pink-700" },
+  giftUse: { cls: "bg-pink-50 text-pink-700" },
 };
 
 export const SOURCE_BADGE: Record<string, { cls: string }> = {
@@ -105,6 +107,18 @@ export function formatAmount(
   return fmt.amount.format(value);
 }
 
+/** How a line was paid, in words: the coupon beside the way, or null. */
+export function usePaidWithLabel(): (row: UnifiedRow) => string | null {
+  const t = useTranslations("dashboard.transactions.paidWith");
+  return (row) =>
+    [
+      row.coupon ? t("coupon", { code: row.coupon.code }) : null,
+      row.paidWith ? t(row.paidWith) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || null;
+}
+
 /**
  * One page of payments: cards on a phone, a table on a desk.
  *
@@ -127,6 +141,7 @@ export function TransactionList({
 }) {
   const t = useTranslations("dashboard");
   const fmt = useMemo(() => buildFormatters(locale), [locale]);
+  const paidWith = usePaidWithLabel();
   // A bonus sale has no name: its title is derived from its sessions.
   const rowTitle = (row: UnifiedRow) =>
     row.bonusSessions !== undefined
@@ -160,7 +175,7 @@ export function TransactionList({
               const tb = TYPE_BADGE[row.type];
               return (
                 <button
-                  key={row.id}
+                  key={`${row.type}-${row.id}`}
                   type="button"
                   onClick={() => onOpen?.(row)}
                   aria-label={t("transactions.detail.openRow", {
@@ -218,6 +233,11 @@ export function TransactionList({
                     {row.amount !== null && (
                       <span className="text-petroleum-700 text-xs font-medium">
                         {formatAmount(row.amount, fmt, row.listAmount)}
+                      </span>
+                    )}
+                    {paidWith(row) && (
+                      <span className="text-petroleum-400 text-xs">
+                        {paidWith(row)}
                       </span>
                     )}
                   </div>
@@ -302,7 +322,7 @@ export function TransactionList({
                     const tb = TYPE_BADGE[row.type];
                     return (
                       <tr
-                        key={row.id}
+                        key={`${row.type}-${row.id}`}
                         data-sound="on"
                         onClick={() => onOpen?.(row)}
                         className="border-sand-50 hover:bg-sand-50 cursor-pointer border-b transition-colors"
@@ -374,6 +394,11 @@ export function TransactionList({
                         </td>
                         <td className="text-petroleum-700 px-5 py-4 text-right font-medium">
                           {formatAmount(row.amount, fmt, row.listAmount)}
+                          {paidWith(row) && (
+                            <span className="text-petroleum-400 block text-xs font-normal">
+                              {paidWith(row)}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );

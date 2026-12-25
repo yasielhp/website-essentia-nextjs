@@ -1,6 +1,7 @@
 import type { GiftCardView } from "@/lib/gifts/admin";
 import { formatLongDate, formatPrice } from "@/utils/format";
 import { fill, type GiftCopy } from "./copy";
+import { FREE_METHOD } from "@/lib/payments/methods";
 
 /**
  * What the gift cards screen says about a card, decided apart from the markup
@@ -29,6 +30,7 @@ export function paymentLabel(
   copy: GiftCopy,
   card: Pick<GiftCardView, "paidMethod" | "redsysOrder">,
 ): string {
+  if (card.paidMethod === FREE_METHOD) return copy.methods.free;
   return card.paidMethod
     ? fill(copy.paidAtCentre, { method: copy.methods[card.paidMethod] })
     : card.redsysOrder;
@@ -74,7 +76,11 @@ export function noticesOf(
   const notices: string[] = [];
   if (card.status === "cancelled") {
     notices.push(
-      card.paidMethod ? copy.flags.cancelledDesk : copy.flags.cancelled,
+      card.paidMethod === FREE_METHOD
+        ? copy.flags.cancelledFree
+        : card.paidMethod
+          ? copy.flags.cancelledDesk
+          : copy.flags.cancelled,
     );
   }
   if (card.paymentFlag === "amount_mismatch") {

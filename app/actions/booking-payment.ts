@@ -4,6 +4,7 @@ import { AuthError, requireRole } from "@/lib/auth-guard";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { bookingAccess } from "@/lib/bookings/booking-access";
+import { freeBookingProblem } from "@/lib/bookings/free-booking";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
 import {
   amountOwed,
@@ -11,23 +12,29 @@ import {
   paymentStatusAfter,
 } from "@/lib/payments/amounts";
 import { formatPrice } from "@/utils/format";
-import { DESK_METHODS } from "@/lib/payments/methods";
-import type { BalanceMethod } from "@/types/booking";
-
-const METHODS: readonly BalanceMethod[] = DESK_METHODS;
+import {
+  DESK_METHODS,
+  FREE_METHOD,
+  canGiveFree,
+  type DeskMethod,
+} from "@/lib/payments/methods";
 
 /**
  * Money taken at the counter: the balance of a booking made with a deposit
  * (before 2026-11-24; online there is none since), part of the price of a
  * booking paid at the centre, or the whole price. Adds to `amount_paid_eur` and
  * moves `payment_status` forward; it never lowers either.
+ *
+ * `free` («Gratis») takes no money: it is for a booking that has taken none,
+ * which becomes paid with 0 € collected and nothing owed, its price kept.
+ * Administrators and staff only; `amountEur` is not read.
  */
 export async function recordCounterPayment(
   accessToken: string | null,
   input: {
     bookingId: string;
     amountEur: number;
-    method: BalanceMethod;
+    method: DeskMethod;
     /**
      * What the caller saw already paid. A retry after the money was recorded
      * then finds another figure and adds nothing.
@@ -44,8 +51,10 @@ export async function recordCounterPayment(
   }
 
   if (!input || typeof input !== "object") return { error: "invalid" };
-  if (!METHODS.includes(input.method)) return { error: "invalid_method" };
-  if (!Number.isFinite(input.amountEur) || input.amountEur <= 0) {
+  if (!DESK_METHODS.includes(input.method)) return { error: "invalid_method" };
+  const free = input.method === FREE_METHOD;
+  if (free && !canGiveFree(actor.role)) return { error: "forbidden" };
+  if (!free && (!Number.isFinite(input.amountEur) || input.amountEur <= 0)) {
     return { error: "invalid_amount" };
   }
 
@@ -85,6 +94,7 @@ export async function recordCounterPayment(
   }
 
   const price = Number(row.price_eur ?? 0);
+  if (free) return giveBookingAway(actor, input.bookingId, price);
   // Never more than is owed: a slip of the keyboard must not inflate the ledger.
   if (input.amountEur > amountOwed(price, Number(row.amount_paid_eur ?? 0))) {
     return { error: "exceeds_owed" };
@@ -127,6 +137,40 @@ export async function recordCounterPayment(
       method: input.method,
       owedEur: owed,
     },
+  });
+  return { error: null };
+}
+
+/**
+ * The booking given away. One conditional write: it must still hold no money,
+ * carry no bonus and no coupon (whose use would be spent on nothing), and be a
+ * booking that owes something (an old one with no mode that reads as settled
+ * would lose its figure in the ledger).
+ */
+async function giveBookingAway(
+  actor: { userId: string; role: string },
+  bookingId: string,
+  price: number,
+): Promise<{ error: string | null }> {
+  const refused = await freeBookingProblem(bookingId);
+  if (refused) return { error: refused };
+  const { data: applied, error } = await getAdminClient()
+    .database.from("bookings")
+    .update({ payment_status: "paid", payment_mode: FREE_METHOD })
+    .eq("id", bookingId)
+    .eq("amount_paid_eur", 0)
+    .select("id");
+  if (error) return { error: error.message };
+  if (((applied ?? []) as unknown[]).length === 0) return { error: "conflict" };
+
+  await recordBookingEvent({
+    bookingId,
+    channel: "payment",
+    event: "paid",
+    actorId: actor.userId,
+    actorRole: actor.role as BookingEventActorRole,
+    summary: `Gratis · no se cobra (precio ${formatPrice(price, "es")})`,
+    payload: { amountEur: 0, method: FREE_METHOD, owedEur: 0 },
   });
   return { error: null };
 }

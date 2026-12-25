@@ -25,6 +25,12 @@ import {
   settleGiftOnCancel,
 } from "@/lib/gifts/settle";
 import { isSlotTaken, SLOT_TAKEN } from "@/lib/bookings/slot-taken";
+import { freeBookingProblem } from "@/lib/bookings/free-booking";
+import {
+  COUNTER_METHODS,
+  FREE_METHOD,
+  canGiveFree,
+} from "@/lib/payments/methods";
 import { bookingAccess, partnerMayEdit } from "@/lib/bookings/booking-access";
 import { readEditPayload } from "@/lib/bookings/edit-payload";
 import type { UpdateBookingPayload } from "@/types/booking";
@@ -202,10 +208,22 @@ export async function recordBookingPaymentNote(
     price_eur: number | string | null;
   } | null;
   const paid = Number(row?.amount_paid_eur ?? 0);
+  if (method === FREE_METHOD && paid === 0) {
+    await recordBookingEvent({
+      bookingId,
+      channel: "payment",
+      event: "paid",
+      actorId: actor.userId,
+      actorRole: actor.role as BookingEventActorRole,
+      summary: `Gratis al crear · no se cobra (precio ${formatPrice(Number(row?.price_eur ?? 0), "es")})`,
+      payload: { amountEur: 0, method, owedEur: 0 },
+    });
+    return;
+  }
   if (paid <= 0) return;
 
   const owed = amountOwed(Number(row?.price_eur ?? 0), paid);
-  const label = ["cash", "card", "transfer", "other"].includes(method)
+  const label = (COUNTER_METHODS as readonly string[]).includes(method)
     ? ` (${method})`
     : "";
   await recordBookingEvent({
@@ -537,6 +555,15 @@ export async function updateBookingByAdmin(
     ) {
       return { error: REFUND_PAYMENT_CONFLICT };
     }
+  }
+
+  // Giving a booking away is the centre's call, and only for one that has
+  // taken no money (`freeBookingProblem`).
+  if (payload.payment_mode === FREE_METHOD) {
+    if (!canGiveFree(actor.role)) return { error: PARTNER_NOT_OWN };
+    const refused = await freeBookingProblem(bookingId);
+    if (refused) return { error: refused };
+    if (Number(payload.amount_paid_eur ?? 0) > 0) return { error: "invalid" };
   }
 
   const db = getAdminClient().database;

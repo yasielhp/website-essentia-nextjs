@@ -241,13 +241,22 @@ function paymentPatch(
   ) {
     return {};
   }
+  if (payment.status === "free") {
+    return {
+      payment_status: "paid",
+      amount_paid_eur: 0,
+      payment_mode: "free",
+    };
+  }
   const paid = amountPaidOf(payment);
   const status = paid > 0 ? payment.status : "pending";
   return {
     payment_status: status,
     amount_paid_eur: paid,
     // A booking made before deposits, or one with no payment, now has a mode.
-    ...(!original?.paymentMode || original.paymentMode === "none"
+    ...(!original?.paymentMode ||
+    original.paymentMode === "none" ||
+    original.paymentMode === "free"
       ? {
           payment_mode: paymentModeFor(status),
         }

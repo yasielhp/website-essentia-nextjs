@@ -5,7 +5,8 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import type { BalanceMethod } from "@/types/booking";
 
-export type PaymentFormStatus = "pending" | "deposit_paid" | "paid";
+/** `free` («Gratis»): nothing taken and nothing owed; no amount, no method. */
+export type PaymentFormStatus = "pending" | "deposit_paid" | "paid" | "free";
 
 /** What the person at the desk says about the money for one booking. */
 export type PaymentValue = {
@@ -55,9 +56,13 @@ const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
  */
 export function paymentValueOf(row: {
   payment_status: string | null;
+  payment_mode?: string | null;
   amount_paid_eur: number | string | null;
   balance_settled_method: string | null;
 }): PaymentValue {
+  if (row.payment_mode === "free") {
+    return { status: "free", amountPaid: "", method: "" };
+  }
   const status: PaymentFormStatus =
     row.payment_status === "paid" || row.payment_status === "deposit_paid"
       ? row.payment_status
@@ -75,13 +80,21 @@ export function paymentValueOf(row: {
  * `deposit`: there are no new deposits. Money taken in part at the counter is a
  * booking paid at the centre (`none`) with something still owed.
  */
-export function paymentModeFor(status: PaymentFormStatus): "none" | "full" {
-  return status === "paid" ? "full" : "none";
+export function paymentModeFor(
+  status: PaymentFormStatus,
+): "none" | "full" | "free" {
+  return status === "free" ? "free" : status === "paid" ? "full" : "none";
 }
 
 /** The euros typed, 0 when empty or unreadable. */
 export function amountPaidOf(value: NewPaymentValue): number {
-  if (value.status === "" || value.status === "pending") return 0;
+  if (
+    value.status === "" ||
+    value.status === "pending" ||
+    value.status === "free"
+  ) {
+    return 0;
+  }
   const n = Number(value.amountPaid.replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -92,7 +105,10 @@ export function PaymentFields({
   onChange,
   disabled = false,
   keepPartial = false,
+  canGiveFree = false,
 }: {
+  /** Offers «Gratis»: administrators and staff (the server asks again). */
+  canGiveFree?: boolean;
   value: NewPaymentValue;
   /** The price of the booking, used to prefill "paid in full". */
   priceEur: number | null;
@@ -118,7 +134,7 @@ export function PaymentFields({
     : null;
 
   function setStatus(status: PaymentFormStatus) {
-    if (status === "pending") {
+    if (status === "pending" || status === "free") {
       onChange({ status, amountPaid: "", method: "" });
       return;
     }
@@ -148,9 +164,13 @@ export function PaymentFields({
           <OptionSelect
             id="payment-status"
             value={value.status}
-            options={(keepPartial ? STATUSES_WITH_PARTIAL : STATUSES).map(
-              (s) => ({ value: s, label: tStatus(s) }),
-            )}
+            options={[
+              ...(keepPartial ? STATUSES_WITH_PARTIAL : STATUSES),
+              // Kept on a booking already given away, whoever is looking.
+              ...(canGiveFree || value.status === "free"
+                ? (["free"] as const)
+                : []),
+            ].map((s) => ({ value: s, label: tStatus(s) }))}
             // Only a status of the list can be picked, never the empty one.
             onChange={(next) => next && setStatus(next)}
             disabled={disabled}
@@ -159,7 +179,7 @@ export function PaymentFields({
           />
         </div>
 
-        {chosen && chosen.status !== "pending" && (
+        {chosen && chosen.status !== "pending" && chosen.status !== "free" && (
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label

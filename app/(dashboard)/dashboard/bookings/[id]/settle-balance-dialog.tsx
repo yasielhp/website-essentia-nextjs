@@ -9,9 +9,14 @@ import { INPUT_CLASS } from "@/constants/form-styles";
 import { getAccessToken } from "@/lib/client-session";
 import { recordCounterPayment } from "@/actions/booking-payment";
 import { notifySuccess } from "@/lib/feedback";
-import type { BalanceMethod } from "@/types/booking";
-
-const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
+import { useRole } from "@/context/role-context";
+import {
+  COUNTER_METHODS,
+  DESK_METHODS,
+  FREE_METHOD,
+  canGiveFree,
+  type DeskMethod,
+} from "@/lib/payments/methods";
 
 /**
  * Money taken at the counter: the balance of a deposit, usually.
@@ -22,11 +27,14 @@ const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
 export function SettleBalanceDialog({
   bookingId,
   owedEur,
+  unpaid,
   onClose,
   onRecorded,
 }: {
   bookingId: string;
   owedEur: number;
+  /** It has taken no money yet, so it can still be given away. */
+  unpaid: boolean;
   onClose: () => void;
   onRecorded: () => void;
 }) {
@@ -35,7 +43,10 @@ export function SettleBalanceDialog({
   const tToasts = useTranslations("dashboard.toasts");
 
   const [amount, setAmount] = useState(String(owedEur));
-  const [method, setMethod] = useState<BalanceMethod>("cash");
+  const [method, setMethod] = useState<DeskMethod>("cash");
+  const { role } = useRole();
+  const methods = unpaid && canGiveFree(role) ? DESK_METHODS : COUNTER_METHODS;
+  const free = method === FREE_METHOD;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -49,7 +60,7 @@ export function SettleBalanceDialog({
   }, [onClose]);
 
   const parsed = Number(amount.replace(",", "."));
-  const valid = Number.isFinite(parsed) && parsed > 0;
+  const valid = free || (Number.isFinite(parsed) && parsed > 0);
 
   async function handleConfirm() {
     if (!valid) return;
@@ -57,7 +68,7 @@ export function SettleBalanceDialog({
     setError(null);
     const result = await recordCounterPayment(getAccessToken(), {
       bookingId,
-      amountEur: parsed,
+      amountEur: free ? 0 : parsed,
       method,
     });
     setSaving(false);
@@ -93,23 +104,25 @@ export function SettleBalanceDialog({
           </button>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="settle-amount"
-            className="text-petroleum-500 text-xs font-medium"
-          >
-            {t("amount")}
-          </label>
-          <input
-            id="settle-amount"
-            type="text"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            disabled={saving}
-            className={INPUT_CLASS}
-          />
-        </div>
+        {!free && (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="settle-amount"
+              className="text-petroleum-500 text-xs font-medium"
+            >
+              {t("amount")}
+            </label>
+            <input
+              id="settle-amount"
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              disabled={saving}
+              className={INPUT_CLASS}
+            />
+          </div>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <label
@@ -121,7 +134,7 @@ export function SettleBalanceDialog({
           <OptionSelect
             id="settle-method"
             value={method}
-            options={METHODS.map((value) => ({
+            options={methods.map((value) => ({
               value,
               label: t(`methods.${value}`),
             }))}

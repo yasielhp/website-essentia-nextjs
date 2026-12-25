@@ -4,7 +4,6 @@ import { Suspense, useEffect, useState, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { dateFormatter, numberFormatter } from "@/utils/intl";
 import { useLocale, useTranslations } from "next-intl";
-import { insforge } from "@/lib/insforge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/dashboard/pagination";
 import { StatCard } from "@/components/dashboard/calendar/stat-card";
@@ -13,73 +12,19 @@ import { localDateStr } from "@/utils/format";
 import { TransactionList } from "./transaction-list";
 import { TransactionSheet } from "./transaction-sheet";
 import type { UnifiedRow } from "./types";
-import { fetchBonusSales } from "@/actions/bonuses";
+import { fetchLedger } from "@/actions/ledger";
 import { getAccessToken } from "@/lib/client-session";
-import { bookingMoney, ledgerTotals } from "@/lib/payments/ledger";
+import { ledgerTotals } from "@/lib/payments/ledger";
 import {
   TRANSACTIONS_PATH,
-  requestedBooking,
+  requestedTransaction,
 } from "@/lib/payments/transaction-link";
 import { applyOnEnter } from "@/utils/filter-modal-keys";
 import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
-// ─── Source row types ─────────────────────────────────────────
-
-type BookingRow = {
-  id: string;
-  contact_id: string | null;
-  service_id: string | null;
-  service_title: string | null;
-  duration: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  email: string | null;
-  created_by_role: string | null;
-  date: string | null;
-  status: string | null;
-  payment_status: string | null;
-  price_eur: number | null;
-  amount_paid_eur: number | string | null;
-  payment_mode: string | null;
-  created_at: string | null;
-};
-
-type MembershipRow = {
-  id: string;
-  contact_id: string | null;
-  status: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  created_at: string | null;
-  contacts?: { first_name: string | null; last_name: string | null } | null;
-};
-
-type RaceRegistrationRow = {
-  id: string;
-  contact_id: string | null;
-  race_id: string | null;
-  created_at: string | null;
-  races?: { title: string | null } | null;
-  contacts?: { first_name: string | null; last_name: string | null } | null;
-};
-
-type EducationRegistrationRow = {
-  id: string;
-  contact_id: string | null;
-  session_id: string | null;
-  created_at: string | null;
-  education_sessions?: { title: string | null } | null;
-  contacts?: { first_name: string | null; last_name: string | null } | null;
-};
-
-// ─── Unified row ──────────────────────────────────────────────
-
 // ─── Constants ────────────────────────────────────────────────
 
 const PAGE_SIZE = 10;
-
-const BOOKING_COLUMNS =
-  "id, contact_id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at";
 
 // ─── Filter ───────────────────────────────────────────────────
 
@@ -352,6 +297,8 @@ function FilterModal({
                 {t("transactions.types.education")}
               </option>
               <option value="bonus">{t("transactions.types.bonus")}</option>
+              <option value="gift">{t("transactions.types.gift")}</option>
+              <option value="giftUse">{t("transactions.types.giftUse")}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1.5">
@@ -424,48 +371,6 @@ function FilterModal({
   );
 }
 
-// ─── Helpers ──────────────────────────────────────────────────
-
-function fullName(
-  c: { first_name: string | null; last_name: string | null } | null | undefined,
-  fallback: string | null,
-): string {
-  if (c) {
-    const n = [c.first_name, c.last_name].filter(Boolean).join(" ");
-    if (n) return n;
-  }
-  return fallback ? `${fallback.slice(0, 8)}…` : "—";
-}
-
-function bookingRow(
-  r: BookingRow,
-  serviceLocale: ReturnType<typeof serviceLocaleOf>,
-): UnifiedRow {
-  return {
-    id: r.id,
-    type: "booking",
-    // Stored in English: in the dashboard's language.
-    title:
-      serviceNameIn(serviceLocale, {
-        id: r.service_id,
-        title: r.service_title,
-      }) || "—",
-    subtitle: r.duration ?? null,
-    client: [r.first_name, r.last_name].filter(Boolean).join(" ") || "—",
-    clientEmail: r.email ?? null,
-    contactId: r.contact_id,
-    reservedBy: r.created_by_role ?? null,
-    date: r.date,
-    ...bookingMoney(r),
-    created_at: r.created_at,
-    paymentWait: {
-      status: r.status,
-      payment_status: r.payment_status,
-      payment_mode: r.payment_mode,
-    },
-  };
-}
-
 // ─── Page ─────────────────────────────────────────────────────
 
 export default function TransactionsPage() {
@@ -479,15 +384,17 @@ export default function TransactionsPage() {
 
 function Transactions() {
   const { replace } = useRouter();
-  const requested = requestedBooking(useSearchParams());
+  const requested = requestedTransaction(useSearchParams());
   const t = useTranslations("dashboard");
   const locale = useLocale();
-  // Resolved outside the effect so the dependency is a plain string rather
+  // Resolved outside the memo so the dependency is a plain string rather
   // than the translator, which is not guaranteed to be referentially stable.
   const membershipLabel = t("transactions.types.membership");
   const serviceLocale = serviceLocaleOf(locale);
-  const [rows, setRows] = useState<UnifiedRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Null while loading; "failed" when the server could not answer.
+  const [ledger, setLedger] = useState<UnifiedRow[] | "failed" | null>(null);
+  const [truncated, setTruncated] = useState(false);
+  const loading = ledger === null;
 
   const [appliedFilter, setAppliedFilter] = useState<TxFilter>(emptyTxFilter);
   const [pendingFilter, setPendingFilter] = useState<TxFilter>(emptyTxFilter);
@@ -518,159 +425,51 @@ function Transactions() {
 
   useEffect(() => {
     let cancelled = false;
-
-    async function load() {
-      const [bookingsRes, membersRes, racesRes, educationRes, bonusSales] =
-        await Promise.all([
-          insforge.database
-            .from("bookings")
-            .select(BOOKING_COLUMNS)
-            .order("created_at", { ascending: false })
-            .limit(100),
-          insforge.database
-            .from("memberships")
-            .select(
-              "id, contact_id, status, start_date, end_date, created_at, contacts(first_name, last_name)",
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
-          insforge.database
-            .from("race_registrations")
-            .select(
-              "id, contact_id, race_id, created_at, races(title), contacts(first_name, last_name)",
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
-          insforge.database
-            .from("education_registrations")
-            .select(
-              "id, contact_id, session_id, created_at, education_sessions(title), contacts(first_name, last_name)",
-            )
-            .order("created_at", { ascending: false })
-            .limit(100),
-          // Behind a Server Action: the bonus tables are closed to the browser.
-          fetchBonusSales(getAccessToken()),
-        ]);
-
-      if (cancelled) return;
-
-      const unified: UnifiedRow[] = [];
-
-      for (const r of (bookingsRes.data as BookingRow[] | null) ?? []) {
-        unified.push(bookingRow(r, serviceLocale));
-      }
-
-      for (const r of (membersRes.data as MembershipRow[] | null) ?? []) {
-        unified.push({
-          id: r.id,
-          type: "membership",
-          title: membershipLabel,
-          subtitle: null,
-          client: fullName(r.contacts, r.contact_id),
-          clientEmail: null,
-          contactId: r.contact_id,
-          reservedBy: null,
-          date: r.start_date,
-          amount: null,
-          status: r.status,
-          created_at: r.created_at,
-        });
-      }
-
-      for (const r of (racesRes.data as RaceRegistrationRow[] | null) ?? []) {
-        unified.push({
-          id: r.id,
-          type: "race",
-          title:
-            r.races?.title ?? (r.race_id ? `${r.race_id.slice(0, 8)}…` : "—"),
-          subtitle: null,
-          client: fullName(r.contacts, r.contact_id),
-          clientEmail: null,
-          contactId: r.contact_id,
-          reservedBy: null,
-          date: r.created_at,
-          amount: null,
-          status: "confirmed",
-          created_at: r.created_at,
-        });
-      }
-
-      for (const r of (educationRes.data as
-        EducationRegistrationRow[] | null) ?? []) {
-        unified.push({
-          id: r.id,
-          type: "education",
-          title:
-            r.education_sessions?.title ??
-            (r.session_id ? `${r.session_id.slice(0, 8)}…` : "—"),
-          subtitle: null,
-          client: fullName(r.contacts, r.contact_id),
-          clientEmail: null,
-          contactId: r.contact_id,
-          reservedBy: null,
-          date: r.created_at,
-          amount: null,
-          status: "confirmed",
-          created_at: r.created_at,
-        });
-      }
-
-      // A bonus is income the day it is sold; the bookings that draw from it
-      // carry no amount of their own, so nothing is counted twice.
-      for (const r of bonusSales) {
-        unified.push({
-          id: r.id,
-          type: "bonus",
-          // Titled from the session count where it is drawn, in the reader's
-          // language: a bonus has no name of its own.
-          title: "",
-          bonusSessions: r.sessions,
-          subtitle: null,
-          client: r.clientName ?? "—",
-          clientEmail: r.clientEmail,
-          contactId: r.contactId,
-          reservedBy: r.soldBy,
-          date: r.purchasedAt,
-          amount: r.priceEur,
-          status: "completed",
-          created_at: r.createdAt,
-        });
-      }
-
-      unified.sort((a, b) => {
-        if (!a.created_at) return 1;
-        if (!b.created_at) return -1;
-        return b.created_at.localeCompare(a.created_at);
-      });
-
-      setRows(unified);
-      setLoading(false);
-    }
-    void load();
-
+    // Behind a Server Action: the bonus and gift card tables are closed to the
+    // browser, and it is the same read the assistants' tool makes.
+    fetchLedger(getAccessToken()).then(
+      (reply) => {
+        if (cancelled) return;
+        setLedger(reply.ok ? reply.rows : "failed");
+        setTruncated(reply.ok && reply.truncated);
+      },
+      () => {
+        if (!cancelled) setLedger("failed");
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [membershipLabel, serviceLocale]);
+  }, []);
 
-  // A booking links here to its own transaction. It is read by itself, not
-  // looked for in the list, which only holds the latest hundred.
-  useEffect(() => {
-    if (!requested) return;
-    let cancelled = false;
-    void insforge.database
-      .from("bookings")
-      .select(BOOKING_COLUMNS)
-      .eq("id", requested)
-      .limit(1)
-      .then(({ data }) => {
-        const found = (data as BookingRow[] | null)?.[0];
-        if (!cancelled && found) setOpened(bookingRow(found, serviceLocale));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [requested, serviceLocale]);
+  const rows = useMemo(
+    () =>
+      Array.isArray(ledger)
+        ? ledger.map((row) =>
+            row.type === "booking"
+              ? {
+                  ...row,
+                  // Stored in English: in the dashboard's language.
+                  title:
+                    serviceNameIn(serviceLocale, {
+                      id: row.serviceId ?? null,
+                      title: row.title,
+                    }) || "—",
+                }
+              : row.type === "membership"
+                ? { ...row, title: membershipLabel }
+                : row,
+          )
+        : [],
+    [ledger, membershipLabel, serviceLocale],
+  );
+
+  // A booking, a bonus or a gift card links here to its own line.
+  const sheetRow =
+    opened ??
+    (requested
+      ? rows.find((r) => r.type === requested.kind && r.id === requested.id)
+      : undefined);
 
   function closeSheet() {
     setOpened(null);
@@ -735,6 +534,17 @@ function Transactions() {
         </Button>
       </div>
 
+      {ledger === "failed" && (
+        <p role="alert" className="mb-4 text-sm text-red-600">
+          {t("transactions.loadFailed")}
+        </p>
+      )}
+      {truncated && (
+        <p className="text-petroleum-400 mb-4 text-sm">
+          {t("transactions.truncated")}
+        </p>
+      )}
+
       {/* Two cards of two figures each: the money, and how many. */}
       <div className="mb-8 grid gap-4 sm:grid-cols-2">
         <StatCard
@@ -768,8 +578,8 @@ function Transactions() {
         </div>
       )}
 
-      {opened && (
-        <TransactionSheet row={opened} locale={locale} onClose={closeSheet} />
+      {sheetRow && (
+        <TransactionSheet row={sheetRow} locale={locale} onClose={closeSheet} />
       )}
 
       {filterOpen && (

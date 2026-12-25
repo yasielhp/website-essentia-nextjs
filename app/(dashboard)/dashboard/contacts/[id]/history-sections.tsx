@@ -10,6 +10,7 @@ import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 import { formatMediumDate, formatPrice } from "@/utils/format";
 import { heldEur } from "@/lib/payments/ledger";
+import { isPrepaid } from "@/lib/payments/amounts";
 import {
   LocationBadge,
   SourceBadge,
@@ -137,6 +138,11 @@ type TransactionRow = {
   created_at: string | null;
 };
 
+/** What a bonus sale collected: nothing when it was given away. */
+function bonusCollected(b: ContactBonus): number {
+  return b.paidMethod === "free" ? 0 : b.priceEur;
+}
+
 function bookingStatus(b: Booking): string {
   if (b.payment_status === "paid") return "completed";
   if (b.payment_status === "deposit_paid") return "deposit_paid";
@@ -184,7 +190,8 @@ export function TransactionsSection({
         serviceNameIn(locale, { id: b.service_id, title: b.service_title }) ||
         "—",
       date: b.date,
-      amount: b.price_eur,
+      // Paid for by a bonus or a card, or given away: nothing was collected.
+      amount: isPrepaid(b.payment_mode) ? 0 : b.price_eur,
       status: bookingStatus(b),
       created_at: b.created_at,
     })),
@@ -213,7 +220,7 @@ export function TransactionsSection({
       kind: "Bonus",
       title: tBonuses("label", { sessions: b.sessionsTotal }),
       date: b.purchasedAt,
-      amount: b.priceEur,
+      amount: bonusCollected(b),
       status: "completed",
       created_at: b.purchasedAt,
     })),
@@ -231,7 +238,7 @@ export function TransactionsSection({
   // Money returned is not money paid: a refunded booking holds nothing.
   const paidTotal =
     bookings.reduce((sum, b) => sum + heldEur(b), 0) +
-    bonuses.reduce((sum, b) => sum + b.priceEur, 0);
+    bonuses.reduce((sum, b) => sum + bonusCollected(b), 0);
 
   return (
     <div>

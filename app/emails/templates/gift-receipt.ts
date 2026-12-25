@@ -32,6 +32,8 @@ type Copy = {
   deliveryNow: string;
   deliveryOn: (date: string) => string;
   note: string;
+  /** A card the centre gave away: nothing was paid, so nothing says it was. */
+  free: { preheader: string; heading: (name: string) => string; intro: string };
 };
 
 const COPY: Record<"es" | "en", Copy> = {
@@ -51,6 +53,11 @@ const COPY: Record<"es" | "en", Copy> = {
     deliveryNow: "Se envía ahora por correo a la persona que recibe el regalo.",
     deliveryOn: (date) =>
       `Se enviará por correo a la persona que recibe el regalo el ${date}.`,
+    free: {
+      preheader: "Estos son los datos de la tarjeta regalo.",
+      heading: (name) => `Hola, ${name}. Aquí tienes los datos del regalo.`,
+      intro: "Esta tarjeta regalo es gratuita: no se ha cobrado nada.",
+    },
     note: `Si tienes cualquier duda, escríbenos a <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> o llámanos al ${contact.phone}.`,
   },
   en: {
@@ -70,6 +77,11 @@ const COPY: Record<"es" | "en", Copy> = {
     deliveryNow: "It is being emailed now to the person receiving the gift.",
     deliveryOn: (date) =>
       `It will be emailed to the person receiving the gift on ${date}.`,
+    free: {
+      preheader: "Here are the details of the gift card.",
+      heading: (name) => `Hello, ${name}. Here are the details of the gift.`,
+      intro: "This gift card is free: nothing has been charged.",
+    },
     note: `If you have any questions, write to us at <a href="mailto:${contact.email}" style="color:#335554;">${contact.email}</a> or call ${contact.phone}.`,
   },
 };
@@ -87,7 +99,9 @@ export function giftReceiptEmail({
   deliverOn,
   expiresOn,
   locale = "es",
+  free = false,
 }: {
+  free?: boolean;
   senderName: string;
   recipientName: string;
   treatment: string;
@@ -103,9 +117,10 @@ export function giftReceiptEmail({
   const rows: [string, string][] = [
     [t.rows.treatment, treatment],
     [t.rows.recipient, recipientName],
-    [t.rows.paid, amount],
+    ...(free ? [] : [[t.rows.paid, amount] as [string, string]]),
     [t.rows.validUntil, expiresOn],
   ];
+  const words = free ? t.free : t;
   const rowsHtml = rows
     .map(
       ([label, value], i) => `
@@ -118,11 +133,11 @@ export function giftReceiptEmail({
 
   return emailBase({
     locale,
-    preheader: t.preheader,
+    preheader: words.preheader,
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">${t.kicker}</p>
-      <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">${escapeHtml(t.heading(senderName))}</h1>
-      <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">${t.intro}</p>
+      <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">${escapeHtml(words.heading(senderName))}</h1>
+      <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">${words.intro}</p>
 
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f2ed;border-radius:8px;border:1px solid #d7dbd9;margin-bottom:24px;">
         <tr>

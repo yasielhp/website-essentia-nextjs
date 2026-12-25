@@ -1,6 +1,7 @@
 /** Bonus domain types shared by the dashboard screens and the actions. */
 
-export type BonusPaidMethod = "cash" | "card" | "transfer" | "online" | "other";
+export type BonusPaidMethod =
+  "cash" | "card" | "transfer" | "online" | "other" | "free";
 
 /** A template: what a bonus of this kind is, sold to many clients. */
 export type BonusPlan = {
@@ -45,25 +46,6 @@ export type ContactBonus = {
   /** Of `used`, the sessions lost to a late cancellation. */
   lost: number;
   bookings: BonusBooking[];
-};
-
-/** A bonus sale as the transactions ledger lists it. */
-export type BonusSale = {
-  id: string;
-  sessions: number;
-  priceEur: number;
-  purchasedAt: string;
-  createdAt: string;
-  clientName: string | null;
-  clientEmail: string | null;
-  /** The client's record. */
-  contactId: string | null;
-  /**
-   * Who sold it, in the words the transactions list uses for bookings:
-   * `anonymous` for one bought on the website, the staff member's role for
-   * one added from the dashboard.
-   */
-  soldBy: string;
 };
 
 /** What the public site may know about a plan on sale, and nothing more. */

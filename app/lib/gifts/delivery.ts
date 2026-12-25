@@ -213,6 +213,8 @@ export async function sendReceipt(db: Db, row: GiftRow): Promise<SendOutcome> {
           senderName: row.sender_name,
           recipientName: row.recipient_name,
           treatment: row.treatment_name,
+          // Only a card the centre gave away collected exactly nothing.
+          free: row.amount_paid_cents === 0,
           amount: formatPrice(
             (row.amount_paid_cents ?? row.price_cents) / 100,
             locale,

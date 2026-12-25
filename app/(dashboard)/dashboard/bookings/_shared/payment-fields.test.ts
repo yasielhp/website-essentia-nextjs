@@ -35,3 +35,20 @@ describe("a booking made with a deposit before 2026-11-24", () => {
     expect(amountPaidOf(value)).toBe(65);
   });
 });
+
+describe("«Gratis»", () => {
+  test("takes no money, keeps its mode, and reads back as free", () => {
+    expect(paymentModeFor("free")).toBe("free");
+    expect(amountPaidOf({ status: "free", amountPaid: "70", method: "" })).toBe(
+      0,
+    );
+    expect(
+      paymentValueOf({
+        payment_status: "paid",
+        payment_mode: "free",
+        amount_paid_eur: 0,
+        balance_settled_method: null,
+      }),
+    ).toEqual({ status: "free", amountPaid: "", method: "" });
+  });
+});

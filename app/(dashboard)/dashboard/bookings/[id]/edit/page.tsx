@@ -250,9 +250,14 @@ export default function EditBookingPage() {
               ? t("errors.slotTaken")
               : saveError === "partner_window"
                 ? t("errors.partnerWindow")
-                : saveError === "invalid"
-                  ? t("errors.saveFailed")
-                  : saveError || t("errors.saveFailed"),
+                : // Why «Gratis» cannot be given to this booking.
+                  saveError === "has_payment" ||
+                    saveError === "prepaid_booking" ||
+                    saveError === "has_coupon"
+                  ? t(`errors.free.${saveError}`)
+                  : saveError === "invalid" || saveError === "failed"
+                    ? t("errors.saveFailed")
+                    : saveError || t("errors.saveFailed"),
       });
       return;
     }
@@ -452,6 +457,7 @@ export default function EditBookingPage() {
 
           {/* ── 7. Payment ── */}
           <PaymentFields
+            canGiveFree={role === "admin" || role === "staff"}
             value={payment}
             priceEur={paymentSeedPrice({
               original: origPricing,

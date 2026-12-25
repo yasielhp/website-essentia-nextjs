@@ -194,3 +194,24 @@ describe("the gift receipt email", () => {
     expect(giftReceiptSubject("en")).toBe("Your Essentia gift card");
   });
 });
+
+describe("the receipt of a card given away", () => {
+  const receipt = {
+    senderName: "Ana",
+    recipientName: "Lucía",
+    treatment: "Espira",
+    amount: "0,00 €",
+    deliverOn: null,
+    expiresOn: "martes, 7 de diciembre de 2027",
+  };
+
+  test("never says anything was paid", () => {
+    for (const locale of ["es", "en"] as const) {
+      const html = giftReceiptEmail({ ...receipt, locale, free: true });
+      expect(html).not.toMatch(
+        /0,00|Importe pagado|Amount paid|tu pago|your payment/,
+      );
+      expect(html).toContain("Espira");
+    }
+  });
+});

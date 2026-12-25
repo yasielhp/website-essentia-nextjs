@@ -4,6 +4,7 @@ import type { GiftTreatment } from "@/lib/gifts/catalog";
 import { generateGiftCode } from "@/lib/gifts/code";
 import { deliverPaidGift } from "@/lib/gifts/delivery";
 import { giftDeskSchema, type GiftDeskInput } from "@/lib/gifts/desk-schema";
+import { FREE_METHOD } from "@/lib/payments/methods";
 import { giftDeskOrderId } from "@/lib/gifts/orders";
 import { canaryToday, giftExpiry } from "@/lib/gifts/rules";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
@@ -185,7 +186,9 @@ async function insertCard(
           deliver_on: input.deliverOn,
           locale: input.locale,
           redsys_order: giftDeskOrderId(now),
-          amount_paid_cents: treatment.priceCents,
+          // Given away: nothing was collected; the price stays beside it.
+          amount_paid_cents:
+            input.paidMethod === FREE_METHOD ? 0 : treatment.priceCents,
           paid_at: now.toISOString(),
           expires_at: giftExpiry(now),
           paid_method: input.paidMethod,

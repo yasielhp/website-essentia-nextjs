@@ -194,3 +194,41 @@ describe("brought back", () => {
     expect(recorded).toEqual([]);
   });
 });
+
+describe("redeemed by the team for a booking already made", () => {
+  const waiting = (over: Row = {}): Row => ({
+    id: "b-1",
+    status: "pending",
+    payment_status: "pending",
+    payment_mode: "none",
+    amount_paid_eur: 0,
+    tier_id: "tier-1",
+    ...over,
+  });
+
+  test("one that took nothing is paid with the card: 0 € and confirmed", async () => {
+    tables.bookings = [waiting()];
+    await settle.payBookingWithCard("b-1", "tier-1");
+    expect(tables.bookings[0]).toMatchObject({
+      status: "confirmed",
+      payment_status: "paid",
+      payment_mode: "gift",
+      amount_paid_eur: 0,
+    });
+  });
+
+  test.each([
+    ["money", { amount_paid_eur: 20 }],
+    ["a bonus", { bonus_id: "x" }],
+    ["a coupon", { coupon_id: "x" }],
+    ["given away", { payment_mode: "free", payment_status: "paid" }],
+    ["cancelled", { status: "cancelled" }],
+    ["still a draft", { status: "draft" }],
+    ["another session", { tier_id: "tier-2" }],
+    ["no mode (old, counted at its price)", { payment_mode: null }],
+  ])("one with %s is left as it is", async (_what, over) => {
+    tables.bookings = [waiting(over)];
+    await settle.payBookingWithCard("b-1", "tier-1");
+    expect(tables.bookings[0]).toEqual(waiting(over));
+  });
+});

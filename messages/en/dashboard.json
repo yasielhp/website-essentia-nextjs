@@ -446,7 +446,12 @@
         "saveFailed": "Failed to save booking.",
         "refundPaymentConflict": "This booking was paid online: do not change the payment while cancelling it. Cancel it leaving the payment as it is and, once you return the money, mark it as refunded on the booking.",
         "slotTaken": "This professional already has another booking at that time. Choose another time or professional.",
-        "partnerWindow": "You can only edit a booking up to 24 hours before the session. To change it now, contact the centre."
+        "partnerWindow": "You can only edit a booking up to 24 hours before the session. To change it now, contact the centre.",
+        "free": {
+          "has_payment": "This booking already has money collected: it cannot be made free.",
+          "prepaid_booking": "This booking is already paid with a voucher or a gift card.",
+          "has_coupon": "This booking carries a coupon: remove it before making it free."
+        }
       },
       "refund": {
         "inAdvance": "{amount} was paid online and the session is 24 hours or more away: saving records a pending refund of {amount} and emails the administrator the Redsys order number.",
@@ -578,7 +583,8 @@
           "full": "Paid in full online",
           "bonus": "Voucher",
           "gift": "Gift card",
-          "none": "No payment"
+          "none": "No payment",
+          "free": "Free"
         },
         "dialog": {
           "title": "Collect at the centre",
@@ -589,7 +595,8 @@
             "card": "Card",
             "transfer": "Bank transfer",
             "other": "Other",
-            "online": "Online (Redsys)"
+            "online": "Online (Redsys)",
+            "free": "Free"
           },
           "confirm": "Record payment",
           "cancel": "Cancel",
@@ -641,7 +648,8 @@
       "pending": "Payment pending",
       "failed": "Payment failed",
       "refunded": "Refunded",
-      "deposit_paid": "Deposit paid"
+      "deposit_paid": "Deposit paid",
+      "free": "Free"
     },
     "coupon": {
       "title": "Coupon",
@@ -721,7 +729,9 @@
       "membership": "Membership",
       "race": "Race",
       "education": "Education",
-      "bonus": "Voucher"
+      "bonus": "Voucher",
+      "gift": "Gift card",
+      "giftUse": "Redemption"
     },
     "status": {
       "completed": "Completed",
@@ -772,7 +782,8 @@
         "amount": "Amount",
         "reservedBy": "Booked by",
         "owed": "Owed",
-        "mode": "Payment method"
+        "mode": "Payment method",
+        "price": "Price"
       },
       "payments": {
         "title": "Online payments",
@@ -860,6 +871,19 @@
         "title": "Reason not recognised",
         "hint": "This screen does not know this code. It can be looked up in the Redsys portal with the order number."
       }
+    },
+    "loadFailed": "The transactions could not be read.",
+    "truncated": "There are more entries than are shown.",
+    "paidWith": {
+      "online": "Online",
+      "cash": "Cash",
+      "card": "Card",
+      "transfer": "Bank transfer",
+      "other": "Other",
+      "free": "Free",
+      "bonus": "Voucher",
+      "gift": "Gift card",
+      "coupon": "Coupon {code}"
     }
   },
   "users": {

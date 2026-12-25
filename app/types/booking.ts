@@ -6,8 +6,9 @@ export type BookingStatus =
 export type PaymentStatus =
   "pending" | "deposit_paid" | "paid" | "failed" | "refunded";
 
-/** How the client chose to pay; `bonus` and `none` are set from the dashboard. */
-export type BookingPaymentMode = "deposit" | "full" | "bonus" | "gift" | "none";
+/** How the client chose to pay; `bonus`, `none` and `free` are set by the team. */
+export type BookingPaymentMode =
+  "deposit" | "full" | "bonus" | "gift" | "none" | "free";
 
 /** How money taken at the counter was handed over. */
 export type BalanceMethod = "cash" | "card" | "transfer" | "other";

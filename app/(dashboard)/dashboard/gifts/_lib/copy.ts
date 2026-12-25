@@ -23,6 +23,7 @@ export type GiftCopy = {
     dedication: string;
     created: string;
     booking: string;
+    transaction: string;
   };
   /** The button to the page where the team makes a card. */
   create: string;
@@ -76,6 +77,8 @@ export type GiftCopy = {
     cancelled: string;
     /** The same for a card paid at the centre: there is no bank order. */
     cancelledDesk: string;
+    /** A card given away: nothing to return. */
+    cancelledFree: string;
     /** the booking the card paid for was cancelled. */
     bookingCancelled: string;
     /** that booking could not be read. */
@@ -104,6 +107,9 @@ export type GiftCopy = {
     done: string;
     /** `{amount}`: a card paid at the centre. */
     doneDesk: string;
+    /** The same two for a card given away. */
+    bodyFree: string;
+    doneFree: string;
   };
   /** A redeemed card whose session was cancelled in time goes back. */
   restore: {
@@ -219,6 +225,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       dedication: "Dedicatoria",
       created: "Creada",
       booking: "Ir a la reserva",
+      transaction: "Ver la transacción",
     },
     create: "Crear tarjeta",
     loading: "Cargando…",
@@ -245,6 +252,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       card: "Tarjeta",
       transfer: "Transferencia",
       other: "Otro",
+      free: "Gratis",
     },
     paidAtCentre: "En el centro · {method}",
     status: {
@@ -270,6 +278,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura en la ficha.",
       cancelledDesk:
         "Anulada. Se cobró en el centro: el importe se devuelve en el centro.",
+      cancelledFree: "Anulada. Era gratuita: no hay nada que devolver.",
       bookingCancelled: "Reserva cancelada: revisa si se repone",
       bookingUnreadable: "No se pudo comprobar la reserva canjeada.",
     },
@@ -289,6 +298,9 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       back: "Volver",
       done: "Tarjeta anulada. Devuelve {amount} en el portal de Redsys (pedido {order}).",
       doneDesk: "Tarjeta anulada. Devuelve {amount} en el centro.",
+      bodyFree:
+        "La tarjeta deja de servir: no se podrá canjear ni reenviar. Era gratuita: no hay nada que devolver.",
+      doneFree: "Tarjeta anulada.",
     },
     restore: {
       prompt: "Reponer la tarjeta {code}",
@@ -402,6 +414,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       dedication: "Dedication",
       created: "Created",
       booking: "Go to the booking",
+      transaction: "See the transaction",
     },
     create: "Create card",
     loading: "Loading…",
@@ -428,6 +441,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       card: "Card",
       transfer: "Bank transfer",
       other: "Other",
+      free: "Free",
     },
     paidAtCentre: "At the centre · {method}",
     status: {
@@ -454,6 +468,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown on its page.",
       cancelledDesk:
         "Cancelled. It was paid at the centre: the amount is returned at the centre.",
+      cancelledFree: "Cancelled. It was free: there is nothing to return.",
       bookingCancelled: "Booking cancelled: check whether to put it back",
       bookingUnreadable: "The redeemed booking could not be checked.",
     },
@@ -474,6 +489,9 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       back: "Back",
       done: "Card cancelled. Return {amount} in the Redsys portal (order {order}).",
       doneDesk: "Card cancelled. Return {amount} at the centre.",
+      bodyFree:
+        "The card stops working: it can no longer be redeemed or sent again. It was free: there is nothing to return.",
+      doneFree: "Card cancelled.",
     },
     restore: {
       prompt: "Put back card {code}",

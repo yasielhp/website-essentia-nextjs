@@ -245,3 +245,65 @@ describe("the edit and the professional's hour", () => {
     expect(row(GONE).status).toBe("cancelled");
   });
 });
+
+describe("«Gratis»: given away by the centre", () => {
+  const give = (bookingId = MINE) =>
+    recordCounterPayment("token", { bookingId, amountEur: 0, method: "free" });
+  const unpaid = () => row(MINE);
+
+  test("staff give away a booking that took nothing: paid, 0 €, price kept", async () => {
+    role = "staff";
+    expect(await give()).toEqual({ error: null });
+    expect(unpaid()).toMatchObject({
+      payment_status: "paid",
+      payment_mode: "free",
+      amount_paid_eur: 0,
+      price_eur: 90,
+    });
+  });
+
+  test("never a partner, not even on her own", async () => {
+    expect(await give()).toEqual({ error: "forbidden" });
+    expect(await edit(MINE, { payment_mode: "free" })).toEqual({
+      error: "Insufficient permissions for this operation",
+    });
+    expect(unpaid().payment_mode).toBe("none");
+  });
+
+  test.each([
+    ["money", { amount_paid_eur: 10 }, "has_payment"],
+    ["a bonus", { bonus_id: GONE }, "prepaid_booking"],
+    ["a coupon", { coupon_id: GONE }, "has_coupon"],
+    [
+      "the reading of an old settled booking",
+      { payment_mode: null },
+      "has_payment",
+    ],
+  ])("a booking with %s is left as it was", async (_what, over, error) => {
+    role = "admin";
+    Object.assign(unpaid(), over);
+    const before = { ...unpaid() };
+    expect(await give()).toEqual({ error });
+    expect(await edit(MINE, { payment_mode: "free" })).toEqual({ error });
+    expect(unpaid()).toEqual(before);
+  });
+
+  test("the edit screen gives it away too, and never beside an amount", async () => {
+    role = "admin";
+    expect(
+      await edit(MINE, {
+        payment_mode: "free",
+        payment_status: "paid",
+        amount_paid_eur: 5,
+      }),
+    ).toEqual({ error: "invalid" });
+    expect(
+      await edit(MINE, {
+        payment_mode: "free",
+        payment_status: "paid",
+        amount_paid_eur: 0,
+      }),
+    ).toEqual({ error: null });
+    expect(unpaid()).toMatchObject({ payment_mode: "free", price_eur: 90 });
+  });
+});

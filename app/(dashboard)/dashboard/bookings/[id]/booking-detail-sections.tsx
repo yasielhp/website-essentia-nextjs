@@ -153,13 +153,19 @@ export function MetaStrip({
   const drawnBonus = onBonus
     ? bonuses.find((b) => b.id === booking.bonus_id)
     : undefined;
+  // Given away is not "paid": the badge says which.
+  const paymentKey =
+    booking.payment_mode === "free" ? booking.payment_mode : pay.status;
+  const paymentLabel = tPayment.has(paymentKey)
+    ? tPayment(paymentKey)
+    : paymentKey;
   const paymentBadge = (
     <span
       className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
         paymentBadgeClasses[pay.status] ?? "bg-sand-100 text-petroleum-500"
       }`}
     >
-      {tPayment.has(pay.status) ? tPayment(pay.status) : pay.status}
+      {paymentLabel}
     </span>
   );
   // A bonus can only be put on a booking that has taken no money.
@@ -229,7 +235,7 @@ export function MetaStrip({
         {linkToTransaction ? (
           <Link
             href={transactionHref(booking.id)}
-            aria-label={`${tPayment.has(pay.status) ? tPayment(pay.status) : pay.status}: ${tPay("openTransaction")}`}
+            aria-label={`${paymentLabel}: ${tPay("openTransaction")}`}
             title={tPay("openTransaction")}
             className="hover:after:bg-petroleum-700/5 focus-visible:after:ring-petroleum-300 w-fit outline-none after:absolute after:inset-0 after:transition-colors focus-visible:after:ring-2 max-sm:after:rounded-tr-2xl"
           >
@@ -336,6 +342,7 @@ export function MetaStrip({
         <SettleBalanceDialog
           bookingId={booking.id}
           owedEur={owed}
+          unpaid={Number(booking.amount_paid_eur ?? 0) === 0}
           onClose={() => setSettleOpen(false)}
           onRecorded={() => {
             setSettleOpen(false);
