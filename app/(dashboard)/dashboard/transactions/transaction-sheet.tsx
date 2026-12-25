@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { SideSheet } from "@/components/dashboard/side-sheet";
@@ -50,12 +51,33 @@ function when(value: string | null, fmt: Formatters): string {
   return time ? `${formatDate(value, fmt)} · ${time}` : formatDate(value, fmt);
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  href,
+  children,
+}: {
+  label: string;
+  /** Makes the whole row a link. */
+  href?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2">
+    <div
+      className={`flex items-start justify-between gap-4 py-2 ${href ? "hover:bg-sand-50 relative transition-colors" : ""}`}
+    >
       <dt className="text-petroleum-400 shrink-0 text-sm">{label}</dt>
       <dd className="text-petroleum-700 min-w-0 text-right text-sm break-words">
-        {children}
+        {href ? (
+          // Its reach is the row's, so a click anywhere on it counts.
+          <Link
+            href={href}
+            className="focus-visible:after:ring-petroleum-300 outline-none after:absolute after:inset-0 focus-visible:after:ring-2"
+          >
+            {children}
+          </Link>
+        ) : (
+          children
+        )}
       </dd>
     </div>
   );
@@ -312,8 +334,15 @@ export function TransactionSheet({
               </span>
             )}
           </Row>
-          <Row label={t("transactions.detail.fields.client")}>
-            {row.client}
+          <Row
+            label={t("transactions.detail.fields.client")}
+            href={
+              row.contactId ? `/dashboard/contacts/${row.contactId}` : undefined
+            }
+          >
+            <span className={row.contactId ? "underline" : undefined}>
+              {row.client}
+            </span>
             {row.clientEmail && (
               <span className="text-petroleum-400 block text-xs">
                 {row.clientEmail}

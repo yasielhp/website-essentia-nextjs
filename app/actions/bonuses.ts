@@ -431,13 +431,14 @@ export async function fetchBonusSales(
   const { data } = await getAdminClient()
     .database.from("contact_bonuses")
     .select(
-      "id, sessions_total, price_eur, purchased_at, created_at, paid_method, created_by, contacts(first_name, last_name, email)",
+      "id, contact_id, sessions_total, price_eur, purchased_at, created_at, paid_method, created_by, contacts(first_name, last_name, email)",
     )
     .order("created_at", { ascending: false })
     .limit(100);
 
   type Row = {
     id: string;
+    contact_id: string | null;
     sessions_total: number;
     price_eur: number | string;
     purchased_at: string;
@@ -479,6 +480,7 @@ export async function fetchBonusSales(
         .filter(Boolean)
         .join(" ") || null,
     clientEmail: r.contacts?.email ?? null,
+    contactId: r.contact_id,
     soldBy:
       r.paid_method === "online"
         ? "anonymous"

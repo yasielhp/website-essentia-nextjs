@@ -27,6 +27,7 @@ import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
 type BookingRow = {
   id: string;
+  contact_id: string | null;
   service_id: string | null;
   service_title: string | null;
   duration: string | null;
@@ -78,7 +79,7 @@ type EducationRegistrationRow = {
 const PAGE_SIZE = 10;
 
 const BOOKING_COLUMNS =
-  "id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at";
+  "id, contact_id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at";
 
 // ─── Filter ───────────────────────────────────────────────────
 
@@ -452,6 +453,7 @@ function bookingRow(
     subtitle: r.duration ?? null,
     client: [r.first_name, r.last_name].filter(Boolean).join(" ") || "—",
     clientEmail: r.email ?? null,
+    contactId: r.contact_id,
     reservedBy: r.created_by_role ?? null,
     date: r.date,
     ...bookingMoney(r),
@@ -566,6 +568,7 @@ function Transactions() {
           subtitle: null,
           client: fullName(r.contacts, r.contact_id),
           clientEmail: null,
+          contactId: r.contact_id,
           reservedBy: null,
           date: r.start_date,
           amount: null,
@@ -583,6 +586,7 @@ function Transactions() {
           subtitle: null,
           client: fullName(r.contacts, r.contact_id),
           clientEmail: null,
+          contactId: r.contact_id,
           reservedBy: null,
           date: r.created_at,
           amount: null,
@@ -602,6 +606,7 @@ function Transactions() {
           subtitle: null,
           client: fullName(r.contacts, r.contact_id),
           clientEmail: null,
+          contactId: r.contact_id,
           reservedBy: null,
           date: r.created_at,
           amount: null,
@@ -623,6 +628,7 @@ function Transactions() {
           subtitle: null,
           client: r.clientName ?? "—",
           clientEmail: r.clientEmail,
+          contactId: r.contactId,
           reservedBy: r.soldBy,
           date: r.purchasedAt,
           amount: r.priceEur,

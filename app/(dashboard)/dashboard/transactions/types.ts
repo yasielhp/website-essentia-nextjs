@@ -8,6 +8,8 @@ export type UnifiedRow = {
   subtitle: string | null;
   client: string;
   clientEmail: string | null;
+  /** The client's record, when the payment is linked to one. */
+  contactId?: string | null;
   reservedBy: string | null;
   date: string | null;
   /** Money received; for older bookings, the price they were booked at. */

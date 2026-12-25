@@ -56,6 +56,8 @@ export type BonusSale = {
   createdAt: string;
   clientName: string | null;
   clientEmail: string | null;
+  /** The client's record. */
+  contactId: string | null;
   /**
    * Who sold it, in the words the transactions list uses for bookings:
    * `anonymous` for one bought on the website, the staff member's role for

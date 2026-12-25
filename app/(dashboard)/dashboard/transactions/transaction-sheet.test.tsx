@@ -197,6 +197,20 @@ describe("the transaction sheet", () => {
       expect(bonus).not.toContain(t.detail.payments.title);
     });
 
+    test(`${locale}: the client's row opens her record, when there is one`, () => {
+      const sheet = (contactId: string | null) =>
+        draw(
+          locale,
+          <TransactionSheet
+            row={{ ...row, contactId }}
+            locale={locale}
+            onClose={() => {}}
+          />,
+        );
+      expect(sheet("c1")).toContain('href="/dashboard/contacts/c1"');
+      expect(sheet(null)).not.toContain("/dashboard/contacts/");
+    });
+
     test(`${locale}: how it was paid, and what is owed only when something is`, () => {
       const modes = (locale === "es" ? esDashboard : enDashboard).bookings
         .detail.payment.mode;
