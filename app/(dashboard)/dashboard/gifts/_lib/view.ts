@@ -26,6 +26,20 @@ export function statusLabel(copy: GiftCopy, status: string): string {
     : status;
 }
 
+/**
+ * Where its payment is to be found: the bank's order of a card bought on the
+ * website, or how a card made by the team was paid at the centre (its own
+ * number is nothing the bank knows).
+ */
+export function paymentLabel(
+  copy: GiftCopy,
+  card: Pick<GiftCardView, "paidMethod" | "redsysOrder">,
+): string {
+  return card.paidMethod
+    ? fill(copy.paidAtCentre, { method: copy.methods[card.paidMethod] })
+    : card.redsysOrder;
+}
+
 /** When it goes out, or went out, in words. */
 export function deliveryLabel(
   copy: GiftCopy,
@@ -58,11 +72,16 @@ export function noticesOf(
     | "expired"
     | "amountPaidCents"
     | "priceCents"
+    | "paidMethod"
   >,
   locale: Locale,
 ): string[] {
   const notices: string[] = [];
-  if (card.status === "cancelled") notices.push(copy.flags.cancelled);
+  if (card.status === "cancelled") {
+    notices.push(
+      card.paidMethod ? copy.flags.cancelledDesk : copy.flags.cancelled,
+    );
+  }
   if (card.paymentFlag === "amount_mismatch") {
     notices.push(
       fill(copy.flags.amountMismatch, {
@@ -77,6 +96,11 @@ export function noticesOf(
   if (card.receiptPending) notices.push(copy.flags.receiptPending);
   if (card.expired) notices.push(copy.flags.expired);
   return notices;
+}
+
+/** An order nobody paid: the buyer left the bank's page, or it was refused. */
+export function isUnpaid(card: Pick<GiftCardView, "status">): boolean {
+  return card.status === "pending" || card.status === "failed";
 }
 
 /** Whether the team may redeem it: paid or delivered, and not past its day. */

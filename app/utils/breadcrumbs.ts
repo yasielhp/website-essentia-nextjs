@@ -4,6 +4,7 @@ import {
   whatsappTemplatesHref,
 } from "@/lib/messages/message-route";
 import { COUPONS_PATH } from "@/lib/coupons/routes";
+import { GIFTS_PATH } from "@/lib/gifts/routes";
 import {
   NEW_WELCOME_WINDOW_SEGMENT,
   welcomeWindowCardHref,
@@ -36,6 +37,7 @@ const SECTION_KEYS: Record<string, string> = {
   blog: "sections.blog",
   campaigns: "sections.campaigns",
   coupons: "sections.coupons",
+  gifts: "sections.gifts",
   // The inbox: its name is a brand («WhatsApp»), not the URL's lower case.
   whatsapp: "sections.whatsapp",
   bookings: "sections.bookings",
@@ -171,6 +173,14 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     return [
       { key: "sections.coupons", href: COUPONS_PATH },
       { key: "leaves.newCoupon" },
+    ];
+  }
+
+  // A new gift card, the same way: Gift cards (back to the list) › New card.
+  if (section === "gifts" && rest.length === 1 && rest[0] === "new") {
+    return [
+      { key: "sections.gifts", href: GIFTS_PATH },
+      { key: "leaves.newGift" },
     ];
   }
 

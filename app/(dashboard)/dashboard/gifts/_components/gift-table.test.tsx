@@ -13,6 +13,7 @@ import {
   deliveryLabel,
   errorText,
   noticesOf,
+  isUnpaid,
   restoreFlag,
   statusLabel,
 } from "../_lib/view";
@@ -43,6 +44,7 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
   expired: false,
   resendable: true,
   redeemedBooking: null,
+  paidMethod: null,
   ...over,
 });
 
@@ -151,6 +153,57 @@ describe("the gift cards table", () => {
     }
   });
 
+  test("with no cards the table is there, with its columns and a line that says so", () => {
+    for (const locale of ["es", "en"] as const) {
+      const html = render([], locale);
+      const copy = GIFT_COPY[locale];
+      expect(html).toContain("<table");
+      for (const label of Object.values(copy.columns)) {
+        expect(html).toContain(`>${label}</th>`);
+      }
+      expect(html).toContain(copy.empty);
+      expect(html).not.toContain("<button");
+    }
+  });
+
+  test("a phone gets the same cards as a list, with the same words", () => {
+    const html = render([card()], "es");
+    const phone = html.slice(html.indexOf("<ul"));
+    for (const text of [
+      "ESS-ABCDEFGH",
+      "Espira · 30 min",
+      "Ana Remitente (ana@example.test)",
+      "Lucía Destinataria (lucia@example.test)",
+      GIFT_COPY.es.status.paid,
+      `>${GIFT_COPY.es.redeem.action}<`,
+      `>${GIFT_COPY.es.cancel.action}<`,
+    ]) {
+      expect(phone).toContain(text);
+    }
+  });
+
+  test("a card paid at the centre says how, instead of a number the bank does not know", () => {
+    const order = "12345678D001";
+    for (const locale of ["es", "en"] as const) {
+      const copy = GIFT_COPY[locale];
+      const html = render(
+        [card({ paidMethod: "cash", redsysOrder: order })],
+        locale,
+      );
+      expect(html).toContain(
+        fill(copy.paidAtCentre, { method: copy.methods.cash }),
+      );
+      expect(html).not.toContain(order);
+      // Cancelled, its money goes back at the centre, not in the bank's portal.
+      const cancelled = render(
+        [card({ paidMethod: "card", status: "cancelled" })],
+        locale,
+      );
+      expect(cancelled).toContain(copy.flags.cancelledDesk);
+      expect(cancelled).not.toContain(copy.flags.cancelled);
+    }
+  });
+
   test("a button that waits while another call runs", () => {
     const html = renderToStaticMarkup(
       <GiftTable
@@ -166,8 +219,8 @@ describe("the gift cards table", () => {
       />,
     );
     // paid: redeem, resend, fix the email, cancel; redeemed: restore. All
-    // five wait.
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(5);
+    // five wait, in the table and in the phone's cards.
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(10);
   });
 
   test("«Corregir correo» is offered on a card that still works, in both languages", () => {
@@ -279,7 +332,6 @@ describe("what the screen says about a card", () => {
     for (const language of ["es", "en"] as const) {
       const placeholders = (text: string) =>
         [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-      expect(placeholders(GIFT_COPY[language].unpaidHidden)).toEqual(["count"]);
       expect(placeholders(GIFT_COPY[language].delivery.on)).toEqual(["day"]);
       expect(placeholders(GIFT_COPY[language].flags.amountMismatch)).toEqual([
         "paid",
@@ -297,9 +349,15 @@ describe("what the screen says about a card", () => {
       expect(placeholders(GIFT_COPY[language].recipient.prompt)).toEqual([
         "code",
       ]);
-      expect(placeholders(GIFT_COPY[language].search.showing)).toEqual([
-        "query",
+      expect(placeholders(GIFT_COPY[language].cancel.doneDesk)).toEqual([
+        "amount",
       ]);
+      expect(placeholders(GIFT_COPY[language].paidAtCentre)).toEqual([
+        "method",
+      ]);
+      for (const done of Object.values(GIFT_COPY[language].form.done)) {
+        expect(placeholders(done)).toEqual(["code"]);
+      }
     }
   });
 
@@ -386,6 +444,19 @@ describe("what the screen says about a card", () => {
     ).toBeNull();
   });
 
+  test("an unpaid order is one waiting for the bank or refused by it, and nothing else", () => {
+    expect(
+      [
+        "pending",
+        "failed",
+        "paid",
+        "delivered",
+        "redeemed",
+        "cancelled",
+      ].filter((status) => isUnpaid({ status })),
+    ).toEqual(["pending", "failed"]);
+  });
+
   test("who may be cancelled and who may be put back", () => {
     for (const status of ["paid", "delivered"]) {
       expect(canCancel({ status })).toBe(true);
@@ -411,6 +482,9 @@ describe("what the screen says about a card", () => {
         "scheduled",
         "in_progress",
         "not_editable",
+        "not_giftable",
+        "price_changed",
+        "rate_limited",
         "not_found",
         "timeout",
         "forbidden",

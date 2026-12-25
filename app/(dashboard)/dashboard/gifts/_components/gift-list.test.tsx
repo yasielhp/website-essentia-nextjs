@@ -6,6 +6,7 @@ import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
 import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
+import { ViewTabs } from "./view-tabs";
 
 /**
  * The screen as it is first drawn (effects do not run in static markup, so
@@ -42,13 +43,15 @@ const render = (node: React.ReactNode, locale: "es" | "en") =>
 
 describe("the gift cards screen", () => {
   for (const locale of ["es", "en"] as const) {
-    test(`${locale}: title, intro and the wait; no table before the read answers`, () => {
+    test(`${locale}: title, intro and the wait; no card before the read answers`, () => {
       const html = render(<GiftList />, locale);
       const copy = GIFT_COPY[locale];
       expect(html).toContain(copy.title);
       expect(html).toContain(copy.intro);
       expect(html).toContain(copy.loading);
-      expect(html).not.toContain("<table");
+      // The shape of the table is drawn while it is read, with nothing in it.
+      expect(html).toContain('aria-busy="true"');
+      expect(html).not.toContain("data-gift-id");
       // Not an empty list passed off as an answer, nor a failure yet.
       expect(html).not.toContain(copy.empty);
       expect(html).not.toContain(copy.loadFailed);
@@ -59,15 +62,42 @@ describe("the gift cards screen", () => {
       expect(html).not.toContain(copy.recipient.confirm);
     });
 
-    test(`${locale}: a search box for a code or an order, a real form, with nothing searched yet`, () => {
+    test(`${locale}: a button to make a card, and no search box`, () => {
       const html = render(<GiftList />, locale);
+      expect(html).toContain('href="/dashboard/gifts/new"');
+      expect(html).toContain(GIFT_COPY[locale].create);
+      expect(html).not.toContain('role="search"');
+      expect(html).not.toContain('type="search"');
+    });
+  }
+});
+
+describe("the two views over the table", () => {
+  for (const locale of ["es", "en"] as const) {
+    test(`${locale}: the cards and the unpaid orders, one pressed, the unpaid ones counted`, () => {
       const copy = GIFT_COPY[locale];
-      expect(html).toContain('role="search"');
-      expect(html).toContain(copy.search.label);
-      expect(html).toContain(`placeholder="${copy.search.placeholder}"`);
-      expect(html).toContain(`>${copy.search.action}<`);
-      // «Ver todas» only once a search is in force.
-      expect(html).not.toContain(`>${copy.search.clear}<`);
+      const tabs = (view: "cards" | "unpaid", unpaid: number | null) =>
+        render(
+          <ViewTabs
+            copy={copy}
+            view={view}
+            unpaid={unpaid}
+            onChange={() => {}}
+          />,
+          locale,
+        );
+      const html = tabs("cards", 3);
+      expect(html).toContain(`aria-label="${copy.views.label}"`);
+      expect(html.match(/aria-pressed="true"[^>]*>([^<]*)/)?.[1]).toBe(
+        copy.views.cards,
+      );
+      expect(html).toContain(">3</span>");
+      expect(
+        tabs("unpaid", 3).match(/aria-pressed="true"[^>]*>([^<]*)/)?.[1],
+      ).toBe(copy.views.unpaid);
+      // Nothing to count, or not read yet: no figure.
+      expect(tabs("cards", 0)).not.toContain("<span");
+      expect(tabs("cards", null)).not.toContain("<span");
     });
   }
 });
@@ -195,10 +225,19 @@ describe("the question before cancelling or putting a card back", () => {
     ).toBe(2);
   });
 
-  test("the cancellation says the money goes back by hand, and the other one states the 24-hour rule", () => {
+  test("the cancellation says the money goes back by hand (at the centre, for a card paid there), and the other one states the 24-hour rule", () => {
     for (const locale of ["es", "en"] as const) {
       const copy = GIFT_COPY[locale];
       expect(copy.cancel.body).toMatch(/Redsys/);
+      // The bank knows nothing of a card paid at the centre.
+      for (const desk of [
+        copy.cancel.bodyDesk,
+        copy.cancel.doneDesk,
+        copy.flags.cancelledDesk,
+      ]) {
+        expect(desk).toMatch(/centro|centre/);
+        expect(desk).not.toMatch(/Redsys/);
+      }
       expect(copy.restore.body).toMatch(/24/);
       expect(copy.restore.body).toMatch(/3\.2/);
     }

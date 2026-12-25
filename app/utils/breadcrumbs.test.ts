@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import enDashboard from "../../messages/en/dashboard.json";
+import esDashboard from "../../messages/es/dashboard.json";
 import { getBreadcrumbs } from "./breadcrumbs";
 
 // "Settings" leads back to the card the page came from.
@@ -140,6 +142,25 @@ describe("the coupon screens", () => {
         (c) => c.key === "leaves.newCoupon",
       ),
     ).toBe(false);
+  });
+});
+
+describe("the gift card screens", () => {
+  test("the list is one crumb with its name, never the URL's word", () => {
+    expect(getBreadcrumbs("/dashboard/gifts")).toEqual([
+      { key: "sections.gifts" },
+    ]);
+    expect(esDashboard.breadcrumbs.sections.gifts).toBe("Tarjetas regalo");
+    expect(enDashboard.breadcrumbs.sections.gifts).toBe("Gift cards");
+  });
+
+  test("a new card reads Gift cards (back to the list) › New card", () => {
+    expect(getBreadcrumbs("/dashboard/gifts/new")).toEqual([
+      { key: "sections.gifts", href: "/dashboard/gifts" },
+      { key: "leaves.newGift" },
+    ]);
+    expect(esDashboard.breadcrumbs.leaves.newGift).toBeTruthy();
+    expect(enDashboard.breadcrumbs.leaves.newGift).toBeTruthy();
   });
 });
 

@@ -1,3 +1,5 @@
+import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
+
 /**
  * The words of the gift cards screen, in the dashboard's two languages.
  *
@@ -11,15 +13,17 @@
 export type GiftCopy = {
   title: string;
   intro: string;
+  /** The button to the page where the team makes a card. */
+  create: string;
   loading: string;
   loadFailed: string;
   retry: string;
   empty: string;
   truncated: string;
-  showUnpaid: string;
-  hideUnpaid: string;
-  /** `{count}` unpaid orders are left out. */
-  unpaidHidden: string;
+  /** The two views over the table: the cards, and the orders never paid. */
+  views: { label: string; cards: string; unpaid: string };
+  /** The table of unpaid orders with none in it. */
+  noUnpaid: string;
   columns: {
     code: string;
     treatment: string;
@@ -28,9 +32,12 @@ export type GiftCopy = {
     status: string;
     delivery: string;
     expires: string;
-    notes: string;
     actions: string;
   };
+  /** How a card made by the team was paid, by the method. */
+  methods: Record<GiftDeskMethod, string>;
+  /** Under the code of a card made by the team, where a web one has its order. `{method}` */
+  paidAtCentre: string;
   status: Record<
     "pending" | "paid" | "delivered" | "redeemed" | "cancelled" | "failed",
     string
@@ -52,6 +59,8 @@ export type GiftCopy = {
     expired: string;
     /** A cancelled card: the money goes back by hand. */
     cancelled: string;
+    /** The same for a card paid at the centre: there is no bank order. */
+    cancelledDesk: string;
     /** Beside «Reponer»: the booking the card paid for was cancelled. */
     bookingCancelled: string;
     /** Beside «Reponer»: that booking could not be read. */
@@ -72,12 +81,16 @@ export type GiftCopy = {
     /** `{code}` */
     prompt: string;
     body: string;
+    /** The same for a card paid at the centre. */
+    bodyDesk: string;
     /** `{days}`: shown only when the withdrawal days have passed. */
     late: string;
     confirm: string;
     back: string;
     /** `{amount}` and `{order}` */
     done: string;
+    /** `{amount}`: a card paid at the centre. */
+    doneDesk: string;
   };
   /** A redeemed card whose session was cancelled in time goes back. */
   restore: {
@@ -90,17 +103,6 @@ export type GiftCopy = {
     done: string;
   };
   redeemed: string;
-  /** Finding one card by its code or its bank order, past the list's cap. */
-  search: {
-    label: string;
-    placeholder: string;
-    action: string;
-    clear: string;
-    invalid: string;
-    none: string;
-    /** `{query}` */
-    showing: string;
-  };
   /** Correcting the address a card is sent to. */
   recipient: {
     action: string;
@@ -111,6 +113,59 @@ export type GiftCopy = {
     confirm: string;
     back: string;
     done: string;
+  };
+  /** The page where the team makes a card paid at the centre. */
+  form: {
+    title: string;
+    intro: string;
+    sections: {
+      treatment: string;
+      sender: string;
+      recipient: string;
+      delivery: string;
+      payment: string;
+    };
+    treatment: string;
+    treatmentPlaceholder: string;
+    /** `{minutes}` and `{price}` */
+    treatmentMeta: string;
+    noTreatments: string;
+    senderName: string;
+    senderEmail: string;
+    senderEmailHelp: string;
+    recipientName: string;
+    recipientEmail: string;
+    message: string;
+    /** `{count}` and `{max}` */
+    messageCount: string;
+    deliveryNow: string;
+    deliveryDate: string;
+    deliverOn: string;
+    /** `{time}` */
+    deliverOnHelp: string;
+    language: string;
+    languages: Record<"es" | "en", string>;
+    method: string;
+    methodHelp: string;
+    total: string;
+    submit: string;
+    submitting: string;
+    cancel: string;
+    /** What a refused field says. `{months}` in `dateInvalid`. */
+    fields: Record<
+      | "required"
+      | "emailInvalid"
+      | "tooLong"
+      | "invalidText"
+      | "dateInvalid"
+      | "chooseTreatment",
+      string
+    >;
+    check: string;
+    /** A call whose answer never came: the card may exist. */
+    timeout: string;
+    /** What the toast says once it is made. `{code}` */
+    done: Record<"sent" | "scheduled" | "pending", string>;
   };
   errors: Record<
     | "forbidden"
@@ -130,7 +185,9 @@ export type GiftCopy = {
     | "already_cancelled"
     | "not_redeemed"
     | "booking_active"
-    | "not_editable",
+    | "not_editable"
+    | "not_giftable"
+    | "price_changed",
     string
   >;
 };
@@ -139,16 +196,19 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
   es: {
     title: "Tarjetas regalo",
     intro:
-      "Las tarjetas que se han comprado en la web. Se canjean al reservar la sesión en recepción.",
+      "Las compradas en la web y las creadas aquí. Se canjean al reservar la sesión en recepción.",
+    create: "Crear tarjeta",
     loading: "Cargando…",
     loadFailed: "No se han podido cargar las tarjetas.",
     retry: "Reintentar",
     empty: "Todavía no hay tarjetas regalo.",
-    truncated:
-      "Se muestran las 500 más recientes. Para una anterior, búscala por su código o su pedido.",
-    showUnpaid: "Ver también los pedidos sin pagar",
-    hideUnpaid: "Ocultar los pedidos sin pagar",
-    unpaidHidden: "{count} pedidos sin pagar ocultos.",
+    truncated: "Se muestran las 500 más recientes.",
+    views: {
+      label: "Qué se muestra",
+      cards: "Tarjetas",
+      unpaid: "Sin pagar",
+    },
+    noUnpaid: "No hay pedidos sin pagar.",
     columns: {
       code: "Código",
       treatment: "Tratamiento",
@@ -157,9 +217,15 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       status: "Estado",
       delivery: "Entrega",
       expires: "Caduca",
-      notes: "Avisos",
       actions: "Acciones",
     },
+    methods: {
+      cash: "Efectivo",
+      card: "Tarjeta",
+      transfer: "Transferencia",
+      other: "Otro",
+    },
+    paidAtCentre: "En el centro · {method}",
     status: {
       pending: "Sin pagar",
       paid: "Pagada",
@@ -182,6 +248,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Caducada.",
       cancelled:
         "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura bajo el código.",
+      cancelledDesk:
+        "Anulada. Se cobró en el centro: el importe se devuelve en el centro.",
       bookingCancelled: "Reserva cancelada: revisar Reponer",
       bookingUnreadable: "No se pudo comprobar la reserva canjeada.",
     },
@@ -198,10 +266,13 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       action: "Anular",
       prompt: "Anular la tarjeta {code}",
       body: "La tarjeta deja de servir: no se podrá canjear ni reenviar. El importe no se devuelve solo: hay que devolverlo en el portal de Redsys.",
+      bodyDesk:
+        "La tarjeta deja de servir: no se podrá canjear ni reenviar. El importe no se devuelve solo: se cobró en el centro y hay que devolverlo allí.",
       late: "Han pasado más de {days} días desde el pago, así que el plazo de desistimiento ya terminó. Anúlala solo si hay otra razón.",
       confirm: "Anular tarjeta",
       back: "Volver",
       done: "Tarjeta anulada. Devuelve {amount} en el portal de Redsys (pedido {order}).",
+      doneDesk: "Tarjeta anulada. Devuelve {amount} en el centro.",
     },
     restore: {
       action: "Reponer",
@@ -212,16 +283,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Tarjeta repuesta: se puede volver a canjear.",
     },
     redeemed: "Tarjeta canjeada.",
-    search: {
-      label: "Buscar una tarjeta",
-      placeholder: "ESS-XXXXXXXX o 12345678G001",
-      action: "Buscar",
-      clear: "Ver todas",
-      invalid:
-        "Escribe el código completo (ESS-XXXXXXXX) o el número de pedido (12345678G001).",
-      none: "No hay ninguna tarjeta con ese código o pedido.",
-      showing: "Resultado de la búsqueda de {query}.",
-    },
     recipient: {
       action: "Corregir correo",
       prompt: "Corregir el correo de entrega de la tarjeta {code}",
@@ -230,6 +291,59 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       confirm: "Guardar correo",
       back: "Volver",
       done: "Correo corregido. Si la tarjeta ya se había enviado, pulsa Reenviar para mandarla a la nueva dirección.",
+    },
+    form: {
+      title: "Nueva tarjeta regalo",
+      intro:
+        "Para una tarjeta que se cobra en el centro. Al crearla queda pagada, se envía el justificante a quien la regala y la tarjeta a quien la recibe.",
+      sections: {
+        treatment: "Tratamiento",
+        sender: "Quién la regala",
+        recipient: "Quién la recibe",
+        delivery: "Entrega",
+        payment: "Cobro",
+      },
+      treatment: "Tratamiento que se regala",
+      treatmentPlaceholder: "Elige un tratamiento",
+      treatmentMeta: "{minutes} min · {price}",
+      noTreatments:
+        "Ahora mismo no hay ningún tratamiento que se pueda regalar.",
+      senderName: "Nombre",
+      senderEmail: "Correo electrónico",
+      senderEmailHelp: "Aquí llega el justificante de la compra.",
+      recipientName: "Nombre",
+      recipientEmail: "Correo de entrega",
+      message: "Dedicatoria",
+      messageCount: "{count} / {max}",
+      deliveryNow: "Enviar inmediatamente",
+      deliveryDate: "Programar",
+      deliverOn: "Fecha de entrega",
+      deliverOnHelp: "Sale ese día a partir de las {time} (hora de Canarias).",
+      language: "Idioma de los correos",
+      languages: { es: "Español", en: "Inglés" },
+      method: "Cómo se ha cobrado",
+      methodHelp: "Cobra antes de crearla: la tarjeta sirve desde ese momento.",
+      total: "Total cobrado",
+      submit: "Crear tarjeta",
+      submitting: "Creando…",
+      cancel: "Cancelar",
+      fields: {
+        required: "Este campo es obligatorio.",
+        emailInvalid: "Revisa el correo: falta algo o sobra algún carácter.",
+        tooLong: "El texto es demasiado largo.",
+        invalidText: "Usa solo texto, sin etiquetas ni caracteres especiales.",
+        dateInvalid: "Elige un día entre hoy y dentro de {months} meses.",
+        chooseTreatment: "Elige un tratamiento.",
+      },
+      check: "Revisa los campos marcados en rojo.",
+      timeout:
+        "Tarda demasiado: puede que la tarjeta se haya creado. Mira la lista antes de repetirlo.",
+      done: {
+        sent: "Tarjeta {code} creada y enviada.",
+        scheduled: "Tarjeta {code} creada. Se enviará el día elegido.",
+        pending:
+          "Tarjeta {code} creada. El envío aún no está confirmado: compruébalo en la lista.",
+      },
     },
     errors: {
       forbidden: "No tienes permiso para esto.",
@@ -254,21 +368,23 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "La reserva hecha para esta tarjeta sigue en pie: cancélala antes de reponer la tarjeta.",
       not_editable:
         "El correo de esta tarjeta ya no se puede cambiar: está canjeada, anulada o sin pagar.",
+      not_giftable: "Ese tratamiento ya no se puede regalar. Elige otro.",
+      price_changed:
+        "El precio de ese tratamiento acaba de cambiar. Comprueba el total y vuelve a crear la tarjeta.",
     },
   },
   en: {
     title: "Gift cards",
     intro:
-      "The cards bought on the website. They are redeemed when the session is booked at reception.",
+      "The ones bought on the website and the ones made here. They are redeemed when the session is booked at reception.",
+    create: "Create card",
     loading: "Loading…",
     loadFailed: "The cards could not be loaded.",
     retry: "Try again",
     empty: "There are no gift cards yet.",
-    truncated:
-      "The 500 most recent are shown. For an older one, search by its code or its order.",
-    showUnpaid: "Also show unpaid orders",
-    hideUnpaid: "Hide unpaid orders",
-    unpaidHidden: "{count} unpaid orders hidden.",
+    truncated: "The 500 most recent are shown.",
+    views: { label: "What is shown", cards: "Cards", unpaid: "Unpaid" },
+    noUnpaid: "There are no unpaid orders.",
     columns: {
       code: "Code",
       treatment: "Treatment",
@@ -277,9 +393,15 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       status: "Status",
       delivery: "Delivery",
       expires: "Expires",
-      notes: "Notes",
       actions: "Actions",
     },
+    methods: {
+      cash: "Cash",
+      card: "Card",
+      transfer: "Bank transfer",
+      other: "Other",
+    },
+    paidAtCentre: "At the centre · {method}",
     status: {
       pending: "Unpaid",
       paid: "Paid",
@@ -303,6 +425,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       expired: "Expired.",
       cancelled:
         "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown under the code.",
+      cancelledDesk:
+        "Cancelled. It was paid at the centre: the amount is returned at the centre.",
       bookingCancelled: "Booking cancelled: check Put back",
       bookingUnreadable: "The redeemed booking could not be checked.",
     },
@@ -320,10 +444,13 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       action: "Cancel card",
       prompt: "Cancel card {code}",
       body: "The card stops working: it can no longer be redeemed or sent again. The money does not go back by itself: it has to be returned in the Redsys portal.",
+      bodyDesk:
+        "The card stops working: it can no longer be redeemed or sent again. The money does not go back by itself: it was paid at the centre and has to be returned there.",
       late: "More than {days} days have passed since the payment, so the withdrawal period is over. Cancel it only if there is another reason.",
       confirm: "Cancel the card",
       back: "Back",
       done: "Card cancelled. Return {amount} in the Redsys portal (order {order}).",
+      doneDesk: "Card cancelled. Return {amount} at the centre.",
     },
     restore: {
       action: "Put back",
@@ -334,16 +461,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Card put back: it can be redeemed again.",
     },
     redeemed: "Card redeemed.",
-    search: {
-      label: "Find a card",
-      placeholder: "ESS-XXXXXXXX or 12345678G001",
-      action: "Search",
-      clear: "Show all",
-      invalid:
-        "Type the whole code (ESS-XXXXXXXX) or the order number (12345678G001).",
-      none: "There is no card with that code or order.",
-      showing: "Search result for {query}.",
-    },
     recipient: {
       action: "Fix email",
       prompt: "Fix the delivery email of card {code}",
@@ -352,6 +469,60 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       confirm: "Save email",
       back: "Back",
       done: "Email corrected. If the card had already been sent, press Send again to send it to the new address.",
+    },
+    form: {
+      title: "New gift card",
+      intro:
+        "For a card paid at the centre. Once created it is paid: the receipt goes to the person giving it and the card to the person receiving it.",
+      sections: {
+        treatment: "Treatment",
+        sender: "Who gives it",
+        recipient: "Who receives it",
+        delivery: "Delivery",
+        payment: "Payment",
+      },
+      treatment: "Treatment to give",
+      treatmentPlaceholder: "Choose a treatment",
+      treatmentMeta: "{minutes} min · {price}",
+      noTreatments: "There is no treatment that can be given right now.",
+      senderName: "Name",
+      senderEmail: "Email",
+      senderEmailHelp: "The purchase receipt goes here.",
+      recipientName: "Name",
+      recipientEmail: "Delivery email",
+      message: "Message",
+      messageCount: "{count} / {max}",
+      deliveryNow: "Send straight away",
+      deliveryDate: "Schedule it",
+      deliverOn: "Delivery date",
+      deliverOnHelp: "It goes out that day from {time} (Canary Islands time).",
+      language: "Language of the emails",
+      languages: { es: "Spanish", en: "English" },
+      method: "How it was paid",
+      methodHelp:
+        "Take the payment before creating it: the card works from that moment.",
+      total: "Total paid",
+      submit: "Create card",
+      submitting: "Creating…",
+      cancel: "Cancel",
+      fields: {
+        required: "This field is required.",
+        emailInvalid:
+          "Check the email: something is missing or there is an extra character.",
+        tooLong: "The text is too long.",
+        invalidText: "Use plain text only, without tags or special characters.",
+        dateInvalid: "Choose a day between today and {months} months from now.",
+        chooseTreatment: "Choose a treatment.",
+      },
+      check: "Check the fields marked in red.",
+      timeout:
+        "It is taking too long: the card may have been created. Look at the list before trying again.",
+      done: {
+        sent: "Card {code} created and sent.",
+        scheduled: "Card {code} created. It will be sent on the chosen day.",
+        pending:
+          "Card {code} created. The delivery is not confirmed yet: check it in the list.",
+      },
     },
     errors: {
       forbidden: "You are not allowed to do this.",
@@ -376,6 +547,9 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
         "The booking made for this card still stands: cancel it before putting the card back.",
       not_editable:
         "This card's email can no longer be changed: it is redeemed, cancelled or unpaid.",
+      not_giftable: "That treatment can no longer be given. Choose another.",
+      price_changed:
+        "The price of that treatment has just changed. Check the total and create the card again.",
     },
   },
 };

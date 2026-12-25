@@ -1,4 +1,5 @@
 import type { GiftCardView } from "@/lib/gifts/admin";
+import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
 import { formatLongDate } from "@/utils/format";
 import type { GiftCopy } from "../_lib/copy";
 import {
@@ -9,172 +10,267 @@ import {
   canResend,
   deliveryLabel,
   noticesOf,
+  paymentLabel,
   restoreFlag,
   statusLabel,
 } from "../_lib/view";
 
+const TH =
+  "text-petroleum-400 px-5 py-3 text-left text-xs font-medium whitespace-nowrap";
+const PILL =
+  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap";
+const ACTION =
+  "text-petroleum-700 border-sand-300 rounded-full border px-3 py-1 text-xs disabled:opacity-50";
+
+/** The colour of each state; one the screen does not know is plain. */
+const TONE: Record<string, string> = {
+  paid: "bg-petroleum-50 text-petroleum-700",
+  delivered: "bg-green-100 text-green-800",
+  redeemed: "bg-sand-200 text-petroleum-700",
+  cancelled: "bg-red-100 text-red-700",
+  failed: "bg-red-100 text-red-700",
+  pending: "bg-yellow-100 text-yellow-800",
+};
+
+type Handlers = {
+  onRedeem: (card: GiftCardView) => void;
+  onResend: (card: GiftCardView) => void;
+  onCancel: (card: GiftCardView) => void;
+  onRestore: (card: GiftCardView) => void;
+  onEditRecipient: (card: GiftCardView) => void;
+};
+
+/** The state, and under it whatever about the card needs a person. */
+function Status({
+  card,
+  copy,
+  locale,
+}: {
+  card: GiftCardView;
+  copy: GiftCopy;
+  locale: "es" | "en";
+}) {
+  return (
+    <>
+      <span
+        className={`${PILL} ${TONE[card.status] ?? "bg-sand-100 text-petroleum-500"}`}
+      >
+        {statusLabel(copy, card.status)}
+      </span>
+      {noticesOf(copy, card, locale).map((notice) => (
+        <span
+          key={notice}
+          className="mt-1 block max-w-60 text-xs text-yellow-800"
+        >
+          {notice}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** What can be done with the card in its state; nothing when nothing can. */
+function Actions({
+  card,
+  copy,
+  busy,
+  onRedeem,
+  onResend,
+  onCancel,
+  onRestore,
+  onEditRecipient,
+}: Handlers & { card: GiftCardView; copy: GiftCopy; busy: boolean }) {
+  const flag = restoreFlag(copy, card);
+  const button = (
+    label: string,
+    onClick: (card: GiftCardView) => void,
+    className = ACTION,
+  ) => (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      onClick={() => onClick(card)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {canRedeem(card) && button(copy.redeem.action, onRedeem)}
+      {canResend(card) && button(copy.resend.action, onResend)}
+      {canEditRecipient(card) && button(copy.recipient.action, onEditRecipient)}
+      {canRestore(card) && button(copy.restore.action, onRestore)}
+      {flag ? (
+        <span
+          className="self-center text-xs font-medium text-yellow-800"
+          data-restore-flag=""
+        >
+          {flag}
+        </span>
+      ) : null}
+      {canCancel(card) &&
+        button(
+          copy.cancel.action,
+          onCancel,
+          "rounded-full border border-red-200 px-3 py-1 text-xs text-red-700 disabled:opacity-50",
+        )}
+    </div>
+  );
+}
+
 /**
- * The cards, as a table. Presentational: it holds no state and calls nothing;
- * the list around it (`gift-list.tsx`) passes what to do. Everything a client
- * or the buyer typed (names, addresses) is drawn as TEXT, never as markup or a
- * link. The dedication is not here: the list does not carry it.
+ * The cards: a table on a wide screen and a list of cards on a phone, in the
+ * white frame of the dashboard's other lists. With no cards the table is there
+ * all the same, with its columns and a line that says so. Presentational: it
+ * holds no state and calls nothing; the list around it (`gift-list.tsx`)
+ * passes what to do. Everything a client or the buyer typed (names, addresses)
+ * is drawn as TEXT, never as markup or a link. The dedication is not here: the
+ * list does not carry it.
  */
 export function GiftTable({
   cards,
   copy,
   locale,
   busyId,
-  onRedeem,
-  onResend,
-  onCancel,
-  onRestore,
-  onEditRecipient,
-}: {
+  empty = copy.empty,
+  ...handlers
+}: Handlers & {
   cards: GiftCardView[];
   copy: GiftCopy;
   locale: "es" | "en";
-  /** The card an action is running on: its buttons wait. */
+  /** The card an action is running on: every button waits. */
   busyId: string | null;
-  onRedeem: (card: GiftCardView) => void;
-  onResend: (card: GiftCardView) => void;
-  onCancel: (card: GiftCardView) => void;
-  onRestore: (card: GiftCardView) => void;
-  onEditRecipient: (card: GiftCardView) => void;
+  /** What the table says with nothing in it. */
+  empty?: string;
 }) {
   const c = copy.columns;
+  const busy = busyId !== null;
+  const expires = (card: GiftCardView) =>
+    card.expiresOn ? formatLongDate(card.expiresOn, locale) : "—";
+
   return (
-    <div className="overflow-x-auto">
-      <table className="text-petroleum-700 w-full min-w-[56rem] text-left text-sm">
-        <thead>
-          <tr className="text-petroleum-400 border-sand-200 border-b text-xs uppercase">
-            {[
-              c.code,
-              c.treatment,
-              c.from,
-              c.to,
-              c.status,
-              c.delivery,
-              c.expires,
-              c.notes,
-              c.actions,
-            ].map((label) => (
-              <th key={label} scope="col" className="px-3 py-2 font-medium">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {cards.map((card) => (
-            <tr
-              key={card.id}
-              className="border-sand-100 border-b align-top"
-              data-gift-id={card.id}
-            >
-              <td className="px-3 py-3 font-mono whitespace-nowrap">
-                {card.code ?? "—"}
-                <span className="text-petroleum-400 block font-sans text-xs">
-                  {card.redsysOrder}
-                </span>
-              </td>
-              <td className="px-3 py-3">
-                {card.treatmentName}
-                <span className="text-petroleum-400 block text-xs">
-                  {card.minutes} min
-                </span>
-              </td>
-              <td className="px-3 py-3">
-                {card.senderName}
-                <span className="text-petroleum-400 block text-xs">
-                  {card.senderEmail}
-                </span>
-              </td>
-              <td className="px-3 py-3">
-                {card.recipientName}
-                <span className="text-petroleum-400 block text-xs">
-                  {card.recipientEmail}
-                </span>
-              </td>
-              <td className="px-3 py-3 whitespace-nowrap">
-                {statusLabel(copy, card.status)}
-              </td>
-              <td className="px-3 py-3">{deliveryLabel(copy, card, locale)}</td>
-              <td className="px-3 py-3 whitespace-nowrap">
-                {card.expiresOn ? formatLongDate(card.expiresOn, locale) : "—"}
-              </td>
-              <td className="px-3 py-3">
-                {noticesOf(copy, card, locale).map((notice) => (
-                  <p key={notice} className="text-xs text-yellow-800">
-                    {notice}
-                  </p>
-                ))}
-              </td>
-              <td className="px-3 py-3 whitespace-nowrap">
-                <div className="flex gap-2">
-                  {canRedeem(card) ? (
-                    <button
-                      type="button"
-                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
-                      disabled={busyId !== null}
-                      onClick={() => onRedeem(card)}
-                    >
-                      {copy.redeem.action}
-                    </button>
-                  ) : null}
-                  {canResend(card) ? (
-                    <button
-                      type="button"
-                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
-                      disabled={busyId !== null}
-                      onClick={() => onResend(card)}
-                    >
-                      {copy.resend.action}
-                    </button>
-                  ) : null}
-                  {canEditRecipient(card) ? (
-                    <button
-                      type="button"
-                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
-                      disabled={busyId !== null}
-                      onClick={() => onEditRecipient(card)}
-                    >
-                      {copy.recipient.action}
-                    </button>
-                  ) : null}
-                  {canRestore(card) ? (
-                    <button
-                      type="button"
-                      className="text-petroleum-700 rounded-full border px-3 py-1 text-xs disabled:opacity-50"
-                      disabled={busyId !== null}
-                      onClick={() => onRestore(card)}
-                    >
-                      {copy.restore.action}
-                    </button>
-                  ) : null}
-                  {restoreFlag(copy, card) ? (
-                    <span
-                      className="self-center text-xs font-medium whitespace-normal text-yellow-800"
-                      data-restore-flag=""
-                    >
-                      {restoreFlag(copy, card)}
-                    </span>
-                  ) : null}
-                  {canCancel(card) ? (
-                    <button
-                      type="button"
-                      className="rounded-full border border-red-200 px-3 py-1 text-xs text-red-700 disabled:opacity-50"
-                      disabled={busyId !== null}
-                      onClick={() => onCancel(card)}
-                    >
-                      {copy.cancel.action}
-                    </button>
-                  ) : null}
-                </div>
-              </td>
+    <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
+      <div className="hidden overflow-x-auto md:block">
+        <table className="text-petroleum-700 w-full text-left text-sm">
+          <thead>
+            <tr className="border-sand-100 border-b">
+              {[
+                c.code,
+                c.treatment,
+                c.from,
+                c.to,
+                c.status,
+                c.delivery,
+                c.expires,
+                c.actions,
+              ].map((label) => (
+                <th key={label} scope="col" className={TH}>
+                  {label}
+                </th>
+              ))}
             </tr>
+          </thead>
+          <tbody>
+            {cards.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="text-petroleum-400 px-5 py-16 text-center"
+                >
+                  {empty}
+                </td>
+              </tr>
+            ) : null}
+            {cards.map((card) => (
+              <tr
+                key={card.id}
+                className="border-sand-100 border-b align-top last:border-0"
+                data-gift-id={card.id}
+              >
+                <td className="px-5 py-3.5 font-mono whitespace-nowrap">
+                  {card.code ?? "—"}
+                  <span className="text-petroleum-400 block font-sans text-xs">
+                    {paymentLabel(copy, card)}
+                  </span>
+                </td>
+                <td className="px-5 py-3.5">
+                  {card.treatmentName}
+                  <span className="text-petroleum-400 block text-xs">
+                    {card.minutes} min
+                  </span>
+                </td>
+                <td className="px-5 py-3.5">
+                  {card.senderName}
+                  <span className="text-petroleum-400 block text-xs">
+                    {card.senderEmail}
+                  </span>
+                </td>
+                <td className="px-5 py-3.5">
+                  {card.recipientName}
+                  <span className="text-petroleum-400 block text-xs">
+                    {card.recipientEmail}
+                  </span>
+                </td>
+                <td className="px-5 py-3.5">
+                  <Status card={card} copy={copy} locale={locale} />
+                </td>
+                <td className="text-petroleum-500 px-5 py-3.5 text-xs">
+                  {deliveryLabel(copy, card, locale)}
+                </td>
+                <td className="text-petroleum-500 px-5 py-3.5 text-xs whitespace-nowrap">
+                  {expires(card)}
+                </td>
+                <td className="min-w-52 px-5 py-3.5">
+                  <Actions card={card} copy={copy} busy={busy} {...handlers} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {cards.length === 0 ? (
+        <p className="text-petroleum-400 px-5 py-16 text-center text-sm md:hidden">
+          {empty}
+        </p>
+      ) : (
+        <ul className="divide-sand-100 divide-y md:hidden">
+          {cards.map((card) => (
+            <MobileRowCard
+              key={card.id}
+              title={<span className="font-mono">{card.code ?? "—"}</span>}
+              description={paymentLabel(copy, card)}
+              facts={[
+                {
+                  label: c.treatment,
+                  value: `${card.treatmentName} · ${card.minutes} min`,
+                },
+                {
+                  label: c.from,
+                  value: `${card.senderName} (${card.senderEmail})`,
+                },
+                {
+                  label: c.to,
+                  value: `${card.recipientName} (${card.recipientEmail})`,
+                },
+                {
+                  label: c.delivery,
+                  value: deliveryLabel(copy, card, locale),
+                },
+                { label: c.expires, value: expires(card) },
+              ]}
+              action={
+                <Actions card={card} copy={copy} busy={busy} {...handlers} />
+              }
+            >
+              <div>
+                <Status card={card} copy={copy} locale={locale} />
+              </div>
+            </MobileRowCard>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      )}
     </div>
   );
 }

@@ -9,21 +9,22 @@ import {
   restoreGiftCard,
   updateGiftRecipientEmail,
 } from "@/actions/gifts";
+import { Button } from "@/components/ui/button";
+import { IconPlus } from "@/components/ui/icons";
+import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { GiftCardView } from "@/lib/gifts/admin";
-import {
-  GIFT_WITHDRAWAL_DAYS,
-  giftSearchOf,
-  withdrawalOpen,
-} from "@/lib/gifts/rules";
+import { newGiftHref } from "@/lib/gifts/routes";
+import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
 import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
-import { errorText } from "../_lib/view";
+import { errorText, isUnpaid } from "../_lib/view";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftTable } from "./gift-table";
 import { RecipientPanel } from "./recipient-panel";
 import { RedeemPanel } from "./redeem-panel";
+import { ViewTabs, type GiftListView } from "./view-tabs";
 
 type Loaded =
   | { kind: "loading" }
@@ -32,7 +33,6 @@ type Loaded =
       kind: "ready";
       cards: GiftCardView[];
       truncated: boolean;
-      hiddenUnpaid: number;
     };
 
 /**
@@ -69,16 +69,18 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * cards yet". Redeeming asks first (and for the booking made for the card,
  * which is optional), and so do cancelling a card (the withdrawal) and putting
  * a redeemed one back; sending again does not. Correcting the delivery
- * address asks for the new one. A card older than the newest 500 is found by
- * its code or its bank order (the search box: exact, on the server). Whatever
- * the server answers is said in words, and what is done reloads the list.
+ * address asks for the new one. Whatever the server answers is said in words,
+ * and what is done reloads the list. «Crear tarjeta» opens the page where a
+ * card paid at the centre is made (`new/page.tsx`).
  */
 export function GiftList() {
   const locale = useDashboardLocale();
   const copy = GIFT_COPY[locale === "es" ? "es" : "en"];
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [includeUnpaid, setIncludeUnpaid] = useState(false);
+  const [view, setView] = useState<GiftListView>("cards");
+  /** The orders never paid, for their tab; null until the first read. */
+  const [unpaid, setUnpaid] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "ok" | "error";
@@ -94,28 +96,22 @@ export function GiftList() {
   /** The card whose delivery address is being corrected, and the new one. */
   const [editing, setEditing] = useState<GiftCardView | null>(null);
   const [emailDraft, setEmailDraft] = useState("");
-  /** What the search box holds, and the search in force (normalised), if any. */
-  const [searchText, setSearchText] = useState("");
-  const [search, setSearch] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void listGiftCards(
-      getAccessToken(),
-      search !== null ? { query: search } : { includeUnpaid },
-    )
+    void listGiftCards(getAccessToken(), { includeUnpaid: view === "unpaid" })
       .then((reply) => {
         if (cancelled) return;
-        setLoaded(
-          reply.ok
-            ? {
-                kind: "ready",
-                cards: reply.cards,
-                truncated: reply.truncated,
-                hiddenUnpaid: reply.hiddenUnpaid,
-              }
-            : { kind: "failed" },
-        );
+        if (!reply.ok) {
+          setLoaded({ kind: "failed" });
+          return;
+        }
+        // The server hands the unpaid orders among the cards: their view is
+        // them alone.
+        const cards =
+          view === "unpaid" ? reply.cards.filter(isUnpaid) : reply.cards;
+        setLoaded({ kind: "ready", cards, truncated: reply.truncated });
+        setUnpaid(view === "unpaid" ? cards.length : reply.hiddenUnpaid);
       })
       .catch(() => {
         if (!cancelled) setLoaded({ kind: "failed" });
@@ -123,7 +119,7 @@ export function GiftList() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, includeUnpaid, search]);
+  }, [attempt, view]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -134,26 +130,6 @@ export function GiftList() {
     setConfirming(null);
     setEditing(null);
     setEmailDraft("");
-  }
-
-  function runSearch() {
-    const found = giftSearchOf(searchText);
-    if (!found) {
-      setNotice({ tone: "error", text: copy.search.invalid });
-      return;
-    }
-    setNotice(null);
-    closeQuestions();
-    setLoaded({ kind: "loading" });
-    setSearch("code" in found ? found.code : found.order);
-  }
-
-  function clearSearch() {
-    setSearchText("");
-    setNotice(null);
-    if (search === null) return;
-    setLoaded({ kind: "loading" });
-    setSearch(null);
   }
 
   async function confirmRecipient() {
@@ -235,13 +211,16 @@ export function GiftList() {
         reply.ok
           ? {
               tone: "ok",
-              text: fill(copy.cancel.done, {
-                amount: formatPrice(
-                  (card.amountPaidCents ?? card.priceCents) / 100,
-                  locale === "es" ? "es" : "en",
-                ),
-                order: card.redsysOrder,
-              }),
+              text: fill(
+                card.paidMethod ? copy.cancel.doneDesk : copy.cancel.done,
+                {
+                  amount: formatPrice(
+                    (card.amountPaidCents ?? card.priceCents) / 100,
+                    locale === "es" ? "es" : "en",
+                  ),
+                  order: card.redsysOrder,
+                },
+              ),
             }
           : { tone: "error", text: errorText(copy, reply.error) },
       );
@@ -299,11 +278,17 @@ export function GiftList() {
 
   return (
     <section className="flex flex-col gap-4">
-      <header>
-        <h1 className="text-petroleum-700 text-2xl font-medium">
-          {copy.title}
-        </h1>
-        <p className="text-petroleum-400 mt-1 text-sm">{copy.intro}</p>
+      <header className="mb-2 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-petroleum-700 text-3xl">
+            {copy.title}
+          </h1>
+          <p className="text-petroleum-400 mt-1 text-sm">{copy.intro}</p>
+        </div>
+        <Button href={newGiftHref()} className="gap-2">
+          <IconPlus />
+          {copy.create}
+        </Button>
       </header>
 
       {notice ? (
@@ -349,51 +334,17 @@ export function GiftList() {
         />
       ) : null}
 
-      <form
-        role="search"
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          runSearch();
-        }}
-      >
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-petroleum-700">{copy.search.label}</span>
-          <input
-            type="search"
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            placeholder={copy.search.placeholder}
-            className="border-sand-200 rounded-lg border px-3 py-2 font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={64}
-          />
-        </label>
-        <button
-          type="submit"
-          className="text-petroleum-700 rounded-full border px-4 py-2 text-sm"
-        >
-          {copy.search.action}
-        </button>
-        {search !== null ? (
-          <button
-            type="button"
-            className="text-petroleum-500 text-sm underline"
-            onClick={clearSearch}
-          >
-            {copy.search.clear}
-          </button>
-        ) : null}
-      </form>
-
       {confirming ? (
         confirming.kind === "cancel" ? (
           <ConfirmPanel
             title={fill(copy.cancel.prompt, {
               code: confirming.card.code ?? "",
             })}
-            body={copy.cancel.body}
+            body={
+              confirming.card.paidMethod
+                ? copy.cancel.bodyDesk
+                : copy.cancel.body
+            }
             warning={
               withdrawalOpen(confirming.card.paidAt)
                 ? null
@@ -420,8 +371,27 @@ export function GiftList() {
         )
       ) : null}
 
+      <ViewTabs
+        copy={copy}
+        view={view}
+        unpaid={unpaid}
+        onChange={(next) => {
+          if (next === view) return;
+          setNotice(null);
+          closeQuestions();
+          setLoaded({ kind: "loading" });
+          setView(next);
+        }}
+      />
+
       {loaded.kind === "loading" ? (
-        <p className="text-petroleum-400 text-sm">{copy.loading}</p>
+        <div
+          aria-busy="true"
+          className="border-sand-200 overflow-hidden rounded-2xl border bg-white"
+        >
+          <p className="sr-only">{copy.loading}</p>
+          <TableSkeleton cols={8} />
+        </div>
       ) : loaded.kind === "failed" ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="text-petroleum-400 text-sm">
@@ -440,65 +410,38 @@ export function GiftList() {
         </div>
       ) : (
         <>
-          {search !== null ? (
-            <p className="text-petroleum-400 text-xs">
-              {fill(copy.search.showing, { query: search })}
-            </p>
-          ) : null}
-          {loaded.cards.length === 0 ? (
-            <p className="text-petroleum-400 text-sm">
-              {search !== null ? copy.search.none : copy.empty}
-            </p>
-          ) : (
-            <GiftTable
-              cards={loaded.cards}
-              copy={copy}
-              locale={locale === "es" ? "es" : "en"}
-              busyId={busyId}
-              onRedeem={(card) => {
-                setNotice(null);
-                closeQuestions();
-                setRedeeming(card);
-              }}
-              onResend={(card) => void resend(card)}
-              onCancel={(card) => {
-                setNotice(null);
-                closeQuestions();
-                setConfirming({ kind: "cancel", card });
-              }}
-              onRestore={(card) => {
-                setNotice(null);
-                closeQuestions();
-                setConfirming({ kind: "restore", card });
-              }}
-              onEditRecipient={(card) => {
-                setNotice(null);
-                closeQuestions();
-                setEditing(card);
-                setEmailDraft(card.recipientEmail);
-              }}
-            />
-          )}
-          {loaded.truncated && search === null ? (
+          <GiftTable
+            cards={loaded.cards}
+            copy={copy}
+            locale={locale === "es" ? "es" : "en"}
+            busyId={busyId}
+            empty={view === "unpaid" ? copy.noUnpaid : copy.empty}
+            onRedeem={(card) => {
+              setNotice(null);
+              closeQuestions();
+              setRedeeming(card);
+            }}
+            onResend={(card) => void resend(card)}
+            onCancel={(card) => {
+              setNotice(null);
+              closeQuestions();
+              setConfirming({ kind: "cancel", card });
+            }}
+            onRestore={(card) => {
+              setNotice(null);
+              closeQuestions();
+              setConfirming({ kind: "restore", card });
+            }}
+            onEditRecipient={(card) => {
+              setNotice(null);
+              closeQuestions();
+              setEditing(card);
+              setEmailDraft(card.recipientEmail);
+            }}
+          />
+          {loaded.truncated ? (
             <p className="text-petroleum-400 text-xs">{copy.truncated}</p>
           ) : null}
-          <div
-            className="flex flex-wrap items-center gap-3 text-xs"
-            hidden={search !== null}
-          >
-            <button
-              type="button"
-              className="text-petroleum-500 underline"
-              onClick={() => setIncludeUnpaid((on) => !on)}
-            >
-              {includeUnpaid ? copy.hideUnpaid : copy.showUnpaid}
-            </button>
-            {loaded.hiddenUnpaid > 0 && !includeUnpaid ? (
-              <span className="text-petroleum-400">
-                {fill(copy.unpaidHidden, { count: loaded.hiddenUnpaid })}
-              </span>
-            ) : null}
-          </div>
         </>
       )}
     </section>
