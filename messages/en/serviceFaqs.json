@@ -237,7 +237,7 @@
     },
     "1": {
       "question": "Is the pressure strong?",
-      "answer": "It is firm, with specific and precise strokes. You can ask us to adjust it during the session."
+      "answer": "It is firm, with specific strokes and precise work on the muscles. If anything bothers you during the session, tell us."
     },
     "2": {
       "question": "Who is it for?",
@@ -345,7 +345,7 @@
     },
     "1": {
       "question": "Is it an intense massage?",
-      "answer": "Yes, it is deep work. You can ask us to ease the pressure at any moment."
+      "answer": "Yes, it is deep, intense work. If anything bothers you during the session, tell us."
     },
     "2": {
       "question": "Who is it for?",
@@ -449,11 +449,11 @@
   "eleva": {
     "0": {
       "question": "What is facial wood therapy?",
-      "answer": "Work on the face with small wooden tools, which in Eleva we combine with manual strokes."
+      "answer": "A technique that works the face with wooden tools. In Eleva we combine it with natural hyaluronic acid and manual strokes."
     },
     "1": {
-      "question": "Are there needles or injections?",
-      "answer": "No. It is a non-invasive treatment: facial wood therapy, natural hyaluronic acid and manual techniques."
+      "question": "Is it an invasive treatment?",
+      "answer": "No. It is work on the face, with a natural, non-invasive approach."
     },
     "2": {
       "question": "What is Eleva after?",
@@ -615,7 +615,7 @@
     },
     "1": {
       "question": "Which moments is it designed for?",
-      "answer": "It is aimed at performance, mental clarity and energy recovery."
+      "answer": "We go over it with you in the assessment, according to what you are looking for and your medical history. It can be the main session or a boost to another protocol."
     },
     "2": {
       "question": "Can I add it to another protocol?",
@@ -633,7 +633,7 @@
     },
     "1": {
       "question": "Which moments is it designed for?",
-      "answer": "For times of greater wear, as support to rehydrate and recover."
+      "answer": "For times of greater wear, such as the days after overdoing it."
     },
     "2": {
       "question": "What if I feel really unwell?",

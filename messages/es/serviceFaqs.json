@@ -237,7 +237,7 @@
     },
     "1": {
       "question": "¿La presión es fuerte?",
-      "answer": "Es firme, con maniobras específicas y precisas. Durante la sesión puedes pedirnos que la ajustemos."
+      "answer": "Es firme, con maniobras específicas y un trabajo preciso sobre la musculatura. Si algo te molesta durante la sesión, dínoslo."
     },
     "2": {
       "question": "¿Para quién está pensado?",
@@ -345,7 +345,7 @@
     },
     "1": {
       "question": "¿Es un masaje intenso?",
-      "answer": "Sí, es un trabajo profundo. Puedes pedirnos en cualquier momento que bajemos la presión."
+      "answer": "Sí, es un trabajo profundo e intenso. Si algo te molesta durante la sesión, dínoslo."
     },
     "2": {
       "question": "¿Para quién está pensado?",
@@ -449,11 +449,11 @@
   "eleva": {
     "0": {
       "question": "¿Qué es la maderoterapia facial?",
-      "answer": "Es un trabajo sobre el rostro con pequeños instrumentos de madera, que en Eleva combinamos con maniobras manuales."
+      "answer": "Es una técnica que trabaja el rostro con utensilios de madera. En Eleva la combinamos con ácido hialurónico natural y maniobras manuales."
     },
     "1": {
-      "question": "¿Lleva agujas o inyecciones?",
-      "answer": "No. Es un tratamiento no invasivo: maderoterapia facial, ácido hialurónico natural y técnicas manuales."
+      "question": "¿Es un tratamiento invasivo?",
+      "answer": "No. Es un trabajo sobre el rostro, con un enfoque natural y no invasivo."
     },
     "2": {
       "question": "¿Qué busca Eleva?",
@@ -615,7 +615,7 @@
     },
     "1": {
       "question": "¿Para qué momentos está pensado?",
-      "answer": "Está orientado al rendimiento, la claridad mental y la recuperación energética."
+      "answer": "Lo vemos contigo en la valoración, según lo que buscas y tus antecedentes. Puede ser la sesión principal o un refuerzo de otro protocolo."
     },
     "2": {
       "question": "¿Puedo sumarlo a otro protocolo?",
@@ -633,7 +633,7 @@
     },
     "1": {
       "question": "¿Para qué momentos está pensado?",
-      "answer": "Para momentos de mayor desgaste, como apoyo para rehidratarte y recuperarte."
+      "answer": "Para momentos de mayor desgaste, como los días después de un exceso."
     },
     "2": {
       "question": "¿Y si me encuentro realmente mal?",
