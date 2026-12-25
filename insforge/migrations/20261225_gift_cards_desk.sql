@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Apply BEFORE deploying the code that names these columns.
+-- APPLIED to the live database on 2026-12-25 (the VPS, as `postgres`, at the owner's go-ahead, before the code that names these columns), and verified: both columns nullable, the CHECK and the foreign key in place, readable and writable by the service key alone; the table had no rows. (Was: NOT APPLIED YET.)
 --
 -- Gift cards sold at the desk (owner's decision, 2026-12-25): somebody buys the
 -- card at the centre, pays there, and a member of the team creates it from the

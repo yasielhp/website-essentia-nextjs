@@ -1,4 +1,4 @@
--- NOT APPLIED YET. Apply it BEFORE deploying the code that goes with it (see ORDER).
+-- APPLIED to the live database on 2026-12-25 (the VPS, as `postgres`, at the owner's go-ahead, before the code that names the column), and verified: nullable, the CHECK in place, readable by `anon` and `authenticated`, writable by the service key alone; empty in the 27 session types. (Was: NOT APPLIED YET.)
 --
 -- The ADVERTISED length of a session type, apart from the one it reserves
 -- (docs/plans/2026-12-07-correcciones-web-plan.md, phase 6: Essentia Signature

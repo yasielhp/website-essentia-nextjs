@@ -470,8 +470,10 @@ describe("the table's own rules", () => {
 });
 
 describe("the desk's columns (20261225_gift_cards_desk.sql)", () => {
-  test("says on its first line that it is not applied, in one transaction, with a rollback", () => {
-    expect(desk.split("\n")[0]).toMatch(/^-- NOT APPLIED YET\./);
+  test("says on its first line when it was applied, in one transaction, with a rollback", () => {
+    expect(desk.split("\n")[0]).toMatch(
+      /^-- APPLIED to the live database on 2026-12-25 /,
+    );
     expect(desk).toMatch(/^BEGIN;$/m);
     expect(desk).toMatch(/^COMMIT;$/m);
     expect(desk).toMatch(/^-- ROLLBACK/m);

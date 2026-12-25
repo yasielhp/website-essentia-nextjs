@@ -50,8 +50,8 @@ const update = async (id: number, minutes: number | null) => {
 };
 
 describe("20261225_tier_announced_minutes", () => {
-  test("says it is not applied yet", () => {
-    expect(source.startsWith("-- NOT APPLIED YET")).toBe(true);
+  test("says on its first line when it was applied", () => {
+    expect(source).toMatch(/^-- APPLIED to the live database on 2026-12-25 /);
   });
 
   test("the column starts empty: no row changes", async () => {
