@@ -838,10 +838,7 @@
         "failed": "No se pudieron leer los pagos de esta reserva.",
         "retry": "Reintentar",
         "none": "Esta reserva no tiene ningún pago online: se cobra en el centro o con un bono, o todavía no se abrió el pago.",
-        "order": "Pedido {order}",
         "noOrder": "Sin número de pedido",
-        "opened": "Pago abierto: {when}",
-        "answered": "Respuesta de Redsys: {when}",
         "code": "Código de Redsys: {code}",
         "noCode": "Redsys no envió ningún código.",
         "openBooking": "Ir a la reserva",
@@ -856,6 +853,15 @@
           "waiting": "Se abrió hace poco y Redsys todavía no ha respondido: puede que se esté pagando en este momento.",
           "no_answer": "Redsys nunca respondió: se salió de la página de pago sin pagar ni pulsar «Cancelar» (por ejemplo, cerrando la pestaña).",
           "duplicate": "Se cobró dos veces la misma reserva: este cobro hay que devolverlo. Está apuntado en la reserva."
+        },
+        "fields": {
+          "status": "Estado",
+          "order": "Pedido",
+          "amount": "Importe",
+          "coupon": "Cupón",
+          "paidAt": "Pagado el",
+          "opened": "Abierto",
+          "answered": "Respuesta de Redsys"
         }
       }
     },

@@ -171,3 +171,31 @@ export function paymentAttempts(
   const when = (a: PaymentAttempt) => a.openedAt ?? a.answeredAt ?? "";
   return attempts.sort((a, b) => when(b).localeCompare(when(a)));
 }
+
+export type CheckoutFigures = {
+  amountEur: number;
+  coupon: { code: string; discountEur: number } | null;
+};
+
+// `Pago iniciado · 63,00 € · pedido 797512783141 · cupón BIENVENIDA10 −7,00 €`
+const CHECKOUT_LINE =
+  /^Pago iniciado · ([\d.]+,\d{2})\s€ · pedido \S+(?: · cupón (\S+) −([\d.]+,\d{2})\s€)?$/;
+
+const euros = (text: string) =>
+  Number(text.replaceAll(".", "").replace(",", "."));
+
+/**
+ * The figures inside the checkout's own line, so the sheet can give each its
+ * name. Null for a line written any other way: the sheet then shows it as it
+ * is, rather than guess.
+ */
+export function checkoutFigures(
+  summary: string | null,
+): CheckoutFigures | null {
+  const m = summary?.match(CHECKOUT_LINE);
+  if (!m) return null;
+  return {
+    amountEur: euros(m[1]!),
+    coupon: m[2] ? { code: m[2], discountEur: euros(m[3]!) } : null,
+  };
+}

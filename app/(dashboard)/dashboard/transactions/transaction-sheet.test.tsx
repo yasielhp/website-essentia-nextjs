@@ -101,6 +101,49 @@ describe("the transaction sheet", () => {
       expect(html).toContain(`href="/dashboard/bookings/${row.id}"`);
     });
 
+    test(`${locale}: a paid order names each figure, and says when once`, () => {
+      const paid = paymentAttempts(
+        [
+          {
+            id: "1",
+            channel: "payment",
+            event: "checkout",
+            providerId: "797512783141",
+            error: null,
+            summary:
+              "Pago iniciado · 63,00 € · pedido 797512783141 · cupón BIENVENIDA10 −7,00 €",
+            createdAt: "2026-12-17T13:06:04Z",
+          },
+          {
+            id: "2",
+            channel: "payment",
+            event: "paid",
+            providerId: "797512783141",
+            error: null,
+            summary: "Pago recibido",
+            createdAt: "2026-12-17T13:06:37Z",
+          },
+        ],
+        { now: Date.parse("2026-12-18T12:00:00Z"), bookingOpen: false },
+      );
+      const html = draw(
+        locale,
+        <PaymentsView
+          state={{ kind: "ready", attempts: paid }}
+          bookingId={row.id}
+          fmt={fmt}
+          onRetry={() => {}}
+        />,
+      );
+      const names = [...html.matchAll(/<dt[^>]*>(.*?)<\/dt>/g)].map(
+        (m) => m[1],
+      );
+      const f = t.detail.payments.fields;
+      expect(names).toEqual([f.status, f.order, f.amount, f.coupon, f.paidAt]);
+      expect(html).toContain("BIENVENIDA10");
+      expect(html).not.toContain("Pago iniciado");
+    });
+
     test(`${locale}: no attempts, a failed read and the wait are said`, () => {
       const none = draw(
         locale,

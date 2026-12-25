@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   ANSWER_WAIT_MS,
+  checkoutFigures,
   paymentAttempts,
   type PaymentEventLike,
 } from "./payment-attempts";
+import { formatPrice } from "@/utils/format";
 
 let seq = 0;
 function entry(
@@ -165,5 +167,31 @@ describe("the payment attempts of a booking", () => {
     expect(paymentAttempts(events, { now: LATER, bookingOpen: false })).toEqual(
       [],
     );
+  });
+});
+
+describe("the figures of the checkout's line", () => {
+  // Exactly as the checkout builds it (`booking-session/route.ts` and
+  // `couponHistory`), with the space `formatPrice` really writes.
+  const line = (eur: number, coupon?: { code: string; eur: number }) =>
+    `Pago iniciado · ${formatPrice(eur, "es")} · pedido 797512783141${
+      coupon ? ` · cupón ${coupon.code} −${formatPrice(coupon.eur, "es")}` : ""
+    }`;
+
+  test("the amount, and the coupon when there was one", () => {
+    expect(checkoutFigures(line(90))).toEqual({ amountEur: 90, coupon: null });
+    expect(checkoutFigures(line(63, { code: "BIENVENIDA10", eur: 7 }))).toEqual(
+      {
+        amountEur: 63,
+        coupon: { code: "BIENVENIDA10", discountEur: 7 },
+      },
+    );
+    expect(checkoutFigures(line(12345.5))?.amountEur).toBe(12345.5);
+  });
+
+  test("a line written any other way is not guessed at", () => {
+    expect(checkoutFigures(null)).toBeNull();
+    expect(checkoutFigures("Pago iniciado")).toBeNull();
+    expect(checkoutFigures(`${line(90)} · otra cosa`)).toBeNull();
   });
 });

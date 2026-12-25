@@ -14,6 +14,7 @@ import { fetchBookingEvents } from "@/actions/booking-events";
 import { getAccessToken } from "@/lib/client-session";
 import { isAwaitingBankPayment } from "@/lib/bookings/awaiting-payment";
 import {
+  checkoutFigures,
   paymentAttempts,
   type PaymentAttempt,
   type PaymentOutcome,
@@ -80,23 +81,57 @@ function AttemptCard({
 }) {
   const t = useTranslations("dashboard.transactions");
   const p = "detail.payments";
+  const figures = checkoutFigures(attempt.openedSummary);
   return (
-    <li className="border-sand-200 rounded-xl border px-3 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTCOME_CLS[attempt.outcome]}`}
-        >
-          {t(`${p}.outcome.${attempt.outcome}`)}
-        </span>
-        <span className="text-petroleum-400 text-xs">
-          {attempt.orderId
-            ? t(`${p}.order`, { order: attempt.orderId })
-            : t(`${p}.noOrder`)}
-        </span>
-      </div>
+    <li className="border-sand-200 rounded-xl border px-3 py-2">
+      <dl className="divide-sand-100 divide-y">
+        <Row label={t(`${p}.fields.status`)}>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OUTCOME_CLS[attempt.outcome]}`}
+          >
+            {t(`${p}.outcome.${attempt.outcome}`)}
+          </span>
+        </Row>
+        <Row label={t(`${p}.fields.order`)}>
+          {attempt.orderId ? (
+            <span className="font-mono select-all">{attempt.orderId}</span>
+          ) : (
+            t(`${p}.noOrder`)
+          )}
+        </Row>
+        {figures && (
+          <Row label={t(`${p}.fields.amount`)}>
+            {formatAmount(figures.amountEur, fmt)}
+          </Row>
+        )}
+        {figures?.coupon && (
+          <Row label={t(`${p}.fields.coupon`)}>
+            {figures.coupon.code}
+            <span className="text-petroleum-400 block text-xs">
+              −{formatAmount(figures.coupon.discountEur, fmt)}
+            </span>
+          </Row>
+        )}
+        {/* Of a payment that went through, the moment it was paid is the only
+        one that matters; of the others, how far they got. */}
+        {attempt.outcome !== "paid" && attempt.openedAt && (
+          <Row label={t(`${p}.fields.opened`)}>
+            {when(attempt.openedAt, fmt)}
+          </Row>
+        )}
+        {attempt.answeredAt && (
+          <Row
+            label={t(
+              `${p}.fields.${attempt.outcome === "paid" ? "paidAt" : "answered"}`,
+            )}
+          >
+            {when(attempt.answeredAt, fmt)}
+          </Row>
+        )}
+      </dl>
 
       {attempt.outcome === "refused" && attempt.reason && (
-        <div className="mt-2">
+        <div className="border-sand-100 border-t py-2">
           <p className="text-petroleum-700 text-sm font-medium">
             {t(`redsys.${attempt.reason}.title`)}
           </p>
@@ -114,21 +149,17 @@ function AttemptCard({
       {(attempt.outcome === "waiting" ||
         attempt.outcome === "no_answer" ||
         attempt.outcome === "duplicate") && (
-        <p className="text-petroleum-500 mt-2 text-sm">
+        <p className="border-sand-100 text-petroleum-500 border-t py-2 text-sm">
           {t(`${p}.outcomeHint.${attempt.outcome}`)}
         </p>
       )}
 
-      <div className="text-petroleum-400 mt-2 space-y-0.5 text-xs">
-        {attempt.openedAt && (
-          <p>{t(`${p}.opened`, { when: when(attempt.openedAt, fmt) })}</p>
-        )}
-        {attempt.answeredAt && (
-          <p>{t(`${p}.answered`, { when: when(attempt.answeredAt, fmt) })}</p>
-        )}
-        {/* The checkout's own line (amount, coupon), as it was written. */}
-        {attempt.openedSummary && <p>{attempt.openedSummary}</p>}
-      </div>
+      {/* A checkout line this cannot read is shown as it was written. */}
+      {!figures && attempt.openedSummary && (
+        <p className="border-sand-100 text-petroleum-400 border-t py-2 text-xs">
+          {attempt.openedSummary}
+        </p>
+      )}
     </li>
   );
 }

@@ -838,10 +838,7 @@
         "failed": "The payments of this booking could not be read.",
         "retry": "Try again",
         "none": "This booking has no online payment: it is paid at the centre or with a voucher, or no payment has been opened yet.",
-        "order": "Order {order}",
         "noOrder": "No order number",
-        "opened": "Payment opened: {when}",
-        "answered": "Redsys answered: {when}",
         "code": "Redsys code: {code}",
         "noCode": "Redsys sent no code.",
         "openBooking": "Go to the booking",
@@ -856,6 +853,15 @@
           "waiting": "It was opened a moment ago and Redsys has not answered yet: the payment may be in progress right now.",
           "no_answer": "Redsys never answered: the payment page was left without paying or pressing «Cancel» (by closing the tab, for example).",
           "duplicate": "The same booking was charged twice: this charge has to be refunded. It is recorded on the booking."
+        },
+        "fields": {
+          "status": "Status",
+          "order": "Order",
+          "amount": "Amount",
+          "coupon": "Coupon",
+          "paidAt": "Paid on",
+          "opened": "Opened",
+          "answered": "Redsys answer"
         }
       }
     },
