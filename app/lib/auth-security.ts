@@ -243,6 +243,86 @@ export async function recordAuthEvent(input: {
   }
 }
 
+/** An attempt already on the trail, waiting to be told how it ended. */
+export type Attempt = {
+  /** 1 when its own row is among the ones the counters below will count. */
+  own: 0 | 1;
+  /** Says how it ended. */
+  settle: (outcome: AuthOutcome, userId?: string | null) => Promise<void>;
+  /** Takes it back: what happened was not the caller's to pay for. */
+  release: () => Promise<void>;
+};
+
+/**
+ * Spends an attempt BEFORE the password or the code is checked.
+ *
+ * Counting first and writing the failure afterwards let any number of requests
+ * sent at once all read the same count and all pass. Written first, each one
+ * finds itself and everybody ahead of it: of any number at once, no more than
+ * the limit go on. `outcome` is the failure it will be if nobody settles it.
+ *
+ * Never throws. If the row cannot be written the attempt goes on uncounted
+ * (`own: 0`), as every other counter here fails open.
+ */
+export async function openAttempt(input: {
+  email: string;
+  outcome: AuthOutcome;
+  ip: string | null;
+  userAgent: string | null;
+}): Promise<Attempt> {
+  let id: string | null = null;
+  try {
+    const { data, error } = await getAdminClient()
+      .database.from("auth_events")
+      .insert([
+        {
+          email: input.email,
+          user_id: null,
+          ip: input.ip,
+          user_agent: input.userAgent,
+          outcome: input.outcome,
+        },
+      ])
+      .select("id")
+      .single();
+    if (error) console.error("[auth-security] attempt refused:", error);
+    id = (data as { id: string } | null)?.id ?? null;
+  } catch (err) {
+    console.error("[auth-security] could not open the attempt:", err);
+  }
+
+  return {
+    own: id === null ? 0 : 1,
+    async settle(outcome, userId = null) {
+      if (id === null) {
+        await recordAuthEvent({ ...input, outcome, userId });
+        return;
+      }
+      try {
+        const { error } = await getAdminClient()
+          .database.from("auth_events")
+          .update({ outcome, user_id: userId })
+          .eq("id", id);
+        if (error) console.error("[auth-security] settle refused:", error);
+      } catch (err) {
+        console.error("[auth-security] could not settle the attempt:", err);
+      }
+    },
+    async release() {
+      if (id === null) return;
+      try {
+        const { error } = await getAdminClient()
+          .database.from("auth_events")
+          .delete()
+          .eq("id", id);
+        if (error) console.error("[auth-security] release refused:", error);
+      } catch (err) {
+        console.error("[auth-security] could not release the attempt:", err);
+      }
+    },
+  };
+}
+
 /**
  * How many of `counted` sit in the window, stopping at the newest `clearedBy`.
  *
@@ -255,6 +335,9 @@ export async function recordAuthEvent(input: {
  * `clearedBy` is what makes a success forgiving without erasing anything: the
  * walk stops at the newest one instead of deleting what came before it, so the
  * trail keeps the failures the counter has forgiven.
+ *
+ * Only those outcomes are read: a caller can write any number of the others
+ * (a refusal writes one), and they would push the failures out of `scan`.
  *
  * Fails open — returns zero — when the table cannot be read. A database that
  * is down must not lock everybody out, and the password or the code still has
@@ -279,6 +362,7 @@ async function countRecent({
       .database.from("auth_events")
       .select("outcome")
       .eq(column, value)
+      .in("outcome", [...counted, ...clearedBy])
       .gte("created_at", windowStart())
       .order("created_at", { ascending: false })
       .limit(scan);
@@ -308,13 +392,20 @@ export async function accountFailures(email: string): Promise<number> {
     counted: GUESSES,
     // A completed reset forgives them too: somebody who proved they hold the
     // mailbox and set a new password should not meet a lock earned by the old
-    // one on their very first try.
-    clearedBy: ["success", "reset_success"],
+    // one on their very first try. Neither should somebody who has just opened
+    // the lock with the link of the notice.
+    clearedBy: ["success", "reset_success", "unlocked"],
   });
 }
 
-/** Whether this connection has already spent its sign-in allowance. */
-export async function ipOverCeiling(ip: string | null): Promise<boolean> {
+/**
+ * Whether this connection has already spent its sign-in allowance. `own` is
+ * the caller's own attempt, already on the trail.
+ */
+export async function ipOverCeiling(
+  ip: string | null,
+  own = 0,
+): Promise<boolean> {
   if (!ip) return false;
   const failures = await countRecent({
     column: "ip",
@@ -322,7 +413,7 @@ export async function ipOverCeiling(ip: string | null): Promise<boolean> {
     counted: GUESSES,
     scan: 200,
   });
-  return failures >= IP_CEILING;
+  return failures - own >= IP_CEILING;
 }
 
 /** Codes of this kind the address has asked for inside the window. */

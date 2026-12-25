@@ -74,6 +74,21 @@ describe("failed sign-ins", () => {
     expect(await s.ipOverCeiling(null)).toBe(false);
   });
 
+  test("rows that are not failures never push the failures out of the count", async () => {
+    history(times(4, "bad_password"));
+    history(times(300, "verify_throttled"));
+    history(times(300, "rate_limited"));
+    expect(await s.accountFailures(MAIL)).toBe(4);
+    history(times(16, "unknown_email"), { email: "x@example.test" });
+    history(times(300, "rate_limited"));
+    expect(await s.ipOverCeiling("203.0.113.4")).toBe(true);
+  });
+
+  test("the link of the notice forgives them", async () => {
+    history([...times(5, "bad_password"), "unlocked"]);
+    expect(await s.accountFailures(MAIL)).toBe(0);
+  });
+
   test("the wait grows with them and stops growing", () => {
     expect([0, 1, 2, 3, 4, 40].map(s.backoffMs)).toEqual([
       0, 0, 2000, 5000, 8000, 8000,
@@ -89,6 +104,47 @@ describe("the six-digit codes", () => {
     expect(await s.codeRequests("verify", MAIL)).toBe(0);
     expect(await s.codeFailures("reset", MAIL)).toBe(2);
     expect(await s.codeFailures("verify", MAIL)).toBe(1);
+  });
+});
+
+describe("an attempt is spent before it is checked", () => {
+  const open = () =>
+    s.openAttempt({
+      email: MAIL,
+      outcome: "reset_bad_code",
+      ip: "203.0.113.4",
+      userAgent: null,
+    });
+
+  test("of thirty sent at once, no more than the limit go on", async () => {
+    const passed = await Promise.all(
+      Array.from({ length: 30 }, async () => {
+        const attempt = await open();
+        return (
+          (await s.codeFailures("reset", MAIL)) - attempt.own < s.CODE_ATTEMPTS
+        );
+      }),
+    );
+    expect(passed.filter(Boolean).length).toBeLessThanOrEqual(s.CODE_ATTEMPTS);
+    expect(await s.codeFailures("reset", MAIL)).toBe(30);
+  });
+
+  test("it is settled as what it was, or taken back", async () => {
+    const good = await open();
+    await good.settle("reset_success", "user-1");
+    expect(h.rows("auth_events")).toHaveLength(1);
+    expect(h.rows("auth_events")[0]).toMatchObject({
+      outcome: "reset_success",
+      user_id: "user-1",
+    });
+    await (await open()).release();
+    expect(h.rows("auth_events")).toHaveLength(1);
+  });
+
+  test("a trail that cannot be written lets it go on, uncounted", async () => {
+    h.state.fail = (table, kind) =>
+      table === "auth_events" && kind === "insert";
+    expect((await open()).own).toBe(0);
   });
 });
 

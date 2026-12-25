@@ -190,6 +190,72 @@ describe("the token endpoint", () => {
     expect(await server.verifyAccessToken(tokens.access_token)).toBeNull();
   });
 
+  test("cutting an assistant off with ids a refresh has already replaced still cuts it off", async () => {
+    const me = h.as("admin").id;
+    const clientId = await client();
+    const first = await (await trade(clientId, await code(clientId))).json();
+    const stale = (await server.listConnections(me)).map((c) => c.id);
+    const next = await (
+      await exchange({
+        grant_type: "refresh_token",
+        client_id: clientId,
+        refresh_token: first.refresh_token,
+      })
+    ).json();
+    const unspent = await code(clientId);
+    // Somebody else's ids do nothing.
+    expect(await server.revokeConnections("another", stale)).toEqual({
+      ended: 0,
+      failed: false,
+    });
+    expect(await server.verifyAccessToken(next.access_token)).not.toBeNull();
+    expect(await server.revokeConnections(me, stale)).toEqual({
+      ended: 1,
+      failed: false,
+    });
+    expect(await server.verifyAccessToken(next.access_token)).toBeNull();
+    expect((await trade(clientId, unspent)).status).toBe(400);
+  });
+
+  test("a refresh going on while the assistant is cut off does not slip past", async () => {
+    const clientId = await client();
+    const first = await (await trade(clientId, await code(clientId))).json();
+    // Cut off between the revoke of the old row and the write of the new one.
+    let pending: Promise<unknown> | null = null;
+    h.state.fail = (table, kind) => {
+      if (table === "oauth_tokens" && kind === "insert" && !pending) {
+        h.rows("oauth_tokens").forEach((row) => {
+          row.refresh_expires_at = new Date(Date.now() - 1).toISOString();
+        });
+        pending = Promise.resolve();
+      }
+      return false;
+    };
+    const res = await exchange({
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: first.refresh_token,
+    });
+    expect(res.status).toBe(400);
+    expect(h.rows("oauth_tokens").every((r) => r.revoked_at)).toBe(true);
+  });
+
+  test("a changed password ends them all", async () => {
+    const clientId = await client();
+    const tokens = await (await trade(clientId, await code(clientId))).json();
+    await server.revokeAllConnections(h.as("admin").id);
+    expect(await server.verifyAccessToken(tokens.access_token)).toBeNull();
+    expect(
+      (
+        await exchange({
+          grant_type: "refresh_token",
+          client_id: clientId,
+          refresh_token: tokens.refresh_token,
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   test("whoever stops being of the team loses her connection at once", async () => {
     const clientId = await client();
     const tokens = await (await trade(clientId, await code(clientId))).json();

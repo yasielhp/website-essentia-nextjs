@@ -263,7 +263,25 @@ export async function refreshTokens(input: {
     userId: row.user_id,
     scope: row.scope,
   });
-  return tokens ? { tokens } : { error: "server_error" };
+  if (!tokens) return { error: "server_error" };
+
+  // The person may have cut this assistant off between the two writes above:
+  // `endConnections` moves the spent row's date, and the new pair goes too.
+  const { data: spent, error: spentError } = await db()
+    .from("oauth_tokens")
+    .select("refresh_expires_at")
+    .eq("refresh_hash", hash)
+    .maybeSingle();
+  const until = (spent as { refresh_expires_at: string } | null)
+    ?.refresh_expires_at;
+  if (spentError || !until || Date.parse(until) <= Date.now()) {
+    await db()
+      .from("oauth_tokens")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("token_hash", sha256Hex(tokens.access_token));
+    return { error: "invalid_grant" };
+  }
+  return { tokens };
 }
 
 // ─── Using a token ────────────────────────────────────────────
@@ -370,20 +388,87 @@ export async function listConnections(userId: string): Promise<Connection[]> {
 }
 
 /**
- * Revokes some of the person's connections: each one's access token and, with
- * it, its refresh. Only rows that are theirs are touched, whatever ids arrive.
+ * Ends every live connection the person holds, or only those of some clients:
+ * the access tokens, the refresh tokens and the codes not yet spent.
+ *
+ * `refresh_expires_at` is moved to now on ALL the rows, the ones already
+ * revoked by a refresh included: that is what a refresh going on at this very
+ * moment reads after writing its new row (`refreshTokens`), so it cannot slip
+ * one past.
+ */
+async function endConnections(
+  userId: string,
+  clientIds: string[] | null,
+): Promise<{ ended: number; failed: boolean }> {
+  const now = new Date().toISOString();
+
+  let marks = db()
+    .from("oauth_tokens")
+    .update({ refresh_expires_at: now })
+    .eq("user_id", userId)
+    .gt("refresh_expires_at", now);
+  let codes = db()
+    .from("oauth_codes")
+    .update({ used_at: now })
+    .eq("user_id", userId)
+    .is("used_at", null);
+  if (clientIds) {
+    marks = marks.in("client_id", clientIds);
+    codes = codes.in("client_id", clientIds);
+  }
+  const [marked, spent] = await Promise.all([marks, codes]);
+
+  let live = db()
+    .from("oauth_tokens")
+    .update({ revoked_at: now })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  if (clientIds) live = live.in("client_id", clientIds);
+  const { data, error } = await live.select("id");
+
+  return {
+    ended: ((data ?? []) as unknown[]).length,
+    failed: Boolean(marked.error || spent.error || error),
+  };
+}
+
+/**
+ * Cuts off the assistants behind some of the person's connections. The ids say
+ * WHICH assistant, not which rows: each refresh replaces the row by another,
+ * so the ids of a page opened a while ago may all be spent ones. Only
+ * connections that are theirs are touched, whatever ids arrive.
  */
 export async function revokeConnections(
   userId: string,
   connectionIds: string[],
-): Promise<number> {
-  if (connectionIds.length === 0) return 0;
-  const { data } = await db()
+): Promise<{ ended: number; failed: boolean }> {
+  if (connectionIds.length === 0) return { ended: 0, failed: false };
+  const { data, error } = await db()
     .from("oauth_tokens")
-    .update({ revoked_at: new Date().toISOString() })
+    .select("client_id")
     .in("id", connectionIds)
-    .eq("user_id", userId)
-    .is("revoked_at", null)
-    .select("id");
-  return ((data ?? []) as unknown[]).length;
+    .eq("user_id", userId);
+  if (error) return { ended: 0, failed: true };
+  const clients = [
+    ...new Set(
+      ((data ?? []) as { client_id: string }[]).map((r) => r.client_id),
+    ),
+  ];
+  if (clients.length === 0) return { ended: 0, failed: false };
+  return endConnections(userId, clients);
+}
+
+/**
+ * Cuts off every assistant of an account whose password has changed or whose
+ * access was taken away: ending its sessions alone would leave whoever
+ * connected one still inside. Best effort, never throws: the change it follows
+ * has already happened.
+ */
+export async function revokeAllConnections(userId: string): Promise<void> {
+  try {
+    const { failed } = await endConnections(userId, null);
+    if (failed) console.error("[oauth] connections not all ended");
+  } catch {
+    console.error("[oauth] connections not all ended");
+  }
 }

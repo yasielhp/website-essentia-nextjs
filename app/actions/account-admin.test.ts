@@ -41,7 +41,17 @@ const real = {
   server: { ...(await import("@/lib/insforge-server")) },
   headers: { ...(await import("next/headers")) },
   authClient: { ...(await import("@/lib/auth-client")) },
+  oauth: { ...(await import("@/lib/oauth/server")) },
 };
+
+/** Whose connected assistants were cut off. */
+const assistants: string[] = [];
+mock.module("@/lib/oauth/server", () => ({
+  ...real.oauth,
+  revokeAllConnections: async (id: string) => {
+    assistants.push(id);
+  },
+}));
 
 mock.module("@/lib/auth-client", () => ({
   ...real.authClient,
@@ -129,6 +139,7 @@ afterAll(() => {
   mock.module("@/lib/insforge-server", () => real.server);
   mock.module("next/headers", () => real.headers);
   mock.module("@/lib/auth-client", () => real.authClient);
+  mock.module("@/lib/oauth/server", () => real.oauth);
 });
 
 const { setUserPassword } = await import("@/actions/set-user-password");
@@ -147,6 +158,7 @@ beforeEach(() => {
   for (const list of Object.values(adminCalls)) list.length = 0;
   cookieWrites.length = 0;
   signIns.length = 0;
+  assistants.length = 0;
   signInThrows = false;
   signInAnswer = {
     data: { session: { access_token: "new-access", refresh_token: "new-ref" } },
@@ -162,6 +174,7 @@ describe("setUserPassword", () => {
     expect(adminCalls.update).toEqual([
       { id: "u9", input: { password: "longenough" } },
     ]);
+    expect(assistants).toEqual(["u9"]);
   });
 
   test("anybody sets their OWN password", async () => {
@@ -215,6 +228,7 @@ describe("setUserPassword", () => {
       caller = self;
       updateAnswer = { error: { message: "Password is too weak" } };
       await setUserPassword("tok", "u1", "longenough");
+      expect(assistants).toEqual([]);
       expect(signIns).toEqual([]);
       expect(cookieWrites).toEqual([]);
     });

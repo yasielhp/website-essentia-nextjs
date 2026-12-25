@@ -64,6 +64,7 @@ const calls = {
   contacts: [] as unknown[],
   locks: [] as string[],
   cleared: [] as string[],
+  assistants: [] as string[],
   profileSelects: [] as string[],
 };
 
@@ -108,6 +109,7 @@ const real = {
   mail: { ...(await import("@/lib/auth-mail")) },
   unconfirmed: { ...(await import("@/lib/unconfirmed-account")) },
   contact: { ...(await import("@/lib/contacts/write-contact")) },
+  oauth: { ...(await import("@/lib/oauth/server")) },
 };
 
 mock.module("next/headers", () => ({
@@ -212,6 +214,19 @@ mock.module("@/lib/auth-security", () => ({
   recordAuthEvent: async (e: { outcome: string; email: string }) => {
     calls.events.push({ outcome: e.outcome, email: e.email });
   },
+  openAttempt: async (e: { outcome: string; email: string }) => {
+    const row = { outcome: e.outcome, email: e.email };
+    calls.events.push(row);
+    return {
+      own: 0 as const,
+      settle: async (outcome: string) => {
+        row.outcome = outcome;
+      },
+      release: async () => {
+        calls.events.splice(calls.events.indexOf(row), 1);
+      },
+    };
+  },
   findAccount: async () => account,
   createLock: async (email: string) => {
     calls.locks.push(email);
@@ -224,6 +239,12 @@ mock.module("@/lib/auth-security", () => ({
   codeRequests: async () => 0,
   codeRequestsFromIp: async () => 0,
   signupsFromIp: async () => 0,
+}));
+mock.module("@/lib/oauth/server", () => ({
+  ...real.oauth,
+  revokeAllConnections: async (id: string) => {
+    calls.assistants.push(id);
+  },
 }));
 mock.module("@/lib/auth-security-notify", () => ({
   ...real.notify,
@@ -271,6 +292,7 @@ afterAll(() => {
   mock.module("@/lib/auth-mail", () => real.mail);
   mock.module("@/lib/unconfirmed-account", () => real.unconfirmed);
   mock.module("@/lib/contacts/write-contact", () => real.contact);
+  mock.module("@/lib/oauth/server", () => real.oauth);
 });
 
 const auth = await import("@/actions/auth");
@@ -803,6 +825,8 @@ describe("resetPassword", () => {
     expect(calls.adminSignOut).toEqual([
       { token: "temp-access", scope: "global" },
     ]);
+    // And the assistants connected to the account go with them.
+    expect(calls.assistants).toEqual(["u1"]);
     expect(cookieStore.size).toBe(0);
     expect(calls.events.map((e) => e.outcome)).toEqual(["reset_success"]);
     expect(calls.cleared).toEqual(["ana@example.com"]);

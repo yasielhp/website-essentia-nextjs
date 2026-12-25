@@ -65,7 +65,11 @@ function memory() {
               ? rows.find((r) => raw.id !== undefined && r.id === raw.id)
               : undefined;
           if (old) return Object.assign(old, raw);
-          const row = { id: `new-${++state.seq}`, ...raw };
+          const row = {
+            id: `new-${++state.seq}`,
+            created_at: new Date().toISOString(),
+            ...raw,
+          };
           rows.push(row);
           return row;
         });

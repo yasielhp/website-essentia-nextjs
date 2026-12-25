@@ -5,6 +5,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { createAuthClient } from "@/lib/auth-client";
 import { AuthError, authenticate } from "@/lib/auth-guard";
 import { writeSessionCookies } from "@/lib/auth-session";
+import { revokeAllConnections } from "@/lib/oauth/server";
 
 /**
  * Sets a user's password.
@@ -26,6 +27,8 @@ import { writeSessionCookies } from "@/lib/auth-session";
  * other device stays out, which is what a password change is for. An
  * administrator changing somebody else's password does not touch her own
  * session.
+ *
+ * The assistants connected to that account (OAuth) are cut off with it.
  */
 export async function setUserPassword(
   accessToken: string | null,
@@ -61,6 +64,8 @@ export async function setUserPassword(
         "Error al actualizar la contraseña.",
     };
   }
+
+  await revokeAllConnections(userId);
 
   if (isSelf) await keepHerSignedIn(caller.verifiedEmail, newPassword);
 

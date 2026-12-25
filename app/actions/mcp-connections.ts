@@ -31,14 +31,15 @@ export async function fetchMcpConnections(
 export async function revokeMcpConnections(
   accessToken: string | null,
   connectionIds: string[],
-): Promise<{ error: "forbidden" | "not_found" | null }> {
+): Promise<{ error: "forbidden" | "not_found" | "failed" | null }> {
   try {
     const { userId } = await requireRole(accessToken, ROLES);
-    const revoked = await revokeConnections(
+    const { ended, failed } = await revokeConnections(
       userId,
       connectionIds.filter((id) => typeof id === "string").slice(0, 50),
     );
-    return { error: revoked > 0 ? null : "not_found" };
+    if (failed) return { error: "failed" };
+    return { error: ended > 0 ? null : "not_found" };
   } catch (err) {
     if (err instanceof AuthError) return { error: "forbidden" };
     throw err;

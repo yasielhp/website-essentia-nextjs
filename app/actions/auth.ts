@@ -26,6 +26,7 @@ import {
   verifyEmailSchema,
   parseErrors,
 } from "@/lib/schemas";
+import { revokeAllConnections } from "@/lib/oauth/server";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { writeContact } from "@/lib/contacts/write-contact";
 import {
@@ -38,6 +39,7 @@ import {
   createLock,
   findAccount,
   ipOverCeiling,
+  openAttempt,
   recordAuthEvent,
   codeFailures,
   codeRequests,
@@ -123,6 +125,14 @@ export async function signInWithPassword(email: string, password: string) {
   const ip = await clientIp();
   const agent = await userAgent();
 
+  // On the trail before anything is counted: see `openAttempt`.
+  const attempt = await openAttempt({
+    email: address,
+    outcome: "bad_password",
+    ip,
+    userAgent: agent,
+  });
+
   /**
    * The connection's allowance, spent before the account's.
    *
@@ -130,13 +140,8 @@ export async function signInWithPassword(email: string, password: string) {
    * a list of ten thousand addresses and never touches a ceiling. It is also
    * checked before the lock, so a barrage costs one read rather than two.
    */
-  if (await ipOverCeiling(ip)) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "rate_limited",
-      ip,
-      userAgent: agent,
-    });
+  if (await ipOverCeiling(ip, attempt.own)) {
+    await attempt.settle("rate_limited");
     return {
       user: null,
       role: null,
@@ -144,17 +149,14 @@ export async function signInWithPassword(email: string, password: string) {
     };
   }
 
-  if (await activeLock(address)) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "locked",
-      ip,
-      userAgent: agent,
-    });
+  const failures = (await accountFailures(address)) - attempt.own;
+
+  // Past the threshold with no lock standing yet: the others were sent at the
+  // same time, and one of them is writing it.
+  if (failures >= LOCK_THRESHOLD || (await activeLock(address))) {
+    await attempt.settle("locked");
     return { user: null, role: null, error: { code: "locked" as const } };
   }
-
-  const failures = await accountFailures(address);
 
   /**
    * The wait comes before the password is checked, not after it fails.
@@ -177,6 +179,7 @@ export async function signInWithPassword(email: string, password: string) {
     // wrong password, so it must not spend an attempt: somebody who never
     // confirmed would otherwise lock themselves out by trying five times.
     if (failure === "unconfirmed") {
+      await attempt.release();
       return { user: null, role: null, error: { code: "unverified" as const } };
     }
 
@@ -190,6 +193,7 @@ export async function signInWithPassword(email: string, password: string) {
         status: (error as { status?: number } | null)?.status,
         code: (error as { code?: string } | null)?.code,
       });
+      await attempt.release();
       return { user: null, role: null, error: { code: "generic" as const } };
     }
 
@@ -200,13 +204,10 @@ export async function signInWithPassword(email: string, password: string) {
      */
     const account = await findAccount(address);
 
-    await recordAuthEvent({
-      email: address,
-      outcome: account ? "bad_password" : "unknown_email",
-      userId: account?.id ?? null,
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle(
+      account ? "bad_password" : "unknown_email",
+      account?.id ?? null,
+    );
 
     const total = failures + 1;
 
@@ -231,13 +232,7 @@ export async function signInWithPassword(email: string, password: string) {
     };
   }
 
-  await recordAuthEvent({
-    email: address,
-    outcome: "success",
-    userId: data.user.id,
-    ip,
-    userAgent: agent,
-  });
+  await attempt.settle("success", data.user.id);
 
   // A correct password ends any lock still standing. The trail keeps the
   // failures that led to it; only the door reopens.
@@ -510,15 +505,16 @@ export async function verifyEmail(email: string, otp: string) {
    * step that turns a registration into a live account, so it is worth no less
    * than five tries.
    */
-  const failures = await codeFailures("verify", address);
+  const attempt = await openAttempt({
+    email: address,
+    outcome: "verify_bad_code",
+    ip,
+    userAgent: agent,
+  });
+  const failures = (await codeFailures("verify", address)) - attempt.own;
 
   if (failures >= CODE_ATTEMPTS) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "verify_throttled",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("verify_throttled");
     return {
       user: null,
       error: { code: "throttled" as const, reason: "attempts" as const },
@@ -538,6 +534,7 @@ export async function verifyEmail(email: string, otp: string) {
    */
   const eligibility = await findUnconfirmedAccount(address);
   if (eligibility.status === "unavailable") {
+    await attempt.release();
     return { user: null, error: { code: "generic" as const } };
   }
 
@@ -559,15 +556,11 @@ export async function verifyEmail(email: string, otp: string) {
     // must not spend one of the five.
     const failure = error ? classifyAuthError(error) : "rejected";
     if (failure === "transient" || failure === "rate_limited") {
+      await attempt.release();
       return { user: null, error: { code: "generic" as const } };
     }
 
-    await recordAuthEvent({
-      email: address,
-      outcome: "verify_bad_code",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("verify_bad_code");
 
     const remaining = CODE_ATTEMPTS - (failures + 1);
 
@@ -583,13 +576,7 @@ export async function verifyEmail(email: string, otp: string) {
 
   await startSession(data.session);
 
-  await recordAuthEvent({
-    email: address,
-    outcome: "verify_success",
-    userId: data.user.id,
-    ip,
-    userAgent: agent,
-  });
+  await attempt.settle("verify_success", data.user.id);
 
   return { user: publicUser(data.user), error: null };
 }
@@ -694,34 +681,28 @@ export async function resendVerificationEmail(email: string) {
   const ip = await clientIp();
   const agent = await userAgent();
 
+  const attempt = await openAttempt({
+    email: address,
+    outcome: "verify_requested",
+    ip,
+    userAgent: agent,
+  });
   const [byAddress, byConnection] = await Promise.all([
     codeRequests("verify", address),
     codeRequestsFromIp("verify", ip),
   ]);
 
   if (
-    byAddress >= CODE_REQUEST_LIMIT ||
-    byConnection >= CODE_REQUEST_IP_LIMIT
+    byAddress - attempt.own >= CODE_REQUEST_LIMIT ||
+    byConnection - attempt.own >= CODE_REQUEST_IP_LIMIT
   ) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "verify_throttled",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("verify_throttled");
     return {
       ok: false,
       code: "throttled" as const,
       reason: "requests" as const,
     };
   }
-
-  await recordAuthEvent({
-    email: address,
-    outcome: "verify_requested",
-    ip,
-    userAgent: agent,
-  });
 
   // Sent after the response and only for an address that has an unconfirmed
   // account; everybody is told the same thing.
@@ -746,34 +727,28 @@ export async function sendResetPasswordEmail(email: string) {
    * fills up. Counted per address and per connection, because either alone is
    * trivial to walk around.
    */
+  const attempt = await openAttempt({
+    email: address,
+    outcome: "reset_requested",
+    ip,
+    userAgent: agent,
+  });
   const [byAddress, byConnection] = await Promise.all([
     codeRequests("reset", address),
     codeRequestsFromIp("reset", ip),
   ]);
 
   if (
-    byAddress >= CODE_REQUEST_LIMIT ||
-    byConnection >= CODE_REQUEST_IP_LIMIT
+    byAddress - attempt.own >= CODE_REQUEST_LIMIT ||
+    byConnection - attempt.own >= CODE_REQUEST_IP_LIMIT
   ) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "reset_throttled",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("reset_throttled");
     return {
       ok: false,
       code: "throttled" as const,
       reason: "requests" as const,
     };
   }
-
-  await recordAuthEvent({
-    email: address,
-    outcome: "reset_requested",
-    ip,
-    userAgent: agent,
-  });
 
   // Whether an address has an account behind it is not this form's to tell:
   // it asks for no password, so one request per address would otherwise hand
@@ -820,15 +795,16 @@ export async function resetPassword(
    * it does not lock the account, because this form needs no password and a
    * lock here would be a way to shut any client out at will.
    */
-  const failures = await codeFailures("reset", address);
+  const attempt = await openAttempt({
+    email: address,
+    outcome: "reset_bad_code",
+    ip,
+    userAgent: agent,
+  });
+  const failures = (await codeFailures("reset", address)) - attempt.own;
 
   if (failures >= CODE_ATTEMPTS) {
-    await recordAuthEvent({
-      email: address,
-      outcome: "reset_throttled",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("reset_throttled");
     return {
       ok: false,
       error: { code: "throttled" as const, reason: "attempts" as const },
@@ -855,15 +831,11 @@ export async function resetPassword(
       ? classifyAuthError(exchangeError)
       : "rejected";
     if (failure === "transient" || failure === "rate_limited") {
+      await attempt.release();
       return { ok: false, error: { code: "generic" as const } };
     }
 
-    await recordAuthEvent({
-      email: address,
-      outcome: "reset_bad_code",
-      ip,
-      userAgent: agent,
-    });
+    await attempt.settle("reset_bad_code");
     const remaining = CODE_ATTEMPTS - (failures + 1);
 
     // The last wrong code closes the reset rather than reporting "0 tries
@@ -888,6 +860,7 @@ export async function resetPassword(
       status: (resetError as { status?: number }).status,
       code: (resetError as { code?: string }).code,
     });
+    await attempt.release();
     return { ok: false, error: { code: "generic" as const } };
   }
 
@@ -911,12 +884,11 @@ export async function resetPassword(
     }
   }
 
-  await recordAuthEvent({
-    email: address,
-    outcome: "reset_success",
-    ip,
-    userAgent: agent,
-  });
+  // The assistants connected to the account are doors of their own: ending the
+  // sessions does not close them.
+  await revokeAllConnections(verified.user.id);
+
+  await attempt.settle("reset_success");
 
   // Somebody who reached the mailbox and set a new password has proved more
   // than the sign-in ever asks. Leaving the lock standing would send them
