@@ -64,6 +64,7 @@ export default function BlogHeroSection() {
                 window.scrollTo({ top, behavior: "smooth" });
               }
             }}
+            className="w-full sm:w-auto"
           >
             {t("ctaRead")}
           </Button>
@@ -78,6 +79,7 @@ export default function BlogHeroSection() {
                 window.scrollTo({ top, behavior: "smooth" });
               }
             }}
+            className="w-full sm:w-auto"
           >
             {t("ctaSubscribe")}
           </Button>

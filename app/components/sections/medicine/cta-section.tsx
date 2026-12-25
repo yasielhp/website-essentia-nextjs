@@ -24,19 +24,20 @@ export default function CtaSection() {
     <section className="bg-petroleum-700">
       <div className="overflow-hidden">
         <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:py-20">
-          <div className="flex flex-col items-center gap-6">
+          <div className="flex w-full flex-col items-center gap-6">
             <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
               {t("heading")}
             </h2>
             <p className="text-sand-500 max-w-md leading-relaxed">
               {bookable ? t("body") : tCommon("noOnlineBooking")}
             </p>
-            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
               {bookable && (
                 <Button
                   variant="white"
                   size="md"
                   href="/booking?service=intravenous-therapy"
+                  className="w-full sm:w-auto"
                 >
                   {t("ctaBook")}
                 </Button>
@@ -45,6 +46,7 @@ export default function CtaSection() {
                 variant={bookable ? "outline-white" : "white"}
                 size="md"
                 href="/contact"
+                className="w-full sm:w-auto"
               >
                 {t("ctaContact")}
               </Button>

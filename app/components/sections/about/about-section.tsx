@@ -60,7 +60,12 @@ function AboutHero() {
           {t("body")}
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button variant="white" size="md" href="/contact">
+          <Button
+            variant="white"
+            size="md"
+            href="/contact"
+            className="w-full sm:w-auto"
+          >
             {t("talkCta")}
           </Button>
         </div>
@@ -230,7 +235,7 @@ function CtaSection() {
   return (
     <section className="bg-petroleum-700">
       <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:py-20">
-        <div className="flex flex-col items-center gap-6">
+        <div className="flex w-full flex-col items-center gap-6">
           <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
             {t("heading")}
           </h2>
@@ -238,8 +243,13 @@ function CtaSection() {
             <p className="text-sand-500 leading-relaxed">{t("body")}</p>
             <p className="text-sand-500 leading-relaxed">{t("body2")}</p>
           </div>
-          <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <Button variant="white" size="md" href="/contact">
+          <div className="flex w-full flex-col items-center gap-3 sm:flex-row">
+            <Button
+              variant="white"
+              size="md"
+              href="/contact"
+              className="w-full sm:w-auto"
+            >
               {t("talkCta")}
             </Button>
           </div>

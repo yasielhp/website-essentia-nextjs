@@ -85,8 +85,13 @@ export default function MethodBlock({ hidden = false }: { hidden?: boolean }) {
         <div data-reveal className="mt-2 w-full max-w-3xl">
           <MethodVideo />
         </div>
-        <div data-reveal className="mt-2">
-          <Button variant="white" size="lg" href={METHOD_TREATMENT_HREF}>
+        <div data-reveal className="mt-2 w-full sm:w-auto">
+          <Button
+            variant="white"
+            size="lg"
+            href={METHOD_TREATMENT_HREF}
+            className="w-full sm:w-auto"
+          >
             {t("cta")}
           </Button>
         </div>

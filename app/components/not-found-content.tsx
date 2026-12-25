@@ -15,7 +15,7 @@ export function NotFoundContent({ isEs }: { isEs: boolean }) {
         404
       </span>
 
-      <div className="relative z-10 flex flex-col items-center gap-6 text-center">
+      <div className="relative z-10 flex w-full flex-col items-center gap-6 text-center">
         <div className="flex items-center gap-4">
           <span className="bg-sand-500 h-px w-8" />
           <p className="text-sand-500 text-xs tracking-[0.25em] uppercase">
@@ -46,7 +46,12 @@ export function NotFoundContent({ isEs }: { isEs: boolean }) {
             : "The page you're looking for doesn't exist. Let's get you back on track."}
         </p>
 
-        <Button href={isEs ? "/es" : "/"} variant="white" size="lg">
+        <Button
+          href={isEs ? "/es" : "/"}
+          variant="white"
+          size="lg"
+          className="w-full sm:w-auto"
+        >
           {isEs ? "Volver al inicio" : "Return home"}
         </Button>
       </div>

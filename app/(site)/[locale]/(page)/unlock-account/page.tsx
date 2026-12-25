@@ -58,7 +58,7 @@ export default async function UnlockAccountPage({
           href="/sign-in"
           variant="solid"
           size="md"
-          className="self-start"
+          className="w-full sm:w-auto sm:self-start"
         >
           {t("signIn")}
         </Button>

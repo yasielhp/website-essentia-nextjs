@@ -63,10 +63,16 @@ export default function HeroSection() {
                 window.scrollTo({ top, behavior: "smooth" });
               }
             }}
+            className="w-full sm:w-auto"
           >
             {t("ctaProtocols")}
           </Button>
-          <Button variant="outline-white" size="md" href="/contact">
+          <Button
+            variant="outline-white"
+            size="md"
+            href="/contact"
+            className="w-full sm:w-auto"
+          >
             {t("ctaContact")}
           </Button>
         </div>

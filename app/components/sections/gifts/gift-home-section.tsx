@@ -116,7 +116,7 @@ export function GiftHomeSectionView({
           variant="white"
           size="md"
           href={giftsHref(locale)}
-          className={items.length > 0 ? "mt-12" : "mt-8"}
+          className={`${items.length > 0 ? "mt-12" : "mt-8"} w-full sm:w-auto`}
         >
           {items.length > 0 ? t("all") : t("cta")}
         </Button>

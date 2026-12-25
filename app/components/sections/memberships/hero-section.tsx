@@ -66,10 +66,16 @@ export default function HeroSection() {
                 window.dispatchEvent(new CustomEvent("reveal-tiers"));
               }
             }}
+            className="w-full sm:w-auto"
           >
             {t("ctaPrimary")}
           </Button>
-          <Button variant="outline-white" size="md" href="/contact">
+          <Button
+            variant="outline-white"
+            size="md"
+            href="/contact"
+            className="w-full sm:w-auto"
+          >
             {t("ctaSecondary")}
           </Button>
         </div>

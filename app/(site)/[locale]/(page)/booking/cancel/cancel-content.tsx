@@ -182,6 +182,7 @@ export function CancelContent() {
                   size="lg"
                   onClick={() => void handleCancel()}
                   disabled={working}
+                  className="w-full sm:w-auto"
                 >
                   {working ? t("confirm.working") : t("confirm.action")}
                 </Button>
@@ -196,6 +197,7 @@ export function CancelContent() {
                   locale: locale as "en" | "es",
                   href: screen === "confirm" ? "/" : "/booking",
                 })}
+                className="w-full sm:w-auto"
               >
                 {screen === "confirm" ? t("keep") : t("bookAgain")}
               </Button>

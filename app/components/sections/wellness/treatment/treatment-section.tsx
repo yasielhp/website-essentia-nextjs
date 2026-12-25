@@ -66,7 +66,7 @@ function TreatmentHero({ data }: { data: TreatmentData }) {
           </p>
         )}
         {data.slug === "manual-therapies" && (
-          <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <div className="mt-10 flex flex-col items-center justify-center gap-3 md:flex-row">
             <Button
               variant="white"
               size="md"
@@ -182,7 +182,7 @@ function ManualTherapiesSection({
                   {t(`manualTherapiesCards.${service.id}.description`)}
                 </p>
 
-                <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
+                <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
                   {bookable && (
                     <Button
                       variant="solid"
@@ -281,7 +281,7 @@ function IvProtocolsSection({
                   {t(`protocols.${protocol.id}.description`)}
                 </p>
 
-                <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
+                <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
                   {bookable && (
                     <Button
                       variant="solid"
@@ -386,7 +386,7 @@ function FacialTreatmentsSection({
                     type, found by its name. One whose session type is switched
                     off has no card here (`hidden`); an old link to it lands on
                     the list of the others, with none chosen. */}
-                <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row md:w-auto">
+                <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
                   {bookable && (
                     <Button
                       variant="solid"

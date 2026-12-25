@@ -127,7 +127,12 @@ export function MethodTreatmentContent({
             className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap`}
           >
             {bookingHref && (
-              <Button variant="white" size="md" href={bookingHref}>
+              <Button
+                variant="white"
+                size="md"
+                href={bookingHref}
+                className="w-full sm:w-auto"
+              >
                 {tDetail("bookSession")}
               </Button>
             )}
@@ -136,6 +141,7 @@ export function MethodTreatmentContent({
                 variant="outline-white"
                 size="md"
                 onClick={() => scrollToId("bonuses")}
+                className="w-full sm:w-auto"
               >
                 {tBonus("heading")}
               </Button>
@@ -146,6 +152,7 @@ export function MethodTreatmentContent({
                 tierId={gift.tierId}
                 experience={gift.experience}
                 variant="outline-white"
+                className="w-full sm:w-auto"
               />
             )}
           </div>

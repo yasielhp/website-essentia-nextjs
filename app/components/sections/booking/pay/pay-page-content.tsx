@@ -109,6 +109,7 @@ function ContactButton({
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${label} ${t("contact.opensWhatsApp")}`}
+      className="w-full sm:w-auto"
     >
       {label}
     </Button>
@@ -136,6 +137,7 @@ function Notice({ state }: { state: Terminal | "unavailable" }) {
             variant="solid"
             size="md"
             onClick={() => window.location.reload()}
+            className="w-full sm:w-auto"
           >
             {t("reload")}
           </Button>
@@ -340,6 +342,7 @@ function Ready({
                 variant="outline"
                 size="sm"
                 onClick={() => window.location.reload()}
+                className="w-full sm:w-auto"
               >
                 {t("reload")}
               </Button>

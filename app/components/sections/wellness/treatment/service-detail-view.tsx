@@ -124,7 +124,12 @@ function ServiceHero({
           className={`${bookingHref ? "mt-10" : "mt-4"} flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap`}
         >
           {bookingHref && (
-            <Button variant="white" size="md" href={bookingHref}>
+            <Button
+              variant="white"
+              size="md"
+              href={bookingHref}
+              className="w-full sm:w-auto"
+            >
               {t("bookSession")}
             </Button>
           )}
@@ -141,6 +146,7 @@ function ServiceHero({
                   window.scrollTo({ top, behavior: "smooth" });
                 }
               }}
+              className="w-full sm:w-auto"
             >
               {tBonus("heading")}
             </Button>
@@ -153,6 +159,7 @@ function ServiceHero({
               tierId={gift.tierId}
               experience={gift.experience}
               variant="outline-white"
+              className="w-full sm:w-auto"
             />
           )}
         </div>
@@ -255,7 +262,7 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
     <section className="bg-petroleum-700">
       <div className="overflow-hidden">
         <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:py-20">
-          <div className="flex flex-col items-center gap-6">
+          <div className="flex w-full flex-col items-center gap-6">
             <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
               {t("ctaHeading")}
             </h2>
@@ -266,9 +273,14 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
                 ? t("ctaBody", { service: t(`${service.id}.title`) })
                 : tCommon("noOnlineBooking")}
             </p>
-            <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <div className="flex w-full flex-col items-center gap-3 sm:flex-row">
               {bookingHref && (
-                <Button variant="white" size="md" href={bookingHref}>
+                <Button
+                  variant="white"
+                  size="md"
+                  href={bookingHref}
+                  className="w-full sm:w-auto"
+                >
                   {t("bookSession")}
                 </Button>
               )}
@@ -276,6 +288,7 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
                 variant={bookingHref ? "outline-white" : "white"}
                 size="md"
                 href={backHref}
+                className="w-full sm:w-auto"
               >
                 {t("viewAll")}
               </Button>

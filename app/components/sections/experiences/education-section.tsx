@@ -172,6 +172,7 @@ function EducationHero() {
                 window.dispatchEvent(new CustomEvent("reveal-next-session"));
               }
             }}
+            className="w-full sm:w-auto"
           >
             {t("ctaNext")}
           </Button>
@@ -179,6 +180,7 @@ function EducationHero() {
             variant="outline-white"
             size="md"
             href="/experiences/memberships"
+            className="w-full sm:w-auto"
           >
             {t("ctaJoin")}
           </Button>
@@ -580,14 +582,22 @@ function CtaSection() {
     <section ref={sectionRef} className="bg-sand-50 md:h-[220vh]">
       <div ref={innerRef} className="overflow-hidden md:h-screen">
         <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:h-full md:justify-center md:py-20">
-          <div ref={bodyRef} className="flex flex-col items-center gap-6">
+          <div
+            ref={bodyRef}
+            className="flex w-full flex-col items-center gap-6"
+          >
             <h2 className="font-display text-petroleum-700 text-3xl text-balance md:text-4xl">
               {t("heading")}
             </h2>
             <p className="text-petroleum-400 max-w-md leading-relaxed">
               {t("body")}
             </p>
-            <Button variant="solid" size="md" href="/experiences/memberships">
+            <Button
+              variant="solid"
+              size="md"
+              href="/experiences/memberships"
+              className="w-full sm:w-auto"
+            >
               {t("cta")}
             </Button>
           </div>

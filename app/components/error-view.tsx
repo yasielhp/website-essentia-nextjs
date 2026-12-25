@@ -45,6 +45,7 @@ const CSS = `
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
+  width: 100%;
 }
 .essentia-error__eyebrow {
   display: flex;
@@ -84,6 +85,7 @@ const CSS = `
 }
 .essentia-error__actions {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
@@ -91,6 +93,8 @@ const CSS = `
 }
 .essentia-error__button {
   display: inline-flex;
+  box-sizing: border-box;
+  width: 100%;
   align-items: center;
   justify-content: center;
   padding: 0.875rem 1.75rem;
@@ -113,6 +117,11 @@ const CSS = `
   background: transparent;
   border-color: #faf8f5;
   color: #faf8f5;
+}
+@media (min-width: 640px) {
+  .essentia-error__button {
+    width: auto;
+  }
 }
 @media (min-width: 768px) {
   .essentia-error__headline {

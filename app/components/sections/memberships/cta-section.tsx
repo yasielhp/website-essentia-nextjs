@@ -74,14 +74,17 @@ export default function CtaSection() {
     <section ref={sectionRef} className="bg-petroleum-700 md:h-[220vh]">
       <div ref={innerRef} className="overflow-hidden md:h-screen">
         <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:h-full md:justify-center md:py-20">
-          <div ref={bodyRef} className="flex flex-col items-center gap-6">
+          <div
+            ref={bodyRef}
+            className="flex w-full flex-col items-center gap-6"
+          >
             <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
               {t("heading")}
             </h2>
             <p className="text-sand-500 max-w-md leading-relaxed">
               {t("body")}
             </p>
-            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
               <Button
                 variant="white"
                 size="md"
@@ -93,10 +96,16 @@ export default function CtaSection() {
                     window.dispatchEvent(new CustomEvent("reveal-tiers"));
                   }
                 }}
+                className="w-full sm:w-auto"
               >
                 {t("ctaPrimary")}
               </Button>
-              <Button variant="outline-white" size="md" href="/contact">
+              <Button
+                variant="outline-white"
+                size="md"
+                href="/contact"
+                className="w-full sm:w-auto"
+              >
                 {t("ctaSecondary")}
               </Button>
             </div>
