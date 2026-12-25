@@ -115,7 +115,6 @@ export type GiftCopy = {
   /** The page where the team makes a card paid at the centre. */
   form: {
     title: string;
-    intro: string;
     sections: {
       treatment: string;
       sender: string;
@@ -289,8 +288,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     form: {
       title: "Nueva tarjeta regalo",
-      intro:
-        "Para una tarjeta que se cobra en el centro. Al crearla queda pagada, se envía el justificante a quien la regala y la tarjeta a quien la recibe.",
       sections: {
         treatment: "Tratamiento",
         sender: "Quién la regala",
@@ -466,8 +463,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     form: {
       title: "New gift card",
-      intro:
-        "For a card paid at the centre. Once created it is paid: the receipt goes to the person giving it and the card to the person receiving it.",
       sections: {
         treatment: "Treatment",
         sender: "Who gives it",

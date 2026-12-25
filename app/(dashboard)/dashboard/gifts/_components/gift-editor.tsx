@@ -359,13 +359,8 @@ export function GiftEditor() {
         else void submit();
       }}
     >
-      <header className="mb-6 flex items-start justify-between gap-6">
-        <div>
-          <h1 className="font-display text-petroleum-700 text-3xl">
-            {f.title}
-          </h1>
-          <p className="text-petroleum-400 mt-1 text-sm">{f.intro}</p>
-        </div>
+      <header className="mb-6 flex items-center justify-between gap-6">
+        <h1 className="font-display text-petroleum-700 text-3xl">{f.title}</h1>
         <div className="hidden shrink-0 items-center gap-3 sm:flex">
           {buttons("")}
         </div>
