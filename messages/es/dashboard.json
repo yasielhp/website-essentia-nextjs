@@ -2191,6 +2191,12 @@
       "loading": "Cargando…",
       "retry": "Reintentar",
       "switch": "Enviar la bienvenida automática",
+      "on": "Activa",
+      "off": "Inactiva",
+      "language": "Idioma del texto",
+      "incomplete": "(falta el texto)",
+      "required": "Escribe el texto en este idioma: hacen falta los dos.",
+      "unsaved": "Hay cambios sin guardar.",
       "fields": {
         "es": {
           "label": "Texto en español",
@@ -2198,20 +2204,19 @@
         },
         "en": {
           "label": "Texto en inglés",
-          "help": "Se envía a quien tiene el inglés como idioma en su ficha. Si lo dejas vacío, a esa persona no se le envía nada."
+          "help": "Se envía a quien tiene el inglés como idioma en su ficha. Sin nombre ni variables: el mismo texto para todo el mundo."
         }
       },
       "languages": {
-        "es": "español",
-        "en": "inglés"
+        "es": "Español",
+        "en": "Inglés"
       },
       "count": "{count} / {max}",
-      "warnEmpty": "Está encendida, pero falta el texto en: {languages}. A ese idioma no se le envía nada.",
       "save": "Guardar",
       "saving": "Guardando…",
       "notice": {
         "saved": "Guardado.",
-        "invalid": "El texto no es válido: revisa que no pase de 1000 caracteres.",
+        "invalid": "No se ha guardado: escribe el texto en los dos idiomas, sin pasar de 1000 caracteres en cada uno.",
         "failed": "No se ha podido guardar. Vuelve a intentarlo.",
         "forbidden": "No tienes permiso para cambiar esto."
       },

@@ -23,7 +23,7 @@ export function SessionFields({
   dispatch: Dispatch<FormAction>;
   submitting: boolean;
 }) {
-  const t = useTranslations("dashboard.education.new");
+  const t = useTranslations("dashboard.education.form");
 
   return (
     <div className="border-sand-200 rounded-2xl border bg-white p-6">

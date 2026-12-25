@@ -36,8 +36,8 @@ export function UserSidebar({
   calendarEmail: string | null;
   onDisconnected: () => void;
 }) {
-  const t = useTranslations("dashboard.users.form");
-  const tCalendar = useTranslations("dashboard.settings.calendar");
+  const t = useTranslations("dashboard.users.detail");
+  const tCalendar = useTranslations("dashboard.users.calendarBox");
   const [resyncing, setResyncing] = useState(false);
 
   return (

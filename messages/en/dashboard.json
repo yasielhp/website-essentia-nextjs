@@ -2191,6 +2191,12 @@
       "loading": "Loading…",
       "retry": "Try again",
       "switch": "Send the automatic welcome",
+      "on": "On",
+      "off": "Off",
+      "language": "Language of the text",
+      "incomplete": "(text missing)",
+      "required": "Write the text in this language: both are needed.",
+      "unsaved": "There are unsaved changes.",
       "fields": {
         "es": {
           "label": "Text in Spanish",
@@ -2198,7 +2204,7 @@
         },
         "en": {
           "label": "Text in English",
-          "help": "Sent to people whose record says English. If you leave it empty, nothing is sent to them."
+          "help": "Sent to people whose record says English. No name and no variables: the same text for everybody."
         }
       },
       "languages": {
@@ -2206,12 +2212,11 @@
         "en": "English"
       },
       "count": "{count} / {max}",
-      "warnEmpty": "It is on, but the text is missing in: {languages}. Nothing is sent in that language.",
       "save": "Save",
       "saving": "Saving…",
       "notice": {
         "saved": "Saved.",
-        "invalid": "The text is not valid: check that it is not over 1000 characters.",
+        "invalid": "Not saved: write the text in both languages, with no more than 1000 characters in each.",
         "failed": "It could not be saved. Try again.",
         "forbidden": "You do not have permission to change this."
       },

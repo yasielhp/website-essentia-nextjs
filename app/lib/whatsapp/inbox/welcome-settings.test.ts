@@ -119,7 +119,7 @@ describe("saving", () => {
     const written: { value: WelcomeSetting; userId: string }[] = [];
     const reply = await saveWelcomeCore(
       "t",
-      { enabled: true, es: "  Hola \r\n\r\n\r\n gracias  ", en: "" },
+      { enabled: true, es: "  Hola \r\n\r\n\r\n gracias  ", en: "Hi" },
       {
         requireAdmin: ADMIN,
         write: async (value, userId) => void written.push({ value, userId }),
@@ -127,11 +127,11 @@ describe("saving", () => {
     );
     expect(reply).toEqual({
       ok: true,
-      setting: { enabled: true, es: "Hola\n\n\ngracias", en: "" },
+      setting: { enabled: true, es: "Hola\n\n\ngracias", en: "Hi" },
     });
     expect(written).toEqual([
       {
-        value: { enabled: true, es: "Hola\n\n\ngracias", en: "" },
+        value: { enabled: true, es: "Hola\n\n\ngracias", en: "Hi" },
         userId: "u-admin",
       },
     ]);
@@ -149,6 +149,23 @@ describe("saving", () => {
       { enabled: true, es: 1, en: "b" },
       { ...GOOD, extra: "key" },
       { ...GOOD, name: "{{first_name}}", phone: "+34600112233" },
+    ]) {
+      expect(await saveWelcomeCore("t", body, deps)).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(writes).toBe(0);
+  });
+
+  test("both texts are required, switched on or off; blanks are no text", async () => {
+    let writes = 0;
+    const deps = { requireAdmin: ADMIN, write: async () => void writes++ };
+    for (const body of [
+      { ...GOOD, en: "" },
+      { ...GOOD, es: " \n " },
+      { ...GOOD, enabled: false, en: "" },
+      WELCOME_OFF,
     ]) {
       expect(await saveWelcomeCore("t", body, deps)).toEqual({
         ok: false,

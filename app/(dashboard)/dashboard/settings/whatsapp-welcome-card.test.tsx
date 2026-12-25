@@ -124,22 +124,36 @@ describe("what it shows", () => {
     const html = view();
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="false"');
-    expect((html.match(/<textarea/g) ?? []).length).toBe(2);
+    expect((html.match(/<textarea/g) ?? []).length).toBe(1);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*\sdisabled=""/);
-    // Off: no warning about empty languages.
-    expect(html).not.toContain("falta el texto");
   });
 
-  test("on with a language empty, it says that language sends nothing", () => {
+  test("one language on screen at a time, both required, and a dot on the one with no text", () => {
     const html = view({ draft: { ...GOOD, en: "" } });
-    expect(html).toContain("falta el texto en: inglés");
-    expect(view({ draft: { ...GOOD, es: "", en: "" } })).toContain(
-      "falta el texto en: español, inglés",
-    );
-    expect(view({ draft: GOOD })).not.toContain("falta el texto");
-    expect(view({ draft: { ...GOOD, en: "" } }, "en")).toContain(
-      "the text is missing in: English",
-    );
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain("Texto en español");
+    expect(html).not.toContain("Texto en inglés");
+    expect(html).toContain('aria-required="true"');
+    expect(html).toContain('data-incomplete="en"');
+    expect(html).not.toContain('data-incomplete="es"');
+    expect(view({ draft: GOOD })).not.toContain("data-incomplete");
+    // Nothing is marked as wrong before a save is asked for.
+    expect(html).not.toContain("aria-invalid");
+  });
+
+  test("the switch is beside the title, over a description as wide as the card", () => {
+    const html = view();
+    const at = (text: string) => html.indexOf(text);
+    expect(at("</h2>")).toBeLessThan(at('role="switch"'));
+    expect(at('role="switch"')).toBeLessThan(at("Cuando alguien escribe"));
+    expect(html).not.toContain("max-w-");
+    expect(html).toContain("Inactiva");
+    expect(view({ draft: GOOD })).toContain("Activa<");
+  });
+
+  test("what is not saved yet is said beside the button", () => {
+    expect(view({ draft: GOOD, dirty: true })).toContain("cambios sin guardar");
+    expect(view({ draft: GOOD })).not.toContain("cambios sin guardar");
   });
 
   test("the texts are drawn as the text they are, and the counter says how much is left", () => {
@@ -175,9 +189,8 @@ describe("what it shows", () => {
   test("replacing it opens the form, empty, with a note that saving replaces what could not be read", () => {
     const html = view({ load: "replacing", dirty: true });
     expect(html).toContain("al guardar, sustituye a lo que no se podía leer");
-    expect((html.match(/<textarea/g) ?? []).length).toBe(2);
+    expect((html.match(/<textarea/g) ?? []).length).toBe(1);
     expect(html).toContain('aria-checked="false"');
-    // Saving switched off and empty is a replacement too.
     expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*\sdisabled=""/);
     expect(view({ load: "replacing", dirty: true }, "en")).toContain(
       "saving it replaces what could not be read",

@@ -23,7 +23,7 @@ export function PasswordSection({
   userId: string;
   saving: boolean;
 }) {
-  const t = useTranslations("dashboard.users.form");
+  const t = useTranslations("dashboard.users.detail");
   const tToasts = useTranslations("dashboard.toasts");
   const [pwNew, setPwNew] = useState("");
   const [pwConfirm, setPwConfirm] = useState("");

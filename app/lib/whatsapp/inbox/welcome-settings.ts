@@ -6,6 +6,7 @@ import {
 } from "@/lib/settings/app-settings";
 import { withinDeadline } from "@/lib/whatsapp/inbox/store";
 import {
+  missingWelcomeTexts,
   welcomeSettingSchema,
   type WelcomeReply,
   type WelcomeSetting,
@@ -89,7 +90,9 @@ export async function saveWelcomeCore(
   const admin = await administrator(accessToken, deps);
   if (!admin) return { ok: false, error: "forbidden" };
   const parsed = welcomeSettingSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "invalid" };
+  if (!parsed.success || missingWelcomeTexts(parsed.data).length > 0) {
+    return { ok: false, error: "invalid" };
+  }
   try {
     await withinDeadline(
       (deps.write ?? writeWelcomeSetting)(parsed.data, admin.userId),

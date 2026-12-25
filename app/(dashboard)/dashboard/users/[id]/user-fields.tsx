@@ -263,7 +263,7 @@ export function UserFields({
                   dispatch({ type: "SET_LANGUAGE", language: next })
                 }
                 disabled={saving}
-                ariaLabel={t("fields.preferredLanguage")}
+                ariaLabel={tForm("fields.preferredLanguage")}
               />
             )}
           </div>

@@ -6,14 +6,18 @@ import {
   getWhatsAppWelcome,
   saveWhatsAppWelcome,
 } from "@/actions/whatsapp-welcome";
+import { LocaleTabs } from "@/components/dashboard/locale-tabs";
 import { Button } from "@/components/ui/button";
-import { INPUT_CLASS } from "@/constants/form-styles";
+import { INPUT_CLASS, INVALID_BORDER } from "@/constants/form-styles";
 import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import {
+  missingWelcomeTexts,
   WELCOME_AFTER_SILENCE_DAYS,
+  WELCOME_LOCALES,
   WELCOME_OFF,
   WELCOME_TEXT_MAX,
+  type WelcomeLocale,
   type WelcomeSetting,
 } from "@/lib/whatsapp/inbox/welcome-rules";
 import { MessageSwitch } from "./messages/email/message-switch";
@@ -22,12 +26,14 @@ import { MessageSwitch } from "./messages/email/message-switch";
  * «Bienvenida automática de WhatsApp»: the text the inbox sends by itself to a
  * number that writes for the first time, or after a long silence
  * (`app/lib/whatsapp/inbox/welcome-rules.ts` has the rules and says why it is
- * not the assistant). A switch and one text per language, saved together with
- * one button.
+ * not the assistant). The switch beside the title and one text per language,
+ * one language on screen at a time, saved together with one button. BOTH texts
+ * are required (the owner's, 2026-12-25): the server refuses a save without
+ * one, and the card goes to the language that has none.
  *
  * What the card must never do: show a default in place of what could not be
- * read (a save would then write over somebody's text), or leave the switch on
- * with a language that has no text without saying that language sends nothing.
+ * read (a save would then write over somebody's text), or hide that the
+ * language that is not on screen has no text (its tab carries a dot).
  * Switched off and empty is what a database that never saw it holds.
  *
  * The view is a plain component over what it is handed, so every state can be
@@ -46,8 +52,6 @@ export type WelcomeLoad =
 
 /** The words of the last answer, as keys of `…whatsappWelcome.notice`. */
 export type WelcomeNotice = "saved" | "invalid" | "failed" | "forbidden" | null;
-
-const LOCALES = ["es", "en"] as const;
 
 export function WhatsAppWelcomeView({
   load,
@@ -74,17 +78,59 @@ export function WhatsAppWelcomeView({
 }) {
   const t = useTranslations("dashboard.settings.whatsappWelcome");
   const id = useId();
-  const empty = LOCALES.filter((locale) => draft[locale].trim() === "");
+  const [locale, setLocale] = useState<WelcomeLocale>("es");
+  /** Whether a save was asked for: until then nothing is marked as wrong. */
+  const [tried, setTried] = useState(false);
+  /** A new object each time a refused save must land on the empty text. */
+  const [landing, setLanding] = useState<object | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const missing = missingWelcomeTexts(draft);
+  const wrong = tried && missing.includes(locale);
+  const length = [...draft[locale]].length;
+  const editable = load === "ready" || load === "replacing";
+
+  useEffect(() => {
+    if (landing) textRef.current?.focus();
+  }, [landing]);
+
+  function submit() {
+    if (busy || !dirty) return;
+    if (missing.length > 0) {
+      setTried(true);
+      if (!missing.includes(locale)) setLocale(missing[0]!);
+      setLanding({});
+      return;
+    }
+    setTried(false);
+    onSave();
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="min-w-0">
-        <div className="mb-2 flex h-10 items-center">
+      <div>
+        <div className="mb-2 flex min-h-10 items-center justify-between gap-4">
           <h2 className="font-display text-petroleum-700 text-xl">
             {t("heading")}
           </h2>
+          {editable && (
+            <div className="flex shrink-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="text-petroleum-600 hidden text-sm sm:block"
+              >
+                {t(draft.enabled ? "on" : "off")}
+              </span>
+              <MessageSwitch
+                id={`${id}-enabled`}
+                label={t("switch")}
+                checked={draft.enabled}
+                busy={busy}
+                onToggle={() => onChange({ ...draft, enabled: !draft.enabled })}
+              />
+            </div>
+          )}
         </div>
-        <p className="text-petroleum-400 max-w-2xl text-sm">
+        <p className="text-petroleum-400 text-sm">
           {t("description", { days: WELCOME_AFTER_SILENCE_DAYS })}
         </p>
       </div>
@@ -121,82 +167,85 @@ export function WhatsAppWelcomeView({
         </p>
       )}
 
-      {(load === "ready" || load === "replacing") && (
+      {editable && (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!busy && dirty) onSave();
+            submit();
           }}
         >
-          <div className="flex items-center gap-3">
-            <MessageSwitch
-              id={`${id}-enabled`}
-              label={t("switch")}
-              checked={draft.enabled}
-              busy={busy}
-              onToggle={() => onChange({ ...draft, enabled: !draft.enabled })}
+          <div className="flex flex-col gap-4">
+            <LocaleTabs
+              id={`${id}-language`}
+              label={t("language")}
+              locales={WELCOME_LOCALES}
+              active={locale}
+              onChange={setLocale}
+              nameOf={(code) => t(`languages.${code}`)}
+              incomplete={missing}
+              incompleteText={t("incomplete")}
+              disabled={busy}
             />
-            <label
-              htmlFor={`${id}-enabled`}
-              className="text-petroleum-600 text-sm"
-            >
-              {t("switch")}
-            </label>
-          </div>
-
-          {LOCALES.map((locale) => {
-            const length = [...draft[locale]].length;
-            return (
-              <div key={locale} className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`${id}-${locale}`}
-                  className="text-petroleum-500 text-xs font-medium"
+            {/* One text at a time; the other keeps what was typed. */}
+            <div key={locale} className="flex flex-col gap-1.5">
+              <label
+                htmlFor={`${id}-text`}
+                className="text-petroleum-500 text-xs font-medium"
+              >
+                {t(`fields.${locale}.label`)}
+                <span aria-hidden="true" className="text-red-400">
+                  {" "}
+                  *
+                </span>
+              </label>
+              <textarea
+                id={`${id}-text`}
+                ref={textRef}
+                lang={locale}
+                rows={5}
+                value={draft[locale]}
+                disabled={busy}
+                spellCheck
+                aria-required="true"
+                aria-invalid={wrong ? true : undefined}
+                aria-describedby={`${wrong ? `${id}-error ` : ""}${id}-help`}
+                onChange={(event) =>
+                  onChange({ ...draft, [locale]: event.target.value })
+                }
+                className={`${INPUT_CLASS} ${INVALID_BORDER} resize-y leading-relaxed`}
+              />
+              {wrong && (
+                <p
+                  id={`${id}-error`}
+                  role="alert"
+                  className="text-xs text-red-600"
                 >
-                  {t(`fields.${locale}.label`)}
-                </label>
-                <textarea
-                  id={`${id}-${locale}`}
-                  rows={5}
-                  value={draft[locale]}
-                  disabled={busy}
-                  spellCheck
-                  aria-describedby={`${id}-${locale}-help`}
-                  onChange={(event) =>
-                    onChange({ ...draft, [locale]: event.target.value })
-                  }
-                  className={`${INPUT_CLASS} resize-y leading-relaxed`}
-                />
-                <div
-                  id={`${id}-${locale}-help`}
-                  className="text-petroleum-400 flex items-start justify-between gap-3 text-xs"
-                >
-                  <p>{t(`fields.${locale}.help`)}</p>
-                  <p
-                    className={length > WELCOME_TEXT_MAX ? "text-red-600" : ""}
-                  >
-                    {t("count", { count: length, max: WELCOME_TEXT_MAX })}
-                  </p>
-                </div>
+                  {t("required")}
+                </p>
+              )}
+              <div
+                id={`${id}-help`}
+                className="text-petroleum-400 flex items-start justify-between gap-3 text-xs"
+              >
+                <p>{t(`fields.${locale}.help`)}</p>
+                <p className={length > WELCOME_TEXT_MAX ? "text-red-600" : ""}>
+                  {t("count", { count: length, max: WELCOME_TEXT_MAX })}
+                </p>
               </div>
-            );
-          })}
-
-          {draft.enabled && empty.length > 0 && (
-            <p
-              role="status"
-              className="rounded-xl bg-yellow-50 px-4 py-3 text-sm text-yellow-800"
-            >
-              {t("warnEmpty", {
-                languages: empty.map((l) => t(`languages.${l}`)).join(", "),
-              })}
-            </p>
-          )}
+            </div>
+          </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy || !dirty}>
               {busy ? t("saving") : t("save")}
             </Button>
+            {/* The switch is far from this button: it does nothing until saved. */}
+            {dirty && !busy && !notice && (
+              <p role="status" className="text-petroleum-400 text-sm">
+                {t("unsaved")}
+              </p>
+            )}
             {notice && (
               <p
                 role={notice === "saved" ? "status" : "alert"}
@@ -298,8 +347,7 @@ export function WhatsAppWelcomeSettings() {
     <WhatsAppWelcomeView
       load={load}
       draft={draft}
-      // Replacing a row that cannot be read: whatever is saved replaces it,
-      // switched off and empty included.
+      // Replacing a row that cannot be read: whatever is saved replaces it.
       dirty={load === "replacing" || !same(draft, saved)}
       busy={busy}
       notice={notice}

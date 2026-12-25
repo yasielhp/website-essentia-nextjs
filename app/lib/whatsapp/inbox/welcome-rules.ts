@@ -54,7 +54,8 @@ export function isWelcomeKind(kind: unknown): boolean {
   return (WELCOME_KINDS as readonly unknown[]).includes(kind);
 }
 
-export type WelcomeLocale = "es" | "en";
+export const WELCOME_LOCALES = ["es", "en"] as const;
+export type WelcomeLocale = (typeof WELCOME_LOCALES)[number];
 
 /**
  * One message that may earn a welcome: the first of a conversation in a
@@ -94,8 +95,8 @@ const textField = z.string().transform((raw, ctx) => {
 
 /**
  * What the Settings card saves and the webhook reads: STRICT, so nothing the
- * browser invents rides along. An empty text is allowed (that language sends
- * nothing); there are no variables, no name and no placeholder: the
+ * browser invents rides along. An empty text can be READ (that language sends
+ * nothing) but not saved (`missingWelcomeTexts`); there are no variables, no name and no placeholder: the
  * conversation's contact link is a display link and is never trusted to say
  * who a person is.
  */
@@ -106,6 +107,11 @@ export const welcomeSettingSchema = z.strictObject({
 });
 
 export type WelcomeSetting = z.output<typeof welcomeSettingSchema>;
+
+/** The languages with no text: both are required to save, switched on or off. */
+export function missingWelcomeTexts(setting: WelcomeSetting): WelcomeLocale[] {
+  return WELCOME_LOCALES.filter((locale) => setting[locale].trim() === "");
+}
 
 /** Switched off, with no text: what is read when nothing was saved or it cannot be read. */
 export const WELCOME_OFF: WelcomeSetting = { enabled: false, es: "", en: "" };
