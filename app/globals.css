@@ -168,6 +168,23 @@
     /* Coincide con el fondo del footer para que el overscroll en mobile no muestre blanco */
     background-color: var(--color-petroleum-700);
   }
+
+  /* iOS dibuja los campos de fecha y hora con un ancho mínimo propio que no
+     respeta el `width` y los saca de la pantalla. Solo en iOS (lo único que
+     conoce `-webkit-touch-callout`): los demás conservan su aspecto. */
+  @supports (-webkit-touch-callout: none) {
+    input:is(
+      [type="date"],
+      [type="time"],
+      [type="datetime-local"],
+      [type="month"]
+    ) {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
 }
 
 /* ─── Editor de correos: la línea sobre el título ──────────── */

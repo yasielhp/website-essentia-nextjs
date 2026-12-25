@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { EmailInput } from "@/components/ui/email-input";
+import { OptionSelect } from "@/components/ui/option-select";
 import {
   Field,
   inputClass,
@@ -121,6 +122,9 @@ export function GiftCardFields({ values, errors, onChange }: FieldsProps) {
   );
 }
 
+/** The select of when it is sent: not a judged field, so no `fieldId` of its own. */
+const DELIVERY_ID = "gift-delivery";
+
 /** Where the card is sent and when, and where the buyer gets her receipt. */
 export function GiftDeliveryFields({
   values,
@@ -161,28 +165,27 @@ export function GiftDeliveryFields({
         <p className="text-petroleum-400 text-xs">{t("dataNote")}</p>
       </div>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-petroleum-500 mb-1 text-sm font-medium">
-          {t("fields.delivery")}
-        </legend>
-        {(["now", "date"] as const).map((option) => (
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
           <label
-            key={option}
-            className="text-petroleum-700 flex cursor-pointer items-center gap-3 text-sm"
+            htmlFor={DELIVERY_ID}
+            className="text-petroleum-500 text-sm font-medium"
           >
-            <input
-              type="radio"
-              name="gift-delivery"
-              value={option}
-              checked={values.delivery === option}
-              onChange={() => onChange("delivery", option)}
-              className="accent-petroleum-700 size-4"
-            />
-            {t(option === "now" ? "fields.deliveryNow" : "fields.deliveryDate")}
+            {t("fields.delivery")}
           </label>
-        ))}
+          <OptionSelect
+            id={DELIVERY_ID}
+            tone="sand"
+            value={values.delivery}
+            options={[
+              { value: "now", label: t("fields.deliveryNow") },
+              { value: "date", label: t("fields.deliveryDate") },
+            ]}
+            onChange={(value) => onChange("delivery", value)}
+          />
+        </div>
         {values.delivery === "date" && (
-          <div className="flex flex-col gap-2 sm:max-w-xs">
+          <div className="flex flex-col gap-2">
             <Field
               label={t("fields.deliverOn")}
               id={fieldId("deliverOn")}
@@ -207,7 +210,7 @@ export function GiftDeliveryFields({
             </p>
           </div>
         )}
-      </fieldset>
+      </div>
 
       <div className="border-sand-200 flex flex-col gap-2 border-t pt-6">
         <Field

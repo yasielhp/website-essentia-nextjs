@@ -86,6 +86,11 @@ const MENU_LIST_CLASS: Record<"start" | "end", Record<Side, string>> = {
 const ICON_BOX =
   "bg-sand-100 text-petroleum-500 flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5";
 
+const TONE_CLASS = {
+  white: "border-sand-200 bg-white",
+  sand: "border-sand-300 bg-sand-100",
+};
+
 const BADGE =
   "bg-sand-100 text-petroleum-400 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap";
 
@@ -122,6 +127,8 @@ type Props<T extends string> = {
     /** Which edge of the button the list lines up with: `end` (the default, a button at the right) or `start` (a button at the left). */
     align?: "start" | "end";
   };
+  /** How the button looks: white (the default), or as the sand fields of the public forms it sits among. */
+  tone?: "white" | "sand";
   /** The field was refused: announced as invalid, and what a form looks for to focus the first error. */
   invalid?: boolean;
   /**
@@ -158,6 +165,7 @@ export function OptionSelect<T extends string>({
   placeholder,
   ariaDescribedBy,
   iconTrigger,
+  tone = "white",
   invalid = false,
   searchableFrom = 8,
   searchLabel = "Search",
@@ -310,7 +318,7 @@ export function OptionSelect<T extends string>({
         className={
           iconTrigger
             ? iconTrigger.className
-            : "border-sand-200 focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border bg-white px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400"
+            : `${TONE_CLASS[tone]} focus:border-petroleum-400 focus:ring-petroleum-100 flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left outline-none focus:ring-2 disabled:opacity-60 aria-[invalid=true]:border-red-400`
         }
       >
         {iconTrigger ? (

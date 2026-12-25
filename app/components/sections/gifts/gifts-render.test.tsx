@@ -373,10 +373,16 @@ describe("the fields", () => {
         f.dataNote,
         f.fields.delivery,
         f.fields.deliveryNow,
-        f.fields.deliveryDate,
         f.fields.senderEmail,
         f.receiptNote,
       ]);
+      // When it goes is a select, closed on what is chosen.
+      expect(html).toContain('for="gift-delivery"');
+      expect(html).toMatch(
+        /<button[^>]*id="gift-delivery"[^>]*role="combobox"/,
+      );
+      expect(html).not.toContain('type="radio"');
+      expect(html).not.toContain(`>${f.fields.deliveryDate}<`);
       // No date picker until a date is chosen.
       expect(html).not.toContain('type="date"');
       expect(html).not.toContain(f.fields.deliverOn);
@@ -388,6 +394,7 @@ describe("the fields", () => {
         {},
         locale,
       );
+      expect(html).toContain(`>${f.fields.deliveryDate}<`);
       expect(html).toContain('type="date"');
       expect(html).toContain('min="2026-12-07"');
       expect(html).toContain('max="2027-03-07"');
