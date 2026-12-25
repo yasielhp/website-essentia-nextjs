@@ -3,9 +3,9 @@ import { WaysCards } from "@/components/sections/booking/booking-ways";
 
 /**
  * The head of the gifts page, laid out as the booking page's (the owner's,
- * 2026-12-25): the source document's headline (page 5) with its one line under
- * it, and the same two cards over the steps, the first saying what is done
- * here and the second offering advice on WhatsApp.
+ * 2026-12-25): a short headline, how it is done in one line under it, and the
+ * same two cards over the steps, the first saying what is done here and the
+ * second offering advice on WhatsApp.
  */
 export function GiftsHeader() {
   const t = useTranslations("gifts");

@@ -84,15 +84,19 @@ describe("what the copy may not say", () => {
   });
 });
 
-describe("the source document's words", () => {
-  test("the head of the page (page 5), in Spanish, letter for letter", () => {
-    expect(esGifts.header.title).toBe("Regala una experiencia Essentia");
-    expect(esGifts.header.tagline).toBe("Regala tiempo. Regala cuidado.");
+describe("the head of the page", () => {
+  test("the words the owner chose (2026-12-25), in Spanish, letter for letter", () => {
+    expect(esGifts.header.title).toBe("Regala bienestar.");
+    expect(esGifts.header.tagline).toBe(
+      "Elige un tratamiento, escribe tu dedicatoria y enviaremos la tarjeta por correo el día que prefieras.",
+    );
     expect(esGifts.meta.description).toBe(
-      "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
+      "Regala un tratamiento de Essentia con una tarjeta personalizada. Elige el servicio, escribe tu dedicatoria y decide qué día la enviamos por correo.",
     );
   });
+});
 
+describe("the source document's words", () => {
   test("the card (pages 5 and 6), in Spanish, letter for letter", () => {
     const c = esGifts.card;
     expect(c.brand).toBe("essentia");

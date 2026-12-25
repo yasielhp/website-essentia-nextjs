@@ -135,14 +135,16 @@ const studio = (
 describe("the head of the page", () => {
   const WORDS = {
     es: {
-      title: "Regala una experiencia Essentia",
-      tagline: "Regala tiempo. Regala cuidado.",
+      title: "Regala bienestar.",
+      tagline:
+        "Elige un tratamiento, escribe tu dedicatoria y enviaremos la tarjeta por correo el día que prefieras.",
       card: "Tarjeta regalo",
       body: "Elige el tratamiento que quieres regalar y el momento que prefieras",
     },
     en: {
-      title: "Give an Essentia experience",
-      tagline: "Give time. Give care.",
+      title: "Give wellbeing.",
+      tagline:
+        "Choose a treatment, write your message and we will email the card on the day you prefer.",
       card: "Gift card",
       body: "Choose the treatment you want to give and the moment you prefer",
     },
