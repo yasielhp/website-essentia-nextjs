@@ -1708,7 +1708,7 @@
     },
     "mcp": {
       "title": "Conectar con ChatGPT o Claude",
-      "hint": "Deja que un asistente consulte los servicios y la disponibilidad de Essentia y prepare borradores del blog. No hay claves que copiar: el asistente te pedirá iniciar sesión y aprobar.",
+      "hint": "Deja que un asistente consulte Essentia, prepare borradores del blog y, si lo permites, gestione reservas, contactos, bonos, cupones y tarjetas regalo según tu cargo. No hay claves que copiar: el asistente te pedirá iniciar sesión y aprobar.",
       "urlLabel": "Dirección del servidor MCP",
       "copy": "Copiar",
       "copied": "Copiado",

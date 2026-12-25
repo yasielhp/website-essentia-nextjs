@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { createAuthClient } from "@/lib/auth-client";
 import { classifyAuthError, withTimeout } from "@/lib/auth-session";
 import { ACCESS_TOKEN_COOKIE, isTokenExpiring } from "@/lib/session-cookies";
+import { VerifiedCaller } from "@/lib/verified-caller";
 import type { UserRole } from "@/types";
 
 /**
@@ -152,6 +153,18 @@ export async function requestAccessToken(): Promise<string | null> {
 export async function authenticate(
   tokenArgument: string | null | undefined,
 ): Promise<AuthContext> {
+  // An assistant's call: its OAuth token was verified and the role read from
+  // `profiles` for this very request (`verified-caller.ts`).
+  const caller: unknown = tokenArgument;
+  if (caller instanceof VerifiedCaller) {
+    return {
+      userId: caller.userId,
+      role: caller.role,
+      email: null,
+      verifiedEmail: null,
+    };
+  }
+
   // A token the caller read long before sending it (a dialog left open past
   // its expiry) is judged by its own `exp` first: the proxy has renewed the
   // request's cookie, which serves better than a token that is certainly

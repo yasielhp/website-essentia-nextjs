@@ -27,12 +27,17 @@ const params = {
 
 function draw(
   locale: "es" | "en",
-  flags: { canDraft: boolean; mayAddDraft: boolean },
+  flags: { canDraft: boolean; mayAddDraft: boolean; mayAddManage?: boolean },
 ) {
   const messages = { oauth: locale === "es" ? esOauth : enOauth };
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <AuthorizeConsent allowed params={params} {...flags} />
+      <AuthorizeConsent
+        allowed
+        params={params}
+        mayAddManage={false}
+        {...flags}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -51,6 +56,17 @@ describe("the consent screen", () => {
       const html = draw(locale, { canDraft: false, mayAddDraft: true });
       expect(html).not.toContain(t.canDraft);
       expect(html).toContain(t.addDraft);
+      expect(html).toContain('type="checkbox"');
+      expect(html).not.toContain("checked");
+    });
+
+    test(`${locale}: managing everything else is a box of its own, unticked`, () => {
+      const html = draw(locale, {
+        canDraft: true,
+        mayAddDraft: false,
+        mayAddManage: true,
+      });
+      expect(html).toContain(t.addManage);
       expect(html).toContain('type="checkbox"');
       expect(html).not.toContain("checked");
     });

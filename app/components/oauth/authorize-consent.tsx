@@ -24,6 +24,7 @@ export function AuthorizeConsent({
   allowed,
   canDraft,
   mayAddDraft,
+  mayAddManage,
   params,
 }: {
   /** Whether this person's role may connect an assistant at all. */
@@ -32,12 +33,15 @@ export function AuthorizeConsent({
   canDraft: boolean;
   /** Not asked for, but her role may hold it: offered as a box she ticks. */
   mayAddDraft: boolean;
+  /** Her role may hold the write of everything else: its own box, unticked. */
+  mayAddManage: boolean;
   params: Params;
 }) {
   const t = useTranslations("oauth.consent");
   const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [addDraft, setAddDraft] = useState(false);
+  const [addManage, setAddManage] = useState(false);
 
   async function decide(decision: "allow" | "deny") {
     setBusy(decision);
@@ -46,6 +50,7 @@ export function AuthorizeConsent({
       decision,
       ...params,
       addBlogWrite: mayAddDraft && addDraft,
+      addManageWrite: mayAddManage && addManage,
     });
     if (result.url) {
       window.location.assign(result.url);
@@ -68,6 +73,14 @@ export function AuthorizeConsent({
               label={t("addDraft")}
               checked={addDraft}
               onChange={(event) => setAddDraft(event.target.checked)}
+              disabled={busy !== null}
+            />
+          )}
+          {mayAddManage && (
+            <Checkbox
+              label={t("addManage")}
+              checked={addManage}
+              onChange={(event) => setAddManage(event.target.checked)}
               disabled={busy !== null}
             />
           )}

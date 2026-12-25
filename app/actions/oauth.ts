@@ -39,6 +39,8 @@ export async function decideAuthorization(input: {
   resource?: string | null;
   /** She ticked «also create and edit blog drafts» (offered only when not asked for). */
   addBlogWrite?: boolean;
+  /** She ticked «also manage bookings, vouchers, coupons and gift cards». */
+  addManageWrite?: boolean;
 }): Promise<{ url: string | null; error: "invalid" | "forbidden" | null }> {
   const client = await getClient(input.clientId);
   const checked = checkAuthorizeRequest(
@@ -73,12 +75,13 @@ export async function decideAuthorization(input: {
     return { url: null, error: "forbidden" };
   }
 
-  // What was asked, plus the blog's write scope only when she ticked it on the
+  // What was asked, plus the write scopes only as she ticked them on the
   // screen; capped by her role either way.
   const scope = consentScope(
     params.scope,
     role,
     input.addBlogWrite === true,
+    input.addManageWrite === true,
   ).join(" ");
   const code = await issueCode({
     clientId: params.clientId,

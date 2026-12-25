@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { getAppUrl } from "@/lib/env";
-import { insufficientScopeChallenge, securitySchemesFor } from "./auth-meta";
+import {
+  BLOG_WRITE_SCOPE,
+  MANAGE_WRITE_SCOPE,
+  insufficientScopeChallenge,
+  securitySchemesFor,
+  type WriteScope,
+} from "./auth-meta";
 import {
   TOOL_ACCESS,
   roleAllowed,
@@ -71,25 +77,52 @@ export function denyUnless(
     : fail("Forbidden: your Essentia account is not allowed to use this tool.");
 }
 
-const WRITE_SCOPE = "blog:write";
-
 /**
  * Writes also need the scope the connection was granted, on top of the role.
  * The refusal carries the challenge ChatGPT reads to authorize again with the
  * missing scope (`_meta["mcp/www_authenticate"]`), so the person is asked
  * instead of being told to reconnect by hand.
  */
-export function writeDenied(extra: ToolExtra): ToolResult | null {
-  if (authOf(extra)?.scopes.includes(WRITE_SCOPE)) return null;
+export function writeDenied(
+  extra: ToolExtra,
+  scope: WriteScope = BLOG_WRITE_SCOPE,
+): ToolResult | null {
+  const held = authOf(extra)?.scopes ?? [];
+  if (held.includes(scope)) return null;
   return {
     ...fail(
-      "Unauthorized: this connection cannot write. Reconnect the server from your assistant and allow access when asked.",
+      "Unauthorized: this connection cannot write. Reconnect the server from your assistant and allow access when asked (tick the box that allows it).",
     ),
     _meta: {
       "mcp/www_authenticate": [
-        insufficientScopeChallenge(getAppUrl().replace(/\/$/, "")),
+        insufficientScopeChallenge(getAppUrl().replace(/\/$/, ""), scope, held),
       ],
     },
+  };
+}
+
+/** What MCP lets a tool say about itself, so an assistant knows when to ask. */
+export type ToolAnnotations = {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+};
+
+const READER = /^(list|get|search)_/;
+
+/** A reader says it only reads; anything else is taken for the worst. */
+export function annotationsFor(
+  name: string,
+  given?: ToolAnnotations,
+): ToolAnnotations {
+  if (READER.test(name)) return { readOnlyHint: true, openWorldHint: false };
+  return {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+    ...given,
   };
 }
 
@@ -101,6 +134,7 @@ export type ToolServer = {
       title: string;
       description: string;
       inputSchema: z.ZodRawShape;
+      annotations?: ToolAnnotations;
       _meta?: Record<string, unknown>;
     },
     callback: (args: never, extra: never) => unknown,
@@ -111,7 +145,8 @@ export type ToolServer = {
  * Registers a tool behind its role.
  *
  * The roles come from `TOOL_ACCESS`, by name, so a tool cannot be added without
- * saying who may use it. `needsWrite` also demands the write scope. A handler
+ * saying who may use it. `needsWrite` also demands the blog's write scope and
+ * `needsManage` the other one. A handler
  * that throws answers with a plain error instead of taking the request down,
  * and what it throws is never echoed: it could carry a query or a name.
  */
@@ -123,6 +158,8 @@ export function defineTool<S extends z.ZodRawShape>(
     description: string;
     inputSchema?: S;
     needsWrite?: boolean;
+    needsManage?: boolean;
+    annotations?: ToolAnnotations;
   },
   handler: (
     args: z.infer<z.ZodObject<S>>,
@@ -130,6 +167,11 @@ export function defineTool<S extends z.ZodRawShape>(
   ) => Promise<ToolResult> | ToolResult,
 ): void {
   const roles = TOOL_ACCESS[name];
+  const write: WriteScope | null = config.needsManage
+    ? MANAGE_WRITE_SCOPE
+    : config.needsWrite
+      ? BLOG_WRITE_SCOPE
+      : null;
   server.registerTool(
     name,
     {
@@ -139,14 +181,12 @@ export function defineTool<S extends z.ZodRawShape>(
       // What the tool needs, for assistants that ask per tool (OpenAI's
       // `securitySchemes`, mirrored under `_meta`, the place its own SDK
       // examples use and the only one this SDK lists).
-      _meta: {
-        securitySchemes: securitySchemesFor(config.needsWrite === true),
-      },
+      annotations: annotationsFor(name, config.annotations),
+      _meta: { securitySchemes: securitySchemesFor(write) },
     },
     (async (args: z.infer<z.ZodObject<S>>, extra: ToolExtra) => {
       const denied =
-        denyUnless(extra, roles) ??
-        (config.needsWrite ? writeDenied(extra) : null);
+        denyUnless(extra, roles) ?? (write ? writeDenied(extra, write) : null);
       if (denied) return denied;
 
       const info = authOf(extra)!;

@@ -6,7 +6,16 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
  * rule is tested on its own and `server.ts` only has to apply them.
  */
 
-export const SUPPORTED_SCOPES = ["mcp:read", "blog:write"] as const;
+/**
+ * `essentia:write` changes bookings, contacts, vouchers, coupons and gift
+ * cards. It moves money, so it is never granted by default: see `grantedScopes`
+ * and `consentScope`.
+ */
+export const SUPPORTED_SCOPES = [
+  "mcp:read",
+  "blog:write",
+  "essentia:write",
+] as const;
 export type OAuthScope = (typeof SUPPORTED_SCOPES)[number];
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
@@ -104,8 +113,10 @@ export function scopesForRole(role: string | null | undefined): OAuthScope[] {
 }
 
 /**
- * The scopes a connection ends up with: those asked for (all the role allows,
- * when the client asks for none) that this role may actually hold.
+ * The scopes a connection ends up with: those asked for (all the role allows
+ * but `essentia:write`, when the client asks for none) that this role may
+ * actually hold. This also reads what a token stores, so a connection with no
+ * scope written down never gains that write.
  */
 export function grantedScopes(
   requested: string | null | undefined,
@@ -117,7 +128,9 @@ export function grantedScopes(
     .filter((s): s is OAuthScope =>
       (SUPPORTED_SCOPES as readonly string[]).includes(s),
     );
-  if (asked.length === 0) return allowed;
+  if (asked.length === 0) {
+    return allowed.filter((s) => s !== "essentia:write");
+  }
   return allowed.filter((s) => asked.includes(s));
 }
 
@@ -128,6 +141,8 @@ export function grantedScopes(
  * so the screen offers it as an explicit choice of hers (an authorization
  * server may grant other scopes than those requested on the resource owner's
  * instruction, RFC 6749 section 3.3; the token answer says which).
+ * `mayAddManage`: `essentia:write` is ALWAYS a box of its own, unticked,
+ * whether or not the assistant asked for it.
  *
  * Why (2026-12-10): ChatGPT keeps asking for the scope it learned when the
  * connector was set up (`mcp:read`, from the challenge of that day), even
@@ -137,23 +152,33 @@ export function grantedScopes(
 export function consentChoices(
   requested: string | null | undefined,
   role: string | null | undefined,
-): { canDraft: boolean; mayAddDraft: boolean } {
+): { canDraft: boolean; mayAddDraft: boolean; mayAddManage: boolean } {
   const canDraft = grantedScopes(requested, role).includes("blog:write");
   return {
     canDraft,
     mayAddDraft: !canDraft && scopesForRole(role).includes("blog:write"),
+    mayAddManage: scopesForRole(role).includes("essentia:write"),
   };
 }
 
-/** The scope to grant on Allow: what was asked, plus the blog's write scope when she ticked it. */
+/**
+ * The scope to grant on Allow: what was asked, plus the blog's write scope when
+ * she ticked it, and `essentia:write` only when she ticked its box.
+ */
 export function consentScope(
   requested: string | null | undefined,
   role: string | null | undefined,
   addBlogWrite: boolean,
+  addManageWrite = false,
 ): OAuthScope[] {
   const asked = (requested ?? "").trim();
-  if (!addBlogWrite || asked === "") return grantedScopes(asked, role);
-  return grantedScopes(`${asked} blog:write`, role);
+  const granted = new Set(grantedScopes(asked, role));
+  if (addBlogWrite && scopesForRole(role).includes("blog:write")) {
+    granted.add("blog:write");
+  }
+  granted.delete("essentia:write");
+  if (addManageWrite) granted.add("essentia:write");
+  return scopesForRole(role).filter((scope) => granted.has(scope));
 }
 
 // ─── Lifetimes ────────────────────────────────────────────────

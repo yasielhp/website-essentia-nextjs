@@ -181,6 +181,7 @@ export function registerBlogTools(server: ToolServer): void {
       title: "Create Blog Category",
       description:
         "Create a blog category. Requires the blog:write scope. Slugs are lowercase-with-hyphens and unique.",
+      annotations: { destructiveHint: false },
       needsWrite: true,
       inputSchema: {
         name: z.string().trim().min(1).max(BLOG_LIMITS.categoryName),
@@ -330,6 +331,7 @@ export function registerBlogTools(server: ToolServer): void {
       title: "Create Blog Draft",
       description:
         "Create a blog post as a DRAFT (never published) in English and Spanish. Requires the blog:write scope. category_id must be an existing category; author_id (optional) an active author from list_blog_authors. Send a request_id (8-120 letters, digits, '.', '_', ':' or '-') to make a retry safe: a second call with the same request_id returns the draft the first one created and writes nothing. Returns the id and the dashboard URL where a person reviews, uploads the cover image (images cannot be uploaded through this tool; cover_image_url and seo_og_image_url only accept an already-hosted https image) and publishes. Slugs are lowercase-with-hyphens and unique.",
+      annotations: { destructiveHint: false },
       needsWrite: true,
       inputSchema: {
         ...postFields,
