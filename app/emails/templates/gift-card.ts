@@ -3,9 +3,14 @@ import { contact } from "../../constants/contact";
 import { escapeHtml } from "@/lib/campaigns/body-html";
 
 /**
- * The gift card, as the recipient receives it: a petrol-green card (the colours
- * of the site) with the treatment, the dedication, the code and the day it
+ * The gift card, as the recipient receives it: the treatment's picture and,
+ * under it, a petrol-green card (the colours of the site) with the treatment, the dedication, the code and the day it
  * stops working, and how to use it.
+ *
+ * The words are UNDER the picture and not over it as on the site: several mail
+ * programs (Outlook's) draw no background picture, and many hide pictures until
+ * they are asked for. So nothing is said only by the picture (its `alt` is
+ * empty) and the card reads the same without it.
  *
  * A plain template, NOT part of the editable-message catalogue (like the
  * account codes): the code is the whole message, and a card that cannot be
@@ -92,6 +97,7 @@ export function giftCardEmail({
   message,
   code,
   expiresOn,
+  photo = null,
   locale = "es",
 }: {
   recipientName: string;
@@ -103,11 +109,21 @@ export function giftCardEmail({
   code: string;
   /** The last day it works, already formatted for the reader. */
   expiresOn: string;
+  /** The absolute address of the treatment's picture (`giftEmailPhoto`). */
+  photo?: string | null;
   locale?: "es" | "en";
 }): string {
   const t = COPY[locale];
   const dedication = message?.trim()
     ? `<p style="margin:18px 0 0;font-size:15px;font-style:italic;color:#f0ede6;line-height:1.6;">&ldquo;${escapeHtml(message.trim())}&rdquo;</p>`
+    : "";
+  // `bgcolor` under it too, so a hidden picture leaves no white band.
+  const picture = photo
+    ? `<tr>
+          <td bgcolor="#103838" style="padding:0;border-radius:12px 12px 0 0;">
+            <img src="${escapeHtml(photo)}" alt="" width="496" style="display:block;width:100%;height:auto;border:0;border-radius:12px 12px 0 0;" />
+          </td>
+        </tr>`
     : "";
 
   return emailBase({
@@ -115,8 +131,9 @@ export function giftCardEmail({
     preheader: escapeHtml(t.preheader(senderName)),
     body: `
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#103838;border-radius:12px;margin-bottom:24px;">
+        ${picture}
         <tr>
-          <td align="center" bgcolor="#103838" style="padding:36px 28px;text-align:center;">
+          <td align="left" bgcolor="#103838" style="padding:32px 28px;border-radius:${photo ? "0 0 12px 12px" : "12px"};text-align:left;">
             <p style="margin:0 0 6px;font-size:26px;font-weight:500;letter-spacing:2px;color:#f0ede6;">essentia</p>
             <p style="margin:0 0 24px;font-size:12px;font-weight:600;letter-spacing:3px;color:#c2baa5;">${t.cardLabel}</p>
             <p style="margin:0 0 8px;font-size:24px;font-weight:600;color:#f0ede6;line-height:1.3;">${escapeHtml(treatment)}</p>

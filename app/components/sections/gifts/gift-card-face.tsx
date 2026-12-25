@@ -13,7 +13,7 @@ import type { GiftCatalogItem } from "./catalog-model";
  * own box and not the card: a card that hides its overflow would not grow.
  *
  * It carries NO PRICE, as the card that is emailed does not: what was paid is
- * the buyer's business. The code is the example shape (`ESS-XXXXXXXX`), since
+ * the buyer's business. Where the code goes it says that it comes on the card:
  * the real one is drawn when the payment is confirmed and nothing here knows
  * it. What the buyer typed is drawn as TEXT: React escapes it, and the schema
  * has already refused markup.
@@ -93,7 +93,7 @@ export function GiftCardFace({
       </div>
 
       <div className="text-sand-200 flex flex-col gap-1 text-xs sm:max-w-[60%]">
-        <p className="tracking-[0.2em]">{t("code")}</p>
+        <p>{t("code")}</p>
         <p>{t("site")}</p>
       </div>
     </div>

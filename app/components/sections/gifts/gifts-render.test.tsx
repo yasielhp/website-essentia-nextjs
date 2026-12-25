@@ -253,7 +253,7 @@ describe("the card the recipient gets", () => {
       expect(html).toContain(c.toEmpty);
       expect(html).toContain(c.fromEmpty);
       expect(html).toContain(c.messageEmpty);
-      expect(html).toContain("ESS-XXXXXXXX");
+      expect(html).toContain(c.code);
       expect(html).toContain("essentiawellnessclub.com");
       expect(html).toContain(c.label);
       expect(html).toContain(">essentia<");
@@ -602,7 +602,7 @@ describe("the steps", () => {
       expect(html).not.toContain('disabled=""');
       expect(html).not.toContain(g.catalog.placeholder);
       // The card itself is not beside the fields: it has its own step.
-      expect(html).not.toContain("ESS-XXXXXXXX");
+      expect(html).not.toContain(g.card.code);
       expect(html).not.toContain("PRICE-");
     });
 

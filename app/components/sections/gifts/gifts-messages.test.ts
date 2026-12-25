@@ -106,7 +106,7 @@ describe("the source document's words", () => {
     expect(c.toEmpty).toBe("Para: [Nombre]");
     expect(c.fromEmpty).toBe("De: [Nombre]");
     expect(c.messageEmpty).toBe("[Dedicatoria personalizada]");
-    expect(c.code).toBe("Código: ESS-XXXXXXXX");
+    expect(c.code).toBe("Código: lo recibirá en su tarjeta");
     expect(c.site).toBe("essentiawellnessclub.com");
     expect(c.copy["essentia-signature"].phrase).toBe(
       "Un tiempo exclusivamente para ti.",

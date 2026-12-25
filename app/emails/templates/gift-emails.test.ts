@@ -76,6 +76,16 @@ describe("the gift card email", () => {
     expect(html).toContain("A &amp; B");
   });
 
+  test("the treatment's picture goes over the card, and says nothing by itself", () => {
+    const photo = "https://www.essentiawellnessclub.com/images/x.jpg";
+    const html = giftCardEmail({ ...card, photo, locale: "es" });
+    expect(html).toContain(`<img src="${photo}" alt=""`);
+    expect(html.indexOf(photo)).toBeLessThan(html.indexOf("TARJETA REGALO"));
+    // Without one there is no empty frame: only the header's logo is left.
+    const plain = giftCardEmail({ ...card, locale: "es" });
+    expect(plain.match(/<img/g)).toHaveLength(1);
+  });
+
   test("no dedication prints no empty quotation", () => {
     for (const message of [null, "", "   "]) {
       const html = giftCardEmail({ ...card, message, locale: "es" });

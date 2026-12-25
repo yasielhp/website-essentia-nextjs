@@ -7,6 +7,7 @@ import {
 } from "@/emails/templates/gift-receipt";
 import { formatLongDate } from "@/lib/format-date";
 import { formatPrice } from "@/utils/format";
+import { giftEmailPhoto } from "./email-photo";
 import { DELIVERY_HOUR_CANARY, canaryHour, canaryToday } from "./rules";
 
 /**
@@ -254,6 +255,7 @@ function cardEmail(row: GiftRow): Email {
       message: row.message,
       code: row.code ?? "",
       expiresOn: formatLongDate(row.expires_at, locale),
+      photo: giftEmailPhoto(row.treatment_name),
       locale,
     }),
     // The card is for its recipient alone: the code is worth a session, and a
