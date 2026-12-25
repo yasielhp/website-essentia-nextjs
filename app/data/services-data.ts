@@ -43,7 +43,7 @@ export const bookableServices: BookableService[] = [
     category: "wellness",
     title: "Manual Therapies",
     description: "Precise manual work to release tension and restore mobility.",
-    durations: ["30 min", "120 min"],
+    durations: ["30 min", "150 min"],
     image: "/images/menu/manual-therapies-900x400.webp",
   },
   {
@@ -692,7 +692,7 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
           "Intensive hydration, release of tension and deep relaxation.",
       },
     ],
-    durations: ["120 min"],
+    durations: ["150 min"],
     image: "/images/wellness/treatments/essentia-signature-1920x1080.webp",
     thumbnail:
       "/images/wellness/treatments/cards/essentia-signature-1200x675.webp",

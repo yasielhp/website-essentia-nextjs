@@ -67,10 +67,8 @@ export type ResumedBooking = {
   serviceId: string;
   tierId: string;
   tierLabel: string | null;
-  /** `"60 min"`, the RESERVED length: the free hours are asked with it. */
+  /** `"60 min"`. */
   duration: string | null;
-  /** What the form shows instead, when the session type advertises another. */
-  shownDuration?: string;
   price: number | null;
   priceOnline: number | null;
   staffId: string | null;

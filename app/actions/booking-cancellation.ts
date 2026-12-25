@@ -19,7 +19,6 @@ import {
 } from "@/lib/bookings/refunds";
 import { settleBonusOnCancel } from "@/lib/bonuses/settle";
 import { settleGiftOnCancel } from "@/lib/gifts/settle";
-import { readClientDuration } from "@/lib/session-types/announced-read";
 
 const SELECT =
   "id, service_id, service_title, date, time, duration, status, first_name, last_name, email, staff_id, payment_mode, service_tiers(label)";
@@ -72,11 +71,7 @@ export async function fetchCancellableBooking(
     sessionType: booking.service_tiers?.label ?? null,
     date: booking.date,
     time: booking.time,
-    duration: await readClientDuration(
-      getAdminClient().database,
-      booking.id,
-      booking.duration,
-    ),
+    duration: booking.duration,
     status: booking.status,
     firstName: booking.first_name,
     cancellable,
@@ -222,11 +217,7 @@ export async function cancelBookingByToken(
     try {
       const date = formatLongDate(booking.date, locale);
       const sessionType = booking.service_tiers?.label ?? null;
-      const duration = await readClientDuration(
-        db,
-        booking.id,
-        booking.duration,
-      );
+      const duration = booking.duration;
       // The admin's version of the message, if they edited it; otherwise (or
       // if reading it fails) `legacy` and the email goes out as it always has.
       const custom = await renderMessageEmail({

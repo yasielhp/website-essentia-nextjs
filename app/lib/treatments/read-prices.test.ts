@@ -147,7 +147,7 @@ describe("readTierSnapshot", () => {
       {
         table: "service_tiers",
         columns:
-          "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
+          "label, duration_minutes, price_eur, price_center_eur, active, bookable",
         order: "sort_order",
       },
     ]);

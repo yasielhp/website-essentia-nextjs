@@ -1,4 +1,3 @@
-import { announcedMinutes } from "@/lib/session-types/announced";
 import { sameTreatment } from "@/lib/treatments/match";
 import type { SupportedLocale } from "@/utils/format";
 
@@ -26,6 +25,11 @@ export type TierPrice = {
   /** Null when the session type has no length set. */
   durationMinutes: number | null;
   priceEur: number;
+};
+
+const wholeMinutes = (value: unknown): number | null => {
+  const minutes = Number(value);
+  return Number.isInteger(minutes) && minutes > 0 ? minutes : null;
 };
 
 const asAmount = (value: unknown): number | null => {
@@ -57,8 +61,10 @@ export function toTierPrices(rows: unknown): TierPrice[] {
     if (priceEur === null) continue;
     prices.push({
       label,
-      // The advertised length: what a card prints and is found by.
-      durationMinutes: announcedMinutes(row),
+      // What a card is found by.
+      durationMinutes: wholeMinutes(
+        (row as Record<string, unknown>).duration_minutes,
+      ),
       priceEur,
     });
   }

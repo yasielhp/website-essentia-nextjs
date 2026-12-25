@@ -905,30 +905,3 @@ describe("handoff_to_team", () => {
     }
   });
 });
-
-describe("a session type reserved for 150 minutes and advertised as 120", () => {
-  const signature: SessionType = {
-    ...TYPES[0]!,
-    durationMinutes: 150,
-    announcedMinutes: 120,
-  };
-
-  test("the free hours are asked with 150 and the model is told 120", async () => {
-    const { deps, calls } = fakeDeps({
-      listSessionTypes: async () => [signature],
-      availability: async (args) => {
-        calls.availability.push(args);
-        return {};
-      },
-    });
-    const listed = await call(tool("list_services", deps), {});
-    expect(listed.content).toContain('"duration_minutes":120');
-    const out = await call(tool("get_availability", deps), {
-      session_type_id: ID_MANUAL,
-      from_date: "2026-12-08",
-      to_date: "2026-12-10",
-    });
-    expect(calls.availability[0]).toMatchObject({ durationMinutes: 150 });
-    expect(out.json.duration_minutes).toBe(120);
-  });
-});

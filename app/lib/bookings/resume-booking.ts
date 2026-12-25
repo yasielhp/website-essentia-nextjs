@@ -15,7 +15,6 @@ import { sessionStartsAt } from "./cancellation-window";
 import type { ResumedBooking, ResumeResult } from "./resume-link";
 import { RESUME_TOKEN_MAX_LENGTH, verifyResumeToken } from "./resume-token";
 import type { Visitor } from "./visitor";
-import { announcedMinutes } from "@/lib/session-types/announced";
 
 /**
  * The link of the «payment not completed» email, answered: what the browser
@@ -102,7 +101,6 @@ type TierRow = {
   service_id: string | null;
   label: string | null;
   duration_minutes: number | null;
-  announced_minutes?: number | null;
   price_eur: number | string | null;
   price_center_eur: number | string | null;
   active: boolean | null;
@@ -215,7 +213,7 @@ async function work(
     const { data: tierData, error: tierError } = await db
       .from("service_tiers")
       .select(
-        "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
+        "id, service_id, label, duration_minutes, price_eur, price_center_eur, active, bookable",
       )
       .eq("id", row.tier_id)
       .maybeSingle();
@@ -241,10 +239,6 @@ async function work(
       tierLabel: tier.label ?? null,
       duration:
         tier.duration_minutes != null ? `${tier.duration_minutes} min` : null,
-      // Only when the session type advertises a length of its own.
-      ...(announcedMinutes(tier) !== tier.duration_minutes
-        ? { shownDuration: `${announcedMinutes(tier)} min` }
-        : {}),
       // As the session-type step hands them to the form.
       price: amount(tier.price_center_eur) ?? amount(tier.price_eur),
       priceOnline: amount(tier.price_eur) ?? amount(tier.price_center_eur),

@@ -46,7 +46,7 @@ export async function readTierSnapshot(
     read = await db
       .from("service_tiers")
       .select(
-        "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
+        "label, duration_minutes, price_eur, price_center_eur, active, bookable",
       )
       .eq("service_id", serviceId)
       .order("sort_order");

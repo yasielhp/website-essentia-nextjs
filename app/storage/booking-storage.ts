@@ -20,8 +20,6 @@ export type BookingStorage = {
   selectedTierPrice: number | null;
   selectedTierPriceOnline: number | null;
   selectedDuration: string | null;
-  /** The advertised length, when it differs from the one above. */
-  selectedShownDuration?: string | null;
   selectedDate: string | null;
   selectedTime: string | null;
   /** The member of staff the visitor picked, if the session type has any. */

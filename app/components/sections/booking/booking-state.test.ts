@@ -1,11 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { bookableServices } from "@/data/services-data";
-import {
-  initState,
-  bookingReducer,
-  offeredServices,
-  restoredMoment,
-} from "./booking-state";
+import { initState, offeredServices, restoredMoment } from "./booking-state";
 
 /**
  * How an abandoned booking comes back. The required box of the details step IS
@@ -235,26 +230,5 @@ describe("restoredMoment: a saved visit's day and hour", () => {
       date: null,
       time: null,
     });
-  });
-});
-
-describe("a session type that advertises another length", () => {
-  const select = (shownDuration?: string) =>
-    ({
-      type: "SELECT_TIER",
-      tierId: "tier-1",
-      label: "Essentia Signature",
-      duration: "150 min",
-      ...(shownDuration ? { shownDuration } : {}),
-      price: 350,
-      priceOnline: 350,
-    }) as const;
-
-  test("the free hours keep the reserved length; the summary has the advertised one, and loses it with the next choice", () => {
-    const start = initState({ slug: null, startStep: 0 });
-    const chosen = bookingReducer(start, select("120 min"));
-    expect(chosen.selectedDuration).toBe("150 min");
-    expect(chosen.selectedShownDuration).toBe("120 min");
-    expect(bookingReducer(chosen, select()).selectedShownDuration).toBeNull();
   });
 });
