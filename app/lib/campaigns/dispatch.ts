@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getAdminClient } from "@/lib/insforge-admin";
-import { getAppUrl } from "@/lib/env";
+import { getCampaignUrl } from "@/lib/env";
 import { sendEmailBatch } from "@/emails/send";
 import { campaignEmail } from "@/emails/templates/campaign";
 import {
@@ -411,7 +411,7 @@ export async function sendQueued(
   const mayWait = (ms: number) =>
     deadlineAt === undefined || now() + ms + START_MARGIN_MS <= deadlineAt;
   const content = campaign.content as CampaignContent;
-  const appUrl = getAppUrl();
+  const appUrl = getCampaignUrl();
   let sent = 0;
   let failed = 0;
   let unrecorded = 0;

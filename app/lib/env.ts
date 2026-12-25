@@ -26,6 +26,25 @@ export function getAppUrl(): string {
   return "http://localhost:3000";
 }
 
+const PUBLIC_SITE = "https://www.essentiawellnessclub.com";
+
+/**
+ * The origin a campaign's links are written with. The same, except that a
+ * campaign sent from somebody's own computer, or from a preview deployment,
+ * writes to real people from the real database: their links (the unsubscribe
+ * one above all) must open for them, so they are the live site's. On
+ * 2026-12-25 one went out to 35 people pointing at `localhost`.
+ */
+export function getCampaignUrl(): string {
+  const url = getAppUrl();
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  const reachable =
+    host.includes(".") &&
+    !host.endsWith(".vercel.app") &&
+    !/^[\d.]+$/.test(host);
+  return reachable ? url : PUBLIC_SITE;
+}
+
 /**
  * What a signing secret is for. `agent-key` does not sign: it is the secret
  * the key that SEALS the WhatsApp agent's model key is derived from

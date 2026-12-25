@@ -308,6 +308,21 @@ describe("sendQueued on email claims its rows before mailing them", () => {
     });
     expect(batches[0]![0]!.headers).not.toHaveProperty("List-Unsubscribe-Post");
   });
+
+  test("sent from somebody's own computer, the unsubscribe is still the live site's", async () => {
+    const before = process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    try {
+      const rows = [mailRow(1)];
+      await sendQueued(emailCampaign(), rows, { db: memoryDb(rows).db });
+    } finally {
+      process.env.NEXT_PUBLIC_APP_URL = before;
+    }
+    expect(batches[0]![0]!.headers).toEqual({
+      "List-Unsubscribe":
+        "<https://www.essentiawellnessclub.com/es/newsletter/unsubscribe?token=>",
+    });
+  });
 });
 
 describe("sendQueued on email: each recipient gets the version of her language", () => {

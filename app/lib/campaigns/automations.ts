@@ -1,6 +1,6 @@
 import { getAdminClient } from "@/lib/insforge-admin";
 type Db = ReturnType<typeof getAdminClient>["database"];
-import { getAppUrl } from "@/lib/env";
+import { getCampaignUrl } from "@/lib/env";
 import type { CampaignLocale, CampaignRow } from "@/types/campaign";
 import { resolveAudience as defaultResolveAudience } from "./audience";
 import {
@@ -284,7 +284,7 @@ async function recentPosts(): Promise<BlogPostSummary[]> {
     .order("published_at", { ascending: false })
     .limit(10);
   if (error) throw new Error(error.message);
-  const base = getAppUrl();
+  const base = getCampaignUrl();
   return ((data ?? []) as PostRow[])
     .filter((post) => post.published_at)
     .map((post) => ({
