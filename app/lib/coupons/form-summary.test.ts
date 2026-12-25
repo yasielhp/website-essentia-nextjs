@@ -16,9 +16,6 @@ const base = (extra: Partial<CouponFormState> = {}): CouponFormState => ({
   ...extra,
 });
 
-const TIER_A = "aaaaaaaa-1111-4222-8333-444455556666";
-const TIER_B = "bbbbbbbb-1111-4222-8333-444455556666";
-
 describe("treatments the discount would never apply to", () => {
   const services = buildScopeOptions(
     [{ id: "manual", title: "Manual", active: true }],

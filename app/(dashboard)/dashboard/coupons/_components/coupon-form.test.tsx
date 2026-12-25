@@ -544,7 +544,6 @@ describe("Cancel and Save are in the header, not at the bottom", () => {
 });
 
 describe("the fields the coupon cannot do without are marked", () => {
-  const html = render();
   test("code, name and discount carry the asterisk the dashboard's forms use; the optional ones do not", () => {
     const html = render({ coupon: view() });
     const label = (id: string) =>
