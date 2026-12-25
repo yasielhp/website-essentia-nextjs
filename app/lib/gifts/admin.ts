@@ -460,7 +460,7 @@ export async function redeemGiftCardCore(
 
       const { data, error } = await call.db
         .from("gift_cards")
-        .select("id, status, expires_at, redsys_order")
+        .select("id, status, expires_at, redsys_order, tier_id")
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("read");
@@ -469,6 +469,7 @@ export async function redeemGiftCardCore(
         status: string;
         expires_at: string | null;
         redsys_order: string | null;
+        tier_id: string;
       } | null;
       if (!card) return { ok: false, error: "not_found" };
       if (card.status === "redeemed") {
@@ -518,7 +519,7 @@ export async function redeemGiftCardCore(
       }
 
       if (bookingId) {
-        await payBookingWithCard(bookingId);
+        await payBookingWithCard(bookingId, card.tier_id);
         // Never throws: a history line that fails is not worth undoing a
         // redemption for.
         await recordBookingEvent({

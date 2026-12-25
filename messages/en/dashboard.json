@@ -445,7 +445,12 @@
         "saveFailed": "Failed to save booking.",
         "refundPaymentConflict": "This booking was paid online: do not change the payment while cancelling it. Cancel it leaving the payment as it is and, once you return the money, mark it as refunded on the booking.",
         "slotTaken": "This professional already has another booking at that time. Choose another time or professional.",
-        "partnerWindow": "You can only edit a booking up to 24 hours before the session. To change it now, contact the centre."
+        "partnerWindow": "You can only edit a booking up to 24 hours before the session. To change it now, contact the centre.",
+        "free": {
+          "has_payment": "This booking already has money collected: it cannot be made free.",
+          "prepaid_booking": "This booking is already paid with a voucher or a gift card.",
+          "has_coupon": "This booking carries a coupon: remove it before making it free."
+        }
       },
       "refund": {
         "inAdvance": "{amount} was paid online and the session is 24 hours or more away: saving records a pending refund of {amount} and emails the administrator the Redsys order number.",

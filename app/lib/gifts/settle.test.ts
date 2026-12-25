@@ -202,12 +202,13 @@ describe("redeemed by the team for a booking already made", () => {
     payment_status: "pending",
     payment_mode: "none",
     amount_paid_eur: 0,
+    tier_id: "tier-1",
     ...over,
   });
 
   test("one that took nothing is paid with the card: 0 € and confirmed", async () => {
     tables.bookings = [waiting()];
-    await settle.payBookingWithCard("b-1");
+    await settle.payBookingWithCard("b-1", "tier-1");
     expect(tables.bookings[0]).toMatchObject({
       status: "confirmed",
       payment_status: "paid",
@@ -222,9 +223,12 @@ describe("redeemed by the team for a booking already made", () => {
     ["a coupon", { coupon_id: "x" }],
     ["given away", { payment_mode: "free", payment_status: "paid" }],
     ["cancelled", { status: "cancelled" }],
+    ["still a draft", { status: "draft" }],
+    ["another session", { tier_id: "tier-2" }],
+    ["no mode (old, counted at its price)", { payment_mode: null }],
   ])("one with %s is left as it is", async (_what, over) => {
     tables.bookings = [waiting(over)];
-    await settle.payBookingWithCard("b-1");
+    await settle.payBookingWithCard("b-1", "tier-1");
     expect(tables.bookings[0]).toEqual(waiting(over));
   });
 });

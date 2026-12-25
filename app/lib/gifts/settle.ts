@@ -177,18 +177,22 @@ export async function retakeGiftOnReactivation(
 }
 
 /**
- * The booking the card was redeemed for, marked as paid with it. Conditional
- * on holding nothing; a waiting one is confirmed, as the redeem function does.
+ * The booking the card was redeemed for, marked as paid with it. Only for the
+ * card's own session, and conditional on holding nothing (one from before
+ * deposits, with no mode, already counts its price and is left alone); a waiting one is confirmed, as the redeem function does.
  * Never throws: the card is redeemed by then, and the ledger shows the booking
  * as it is.
  */
-export async function payBookingWithCard(bookingId: string): Promise<void> {
+export async function payBookingWithCard(
+  bookingId: string,
+  cardTierId: string,
+): Promise<void> {
   try {
     const db = getAdminClient().database;
     const { data } = await db
       .from("bookings")
       .select(
-        "status, payment_status, payment_mode, amount_paid_eur, bonus_id, coupon_id",
+        "status, payment_status, payment_mode, amount_paid_eur, bonus_id, coupon_id, tier_id",
       )
       .eq("id", bookingId)
       .maybeSingle();
@@ -199,12 +203,16 @@ export async function payBookingWithCard(bookingId: string): Promise<void> {
       amount_paid_eur: number | string | null;
       bonus_id?: string | null;
       coupon_id?: string | null;
+      tier_id: string | null;
     } | null;
     if (
       !booking ||
-      booking.status === "cancelled" ||
+      // A draft or a cancelled one is nobody's to pay; another session keeps
+      // what it owes, as `redeem_gift_card` refuses it (`wrong_treatment`).
+      !["pending", "confirmed"].includes(booking.status ?? "") ||
+      booking.tier_id !== cardTierId ||
       !["pending", "failed"].includes(booking.payment_status ?? "pending") ||
-      ![null, "none", "full"].includes(booking.payment_mode) ||
+      !["none", "full"].includes(booking.payment_mode ?? "") ||
       Number(booking.amount_paid_eur ?? 0) > 0 ||
       booking.bonus_id ||
       booking.coupon_id
