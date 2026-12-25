@@ -66,11 +66,7 @@ export default function AboutTeaser() {
           </div>
 
           <div data-about-text>
-            <span className="text-petroleum-400 block text-xs tracking-wider uppercase">
-              {t("eyebrow")}
-            </span>
-
-            <h2 className="font-display text-petroleum-700 mt-3 text-3xl md:text-4xl">
+            <h2 className="font-display text-petroleum-700 text-3xl md:text-4xl">
               {t("headline")}
             </h2>
 

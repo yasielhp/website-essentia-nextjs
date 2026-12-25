@@ -133,7 +133,7 @@ describe("the home block", () => {
       const html = render(<MethodBlock />, locale);
       const plain = text(html);
       let at = -1;
-      for (const piece of [m.eyebrow, m.title, m.subtitle, m.body, m.cta]) {
+      for (const piece of [m.title, m.subtitle, m.body, m.cta]) {
         const found = plain.indexOf(piece);
         expect(`${piece}: ${found > at}`).toBe(`${piece}: true`);
         at = found;

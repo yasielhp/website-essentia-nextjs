@@ -94,10 +94,7 @@ export function GiftHomeSectionView({
   return (
     <section className="bg-petroleum-700">
       <div className="mx-auto flex max-w-6xl flex-col items-center px-5 py-20 text-center md:py-28">
-        <p className="text-sand-500 text-xs tracking-[0.3em] uppercase">
-          {t("eyebrow")}
-        </p>
-        <h2 className="font-display text-sand-50 mt-5 max-w-3xl text-4xl text-balance md:text-5xl">
+        <h2 className="font-display text-sand-50 max-w-3xl text-4xl text-balance md:text-5xl">
           <strong className="font-normal">{t("title")}</strong>
         </h2>
         <p className="text-sand-500 mt-5 max-w-xl leading-relaxed text-balance">

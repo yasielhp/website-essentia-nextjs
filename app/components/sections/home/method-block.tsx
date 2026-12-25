@@ -13,8 +13,8 @@ import { isShown } from "@/lib/services/state";
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * «Nuestra metodología»: the home page's block for the Método Essentia, before
- * the catalogue. Petroleum green, centred, with a slot for the method's video
+ * The home page's block for the Método Essentia, before the catalogue.
+ * Petroleum green, centred, with a slot for the method's video
  * (the centre's photo until there is one: `METHOD_VIDEO_VIMEO_ID`) and a button
  * to the method's treatment.
  *
@@ -57,12 +57,6 @@ export default function MethodBlock({ hidden = false }: { hidden?: boolean }) {
       className="bg-petroleum-700 text-sand-50"
     >
       <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-5 py-20 text-center md:py-28">
-        <p
-          data-reveal
-          className="text-sand-500 text-sm tracking-[0.2em] uppercase"
-        >
-          {t("eyebrow")}
-        </p>
         <div data-reveal className="flex flex-col items-center gap-3">
           {/* «en negrita»: `font-medium` is the heaviest weight the site
               loads, so a heavier one would be drawn by the browser. */}
