@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bonusOrderId } from "@/lib/bonuses/orders";
-import { giftOrderId } from "./orders";
+import { giftDeskOrderId, giftOrderId } from "./orders";
 
 describe("giftOrderId", () => {
   test("is twelve characters, four digits first, with a G", () => {
@@ -34,5 +34,13 @@ describe("giftOrderId", () => {
     } finally {
       Math.random = original;
     }
+  });
+});
+
+describe("giftDeskOrderId", () => {
+  test("the gift's shape with a D, so never an order the bank was asked about", () => {
+    const now = new Date(12345678);
+    expect(giftDeskOrderId(now, () => 7)).toBe("12345678D007");
+    expect(giftDeskOrderId(now, () => 7)).not.toBe(giftOrderId(now, () => 7));
   });
 });

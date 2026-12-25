@@ -12,7 +12,8 @@ import { dirname, join, normalize, relative } from "node:path";
  *  - NAMED (a `from("gift_cards")`) by `TOUCHERS`: the checkout (it writes the
  *    order), the Redsys webhook (it looks the order up and fails a refused one),
  *    the payment handler, the delivery (stamps and marks), the delivery cron
- *    (reads what is due) and the team's door (`admin.ts`).
+ *    (reads what is due), the team's door (`admin.ts`) and the desk
+ *    (`desk.ts`, which creates a card paid at the centre).
  *  - WRITTEN by `WRITERS`: the cron is not on it, it only reads; the page and
  *    the catalogue never name the table.
  *  - NO DELETE: the table grants none (`20261207_gift_cards.sql`) and no module
@@ -69,12 +70,21 @@ const CRON = "app/api/cron/gift-delivery/route.ts";
 const SERVICE = "app/services/gift-payments.service.ts";
 const DELIVERY = "app/lib/gifts/delivery.ts";
 const ADMIN = "app/lib/gifts/admin.ts";
+const DESK = "app/lib/gifts/desk.ts";
 const DOOR = "app/actions/gifts.ts";
 
 /** Every module that names the table in a `from(`, read or write. */
-const TOUCHERS = [ADMIN, CHECKOUT, CRON, DELIVERY, SERVICE, WEBHOOK].sort();
+const TOUCHERS = [
+  ADMIN,
+  CHECKOUT,
+  CRON,
+  DELIVERY,
+  DESK,
+  SERVICE,
+  WEBHOOK,
+].sort();
 /** The ones among them that write it. The cron only reads. */
-const WRITERS = [ADMIN, CHECKOUT, DELIVERY, SERVICE, WEBHOOK].sort();
+const WRITERS = [ADMIN, CHECKOUT, DELIVERY, DESK, SERVICE, WEBHOOK].sort();
 
 const named = `["'\`]gift_cards["'\`]`;
 const touches = new RegExp(`from\\(\\s*${named}\\s*\\)`);
@@ -163,6 +173,7 @@ const SERVER_GIFTS = [
   "app/lib/gifts/catalog.ts",
   "app/lib/gifts/code.ts",
   "app/lib/gifts/delivery.ts",
+  "app/lib/gifts/desk.ts",
   "app/lib/gifts/home-catalog.ts",
   "app/lib/gifts/orders.ts",
   "app/lib/gifts/team-call.ts",
@@ -178,6 +189,7 @@ describe("what this test reads", () => {
       SERVICE,
       DELIVERY,
       ADMIN,
+      DESK,
       DOOR,
       "proxy.ts",
       "i18n/request.ts",
@@ -289,6 +301,7 @@ describe("the browser never reaches it", () => {
 describe("what a form bundles stays pure", () => {
   const PURE = [
     "app/lib/gifts/schema.ts",
+    "app/lib/gifts/desk-schema.ts",
     "app/lib/gifts/rules.ts",
     "app/lib/gifts/switch.ts",
     "app/lib/gifts/urls.ts",
@@ -349,6 +362,7 @@ describe("the on-sale switch", () => {
       DELIVERY,
       SERVICE,
       ADMIN,
+      DESK,
       DOOR,
       "app/lib/gifts/team-call.ts",
       "app/lib/gifts/catalog.ts",
@@ -389,7 +403,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the six actions, all async, and nothing that creates, pays or deletes", () => {
+  test("exports exactly the eight actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -405,10 +419,14 @@ describe("the team's door", () => {
       // `gift_cards` by `admin.ts` (already on WRITERS), the recipient's
       // address alone, through the team's door like the others.
       "async function updateGiftRecipientEmail",
+      // Added on purpose (owner's decision of 2026-12-25): a card sold at the
+      // desk, written by `desk.ts` (on WRITERS). The only one that creates.
+      "async function giftDeskTreatments",
+      "async function createGiftCard",
     ]);
     expect(source).not.toMatch(/export\s+(const|type|interface|let)\b/);
     expect(source).not.toMatch(
-      /export async function \w*(create|delete|remove|markPaid|setPaid|pay)\w*/i,
+      /export async function (?!createGiftCard\()\w*(create|delete|remove|markPaid|setPaid|pay)\w*/i,
     );
   });
 
@@ -434,6 +452,13 @@ describe("the team's door", () => {
     );
   });
 
+  test("the desk goes through the same door and inserts once, never updating", () => {
+    const desk = read(DESK);
+    expect((desk.match(/asTeam\(/g) ?? []).length).toBe(2);
+    expect((desk.match(/\.insert\(/g) ?? []).length).toBe(1);
+    expect(desk).not.toMatch(/\.(update|upsert)\s*\(/);
+  });
+
   test("the page is for admin and staff, decided on the server", () => {
     const page = read("app/(dashboard)/dashboard/gifts/page.tsx");
     expect(page).toContain("getSessionUser");
@@ -448,6 +473,7 @@ describe("no personal data in a log", () => {
     SERVICE,
     DELIVERY,
     ADMIN,
+    DESK,
     CRON,
     CHECKOUT,
     "app/lib/gifts/team-call.ts",

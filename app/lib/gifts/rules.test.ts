@@ -14,7 +14,7 @@ import {
   isGiftOrder,
   withdrawalOpen,
 } from "./rules";
-import { giftOrderId } from "./orders";
+import { giftDeskOrderId, giftOrderId } from "./orders";
 
 describe("what the gifts list's search looks up", () => {
   test("a whole code or a whole bank order, trimmed and upper-cased", () => {
@@ -37,6 +37,13 @@ describe("what the gifts list's search looks up", () => {
     ]) {
       expect(giftSearchOf(text)).toBeNull();
     }
+  });
+
+  test("a desk card's number is found the same way", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(isGiftOrder(giftDeskOrderId())).toBe(true);
+    }
+    expect(giftSearchOf(" 12345678d001 ")).toEqual({ order: "12345678D001" });
   });
 
   test("every order the checkout draws is recognised as one", () => {

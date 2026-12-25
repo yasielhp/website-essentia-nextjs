@@ -5,7 +5,8 @@
  * the rows the condition matches. For tests only: nothing in the app imports
  * this file.
  *
- * Models the table's UNIQUE `code` (`23505`) and records every call, in order,
+ * Models the table's UNIQUE `id`, `code` and `redsys_order` (`23505`) and
+ * records every call, in order,
  * so a test can say that a stamp was written BEFORE an email left.
  */
 
@@ -35,6 +36,10 @@ export type Hooks = {
   beforeUpdate?: (patch: Row, rows: Row[]) => void;
   /** An error to answer a read of this table with (the others still work). */
   failReadOf?: { table: string; error: unknown };
+  /** Runs just before an insert is matched against the rows. */
+  beforeInsert?: (inserted: Row[], rows: Row[]) => void;
+  /** An insert that lands and is never answered, as a lost connection. */
+  hangInsert?: boolean;
 };
 
 /**
@@ -75,6 +80,10 @@ export function giftsDb(
             reject: (reason: unknown) => void,
           ) => {
             try {
+              if (kind === "insert" && hooks.hangInsert) {
+                run();
+                return;
+              }
               resolve(run());
             } catch (error) {
               reject(error);
@@ -171,6 +180,19 @@ export function giftsDb(
       }
 
       if (kind === "insert") {
+        hooks.beforeInsert?.(inserted ?? [], rows);
+        const clash = (inserted ?? []).some((row) =>
+          ["id", "code", "redsys_order"].some(
+            (key) =>
+              row[key] != null && rows.some((old) => old[key] === row[key]),
+          ),
+        );
+        if (clash) {
+          return {
+            data: null,
+            error: { code: "23505", message: "duplicate key value" },
+          };
+        }
         const made = (inserted ?? []).map((row, index) => ({
           id: `card-${rows.length + index + 1}`,
           status: "pending",

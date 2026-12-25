@@ -4,6 +4,7 @@ import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import { selectInChunks } from "@/lib/chunk-ids";
 import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
+import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 import { canaryToday, giftSearchOf } from "@/lib/gifts/rules";
 import { giftAddressSchema } from "@/lib/gifts/schema";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
@@ -17,7 +18,8 @@ import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
  * `app/actions/gifts.ts`; this is the logic, so a test can run it.
  *
  * SERVER ONLY. THE ONLY WRITER of `gift_cards` besides the checkout, the
- * Redsys webhook's handler and the delivery (a guard test lists them). There is
+ * Redsys webhook's handler, the delivery and the desk's creation (`desk.ts`;
+ * a guard test lists them). There is
  * NO DELETE: a card that was sold is history, and the table grants none.
  *
  * Nothing here logs a name, an address, a dedication or a code.
@@ -48,6 +50,8 @@ export type GiftCardView = {
    * payment the webhook never recorded). Not personal data.
    */
   redsysOrder: string;
+  /** How it was paid at the centre; null for a card paid online. */
+  paidMethod: GiftDeskMethod | null;
   /** The Canary day it is to be delivered; null is right after the payment. */
   deliverOn: string | null;
   /** The last day it works (Canary, inclusive). */
@@ -131,10 +135,11 @@ type Row = {
   receipt_claimed_at: string | null;
   delivery_claimed_at: string | null;
   redeemed_booking_id: string | null;
+  paid_method: GiftDeskMethod | null;
 };
 
 const LIST_FIELDS =
-  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at, redeemed_booking_id";
+  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at, redeemed_booking_id, paid_method";
 
 const PAID_STATES = ["paid", "delivered", "redeemed"];
 
@@ -163,6 +168,7 @@ export function toGiftView(
     recipientEmail: row.recipient_email,
     locale: row.locale,
     redsysOrder: row.redsys_order,
+    paidMethod: row.paid_method ?? null,
     deliverOn: row.deliver_on,
     expiresOn: row.expires_at,
     paidAt: row.paid_at,

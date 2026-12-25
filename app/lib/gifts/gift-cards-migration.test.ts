@@ -39,6 +39,12 @@ const FILE = join(
   "20261207_gift_cards.sql",
 );
 const source = readFileSync(FILE, "utf8");
+const desk = readFileSync(
+  join(FILE, "..", "20261225_gift_cards_desk.sql"),
+  "utf8",
+);
+
+const MEMBER = "33333333-3333-4333-8333-333333333333";
 
 let db: PGlite;
 
@@ -120,6 +126,13 @@ beforeAll(async () => {
     ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA public
       GRANT ALL ON TABLES TO anon, authenticated, service_role;
     SET ROLE app_owner;
+    RESET ROLE;
+    CREATE SCHEMA auth;
+    CREATE TABLE auth.users (id uuid PRIMARY KEY);
+    GRANT USAGE ON SCHEMA auth TO app_owner;
+    GRANT REFERENCES ON auth.users TO app_owner;
+    INSERT INTO auth.users VALUES ('${MEMBER}');
+    SET ROLE app_owner;
     CREATE TABLE service_tiers (id uuid PRIMARY KEY, label text);
     CREATE TABLE bookings (id uuid PRIMARY KEY);
     INSERT INTO service_tiers VALUES ('${TIER}', 'Espira');
@@ -127,6 +140,8 @@ beforeAll(async () => {
   `);
   await db.exec(source);
   await db.exec(source);
+  await db.exec(desk);
+  await db.exec(desk);
 }, 60_000);
 
 beforeEach(async () => {
@@ -451,5 +466,64 @@ describe("the table's own rules", () => {
         [id],
       ),
     ).toEqual([{ redeemed_booking_id: null }]);
+  });
+});
+
+describe("the desk's columns (20261225_gift_cards_desk.sql)", () => {
+  test("says on its first line that it is not applied, in one transaction, with a rollback", () => {
+    expect(desk.split("\n")[0]).toMatch(/^-- NOT APPLIED YET\./);
+    expect(desk).toMatch(/^BEGIN;$/m);
+    expect(desk).toMatch(/^COMMIT;$/m);
+    expect(desk).toMatch(/^-- ROLLBACK/m);
+  });
+
+  test("both are optional: a card bought online has neither", async () => {
+    const id = await insert(pending());
+    expect(
+      await rows(
+        "SELECT paid_method, created_by FROM public.gift_cards WHERE id = $1",
+        [id],
+      ),
+    ).toEqual([{ paid_method: null, created_by: null }]);
+  });
+
+  test("the service key writes a desk card; the method is one of four", async () => {
+    for (const paid_method of ["cash", "card", "transfer", "other"]) {
+      expect(
+        await sqlstate(() =>
+          as("service_role", () =>
+            insert(pending({ paid_method, created_by: MEMBER })),
+          ),
+        ),
+      ).toBe("none");
+    }
+    expect(
+      await sqlstate(() => insert(pending({ paid_method: "bizum" }))),
+    ).toBe("23514");
+  });
+
+  test("the browser's roles still read nothing of them", async () => {
+    for (const role of ["anon", "authenticated"] as const) {
+      expect(
+        await sqlstate(() =>
+          as(role, () =>
+            rows("SELECT paid_method, created_by FROM public.gift_cards"),
+          ),
+        ),
+      ).toBe("42501");
+    }
+  });
+
+  test("the member must exist, and leaving keeps the card", async () => {
+    expect(await sqlstate(() => insert(pending({ created_by: BOOKING })))).toBe(
+      "23503",
+    );
+    const id = await insert(pending({ created_by: MEMBER }));
+    await db.exec(`RESET ROLE; DELETE FROM auth.users; SET ROLE app_owner`);
+    expect(
+      await rows("SELECT created_by FROM public.gift_cards WHERE id = $1", [
+        id,
+      ]),
+    ).toEqual([{ created_by: null }]);
   });
 });

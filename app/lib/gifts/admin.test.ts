@@ -212,6 +212,8 @@ describe("the list", () => {
     expect(by.d!.resendable).toBe(false);
     // The bank's order is, to match a card against the Redsys portal.
     expect(by.a!.redsysOrder).toBe("12345678G001");
+    // Paid online unless the desk said how.
+    expect(by.a!.paidMethod).toBeNull();
     // The dedication is not for the list.
     expect(JSON.stringify(reply)).not.toContain("cariño");
   });

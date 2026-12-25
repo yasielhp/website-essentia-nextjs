@@ -112,10 +112,13 @@ export function isGiftCode(value: unknown): value is string {
   return typeof value === "string" && GIFT_CODE_PATTERN.test(value);
 }
 
-/** A gift's bank order number, `<8 digits>G<3 digits>` (drawn by `orders.ts`). */
-const GIFT_ORDER_PATTERN = /^\d{8}G\d{3}$/;
+/**
+ * A gift's order number (drawn by `orders.ts`): `<8 digits>G<3 digits>` for one
+ * paid through the bank, `D` in its place for one created at the desk.
+ */
+const GIFT_ORDER_PATTERN = /^\d{8}[GD]\d{3}$/;
 
-/** Whether a value is a gift's bank order number, exactly. */
+/** Whether a value is a gift's order number, exactly. */
 export function isGiftOrder(value: unknown): value is string {
   return typeof value === "string" && GIFT_ORDER_PATTERN.test(value);
 }

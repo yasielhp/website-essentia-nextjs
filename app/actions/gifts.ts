@@ -14,12 +14,18 @@ import {
   type RestoreReply,
   type ResendReply,
 } from "@/lib/gifts/admin";
+import {
+  createGiftCardCore,
+  giftDeskTreatmentsCore,
+  type GiftDeskReply,
+  type GiftDeskTreatmentsReply,
+} from "@/lib/gifts/desk";
 
 /**
  * The team's side of gift cards: the list (and its search by code or bank
  * order), redeeming a card, cancelling one (the withdrawal), putting a
- * redeemed one back, correcting the recipient's address and sending a card
- * again. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
+ * redeemed one back, correcting the recipient's address, sending a card again
+ * and creating one paid at the centre. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
  * (who may ask, the strict inputs, one conditional write, an answer within
  * eight seconds whatever the database does). These are public endpoints like
  * every Server Action: the access token is checked on the server, never taken
@@ -28,12 +34,14 @@ import {
  *
  * A module of actions exports ONLY async functions (a type or a constant
  * exported from here crashes at run time, and the build does not notice): the
- * shapes of the answers are in `@/lib/gifts/admin`.
+ * shapes of the answers are in `@/lib/gifts/admin` and `@/lib/gifts/desk`.
  *
- * THERE IS NO DELETE and no action to create a card or to mark one paid: a
- * card exists because Redsys said so (the webhook), and a card that was sold
- * is history (cancelling turns its status, it does not remove it). `gifts-writes.test.ts` fails if an action here is named like
- * either.
+ * A card exists because Redsys said so (the webhook) or because a member of
+ * the team sold it at the desk and `createGiftCard` made it (owner's decision
+ * of 2026-12-25; `@/lib/gifts/desk`). THERE IS NO DELETE and no action that
+ * marks an existing card paid: a card that was sold is history (cancelling
+ * turns its status, it does not remove it). `gifts-writes.test.ts` fails if an
+ * action here is added without being listed.
  *
  * Never throw and never return the database's text: every failure is a key the
  * screen translates.
@@ -85,4 +93,19 @@ export async function updateGiftRecipientEmail(
   input: unknown,
 ): Promise<RecipientReply> {
   return updateRecipientEmailCore(accessToken, input);
+}
+
+/** What can be given today, for the desk's form. */
+export async function giftDeskTreatments(
+  accessToken: string | null,
+): Promise<GiftDeskTreatmentsReply> {
+  return giftDeskTreatmentsCore(accessToken);
+}
+
+/** Creates a card paid at the centre and sends what it owes. */
+export async function createGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<GiftDeskReply> {
+  return createGiftCardCore(accessToken, input);
 }
