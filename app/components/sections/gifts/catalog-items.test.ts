@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { GiftTreatment } from "@/lib/gifts/catalog";
 import { copyKeyFor, toCatalogItems } from "./catalog-items";
 
@@ -70,6 +72,24 @@ describe("toCatalogItems", () => {
   test("never types a price: the figure is the catalogue's own", () => {
     const [item] = toCatalogItems([treatment({ priceCents: 123400 })], "en");
     expect(item!.priceText).toBe("€1,234");
+  });
+});
+
+describe("the picture of each treatment", () => {
+  test("is the one its own page has, whichever name the database gives it, and none is made up", () => {
+    const [espira, signature, unknown] = toCatalogItems(
+      [
+        treatment({ tierId: ID_A, name: "Espira" }),
+        treatment({ tierId: ID_B, name: "Essentia Signature" }),
+        treatment({ tierId: ID_C, name: "Nobody's" }),
+      ],
+      "es",
+    );
+    for (const item of [espira!, signature!]) {
+      expect(item.image).toContain(item.copyKey!);
+      expect(existsSync(join(process.cwd(), "public", item.image!))).toBe(true);
+    }
+    expect(unknown!.image).toBeNull();
   });
 });
 

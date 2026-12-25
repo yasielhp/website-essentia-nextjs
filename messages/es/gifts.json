@@ -5,8 +5,14 @@
   },
   "header": {
     "title": "Regala una experiencia Essentia",
-    "tagline": "Regala tiempo. Regala cuidado.",
-    "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial."
+    "tagline": "Regala tiempo. Regala cuidado."
+  },
+  "ways": {
+    "gift": {
+      "title": "Tarjeta regalo",
+      "body": "Elige el tratamiento que quieres regalar y el momento que prefieras"
+    },
+    "adviceMessage": "Hola, me gustaría recibir asesoramiento personalizado para elegir un tratamiento para regalar en Essentia."
   },
   "notices": {
     "thanks": {
@@ -25,22 +31,20 @@
     "confirm": "Confirmar"
   },
   "headings": {
-    "treatment": "Elige un tratamiento",
+    "treatment": "¿Qué servicio deseas regalar?",
     "card": "Personaliza tu tarjeta",
     "delivery": "¿A dónde la enviamos?",
     "confirm": "Revisa tu regalo"
   },
   "catalog": {
-    "filters": {
-      "label": "Filtrar tratamientos",
-      "all": "Todos",
+    "placeholder": "Seleccionar un servicio",
+    "close": "Cerrar",
+    "groups": {
       "facial": "Faciales",
       "body": "Corporales",
       "experience": "Experiencias"
     },
     "meta": "{minutes} min · {price}",
-    "choose": "Regalar tratamiento",
-    "chosen": "Elegido",
     "empty": "Ahora mismo no hay tratamientos disponibles para regalar."
   },
   "card": {

@@ -75,7 +75,7 @@ export function GiftConfirm({
       <div className="flex flex-col gap-5 rounded-2xl bg-white p-6">
         <div>
           <p className="text-petroleum-400 text-xs tracking-wider uppercase">
-            {tCatalog(`filters.${item.group}`)}
+            {tCatalog(`groups.${item.group}`)}
           </p>
           <p className="font-display text-petroleum-700 text-2xl">
             {item.name}

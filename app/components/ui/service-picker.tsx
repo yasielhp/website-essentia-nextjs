@@ -10,8 +10,8 @@ import {
 } from "@/hooks/use-dropdown-portal";
 
 /**
- * The service chooser used by the public booking flow and by both dashboard
- * booking screens.
+ * The service chooser used by the public booking flow, by both dashboard
+ * booking screens and by the gifts page.
  *
  * There were three copies of it, and they had drifted: the public one always
  * opened downward with a fixed height while the dashboard ones flipped upward
@@ -38,8 +38,11 @@ export type ServicePickerLabels = {
   placeholder: string;
   modalTitle: string;
   close: string;
-  wellness: string;
-  medicine: string;
+  /**
+   * The headings the options are listed under, in order: each takes the
+   * options of its `category`. One with nothing under it is not drawn.
+   */
+  sections: readonly { category: string; label: string }[];
 };
 
 function OptionRows({
@@ -57,12 +60,16 @@ function OptionRows({
   imageClass?: string;
   imageSizes?: string;
 }) {
-  // A service with no category is treated as wellness rather than dropped,
-  // so a row added to the database still shows up somewhere.
-  const wellness = options.filter(
-    (s) => s.category === "wellness" || !s.category,
-  );
-  const medicine = options.filter((s) => s.category === "medicine");
+  // An option with no category goes under the first heading rather than being
+  // dropped, so a row added to the database still shows up somewhere.
+  const sections = labels.sections
+    .map((section, index) => ({
+      ...section,
+      options: options.filter(
+        (s) => s.category === section.category || (index === 0 && !s.category),
+      ),
+    }))
+    .filter((section) => section.options.length > 0);
 
   const row = (s: ServicePickerOption) => (
     <button
@@ -108,22 +115,14 @@ function OptionRows({
 
   return (
     <div className="p-3">
-      {wellness.length > 0 && (
-        <>
+      {sections.map((section, index) => (
+        <div key={section.category} className={index > 0 ? "mt-2" : undefined}>
           <p className="text-petroleum-500 p-2 text-xs tracking-widest uppercase">
-            {labels.wellness}
+            {section.label}
           </p>
-          {wellness.map(row)}
-        </>
-      )}
-      {medicine.length > 0 && (
-        <>
-          <p className="text-petroleum-500 mt-2 p-2 text-xs tracking-widest uppercase">
-            {labels.medicine}
-          </p>
-          {medicine.map(row)}
-        </>
-      )}
+          {section.options.map(row)}
+        </div>
+      ))}
     </div>
   );
 }

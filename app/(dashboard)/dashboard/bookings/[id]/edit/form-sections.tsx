@@ -34,8 +34,10 @@ function useServicePickerLabels() {
     placeholder: t("placeholder"),
     modalTitle: t("modalTitle"),
     close: t("close"),
-    wellness: t("wellness"),
-    medicine: t("medicine"),
+    sections: [
+      { category: "wellness", label: t("wellness") },
+      { category: "medicine", label: t("medicine") },
+    ],
   };
 }
 

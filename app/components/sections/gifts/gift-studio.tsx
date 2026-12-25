@@ -22,10 +22,10 @@ import {
   type GiftFormValues,
 } from "./form-model";
 import { GiftCardFace } from "./gift-card-face";
-import { GiftCatalog } from "./gift-catalog";
 import { CONSENT_ID, GiftConfirm } from "./gift-confirm";
 import { GiftCardFields, GiftDeliveryFields } from "./gift-form";
 import { giftsHref } from "./gift-links";
+import { GiftPicker } from "./gift-picker";
 
 export type GiftStudioProps = {
   /** What can be given, ready to draw (see `toCatalogItems`). */
@@ -47,13 +47,11 @@ export type GiftStudioProps = {
 /**
  * Giving a treatment, one step at a time, the way a booking is made (the
  * owner's, 2026-12-25): choose it, write the card, say where and when it goes,
- * read it all once and pay. The indicator and the back-and-next buttons are
- * the booking's own.
+ * read it all once and pay. The indicator, the selector of the first step and
+ * the back-and-next buttons are the booking's own.
  *
  * Arriving from a treatment's own button (`?tier=`) the first step is already
- * answered, so it opens on the second; "back" reopens it. Choosing a card goes
- * on by itself: the button on it says what it does, and with a dozen cards the
- * "next" button is a long way down.
+ * answered, so it opens on the second; "back" reopens it.
  *
  * Nothing the buyer types is stored (no storage, no cookie) or logged; it is
  * sent once, to the checkout, when she pays. The price shown is the one the
@@ -129,7 +127,6 @@ export function GiftStudio({
     setCheckoutError(null);
     // Same page, new treatment: the address follows without a reload.
     window.history.replaceState(null, "", giftsHref(locale, id));
-    setStep(1);
   }
 
   const judge = () =>
@@ -198,17 +195,17 @@ export function GiftStudio({
     <div ref={topRef} className="flex scroll-mt-28 flex-col gap-6">
       <StepIndicator current={step} steps={steps} />
 
-      <div key={stepId} className="animate-fade-in-up flex flex-col gap-6">
+      <div key={stepId} className="animate-fade-in-up flex flex-col gap-4">
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="font-display text-petroleum-700 text-2xl outline-none md:text-3xl"
+          className="text-petroleum-400 text-sm outline-none"
         >
           {t(`headings.${stepId}`)}
         </h2>
 
         {stepId === "treatment" && (
-          <GiftCatalog items={items} chosenId={tierId} onChoose={choose} />
+          <GiftPicker items={items} chosenId={tierId} onChoose={choose} />
         )}
 
         {stepId === "card" && item && (

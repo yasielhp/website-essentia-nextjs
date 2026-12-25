@@ -11,7 +11,7 @@ export type GiftGroup = GiftTreatment["group"];
  * The gifts catalogue as the page draws it. Pure and browser-safe: the
  * treatments are read on the server (`giftableTreatments`), turned into these
  * items there (`toCatalogItems`, with every price already written as text) and
- * handed to the browser, which only filters and chooses.
+ * handed to the browser, which only chooses.
  */
 
 /** The order the groups are listed in, wherever they are. */
@@ -20,9 +20,6 @@ export const GROUP_ORDER: readonly GiftGroup[] = [
   "body",
   "experience",
 ];
-
-/** What the filter chips choose from: everything, or one group. */
-export type GiftFilter = "all" | GiftGroup;
 
 /** One treatment that can be given, ready to draw. */
 export type GiftCatalogItem = {
@@ -50,6 +47,8 @@ export type GiftCatalogItem = {
    * its own is drawn without a phrase rather than with an invented one.
    */
   copyKey: string | null;
+  /** The picture its own page has, or null when the site has none for it. */
+  image: string | null;
 };
 
 /** The groups that have at least one treatment, in the fixed order. */
@@ -57,38 +56,6 @@ export function groupsPresent(items: readonly GiftCatalogItem[]): GiftGroup[] {
   return GROUP_ORDER.filter((group) =>
     items.some((item) => item.group === group),
   );
-}
-
-/** The treatments a filter lets through; `all` lets everything through. */
-export function filterItems(
-  items: readonly GiftCatalogItem[],
-  filter: GiftFilter,
-): GiftCatalogItem[] {
-  return filter === "all"
-    ? [...items]
-    : items.filter((item) => item.group === filter);
-}
-
-/**
- * The filter to use given what is on offer: the one asked for while it still
- * has treatments, else everything. A chip is never left selected over an
- * empty list.
- */
-export function effectiveFilter(
-  items: readonly GiftCatalogItem[],
-  filter: GiftFilter,
-): GiftFilter {
-  return filter !== "all" && !groupsPresent(items).includes(filter)
-    ? "all"
-    : filter;
-}
-
-/**
- * Whether the filter bar is worth drawing: with one group (or none) there is
- * nothing to tell apart, and a chip for an empty group would lead nowhere.
- */
-export function showsFilters(items: readonly GiftCatalogItem[]): boolean {
-  return groupsPresent(items).length >= 2;
 }
 
 /** How many treatments the home page's gifts band shows. */

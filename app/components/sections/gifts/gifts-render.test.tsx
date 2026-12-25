@@ -29,11 +29,11 @@ afterAll(() => {
 
 const { GiftButton } = await import("@/components/gifts/gift-button");
 const { GiftCardFace } = await import("./gift-card-face");
-const { GiftCatalog } = await import("./gift-catalog");
 const { GiftCardFields, GiftDeliveryFields } = await import("./gift-form");
 const { GiftConfirm } = await import("./gift-confirm");
 const { GiftHomeSectionView } = await import("./gift-home-section");
 const { GiftNotice } = await import("./gift-notice");
+const { GiftPicker } = await import("./gift-picker");
 const { GiftStudio } = await import("./gift-studio");
 const { GiftsHeader } = await import("./gifts-header");
 const { EMPTY_GIFT_FORM } = await import("./form-model");
@@ -85,6 +85,7 @@ const facial: GiftCatalogItem = {
   priceCents: 7000,
   priceText: "PRICE-FACIAL",
   copyKey: "anesis",
+  image: "/images/anesis.webp",
 };
 const body: GiftCatalogItem = {
   tierId: BODY_ID,
@@ -94,6 +95,7 @@ const body: GiftCatalogItem = {
   priceCents: 9000,
   priceText: "PRICE-BODY",
   copyKey: null,
+  image: null,
 };
 const signature: GiftCatalogItem = {
   tierId: SIGNATURE_ID,
@@ -103,6 +105,7 @@ const signature: GiftCatalogItem = {
   priceCents: 35000,
   priceText: "PRICE-SIGNATURE",
   copyKey: "essentia-signature",
+  image: null,
 };
 const ALL = [facial, body, signature];
 
@@ -134,25 +137,37 @@ describe("the head of the page", () => {
     es: {
       title: "Regala una experiencia Essentia",
       tagline: "Regala tiempo. Regala cuidado.",
-      body: "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
+      card: "Tarjeta regalo",
+      body: "Elige el tratamiento que quieres regalar y el momento que prefieras",
     },
     en: {
       title: "Give an Essentia experience",
       tagline: "Give time. Give care.",
-      body: "Some gifts go beyond the material.",
+      card: "Gift card",
+      body: "Choose the treatment you want to give and the moment you prefer",
     },
   };
 
   for (const locale of LOCALES) {
-    test(`${locale}: the source's words and the line in bold, over the steps`, () => {
+    test(`${locale}: the headline, its line, and the booking page's two cards with the gift's own words`, () => {
       const html = render(<GiftsHeader />, locale);
+      const advice = MESSAGES[locale].booking.ways.advice;
       expect(count(html, "<h1")).toBe(1);
       expect(html).toContain(WORDS[locale].title);
-      expect(html).toContain(
-        `<strong class="font-medium">${WORDS[locale].tagline}</strong>`,
+      expect(html).toContain(`>${WORDS[locale].tagline}</p>`);
+      inOrder(html, [
+        WORDS[locale].card,
+        WORDS[locale].body,
+        advice.title,
+        advice.body,
+      ]);
+      // The one link is the advice, and its message says it is for a gift.
+      const [whatsapp, ...others] = hrefs(html);
+      expect(others).toEqual([]);
+      expect(whatsapp).toStartWith("https://wa.me/");
+      expect(new URL(whatsapp!).searchParams.get("text")).toBe(
+        MESSAGES[locale].gifts.ways.adviceMessage,
       );
-      expect(html).toContain(WORDS[locale].body);
-      expect(hrefs(html)).toEqual([]);
     });
   }
 });
@@ -174,76 +189,33 @@ describe("the notices on the way back from the bank", () => {
   }
 });
 
-describe("the catalogue", () => {
+describe("the selector", () => {
+  const picker = (chosenId: string | null, locale: Locale) =>
+    render(
+      <GiftPicker items={ALL} chosenId={chosenId} onChoose={() => {}} />,
+      locale,
+    );
+
   for (const locale of LOCALES) {
-    test(`${locale}: every treatment is a card with its name, its length and its price`, () => {
-      const html = render(
-        <GiftCatalog items={ALL} chosenId={null} onChoose={() => {}} />,
-        locale,
-      );
-      expect(count(html, "<article")).toBe(3);
-      for (const item of ALL) {
-        expect(html).toContain(item.name);
-        expect(html).toContain(`${item.minutes} min · ${item.priceText}`);
-      }
-      expect(count(html, MESSAGES[locale].gifts.card.label)).toBe(3);
-      expect(
-        count(html, MESSAGES[locale].gifts.catalog.choose),
-      ).toBeGreaterThan(0);
+    test(`${locale}: closed, it is one button that asks for a service`, () => {
+      const html = picker(null, locale);
+      expect(count(html, "<button")).toBe(1);
+      expect(html).toContain(MESSAGES[locale].gifts.catalog.placeholder);
+      expect(html).not.toContain("PRICE-");
     });
 
-    test(`${locale}: a treatment with words of its own shows its phrase, another one shows none`, () => {
-      const html = render(
-        <GiftCatalog items={ALL} chosenId={null} onChoose={() => {}} />,
-        locale,
-      );
-      expect(count(html, PHRASE[locale])).toBe(1);
+    test(`${locale}: what was chosen is on it with its picture, its length and its price`, () => {
+      const html = picker(FACIAL_ID, locale);
+      expect(html).toContain("Anesis");
+      expect(html).toContain("60 min · PRICE-FACIAL");
+      expect(html).toContain("anesis.webp");
+      expect(html).not.toContain("Espira");
     });
 
-    test(`${locale}: the filters are the source's three, plus "all", and only the groups that exist`, () => {
-      const f = MESSAGES[locale].gifts.catalog.filters;
-      const all = render(
-        <GiftCatalog items={ALL} chosenId={null} onChoose={() => {}} />,
-        locale,
-      );
-      for (const label of [f.all, f.facial, f.body, f.experience]) {
-        expect(all).toContain(`>${label}</button>`);
-      }
-      expect(all).toContain(`aria-label="${f.label}"`);
-
-      // The experiences are off while their session type is: no empty chip.
-      const noExperience = render(
-        <GiftCatalog
-          items={[facial, body]}
-          chosenId={null}
-          onChoose={() => {}}
-        />,
-        locale,
-      );
-      expect(noExperience).toContain(`>${f.facial}</button>`);
-      expect(noExperience).not.toContain(`>${f.experience}</button>`);
-
-      // One group: nothing to tell apart, so no bar at all.
-      const one = render(
-        <GiftCatalog items={[facial]} chosenId={null} onChoose={() => {}} />,
-        locale,
-      );
-      expect(one).not.toContain(`aria-label="${f.label}"`);
-    });
-
-    test(`${locale}: the chosen card says so, and is the only one pressed`, () => {
-      const html = render(
-        <GiftCatalog items={ALL} chosenId={BODY_ID} onChoose={() => {}} />,
-        locale,
-      );
-      // Cards only: the "all" chip of the filters is pressed too.
-      const cards = html.split("<article").slice(1);
-      expect(cards).toHaveLength(3);
-      expect(
-        cards.filter((card) => card.includes('aria-pressed="true"')),
-      ).toEqual([cards[1]!]);
-      expect(cards[1]).toContain(MESSAGES[locale].gifts.catalog.chosen);
-      expect(cards[1]).toContain("Espira");
+    test(`${locale}: a treatment with no picture has its initial, not a broken one`, () => {
+      const html = picker(BODY_ID, locale);
+      expect(html).toContain(">E</span>");
+      expect(html).not.toContain("<img");
     });
   }
 });
@@ -571,7 +543,7 @@ describe("the steps", () => {
         expect(html).toContain(`>${label}</span>`);
       }
       expect(html).toContain(`>${g.headings.treatment}</h2>`);
-      expect(count(html, "<article")).toBe(3);
+      expect(html).toContain(g.catalog.placeholder);
       expect(html).not.toContain(g.form.fields.senderName);
       // There is no going on without a treatment, and nothing to go back to.
       expect(html).toMatch(/<button[^>]*disabled=""[^>]*>/);
@@ -585,7 +557,7 @@ describe("the steps", () => {
       expect(html).toContain(nav.back);
       expect(html).toContain(next(g.steps.delivery));
       expect(html).not.toContain('disabled=""');
-      expect(count(html, "<article")).toBe(0);
+      expect(html).not.toContain(g.catalog.placeholder);
       // The preview is that treatment's card, with no price on it.
       const preview = html.slice(html.indexOf(g.form.previewLabel));
       expect(preview).toContain("Espira");
@@ -629,7 +601,7 @@ describe("the home section", () => {
       for (const item of ALL) {
         expect(html).toContain(item.name);
         expect(html).toContain(item.priceText);
-        expect(html).toContain(g.catalog.filters[item.group]);
+        expect(html).toContain(g.catalog.groups[item.group]);
       }
       // The site's own words where it has them, none invented where not.
       expect(count(html, PHRASE[locale])).toBe(1);

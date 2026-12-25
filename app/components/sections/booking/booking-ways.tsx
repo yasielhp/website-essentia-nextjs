@@ -4,20 +4,31 @@ import { WHATSAPP_NUMBER } from "@/constants/contact";
 import { whatsappLink } from "@/lib/whatsapp-link";
 
 /**
- * The two ways to book, over the booking form: «Reserva online» (the form
- * under it, which this does not touch or hide) and «Asesoramiento
- * personalizado», for whoever does not know what to choose, whose button
- * opens WhatsApp with the centre's number and a first message already
- * written, in the page's language.
+ * The two cards over a form made in steps: what the form under them is for
+ * (which this does not touch or hide) and «Asesoramiento personalizado», for
+ * whoever does not know what to choose, whose button opens WhatsApp with the
+ * centre's number and a first message already written, in the page's language.
+ * The booking page and the gifts page draw the same two: only the first card
+ * and that message are each page's own.
  *
- * Not a client component: it reads translations only, so the booking page
- * renders it on the server and it is in the page's HTML. The texts are the
- * ones of the meeting's recording, PROVISIONAL until the document of the
- * bookings' texts arrives (`messages/{es,en}/booking.json`, `ways`).
+ * Not a client component: it reads translations only, so the page renders it
+ * on the server and it is in the page's HTML. The texts are the ones of the
+ * meeting's recording, PROVISIONAL until the document of the bookings' texts
+ * arrives (`messages/{es,en}/booking.json`, `ways`).
  */
-export function BookingWays() {
+export function WaysCards({
+  title,
+  body,
+  adviceMessage,
+}: {
+  /** The first card: what is done with the form below. */
+  title: string;
+  body: string;
+  /** What WhatsApp opens with. */
+  adviceMessage: string;
+}) {
   const t = useTranslations("booking.ways");
-  const adviceHref = whatsappLink(WHATSAPP_NUMBER, t("advice.message"));
+  const adviceHref = whatsappLink(WHATSAPP_NUMBER, adviceMessage);
 
   return (
     <div data-booking-ways className="mb-8 grid gap-4 md:grid-cols-2">
@@ -29,11 +40,9 @@ export function BookingWays() {
           id="booking-way-online"
           className="font-display text-petroleum-700 text-xl"
         >
-          {t("online.title")}
+          {title}
         </h2>
-        <p className="text-petroleum-400 text-sm leading-relaxed">
-          {t("online.body")}
-        </p>
+        <p className="text-petroleum-400 text-sm leading-relaxed">{body}</p>
       </section>
 
       <section
@@ -64,5 +73,17 @@ export function BookingWays() {
         )}
       </section>
     </div>
+  );
+}
+
+/** The two ways to book, over the booking form: «Reserva online» and advice. */
+export function BookingWays() {
+  const t = useTranslations("booking.ways");
+  return (
+    <WaysCards
+      title={t("online.title")}
+      body={t("online.body")}
+      adviceMessage={t("advice.message")}
+    />
   );
 }

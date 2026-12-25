@@ -87,7 +87,7 @@ describe("the source document's words", () => {
   test("the head of the page (page 5), in Spanish, letter for letter", () => {
     expect(esGifts.header.title).toBe("Regala una experiencia Essentia");
     expect(esGifts.header.tagline).toBe("Regala tiempo. Regala cuidado.");
-    expect(esGifts.header.body).toBe(
+    expect(esGifts.meta.description).toBe(
       "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
     );
   });
@@ -111,14 +111,13 @@ describe("the source document's words", () => {
     );
   });
 
-  test("the buttons and the filters, in Spanish", () => {
+  test("the buttons and the groups, in Spanish", () => {
     expect(esGifts.button.treatment).toBe("Regalar tratamiento");
     expect(esGifts.button.experience).toBe("Regalar experiencia");
-    expect(esGifts.catalog.choose).toBe("Regalar tratamiento");
     expect(esGifts.catalog.meta).toBe("{minutes} min · {price}");
-    expect(esGifts.catalog.filters.facial).toBe("Faciales");
-    expect(esGifts.catalog.filters.body).toBe("Corporales");
-    expect(esGifts.catalog.filters.experience).toBe("Experiencias");
+    expect(esGifts.catalog.groups.facial).toBe("Faciales");
+    expect(esGifts.catalog.groups.body).toBe("Corporales");
+    expect(esGifts.catalog.groups.experience).toBe("Experiencias");
     expect(esGifts.home.title).toBe("Regala tiempo. Regala cuidado.");
   });
 
@@ -195,10 +194,10 @@ describe("the keys the code builds at run time", () => {
     }
   });
 
-  test("the filters, the notices and the buttons that are picked by name exist", () => {
-    for (const key of ["all", "facial", "body", "experience"]) {
-      expect(ES[`catalog.filters.${key}`]).toBeTruthy();
-      expect(EN[`catalog.filters.${key}`]).toBeTruthy();
+  test("the groups and the notices that are picked by name exist", () => {
+    for (const key of ["facial", "body", "experience"]) {
+      expect(ES[`catalog.groups.${key}`]).toBeTruthy();
+      expect(EN[`catalog.groups.${key}`]).toBeTruthy();
     }
     for (const kind of ["thanks", "cancelled"]) {
       for (const part of ["title", "body"]) {

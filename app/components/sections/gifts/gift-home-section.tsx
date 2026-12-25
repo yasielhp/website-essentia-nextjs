@@ -44,7 +44,7 @@ function GiftHomeCard({
   return (
     <article className="bg-petroleum-800 focus-within:ring-petroleum-300 hover:bg-petroleum-600 relative flex h-full flex-col gap-3 rounded-2xl px-6 py-8 text-left ring-1 ring-white/10 transition-colors focus-within:ring-2">
       <p className="text-sand-500 text-xs tracking-[0.3em] uppercase">
-        {tCatalog(`filters.${item.group}`)}
+        {tCatalog(`groups.${item.group}`)}
       </p>
       <h3 className="font-display text-sand-50 text-2xl text-balance">
         {item.name}

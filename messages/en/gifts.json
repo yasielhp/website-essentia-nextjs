@@ -5,8 +5,14 @@
   },
   "header": {
     "title": "Give an Essentia experience",
-    "tagline": "Give time. Give care.",
-    "body": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special."
+    "tagline": "Give time. Give care."
+  },
+  "ways": {
+    "gift": {
+      "title": "Gift card",
+      "body": "Choose the treatment you want to give and the moment you prefer"
+    },
+    "adviceMessage": "Hello, I would like personalised advice to choose a treatment to give at Essentia."
   },
   "notices": {
     "thanks": {
@@ -25,22 +31,20 @@
     "confirm": "Confirm"
   },
   "headings": {
-    "treatment": "Choose a treatment",
+    "treatment": "Which service would you like to give?",
     "card": "Personalise your card",
     "delivery": "Where shall we send it?",
     "confirm": "Review your gift"
   },
   "catalog": {
-    "filters": {
-      "label": "Filter treatments",
-      "all": "All",
+    "placeholder": "Select a service",
+    "close": "Close",
+    "groups": {
       "facial": "Facials",
       "body": "Body",
       "experience": "Experiences"
     },
     "meta": "{minutes} min · {price}",
-    "choose": "Gift a treatment",
-    "chosen": "Chosen",
     "empty": "There are no treatments available to give right now."
   },
   "card": {

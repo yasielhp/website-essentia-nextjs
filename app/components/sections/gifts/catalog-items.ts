@@ -24,23 +24,27 @@ import { isTierId } from "./gift-links";
 
 const GROUPS: readonly string[] = GROUP_ORDER;
 
-const ALL_TREATMENTS: readonly { id: string; title: string }[] = [
-  ...manualTherapyTreatments,
-  ...facialTreatments,
-  ...ivProtocols,
-];
+const ALL_TREATMENTS: readonly {
+  id: string;
+  title: string;
+  thumbnail: string;
+}[] = [...manualTherapyTreatments, ...facialTreatments, ...ivProtocols];
 
 /**
- * The id the site's own data gives the treatment a name belongs to
- * (`essentia-signature`), or null when it is nobody's. The match is the one
- * the prices and the booking links use (`sameTreatment`, which knows the old
- * names), so a renamed treatment keeps its words.
+ * The site's own treatment a name belongs to, if any: its id
+ * (`essentia-signature`) keys the words, and its picture is drawn in the list.
+ * The match is the one the prices and the booking links use (`sameTreatment`,
+ * which knows the old names), so a renamed treatment keeps both.
  */
-export function copyKeyFor(name: string): string | null {
-  return (
-    ALL_TREATMENTS.find((treatment) => sameTreatment(name, treatment.title))
-      ?.id ?? null
+function treatmentFor(name: string) {
+  return ALL_TREATMENTS.find((treatment) =>
+    sameTreatment(name, treatment.title),
   );
+}
+
+/** Its id, or null when the name is nobody's. */
+export function copyKeyFor(name: string): string | null {
+  return treatmentFor(name)?.id ?? null;
 }
 
 export function toCatalogItems(
@@ -65,6 +69,7 @@ export function toCatalogItems(
       priceCents,
       priceText: cardPrice(priceCents / 100, locale),
       copyKey: copyKeyFor(name),
+      image: treatmentFor(name)?.thumbnail ?? null,
     });
   }
   // By group, then in the order the catalogue gave: a stable sort.
