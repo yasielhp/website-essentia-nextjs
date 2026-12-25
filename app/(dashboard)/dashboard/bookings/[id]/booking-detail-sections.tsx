@@ -466,9 +466,6 @@ const CHANNEL_DOT: Record<BookingEventChannel, string> = {
   calendar: "bg-sand-500",
 };
 
-/** How many entries are worth showing before the trail is folded. */
-const VISIBLE_GROUPS = 5;
-
 /**
  * The two formatters the trail needs, built once for the module.
  *
@@ -557,7 +554,7 @@ function groupEvents(events: BookingEventRow[]): HistoryGroup[] {
  * It sits last on the page on purpose. Nobody opens a booking to read its
  * history; they open it for the service, the time and the client, and come down
  * here only when someone asks why something changed or says they were never
- * told.
+ * told. It is the whole of it, with nothing folded (the owner's, 2026-12-25).
  */
 export function HistoryCard({
   events,
@@ -567,8 +564,6 @@ export function HistoryCard({
   locale: SupportedLocale;
 }) {
   const t = useTranslations("dashboard.bookings.detail");
-  const [expanded, setExpanded] = useState(false);
-
   /**
    * The moment the card was opened, read once and then held.
    *
@@ -646,13 +641,8 @@ export function HistoryCard({
     return t(`history.statuses.${status}`);
   };
 
-  const groups = groupEvents(events);
-  // Sliced before the days are worked out, so a fold never leaves a heading
-  // standing over nothing.
-  const shown = expanded ? groups : groups.slice(0, VISIBLE_GROUPS);
-
   const days: { label: string; groups: HistoryGroup[] }[] = [];
-  for (const group of shown) {
+  for (const group of groupEvents(events)) {
     const label = dayLabel(group.createdAt);
     const current = days.at(-1);
     if (current?.label === label) current.groups.push(group);
@@ -808,18 +798,6 @@ export function HistoryCard({
           </div>
         ))}
       </div>
-
-      {groups.length > VISIBLE_GROUPS && (
-        <button
-          type="button"
-          onClick={() => setExpanded((open) => !open)}
-          className="text-petroleum-500 hover:text-petroleum-700 mt-4 w-full text-center text-xs underline"
-        >
-          {expanded
-            ? t("history.showLess")
-            : t("history.showAll", { count: groups.length })}
-        </button>
-      )}
     </div>
   );
 }

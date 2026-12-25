@@ -574,8 +574,6 @@
         "today": "Today",
         "yesterday": "Yesterday",
         "justNow": "just now",
-        "showAll": "View all {count} entries",
-        "showLess": "Show less",
         "channels": {
           "whatsapp": "WhatsApp",
           "email": "Email",
