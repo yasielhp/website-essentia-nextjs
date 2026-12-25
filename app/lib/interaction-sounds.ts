@@ -11,7 +11,9 @@
  *   that already sounded, or an action that already said how it ended, adds
  *   nothing when the route moves.
  *
- * `data-sound="off"` on a control, or on anything around it, keeps it silent.
+ * `data-sound="off"` on a control, or on anything around it, keeps it silent;
+ * `data-sound="on"` makes something that is not a control sound like one (not
+ * for a row that only changes page: the page change already sounds).
  */
 
 export type ClickCue = "tap" | "toggle" | "select" | "navigate";
@@ -42,8 +44,10 @@ export function createSoundController(deps: {
       answered = false;
     },
     press(cue: ClickCue) {
+      // This press is the gesture's sound: a page change it leads to (a
+      // button that pushes a route) adds no second one.
       drop();
-      if (cue === "navigate") answered = true;
+      answered = true;
       cancel = deps.defer(() => {
         cancel = null;
         deps.play(cue);
@@ -67,6 +71,8 @@ export function createSoundController(deps: {
 const CONTROLS = [
   "button",
   "a[href]",
+  // What is pressable without being a control: a table row that opens a panel.
+  "[data-sound]",
   "summary",
   "[role=button]",
   "[role=switch]",

@@ -55,6 +55,15 @@ describe("createSoundController", () => {
     expect(played).toEqual([]);
   });
 
+  it("adds nothing to a button that then changes the page", () => {
+    const { sounds, played, flush } = setup();
+    sounds.gesture();
+    sounds.press("tap");
+    flush();
+    sounds.routeChanged();
+    expect(played).toEqual(["tap"]);
+  });
+
   it("sounds a page change once, and only after a gesture", () => {
     const { sounds, played, flush, wait } = setup();
     // A redirect on load: nobody pressed anything.

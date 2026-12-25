@@ -303,6 +303,7 @@ export function TransactionList({
                     return (
                       <tr
                         key={row.id}
+                        data-sound="on"
                         onClick={() => onOpen?.(row)}
                         className="border-sand-50 hover:bg-sand-50 cursor-pointer border-b transition-colors"
                       >

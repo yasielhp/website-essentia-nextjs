@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { ConsentForm } from "@/components/sections/consent/consent-form";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { useConsentPage } from "../../consent-data";
+import { notifySuccess } from "@/lib/feedback";
 
 /**
  * Correcting a signed consent, on a page of its own.
@@ -18,6 +19,7 @@ import { useConsentPage } from "../../consent-data";
  */
 export default function EditContactConsentPage() {
   const t = useTranslations("dashboard.contacts.detail");
+  const tToasts = useTranslations("dashboard.toasts");
   const tForm = useTranslations("consent");
   const { id } = useParams<{ id: string }>();
   const { push, replace, back } = useRouter();
@@ -69,7 +71,10 @@ export default function EditContactConsentPage() {
             healthDataConsent: state.consent.healthDataConsent,
             signatureDataUrl: state.consent.signatureDataUrl,
           }}
-          onSigned={() => push(consentHref)}
+          onSigned={() => {
+            notifySuccess(tToasts("consentSaved"));
+            push(consentHref);
+          }}
           onCancel={() => push(consentHref)}
         />
       )}

@@ -236,7 +236,8 @@ function NewBookingPageInner() {
     // stays to show the link. `submittingRef` stays set, so the form that is
     // gone cannot be pressed again.
     if (result.payLink) {
-      notifySuccess(tToasts("bookingCreated"));
+      if (result.contactFailed) notifyWarning(tToasts("contactNotLinked"));
+      else notifySuccess(tToasts("bookingCreated"));
       setCreated({ bookingId: result.bookingId, outcome: result.payLink });
       return;
     }

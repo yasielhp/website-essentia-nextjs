@@ -24,6 +24,7 @@ import { ResendConsentDialog } from "../resend-consent-dialog";
  */
 export default function ContactConsentPage() {
   const t = useTranslations("dashboard.contacts.detail");
+  const tToasts = useTranslations("dashboard.toasts");
   const tConsent = useTranslations("dashboard.contacts.detail.consent");
   const tForm = useTranslations("consent");
   const { id } = useParams<{ id: string }>();
@@ -117,7 +118,10 @@ export default function ContactConsentPage() {
             mode="staff"
             contactId={id}
             subject={state.subject}
-            onSigned={() => void load()}
+            onSigned={() => {
+              notifySuccess(tToasts("consentSaved"));
+              void load();
+            }}
             initial={
               state.consent
                 ? {
