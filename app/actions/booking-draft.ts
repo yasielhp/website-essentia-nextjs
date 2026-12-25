@@ -20,6 +20,7 @@ import {
 } from "@/lib/bookings/refunds";
 import { cancelErasesOnlinePayment } from "@/lib/bookings/refund-rules";
 import { settleBonusOnCancel } from "@/lib/bonuses/settle";
+import { reactivationProblem } from "@/lib/bonuses/reactivation";
 import {
   retakeGiftOnReactivation,
   settleGiftOnCancel,
@@ -564,6 +565,12 @@ export async function updateBookingByAdmin(
     const refused = await freeBookingProblem(bookingId);
     if (refused) return { error: refused };
     if (Number(payload.amount_paid_eur ?? 0) > 0) return { error: "invalid" };
+  }
+
+  // Bringing a booking back draws its bonus session again.
+  if (payload.status !== "cancelled" && payload.status !== "draft") {
+    const refused = await reactivationProblem(bookingId);
+    if (refused) return { error: refused };
   }
 
   const db = getAdminClient().database;

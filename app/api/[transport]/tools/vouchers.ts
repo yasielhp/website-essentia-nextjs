@@ -5,7 +5,9 @@ import {
   fetchBonusPlans,
   fetchContactBonuses,
   grantContactBonus,
+  updateContactBonus,
   upsertBonusPlan,
+  voidContactBonus,
 } from "@/actions/bonuses";
 import { actorToken } from "@/lib/mcp/actor";
 import { refusal } from "@/lib/mcp/refusal";
@@ -15,8 +17,8 @@ import { defineTool, json, type ToolServer } from "@/lib/mcp/tool";
 /**
  * Bonuses (session vouchers), as the dashboard handles them: every tool calls
  * the panel's own function with the caller as the verified person, so the role
- * rules and the checks are the panel's. A sold bonus cannot be edited, and the
- * only way the panel removes one is a permanent delete: no tool for either.
+ * rules and the checks are the panel's. A sold bonus is changed (sessions, last
+ * day, notes) or voided; the permanent delete stays in the panel: no tool.
  */
 
 const BOOKING_REFUSALS = {
@@ -125,6 +127,8 @@ export function registerVoucherTools(server: ToolServer): void {
           paid_method: b.paidMethod,
           purchased_at: b.purchasedAt,
           expires_at: b.expiresAt,
+          voided_at: b.voidedAt,
+          void_reason: b.voidReason,
           notes: b.notes,
           bookings: b.bookings,
         })),
@@ -165,6 +169,77 @@ export function registerVoucherTools(server: ToolServer): void {
         });
       }
       return json({ sold: true, id: input.request_id });
+    },
+  );
+
+  defineTool(
+    server,
+    "update_contact_bonus",
+    {
+      title: "Change a Sold Bonus",
+      description:
+        "Change a bonus a client already holds (bonus_id from list_contact_bonuses): its number of sessions (never under those used, lost ones included), its last day (expires_at, YYYY-MM-DD) and its notes (an empty string clears them). Send only what changes. The price and how it was paid cannot be changed. Ask the person before calling it.",
+      needsManage: true,
+      annotations: { destructiveHint: true, idempotentHint: true },
+      inputSchema: {
+        bonus_id: z.string().uuid(),
+        sessions_total: z.number().int().min(1).max(50).optional(),
+        expires_at: z.string().date().optional(),
+        notes: z.string().trim().max(500).optional(),
+      },
+    },
+    async (input, auth) => {
+      const { error } = await updateContactBonus(actorToken(auth), {
+        bonusId: input.bonus_id,
+        ...(input.sessions_total !== undefined
+          ? { sessionsTotal: input.sessions_total }
+          : {}),
+        ...(input.expires_at !== undefined
+          ? { expiresAt: input.expires_at }
+          : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      });
+      if (error) {
+        return refusal(error, {
+          invalid: "Send at least one of sessions_total, expires_at or notes.",
+          not_found: "No bonus has that id.",
+          voided: "That bonus is voided: it cannot be changed.",
+          below_used: "It cannot hold fewer sessions than those already used.",
+          before_purchase: "It cannot expire before the day it was bought.",
+          changed: "Someone changed it at the same time: read it again.",
+        });
+      }
+      return json({ updated: true, bonus_id: input.bonus_id });
+    },
+  );
+
+  defineTool(
+    server,
+    "void_contact_bonus",
+    {
+      title: "Void a Sold Bonus",
+      description:
+        "Void a client's bonus (bonus_id from list_contact_bonuses): nothing more can be drawn from it and it keeps its history. Bookings it already covers stay as they are, so tell the person about upcoming ones. No money is returned: a refund is made apart. It cannot be undone here: ask the person before calling it.",
+      needsManage: true,
+      annotations: { destructiveHint: true, idempotentHint: true },
+      inputSchema: {
+        bonus_id: z.string().uuid(),
+        reason: z.string().trim().max(500).optional(),
+      },
+    },
+    async ({ bonus_id, reason }, auth) => {
+      const { error } = await voidContactBonus(actorToken(auth), {
+        bonusId: bonus_id,
+        ...(reason ? { reason } : {}),
+      });
+      if (error) {
+        return refusal(error, {
+          not_found: "No bonus has that id.",
+          not_ready:
+            "Bonuses cannot be voided yet: the database needs updating.",
+        });
+      }
+      return json({ voided: true, bonus_id });
     },
   );
 

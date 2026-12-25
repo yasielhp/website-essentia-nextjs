@@ -146,6 +146,7 @@ export function useNewBookingData({
           tierId: bonus.tierId,
           sessionsTotal: bonus.sessionsTotal,
           expiresAt: bonus.expiresAt,
+          voidedAt: bonus.voidedAt,
         },
       ],
       bonus.bookings.map((u) => ({

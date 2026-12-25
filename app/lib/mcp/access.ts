@@ -88,6 +88,8 @@ export const TOOL_ACCESS = {
   list_bonus_plans: STAFF,
   list_contact_bonuses: STAFF,
   sell_bonus: STAFF,
+  update_contact_bonus: STAFF,
+  void_contact_bonus: STAFF,
   assign_bonus_to_booking: STAFF,
   remove_bonus_from_booking: STAFF,
   save_bonus_plan: ADMIN,

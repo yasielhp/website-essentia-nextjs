@@ -279,6 +279,43 @@ describe("selling a bonus", () => {
   });
 });
 
+describe("changing and voiding a sold bonus", () => {
+  const bonus_id = REQUEST;
+  const stored = () => store.tables.contact_bonuses![0]!;
+
+  beforeEach(async () => {
+    ok(
+      await call("sell_bonus", {
+        request_id: bonus_id,
+        contact_id: CONTACT,
+        plan_id: PLAN,
+        paid_method: "cash",
+      }),
+    );
+  });
+
+  test("by staff, the same twice over", async () => {
+    const change = { bonus_id, sessions_total: 7, notes: "Ampliado" };
+    ok(await call("update_contact_bonus", change, "staff"));
+    ok(await call("update_contact_bonus", change, "staff"));
+    expect(stored()).toMatchObject({ sessions_total: 7, notes: "Ampliado" });
+    ok(await call("void_contact_bonus", { bonus_id }, "staff"));
+    const at = stored().voided_at;
+    ok(await call("void_contact_bonus", { bonus_id }, "staff"));
+    expect(stored().voided_at).toBe(at);
+    const refused = await call("update_contact_bonus", change);
+    expect(said(refused)).toContain("voided");
+  });
+
+  test("an id nobody has is said so", async () => {
+    const other = await call("void_contact_bonus", { bonus_id: BOOKING });
+    expect([other.isError, said(other)]).toEqual([
+      true,
+      "No bonus has that id.",
+    ]);
+  });
+});
+
 describe("recording a payment", () => {
   const payment = {
     booking_id: BOOKING,

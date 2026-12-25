@@ -182,6 +182,7 @@ export type BonusSource = {
   purchased_at: string;
   created_at: string;
   paid_method: string | null;
+  voided_at?: string | null;
   service_tiers?: { label: string | null } | null;
   contacts?: (NonNullable<Person> & { email?: string | null }) | null;
 };
@@ -207,7 +208,8 @@ export function bonusRow(r: BonusSource, soldBy: string): UnifiedRow {
     amount: free ? 0 : price,
     listAmount: free ? price : null,
     owed: 0,
-    status: "completed",
+    // Like a cancelled gift card: listed, and not counted as income.
+    status: r.voided_at ? "cancelled" : "completed",
     created_at: r.created_at,
     paidWith: (r.paid_method as PaidWith | null) ?? null,
   };

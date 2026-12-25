@@ -250,14 +250,17 @@ export default function EditBookingPage() {
               ? t("errors.slotTaken")
               : saveError === "partner_window"
                 ? t("errors.partnerWindow")
-                : // Why «Gratis» cannot be given to this booking.
-                  saveError === "has_payment" ||
-                    saveError === "prepaid_booking" ||
-                    saveError === "has_coupon"
-                  ? t(`errors.free.${saveError}`)
-                  : saveError === "invalid" || saveError === "failed"
-                    ? t("errors.saveFailed")
-                    : saveError || t("errors.saveFailed"),
+                : // Bringing it back would draw a session the bonus cannot give.
+                  saveError === "bonus_voided" || saveError === "bonus_full"
+                  ? t(`errors.${saveError}`)
+                  : // Why «Gratis» cannot be given to this booking.
+                    saveError === "has_payment" ||
+                      saveError === "prepaid_booking" ||
+                      saveError === "has_coupon"
+                    ? t(`errors.free.${saveError}`)
+                    : saveError === "invalid" || saveError === "failed"
+                      ? t("errors.saveFailed")
+                      : saveError || t("errors.saveFailed"),
       });
       return;
     }

@@ -3,6 +3,8 @@ export type BonusRow = {
   tierId: string;
   sessionsTotal: number;
   expiresAt: string;
+  /** Set when the team voided it: nothing more can be drawn from it. */
+  voidedAt: string | null;
 };
 /**
  * A booking that drew on a bonus. `status` is the booking's, or `lost` for a
@@ -23,7 +25,10 @@ export function bonusBalance(bonus: BonusRow, uses: BonusUse[]) {
   const used = uses.filter(
     (u) => u.bonusId === bonus.id && USES_SESSION.has(u.status),
   ).length;
-  return { used, remaining: Math.max(0, bonus.sessionsTotal - used) };
+  return {
+    used,
+    remaining: bonus.voidedAt ? 0 : Math.max(0, bonus.sessionsTotal - used),
+  };
 }
 
 /** The bonus a new booking for `tierId` should draw from, or null. */
