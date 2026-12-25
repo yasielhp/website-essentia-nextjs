@@ -207,5 +207,495 @@
       "question": "How is Essentia's approach to regenerative medicine different?",
       "answer": "We integrate regenerative medicine within a broader longevity framework — combining it with nutrition, sleep, movement, and wellness protocols. We do not offer standalone treatments in isolation. Every protocol is contextualised within your overall health picture and tracked over time."
     }
+  },
+  "treatmentChanges": {
+    "question": "Can I change or cancel my appointment?",
+    "answer": "Yes, up to 24 hours before the session. If you cancel at least 24 hours ahead, we refund what you paid; to move it, write to us. Within 24 hours, or if you do not turn up, there is no refund."
+  },
+  "espira": {
+    "0": {
+      "question": "Which areas does Espira work on?",
+      "answer": "The upper body, above all the neck, shoulders and back. The session ends with a craniofacial massage."
+    },
+    "1": {
+      "question": "How firm is the pressure?",
+      "answer": "Gentle and enveloping, at an unhurried pace. If you would rather have it another way, tell us and we will adapt it."
+    },
+    "2": {
+      "question": "Can I ask for no aromatherapy?",
+      "answer": "Yes. We work with oils and essences and, if you have allergies or sensitivities or simply do not feel like it, the aromatherapy can be adapted or left out."
+    },
+    "3": {
+      "question": "Is there anything I should tell you first?",
+      "answer": "Yes: if you have a fever, an active infection, circulation problems, a recent medical procedure or any other medical condition, tell us before the session and check with your doctor."
+    }
+  },
+  "pulse": {
+    "0": {
+      "question": "What does Pulse focus on?",
+      "answer": "It is a deep tissue massage for the upper body, especially the back, neck and shoulders."
+    },
+    "1": {
+      "question": "Is the pressure strong?",
+      "answer": "It is firm, with specific and precise strokes. You can ask us to adjust it during the session."
+    },
+    "2": {
+      "question": "Who is it for?",
+      "answer": "For anyone carrying muscle tension or discomfort in that area, for example from desk work or physical effort."
+    },
+    "3": {
+      "question": "What if I have an injury or a pain that will not go away?",
+      "answer": "Tell us before the session and check with your doctor. A massage is not a diagnosis."
+    }
+  },
+  "drenaje-linfatico": {
+    "0": {
+      "question": "How is it different from a conventional lymphatic drainage?",
+      "answer": "Manual lymphatic drainage is the base, and we combine it with other manual techniques, abdominal work and diaphragmatic breathing."
+    },
+    "1": {
+      "question": "Is every session the same?",
+      "answer": "No. Each session starts from a personalised assessment and respects your needs, your rhythm and your stage of life."
+    },
+    "2": {
+      "question": "What are the hypopressive exercises and the photobiomodulation?",
+      "answer": "They are complements. We add hypopressive exercises when your needs call for them and, where appropriate, photobiomodulation with red and infrared light."
+    },
+    "3": {
+      "question": "Does it replace medical treatment?",
+      "answer": "No. It belongs to wellbeing and body care. If you are pregnant, have had a recent procedure or have any medical condition, tell us first and check with your doctor."
+    }
+  },
+  "essentia-active": {
+    "0": {
+      "question": "Is the whole body worked on?",
+      "answer": "No. Essentia Active focuses on the legs only."
+    },
+    "1": {
+      "question": "Who is it for?",
+      "answer": "For active people, athletes or anyone who spends long hours standing and feels it in their legs."
+    },
+    "2": {
+      "question": "Which techniques are used?",
+      "answer": "Release strokes, pressure adapted to you and stimulating movements."
+    },
+    "3": {
+      "question": "What if I have an injury or circulation problems?",
+      "answer": "Tell us before the session and check with your doctor. Do the same if you have had a recent medical procedure or any other medical condition."
+    }
+  },
+  "nurtura": {
+    "0": {
+      "question": "From which point in pregnancy can I have it?",
+      "answer": "From the second trimester, provided there is no medical contraindication."
+    },
+    "1": {
+      "question": "Should I check with my doctor or midwife?",
+      "answer": "Yes, we recommend it, above all if your pregnancy is high-risk. Tell us how you are before we start too."
+    },
+    "2": {
+      "question": "What is the massage like?",
+      "answer": "Gentle techniques, an unhurried pace and pressure adapted to your stage of pregnancy and to how you feel that day."
+    },
+    "3": {
+      "question": "Can the aromatherapy be left out?",
+      "answer": "Yes. If you are sensitive to smells, have an allergy or would rather not have it, it can be adapted or left out."
+    }
+  },
+  "serenna": {
+    "0": {
+      "question": "What is Serenna?",
+      "answer": "A relaxing full-body massage, with gentle, continuous strokes and warm oils."
+    },
+    "1": {
+      "question": "Can I ask for more or less pressure?",
+      "answer": "Yes. The pressure is adapted to each person: tell us what feels comfortable."
+    },
+    "2": {
+      "question": "What if I am allergic to an oil or a scent?",
+      "answer": "Let us know before we start. The aromatherapy can be adapted or left out."
+    },
+    "3": {
+      "question": "Is there anything else I should tell you?",
+      "answer": "Yes: fever, active infections, pregnancy, recent medical procedures or any medical condition. Tell us first and check with your doctor."
+    }
+  },
+  "solea": {
+    "0": {
+      "question": "What does Soléa consist of?",
+      "answer": "An aloe vera wrap and a relaxing full-body massage, designed for after sun exposure."
+    },
+    "1": {
+      "question": "Can I come if I am sunburnt?",
+      "answer": "Soléa is for after the sun, but if the burn is bad or the skin is damaged, check with us and with your doctor first."
+    },
+    "2": {
+      "question": "What if I am allergic to aloe vera?",
+      "answer": "Tell us before you book or before we start, and the same if your skin is reactive or you are allergic to any other product."
+    },
+    "3": {
+      "question": "When does it make sense to have it?",
+      "answer": "When, after days of sun, beach or pool, your skin feels dry or sensitive and you fancy a pause."
+    }
+  },
+  "soma": {
+    "0": {
+      "question": "What is Soma?",
+      "answer": "A full-body deep tissue massage, with deep, precise strokes on the areas holding most tension."
+    },
+    "1": {
+      "question": "Is it an intense massage?",
+      "answer": "Yes, it is deep work. You can ask us to ease the pressure at any moment."
+    },
+    "2": {
+      "question": "Who is it for?",
+      "answer": "For anyone who feels muscle stiffness or overload and wants something deeper than a relaxing massage."
+    },
+    "3": {
+      "question": "When should I check first?",
+      "answer": "If you have an injury, a fever, an active infection or circulation problems, are pregnant, have had a recent medical procedure or have any medical condition. Tell us and check with your doctor."
+    }
+  },
+  "lume": {
+    "0": {
+      "question": "What does Lume include?",
+      "answer": "A relaxing body massage, craniofacial work, foot reflexology and aromatherapy."
+    },
+    "1": {
+      "question": "Are the face and feet worked on too?",
+      "answer": "Yes. As well as the body, the face, head and feet are worked on."
+    },
+    "2": {
+      "question": "Can I have it without aromatherapy?",
+      "answer": "Yes. If you have allergies or sensitivities, or would rather not have it, it can be adapted or left out."
+    },
+    "3": {
+      "question": "Is there anything I should tell you first?",
+      "answer": "Yes: fever, active infections, pregnancy, recent medical procedures or any medical condition. Tell us and check with your doctor."
+    }
+  },
+  "alure-duo": {
+    "0": {
+      "question": "Is Alure Duo for two people at once?",
+      "answer": "Yes. It is a shared experience, made for two people to have together."
+    },
+    "1": {
+      "question": "Do we have to be a couple?",
+      "answer": "No. It is designed for couples, celebrations or anyone who wants to share some calm with someone."
+    },
+    "2": {
+      "question": "Is it more than a couples massage?",
+      "answer": "Yes. It is a sensory ritual in which the setting, the touch and the breathing are all looked after."
+    },
+    "3": {
+      "question": "What if one of us has a medical condition or an allergy?",
+      "answer": "Tell us beforehand what we need to know about each of you. If there is a medical condition, check with your doctor too."
+    }
+  },
+  "essentia-signature": {
+    "0": {
+      "question": "What is Essentia Signature?",
+      "answer": "A signature experience that brings together face, body and sensory care, with manual techniques and selected cosmetics."
+    },
+    "1": {
+      "question": "What are the three stages?",
+      "answer": "Renew, with cleansing and exfoliation of the skin; revitalise, with personalised care and manual techniques; and restore, with hydration and relaxation."
+    },
+    "2": {
+      "question": "Can it be had anywhere else?",
+      "answer": "No. It is an experience created by Essentia, which can only be had at Essentia."
+    },
+    "3": {
+      "question": "What should I tell you beforehand?",
+      "answer": "Allergies, skin sensitivity, pregnancy, recent medical procedures or any medical condition. If in doubt, check with your doctor too."
+    }
+  },
+  "anesis": {
+    "0": {
+      "question": "What does Anesis include?",
+      "answer": "A gentle preparation of the skin, selected hydrating cosmetics, a mask and a face, neck and scalp massage."
+    },
+    "1": {
+      "question": "Which skin is it for?",
+      "answer": "Above all for skin that feels dry, tired or dull, and for anyone who wants a pause."
+    },
+    "2": {
+      "question": "What if my skin is sensitive or I have an allergy?",
+      "answer": "Tell us before we start, with the ingredients you do not tolerate if you know them."
+    },
+    "3": {
+      "question": "When should I wait or check first?",
+      "answer": "If you have an active skin infection or lesion, recent sunburn or a recent aesthetic procedure. Tell us and check with your doctor."
+    }
+  },
+  "aurum": {
+    "0": {
+      "question": "What is used in Aurum?",
+      "answer": "Exfoliation, gold leaf, Aurum premium cosmetics by Utsukusy and manual strokes."
+    },
+    "1": {
+      "question": "What is the Kobido-inspired massage?",
+      "answer": "Precise facial strokes inspired by the Japanese Kobido technique."
+    },
+    "2": {
+      "question": "Which skin is it for?",
+      "answer": "For dull skin, or skin looking to get its light and softness back."
+    },
+    "3": {
+      "question": "What if I have allergies or had an aesthetic treatment recently?",
+      "answer": "Tell us before the session, and also if your skin is irritated or has a lesion, and check with your doctor."
+    }
+  },
+  "eleva": {
+    "0": {
+      "question": "What is facial wood therapy?",
+      "answer": "Work on the face with small wooden tools, which in Eleva we combine with manual strokes."
+    },
+    "1": {
+      "question": "Are there needles or injections?",
+      "answer": "No. It is a non-invasive treatment: facial wood therapy, natural hyaluronic acid and manual techniques."
+    },
+    "2": {
+      "question": "What is Eleva after?",
+      "answer": "It works on the definition, firmness and harmony of the face, keeping your expression your own."
+    },
+    "3": {
+      "question": "Can I have it after a recent aesthetic procedure?",
+      "answer": "Tell us first and check with your doctor or whoever did it. Let us know too if you have skin lesions or allergies."
+    }
+  },
+  "kinea-signature": {
+    "0": {
+      "question": "How is Kinéa Signature different from a cosmetic facial?",
+      "answer": "It does not look at the skin alone: it also looks at posture, breathing, fascia, muscles and built-up tension."
+    },
+    "1": {
+      "question": "What happens in the first session?",
+      "answer": "It includes an assessment to adapt the work to your face, as well as the session itself."
+    },
+    "2": {
+      "question": "Is there a follow-up plan?",
+      "answer": "When it makes sense, we agree a plan with you according to how your face responds and what you need."
+    },
+    "3": {
+      "question": "What should I tell you beforehand?",
+      "answer": "Recent surgery or aesthetic procedures, skin lesions or any medical condition. If in doubt, check with your doctor."
+    }
+  },
+  "essentia-iv-signature": {
+    "0": {
+      "question": "What does Essentia IV Signature combine?",
+      "answer": "A session of Integrative Lymphatic Drainage — Essentia Method followed by an intravenous formula developed with VitalDrip."
+    },
+    "1": {
+      "question": "What is in the formula?",
+      "answer": "NAD+, magnesium, vitamin C and L-carnitine."
+    },
+    "2": {
+      "question": "In what order is it done?",
+      "answer": "The manual work first and then the drip, in the same session."
+    },
+    "3": {
+      "question": "Is it for everyone?",
+      "answer": "Not necessarily. It is decided after the assessment and, if it is not the right moment, we will suggest something else. Tell us your medical history and any medication you take, and check with your doctor."
+    }
+  },
+  "power-drip": {
+    "0": {
+      "question": "What is in Power Drip?",
+      "answer": "B complex (B1, B2, B3, B5, B6), vitamin B12, amino acids and magnesium, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For demanding stretches: long weeks, back-to-back travel or hard training."
+    },
+    "2": {
+      "question": "What if I have been tired for a long time?",
+      "answer": "See your doctor first to find out why. The session is not a diagnosis."
+    },
+    "3": {
+      "question": "How do you know if it suits me?",
+      "answer": "Before the session we go over your needs, goals and medical history. Tell us about any medication you take too."
+    }
+  },
+  "immunity-drip": {
+    "0": {
+      "question": "What is in Immunity Drip?",
+      "answer": "High-dose vitamin C, zinc, B vitamins and glutathione, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "As nutritional support in more demanding periods: changes of season, travel or weeks full of people."
+    },
+    "2": {
+      "question": "Can I come if I am already ill?",
+      "answer": "With a fever or an active infection, see your doctor first and tell us. This session does not replace medical care."
+    },
+    "3": {
+      "question": "Is it a vaccine or a medicine?",
+      "answer": "It is not a vaccine and it does not replace your medication. It is a formula of vitamins, zinc and glutathione, given after an assessment."
+    }
+  },
+  "nirvana-drip": {
+    "0": {
+      "question": "What is in Nirvana Drip?",
+      "answer": "Magnesium, B vitamins and tryptophan, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For spells of sustained stress, or when rest will not come."
+    },
+    "2": {
+      "question": "What if I take medication for sleep or anxiety?",
+      "answer": "Tell us before the session, with the name of the medication, and check with your doctor. Do not stop or change it on your own."
+    },
+    "3": {
+      "question": "What is the session like?",
+      "answer": "First there is an assessment and then the drip is placed, under medical supervision. The rest of the time is for resting, with nothing to attend to."
+    }
+  },
+  "stress-balance": {
+    "0": {
+      "question": "What is in Stress Balance?",
+      "answer": "Magnesium, vitamins B1, B6 and B12, vitamin C, L-glycine and zinc, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For when stress is no longer a one-off: held tension or not enough rest."
+    },
+    "2": {
+      "question": "Is it a sedative?",
+      "answer": "No. It is a formula of micronutrients with no sedative effect."
+    },
+    "3": {
+      "question": "Does it replace professional help if I am struggling?",
+      "answer": "No. If stress or low mood are weighing on you, talk to your doctor or a psychologist."
+    }
+  },
+  "beauty-hair-glow": {
+    "0": {
+      "question": "What is in Beauty & Hair Glow?",
+      "answer": "Biotin, zinc, vitamin C, glutathione, amino acids (cysteine, glycine, proline) and organic silicon, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For anyone who wants to look after skin and hair from within as well."
+    },
+    "2": {
+      "question": "Is it for hair loss or a skin problem?",
+      "answer": "It is not designed for that. If you are losing hair or have a skin problem, see a dermatologist first."
+    },
+    "3": {
+      "question": "Is there anything I should tell you first?",
+      "answer": "Yes: allergies, pregnancy, medication and any medical condition. If in doubt, check with your doctor."
+    }
+  },
+  "vitamin-c": {
+    "0": {
+      "question": "What is in the Vitamin C session?",
+      "answer": "A high concentration of vitamin C, given intravenously."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "As antioxidant support and for general wellbeing, whenever the assessment points to it."
+    },
+    "2": {
+      "question": "Why does the prior assessment matter so much?",
+      "answer": "Because it is not suitable for everyone. Tell us your medical history, your medication and any kidney problems, and check with your doctor."
+    },
+    "3": {
+      "question": "Is it the same as taking vitamin C tablets?",
+      "answer": "No. The intravenous route reaches concentrations the oral one cannot, which is why it is decided case by case."
+    }
+  },
+  "nad-plus": {
+    "0": {
+      "question": "What is in the NAD+ session?",
+      "answer": "NAD+, a coenzyme present in every cell and involved in energy metabolism."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "It is aimed at performance, mental clarity and energy recovery."
+    },
+    "2": {
+      "question": "Can I add it to another protocol?",
+      "answer": "Yes, it can be added as a boost in the same session if the assessment advises it."
+    },
+    "3": {
+      "question": "What should I tell you before the session?",
+      "answer": "Your medical history, any medication you take and whether you are pregnant. If you have a medical condition, check with your doctor."
+    }
+  },
+  "resurrection-drip": {
+    "0": {
+      "question": "What is in Resurrection Drip?",
+      "answer": "Saline solution, B vitamins, vitamin C, magnesium and zinc, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For times of greater wear, as support to rehydrate and recover."
+    },
+    "2": {
+      "question": "What if I feel really unwell?",
+      "answer": "See your doctor or go to A&E. This is a wellbeing session, not emergency care."
+    },
+    "3": {
+      "question": "How do you know if I can have it?",
+      "answer": "It is decided after going over how you are and your medical history. Tell us about any heart or kidney problems, and check with your doctor."
+    }
+  },
+  "body-drip": {
+    "0": {
+      "question": "What is in Body Drip?",
+      "answer": "MIC complex (methionine, inositol and choline), B vitamins and alpha-lipoic acid, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "As a complement, from a metabolic angle, to your wellbeing and body composition goals."
+    },
+    "2": {
+      "question": "Does it replace diet or exercise?",
+      "answer": "No. It is a complement, never a substitute for a suitable diet and physical activity."
+    },
+    "3": {
+      "question": "What should I tell you beforehand?",
+      "answer": "Your medical history, above all any kidney problems, your medication and whether you are pregnant. Check with your doctor too."
+    }
+  },
+  "fit-drip": {
+    "0": {
+      "question": "What is in Fit Drip?",
+      "answer": "Essential amino acids, B vitamins, magnesium and calcium, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For people who train seriously: preparing for an event, in heavy blocks or in the days after."
+    },
+    "2": {
+      "question": "Is it better before or after training?",
+      "answer": "It fits both. We look at it in the assessment, around your calendar."
+    },
+    "3": {
+      "question": "How do you know if it suits me?",
+      "answer": "Before the session we go over how you train, what you are after and your medical history. Tell us about any medication or supplements you take too."
+    }
+  },
+  "calm-drip": {
+    "0": {
+      "question": "What is in Calm Drip?",
+      "answer": "Tryptophan, magnesium, glutathione and essential amino acids, among other ingredients."
+    },
+    "1": {
+      "question": "Which moments is it designed for?",
+      "answer": "For more stressful periods when you want to make room for rest and relaxation."
+    },
+    "2": {
+      "question": "Can I have it while on medication?",
+      "answer": "Talk to your doctor first and tell us, with the name of what you take. Do not stop or change anything on your own."
+    },
+    "3": {
+      "question": "What is the session like?",
+      "answer": "It starts with an assessment. Then the formula is given intravenously, under medical supervision, while you rest."
+    }
   }
 }

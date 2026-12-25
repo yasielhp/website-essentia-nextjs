@@ -35,3 +35,26 @@ export function shownFaqs(
     ];
   });
 }
+
+/** The questions each treatment has of its own, in `serviceFaqs.json`. */
+const TREATMENT_QUESTIONS = 4;
+
+/**
+ * The questions of one treatment's page, in the page's language: its own, keyed
+ * by its id, and last the one about changing or cancelling, written once for
+ * every treatment. No switch changes them: the one that names another treatment
+ * is Essentia IV Signature, whose protocol includes the drainage (as its page
+ * says). The page shows this list and marks it up (FAQPage) as it is.
+ */
+export function treatmentFaqs(
+  id: string,
+  t: (key: string) => string,
+): FaqItem[] {
+  return [
+    ...Array.from({ length: TREATMENT_QUESTIONS }, (_, i) => `${id}.${i}`),
+    "treatmentChanges",
+  ].map((key) => ({
+    question: t(`${key}.question`),
+    answer: t(`${key}.answer`),
+  }));
+}

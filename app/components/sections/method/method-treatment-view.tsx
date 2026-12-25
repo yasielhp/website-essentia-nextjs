@@ -7,6 +7,7 @@ import { Button } from "@components/ui/button";
 import { BonusOffer } from "@/components/sections/bonus/bonus-offer";
 import { useBonusPlans } from "@/components/sections/bonus/use-bonus-plans";
 import { GiftButton } from "@/components/gifts/gift-button";
+import { ServiceFaq, type FaqItem } from "@/components/sections/service-faq";
 import type { GiftButtonProps } from "@/components/gifts/gift-props";
 import type { BonusFamily } from "@/lib/bonuses/routes";
 import type { PublicBonusPlan } from "@/types/bonus";
@@ -42,6 +43,8 @@ export type MethodViewProps = {
    * `giftsShown: false`, draws nothing.
    */
   gift?: GiftButtonProps;
+  /** The treatment's questions, as the page resolved them (`treatmentFaqs`). */
+  faqs?: FaqItem[];
 };
 
 /** The three attributes of the method, by their position in the messages. */
@@ -65,6 +68,7 @@ export function MethodTreatmentContent({
   bonusFamily,
   metaLine,
   gift,
+  faqs,
   plans,
 }: MethodViewProps & { plans: PublicBonusPlan[] }) {
   const t = useTranslations("method.treatment");
@@ -226,7 +230,14 @@ export function MethodTreatmentContent({
         </div>
       </section>
 
-      {/* ── 7. The vouchers, with the new introduction ─────────────── */}
+      {/*
+        ── 7. The questions ─────────────────────────────────────────
+        This page has no closing call: they stand before the vouchers, the
+        last thing that invites to book.
+      */}
+      {faqs && <ServiceFaq faqs={faqs} />}
+
+      {/* ── 8. The vouchers, with the new introduction ─────────────── */}
       {family && (
         <BonusOffer
           plans={plans}
@@ -235,12 +246,6 @@ export function MethodTreatmentContent({
           intro={t("bonusIntro")}
         />
       )}
-
-      {/*
-        There are no questions on a treatment's page: the service's FAQs are on
-        its list page (and in that page's FAQPage schema), as for every other
-        treatment.
-      */}
     </>
   );
 }

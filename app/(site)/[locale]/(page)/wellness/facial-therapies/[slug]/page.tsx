@@ -5,7 +5,8 @@ import { facialTreatments } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
 import { giftButtonProps } from "@/components/gifts/gift-button-props";
 import { treatmentNames } from "@/components/gifts/gift-tier";
-import { breadcrumbSchema } from "@/lib/seo";
+import { breadcrumbSchema, faqPageSchema } from "@/lib/seo";
+import { treatmentFaqs } from "@/lib/treatments/faqs";
 import { JsonLd } from "@/components/json-ld";
 import { cardMeta } from "@/lib/treatments/prices";
 import {
@@ -118,6 +119,10 @@ export default async function FacialDetailPage({ params }: Props) {
       )
     : "";
 
+  // The list shown and the FAQPage schema are this one list, in the page's
+  // language.
+  const faqs = treatmentFaqs(facial.id, await getTranslations("serviceFaqs"));
+
   return (
     <>
       <JsonLd
@@ -134,6 +139,7 @@ export default async function FacialDetailPage({ params }: Props) {
           },
         ])}
       />
+      <JsonLd data={faqPageSchema(faqs)} />
       <ServiceDetailView
         service={facial}
         bookingHref={
@@ -144,6 +150,7 @@ export default async function FacialDetailPage({ params }: Props) {
         backHref="/wellness/facial-therapies#treatments"
         metaLine={metaLine}
         gift={gift}
+        faqs={faqs}
       />
     </>
   );

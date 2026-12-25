@@ -8,6 +8,7 @@ import { Button } from "@components/ui/button";
 import { BonusOffer } from "@/components/sections/bonus/bonus-offer";
 import { useBonusPlans } from "@/components/sections/bonus/use-bonus-plans";
 import { GiftButton } from "@/components/gifts/gift-button";
+import { ServiceFaq, type FaqItem } from "@/components/sections/service-faq";
 import type { GiftButtonProps } from "@/components/gifts/gift-props";
 import type { BonusFamily } from "@/lib/bonuses/routes";
 import type {
@@ -51,6 +52,12 @@ type DetailProps = {
    * `giftsShown: false`, draws nothing.
    */
   gift?: GiftButtonProps;
+  /**
+   * The treatment's questions, resolved by the page on the server
+   * (`treatmentFaqs`): the same list its FAQPage schema is made from. They
+   * stand right before the closing call.
+   */
+  faqs?: FaqItem[];
 };
 
 // ─── Hero ─────────────────────────────────────────────────────
@@ -309,6 +316,7 @@ export function ServiceDetailView({
   bonusFamily,
   metaLine,
   gift,
+  faqs,
 }: DetailProps) {
   // A service that cannot be booked from the website sells no voucher on it
   // either: the plans are not even read, so neither the hero's button nor the
@@ -333,6 +341,7 @@ export function ServiceDetailView({
       />
       {/* The bonuses; nothing at all if the treatment has none. */}
       {family && <BonusOffer plans={plans} family={family} slug={service.id} />}
+      {faqs && <ServiceFaq faqs={faqs} />}
       <ServiceCta
         service={service}
         bookingHref={bookingHref}

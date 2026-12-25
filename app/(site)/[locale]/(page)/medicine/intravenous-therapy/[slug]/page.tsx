@@ -5,7 +5,8 @@ import { ivProtocols } from "@/data/services-data";
 import { ServiceDetailView } from "@components/sections/wellness/treatment/service-detail-view";
 import { giftButtonProps } from "@/components/gifts/gift-button-props";
 import { treatmentNames } from "@/components/gifts/gift-tier";
-import { breadcrumbSchema } from "@/lib/seo";
+import { breadcrumbSchema, faqPageSchema } from "@/lib/seo";
+import { treatmentFaqs } from "@/lib/treatments/faqs";
 import { JsonLd } from "@/components/json-ld";
 import { textWithPrice } from "@/lib/treatments/prices";
 import {
@@ -119,6 +120,10 @@ export default async function IvProtocolPage({ params }: Props) {
     locale === "es" ? "es" : "en",
   );
 
+  // The list shown and the FAQPage schema are this one list, in the page's
+  // language.
+  const faqs = treatmentFaqs(protocol.id, await getTranslations("serviceFaqs"));
+
   return (
     <>
       <JsonLd
@@ -135,6 +140,7 @@ export default async function IvProtocolPage({ params }: Props) {
           },
         ])}
       />
+      <JsonLd data={faqPageSchema(faqs)} />
       <ServiceDetailView
         service={protocol}
         bookingHref={
@@ -145,6 +151,7 @@ export default async function IvProtocolPage({ params }: Props) {
         backHref="/medicine/intravenous-therapy#protocols"
         metaLine={metaLine}
         gift={gift}
+        faqs={faqs}
       />
     </>
   );

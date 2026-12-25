@@ -7,7 +7,8 @@ import { MethodTreatmentView } from "@components/sections/method/method-treatmen
 import { METHOD_TREATMENT_ID } from "@/constants/method";
 import { giftButtonProps } from "@/components/gifts/gift-button-props";
 import { treatmentNames } from "@/components/gifts/gift-tier";
-import { breadcrumbSchema, treatmentMetaTitle } from "@/lib/seo";
+import { breadcrumbSchema, faqPageSchema, treatmentMetaTitle } from "@/lib/seo";
+import { treatmentFaqs } from "@/lib/treatments/faqs";
 import { withoutTierLabels } from "@/lib/treatments/match";
 import { cardMeta } from "@/lib/treatments/prices";
 import {
@@ -133,6 +134,10 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
       ? MethodTreatmentView
       : ServiceDetailView;
 
+  // The list shown and the FAQPage schema are this one list, in the page's
+  // language.
+  const faqs = treatmentFaqs(service.id, await getTranslations("serviceFaqs"));
+
   return (
     <>
       <JsonLd
@@ -149,6 +154,7 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
           },
         ])}
       />
+      <JsonLd data={faqPageSchema(faqs)} />
       <View
         service={service}
         bookingHref={
@@ -160,6 +166,7 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
         bonusFamily="manual-therapies"
         metaLine={metaLine}
         gift={gift}
+        faqs={faqs}
       />
     </>
   );

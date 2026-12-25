@@ -207,5 +207,495 @@
       "question": "¿En qué se diferencia el enfoque de Essentia en medicina regenerativa?",
       "answer": "Integramos la medicina regenerativa dentro de un marco de longevidad más amplio — combinándola con nutrición, sueño, movimiento y protocolos de bienestar. No ofrecemos tratamientos independientes en aislamiento. Cada protocolo se contextualiza dentro de tu cuadro de salud general y se sigue en el tiempo."
     }
+  },
+  "treatmentChanges": {
+    "question": "¿Puedo cambiar o cancelar mi cita?",
+    "answer": "Sí, hasta 24 horas antes de la sesión. Si la cancelas con al menos 24 horas de antelación, te devolvemos el importe pagado; para cambiarla, escríbenos. Dentro de las 24 horas previas, o si no acudes, no hay reembolso."
+  },
+  "espira": {
+    "0": {
+      "question": "¿Qué zonas se trabajan en Espira?",
+      "answer": "La parte superior del cuerpo, sobre todo cuello, cervicales, hombros y espalda. La sesión termina con un masaje cráneo-facial."
+    },
+    "1": {
+      "question": "¿Cómo es la presión?",
+      "answer": "Suave y envolvente, con un ritmo pausado. Si la prefieres de otra forma, dínoslo y la adaptamos."
+    },
+    "2": {
+      "question": "¿Puedo pedir que no se use aromaterapia?",
+      "answer": "Sí. Trabajamos con aceites y esencias y, si tienes alergias, sensibilidad o simplemente no te apetece, la aromaterapia se adapta o se evita."
+    },
+    "3": {
+      "question": "¿Tengo que avisar de algo antes?",
+      "answer": "Sí: si tienes fiebre, una infección activa, problemas de circulación, una intervención reciente o cualquier otra condición médica, cuéntanoslo antes de la sesión y consulta a tu médico."
+    }
+  },
+  "pulse": {
+    "0": {
+      "question": "¿En qué se centra Pulse?",
+      "answer": "Es un masaje de tejido profundo para la parte superior del cuerpo, especialmente espalda, cuello y hombros."
+    },
+    "1": {
+      "question": "¿La presión es fuerte?",
+      "answer": "Es firme, con maniobras específicas y precisas. Durante la sesión puedes pedirnos que la ajustemos."
+    },
+    "2": {
+      "question": "¿Para quién está pensado?",
+      "answer": "Para quien arrastra tensión o molestias musculares en esa zona, por ejemplo por un trabajo sedentario o por esfuerzo físico."
+    },
+    "3": {
+      "question": "¿Y si tengo una lesión o un dolor que no se me quita?",
+      "answer": "Cuéntanoslo antes de la sesión y consulta a tu médico. El masaje no sustituye un diagnóstico."
+    }
+  },
+  "drenaje-linfatico": {
+    "0": {
+      "question": "¿En qué se diferencia de un drenaje linfático convencional?",
+      "answer": "El drenaje linfático manual es la base, y lo integramos con otras técnicas manuales, trabajo abdominal y respiración diafragmática."
+    },
+    "1": {
+      "question": "¿Todas las sesiones son iguales?",
+      "answer": "No. Cada sesión parte de una valoración personalizada y respeta tus necesidades, tus ritmos y tu momento vital."
+    },
+    "2": {
+      "question": "¿Qué son los ejercicios hipopresivos y la fotobiomodulación?",
+      "answer": "Son complementos. Incorporamos ejercicios hipopresivos cuando tus necesidades lo piden y, cuando procede, fotobiomodulación con luz roja e infrarroja."
+    },
+    "3": {
+      "question": "¿Sustituye a un tratamiento médico?",
+      "answer": "No. Se enmarca en el bienestar y el cuidado corporal. Si estás embarazada, has pasado por una intervención reciente o tienes cualquier condición médica, cuéntanoslo antes y consulta a tu médico."
+    }
+  },
+  "essentia-active": {
+    "0": {
+      "question": "¿Se trabaja todo el cuerpo?",
+      "answer": "No. Essentia Active se centra exclusivamente en las piernas."
+    },
+    "1": {
+      "question": "¿Para quién está pensado?",
+      "answer": "Para personas activas, deportistas o quienes pasan muchas horas de pie y notan las piernas cargadas."
+    },
+    "2": {
+      "question": "¿Qué técnicas se usan?",
+      "answer": "Maniobras de descarga, presión adaptada a ti y movimientos estimulantes."
+    },
+    "3": {
+      "question": "¿Y si tengo una lesión o problemas de circulación?",
+      "answer": "Cuéntanoslo antes de la sesión y consulta a tu médico. Haz lo mismo si has pasado por una intervención reciente o cualquier otra condición médica."
+    }
+  },
+  "nurtura": {
+    "0": {
+      "question": "¿A partir de qué momento del embarazo puedo recibirlo?",
+      "answer": "A partir del segundo trimestre, siempre que no exista contraindicación médica."
+    },
+    "1": {
+      "question": "¿Tengo que consultarlo con mi médico o matrona?",
+      "answer": "Sí, te recomendamos hacerlo, y sobre todo si tu embarazo es de riesgo. Cuéntanos también cómo estás antes de empezar."
+    },
+    "2": {
+      "question": "¿Cómo es el masaje?",
+      "answer": "Con técnicas suaves, ritmo pausado y una presión adaptada al momento del embarazo y a cómo te encuentras ese día."
+    },
+    "3": {
+      "question": "¿La aromaterapia se puede quitar?",
+      "answer": "Sí. Si tienes sensibilidad a los olores, alguna alergia o prefieres no usarla, se adapta o se evita."
+    }
+  },
+  "serenna": {
+    "0": {
+      "question": "¿Qué es Serenna?",
+      "answer": "Un masaje relajante de cuerpo completo, con maniobras suaves y continuas y aceites cálidos."
+    },
+    "1": {
+      "question": "¿Puedo pedir más o menos presión?",
+      "answer": "Sí. La presión se adapta a cada persona: dinos cómo te resulta más cómoda."
+    },
+    "2": {
+      "question": "¿Qué pasa si tengo alergia a algún aceite o aroma?",
+      "answer": "Avísanos antes de empezar. La aromaterapia se puede adaptar o evitar."
+    },
+    "3": {
+      "question": "¿Tengo que avisar de algo más?",
+      "answer": "Sí: fiebre, infecciones activas, embarazo, intervenciones recientes o cualquier condición médica. Cuéntanoslo antes y consulta a tu médico."
+    }
+  },
+  "solea": {
+    "0": {
+      "question": "¿En qué consiste Soléa?",
+      "answer": "En una envoltura de aloe vera y un masaje relajante de cuerpo completo, pensado para después de la exposición al sol."
+    },
+    "1": {
+      "question": "¿Puedo venir si me he quemado con el sol?",
+      "answer": "Soléa es para después del sol, pero si la quemadura es fuerte o la piel está dañada, consúltalo antes con nosotros y con tu médico."
+    },
+    "2": {
+      "question": "¿Y si tengo alergia al aloe vera?",
+      "answer": "Dínoslo antes de reservar o de empezar, y lo mismo si tienes la piel reactiva o alergia a algún otro producto."
+    },
+    "3": {
+      "question": "¿Cuándo tiene sentido hacérmelo?",
+      "answer": "Cuando, después de días de sol, playa o piscina, notas la piel seca o sensible y te apetece parar."
+    }
+  },
+  "soma": {
+    "0": {
+      "question": "¿Qué es Soma?",
+      "answer": "Un masaje de tejido profundo de cuerpo completo, con maniobras profundas y precisas en las zonas de más tensión."
+    },
+    "1": {
+      "question": "¿Es un masaje intenso?",
+      "answer": "Sí, es un trabajo profundo. Puedes pedirnos en cualquier momento que bajemos la presión."
+    },
+    "2": {
+      "question": "¿Para quién está pensado?",
+      "answer": "Para quien nota rigidez o sobrecarga muscular y busca un masaje más profundo que uno de relajación."
+    },
+    "3": {
+      "question": "¿Cuándo debo consultarlo antes?",
+      "answer": "Si tienes una lesión, fiebre o una infección activa, problemas de circulación, estás embarazada, has tenido una intervención reciente o tienes cualquier condición médica. Cuéntanoslo y consulta a tu médico."
+    }
+  },
+  "lume": {
+    "0": {
+      "question": "¿Qué incluye Lume?",
+      "answer": "Masaje corporal relajante, trabajo cráneo-facial, reflexología podal y aromaterapia."
+    },
+    "1": {
+      "question": "¿Se trabajan también la cara y los pies?",
+      "answer": "Sí. Además del cuerpo, se trabaja el rostro, la cabeza y los pies."
+    },
+    "2": {
+      "question": "¿Puedo venir sin aromaterapia?",
+      "answer": "Sí. Si tienes alergias, sensibilidad o prefieres no usarla, se adapta o se evita."
+    },
+    "3": {
+      "question": "¿Tengo que avisar de algo antes?",
+      "answer": "Sí: fiebre, infecciones activas, embarazo, intervenciones recientes o cualquier condición médica. Cuéntanoslo y consulta a tu médico."
+    }
+  },
+  "alure-duo": {
+    "0": {
+      "question": "¿Alure Duo es para dos personas a la vez?",
+      "answer": "Sí. Es una experiencia compartida, pensada para que dos personas la vivan juntas."
+    },
+    "1": {
+      "question": "¿Tenemos que ser pareja?",
+      "answer": "No. Está pensada para parejas, celebraciones o para cualquiera que quiera compartir un rato de calma con alguien."
+    },
+    "2": {
+      "question": "¿Es más que un masaje en pareja?",
+      "answer": "Sí. Es un ritual sensorial en el que se cuidan el ambiente, el tacto y la respiración."
+    },
+    "3": {
+      "question": "¿Y si una de las dos personas tiene alguna condición médica o alergia?",
+      "answer": "Contadnos antes lo que haga falta sobre cada persona. Si hay una condición médica, consultad también con vuestro médico."
+    }
+  },
+  "essentia-signature": {
+    "0": {
+      "question": "¿Qué es Essentia Signature?",
+      "answer": "Una experiencia de autor que une el cuidado facial, corporal y sensorial, con técnicas manuales y cosmética seleccionada."
+    },
+    "1": {
+      "question": "¿Cuáles son las tres etapas?",
+      "answer": "Renovar, con limpieza y exfoliación de la piel; revitalizar, con cuidado personalizado y técnicas manuales; y restaurar, con hidratación y relajación."
+    },
+    "2": {
+      "question": "¿Se puede vivir en otro sitio?",
+      "answer": "No. Es una experiencia creada por Essentia, que solo puede vivirse en Essentia."
+    },
+    "3": {
+      "question": "¿Qué debo contaros antes?",
+      "answer": "Alergias, sensibilidad en la piel, embarazo, intervenciones recientes o cualquier condición médica. Si tienes dudas, consulta también a tu médico."
+    }
+  },
+  "anesis": {
+    "0": {
+      "question": "¿Qué incluye Anesis?",
+      "answer": "Una preparación suave de la piel, cosméticos hidratantes seleccionados, mascarilla y un masaje facial, cervical y craneal."
+    },
+    "1": {
+      "question": "¿Para qué tipo de piel está pensado?",
+      "answer": "Sobre todo para pieles que se sienten secas, cansadas o apagadas, y para quien quiere hacer una pausa."
+    },
+    "2": {
+      "question": "¿Y si tengo la piel sensible o alguna alergia?",
+      "answer": "Dínoslo antes de empezar, con los ingredientes que no toleras si los conoces."
+    },
+    "3": {
+      "question": "¿Cuándo debo esperar o consultar antes?",
+      "answer": "Si tienes una infección o lesión activa en la piel, una quemadura solar reciente o te has hecho un procedimiento estético hace poco. Cuéntanoslo y consulta a tu médico."
+    }
+  },
+  "aurum": {
+    "0": {
+      "question": "¿Qué se usa en Aurum?",
+      "answer": "Exfoliación, láminas de oro, cosmética premium Aurum de Utsukusy y maniobras manuales."
+    },
+    "1": {
+      "question": "¿Qué es el masaje inspirado en Kobido?",
+      "answer": "Son maniobras faciales precisas, inspiradas en la técnica japonesa Kobido."
+    },
+    "2": {
+      "question": "¿Para qué tipo de piel está pensado?",
+      "answer": "Para pieles apagadas o que buscan recuperar luz y suavidad."
+    },
+    "3": {
+      "question": "¿Y si tengo alergias o me he hecho un tratamiento estético hace poco?",
+      "answer": "Cuéntanoslo antes de la sesión, igual que si tienes la piel irritada o alguna lesión, y consulta a tu médico."
+    }
+  },
+  "eleva": {
+    "0": {
+      "question": "¿Qué es la maderoterapia facial?",
+      "answer": "Es un trabajo sobre el rostro con pequeños instrumentos de madera, que en Eleva combinamos con maniobras manuales."
+    },
+    "1": {
+      "question": "¿Lleva agujas o inyecciones?",
+      "answer": "No. Es un tratamiento no invasivo: maderoterapia facial, ácido hialurónico natural y técnicas manuales."
+    },
+    "2": {
+      "question": "¿Qué busca Eleva?",
+      "answer": "Trabaja la definición, la firmeza y la armonía del rostro, respetando tu expresión."
+    },
+    "3": {
+      "question": "¿Puedo hacérmelo si me he hecho un procedimiento estético hace poco?",
+      "answer": "Cuéntanoslo antes y consulta con tu médico o con quien te lo hizo. Avísanos también si tienes lesiones en la piel o alergias."
+    }
+  },
+  "kinea-signature": {
+    "0": {
+      "question": "¿En qué se diferencia Kinéa Signature de un facial de cosmética?",
+      "answer": "No se centra solo en la piel: observa también la postura, la respiración, la fascia, la musculatura y la tensión acumulada."
+    },
+    "1": {
+      "question": "¿Qué pasa en la primera sesión?",
+      "answer": "Incluye una valoración para adaptar el trabajo a tu rostro, además de la propia sesión."
+    },
+    "2": {
+      "question": "¿Hay un plan de seguimiento?",
+      "answer": "Cuando tiene sentido, definimos contigo un plan según la evolución de tu rostro y tus necesidades."
+    },
+    "3": {
+      "question": "¿Qué debo contaros antes?",
+      "answer": "Intervenciones o procedimientos estéticos recientes, lesiones en la piel o cualquier condición médica. Si tienes dudas, consulta a tu médico."
+    }
+  },
+  "essentia-iv-signature": {
+    "0": {
+      "question": "¿Qué combina Essentia IV Signature?",
+      "answer": "Una sesión de Drenaje Linfático Integrativo — Método Essentia y, a continuación, una fórmula intravenosa desarrollada junto a VitalDrip."
+    },
+    "1": {
+      "question": "¿Qué lleva la fórmula?",
+      "answer": "NAD+, magnesio, vitamina C y L-carnitina."
+    },
+    "2": {
+      "question": "¿En qué orden se hace?",
+      "answer": "Primero el trabajo manual y después la vía intravenosa, en la misma sesión."
+    },
+    "3": {
+      "question": "¿Es para cualquier persona?",
+      "answer": "No necesariamente. Se decide tras la valoración y, si no es el momento, te propondremos otra opción. Cuéntanos tus antecedentes y la medicación que tomas, y consulta a tu médico."
+    }
+  },
+  "power-drip": {
+    "0": {
+      "question": "¿Qué lleva Power Drip?",
+      "answer": "Complejo B (B1, B2, B3, B5, B6), vitamina B12, aminoácidos y magnesio, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para temporadas exigentes: semanas largas, viajes encadenados o entrenamientos intensos."
+    },
+    "2": {
+      "question": "¿Y si llevo mucho tiempo con cansancio?",
+      "answer": "Consulta primero a tu médico para saber a qué se debe. La sesión no sustituye un diagnóstico."
+    },
+    "3": {
+      "question": "¿Cómo se sabe si me conviene?",
+      "answer": "Antes de la sesión revisamos tus necesidades, objetivos y antecedentes. Cuéntanos también qué medicación tomas."
+    }
+  },
+  "immunity-drip": {
+    "0": {
+      "question": "¿Qué lleva Immunity Drip?",
+      "answer": "Vitamina C en dosis alta, zinc, vitaminas del complejo B y glutatión, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Como apoyo nutricional en periodos de más exigencia: cambios de estación, viajes o semanas con mucho contacto."
+    },
+    "2": {
+      "question": "¿Puedo venir si ya estoy enfermo?",
+      "answer": "Con fiebre o una infección activa, consulta antes a tu médico y cuéntanoslo. Esta sesión no sustituye su atención."
+    },
+    "3": {
+      "question": "¿Es una vacuna o un medicamento?",
+      "answer": "No es una vacuna ni sustituye a tu medicación. Es una fórmula de vitaminas, zinc y glutatión que se indica tras una valoración."
+    }
+  },
+  "nirvana-drip": {
+    "0": {
+      "question": "¿Qué lleva Nirvana Drip?",
+      "answer": "Magnesio, vitaminas del complejo B y triptófano, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para temporadas de estrés sostenido o de descanso que no llega."
+    },
+    "2": {
+      "question": "¿Qué pasa si tomo medicación para dormir o para la ansiedad?",
+      "answer": "Cuéntanoslo antes de la sesión, con el nombre de la medicación, y consulta a tu médico. No la dejes ni la cambies por tu cuenta."
+    },
+    "3": {
+      "question": "¿Cómo es la sesión?",
+      "answer": "Primero hay una valoración y después se te coloca la vía, con supervisión sanitaria. El resto del rato es para descansar, sin nada que atender."
+    }
+  },
+  "stress-balance": {
+    "0": {
+      "question": "¿Qué lleva Stress Balance?",
+      "answer": "Magnesio, vitaminas B1, B6 y B12, vitamina C, L-glicina y zinc, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para cuando el estrés deja de ser cosa de un día: tensión mantenida o descanso insuficiente."
+    },
+    "2": {
+      "question": "¿Es un sedante?",
+      "answer": "No. Es una fórmula de micronutrientes, sin efecto sedante."
+    },
+    "3": {
+      "question": "¿Sustituye a la ayuda de un profesional si lo estoy pasando mal?",
+      "answer": "No. Si el estrés o el ánimo bajo te están pesando, habla con tu médico o con un profesional de la psicología."
+    }
+  },
+  "beauty-hair-glow": {
+    "0": {
+      "question": "¿Qué lleva Beauty & Hair Glow?",
+      "answer": "Biotina, zinc, vitamina C, glutatión, aminoácidos (cisteína, glicina, prolina) y silicio orgánico, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para quien quiere acompañar el cuidado de la piel y el cabello también desde dentro."
+    },
+    "2": {
+      "question": "¿Sirve para la caída del cabello o un problema de piel?",
+      "answer": "No está planteado para eso. Si se te cae el pelo o tienes un problema en la piel, consulta antes a un dermatólogo."
+    },
+    "3": {
+      "question": "¿Tengo que avisar de algo antes?",
+      "answer": "Sí: alergias, embarazo, medicación y cualquier condición médica. Si tienes dudas, consulta a tu médico."
+    }
+  },
+  "vitamin-c": {
+    "0": {
+      "question": "¿Qué lleva la sesión de Vitamina C?",
+      "answer": "Vitamina C en alta concentración, administrada por vía intravenosa."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Como apoyo antioxidante y para el bienestar general, siempre que la valoración lo indique."
+    },
+    "2": {
+      "question": "¿Por qué es tan importante la valoración previa?",
+      "answer": "Porque no es adecuada para todo el mundo. Cuéntanos tus antecedentes, la medicación que tomas y cualquier problema de riñón, y consulta a tu médico."
+    },
+    "3": {
+      "question": "¿Es lo mismo que tomar vitamina C en pastillas?",
+      "answer": "No. Por vía intravenosa se alcanzan concentraciones que la vía oral no permite, y por eso se indica caso por caso."
+    }
+  },
+  "nad-plus": {
+    "0": {
+      "question": "¿Qué lleva la sesión de NAD+?",
+      "answer": "NAD+, una coenzima presente en todas las células y que interviene en el metabolismo energético."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Está orientado al rendimiento, la claridad mental y la recuperación energética."
+    },
+    "2": {
+      "question": "¿Puedo sumarlo a otro protocolo?",
+      "answer": "Sí, puede añadirse como refuerzo en la misma sesión si la valoración lo aconseja."
+    },
+    "3": {
+      "question": "¿Qué tengo que contar antes de la sesión?",
+      "answer": "Tus antecedentes, la medicación que tomas y si estás embarazada. Si tienes alguna condición médica, consulta a tu médico."
+    }
+  },
+  "resurrection-drip": {
+    "0": {
+      "question": "¿Qué lleva Resurrection Drip?",
+      "answer": "Solución salina, vitaminas del complejo B, vitamina C, magnesio y zinc, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para momentos de mayor desgaste, como apoyo para rehidratarte y recuperarte."
+    },
+    "2": {
+      "question": "¿Y si me encuentro realmente mal?",
+      "answer": "Acude a tu médico o a urgencias. Esta sesión es de bienestar y no es atención de urgencia."
+    },
+    "3": {
+      "question": "¿Cómo se sabe si puedo hacérmelo?",
+      "answer": "Se decide tras revisar tu estado y tus antecedentes. Avísanos si tienes problemas de corazón o de riñón, y consulta a tu médico."
+    }
+  },
+  "body-drip": {
+    "0": {
+      "question": "¿Qué lleva Body Drip?",
+      "answer": "Complejo MIC (metionina, inositol y colina), vitaminas del complejo B y ácido alfa lipoico, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Como complemento, desde una mirada metabólica, de tus objetivos de bienestar y composición corporal."
+    },
+    "2": {
+      "question": "¿Sustituye a la dieta o al ejercicio?",
+      "answer": "No. Es un complemento, nunca un sustituto de una alimentación y una actividad física adecuadas."
+    },
+    "3": {
+      "question": "¿Qué debo contar antes?",
+      "answer": "Tus antecedentes, sobre todo si tienes problemas de riñón, la medicación que tomas y si estás embarazada. Consulta también a tu médico."
+    }
+  },
+  "fit-drip": {
+    "0": {
+      "question": "¿Qué lleva Fit Drip?",
+      "answer": "Aminoácidos esenciales, vitaminas del complejo B, magnesio y calcio, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para quien entrena en serio: preparando una prueba, en bloques de carga o en los días posteriores."
+    },
+    "2": {
+      "question": "¿Es mejor antes o después de entrenar?",
+      "answer": "Encaja en las dos cosas. Lo vemos en la valoración según tu calendario."
+    },
+    "3": {
+      "question": "¿Cómo se sabe si me conviene?",
+      "answer": "Antes de la sesión revisamos cómo entrenas, qué buscas y tus antecedentes. Cuéntanos también qué medicación o suplementos tomas."
+    }
+  },
+  "calm-drip": {
+    "0": {
+      "question": "¿Qué lleva Calm Drip?",
+      "answer": "Triptófano, magnesio, glutatión y aminoácidos esenciales, entre otros ingredientes."
+    },
+    "1": {
+      "question": "¿Para qué momentos está pensado?",
+      "answer": "Para periodos de más estrés en los que quieres favorecer el descanso y la relajación."
+    },
+    "2": {
+      "question": "¿Puedo hacérmelo si estoy tomando medicación?",
+      "answer": "Coméntalo antes con tu médico y cuéntanoslo, con el nombre de lo que tomas. No dejes ni cambies nada por tu cuenta."
+    },
+    "3": {
+      "question": "¿Cómo es la sesión?",
+      "answer": "Empieza con una valoración. Después se administra la fórmula por vía intravenosa, con supervisión sanitaria, mientras descansas."
+    }
   }
 }
