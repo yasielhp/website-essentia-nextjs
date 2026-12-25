@@ -1310,6 +1310,15 @@
         "contactRequired": "Select the contact this subscription belongs to.",
         "createFailed": "Failed to create subscription."
       }
+    },
+    "detail": {
+      "title": "Subscription",
+      "save": "Save",
+      "saving": "Saving…",
+      "loading": "Loading the subscription",
+      "notFound": "Subscription not found",
+      "saveFailed": "The subscription could not be saved",
+      "openRow": "Open the subscription of {name}"
     }
   },
   "calendar": {
@@ -3054,7 +3063,8 @@
     "messageOff": "Message turned off",
     "messageSent": "Message sent",
     "templateSent": "Template sent",
-    "imageUploaded": "Image uploaded"
+    "imageUploaded": "Image uploaded",
+    "subscriptionSaved": "Subscription saved"
   },
   "imageUpload": {
     "prompt": "Click or drag an image here",

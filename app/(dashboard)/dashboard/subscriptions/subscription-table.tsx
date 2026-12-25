@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { Pagination } from "@/components/dashboard/pagination";
 import { TableSkeleton } from "@/components/dashboard/skeletons";
+import { openRow } from "../coupons/_components/coupon-table";
 import type { Subscription } from "./types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -30,8 +32,8 @@ const SUBSCRIPTION_COLUMNS = [
 
 /**
  * The list of memberships, in the two shapes it needs: cards on a phone, a
- * table on a desk. A row opens nothing: a membership has no page of its own. Both were inside the page that queries them, along with
- * their loading skeletons, which was most of the file.
+ * table on a desk. The whole row, or card, opens the membership's page
+ * (`[id]`).
  */
 export function SubscriptionTable({
   subscriptions,
@@ -53,6 +55,11 @@ export function SubscriptionTable({
   statusLabel: (status: string) => string;
 }) {
   const t = useTranslations("dashboard");
+  const href = (m: Subscription) => `/dashboard/subscriptions/${m.id}`;
+  const openLabel = (m: Subscription) =>
+    t("subscriptions.detail.openRow", {
+      name: `${m.first_name} ${m.last_name}`.trim(),
+    });
 
   return (
     <div className="border-sand-200 overflow-hidden rounded-2xl border bg-white">
@@ -89,10 +96,18 @@ export function SubscriptionTable({
                 {subscriptions.map((m) => (
                   <tr
                     key={m.id}
-                    className="border-sand-100 border-b last:border-0"
+                    onClick={openRow}
+                    className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b transition-colors last:border-0"
                   >
                     <td className="text-petroleum-700 px-5 py-3.5 font-medium">
-                      {m.first_name} {m.last_name}
+                      <Link
+                        href={href(m)}
+                        aria-label={openLabel(m)}
+                        data-row-link
+                        className="hover:underline"
+                      >
+                        {m.first_name} {m.last_name}
+                      </Link>
                     </td>
                     <td className="text-petroleum-500 px-5 py-3.5">
                       <div>{m.email ?? t("common.empty")}</div>
@@ -131,9 +146,11 @@ export function SubscriptionTable({
           {/* Mobile cards */}
           <div className="divide-sand-100 divide-y md:hidden">
             {subscriptions.map((m) => (
-              <div
+              <Link
                 key={m.id}
-                className="flex w-full items-center justify-between px-5 py-4"
+                href={href(m)}
+                aria-label={openLabel(m)}
+                className="active:bg-sand-50 flex w-full items-center justify-between px-5 py-4"
               >
                 <div className="min-w-0">
                   <p className="text-petroleum-700 truncate font-medium">
@@ -155,7 +172,7 @@ export function SubscriptionTable({
                     {planLabel(m.plan)}
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
 

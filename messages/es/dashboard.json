@@ -1310,6 +1310,15 @@
         "contactRequired": "Selecciona el contacto al que pertenece esta suscripción.",
         "createFailed": "No se pudo crear la suscripción."
       }
+    },
+    "detail": {
+      "title": "Suscripción",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "loading": "Cargando la suscripción",
+      "notFound": "No se ha encontrado la suscripción",
+      "saveFailed": "No se pudo guardar la suscripción",
+      "openRow": "Abrir la suscripción de {name}"
     }
   },
   "calendar": {
@@ -3054,7 +3063,8 @@
     "messageOff": "Mensaje desactivado",
     "messageSent": "Mensaje enviado",
     "templateSent": "Plantilla enviada",
-    "imageUploaded": "Imagen subida"
+    "imageUploaded": "Imagen subida",
+    "subscriptionSaved": "Suscripción guardada"
   },
   "imageUpload": {
     "prompt": "Haz clic o arrastra una imagen aquí",
