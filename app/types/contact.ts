@@ -162,3 +162,22 @@ export type MarketingConsentResult =
       emailListSynced: boolean;
     } & MarketingContactRow)
   | { ok: false; error: string };
+
+/** What the new-contact form sends to `createContact`. */
+export type CreateContactPayload = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  gender: "female" | "male" | "other" | null;
+  language: "en" | "es";
+  status: ContactStatus;
+  /** YYYY-MM-DD or "". */
+  birthdate: string;
+  newsletter: boolean;
+};
+
+export type CreateContactResult =
+  | { ok: true; id: string }
+  | { ok: false; error: "exists"; id: string | null }
+  | { ok: false; error: "invalid" | "unauthorized" | "failed" };

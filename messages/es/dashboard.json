@@ -1479,7 +1479,10 @@
         "client": "Cliente — ya ha reservado",
         "member": "Miembro — puede tener suscripción"
       },
-      "newsletterHelp": "Solo si el cliente lo ha pedido."
+      "newsletterHelp": "Solo si el cliente lo ha pedido.",
+      "exists": "Ya existe un contacto con ese correo",
+      "openExisting": "Ver ficha",
+      "createFailed": "No se pudo crear el contacto"
     },
     "detail": {
       "title": "Editar contacto",

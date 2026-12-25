@@ -1,20 +1,17 @@
 "use client";
 
 import { useReducer } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { notifySuccess } from "@/lib/feedback";
-import { insforge } from "@/lib/insforge";
+import { getAccessToken } from "@/lib/client-session";
+import { createContact } from "@/actions/contacts";
 import { dashboardContactSchema, parseErrors } from "@/lib/schemas";
-import { normalizeEmail, normalizePhone } from "@/utils/contact";
 import { Button } from "@/components/ui/button";
 import { toStoredGender } from "@/constants/gender";
 import { ContactFields } from "./contact-fields";
 import { formReducer, initialFormState, missingChoices } from "./form-state";
-
-// ---------------------------------------------------------------------------
-// Reducer
-// ---------------------------------------------------------------------------
 
 export default function NewContactPage() {
   const t = useTranslations("dashboard.contacts.form");
@@ -25,6 +22,7 @@ export default function NewContactPage() {
   const {
     submitting,
     error,
+    existingId,
     firstName,
     lastName,
     email,
@@ -58,41 +56,23 @@ export default function NewContactPage() {
 
     dispatch({ type: "SUBMIT_START" });
 
-    const trimmedFirst = firstName.trim();
-    const trimmedEmail = normalizeEmail(email);
+    const result = await createContact(getAccessToken(), {
+      firstName,
+      lastName,
+      email,
+      phone,
+      gender: toStoredGender(gender),
+      language: language === "es" ? "es" : "en",
+      status,
+      birthdate,
+      newsletter,
+    }).catch(() => ({ ok: false as const, error: "failed" as const }));
 
-    // Upsert: the email may already belong to a lead who abandoned the booking
-    // form, in which case this updates that row rather than failing.
-    const { error: insertError } = await insforge.database
-      .from("contacts")
-      .upsert(
-        {
-          first_name: trimmedFirst,
-          last_name: lastName.trim() || null,
-          email: trimmedEmail,
-          phone: normalizePhone(phone),
-          preferred_language: language === "es" ? "es" : "en",
-          birthdate: birthdate || null,
-          gender: toStoredGender(gender),
-          status,
-          // Only ever set to true: a form left untouched says nothing about
-          // a consent the client may have given before.
-          ...(newsletter
-            ? {
-                newsletter_subscribed: true,
-                newsletter_subscribed_at: new Date().toISOString(),
-              }
-            : {}),
-        },
-        { onConflict: "email" },
-      );
-
-    if (insertError) {
+    if (!result.ok) {
       dispatch({
         type: "SUBMIT_ERROR",
-        message:
-          (insertError as { message?: string })?.message ??
-          "Failed to create contact.",
+        message: t(result.error === "exists" ? "exists" : "createFailed"),
+        existingId: result.error === "exists" ? result.id : null,
       });
       return;
     }
@@ -127,8 +107,19 @@ export default function NewContactPage() {
         </div>
 
         {error && (
-          <p className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600">
+          <p
+            role="alert"
+            className="mb-6 flex flex-wrap items-center gap-x-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+          >
             {error}
+            {existingId && (
+              <Link
+                href={`/dashboard/contacts/${existingId}`}
+                className="inline-flex min-h-11 items-center font-medium underline md:min-h-0"
+              >
+                {t("openExisting")}
+              </Link>
+            )}
           </p>
         )}
 

@@ -1479,7 +1479,10 @@
         "client": "Client — has booked",
         "member": "Member — can hold a subscription"
       },
-      "newsletterHelp": "Only if the client asked for it."
+      "newsletterHelp": "Only if the client asked for it.",
+      "exists": "A contact with this email already exists",
+      "openExisting": "Open contact",
+      "createFailed": "The contact could not be created"
     },
     "detail": {
       "title": "Edit Contact",
