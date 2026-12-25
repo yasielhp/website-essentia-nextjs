@@ -1715,7 +1715,6 @@
       "hint": "Conecta tu Google Calendar para cada servicio que gestionas.",
       "noServices": "No tienes servicios asignados todavía.",
       "connected": "Conectado",
-      "justConnected": "Conectado correctamente.",
       "disconnect": "Desconectar",
       "disconnecting": "Desconectando…",
       "connect": "Conectar Google Calendar"
@@ -4316,5 +4315,14 @@
   },
   "bonuses": {
     "label": "{sessions, plural, one {Bono de # sesión} other {Bono de # sesiones}}"
+  },
+  "calendarReturn": {
+    "connected": "Google Calendar conectado",
+    "failed": "No se pudo conectar Google Calendar",
+    "access_denied": "No se dio permiso en Google Calendar",
+    "missing_params": "Google no devolvió los datos. Vuelve a intentarlo",
+    "invalid_state": "El enlace de conexión caducó. Vuelve a intentarlo",
+    "forbidden": "No tienes permiso para conectar ese calendario",
+    "token_exchange_failed": "Google rechazó la conexión. Vuelve a intentarlo"
   }
 }

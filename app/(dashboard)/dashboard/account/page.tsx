@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useReducer, useState, Suspense } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { useTranslations } from "next-intl";
 import { notifyError, notifySuccess } from "@/lib/feedback";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { PasswordSection } from "./password-section";
 import { ProfileForm } from "./profile-form";
@@ -35,11 +35,9 @@ type ServiceCalConfig = {
 function CalendarServiceRow({
   staffId,
   svc,
-  justConnectedServiceId,
 }: {
   staffId: string;
   svc: ServiceCalConfig;
-  justConnectedServiceId: string | null;
 }) {
   const t = useTranslations("dashboard.account.calendar");
   const locale = useDashboardLocale();
@@ -50,8 +48,6 @@ function CalendarServiceRow({
   const [disconnected, setDisconnected] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const email = disconnected ? null : svc.google_calendar_email;
-
-  const justConnected = justConnectedServiceId === svc.service_id && !!email;
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -93,11 +89,6 @@ function CalendarServiceRow({
           >
             {disconnecting ? t("disconnecting") : t("disconnect")}
           </button>
-          {justConnected && (
-            <span className="text-xs font-medium text-green-700">
-              {t("justConnected")}
-            </span>
-          )}
         </div>
       ) : (
         <button
@@ -135,13 +126,8 @@ function GoogleCalendarSection({
   showSyncAll: boolean;
 }) {
   const t = useTranslations("dashboard.account");
-  const searchParams = useSearchParams();
   const [services, setServices] = useState<ServiceCalConfig[]>([]);
   const [loadingCal, setLoadingCal] = useState(true);
-  const justConnectedServiceId =
-    searchParams.get("calendar_connected") === "1"
-      ? searchParams.get("service_id")
-      : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -200,7 +186,6 @@ function GoogleCalendarSection({
               key={svc.service_id}
               staffId={userId}
               svc={svc}
-              justConnectedServiceId={justConnectedServiceId}
             />
           ))}
         </div>
@@ -348,14 +333,10 @@ export default function DashboardAccountPage() {
           {/* Staff and admins both: staff so their own bookings land on their
               calendar, admins so one calendar mirrors the whole centre. */}
           {!loading && user && (role === "staff" || role === "admin") && (
-            <Suspense fallback={null}>
-              {/* The boundary is what keeps `useSearchParams` inside this
-                  section from opting the whole page out of prerendering. */}
-              <GoogleCalendarSection
-                userId={user.id}
-                showSyncAll={role === "admin"}
-              />
-            </Suspense>
+            <GoogleCalendarSection
+              userId={user.id}
+              showSyncAll={role === "admin"}
+            />
           )}
 
           {/* Letting ChatGPT or Claude use Essentia: the same two roles that can

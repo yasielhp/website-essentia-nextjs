@@ -1715,7 +1715,6 @@
       "hint": "Connect your Google Calendar for each service you run.",
       "noServices": "You have no services assigned yet.",
       "connected": "Connected",
-      "justConnected": "Connected successfully.",
       "disconnect": "Disconnect",
       "disconnecting": "Disconnecting…",
       "connect": "Connect Google Calendar"
@@ -4316,5 +4315,14 @@
   },
   "bonuses": {
     "label": "{sessions, plural, one {# session voucher} other {# sessions voucher}}"
+  },
+  "calendarReturn": {
+    "connected": "Google Calendar connected",
+    "failed": "Google Calendar could not be connected",
+    "access_denied": "Permission was not granted in Google Calendar",
+    "missing_params": "Google did not send the data back. Try again",
+    "invalid_state": "The connection link expired. Try again",
+    "forbidden": "You are not allowed to connect that calendar",
+    "token_exchange_failed": "Google rejected the connection. Try again"
   }
 }
