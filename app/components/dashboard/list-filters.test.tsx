@@ -44,5 +44,19 @@ describe("the filters of a list", () => {
     for (const { label } of filters) expect(html).toContain(label);
     expect(html).toMatch(/<option value="paid" selected="">Pagada/);
     expect(html).toMatch(/<option value="" selected="">Sin filtrar/);
+    expect(html).not.toContain("<input");
+  });
+
+  test("a question with no values to choose from is a text to type", () => {
+    const html = render(
+      <FilterDialog
+        filters={[{ key: "query", label: "Nombre o correo" }]}
+        applied={{ query: "ana" }}
+        onApply={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toMatch(/Nombre o correo<\/span><input[^>]*value="ana"/);
+    expect(html).not.toContain("<select");
   });
 });

@@ -19,14 +19,19 @@ const people = (count: number) =>
       }) as unknown as CampaignRecipientRow,
   );
 
-const render = (count: number) =>
+const render = (count: number, last: Partial<CampaignRecipientRow> = {}) =>
   renderToStaticMarkup(
     <NextIntlClientProvider
       locale="es"
       timeZone="Atlantic/Canary"
       messages={{ dashboard: es }}
     >
-      <RecipientTable recipients={people(count)} locale="es" />
+      <RecipientTable
+        recipients={people(count).map((row, i) =>
+          i === count - 1 ? { ...row, ...last } : row,
+        )}
+        locale="es"
+      />
     </NextIntlClientProvider>,
   );
 
@@ -48,13 +53,18 @@ describe("the recipients of a campaign", () => {
     expect(html).not.toContain("Página 1");
   });
 
-  test("the filters button comes right before the search", () => {
+  test("beside the heading there is only the filters button: the search is one of the filters", () => {
     const html = render(35);
-    const button = html.indexOf('aria-haspopup="dialog"');
-    const search = html.indexOf('type="search"');
-    expect(button).toBeGreaterThan(-1);
-    expect(search).toBeGreaterThan(button);
-    expect(html.slice(button, search)).toContain("Filtros");
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain("Filtros");
+    expect(html).not.toContain("<input");
+  });
+
+  test("there is a column for why it did not arrive only when somebody has a reason, whatever page they are on", () => {
+    expect(render(35)).not.toContain("Motivo");
+    expect(
+      render(35, { status: "failed", error: "skipped:opted_out" }),
+    ).toContain("Motivo");
   });
 
   test("the heading does not repeat the total: «Enviados» says it", () => {

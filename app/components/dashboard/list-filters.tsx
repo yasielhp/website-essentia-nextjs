@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { IconFilter, IconX } from "@/components/ui/icons";
 import { applyOnEnter } from "@/utils/filter-modal-keys";
 
-/** One question of the filters: its values, "" being every one of them. */
+/**
+ * One question of the filters: its values, "" being every one of them, or,
+ * with no values to choose from, a text to type.
+ */
 export type ListFilter<K extends string = string> = {
   key: K;
   label: string;
-  options: readonly { value: string; label: string }[];
+  options?: readonly { value: string; label: string }[];
 };
+
+const FIELD =
+  "border-sand-200 text-petroleum-500 focus:border-petroleum-300 w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none";
 
 /**
  * «Filtros» over a list that is already loaded: the button, which counts the
- * filters in use, and the window it opens, with one choice per question. What
+ * filters in use, and the window it opens, with one field per question. What
  * is chosen there is not applied until «Aplicar filtros» (or Enter). The list
  * itself does the filtering.
  */
@@ -73,7 +79,7 @@ export function FilterDialog<K extends string>({
 }) {
   const t = useTranslations("dashboard.common");
   const titleId = useId();
-  const first = useRef<HTMLSelectElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(applied);
 
   // The focus goes to the first question, and back to the button at the end.
@@ -82,7 +88,7 @@ export function FilterDialog<K extends string>({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    first.current?.focus();
+    dialog.current?.querySelector<HTMLElement>("select, input")?.focus();
     return () => before?.focus();
   }, []);
 
@@ -103,6 +109,7 @@ export function FilterDialog<K extends string>({
       }}
     >
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -123,29 +130,37 @@ export function FilterDialog<K extends string>({
           </button>
         </div>
         <div className="flex flex-col gap-4">
-          {filters.map(({ key, label, options }, index) => (
-            <label key={key} className="flex flex-col gap-1.5">
-              <span className="text-petroleum-400 text-xs font-medium">
-                {label}
-              </span>
-              <select
-                ref={index === 0 ? first : undefined}
-                value={pending[key] ?? ""}
-                onChange={(event) => {
-                  const { value } = event.target;
-                  setPending((now) => ({ ...now, [key]: value }));
-                }}
-                className="border-sand-200 text-petroleum-500 focus:border-petroleum-300 w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none"
-              >
-                <option value="">{t("noFilter")}</option>
-                {options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+          {filters.map(({ key, label, options }) => {
+            const field = {
+              value: pending[key] ?? "",
+              onChange: (
+                event: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+              ) => {
+                const { value } = event.target;
+                setPending((now) => ({ ...now, [key]: value }));
+              },
+              className: FIELD,
+            };
+            return (
+              <label key={key} className="flex flex-col gap-1.5">
+                <span className="text-petroleum-400 text-xs font-medium">
+                  {label}
+                </span>
+                {options ? (
+                  <select {...field}>
+                    <option value="">{t("noFilter")}</option>
+                    {options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input type="search" autoComplete="off" {...field} />
+                )}
+              </label>
+            );
+          })}
         </div>
         <div className="flex items-center justify-between pt-1">
           <button

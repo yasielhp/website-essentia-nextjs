@@ -90,8 +90,7 @@ function reducer(state: State, action: Action): State {
 const POLL_WHILE_SENDING_MS = 5_000;
 
 /**
- * What happened to a campaign: the counters, the split by language, and one
- * row per person. Actions live up top; the only irreversible one asks first.
+ * What happened to a campaign: the counters and one row per person. Actions live up top; the only irreversible one asks first.
  */
 export default function CampaignDetailPage() {
   const t = useTranslations("dashboard.campaigns");
@@ -226,10 +225,6 @@ export default function CampaignDetailPage() {
       : whatsapp && key === "bounced"
         ? t("detail.undelivered")
         : t(`detail.${key}`);
-  const tiles = reportTiles(campaign.channel).map((key) => ({
-    key,
-    value: counters[key],
-  }));
 
   // One that was sent says no date here: the list of campaigns has it.
   const when = campaign.sent_at
@@ -458,23 +453,18 @@ export default function CampaignDetailPage() {
         </div>
       </header>
 
-      <div
-        className={`grid grid-cols-2 gap-3 md:grid-cols-4 ${
-          whatsapp ? "lg:grid-cols-5" : "lg:grid-cols-7"
-        }`}
-      >
-        {tiles.map(({ key, value }) => (
+      <div className="grid gap-3 sm:grid-cols-3">
+        {reportTiles(campaign.channel).map((keys) => (
           <div
-            key={key}
+            key={keys[0]}
             className="border-sand-200 rounded-2xl border bg-white p-4"
           >
-            <p className="text-petroleum-400 text-xs">{tileLabel(key)}</p>
-            <p className="font-display text-petroleum-700 mt-1 text-2xl">
-              {value}
+            <p className="text-petroleum-400 text-xs">
+              {keys.map(tileLabel).join(" / ")}
             </p>
-            {key !== "sent" && (
-              <p className="text-petroleum-400 text-xs">{rate(value, sent)}</p>
-            )}
+            <p className="font-display text-petroleum-700 mt-1 text-2xl">
+              {keys.map((key) => counters[key]).join(" / ")}
+            </p>
           </div>
         ))}
       </div>

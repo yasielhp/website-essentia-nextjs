@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { INPUT_CLASS } from "@/constants/form-styles";
 import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { appointmentLabel } from "@/lib/campaigns/appointment-form";
 import {
@@ -30,8 +29,8 @@ const PAGE_SIZE = 8;
 
 /**
  * Everyone the campaign went to, with what happened to each. Failures come
- * first (the server orders them so); the search and the
- * filters narrow all of them, not only the page on screen.
+ * first (the server orders them so); the filters (name
+ * or address, state, language) narrow all of them, not only the page on screen.
  */
 export function RecipientTable({
   recipients,
@@ -63,7 +62,9 @@ export function RecipientTable({
         ? tNotes(note.key, note.values)
         : (error ?? "");
   };
-  const [query, setQuery] = useState("");
+  // Why somebody did not get it. When everybody did, there is no such column;
+  // asked of them all, so it does not come and go from one page to the next.
+  const withReasons = recipients.some((r) => errorText(r.error) !== "");
   const [filters, setFilters] = useState<RecipientFilters>({});
   const [page, setPage] = useState(0);
 
@@ -71,9 +72,11 @@ export function RecipientTable({
   const visible = useMemo(
     () =>
       recipients.filter(
-        (r) => recipientMatches(r, query) && recipientPasses(r, filters),
+        (r) =>
+          recipientMatches(r, filters.query ?? "") &&
+          recipientPasses(r, filters),
       ),
-    [recipients, query, filters],
+    [recipients, filters],
   );
   const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   // The list can get shorter under her feet when the report is read again.
@@ -82,47 +85,38 @@ export function RecipientTable({
 
   return (
     <section className="border-sand-200 rounded-2xl border bg-white">
-      <div className="border-sand-100 flex flex-col gap-3 border-b px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="border-sand-100 flex items-center justify-between gap-3 border-b px-6 py-4">
         <h2 className="text-petroleum-500 text-sm font-semibold">
           {t("recipients")}
         </h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <ListFilters
-            filters={[
-              {
-                key: "status",
-                label: t("columns.status"),
-                options: offeredStatuses(recipients, filters.status).map(
-                  (value) => ({ value, label: statusLabel(value) }),
-                ),
-              },
-              {
-                key: "language",
-                label: t("columns.language"),
-                options: [
-                  { value: "es", label: tContent("localeEs") },
-                  { value: "en", label: tContent("localeEn") },
-                ],
-              },
-            ]}
-            applied={filters}
-            onApply={(next) => {
-              setFilters(next);
-              setPage(0);
-            }}
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(0);
-            }}
-            placeholder={whatsapp ? t("searchPhone") : t("search")}
-            aria-label={whatsapp ? t("searchPhone") : t("search")}
-            className={`${INPUT_CLASS} sm:w-64`}
-          />
-        </div>
+        <ListFilters
+          filters={[
+            {
+              key: "query",
+              label: whatsapp ? t("searchPhone") : t("search"),
+            },
+            {
+              key: "status",
+              label: t("columns.status"),
+              options: offeredStatuses(recipients, filters.status).map(
+                (value) => ({ value, label: statusLabel(value) }),
+              ),
+            },
+            {
+              key: "language",
+              label: t("columns.language"),
+              options: [
+                { value: "es", label: tContent("localeEs") },
+                { value: "en", label: tContent("localeEn") },
+              ],
+            },
+          ]}
+          applied={filters}
+          onApply={(next) => {
+            setFilters({ ...next, query: next.query?.trim() });
+            setPage(0);
+          }}
+        />
       </div>
 
       {visible.length === 0 ? (
@@ -143,7 +137,7 @@ export function RecipientTable({
                       "language",
                       "status",
                       "date",
-                      "error",
+                      ...(withReasons ? (["error"] as const) : []),
                     ] as const
                   ).map((column) => (
                     <th
@@ -197,12 +191,14 @@ export function RecipientTable({
                         locale,
                       )}
                     </td>
-                    <td
-                      className="text-petroleum-400 max-w-xs truncate px-6 py-3 text-xs"
-                      title={errorText(row.error)}
-                    >
-                      {errorText(row.error)}
-                    </td>
+                    {withReasons && (
+                      <td
+                        className="text-petroleum-400 max-w-xs truncate px-6 py-3 text-xs"
+                        title={errorText(row.error)}
+                      >
+                        {errorText(row.error)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

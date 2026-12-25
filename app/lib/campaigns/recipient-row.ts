@@ -72,8 +72,13 @@ const STATUS_ORDER: readonly RecipientStatus[] = [
   "failed",
 ];
 
-/** What the list of recipients can be narrowed by; "" or absent is all. */
-export type RecipientFilters = Partial<Record<"status" | "language", string>>;
+/**
+ * What the list of recipients can be narrowed by; "" or absent is all. `query`
+ * is a typed name, address or phone (`recipientMatches`).
+ */
+export type RecipientFilters = Partial<
+  Record<"query" | "status" | "language", string>
+>;
 
 /**
  * The states worth offering: those some recipient is in, and the one chosen,

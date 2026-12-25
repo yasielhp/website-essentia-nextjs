@@ -272,23 +272,20 @@ describe("describeRecipientError", () => {
 });
 
 describe("reportTiles", () => {
-  test("an email report keeps every counter it always had", () => {
+  test("an email report keeps every counter it always had, in three boxes", () => {
     expect(reportTiles("email")).toEqual([
-      "sent",
-      "delivered",
-      "opened",
-      "clicked",
-      "bounced",
-      "complained",
-      "failed",
+      ["sent", "delivered"],
+      ["opened", "clicked"],
+      ["bounced", "complained", "failed"],
     ]);
   });
 
   test("a WhatsApp report has no clicks and no spam complaints: Meta gives neither", () => {
-    const tiles = reportTiles("whatsapp");
-    expect(tiles).not.toContain("clicked");
-    expect(tiles).not.toContain("complained");
-    expect(tiles).toEqual(["sent", "delivered", "opened", "bounced", "failed"]);
+    expect(reportTiles("whatsapp")).toEqual([
+      ["sent", "delivered"],
+      ["opened"],
+      ["bounced", "failed"],
+    ]);
   });
 });
 

@@ -210,18 +210,17 @@ export type ReportTile =
  * and has no spam-complaint feed, so a WhatsApp report does not pretend to.
  * (`opened` is the read receipt there, and `bounced` a delivery Meta said
  * failed.)
+ *
+ * In three boxes, each with the numbers that are read together: what left and
+ * what arrived, what was done with it, and what went wrong.
  */
-export function reportTiles(channel: CampaignChannel): ReportTile[] {
+export function reportTiles(channel: CampaignChannel): ReportTile[][] {
   return channel === "whatsapp"
-    ? ["sent", "delivered", "opened", "bounced", "failed"]
+    ? [["sent", "delivered"], ["opened"], ["bounced", "failed"]]
     : [
-        "sent",
-        "delivered",
-        "opened",
-        "clicked",
-        "bounced",
-        "complained",
-        "failed",
+        ["sent", "delivered"],
+        ["opened", "clicked"],
+        ["bounced", "complained", "failed"],
       ];
 }
 
