@@ -177,31 +177,6 @@ describe("saveSessionType", () => {
     expect(on("staff_tiers")).toHaveLength(0);
   });
 
-  test("the advertised length is set and cleared like any other field", async () => {
-    for (const announced_minutes of [120, null]) {
-      const input = form({ duration_minutes: 150, announced_minutes });
-      expect(await saveSessionType("token", TIER, input)).toEqual({ ok: true });
-      expect(
-        argsOf(on("service_tiers")[0]!.chain, "update")?.[0],
-      ).toMatchObject({ duration_minutes: 150, announced_minutes });
-    }
-  });
-
-  test.each([
-    [150, 151],
-    [null, 60],
-  ])(
-    "with %p reserved, %p advertised is refused and nothing is written",
-    async (duration_minutes, announced_minutes) => {
-      const input = form({ duration_minutes, announced_minutes });
-      expect(await saveSessionType("token", TIER, input)).toEqual({
-        ok: false,
-        error: "announcedTooLong",
-      });
-      expect(log).toHaveLength(0);
-    },
-  );
-
   test("the site is told at once: the tag of the prices is dropped after the write", async () => {
     await saveSessionType("token", TIER, form({ price_eur: 75 }));
     expect(dropped).toEqual([TIER_PRICES_CACHE_TAG, GIFT_CHOICE_CACHE_TAG]);

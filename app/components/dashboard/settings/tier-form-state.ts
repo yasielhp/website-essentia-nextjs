@@ -31,8 +31,6 @@ export function discountFromPrices(centre: string, web: string): string {
 
 export type FormState = {
   duration: string;
-  /** The advertised length; empty is none. */
-  announced: string;
   priceWeb: string;
   priceCenter: string;
   priceSuite: string;
@@ -49,7 +47,6 @@ export type FormState = {
 
 export type FormAction =
   | { type: "SET_DURATION"; duration: string }
-  | { type: "SET_ANNOUNCED"; announced: string }
   | { type: "SET_PRICE_WEB"; price: string }
   | { type: "SET_PRICE_CENTER"; price: string }
   | { type: "SET_PRICE_SUITE"; price: string }
@@ -63,8 +60,6 @@ export function formReducer(state: FormState, action: FormAction): FormState {
   switch (action.type) {
     case "SET_DURATION":
       return { ...state, duration: action.duration };
-    case "SET_ANNOUNCED":
-      return { ...state, announced: action.announced };
     case "SET_PRICE_WEB":
       return {
         ...state,

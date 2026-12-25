@@ -712,6 +712,34 @@ describe("what notifyBookingCore reports about the client's email", () => {
   });
 });
 
+describe("what notifyBooking tells the screen", () => {
+  const ask = () =>
+    notifyBooking(STAFF_TOKEN, {
+      ...payload("cancelled", "es"),
+      bookingId: "3b7c1f6e-0d9a-4b52-8c1e-5a2f9d4e7b10",
+    });
+
+  test("a refused email is said, without the provider's words", async () => {
+    failSend = true;
+    expect(await ask()).toEqual({ ok: false, error: "emailNotSent" });
+  });
+
+  test("a message switched off on purpose is not a failure", async () => {
+    templates = () => ({
+      data: {
+        subject: "Asunto",
+        preheader: null,
+        title: null,
+        doc: { type: "doc", content: [] },
+        enabled: false,
+      },
+      error: null,
+    });
+    expect(await ask()).toEqual({ ok: true });
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("the team's confirmation links the client's contact and never rewrites it", () => {
   /**
    * The booking's name and phone are whatever was typed in the form, maybe by
@@ -790,28 +818,5 @@ describe("the team's confirmation links the client's contact and never rewrites 
     expect(promoted).toEqual([
       { name: "promote_contact_to_client", args: { p_contact_id: "c1" } },
     ]);
-  });
-});
-
-describe("a session reserved for 150 minutes and advertised as 120", () => {
-  test("the client reads 120, the team's notice 150", async () => {
-    bookingRow = {
-      ...bookingRow,
-      service_tiers: { duration_minutes: 150, announced_minutes: 120 },
-    };
-    await notifyBookingCore(
-      { ...payload("confirmed", "en"), duration: "150 min" },
-      actor,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(clientEmail().html).toContain("120 min");
-    expect(clientEmail().html).not.toContain("150 min");
-    // The add-to-calendar link ends two hours after the start.
-    const [, from, to] = /dates=\d{8}T(\d{4})00%2F\d{8}T(\d{4})00/.exec(
-      clientEmail().html,
-    )!;
-    const minutes = (hhmm: string) =>
-      Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2));
-    expect(minutes(to!) - minutes(from!)).toBe(120);
   });
 });

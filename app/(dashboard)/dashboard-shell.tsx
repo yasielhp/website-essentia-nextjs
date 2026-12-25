@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
 import { UserMenu } from "@/components/dashboard/user-menu";
+import { CalendarReturnNotice } from "@/components/dashboard/calendar-return-notice";
 import { Logo } from "@/components/ui/logo";
 import { FavIcon, IconSidebarLeft } from "@/components/ui/icons";
 import { navLinks, navIcons } from "@/constants/nav";
@@ -265,7 +266,10 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        <main className="flex-1">{children}</main>
+        <main className="flex-1">
+          <CalendarReturnNotice />
+          {children}
+        </main>
       </div>
 
       {/* ── Mobile drawer ──────────────────────────────────── */}

@@ -23,12 +23,17 @@ import {
  * repaired is (a text is cut, and the email still goes); what cannot (an event
  * nobody sends, `received` included) is answered `invalidInput`, with nothing
  * read, nothing sent and nothing thrown.
+ *
+ * `emailNotSent` is the client's email refused (or nobody to send it to): the
+ * booking stands, and the screen says she was not told. A message switched off
+ * on purpose is not a failure, and the provider's own text never travels back.
  */
 export async function notifyBooking(
   accessToken: string | null,
   input: BookingNotificationPayload,
 ): Promise<
-  { ok: true } | { ok: false; error: "invalidInput" | "unauthorized" }
+  | { ok: true }
+  | { ok: false; error: "invalidInput" | "unauthorized" | "emailNotSent" }
 > {
   const payload = readBookingNotification(input);
   if (!payload) return { ok: false, error: "invalidInput" };
@@ -45,6 +50,11 @@ export async function notifyBooking(
     throw err;
   }
 
-  await notifyBookingCore(payload, await actorFromToken(accessToken));
-  return { ok: true };
+  const outcome = await notifyBookingCore(
+    payload,
+    await actorFromToken(accessToken),
+  );
+  return outcome === "failed"
+    ? { ok: false, error: "emailNotSent" }
+    : { ok: true };
 }

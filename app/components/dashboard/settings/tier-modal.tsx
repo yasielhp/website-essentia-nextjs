@@ -37,10 +37,6 @@ export function TierModal({
       modal.tier?.duration_minutes != null
         ? String(modal.tier.duration_minutes)
         : "",
-    announced:
-      modal.tier?.announced_minutes != null
-        ? String(modal.tier.announced_minutes)
-        : "",
     priceWeb: modal.tier?.price_eur != null ? String(modal.tier.price_eur) : "",
     priceCenter:
       modal.tier?.price_center_eur != null

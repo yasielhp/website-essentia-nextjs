@@ -204,6 +204,15 @@ export function TermsES() {
         lo acepta, a petición en el centro, podrá cambiarse por otro
         tratamiento, abonando la diferencia de precio si el nuevo cuesta más.
       </p>
+      {/* Owner's decision of 2026-12-25; not reviewed by a lawyer. */}
+      <p>
+        Si la tarjeta es de una sesión intravenosa y la valoración médica
+        concluye que la persona obsequiada no puede recibirla, el importe de la
+        tarjeta se usará en cualquier otro tratamiento, abonando la diferencia
+        si cuesta más; no se devuelve en dinero. Esto no afecta al derecho de
+        desistimiento que se indica más abajo ni a lo que exija la legislación
+        aplicable.
+      </p>
       <p>
         La sesión canjeada se rige por el apartado 3.2: si se cambia o se
         cancela con al menos 24 horas de antelación, la tarjeta queda disponible

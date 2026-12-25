@@ -1312,6 +1312,15 @@
         "contactRequired": "Selecciona el contacto al que pertenece esta suscripción.",
         "createFailed": "No se pudo crear la suscripción."
       }
+    },
+    "detail": {
+      "title": "Suscripción",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "loading": "Cargando la suscripción",
+      "notFound": "No se ha encontrado la suscripción",
+      "saveFailed": "No se pudo guardar la suscripción",
+      "openRow": "Abrir la suscripción de {name}"
     }
   },
   "calendar": {
@@ -1481,7 +1490,10 @@
         "client": "Cliente — ya ha reservado",
         "member": "Miembro — puede tener suscripción"
       },
-      "newsletterHelp": "Solo si el cliente lo ha pedido."
+      "newsletterHelp": "Solo si el cliente lo ha pedido.",
+      "exists": "Ya existe un contacto con ese correo",
+      "openExisting": "Ver ficha",
+      "createFailed": "No se pudo crear el contacto"
     },
     "detail": {
       "title": "Editar contacto",
@@ -1754,7 +1766,6 @@
       "hint": "Conecta tu Google Calendar para cada servicio que gestionas.",
       "noServices": "No tienes servicios asignados todavía.",
       "connected": "Conectado",
-      "justConnected": "Conectado correctamente.",
       "disconnect": "Desconectar",
       "disconnecting": "Desconectando…",
       "connect": "Conectar Google Calendar"
@@ -1833,8 +1844,6 @@
       "editTier": "Editar tipo",
       "duration": "Duración",
       "durationPlaceholder": "60",
-      "announced": "Anunciada (opcional)",
-      "announcedHelp": "La anunciada es la que lee el cliente. El calendario reserva siempre la duración.",
       "priceWeb": "Precio online",
       "priceWebPlaceholder": "Ej. 90",
       "priceCentre": "Precio en centro",
@@ -1856,7 +1865,6 @@
         "forbidden": "Solo una persona administradora puede cambiar un tipo de sesión.",
         "invalid": "Revisa los datos: la duración son minutos enteros, y los precios no pueden ser negativos ni llevar más de dos decimales.",
         "notFound": "Este tipo de sesión ya no existe. Cierra y recarga la página.",
-        "announcedTooLong": "La duración anunciada no puede ser mayor que la que se reserva.",
         "colorTaken": "Ese color ya lo usa otro tipo de sesión. Elige otro.",
         "failed": "No se pudo guardar. Inténtalo de nuevo.",
         "staff": "Se guardaron la duración, los precios y el color, pero no el personal. Vuelve a guardar.",
@@ -3082,7 +3090,7 @@
     "bonusGranted": "Bono añadido",
     "bonusNotApplied": "La reserva está creada, pero el bono no se aplicó",
     "contactNotLinked": "La reserva está creada sin contacto: no se pudo guardar",
-    "clientNotNotified": "La reserva está guardada, pero no se pudo avisar al cliente",
+    "clientNotNotified": "La reserva está guardada, pero el correo al cliente no salió",
     "consentSaved": "Consentimiento guardado",
     "suppressionRemoved": "Quitado de la lista de bajas",
     "unreachableReset": "Marca quitada",
@@ -3094,7 +3102,8 @@
     "messageOff": "Mensaje desactivado",
     "messageSent": "Mensaje enviado",
     "templateSent": "Plantilla enviada",
-    "imageUploaded": "Imagen subida"
+    "imageUploaded": "Imagen subida",
+    "subscriptionSaved": "Suscripción guardada"
   },
   "imageUpload": {
     "prompt": "Haz clic o arrastra una imagen aquí",
@@ -4355,5 +4364,14 @@
   },
   "bonuses": {
     "label": "{sessions, plural, one {Bono de # sesión} other {Bono de # sesiones}}"
+  },
+  "calendarReturn": {
+    "connected": "Google Calendar conectado",
+    "failed": "No se pudo conectar Google Calendar",
+    "access_denied": "No se dio permiso en Google Calendar",
+    "missing_params": "Google no devolvió los datos. Vuelve a intentarlo",
+    "invalid_state": "El enlace de conexión caducó. Vuelve a intentarlo",
+    "forbidden": "No tienes permiso para conectar ese calendario",
+    "token_exchange_failed": "Google rechazó la conexión. Vuelve a intentarlo"
   }
 }

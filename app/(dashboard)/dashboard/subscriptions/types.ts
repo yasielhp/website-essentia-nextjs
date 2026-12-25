@@ -11,3 +11,21 @@ export type Subscription = {
   end_date: string | null;
   created_at: string;
 };
+
+/** One membership as its own page shows it, with the plans it can move to. */
+export type SubscriptionDetail = Subscription & {
+  contact_id: string | null;
+  notes: string | null;
+};
+
+export type PlanOption = { id: string; label: string };
+
+/** What the page saves: the membership's own fields, not the person's. */
+export type SubscriptionPayload = {
+  plan: string;
+  status: string;
+  /** YYYY-MM-DD or "". */
+  startDate: string;
+  endDate: string;
+  notes: string;
+};

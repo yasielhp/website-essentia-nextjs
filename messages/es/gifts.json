@@ -94,7 +94,7 @@
       "consent": "Debes aceptar los términos y la política de privacidad."
     },
     "dataNote": "El nombre y el correo de la persona que recibe el regalo se usan solo para entregárselo.",
-    "assessmentNote": "Se hace siempre tras una valoración individual: quien recibe la tarjeta la pasará antes de su sesión.",
+    "assessmentNote": "Se hace siempre tras una valoración individual. Si la valoración dice que no es posible, la tarjeta se usa en otro tratamiento; no se devuelve el dinero.",
     "expiry": "Válida {months, plural, one {durante # mes} other {durante # meses}} desde el pago. Si la compras hoy, se puede canjear hasta el {date}.",
     "consent": {
       "prefix": "Acepto los",

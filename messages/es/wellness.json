@@ -89,7 +89,7 @@
       },
       "nurtura": {
         "title": "Nurtura",
-        "description": "Masaje prenatal suave y seguro, diseñado para aliviar tensión, hinchazón y acompañar el cuerpo durante el embarazo."
+        "description": "Masaje prenatal suave y seguro, diseñado para aliviar tensión y acompañar el cuerpo durante el embarazo."
       },
       "serenna": {
         "title": "Serenna",
@@ -203,15 +203,15 @@
       },
       "nurtura": {
         "title": "Nurtura",
-        "description": "Masaje prenatal suave y envolvente, diseñado para aliviar tensión, reducir la sensación de hinchazón y acompañar el cuerpo durante el embarazo con calma, seguridad y cuidado.",
-        "body": "Nurtura es un masaje prenatal creado para acompañar a la mujer durante el embarazo desde una mirada delicada, segura y profundamente cuidadosa.\n\nA través de técnicas suaves, ritmo pausado y una presión adaptada, este tratamiento ayuda a aliviar la tensión muscular, la sensación de pesadez y la hinchazón habitual de esta etapa, favoreciendo un estado de mayor descanso y bienestar.\n\nCada sesión se adapta al momento del embarazo, al estado del cuerpo y a las necesidades de la madre, creando un espacio de calma, conexión y cuidado tanto para ella como para el bebé.",
+        "description": "Masaje prenatal suave y envolvente, diseñado para aliviar tensión y acompañar el cuerpo durante el embarazo con calma, seguridad y cuidado.",
+        "body": "Nurtura es un masaje prenatal creado para acompañar a la mujer durante el embarazo desde una mirada delicada, segura y profundamente cuidadosa.\n\nA través de técnicas suaves, ritmo pausado y una presión adaptada, este tratamiento ayuda a aliviar la tensión muscular y acompaña esta etapa, favoreciendo un estado de mayor descanso y bienestar.\n\nCada sesión se adapta al momento del embarazo, al estado del cuerpo y a las necesidades de la madre, creando un espacio de calma, conexión y cuidado tanto para ella como para el bebé.",
         "highlights": {
           "0": {
             "title": "Alivio durante el embarazo",
             "description": "Ayuda a reducir tensión en espalda, piernas y zonas de carga, acompañando los cambios naturales del cuerpo durante esta etapa."
           },
           "1": {
-            "title": "Menos pesadez e hinchazón",
+            "title": "Sensación de ligereza",
             "description": "Técnicas suaves y adaptadas para favorecer una sensación de ligereza, descanso y mayor comodidad corporal."
           },
           "2": {

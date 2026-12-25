@@ -1312,6 +1312,15 @@
         "contactRequired": "Select the contact this subscription belongs to.",
         "createFailed": "Failed to create subscription."
       }
+    },
+    "detail": {
+      "title": "Subscription",
+      "save": "Save",
+      "saving": "Saving…",
+      "loading": "Loading the subscription",
+      "notFound": "Subscription not found",
+      "saveFailed": "The subscription could not be saved",
+      "openRow": "Open the subscription of {name}"
     }
   },
   "calendar": {
@@ -1481,7 +1490,10 @@
         "client": "Client — has booked",
         "member": "Member — can hold a subscription"
       },
-      "newsletterHelp": "Only if the client asked for it."
+      "newsletterHelp": "Only if the client asked for it.",
+      "exists": "A contact with this email already exists",
+      "openExisting": "Open contact",
+      "createFailed": "The contact could not be created"
     },
     "detail": {
       "title": "Edit Contact",
@@ -1754,7 +1766,6 @@
       "hint": "Connect your Google Calendar for each service you run.",
       "noServices": "You have no services assigned yet.",
       "connected": "Connected",
-      "justConnected": "Connected successfully.",
       "disconnect": "Disconnect",
       "disconnecting": "Disconnecting…",
       "connect": "Connect Google Calendar"
@@ -1833,8 +1844,6 @@
       "editTier": "Edit tier",
       "duration": "Duration",
       "durationPlaceholder": "60",
-      "announced": "Advertised (optional)",
-      "announcedHelp": "The advertised one is what the client reads. The calendar always books the duration.",
       "priceWeb": "Online price",
       "priceWebPlaceholder": "e.g. 90",
       "priceCentre": "Price at the centre",
@@ -1856,7 +1865,6 @@
         "forbidden": "Only an administrator can change a session type.",
         "invalid": "Check the details: the duration is whole minutes, and prices cannot be negative or have more than two decimals.",
         "notFound": "This session type no longer exists. Close this and reload the page.",
-        "announcedTooLong": "The advertised duration cannot be longer than the one booked.",
         "colorTaken": "Another session type already uses that colour. Pick another.",
         "failed": "Could not save. Please try again.",
         "staff": "The duration, prices and colour were saved, but the staff were not. Save again.",
@@ -3082,7 +3090,7 @@
     "bonusGranted": "Voucher added",
     "bonusNotApplied": "The booking is created, but the voucher was not applied",
     "contactNotLinked": "The booking is created without a contact: it could not be saved",
-    "clientNotNotified": "The booking is saved, but the client could not be notified",
+    "clientNotNotified": "The booking is saved, but the email to the client was not sent",
     "consentSaved": "Consent saved",
     "suppressionRemoved": "Removed from the opt-out list",
     "unreachableReset": "Flag removed",
@@ -3094,7 +3102,8 @@
     "messageOff": "Message turned off",
     "messageSent": "Message sent",
     "templateSent": "Template sent",
-    "imageUploaded": "Image uploaded"
+    "imageUploaded": "Image uploaded",
+    "subscriptionSaved": "Subscription saved"
   },
   "imageUpload": {
     "prompt": "Click or drag an image here",
@@ -4355,5 +4364,14 @@
   },
   "bonuses": {
     "label": "{sessions, plural, one {# session voucher} other {# sessions voucher}}"
+  },
+  "calendarReturn": {
+    "connected": "Google Calendar connected",
+    "failed": "Google Calendar could not be connected",
+    "access_denied": "Permission was not granted in Google Calendar",
+    "missing_params": "Google did not send the data back. Try again",
+    "invalid_state": "The connection link expired. Try again",
+    "forbidden": "You are not allowed to connect that calendar",
+    "token_exchange_failed": "Google rejected the connection. Try again"
   }
 }

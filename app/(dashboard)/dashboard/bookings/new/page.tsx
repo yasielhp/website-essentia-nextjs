@@ -246,17 +246,18 @@ function NewBookingPageInner() {
 
     const clientTold = await announceNewBooking(result.bookingId, draft);
 
-    // One toast: what could not be done, when something could not, already
-    // says the booking is made.
-    const problem = result.bonusFailed
-      ? "bonusNotApplied"
-      : result.contactFailed
-        ? "contactNotLinked"
-        : clientTold
-          ? null
-          : "clientNotNotified";
-    if (problem) notifyWarning(tToasts(problem));
-    else notifySuccess(tToasts("bookingCreated"));
+    // What could not be done already says the booking is made. An email that
+    // did not go out is told even when something else failed too.
+    const problems = [
+      result.bonusFailed
+        ? ("bonusNotApplied" as const)
+        : result.contactFailed
+          ? ("contactNotLinked" as const)
+          : null,
+      clientTold ? null : ("clientNotNotified" as const),
+    ].filter((problem) => problem !== null);
+    for (const problem of problems) notifyWarning(tToasts(problem));
+    if (problems.length === 0) notifySuccess(tToasts("bookingCreated"));
     // A bonus that could not be applied is retried from the booking's own page.
     // Otherwise back to where the booking was started from: an explicit
     // `returnTo` inside the dashboard, or the contact's Bonuses tab when it

@@ -12,6 +12,8 @@ export type ContactErrors = FormErrors<typeof dashboardContactSchema> & {
 export type FormState = {
   submitting: boolean;
   error: string | null;
+  /** The contact that already has the typed email, to link to. */
+  existingId: string | null;
   fieldErrors: ContactErrors;
   firstName: string;
   lastName: string;
@@ -38,13 +40,14 @@ export type FormAction =
   | { type: "SET_GENDER"; gender: GenderValue }
   | { type: "TOGGLE_NEWSLETTER" }
   | { type: "SUBMIT_START" }
-  | { type: "SUBMIT_ERROR"; message: string }
+  | { type: "SUBMIT_ERROR"; message: string; existingId?: string | null }
   | { type: "SET_FIELD_ERRORS"; errors: ContactErrors }
   | { type: "CLEAR_ERROR" };
 
 export const initialFormState: FormState = {
   submitting: false,
   error: null,
+  existingId: null,
   fieldErrors: {},
   firstName: "",
   lastName: "",
@@ -91,11 +94,16 @@ export function formReducer(state: FormState, action: FormAction): FormState {
     case "TOGGLE_NEWSLETTER":
       return { ...state, newsletter: !state.newsletter };
     case "SUBMIT_START":
-      return { ...state, submitting: true, error: null };
+      return { ...state, submitting: true, error: null, existingId: null };
     case "SUBMIT_ERROR":
-      return { ...state, submitting: false, error: action.message };
+      return {
+        ...state,
+        submitting: false,
+        error: action.message,
+        existingId: action.existingId ?? null,
+      };
     case "CLEAR_ERROR":
-      return { ...state, error: null };
+      return { ...state, error: null, existingId: null };
     default:
       return state;
   }

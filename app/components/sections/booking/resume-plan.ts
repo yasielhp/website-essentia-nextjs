@@ -91,7 +91,6 @@ export function resumePlan(
       selectedTierPriceOnline: numberOrNull(b.priceOnline),
       selectedDuration: textOrNull(b.duration),
       // Present even when empty, so it replaces whatever the form held.
-      selectedShownDuration: textOrNull(b.shownDuration) ?? undefined,
       staffId: textOrNull(b.staffId),
       staffName: textOrNull(b.staffName),
       selectedDate: hourPassed ? null : day,

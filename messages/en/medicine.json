@@ -102,13 +102,13 @@
       "title": "IV Therapy.",
       "heroAlt": "IV therapy at Essentia Tenerife",
       "duration": "45 min",
-      "intro": "Intravenous nutrient therapy bypasses the digestive system entirely, delivering vitamins, minerals, and amino acids directly into the bloodstream at concentrations impossible to achieve orally. At Essentia, every IV formulation is prescribed by our medical team after reviewing your bloodwork.",
+      "intro": "Intravenous nutrient therapy bypasses the digestive system entirely, delivering vitamins, minerals, and amino acids directly into the bloodstream. At Essentia, every IV formulation is prescribed by our medical team after reviewing your bloodwork.",
       "benefitsHeading": "What it does.",
       "benefitsSubtitle": "IV therapy is not a wellness trend. It is a medical intervention with specific indications and measurable outcomes.",
       "benefits": {
         "0": {
-          "title": "100% bioavailability",
-          "description": "Oral supplements are absorbed at 10–50% depending on gut health, food intake, and individual variation. IV delivery achieves 100% absorption regardless of digestive status."
+          "title": "Straight into the bloodstream",
+          "description": "Given intravenously, nutrients go directly into the bloodstream, without passing through the digestive system."
         },
         "1": {
           "title": "Rapid cellular repletion",
@@ -128,7 +128,7 @@
       "sessionDetails": {
         "I": {
           "title": "Duration",
-          "description": "45–90 minutes depending on the formulation. NAD+ protocols take longer due to the slower infusion rate required. You will be seated comfortably throughout."
+          "description": "45–90 minutes depending on the formulation. A NAD+ session takes 45 to 60 minutes. You will be seated comfortably throughout."
         },
         "II": {
           "title": "Format",

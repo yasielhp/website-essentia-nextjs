@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { contactAccess } from "@/lib/bookings/booking-access";
+import { isDuplicate, newContactRow } from "@/lib/contacts/write-contact";
+import { isValidPhone, normalizeEmail, normalizePhone } from "@/utils/contact";
 import {
   ADMIN_ROLES,
   AuthError,
@@ -16,6 +18,8 @@ import type {
   ContactDetailResult,
   ContactMembership,
   ContactRow,
+  CreateContactPayload,
+  CreateContactResult,
   UpdateContactPayload,
   WhatsAppConsentColumnsRow,
   MarketingConsentResult,
@@ -350,6 +354,99 @@ export async function updateContact(
   } catch (err) {
     console.error("[contacts] could not update the contact:", err);
     return { error: CONTACT_SAVE_FAILED };
+  }
+}
+
+/** The new-contact form. Strict, like the details one. Not exported. */
+const newContactInput = z.strictObject({
+  firstName: z.string().trim().min(1).max(200),
+  lastName: z.string().trim().max(200),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(160)
+    .pipe(z.union([z.literal(""), z.email()])),
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .refine((value) => value === "" || isValidPhone(value)),
+  gender: z.enum(["female", "male", "other"]).nullable(),
+  language: z.enum(["en", "es"]),
+  status: z.enum(["lead", "client", "member"]),
+  birthdate: z.iso.date().or(z.literal("")),
+  newsletter: z.boolean(),
+}) satisfies z.ZodType<CreateContactPayload>;
+
+/**
+ * A new contact from the dashboard (admin and staff). It only ever INSERTS: an
+ * address that already has a contact is answered `exists`, with that contact's
+ * id, and nothing of it is written, consents included.
+ */
+export async function createContact(
+  accessToken: string | null,
+  payload: CreateContactPayload,
+): Promise<CreateContactResult> {
+  try {
+    await requireRole(accessToken, ["admin", "staff"]);
+  } catch (err) {
+    if (err instanceof AuthError) return { ok: false, error: "unauthorized" };
+    throw err;
+  }
+
+  const input = newContactInput.safeParse(payload);
+  if (!input.success) return { ok: false, error: "invalid" };
+  const contact = input.data;
+  const email = normalizeEmail(contact.email);
+
+  try {
+    const db = getAdminClient().database;
+    const { data, error } = await db
+      .from("contacts")
+      .insert([
+        {
+          ...newContactRow(
+            email ?? "",
+            {
+              email: email ?? "",
+              firstName: contact.firstName,
+              lastName: contact.lastName,
+              phone: normalizePhone(contact.phone),
+              language: contact.language,
+              gender: contact.gender,
+              // Only ever a yes: an unticked box says nothing.
+              newsletter: contact.newsletter ? true : null,
+              whatsappMarketing: null,
+            },
+            new Date().toISOString(),
+          ),
+          email,
+          status: contact.status,
+          birthdate: contact.birthdate || null,
+        },
+      ])
+      .select("id")
+      .single();
+    const id = (data as { id?: string } | null)?.id;
+    if (!error && id) return { ok: true, id };
+    if (email && isDuplicate(error)) {
+      const { data: found } = await db
+        .from("contacts")
+        .select("id")
+        .eq("email", email)
+        .maybeSingle();
+      return {
+        ok: false,
+        error: "exists",
+        id: (found as { id?: string } | null)?.id ?? null,
+      };
+    }
+    console.error("[contacts] could not create the contact:", error);
+    return { ok: false, error: "failed" };
+  } catch (err) {
+    console.error("[contacts] could not create the contact:", err);
+    return { ok: false, error: "failed" };
   }
 }
 

@@ -35,7 +35,6 @@ import type { PaymentEntry } from "@/lib/bookings/refund-rules";
 import { isSlotTaken } from "@/lib/bookings/slot-taken";
 import { DESK_ROLES } from "@/lib/bookings/awaiting-payment";
 import { checkoutChargeOf } from "@/lib/bookings/payment-link";
-import { readClientDuration } from "@/lib/session-types/announced-read";
 
 /**
  * Records money received through Redsys and notifies the client.
@@ -418,12 +417,7 @@ async function announceBooking(
     locale === "es"
       ? "Tu reserva en Essentia está confirmada"
       : "Your Essentia booking is confirmed";
-  // What the client reads, which may be shorter than what is reserved.
-  const duration = await readClientDuration(
-    adminClient.database,
-    bookingId,
-    booking.duration as string,
-  );
+  const duration = booking.duration as string;
   // The admin's version of the message, if they edited it; otherwise (or if
   // reading it fails) `legacy` and the email goes out as it always has.
   const custom = await renderMessageEmail({

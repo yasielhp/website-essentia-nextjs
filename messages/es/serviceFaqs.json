@@ -167,7 +167,7 @@
   "intravenous-therapy": {
     "0": {
       "question": "¿Qué es la terapia intravenosa (IV)?",
-      "answer": "La terapia IV administra nutrientes, vitaminas, minerales y aminoácidos directamente en el torrente sanguíneo, evitando el sistema digestivo. Esto permite una biodisponibilidad del 100% — muy superior a lo alcanzable mediante suplementación oral — convirtiéndola en el método más eficiente de reposición nutricional."
+      "answer": "La terapia IV administra nutrientes, vitaminas, minerales y aminoácidos directamente en el torrente sanguíneo, sin pasar por el sistema digestivo."
     },
     "1": {
       "question": "¿Qué fórmulas IV están disponibles en Essentia?",
@@ -175,7 +175,7 @@
     },
     "2": {
       "question": "¿Cuánto tiempo dura una sesión de terapia IV?",
-      "answer": "La mayoría de las infusiones IV duran entre 45 y 90 minutos según la formulación y la velocidad de goteo. Las infusiones de NAD+ suelen requerir 2–3 horas. Las sesiones se realizan en un entorno cómodo y supervisado."
+      "answer": "La mayoría de las infusiones IV duran entre 45 y 90 minutos según la formulación y la velocidad de goteo. La sesión de NAD+ dura entre 45 y 60 minutos. Las sesiones se realizan en un entorno cómodo y supervisado."
     },
     "3": {
       "question": "¿Es segura la terapia IV?",

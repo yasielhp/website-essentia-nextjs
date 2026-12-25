@@ -181,6 +181,14 @@ export function TermsEN() {
         another treatment, paying the price difference if the new one costs
         more.
       </p>
+      {/* Owner's decision of 2026-12-25; not reviewed by a lawyer. */}
+      <p>
+        If the card is for an intravenous session and the medical assessment
+        concludes that the recipient cannot have it, the amount of the card will
+        be used for any other treatment, paying the difference if it costs more;
+        it is not refunded in money. This does not affect the right of
+        withdrawal set out below or anything required by applicable law.
+      </p>
       <p>
         The redeemed session is subject to section 3.2: if it is changed or
         cancelled at least 24 hours in advance, the card becomes available again
