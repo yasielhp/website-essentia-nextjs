@@ -750,6 +750,12 @@ describe("what the last step checks on the server", () => {
       kind: "invalid",
     });
     tables.service_tiers[0]!.active = true;
+    // On the website, with «Se puede reservar» off.
+    tables.service_tiers[0]!.bookable = false;
+    expect(await actions.confirmPublicBooking(null, confirmation())).toEqual({
+      kind: "invalid",
+    });
+    tables.service_tiers[0]!.bookable = true;
     tables.service_settings[0]!.active = false;
     expect(await actions.confirmPublicBooking(null, confirmation())).toEqual({
       kind: "invalid",

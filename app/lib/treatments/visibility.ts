@@ -82,3 +82,25 @@ export function hiddenTreatmentIds(
     )
     .map((treatment) => treatment.id);
 }
+
+/**
+ * The ids of the treatments that cannot be booked from the website: the hidden
+ * ones, and those whose session types that are on the site are all switched
+ * off for booking («Se puede reservar»). These keep their card and their page,
+ * with no booking button. One with no session type at all is not among them,
+ * for the same reason as above.
+ */
+export function unbookableTreatmentIds(
+  treatments: readonly { id: string; title: string }[],
+  snapshot: Pick<TierSnapshot, "onSale" | "bookable" | "switchedOff">,
+): string[] {
+  const among = (labels: readonly string[], title: string) =>
+    labels.some((label) => sameTreatment(label, title));
+  return treatments
+    .filter(
+      ({ title }) =>
+        among([...snapshot.onSale, ...snapshot.switchedOff], title) &&
+        !among(snapshot.bookable, title),
+    )
+    .map((treatment) => treatment.id);
+}

@@ -11,8 +11,8 @@ import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
  * answer "not production" on the live site. The page asks here and passes the
  * plain answer down (`GiftButtonProps`).
  *
- * A treatment that cannot be given (switched off for gifts in the dashboard, or
- * its session type off in Settings) has NO button: it would open the gifts page
+ * A treatment that cannot be given («Tarjeta regalo» off in Settings, or its
+ * session type off the website) has NO button: it would open the gifts page
  * with nothing chosen, offering something the page does not list. The test is
  * the catalogue's own answer (`giftableTreatments`), so the button and the page
  * can never disagree about what can be given. A catalogue that could not be
@@ -23,21 +23,15 @@ export async function giftButtonProps({
   serviceId,
   titles,
   locale,
-  offered,
 }: {
   /** The treatment's service (`manual-therapies`…). */
   serviceId: string;
   /** Every name the treatment answers to, in the page's language too. */
   titles: readonly string[];
   locale: "es" | "en";
-  /**
-   * The service can be booked from the website. A gift is redeemed in a
-   * booking, so a service that cannot be booked has no button.
-   */
-  offered: boolean;
 }): Promise<GiftButtonProps> {
   // Nothing is read while the gifts are not shown.
-  if (!offered || !GIFT_SERVICE_IDS.includes(serviceId) || !giftsShown()) {
+  if (!GIFT_SERVICE_IDS.includes(serviceId) || !giftsShown()) {
     return NO_GIFT_BUTTON;
   }
   try {

@@ -44,7 +44,6 @@
       "newWhatsAppTemplate": "Nueva plantilla de WhatsApp",
       "newCoupon": "Nuevo cupón",
       "newGift": "Nueva tarjeta",
-      "giftCatalog": "Qué se puede regalar",
       "newWelcomeWindow": "Nueva",
       "editWelcomeWindow": "Editar ventana",
       "welcomeWindow": "Ventana de bienvenida",
@@ -1810,8 +1809,6 @@
     "tiers": {
       "addTier": "Añadir tipo",
       "editTier": "Editar tipo",
-      "active": "Activo",
-      "off": "Inactivo",
       "duration": "Duración",
       "durationPlaceholder": "60",
       "announced": "Duración anunciada (opcional)",
@@ -1841,7 +1838,26 @@
         "colorTaken": "Ese color ya lo usa otro tipo de sesión. Elige otro.",
         "failed": "No se pudo guardar. Inténtalo de nuevo.",
         "staff": "Se guardaron la duración, los precios y el color, pero no el personal. Vuelve a guardar.",
-        "timeout": "El servidor no respondió a tiempo y no sabemos si se guardó. Recarga la página y comprueba el tipo de sesión antes de volver a intentarlo."
+        "timeout": "El servidor no respondió a tiempo y no sabemos si se guardó. Recarga la página y comprueba el tipo de sesión antes de volver a intentarlo.",
+        "gift": "Se guardaron los datos de la sesión, pero no «Tarjeta regalo» ni el personal. Vuelve a guardar."
+      },
+      "switches": {
+        "visible": "Se ve en la web",
+        "visibleHelp": "Su ficha y su página. Si lo apagas, tampoco se reserva ni se regala desde la web.",
+        "bookable": "Se puede reservar",
+        "bookableHelp": "Las clientas lo reservan desde la web. El equipo puede hacerlo siempre desde el panel.",
+        "gift": "Tarjeta regalo",
+        "giftHelp": "Se vende como regalo, en la web y en recepción.",
+        "needsVisible": "Primero enciende «Se ve en la web».",
+        "giftUnread": "No se ha podido leer. Cierra la ventana y recarga la página para cambiarlo."
+      },
+      "state": {
+        "visible": "En la web",
+        "hidden": "No se ve en la web",
+        "bookable": "Reserva online",
+        "notBookable": "Sin reserva online",
+        "gift": "Tarjeta regalo",
+        "notGift": "Sin tarjeta regalo"
       }
     },
     "payments": {
@@ -2111,58 +2127,6 @@
       "disconnecting": "Desconectando…",
       "connect": "Conectar Google Calendar"
     },
-    "serviceSwitches": {
-      "heading": "Servicios",
-      "intro": "Decide, para cada servicio, si las clientas lo ven en la web y si pueden reservarlo desde ella. El equipo puede reservarlo siempre desde el panel, y las reservas que ya existen no cambian.",
-      "loading": "Cargando los servicios…",
-      "failed": "No se pudo leer el estado de los servicios.",
-      "retry": "Reintentar",
-      "fields": {
-        "active": "Se puede reservar",
-        "visible": "Se ve en la web"
-      },
-      "switchLabel": {
-        "active": "Se puede reservar: {name}",
-        "visible": "Se ve en la web: {name}"
-      },
-      "status": {
-        "offered": "Se ve en la web y las clientas pueden reservarlo desde ella.",
-        "notBookable": "Se ve en la web, pero las clientas no pueden reservarlo desde ella.",
-        "hidden": "No se ve en la web, así que tampoco se puede reservar desde ella, diga lo que diga «Se puede reservar»."
-      },
-      "offDialog": {
-        "active": {
-          "title": "¿Dejar de aceptar reservas online de «{name}»?",
-          "body": "Las clientas no podrán reservarlo desde la web: desaparecen sus botones de reserva y deja de salir en el formulario. Sus páginas siguen en la web, con un aviso de que ahora mismo no se puede reservar online."
-        },
-        "visible": {
-          "title": "¿Quitar «{name}» de la web?",
-          "body": "Sus páginas desaparecen de la web (el listado, cada tratamiento y su entrada en el menú) y tampoco se podrá reservar desde ella."
-        },
-        "note": "El equipo puede seguir reservándolo desde el panel, y las reservas que ya existen no cambian.",
-        "yes": "Apagar",
-        "working": "Apagando…",
-        "no": "Cancelar"
-      },
-      "saved": {
-        "active": {
-          "on": "«{name}» ya se puede reservar desde la web",
-          "off": "«{name}» ya no se puede reservar desde la web"
-        },
-        "visible": {
-          "on": "«{name}» ya se ve en la web",
-          "off": "«{name}» ya no se ve en la web"
-        }
-      },
-      "errors": {
-        "forbidden": "Solo una persona administradora puede cambiarlo, o tu sesión ha caducado. Vuelve a entrar e inténtalo de nuevo.",
-        "invalid": "No se pudo cambiar «{name}»: la petición no es válida. Recarga la página e inténtalo de nuevo.",
-        "not_found": "«{name}» no está en la base de datos, así que no hay nada que cambiar.",
-        "failed": "No se pudo guardar el cambio de «{name}». Inténtalo de nuevo.",
-        "timeout": "El servidor no contestó a tiempo: puede que el cambio de «{name}» se haya guardado o no. El estado se vuelve a leer para que lo compruebes.",
-        "generic": "Algo ha fallado al cambiar «{name}». El estado se vuelve a leer; compruébalo antes de intentarlo de nuevo."
-      }
-    },
     "services": {
       "heading": "Todas las sesiones",
       "edit": "Editar",
@@ -2290,6 +2254,20 @@
         "failed": "No se pudo leer el ajuste.",
         "unreadable": "El ajuste guardado no se puede leer. Sustitúyelo por los valores propuestos y guarda."
       }
+    },
+    "homeGifts": {
+      "title": "Regalos en la página de inicio",
+      "intro": "Los tres tratamientos del bloque de regalos, en este orden. Solo salen los que tienen «Tarjeta regalo» encendida.",
+      "place": "Tarjeta {number}",
+      "meta": "{minutes} min · {price}",
+      "automatic": "Automático",
+      "automaticHelp": "La web pone uno que se pueda regalar.",
+      "gone": "Uno de los que tenías destacados ya no se puede regalar: en su lugar saldrá otro.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados. Ya se ven en la web.",
+      "failed": "No se ha podido guardar. Inténtalo de nuevo.",
+      "timeout": "Tarda demasiado: puede que se haya guardado. Vuelve a cargar la página para comprobarlo."
     }
   },
   "whatsappInbox": {

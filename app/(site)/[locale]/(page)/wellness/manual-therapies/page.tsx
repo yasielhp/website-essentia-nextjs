@@ -20,6 +20,7 @@ import { JsonLd } from "@/components/json-ld";
 import { cardLines } from "@/lib/treatments/prices";
 import {
   listHiddenTreatments,
+  listUnbookableTreatments,
   listPublicTierPrices,
 } from "@/lib/treatments/public-prices";
 import {
@@ -75,10 +76,10 @@ export default async function ManualTherapiesPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  // The service's two switches in Settings, read on the server. «Se ve en la
-  // web» off: 404 while it is off, not a redirect (the page comes back by
-  // itself, and a redirect to the hub would read as a soft 404). On the site
-  // but not bookable online: the page stays and its cards lose «Reservar».
+  // What the switches of its session types come to, read on the server. None
+  // of them on the web: 404 while it is so, not a redirect (the page comes back
+  // by itself, and a redirect to the hub would read as a soft 404). On the site
+  // but none bookable online: the page stays and its cards lose «Reservar».
   // Never throws; a read that fails hides nothing and blocks nothing.
   const { shown, offered } = await publicServiceState("manual-therapies");
   if (!shown) notFound();
@@ -91,6 +92,8 @@ export default async function ManualTherapiesPage({
   // The treatments whose session type is switched off get no card. The same
   // cached read; one that fails hides nothing.
   const hidden = await listHiddenTreatments("manual-therapies");
+  // Those with «Se puede reservar» off keep their card, without the button.
+  const unbookable = await listUnbookableTreatments("manual-therapies");
   // The questions in the page's language, with no hidden treatment named:
   // the list shown and the FAQPage schema are this one list.
   const faqs = shownFaqs(
@@ -130,6 +133,7 @@ export default async function ManualTherapiesPage({
         cardLines={lines}
         hiddenIds={hidden}
         bookable={offered}
+        unbookableIds={unbookable}
       />
       <ServiceFaq faqs={faqs} />
     </>

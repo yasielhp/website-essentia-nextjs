@@ -98,7 +98,9 @@ describe("a service switched off the site has no page", () => {
 
     test(`${path}: on the site but not bookable, the list is told so`, () => {
       const source = read(SITE, path, "page.tsx");
-      expect(source).toMatch(/<TreatmentSection[^>]*bookable=\{offered\}/);
+      expect(source).toMatch(
+        /<TreatmentSection[^>]*bookable=\{offered\}\s*unbookableIds=\{unbookable\}/,
+      );
     });
 
     test(`${path}/[slug]: every treatment of it answers 404 too, and none keeps its metadata`, () => {
@@ -120,7 +122,13 @@ describe("a service switched off the site has no page", () => {
       const source = read(SITE, path, "[slug]/page.tsx");
       expect(source).toMatch(
         new RegExp(
-          `bookingHref=\\{\\s*offered\\s*\\? \`/booking\\?service=${service}&treatment=\\$\\{\\w+\\.id\\}\`\\s*: null\\s*\\}`,
+          `bookingHref=\\{\\s*bookable\\s*\\? \`/booking\\?service=${service}&treatment=\\$\\{\\w+\\.id\\}\`\\s*: null\\s*\\}`,
+        ),
+      );
+      // Neither the service nor this treatment.
+      expect(source).toMatch(
+        new RegExp(
+          `const bookable =\\s*offered &&\\s*!\\(await listUnbookableTreatments\\("${service}"\\)\\)\\.includes\\(slug\\);`,
         ),
       );
       // The address is written nowhere else on the page.
@@ -152,6 +160,8 @@ describe("a service switched off the site has no page", () => {
     expect(source).toMatch(
       /if \(!service \|\| service === "failed" \|\| !isOffered\(service\)\) \{\s*return NextResponse\.json\(\{ error: "Bonus not available" \}, \{ status: 404 \}\);/,
     );
+    // Nor a session type with «Se puede reservar» off.
+    expect(source).toContain("tier.bookable === false");
     // Nothing is written, and no payment is built, before that answer.
     expect(asked).toBeLessThan(source.indexOf('.from("bonus_orders")'));
     expect(asked).toBeLessThan(source.indexOf("provider.buildFormData("));

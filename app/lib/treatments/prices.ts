@@ -76,6 +76,8 @@ export type TierSnapshot = {
   prices: TierPrice[];
   /** The name of every session type on sale, priced or not. */
   onSale: string[];
+  /** The name of every session type on sale that can be booked online. */
+  bookable: string[];
   /** The name of every session type switched off (`active` false). */
   switchedOff: string[];
 };
@@ -88,7 +90,7 @@ export type TierSnapshot = {
  */
 export function toTierSnapshot(rows: unknown): TierSnapshot {
   const named = (Array.isArray(rows) ? rows : []).filter(
-    (row): row is { label: string; active: unknown } =>
+    (row): row is { label: string; active: unknown; bookable?: unknown } =>
       !!row &&
       typeof row === "object" &&
       typeof (row as { label?: unknown }).label === "string" &&
@@ -98,6 +100,9 @@ export function toTierSnapshot(rows: unknown): TierSnapshot {
   return {
     prices: toTierPrices(onSale),
     onSale: onSale.map((row) => row.label),
+    bookable: onSale
+      .filter((row) => row.bookable !== false)
+      .map((row) => row.label),
     switchedOff: named
       .filter((row) => row.active === false)
       .map((row) => row.label),

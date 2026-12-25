@@ -47,7 +47,7 @@ describe("/llms.txt and /llms-full.txt", () => {
         `${name}: false`,
       );
       const route = readFileSync(join(ROOT, "app", name, "route.ts"), "utf8");
-      expect(route).toContain("await listAllHiddenTreatments()");
+      expect(route).toContain("await listAllUnbookableTreatments()");
       expect(route).toContain("export const revalidate = 300;");
     }
   });

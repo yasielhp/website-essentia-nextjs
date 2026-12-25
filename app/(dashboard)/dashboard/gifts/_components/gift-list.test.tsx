@@ -66,18 +66,12 @@ describe("the gift cards screen", () => {
       const html = render(<GiftList />, locale);
       expect(html).toContain('href="/dashboard/gifts/new"');
       expect(html).toContain(GIFT_COPY[locale].create);
+      // What can be given is each session type's, in Settings.
+      expect(html).not.toContain("/dashboard/gifts/catalog");
       expect(html).not.toContain('role="search"');
       expect(html).not.toContain('type="search"');
     });
   }
-});
-
-describe("the button to choose what can be given", () => {
-  test("is an administrator's: the reception does not see it", () => {
-    const href = 'href="/dashboard/gifts/catalog"';
-    expect(render(<GiftList />, "es")).not.toContain(href);
-    expect(render(<GiftList canChooseCatalog />, "es")).toContain(href);
-  });
 });
 
 describe("the two views over the table", () => {

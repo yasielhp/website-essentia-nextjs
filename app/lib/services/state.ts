@@ -1,9 +1,14 @@
 /**
- * The two switches a service has, and what each one means for the public.
+ * Whether a service is on the website and can be booked there.
  *
- * The owner's rule (2026-12-07), for the three services the site books
- * (`bookableServices`): each has «Se puede reservar» (`service_settings.active`)
- * and «Se ve en la web» (`service_settings.visible`), set in Settings.
+ * The switches are each SESSION TYPE's (the owner's rule of 2026-12-25; they
+ * were the service's from 2026-12-07): «Se ve en la web» (`service_tiers.active`)
+ * and «Se puede reservar» (`service_tiers.bookable`). A service is what its
+ * session types are (`withSessions`): on the site while one of them is, and
+ * bookable while one of them can be booked. The service's own row
+ * (`service_settings`, `visible` and `active`) has no switch on any screen any
+ * more; it still counts, so a service can be taken off straight in the
+ * database.
  *
  *  - SHOWN is `visible`. A service that is not shown has no page on the site:
  *    its list, every treatment of it and its voucher checkout answer 404, and
@@ -18,11 +23,10 @@
  * existing booking is touched.
  *
  * Pure and browser-safe: nothing is read here. The cached read of the public
- * site is `listServiceStates` (`public-state.ts`), the write is
- * `saveServiceStateCore` (`save-state.ts`).
+ * site is `listServiceStates` (`public-state.ts`).
  */
 
-/** The services that have the switches: the ones `bookableServices` lists. */
+/** The services the site books: the ones `bookableServices` lists. */
 export const SERVICE_IDS = [
   "manual-therapies",
   "facial-therapies",
@@ -31,20 +35,15 @@ export const SERVICE_IDS = [
 
 export type ServiceId = (typeof SERVICE_IDS)[number];
 
-/** The two columns of `service_settings` the switches are. */
+/** The two answers, named as the columns of `service_settings`. */
 export type ServiceState = { active: boolean; visible: boolean };
 
 export type ServiceStates = Record<ServiceId, ServiceState>;
 
-/** The two switches by the name of their column. */
-export const SERVICE_STATE_FIELDS = ["active", "visible"] as const;
-export type ServiceStateField = (typeof SERVICE_STATE_FIELDS)[number];
-
 /**
  * The tag the public site keeps the states under (`listServiceStates`).
- * Dropping it is what shows a switch on the site at once. Here, and not beside
- * the cached read, so the action that drops it does not load the database
- * client to learn a word.
+ * They are kept under the session types' tag too (`TIER_PRICES_CACHE_TAG`),
+ * which is the one a save in Settings drops.
  */
 export const SERVICE_STATES_CACHE_TAG = "service-states";
 
@@ -63,7 +62,7 @@ export const ALL_SERVICES_ON: ServiceStates = {
   "intravenous-therapy": ON,
 };
 
-/** Whether a value is one of the services that have the switches. */
+/** Whether a value is one of the services the site books. */
 export function isServiceId(value: unknown): value is ServiceId {
   return (
     typeof value === "string" &&
@@ -109,6 +108,35 @@ export function toServiceStates(rows: unknown): ServiceStates {
     if (isServiceId(id)) states[id] = stateOfRow(row);
   }
   return states;
+}
+
+/**
+ * The states with what each service's session types say: it is on the site
+ * only while one of them is («Se ve en la web»), and bookable only while one
+ * that is on the site can be booked. A service with no session type at all
+ * keeps its own state. `bookable` is on unless the column says `false`.
+ */
+export function withSessions(
+  states: ServiceStates,
+  sessions: readonly {
+    service_id?: unknown;
+    active?: unknown;
+    bookable?: unknown;
+  }[],
+): ServiceStates {
+  const next = { ...states };
+  for (const id of SERVICE_IDS) {
+    const own = sessions.filter((session) => session.service_id === id);
+    if (own.length === 0) continue;
+    const shown = own.filter((session) => session.active === true);
+    next[id] = {
+      visible: states[id].visible && shown.length > 0,
+      active:
+        states[id].active &&
+        shown.some((session) => session.bookable !== false),
+    };
+  }
+  return next;
 }
 
 /** The services whose pages exist, in the site's own order. */
@@ -204,62 +232,4 @@ export function isMissingVisibleColumn(error: unknown): boolean {
     /\bvisible\b/.test(message) &&
     /does not exist|could not find/i.test(message)
   );
-}
-
-/** Why a switch did not move, as the keys the screen translates. */
-export const SERVICE_SWITCH_ERRORS = [
-  /** Not an administrator, or no session the server can verify. */
-  "forbidden",
-  "invalid",
-  "not_found",
-  "failed",
-  /** No answer in time: it may or may not have been saved. */
-  "timeout",
-] as const;
-
-export type ServiceSwitchError = (typeof SERVICE_SWITCH_ERRORS)[number];
-
-/** The states with one switch of one service set: what a saved press shows. */
-export function withServiceSwitch(
-  states: ServiceStates,
-  serviceId: ServiceId,
-  field: ServiceStateField,
-  value: boolean,
-): ServiceStates {
-  return { ...states, [serviceId]: { ...states[serviceId], [field]: value } };
-}
-
-/**
- * What the screen does with the answer to a pressed switch
- * (`setServiceState`), whatever came back.
- *
- *  - `done`: it was saved; the switch shows the new state.
- *  - `refused`: the switch stays where it was and the screen says why
- *    (`problem`, a key of its translations). `reread` is whether the states
- *    should be read again: when nobody knows how the write ended (`timeout`),
- *    when the row was not there (`not_found`), and when the answer is not one
- *    this build knows (the action threw: `generic`).
- */
-export type SwitchOutcome =
-  | { kind: "done" }
-  | {
-      kind: "refused";
-      problem: ServiceSwitchError | "generic";
-      reread: boolean;
-    };
-
-export function switchOutcome(reply: unknown): SwitchOutcome {
-  if (reply && typeof reply === "object") {
-    const { ok, error } = reply as { ok?: unknown; error?: unknown };
-    if (ok === true) return { kind: "done" };
-    const known = SERVICE_SWITCH_ERRORS.find((key) => key === error);
-    if (ok === false && known) {
-      return {
-        kind: "refused",
-        problem: known,
-        reread: known === "timeout" || known === "not_found",
-      };
-    }
-  }
-  return { kind: "refused", problem: "generic", reread: true };
 }

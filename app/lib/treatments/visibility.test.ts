@@ -4,6 +4,7 @@ import {
   hiddenTreatmentIds,
   isTreatmentFamily,
   TREATMENTS_OF,
+  unbookableTreatmentIds,
 } from "@/lib/treatments/visibility";
 
 /**
@@ -24,6 +25,40 @@ const hidden = (
   family: keyof typeof TREATMENTS_OF,
   rows: ReturnType<typeof row>[],
 ) => hiddenTreatmentIds(TREATMENTS_OF[family], toTierSnapshot(rows));
+
+describe("unbookableTreatmentIds", () => {
+  const unbookable = (rows: object[]) =>
+    unbookableTreatmentIds(
+      TREATMENTS_OF["manual-therapies"],
+      toTierSnapshot(rows),
+    );
+
+  test("the hidden ones, and those on the site with «Se puede reservar» off", () => {
+    const rows = [
+      { ...row("Espira", true), bookable: true },
+      { ...row("Pulse", true), bookable: false },
+      { ...row("Alure Duo", false), bookable: true },
+    ];
+    expect(unbookable(rows)).toEqual(["pulse", "alure-duo"]);
+    // Only the last is off the site: the other keeps its card and its page.
+    expect(
+      hiddenTreatmentIds(
+        TREATMENTS_OF["manual-therapies"],
+        toTierSnapshot(rows),
+      ),
+    ).toEqual(["alure-duo"]);
+  });
+
+  test("one with another length that can be booked is bookable, and so is one nobody matched", () => {
+    expect(
+      unbookable([
+        { ...row("Espira", true), bookable: false },
+        { ...row("Espira", true), bookable: true },
+      ]),
+    ).toEqual([]);
+    expect(unbookable([])).toEqual([]);
+  });
+});
 
 describe("hiddenTreatmentIds", () => {
   test("the session types switched off on 2026-11-24 hide their three treatments, and only them", () => {
@@ -103,12 +138,13 @@ describe("toTierSnapshot", () => {
     ).toEqual({
       prices: [{ label: "Espira", durationMinutes: 60, priceEur: 90 }],
       onSale: ["Espira"],
+      bookable: ["Espira"],
       switchedOff: ["Alure Duo"],
     });
   });
 
   test("an answer that is not a list, or rows with no name, are nothing", () => {
-    const nothing = { prices: [], onSale: [], switchedOff: [] };
+    const nothing = { prices: [], onSale: [], bookable: [], switchedOff: [] };
     expect(toTierSnapshot(null)).toEqual(nothing);
     expect(toTierSnapshot({ label: "Espira" })).toEqual(nothing);
     expect(toTierSnapshot([null, 3, row("", false), row("   ", true)])).toEqual(

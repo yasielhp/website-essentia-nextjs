@@ -426,10 +426,10 @@ describe("the team's door", () => {
       "async function giftDeskTreatments",
       "async function createGiftCard",
       // Added on purpose (owner's decision of 2026-12-25): what can be
-      // given and what the home page's band shows. Administrators only, and they write
+      // given, read, and what the home page's band shows, saved. Administrators only, and they write
       // `app_settings`, never `gift_cards`.
       "async function giftChoice",
-      "async function saveGiftChoice",
+      "async function saveHomeGifts",
     ]);
     expect(source).not.toMatch(/export\s+(const|type|interface|let)\b/);
     expect(source).not.toMatch(

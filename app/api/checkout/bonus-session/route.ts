@@ -62,13 +62,25 @@ export async function POST(req: NextRequest) {
   const { data: tierData } = plan
     ? await db
         .from("service_tiers")
-        .select("label, active")
+        .select("label, active, bookable")
         .eq("id", plan.tier_id)
         .maybeSingle()
     : { data: null };
-  const tier = tierData as { label: string | null; active: boolean } | null;
+  const tier = tierData as {
+    label: string | null;
+    active: boolean;
+    bookable?: boolean;
+  } | null;
 
-  if (!plan || !plan.active || !tier || !tier.active) {
+  // A voucher is spent in bookings: one of a session type that cannot be booked
+  // from the website is not sold on it either.
+  if (
+    !plan ||
+    !plan.active ||
+    !tier ||
+    !tier.active ||
+    tier.bookable === false
+  ) {
     return NextResponse.json({ error: "Bonus not available" }, { status: 404 });
   }
 

@@ -2,8 +2,8 @@
 
 import type { TierPrice } from "@/lib/treatments/prices";
 import {
-  listHiddenTreatments,
   listPublicTierPrices,
+  listUnbookableTreatments,
 } from "@/lib/treatments/public-prices";
 import { isTreatmentFamily } from "@/lib/treatments/visibility";
 
@@ -24,15 +24,17 @@ export async function fetchTreatmentPrices(
 }
 
 /**
- * The treatments of one service the site hides because their session type is
- * switched off, for the same caller: it leaves them out of the list it gives
- * an agent, as the site has no page for them. Public on purpose (the site
- * shows the same by leaving their cards out); anything that is not one of the
- * services is nothing, and nothing is read. A read that fails hides nothing.
+ * The treatments of one service that cannot be booked from the website (hidden,
+ * or switched off for booking), for the same caller: it leaves them out of the
+ * list of what can be booked it gives an agent. Public on purpose (the site
+ * shows the same by its cards and its buttons); anything that is not one of the
+ * services is nothing, and nothing is read. A read that fails leaves out nothing.
  */
 // react-doctor-disable-next-line react-doctor/server-auth-actions
-export async function fetchHiddenTreatments(
+export async function fetchUnbookableTreatments(
   serviceId: string,
 ): Promise<string[]> {
-  return isTreatmentFamily(serviceId) ? listHiddenTreatments(serviceId) : [];
+  return isTreatmentFamily(serviceId)
+    ? listUnbookableTreatments(serviceId)
+    : [];
 }

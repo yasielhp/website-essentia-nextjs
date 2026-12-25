@@ -15,11 +15,14 @@ import { mayHaveSaved, saveWithin, tierPayload } from "./tier-save";
 
 export function TierModal({
   modal,
+  given,
   onClose,
   onSaved,
   onRefresh,
 }: {
   modal: ModalState;
+  /** Its gift switch as it is stored; undefined while it is not known. */
+  given: boolean | undefined;
   onClose: () => void;
   /** The save went through: the list is read again and says so. */
   onSaved: (serviceId: string) => Promise<void>;
@@ -55,6 +58,8 @@ export function TierModal({
     ),
     color: modal.tier?.color ?? "#6b7280",
     active: modal.tier?.active ?? true,
+    bookable: modal.tier?.bookable ?? true,
+    giftable: null,
   });
 
   const [staffIds, setStaffIds] = useState<string[]>([]);
@@ -201,7 +206,7 @@ export function TierModal({
       onKeyDown={(e) => e.key === "Escape" && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm"
     >
-      <div className="border-sand-200 mx-4 w-full max-w-md rounded-2xl border bg-white shadow-xl">
+      <div className="border-sand-200 mx-4 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border bg-white shadow-xl">
         {/* Header */}
         <div className="border-sand-100 flex items-center justify-between border-b px-6 py-4">
           <h3 className="text-petroleum-700 font-semibold">
@@ -220,6 +225,8 @@ export function TierModal({
         {/* Body */}
         <TierFields
           form={form}
+          given={given}
+          saving={saving}
           dispatchForm={dispatchForm}
           colorClash={colorClash}
           staffIds={staffIds}

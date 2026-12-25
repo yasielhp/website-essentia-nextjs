@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * «Nueva tarjeta regalo» as the owner asked for it (2026-12-25): as wide as
+ * the other pages, and step by step as «Nueva reserva».
+ */
+const source = readFileSync(join(import.meta.dir, "gift-editor.tsx"), "utf8");
+
+describe("the page to make a gift card", () => {
+  test("takes the whole width, as the other pages of the dashboard", () => {
+    expect(source).not.toMatch(/\bmax-w-/);
+  });
+
+  test("folds what is answered into the same line as a new booking", () => {
+    expect(source).toContain("bookings/new/completed-row");
+    expect(source.match(/<StepCard\b/g)).toHaveLength(5);
+  });
+
+  test("the card is made from the last step only: before it, sending goes to the next one", () => {
+    expect(source).toMatch(
+      /if \(open < LAST\) next\(\);\s*else void submit\(\);/,
+    );
+    expect(source.match(/\bsubmit\(\)/g)).toHaveLength(2);
+  });
+});

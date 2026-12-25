@@ -6,7 +6,7 @@ import {
   manualTherapyTreatments,
 } from "@/data/services-data";
 import {
-  fetchHiddenTreatments,
+  fetchUnbookableTreatments,
   fetchTreatmentPrices,
 } from "@/actions/treatment-prices";
 import { fetchServiceStates } from "@/actions/service-states-public";
@@ -57,14 +57,14 @@ export function WebMcpTools({ locale }: { locale: string }) {
         async execute() {
           // The prices are the session types', read when the agent asks: the
           // code keeps none. A read that fails is the same list without
-          // prices, never an old one. A treatment whose session type is
-          // switched off is left out, as the site leaves out its card.
+          // prices, never an old one. A treatment that cannot be booked from
+          // the website is left out.
           const prices = await fetchTreatmentPrices("manual-therapies").catch(
             () => [],
           );
-          const hidden = await fetchHiddenTreatments("manual-therapies").catch(
-            () => [],
-          );
+          const hidden = await fetchUnbookableTreatments(
+            "manual-therapies",
+          ).catch(() => []);
           // Only the services that can be booked from the website today.
           const states = await fetchServiceStates().catch(
             () => ALL_SERVICES_ON,
@@ -151,6 +151,16 @@ export function WebMcpTools({ locale }: { locale: string }) {
             return {
               error: `Unknown treatment "${serviceId}". Call essentia_list_services for the ids that exist.`,
             };
+          }
+          if (treatment) {
+            const unbookable = await fetchUnbookableTreatments(baseId).catch(
+              () => [] as string[],
+            );
+            if (unbookable.includes(treatment.id)) {
+              return {
+                error: `${treatment.title} cannot be booked online right now. Call essentia_list_services for what can be, or reach Essentia on ${contact.phone} or ${contact.email}.`,
+              };
+            }
           }
 
           const requested = Number(input.duration_minutes);

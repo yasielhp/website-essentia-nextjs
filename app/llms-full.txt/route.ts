@@ -1,5 +1,5 @@
 import { buildLlmsFullTxt } from "@/lib/llms";
-import { listAllHiddenTreatments } from "@/lib/treatments/public-prices";
+import { listAllUnbookableTreatments } from "@/lib/treatments/public-prices";
 import { listServiceStates } from "@/lib/services/public-state";
 import { offeredServiceIds } from "@/lib/services/state";
 
@@ -12,8 +12,9 @@ import { offeredServiceIds } from "@/lib/services/state";
 export const revalidate = 300;
 
 export async function GET() {
-  // Never throws; a read that fails hides nothing.
-  const hidden = await listAllHiddenTreatments();
+  // What cannot be booked online is left out, hidden or not. Never throws; a
+  // read that fails leaves nothing out.
+  const hidden = await listAllUnbookableTreatments();
   // The same: with no answer every service is listed.
   const offered = offeredServiceIds(await listServiceStates());
   return new Response(buildLlmsFullTxt(hidden, offered), {

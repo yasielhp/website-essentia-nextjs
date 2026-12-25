@@ -2,9 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { CompletedRow } from "@/(dashboard)/dashboard/bookings/new/completed-row";
 import { createGiftCard, giftDeskTreatments } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { CardSkeleton } from "@/components/dashboard/skeletons";
+import { TreatmentThumb } from "@/components/dashboard/treatment-thumb";
 import {
   EMPTY_GIFT_FORM,
   validateGiftForm,
@@ -37,7 +39,7 @@ import {
   GIFT_MESSAGE_MAX,
   GIFT_NAME_MAX,
 } from "@/lib/gifts/schema";
-import { formatPrice } from "@/utils/format";
+import { formatBookingDate, formatPrice } from "@/utils/format";
 import { fill, GIFT_COPY } from "../_lib/copy";
 import { errorText } from "../_lib/view";
 
@@ -46,24 +48,62 @@ type Loaded =
   | { kind: "failed" }
   | { kind: "ready"; treatments: GiftTreatment[] };
 
-/** The fields as this form draws them: where the first refused one is looked for. */
-const ORDER: GiftField[] = [
-  "tierId",
-  "senderName",
-  "senderEmail",
-  "recipientName",
-  "recipientEmail",
-  "message",
-  "deliverOn",
-];
-const idOf = (field: GiftField) => `gift-new-${field}`;
+/** The steps in their order, each with the fields it asks for. */
+const STEPS = [
+  { id: "treatment", fields: ["tierId"] },
+  { id: "sender", fields: ["senderName", "senderEmail"] },
+  { id: "recipient", fields: ["recipientName", "recipientEmail", "message"] },
+  { id: "delivery", fields: ["deliverOn"] },
+  { id: "payment", fields: [] },
+] as const satisfies readonly { id: string; fields: readonly GiftField[] }[];
+const LAST = STEPS.length - 1;
 
-/** A white card of the form with its heading. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+const idOf = (field: GiftField) => `gift-new-${field}`;
+/** What the keyboard lands on when a step opens. */
+const START = [
+  idOf("tierId"),
+  idOf("senderName"),
+  idOf("recipientName"),
+  "gift-new-delivery",
+  "gift-new-method",
+];
+
+/** The first step with a refused field, or -1. */
+const stepOfErrors = (errors: GiftFormErrors) =>
+  STEPS.findIndex(({ fields }) =>
+    fields.some((field) => errors[field] !== undefined),
+  );
+
+/** The step being answered: a white card, as in «Nueva reserva». */
+function StepCard({
+  title,
+  next,
+  onNext,
+  disabled,
+  children,
+}: {
+  title: string;
+  /** The button that closes the step; none on the last one. */
+  next?: string;
+  onNext?: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="border-sand-200 flex flex-col gap-4 rounded-2xl border bg-white p-6">
-      <h2 className="font-display text-petroleum-700 text-xl">{title}</h2>
+    <section className="border-sand-200 animate-fade-in-up flex flex-col gap-4 rounded-2xl border bg-white p-6">
+      <h2 className="text-petroleum-500 text-sm font-semibold">{title}</h2>
       {children}
+      {next && (
+        <Button
+          type="button"
+          size="sm"
+          onClick={onNext}
+          disabled={disabled}
+          className="self-start"
+        >
+          {next}
+        </Button>
+      )}
     </section>
   );
 }
@@ -112,9 +152,12 @@ function Field({
 
 /**
  * The page where the team makes a gift card paid at the centre (the owner's,
- * 2026-12-25). It judges what is typed with the gifts page's own rules
- * (`validateGiftForm`); the server judges it again and takes the name, the
- * length and the price from its own catalogue.
+ * 2026-12-25), step by step as a booking is made: each step, once answered,
+ * folds into a line with «Cambiar» and the next one opens. The card is only
+ * made from the last step, where the payment is: «Crear tarjeta», or the Enter
+ * key in a field, closes the open step before that. It judges what is typed
+ * with the gifts page's own rules (`validateGiftForm`); the server judges it
+ * again and takes the name, the length and the price from its own catalogue.
  *
  * ONE CARD PER SALE: `requestId` is the card's id on the server, so a second
  * press, or the same form sent again after an answer that never came, gets the
@@ -144,6 +187,11 @@ export function GiftEditor() {
   const [errors, setErrors] = useState<GiftFormErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** The step being answered, and the furthest one opened so far. */
+  const [open, setOpen] = useState(0);
+  const [reached, setReached] = useState(0);
+  /** The field to land on once the step that has it is drawn. */
+  const [landing, setLanding] = useState<{ id: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,6 +211,10 @@ export function GiftEditor() {
       cancelled = true;
     };
   }, [attempt]);
+
+  useEffect(() => {
+    if (landing) document.getElementById(landing.id)?.focus();
+  }, [landing]);
 
   const treatments = loaded.kind === "ready" ? loaded.treatments : [];
   const chosen = treatments.find((item) => item.tierId === tierId) ?? null;
@@ -191,19 +243,46 @@ export function GiftEditor() {
     className: `${base} ${INVALID_BORDER}`,
   });
 
+  /** Opens a step on its first field, or on the one that was refused. */
+  function show(step: number, wrong: GiftFormErrors = {}) {
+    const field = STEPS[step]!.fields.find((name) => wrong[name]);
+    setLanding({ id: field ? idOf(field) : START[step]! });
+    setErrors(wrong);
+    setOpen(step);
+    setReached((now) => Math.max(now, step));
+  }
+
+  const judge = (treatment: GiftTreatment | null) =>
+    validateGiftForm(
+      values,
+      treatment?.tierId ?? null,
+      language,
+      treatment?.priceCents ?? null,
+    );
+
+  /**
+   * Closes the open step if what it asks for is right, and goes on to the
+   * furthest one. The other steps' fields are not judged yet.
+   */
+  function next(treatment = chosen) {
+    setFailure(null);
+    const verdict = judge(treatment);
+    const wrong: GiftFormErrors = {};
+    if (!verdict.ok) {
+      for (const field of STEPS[open]!.fields) {
+        wrong[field] = verdict.errors[field];
+      }
+    }
+    if (stepOfErrors(wrong) !== -1) show(open, wrong);
+    else show(Math.max(reached, Math.min(open + 1, LAST)));
+  }
+
   async function submit() {
     setFailure(null);
-    const verdict = validateGiftForm(
-      values,
-      chosen?.tierId ?? null,
-      language,
-      chosen?.priceCents ?? null,
-    );
+    const verdict = judge(chosen);
     if (!verdict.ok) {
-      setErrors(verdict.errors);
       setFailure(f.check);
-      const first = ORDER.find((field) => verdict.errors[field]);
-      if (first) document.getElementById(idOf(first))?.focus();
+      show(Math.max(stepOfErrors(verdict.errors), 0), verdict.errors);
       return;
     }
     setErrors({});
@@ -230,6 +309,7 @@ export function GiftEditor() {
       // What can be given, or its price, is no longer what is on the screen.
       if (reply.error === "price_changed" || reply.error === "not_giftable") {
         setAttempt((n) => n + 1);
+        show(0);
       }
     } catch {
       // No answer at all: it may have been made.
@@ -238,18 +318,72 @@ export function GiftEditor() {
     setSaving(false);
   }
 
+  const isOpen = (step: number) =>
+    // The payment stays on the screen: the total and the button go with it.
+    reached >= step && (open === step || step === LAST);
+  /** What an answered step is folded into. */
+  const row = (step: number, value: string) => (
+    <CompletedRow
+      label={f.sections[STEPS[step]!.id]}
+      value={value}
+      onEdit={() => {
+        if (!saving) show(step);
+      }}
+    />
+  );
+  const treatmentText = (item: GiftTreatment) =>
+    fill(f.treatmentMeta, {
+      minutes: item.minutes,
+      price: money(item.priceCents),
+    });
+  const ready = loaded.kind === "ready" && treatments.length > 0;
+  const buttons = (className: string) => (
+    <>
+      <Button variant="outline" href={GIFTS_PATH} className={className}>
+        {f.cancel}
+      </Button>
+      <Button type="submit" disabled={saving || !ready} className={className}>
+        {saving ? f.submitting : f.submit}
+      </Button>
+    </>
+  );
+
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <header>
-        <h1 className="font-display text-petroleum-700 text-3xl">{f.title}</h1>
-        <p className="text-petroleum-400 mt-1 text-sm">{f.intro}</p>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (saving || !ready) return;
+        // Never from a step still open, one gone back to included.
+        if (open < LAST) next();
+        else void submit();
+      }}
+    >
+      <header className="mb-6 flex items-start justify-between gap-6">
+        <div>
+          <h1 className="font-display text-petroleum-700 text-3xl">
+            {f.title}
+          </h1>
+          <p className="text-petroleum-400 mt-1 text-sm">{f.intro}</p>
+        </div>
+        <div className="hidden shrink-0 items-center gap-3 sm:flex">
+          {buttons("")}
+        </div>
       </header>
 
+      {failure && (
+        <p
+          role="alert"
+          className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+        >
+          {failure}
+        </p>
+      )}
+
       {loaded.kind === "loading" && (
-        <div aria-busy="true" className="flex flex-col gap-6">
+        <div aria-busy="true">
           <p className="sr-only">{copy.loading}</p>
           <CardSkeleton lines={1} />
-          <CardSkeleton lines={3} />
         </div>
       )}
       {loaded.kind === "failed" && (
@@ -267,235 +401,260 @@ export function GiftEditor() {
         </p>
       )}
 
-      {loaded.kind === "ready" && treatments.length > 0 && (
-        <form
-          noValidate
-          className="flex flex-col gap-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!saving) void submit();
-          }}
-        >
-          <Section title={f.sections.treatment}>
-            <Field
-              id={idOf("tierId")}
-              label={f.treatment}
-              required
-              error={errorOf("tierId")}
-            >
-              <OptionSelect
+      {ready && (
+        <div className="space-y-3">
+          {/* ── 1: what is given. Choosing it is answering it. ── */}
+          {isOpen(0) || !chosen ? (
+            <StepCard title={f.sections.treatment}>
+              <Field
                 id={idOf("tierId")}
-                value={tierId}
-                placeholder={f.treatmentPlaceholder}
-                options={treatments.map((item) => ({
-                  value: item.tierId,
-                  label: item.name,
-                  desc: fill(f.treatmentMeta, {
-                    minutes: item.minutes,
-                    price: money(item.priceCents),
-                  }),
-                }))}
-                // A dozen treatments at most: a list, not a search.
-                searchableFrom={100}
-                onChange={(id) => {
-                  setTierId(id);
-                  setErrors((now) => ({ ...now, tierId: undefined }));
-                }}
-                disabled={saving}
-                invalid={Boolean(errors.tierId)}
-                ariaDescribedBy={
-                  errors.tierId ? `${idOf("tierId")}-error` : undefined
-                }
-                ariaLabel={f.treatment}
-              />
-            </Field>
-          </Section>
-
-          <Section title={f.sections.sender}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field
-                id={idOf("senderName")}
-                label={f.senderName}
+                label={f.treatment}
                 required
-                error={errorOf("senderName")}
+                error={errorOf("tierId")}
               >
-                <input
-                  {...control("senderName")}
-                  type="text"
-                  autoComplete="off"
-                  maxLength={GIFT_NAME_MAX}
-                  value={values.senderName}
-                  onChange={(e) => change("senderName", e.target.value)}
-                />
-              </Field>
-              <Field
-                id={idOf("senderEmail")}
-                label={f.senderEmail}
-                required
-                help={f.senderEmailHelp}
-                error={errorOf("senderEmail")}
-              >
-                <EmailInput
-                  {...control("senderEmail")}
-                  autoComplete="off"
-                  maxLength={GIFT_EMAIL_MAX}
-                  value={values.senderEmail}
-                  onChange={(value) => change("senderEmail", value)}
-                  hasError={Boolean(errors.senderEmail)}
-                />
-              </Field>
-            </div>
-          </Section>
-
-          <Section title={f.sections.recipient}>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field
-                id={idOf("recipientName")}
-                label={f.recipientName}
-                required
-                error={errorOf("recipientName")}
-              >
-                <input
-                  {...control("recipientName")}
-                  type="text"
-                  autoComplete="off"
-                  maxLength={GIFT_NAME_MAX}
-                  value={values.recipientName}
-                  onChange={(e) => change("recipientName", e.target.value)}
-                />
-              </Field>
-              <Field
-                id={idOf("recipientEmail")}
-                label={f.recipientEmail}
-                required
-                error={errorOf("recipientEmail")}
-              >
-                <EmailInput
-                  {...control("recipientEmail")}
-                  autoComplete="off"
-                  maxLength={GIFT_EMAIL_MAX}
-                  value={values.recipientEmail}
-                  onChange={(value) => change("recipientEmail", value)}
-                  hasError={Boolean(errors.recipientEmail)}
-                />
-              </Field>
-            </div>
-            <Field
-              id={idOf("message")}
-              label={f.message}
-              help={fill(f.messageCount, {
-                count: values.message.length,
-                max: GIFT_MESSAGE_MAX,
-              })}
-              error={errorOf("message")}
-            >
-              <textarea
-                {...control("message", TEXTAREA_CLASS)}
-                rows={3}
-                maxLength={GIFT_MESSAGE_MAX}
-                value={values.message}
-                onChange={(e) => change("message", e.target.value)}
-              />
-            </Field>
-          </Section>
-
-          <Section title={f.sections.delivery}>
-            <fieldset className="flex flex-col gap-3" disabled={saving}>
-              <legend className="sr-only">{f.sections.delivery}</legend>
-              {(["now", "date"] as const).map((option) => (
-                <label
-                  key={option}
-                  className="text-petroleum-700 flex items-center gap-3 text-sm"
-                >
-                  <input
-                    type="radio"
-                    name="gift-new-delivery"
-                    value={option}
-                    checked={values.delivery === option}
-                    onChange={() => change("delivery", option)}
-                    className="accent-petroleum-700 size-4"
-                  />
-                  {option === "now" ? f.deliveryNow : f.deliveryDate}
-                </label>
-              ))}
-            </fieldset>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {values.delivery === "date" && (
-                <Field
-                  id={idOf("deliverOn")}
-                  label={f.deliverOn}
-                  required
-                  help={fill(f.deliverOnHelp, {
-                    time: `${String(DELIVERY_HOUR_CANARY).padStart(2, "0")}:00`,
-                  })}
-                  error={errorOf("deliverOn")}
-                >
-                  <input
-                    {...control("deliverOn")}
-                    type="date"
-                    min={bounds.min}
-                    max={bounds.max}
-                    value={values.deliverOn}
-                    onChange={(e) => change("deliverOn", e.target.value)}
-                  />
-                </Field>
-              )}
-              <Field id="gift-new-language" label={f.language}>
                 <OptionSelect
-                  id="gift-new-language"
-                  value={language}
-                  options={(["es", "en"] as const).map((value) => ({
-                    value,
-                    label: f.languages[value],
+                  id={idOf("tierId")}
+                  value={tierId}
+                  placeholder={f.treatmentPlaceholder}
+                  options={treatments.map((item) => ({
+                    value: item.tierId,
+                    label: item.name,
+                    desc: treatmentText(item),
+                    icon: <TreatmentThumb name={item.name} />,
                   }))}
-                  onChange={setLanguage}
+                  // Two dozen treatments at most: a list, not a search.
+                  searchableFrom={100}
+                  onChange={(id) => {
+                    setTierId(id);
+                    next(treatments.find((item) => item.tierId === id));
+                  }}
                   disabled={saving}
-                  ariaLabel={f.language}
+                  invalid={Boolean(errors.tierId)}
+                  ariaDescribedBy={
+                    errors.tierId ? `${idOf("tierId")}-error` : undefined
+                  }
+                  ariaLabel={f.treatment}
+                  placement="auto"
                 />
               </Field>
-            </div>
-          </Section>
-
-          <Section title={f.sections.payment}>
-            <Field id="gift-new-method" label={f.method} help={f.methodHelp}>
-              <OptionSelect
-                id="gift-new-method"
-                value={method}
-                options={GIFT_DESK_METHODS.map((value) => ({
-                  value,
-                  label: copy.methods[value],
-                }))}
-                onChange={setMethod}
-                disabled={saving}
-                ariaLabel={f.method}
-              />
-            </Field>
-            <div className="border-sand-100 flex items-baseline justify-between border-t pt-4">
-              <span className="text-petroleum-700 text-sm font-medium">
-                {f.total}
-              </span>
-              <span className="font-display text-petroleum-700 text-xl tabular-nums">
-                {chosen ? money(chosen.priceCents) : "—"}
-              </span>
-            </div>
-          </Section>
-
-          {failure && (
-            <p role="alert" className="text-sm text-red-600">
-              {failure}
-            </p>
+            </StepCard>
+          ) : (
+            row(0, `${chosen.name} · ${treatmentText(chosen)}`)
           )}
 
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Button variant="outline" href={GIFTS_PATH}>
-              {f.cancel}
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? f.submitting : f.submit}
-            </Button>
-          </div>
-        </form>
+          {/* ── 2: who gives it ── */}
+          {isOpen(1) ? (
+            <StepCard
+              title={f.sections.sender}
+              next={f.next}
+              onNext={() => next()}
+              disabled={saving}
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field
+                  id={idOf("senderName")}
+                  label={f.senderName}
+                  required
+                  error={errorOf("senderName")}
+                >
+                  <input
+                    {...control("senderName")}
+                    type="text"
+                    autoComplete="off"
+                    maxLength={GIFT_NAME_MAX}
+                    value={values.senderName}
+                    onChange={(e) => change("senderName", e.target.value)}
+                  />
+                </Field>
+                <Field
+                  id={idOf("senderEmail")}
+                  label={f.senderEmail}
+                  required
+                  help={f.senderEmailHelp}
+                  error={errorOf("senderEmail")}
+                >
+                  <EmailInput
+                    {...control("senderEmail")}
+                    autoComplete="off"
+                    maxLength={GIFT_EMAIL_MAX}
+                    value={values.senderEmail}
+                    onChange={(value) => change("senderEmail", value)}
+                    hasError={Boolean(errors.senderEmail)}
+                  />
+                </Field>
+              </div>
+            </StepCard>
+          ) : (
+            reached > 1 &&
+            row(1, `${values.senderName.trim()} · ${values.senderEmail.trim()}`)
+          )}
+
+          {/* ── 3: who receives it ── */}
+          {isOpen(2) ? (
+            <StepCard
+              title={f.sections.recipient}
+              next={f.next}
+              onNext={() => next()}
+              disabled={saving}
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field
+                  id={idOf("recipientName")}
+                  label={f.recipientName}
+                  required
+                  error={errorOf("recipientName")}
+                >
+                  <input
+                    {...control("recipientName")}
+                    type="text"
+                    autoComplete="off"
+                    maxLength={GIFT_NAME_MAX}
+                    value={values.recipientName}
+                    onChange={(e) => change("recipientName", e.target.value)}
+                  />
+                </Field>
+                <Field
+                  id={idOf("recipientEmail")}
+                  label={f.recipientEmail}
+                  required
+                  error={errorOf("recipientEmail")}
+                >
+                  <EmailInput
+                    {...control("recipientEmail")}
+                    autoComplete="off"
+                    maxLength={GIFT_EMAIL_MAX}
+                    value={values.recipientEmail}
+                    onChange={(value) => change("recipientEmail", value)}
+                    hasError={Boolean(errors.recipientEmail)}
+                  />
+                </Field>
+              </div>
+              <Field
+                id={idOf("message")}
+                label={f.message}
+                help={fill(f.messageCount, {
+                  count: values.message.length,
+                  max: GIFT_MESSAGE_MAX,
+                })}
+                error={errorOf("message")}
+              >
+                <textarea
+                  {...control("message", TEXTAREA_CLASS)}
+                  rows={3}
+                  maxLength={GIFT_MESSAGE_MAX}
+                  value={values.message}
+                  onChange={(e) => change("message", e.target.value)}
+                />
+              </Field>
+            </StepCard>
+          ) : (
+            reached > 2 &&
+            row(
+              2,
+              `${values.recipientName.trim()} · ${values.recipientEmail.trim()}`,
+            )
+          )}
+
+          {/* ── 4: when it goes out, and in which language ── */}
+          {isOpen(3) ? (
+            <StepCard
+              title={f.sections.delivery}
+              next={f.next}
+              onNext={() => next()}
+              disabled={saving}
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field id="gift-new-delivery" label={f.delivery}>
+                  <OptionSelect
+                    id="gift-new-delivery"
+                    value={values.delivery}
+                    options={[
+                      { value: "now" as const, label: f.deliveryNow },
+                      { value: "date" as const, label: f.deliveryDate },
+                    ]}
+                    onChange={(value) => change("delivery", value)}
+                    disabled={saving}
+                    ariaLabel={f.delivery}
+                    placement="auto"
+                  />
+                </Field>
+                <Field id="gift-new-language" label={f.language}>
+                  <OptionSelect
+                    id="gift-new-language"
+                    value={language}
+                    options={(["es", "en"] as const).map((value) => ({
+                      value,
+                      label: f.languages[value],
+                    }))}
+                    onChange={setLanguage}
+                    disabled={saving}
+                    ariaLabel={f.language}
+                    placement="auto"
+                  />
+                </Field>
+                {values.delivery === "date" && (
+                  <Field
+                    id={idOf("deliverOn")}
+                    label={f.deliverOn}
+                    required
+                    help={fill(f.deliverOnHelp, {
+                      time: `${String(DELIVERY_HOUR_CANARY).padStart(2, "0")}:00`,
+                    })}
+                    error={errorOf("deliverOn")}
+                  >
+                    <input
+                      {...control("deliverOn")}
+                      type="date"
+                      min={bounds.min}
+                      max={bounds.max}
+                      value={values.deliverOn}
+                      onChange={(e) => change("deliverOn", e.target.value)}
+                    />
+                  </Field>
+                )}
+              </div>
+            </StepCard>
+          ) : (
+            reached > 3 &&
+            row(
+              3,
+              `${values.delivery === "now" ? f.deliveryNow : formatBookingDate(values.deliverOn, locale)} · ${f.languages[language]}`,
+            )
+          )}
+
+          {/* ── 5: the payment, and the total ── */}
+          {isOpen(4) && (
+            <StepCard title={f.sections.payment}>
+              <Field id="gift-new-method" label={f.method} help={f.methodHelp}>
+                <OptionSelect
+                  id="gift-new-method"
+                  value={method}
+                  options={GIFT_DESK_METHODS.map((value) => ({
+                    value,
+                    label: copy.methods[value],
+                  }))}
+                  onChange={setMethod}
+                  disabled={saving}
+                  ariaLabel={f.method}
+                  placement="auto"
+                />
+              </Field>
+              <div className="border-sand-100 flex items-baseline justify-between border-t pt-4">
+                <span className="text-petroleum-700 text-sm font-medium">
+                  {f.total}
+                </span>
+                <span className="font-display text-petroleum-700 text-xl tabular-nums">
+                  {chosen ? money(chosen.priceCents) : "—"}
+                </span>
+              </div>
+            </StepCard>
+          )}
+        </div>
       )}
-    </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:hidden">
+        {buttons("w-full")}
+      </div>
+    </form>
   );
 }

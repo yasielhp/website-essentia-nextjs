@@ -5,8 +5,8 @@ import type { PublicBonusPlan } from "@/types/bonus";
 /**
  * The bonuses on sale for one treatment, as the public site may show them.
  *
- * SERVER ONLY. Only plans that are active, on session types that are active,
- * and only the fields a visitor sees: no ids of other tables, no clients, no
+ * SERVER ONLY. Only plans that are active, on session types that are on the
+ * website and can be booked from it, and only the fields a visitor sees: no ids of other tables, no clients, no
  * orders. The session type is found by its label, which is how a tier meets its
  * treatment page. The treatment page lists these and the payment page offers
  * the same ones, so a plan that is not here is not for sale.
@@ -21,7 +21,8 @@ export async function listPublicBonusPlans(
   const { data: tierData } = await db
     .from("service_tiers")
     .select("id, label")
-    .eq("active", true);
+    .eq("active", true)
+    .eq("bookable", true);
   const tiers = ((tierData ?? []) as { id: string; label: string | null }[])
     .filter((t) => sameTreatment(t.label, label))
     .map((t) => ({ id: t.id, label: t.label as string }));

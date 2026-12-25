@@ -28,7 +28,12 @@ export function isBookableService(serviceId: unknown): serviceId is string {
   );
 }
 
-const NOTHING: TierSnapshot = { prices: [], onSale: [], switchedOff: [] };
+const NOTHING: TierSnapshot = {
+  prices: [],
+  onSale: [],
+  bookable: [],
+  switchedOff: [],
+};
 
 export async function readTierSnapshot(
   db: Db,
@@ -41,7 +46,7 @@ export async function readTierSnapshot(
     read = await db
       .from("service_tiers")
       .select(
-        "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active",
+        "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
       )
       .eq("service_id", serviceId)
       .order("sort_order");

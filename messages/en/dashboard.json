@@ -44,7 +44,6 @@
       "newWhatsAppTemplate": "New WhatsApp template",
       "newCoupon": "New coupon",
       "newGift": "New card",
-      "giftCatalog": "What can be given",
       "newWelcomeWindow": "New",
       "editWelcomeWindow": "Edit window",
       "welcomeWindow": "Welcome window",
@@ -1810,8 +1809,6 @@
     "tiers": {
       "addTier": "Add tier",
       "editTier": "Edit tier",
-      "active": "Active",
-      "off": "Off",
       "duration": "Duration",
       "durationPlaceholder": "60",
       "announced": "Advertised duration (optional)",
@@ -1841,7 +1838,26 @@
         "colorTaken": "Another session type already uses that colour. Pick another.",
         "failed": "Could not save. Please try again.",
         "staff": "The duration, prices and colour were saved, but the staff were not. Save again.",
-        "timeout": "The server did not answer in time and we cannot tell whether it was saved. Reload the page and check the session type before trying again."
+        "timeout": "The server did not answer in time and we cannot tell whether it was saved. Reload the page and check the session type before trying again.",
+        "gift": "The session's details were saved, but “Gift card” and the staff were not. Save again."
+      },
+      "switches": {
+        "visible": "Shown on the website",
+        "visibleHelp": "Its card and its page. Switched off, it cannot be booked or given from the website either.",
+        "bookable": "Can be booked",
+        "bookableHelp": "Clients book it from the website. The team can always do so from the dashboard.",
+        "gift": "Gift card",
+        "giftHelp": "Sold as a gift, on the website and at reception.",
+        "needsVisible": "Switch on “Shown on the website” first.",
+        "giftUnread": "It could not be read. Close this and reload the page to change it."
+      },
+      "state": {
+        "visible": "On the website",
+        "hidden": "Not on the website",
+        "bookable": "Online booking",
+        "notBookable": "No online booking",
+        "gift": "Gift card",
+        "notGift": "No gift card"
       }
     },
     "payments": {
@@ -2111,58 +2127,6 @@
       "disconnecting": "Disconnecting…",
       "connect": "Connect Google Calendar"
     },
-    "serviceSwitches": {
-      "heading": "Services",
-      "intro": "Decide, for each service, whether clients see it on the website and whether they can book it from there. The team can always book it from the dashboard, and existing bookings do not change.",
-      "loading": "Loading the services…",
-      "failed": "The state of the services could not be read.",
-      "retry": "Retry",
-      "fields": {
-        "active": "Can be booked",
-        "visible": "Shown on the website"
-      },
-      "switchLabel": {
-        "active": "Can be booked: {name}",
-        "visible": "Shown on the website: {name}"
-      },
-      "status": {
-        "offered": "It is on the website and clients can book it from there.",
-        "notBookable": "It is on the website, but clients cannot book it from there.",
-        "hidden": "It is not on the website, so it cannot be booked from there either, whatever “Can be booked” says."
-      },
-      "offDialog": {
-        "active": {
-          "title": "Stop taking online bookings for “{name}”?",
-          "body": "Clients will not be able to book it from the website: its booking buttons disappear and it is no longer listed in the form. Its pages stay on the website, with a note that online booking is not available right now."
-        },
-        "visible": {
-          "title": "Take “{name}” off the website?",
-          "body": "Its pages disappear from the website (the list, each treatment and its entry in the menu) and it cannot be booked from there either."
-        },
-        "note": "The team can still book it from the dashboard, and existing bookings do not change.",
-        "yes": "Switch off",
-        "working": "Switching off…",
-        "no": "Cancel"
-      },
-      "saved": {
-        "active": {
-          "on": "“{name}” can now be booked from the website",
-          "off": "“{name}” can no longer be booked from the website"
-        },
-        "visible": {
-          "on": "“{name}” is now on the website",
-          "off": "“{name}” is no longer on the website"
-        }
-      },
-      "errors": {
-        "forbidden": "Only an administrator can change this, or your session has expired. Sign in again and try again.",
-        "invalid": "“{name}” could not be changed: the request is not valid. Reload the page and try again.",
-        "not_found": "“{name}” is not in the database, so there is nothing to change.",
-        "failed": "The change to “{name}” could not be saved. Try again.",
-        "timeout": "The server did not answer in time: the change to “{name}” may or may not have been saved. The state is being read again so you can check.",
-        "generic": "Something went wrong changing “{name}”. The state is being read again; check it before trying again."
-      }
-    },
     "services": {
       "heading": "All sessions",
       "edit": "Edit",
@@ -2290,6 +2254,20 @@
         "failed": "The setting could not be read.",
         "unreadable": "The saved setting cannot be read. Replace it with the proposed values and save."
       }
+    },
+    "homeGifts": {
+      "title": "Gifts on the home page",
+      "intro": "The three treatments of the gifts block, in this order. Only those with “Gift card” switched on are listed.",
+      "place": "Card {number}",
+      "meta": "{minutes} min · {price}",
+      "automatic": "Automatic",
+      "automaticHelp": "The site shows one that can be given.",
+      "gone": "One of your featured treatments can no longer be given: another will be shown in its place.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved. They are on the site now.",
+      "failed": "It could not be saved. Try again.",
+      "timeout": "It is taking too long: it may have been saved. Reload the page to check."
     }
   },
   "whatsappInbox": {

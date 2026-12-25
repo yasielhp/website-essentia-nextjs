@@ -22,18 +22,4 @@ describe("the gift card pages are the team's alone, on the server", () => {
       expect(source.indexOf(gate)).toBeLessThan(source.indexOf("return ("));
     });
   }
-
-  test("catalog/page.tsx: what can be given is an administrator's to choose", () => {
-    const source = readFileSync(
-      join(import.meta.dir, "catalog/page.tsx"),
-      "utf8",
-    );
-    expect(source).not.toMatch(/^\s*["']use client["']/m);
-    const gate = 'if (role !== "admin") redirect("/dashboard");';
-    expect(source).toContain(gate);
-    expect(source.indexOf("getSessionUser()")).toBeLessThan(
-      source.indexOf(gate),
-    );
-    expect(source.indexOf(gate)).toBeLessThan(source.indexOf("return ("));
-  });
 });

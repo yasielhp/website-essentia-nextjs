@@ -13,6 +13,7 @@ import { readTierSnapshot } from "@/lib/treatments/read-prices";
 type Tier = {
   service_id: string;
   active: boolean;
+  bookable?: boolean;
   label: string | null;
   duration_minutes: number | null;
   price_eur: number | string | null;
@@ -69,7 +70,7 @@ const tier = (over: Partial<Tier>): Tier => ({
 });
 
 const ESPIRA = { label: "Espira", durationMinutes: 30, priceEur: 70 };
-const NOTHING = { prices: [], onSale: [], switchedOff: [] };
+const NOTHING = { prices: [], onSale: [], bookable: [], switchedOff: [] };
 
 describe("readTierSnapshot", () => {
   test("the session types of that service that are on sale, each with its length and price", async () => {
@@ -85,6 +86,7 @@ describe("readTierSnapshot", () => {
     expect(await readTierSnapshot(db, "manual-therapies")).toEqual({
       prices: [ESPIRA, { label: "Pulse", durationMinutes: 45, priceEur: 85 }],
       onSale: ["Espira", "Pulse"],
+      bookable: ["Espira", "Pulse"],
       switchedOff: [],
     });
   });
@@ -97,7 +99,18 @@ describe("readTierSnapshot", () => {
     expect(await readTierSnapshot(db, "manual-therapies")).toEqual({
       prices: [ESPIRA],
       onSale: ["Espira"],
+      bookable: ["Espira"],
       switchedOff: ["Alure Duo"],
+    });
+  });
+
+  test("one that cannot be booked online keeps its price and is not named as bookable", async () => {
+    const { db } = fakeDb([tier({ bookable: false })]);
+    expect(await readTierSnapshot(db, "manual-therapies")).toEqual({
+      prices: [ESPIRA],
+      onSale: ["Espira"],
+      bookable: [],
+      switchedOff: [],
     });
   });
 
@@ -108,6 +121,7 @@ describe("readTierSnapshot", () => {
     expect(await readTierSnapshot(db, "manual-therapies")).toEqual({
       prices: [],
       onSale: ["Lume"],
+      bookable: ["Lume"],
       switchedOff: [],
     });
   });
@@ -121,6 +135,7 @@ describe("readTierSnapshot", () => {
     expect(await readTierSnapshot(db, "manual-therapies")).toEqual({
       prices: [ESPIRA],
       onSale: ["Espira"],
+      bookable: ["Espira"],
       switchedOff: [],
     });
   });
@@ -132,7 +147,7 @@ describe("readTierSnapshot", () => {
       {
         table: "service_tiers",
         columns:
-          "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active",
+          "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
         order: "sort_order",
       },
     ]);

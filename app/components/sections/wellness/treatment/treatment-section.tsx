@@ -93,7 +93,8 @@ function TreatmentHero({ data }: { data: TreatmentData }) {
 
 /**
  * Said ONCE over the cards of a service that is on the site and cannot be
- * booked from it («Se puede reservar» switched off in Settings): each card
+ * booked from it («Se puede reservar» switched off in all of its session
+ * types): each card
  * then has no «Reservar» button, and this line is the reason. Not on every
  * card: the same sentence twelve times says nothing more.
  */
@@ -121,17 +122,20 @@ function NoOnlineBookingNote() {
  * session type the centre switched off has no card at all while it is off
  * (`hidden`), and is back on the list when it is switched on again.
  *
- * `bookable` is the whole service's (`TreatmentSection`): while it cannot be
- * booked from the website no card links to the booking form.
+ * `bookable` is the whole service's (`TreatmentSection`): while none of it can
+ * be booked from the website no card links to the booking form. `unbookable`
+ * are the treatments that cannot while others can.
  */
 function ManualTherapiesSection({
   lines,
   hidden,
   bookable,
+  unbookable,
 }: {
   lines: Record<string, string>;
   hidden: readonly string[];
   bookable: boolean;
+  unbookable: readonly string[];
 }) {
   const t = useTranslations("wellness.treatments");
 
@@ -183,7 +187,7 @@ function ManualTherapiesSection({
                 </p>
 
                 <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
-                  {bookable && (
+                  {bookable && !unbookable.includes(service.id) && (
                     <Button
                       variant="solid"
                       size="sm"
@@ -233,9 +237,11 @@ function ManualTherapiesSection({
 function IvProtocolsSection({
   hidden,
   bookable,
+  unbookable,
 }: {
   hidden: readonly string[];
   bookable: boolean;
+  unbookable: readonly string[];
 }) {
   const t = useTranslations("medicine.iv");
   const protocols = ivProtocols.filter(
@@ -282,7 +288,7 @@ function IvProtocolsSection({
                 </p>
 
                 <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
-                  {bookable && (
+                  {bookable && !unbookable.includes(protocol.id) && (
                     <Button
                       variant="solid"
                       size="sm"
@@ -333,10 +339,12 @@ function FacialTreatmentsSection({
   lines,
   hidden,
   bookable,
+  unbookable,
 }: {
   lines: Record<string, string>;
   hidden: readonly string[];
   bookable: boolean;
+  unbookable: readonly string[];
 }) {
   const t = useTranslations("wellness.treatments");
   const facials = facialTreatments.filter(
@@ -387,7 +395,7 @@ function FacialTreatmentsSection({
                     off has no card here (`hidden`); an old link to it lands on
                     the list of the others, with none chosen. */}
                 <div className="mt-2 flex w-full flex-col gap-2 md:w-auto md:flex-row">
-                  {bookable && (
+                  {bookable && !unbookable.includes(facial.id) && (
                     <Button
                       variant="solid"
                       size="sm"
@@ -526,6 +534,7 @@ export default function TreatmentSection({
   cardLines = {},
   hiddenIds = [],
   bookable = true,
+  unbookableIds = [],
 }: {
   data: TreatmentData;
   /**
@@ -541,13 +550,19 @@ export default function TreatmentSection({
    */
   hiddenIds?: readonly string[];
   /**
-   * Whether the service can be booked from the website (both of its switches
-   * in Settings: `publicServiceState`, read by the page on the server). While
+   * Whether the service can be booked from the website (some session
+   * type of it can: `publicServiceState`, read by the page on the server). While
    * it cannot, the cards keep their page link and lose «Reservar», and one
    * line over them says that online booking is not available right now. True
    * when left out, and when the read failed: nothing is blocked on a guess.
    */
   bookable?: boolean;
+  /**
+   * The treatments that cannot be booked from the website while others of the
+   * service can («Se puede reservar» off in their session type): their cards
+   * keep their page link and lose «Reservar» (`listUnbookableTreatments`).
+   */
+  unbookableIds?: readonly string[];
 }) {
   return (
     <>
@@ -557,6 +572,7 @@ export default function TreatmentSection({
           lines={cardLines}
           hidden={hiddenIds}
           bookable={bookable}
+          unbookable={unbookableIds}
         />
       )}
       {data.slug === "facial-therapies" && (
@@ -564,10 +580,15 @@ export default function TreatmentSection({
           lines={cardLines}
           hidden={hiddenIds}
           bookable={bookable}
+          unbookable={unbookableIds}
         />
       )}
       {data.slug === "intravenous-therapy" && (
-        <IvProtocolsSection hidden={hiddenIds} bookable={bookable} />
+        <IvProtocolsSection
+          hidden={hiddenIds}
+          bookable={bookable}
+          unbookable={unbookableIds}
+        />
       )}
       <BenefitsSection data={data} />
       <SessionSection data={data} hidden={hiddenIds} />

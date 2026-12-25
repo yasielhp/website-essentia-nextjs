@@ -4,7 +4,8 @@ import { z } from "zod";
  * What an administrator decides about the gifts (the owner's, 2026-12-25),
  * kept in one row, `app_settings.gifts`:
  *
- *  - GIFTABLE: which session types can be given, a switch each. Only what was
+ *  - GIFTABLE: which session types can be given, a switch each
+ *    («Tarjeta regalo», in the session type's window in Settings). Only what was
  *    decided is in it: a session type that is not there (a new one) follows
  *    its service's rule (`GIFT_SERVICES` in `catalog.ts`: the facials and the
  *    body treatments are given, the IV protocols are not).
@@ -38,6 +39,11 @@ export const giftChoiceSchema = z.strictObject({
 });
 
 export type GiftChoice = z.output<typeof giftChoiceSchema>;
+
+/** What the home page's card in Settings sends: the places, and no switch. */
+export const homeGiftsSchema = z.strictObject({
+  featured: giftChoiceSchema.shape.featured,
+});
 
 /** Nobody has decided anything: every service's rule, every card automatic. */
 export const GIFT_CHOICE_DEFAULT: GiftChoice = {

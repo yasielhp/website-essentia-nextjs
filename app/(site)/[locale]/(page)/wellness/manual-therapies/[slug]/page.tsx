@@ -13,6 +13,7 @@ import { cardMeta } from "@/lib/treatments/prices";
 import {
   isTreatmentHidden,
   listPublicTierPrices,
+  listUnbookableTreatments,
 } from "@/lib/treatments/public-prices";
 import {
   isServiceShown,
@@ -91,12 +92,16 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
   // engine to drop it until then, where a redirect to the list would be read
   // as a soft 404 (or, permanent, be kept by browsers after it is back).
   if (!found || (await isTreatmentHidden("manual-therapies", slug))) notFound();
-  // The whole service's two switches in Settings. Off the site («Se ve en la
-  // web»): none of its treatments has a page, the same 404. On the site but
-  // not bookable online: the page stays, with no booking button and no
-  // voucher offer. Never throws; a read that fails hides and blocks nothing.
+  // What the switches of the service's session types come to. None on the web:
+  // none of its treatments has a page, the same 404. Not bookable online, the
+  // service or this treatment («Se puede reservar»): the page stays, with no
+  // booking button and no voucher offer. Never throws; a read that fails hides
+  // and blocks nothing.
   const { shown, offered } = await publicServiceState("manual-therapies");
   if (!shown) notFound();
+  const bookable =
+    offered &&
+    !(await listUnbookableTreatments("manual-therapies")).includes(slug);
   // The view is a client component, so what it is handed is written into the
   // page: without the labels its session type has carried, which are for the
   // server to find it by and not for the page to show.
@@ -117,7 +122,6 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
     serviceId: "manual-therapies",
     titles: treatmentNames(found),
     locale: locale === "es" ? "es" : "en",
-    offered,
   });
 
   const t = await getTranslations("wellness.pages");
@@ -148,7 +152,7 @@ export default async function ManualTherapyDetailPage({ params }: Props) {
       <View
         service={service}
         bookingHref={
-          offered
+          bookable
             ? `/booking?service=manual-therapies&treatment=${service.id}`
             : null
         }

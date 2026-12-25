@@ -14,7 +14,10 @@ import {
   faqPageSchema,
   medicalTherapySchema,
 } from "@/lib/seo";
-import { listHiddenTreatments } from "@/lib/treatments/public-prices";
+import {
+  listHiddenTreatments,
+  listUnbookableTreatments,
+} from "@/lib/treatments/public-prices";
 import {
   isServiceShown,
   publicServiceState,
@@ -68,10 +71,10 @@ export default async function IvTherapyPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  // The service's two switches in Settings, read on the server. «Se ve en la
-  // web» off: 404 while it is off, not a redirect (the page comes back by
-  // itself, and a redirect to the hub would read as a soft 404). On the site
-  // but not bookable online: the page stays and its cards lose «Reservar».
+  // What the switches of its session types come to, read on the server. None
+  // of them on the web: 404 while it is so, not a redirect (the page comes back
+  // by itself, and a redirect to the hub would read as a soft 404). On the site
+  // but none bookable online: the page stays and its cards lose «Reservar».
   // Never throws; a read that fails hides nothing and blocks nothing.
   const { shown, offered } = await publicServiceState("intravenous-therapy");
   if (!shown) notFound();
@@ -81,6 +84,8 @@ export default async function IvTherapyPage({
   const service = bookableServices.find((s) => s.id === "intravenous-therapy");
   // Never throws, and a read that fails hides nothing.
   const hidden = await listHiddenTreatments("intravenous-therapy");
+  // Those with «Se puede reservar» off keep their card, without the button.
+  const unbookable = await listUnbookableTreatments("intravenous-therapy");
   // The questions in the page's language, with no hidden treatment named:
   // the list shown and the FAQPage schema are this one list.
   const faqs = shownFaqs(
@@ -115,6 +120,7 @@ export default async function IvTherapyPage({
         data={treatments["intravenous-therapy"]!}
         hiddenIds={hidden}
         bookable={offered}
+        unbookableIds={unbookable}
       />
       <ServiceFaq faqs={faqs} />
     </>

@@ -11,6 +11,7 @@ import {
   ALL_SERVICES_ON,
   SERVICE_STATES_CACHE_TAG,
 } from "@/lib/services/state";
+import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 
 /**
  * The cached read the whole public site shares, run for real with Next's cache
@@ -35,6 +36,8 @@ let kept: Kept | null = null;
 /** Every call that reached the cache, by its arguments. */
 let cached: unknown[][] = [];
 let rows: Row[] = [];
+/** The session types' switches; none at all changes nothing. */
+let sessions: { service_id: string; active: boolean; bookable: boolean }[] = [];
 let failing: "error" | "throw" | "no-client" | null = null;
 let hasColumn = true;
 let reads: string[] = [];
@@ -50,6 +53,9 @@ const database = {
       },
       in: (_name: string, ids: string[]) => {
         reads.push(`${table}: ${columns}`);
+        if (table === "service_tiers" && failing === null) {
+          return Promise.resolve({ data: sessions, error: null });
+        }
         if (failing === "throw") return Promise.reject(new Error("boom"));
         if (failing === "error") {
           return Promise.resolve({ data: null, error: { message: "boom" } });
@@ -119,6 +125,7 @@ beforeEach(() => {
     { id: "facial-therapies", active: false, visible: true },
     { id: "intravenous-therapy", active: true, visible: false },
   ];
+  sessions = [];
   failing = null;
   hasColumn = true;
   reads = [];
@@ -133,7 +140,25 @@ describe("listServiceStates", () => {
       "facial-therapies": { active: false, visible: true },
       "intravenous-therapy": { active: true, visible: false },
     });
-    expect(reads).toEqual(["service_settings: id, active, visible"]);
+    expect(reads.sort()).toEqual([
+      "service_settings: id, active, visible",
+      "service_tiers: service_id, active, bookable",
+    ]);
+  });
+
+  test("and with what the switches of its session types say", async () => {
+    rows = [];
+    sessions = [
+      { service_id: "manual-therapies", active: true, bookable: false },
+      { service_id: "facial-therapies", active: false, bookable: true },
+      { service_id: "intravenous-therapy", active: true, bookable: true },
+    ];
+    expect(await state.publicServiceState("manual-therapies")).toEqual({
+      shown: true,
+      offered: false,
+    });
+    expect(await state.isServiceShown("facial-therapies")).toBe(false);
+    expect(await state.isServiceOffered("intravenous-therapy")).toBe(true);
   });
 
   test("it is the service key's client that reads, made when the read runs", async () => {
@@ -146,9 +171,10 @@ describe("listServiceStates", () => {
     expect(state.SERVICE_STATES_REVALIDATE_SECONDS).toBe(300);
     expect(kept?.options).toEqual({
       revalidate: 300,
-      tags: [SERVICE_STATES_CACHE_TAG],
+      // The second is the one a session type's save drops.
+      tags: [SERVICE_STATES_CACHE_TAG, TIER_PRICES_CACHE_TAG],
     });
-    expect(kept?.keyParts).toEqual(["service-states", "snapshot"]);
+    expect(kept?.keyParts).toEqual(["service-states", "snapshot", "v2"]);
     expect(SERVICE_STATES_CACHE_TAG).toBe("service-states");
   });
 
@@ -179,7 +205,7 @@ describe("listServiceStates", () => {
       "facial-therapies": { active: false, visible: true },
       "intravenous-therapy": { active: true, visible: true },
     });
-    expect(reads).toEqual([
+    expect(reads.filter((r) => r.startsWith("service_settings"))).toEqual([
       "service_settings: id, active, visible",
       "service_settings: id, active",
     ]);

@@ -2,7 +2,7 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import type { GiftChoice } from "@/lib/gifts/choice";
 import { eurosToCents } from "@/lib/gifts/rules";
 import { readServiceState } from "@/lib/services/read-state";
-import { isOffered } from "@/lib/services/state";
+import { isShown } from "@/lib/services/state";
 import { readGiftChoiceSetting } from "@/lib/settings/app-settings";
 import { treatmentForTier } from "@/lib/treatments/match";
 import { toTierSnapshot } from "@/lib/treatments/prices";
@@ -20,10 +20,11 @@ import { announcedMinutes } from "@/lib/session-types/announced";
  * what the checkout would refuse, or the other way round.
  *
  * GIFTABLE means all of: an administrator has not switched it off for gifts
- * (`choice.ts`, the dashboard's «Qué se puede regalar»); the session type is
- * active; its service is OFFERED (shown and bookable on the website:
- * `isOffered`); and its treatment is not hidden (the rule of the treatment
- * pages: its session types are all switched off, `hiddenTreatmentIds`). The
+ * (`choice.ts`, «Tarjeta regalo» in the session type's window in Settings); the
+ * session type is on the website («Se ve en la web»), and its service too; and
+ * its treatment is not hidden (the rule of the treatment pages: its session
+ * types are all switched off, `hiddenTreatmentIds`). Whether clients can BOOK
+ * it from the website does not matter: a card is redeemed by the team. The
  * price is the session type's, the centre's price falling back to the web one
  * (the booking form list's rule), in whole cents: no online discount, no
  * coupon, no bonus on gifts. The IV protocols
@@ -165,7 +166,7 @@ async function readServiceEntries(
   if (!service) return [];
   const state = await readServiceState(db, serviceId);
   if (state === "failed") return "failed";
-  const offered = state !== null && isOffered(state);
+  const shown = state !== null && isShown(state);
 
   let read: { data: unknown; error: unknown };
   try {
@@ -206,7 +207,7 @@ async function readServiceEntries(
       minutes: whole?.minutes ?? null,
       priceCents: whole?.priceCents ?? null,
       given: choice.giftable[row.id] ?? service.byDefault,
-      blocked: !offered
+      blocked: !shown
         ? "service_off"
         : off
           ? "session_off"
@@ -289,7 +290,7 @@ export async function giftableTreatments(
 /**
  * One session type, if it can be given right now: `"failed"` when the
  * database did not answer, `null` when it is not giftable (no such session
- * type, off, switched off for gifts, its service not on offer, its treatment
+ * type, off, switched off for gifts, its service off the site, its treatment
  * hidden, not a gift service). The checkout asks this, so the price it charges is this one.
  */
 export async function findGiftableTier(

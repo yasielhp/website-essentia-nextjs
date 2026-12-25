@@ -134,7 +134,7 @@ describe("listPublicTierPrices", () => {
     });
     // The second part names the shape kept (prices and the names on sale and
     // switched off), so an entry of the bare list of prices is never read.
-    expect(kept?.keyParts).toEqual(["tier-prices", "snapshot", "v2"]);
+    expect(kept?.keyParts).toEqual(["tier-prices", "snapshot", "v3"]);
   });
 
   test("a read that fails is no prices for the page, and never an exception", async () => {

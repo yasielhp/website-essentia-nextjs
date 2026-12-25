@@ -11,6 +11,7 @@ import { textWithPrice } from "@/lib/treatments/prices";
 import {
   isTreatmentHidden,
   listPublicTierPrices,
+  listUnbookableTreatments,
 } from "@/lib/treatments/public-prices";
 import {
   isServiceShown,
@@ -85,12 +86,16 @@ export default async function IvProtocolPage({ params }: Props) {
   // as a soft 404 (or, permanent, be kept by browsers after it is back).
   if (!protocol || (await isTreatmentHidden("intravenous-therapy", slug)))
     notFound();
-  // The whole service's two switches in Settings. Off the site («Se ve en la
-  // web»): none of its treatments has a page, the same 404. On the site but
-  // not bookable online: the page stays, with no booking button. Never
-  // throws; a read that fails hides and blocks nothing.
+  // What the switches of the service's session types come to. None on the web:
+  // none of its treatments has a page, the same 404. Not bookable online, the
+  // service or this treatment («Se puede reservar»): the page stays, with no
+  // booking button and no voucher offer. Never throws; a read that fails hides
+  // and blocks nothing.
   const { shown, offered } = await publicServiceState("intravenous-therapy");
   if (!shown) notFound();
+  const bookable =
+    offered &&
+    !(await listUnbookableTreatments("intravenous-therapy")).includes(slug);
 
   // The gift button, decided here on the server (the switch it follows is an
   // environment variable); nothing is read while the gifts are not shown.
@@ -98,7 +103,6 @@ export default async function IvProtocolPage({ params }: Props) {
     serviceId: "intravenous-therapy",
     titles: treatmentNames(protocol),
     locale: locale === "es" ? "es" : "en",
-    offered,
   });
 
   const t = await getTranslations("medicine.pages");
@@ -134,7 +138,7 @@ export default async function IvProtocolPage({ params }: Props) {
       <ServiceDetailView
         service={protocol}
         bookingHref={
-          offered
+          bookable
             ? `/booking?service=intravenous-therapy&treatment=${protocol.id}`
             : null
         }

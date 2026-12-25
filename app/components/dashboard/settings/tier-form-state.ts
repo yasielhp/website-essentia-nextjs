@@ -39,7 +39,12 @@ export type FormState = {
   /** Percentage off the centre price for booking online. */
   discount: string;
   color: string;
+  /** «Se ve en la web». */
   active: boolean;
+  /** «Se puede reservar». */
+  bookable: boolean;
+  /** «Tarjeta regalo», once pressed; null leaves it as it is stored. */
+  giftable: boolean | null;
 };
 
 export type FormAction =
@@ -50,7 +55,9 @@ export type FormAction =
   | { type: "SET_PRICE_SUITE"; price: string }
   | { type: "SET_DISCOUNT"; discount: string }
   | { type: "SET_COLOR"; color: string }
-  | { type: "TOGGLE_ACTIVE" };
+  | { type: "TOGGLE_ACTIVE" }
+  | { type: "TOGGLE_BOOKABLE" }
+  | { type: "SET_GIFTABLE"; giftable: boolean };
 
 export function formReducer(state: FormState, action: FormAction): FormState {
   switch (action.type) {
@@ -88,6 +95,10 @@ export function formReducer(state: FormState, action: FormAction): FormState {
       return { ...state, color: action.color };
     case "TOGGLE_ACTIVE":
       return { ...state, active: !state.active };
+    case "TOGGLE_BOOKABLE":
+      return { ...state, bookable: !state.bookable };
+    case "SET_GIFTABLE":
+      return { ...state, giftable: action.giftable };
     default:
       return state;
   }

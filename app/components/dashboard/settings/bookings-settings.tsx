@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { useTranslations } from "next-intl";
+import { giftChoice } from "@/actions/gifts";
+import { getAccessToken } from "@/lib/client-session";
 import { insforge } from "@/lib/insforge";
 import { notifySuccess } from "@/lib/feedback";
 import { loadColorSettings, DEFAULT_COLORS } from "@/utils/color-settings";
 import { bookableServices } from "@/data/services-data";
+import type { GiftChoiceReply } from "@/lib/gifts/choice-admin";
 import type { ColorSettings } from "@/utils/color-settings";
 import type { TierRow, ModalState } from "@/types/settings";
 import { TierModal } from "@/components/dashboard/settings/tier-modal";
-import { ServiceSwitches } from "@/components/dashboard/settings/service-switches";
+import { HomeGiftsCard } from "@/components/dashboard/settings/home-gifts-card";
 import { Button } from "@/components/ui/button";
 import { TierThumbnail } from "@/components/ui/tier-thumbnail";
 
@@ -61,11 +64,27 @@ function dataReducer(state: DataState, action: DataAction): DataState {
 
 // ─── Services content ─────────────────────────────────────────────────────────
 
+/** What a client can do with a session type, in a word each. */
+function StateBadge({ on, children }: { on: boolean; children: string }) {
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] leading-none font-medium whitespace-nowrap ${
+        on ? "bg-green-100 text-green-700" : "text-petroleum-400 bg-white/90"
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
 function ServicesContent({
   serviceTiers,
+  given,
   onEditTier,
 }: {
   serviceTiers: Record<string, TierRow[]>;
+  /** The gift switch of each session type; empty while it is not known. */
+  given: Record<string, boolean>;
   onEditTier: (serviceId: string, tier: TierRow) => void;
 }) {
   const t = useTranslations("dashboard.settings.services");
@@ -109,31 +128,37 @@ function ServicesContent({
             }}
             className="flex items-center gap-4 rounded-2xl border p-3"
           >
-            <div className="relative shrink-0">
-              <TierThumbnail
-                imageUrl={tier.image_url}
-                color={tier.color}
-                label={tier.label}
-                className="size-16"
-                sizes="64px"
-              />
-              {/* On the image, so the state is read before the name. */}
-              <span
-                className={`absolute top-1 left-1 rounded-full px-2 py-0.5 text-[11px] leading-none font-medium shadow-sm ${
-                  tier.active
-                    ? "bg-green-100 text-green-700"
-                    : "text-petroleum-400 bg-white/90"
-                }`}
-              >
-                {tier.active ? tTiers("active") : tTiers("off")}
-              </span>
-            </div>
+            <TierThumbnail
+              imageUrl={tier.image_url}
+              color={tier.color}
+              label={tier.label}
+              className="size-16 shrink-0"
+              sizes="64px"
+            />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-petroleum-700 truncate text-sm font-medium">
                 {tier.label ?? "—"}
               </span>
               <span className="text-petroleum-400 truncate text-xs">
                 {tServices(serviceId)}
+              </span>
+              {/* Off the website, the other two say nothing. */}
+              <span className="mt-1 flex flex-wrap gap-1">
+                <StateBadge on={tier.active}>
+                  {tTiers(tier.active ? "state.visible" : "state.hidden")}
+                </StateBadge>
+                {tier.active && (
+                  <StateBadge on={tier.bookable}>
+                    {tTiers(
+                      tier.bookable ? "state.bookable" : "state.notBookable",
+                    )}
+                  </StateBadge>
+                )}
+                {tier.active && tier.id in given && (
+                  <StateBadge on={given[tier.id] === true}>
+                    {tTiers(given[tier.id] ? "state.gift" : "state.notGift")}
+                  </StateBadge>
+                )}
               </span>
             </span>
             <Button
@@ -156,6 +181,25 @@ export function BookingsSettings() {
   const tToasts = useTranslations("dashboard.toasts");
 
   const [data, dispatch] = useReducer(dataReducer, initialDataState);
+  /** What can be given and what the home page features; null until read. */
+  const [gifts, setGifts] = useState<GiftChoiceReply | null>(null);
+
+  /** Never throws: a read that fails is said by the card under the list. */
+  const loadGifts = useCallback(
+    () =>
+      giftChoice(getAccessToken())
+        .catch((): GiftChoiceReply => ({ ok: false, error: "failed" }))
+        // One that fails after another went through leaves what is on the
+        // screen.
+        .then((reply) =>
+          setGifts((now) => (reply.ok || !now?.ok ? reply : now)),
+        ),
+    [],
+  );
+
+  const given = Object.fromEntries(
+    gifts?.ok ? gifts.options.map((o) => [o.tierId, o.given]) : [],
+  );
 
   /**
    * Reads the session types of one service again, and says nothing.
@@ -167,7 +211,7 @@ export function BookingsSettings() {
     const { data: rows, error } = await insforge.database
       .from("service_tiers")
       .select(
-        "id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
+        "id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, bookable, sort_order",
       )
       .eq("service_id", serviceId)
       .order("sort_order");
@@ -181,9 +225,14 @@ export function BookingsSettings() {
     });
   }
 
+  /** The list and the gifts, which follow each session type's switches. */
+  async function refresh(serviceId: string) {
+    await Promise.all([loadServiceTiers(serviceId), loadGifts()]);
+  }
+
   /** After a save that went through: the list, and the word that it did. */
   async function reloadServiceTiers(serviceId: string) {
-    await loadServiceTiers(serviceId);
+    await refresh(serviceId);
     notifySuccess(tToasts("tierSaved"));
   }
 
@@ -194,7 +243,7 @@ export function BookingsSettings() {
       const tiersRes = await insforge.database
         .from("service_tiers")
         .select(
-          "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
+          "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, bookable, sort_order",
         )
         .order("sort_order");
 
@@ -211,14 +260,12 @@ export function BookingsSettings() {
     void init();
   }, []);
 
-  // The services' own switches («Se puede reservar», «Se ve en la web») come
-  // first, over the session types, and load on their own: they are the same
-  // element whether the list under them has arrived or not, so they are read
-  // once.
+  useEffect(() => {
+    void loadGifts();
+  }, [loadGifts]);
+
   return (
     <div className="flex flex-col gap-8">
-      <ServiceSwitches />
-
       {!data.mounted ? (
         // ── Skeleton ──
         <div className="flex flex-col gap-4">
@@ -246,6 +293,7 @@ export function BookingsSettings() {
         <div>
           <ServicesContent
             serviceTiers={data.serviceTiers}
+            given={given}
             onEditTier={(serviceId, tier) =>
               dispatch({ type: "SET_MODAL", modal: { serviceId, tier } })
             }
@@ -254,13 +302,16 @@ export function BookingsSettings() {
           {data.modal && (
             <TierModal
               modal={data.modal}
+              given={data.modal.tier ? given[data.modal.tier.id] : undefined}
               onClose={() => dispatch({ type: "SET_MODAL", modal: null })}
               onSaved={reloadServiceTiers}
-              onRefresh={loadServiceTiers}
+              onRefresh={refresh}
             />
           )}
         </div>
       )}
+
+      <HomeGiftsCard gifts={gifts} onChanged={loadGifts} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import {
   isServiceId,
   stateOfRow,
   toServiceStates,
+  withSessions,
   type ServiceState,
   type ServiceStates,
 } from "@/lib/services/state";
@@ -12,9 +13,9 @@ import {
 type Db = ReturnType<typeof getAdminClient>["database"];
 
 /**
- * The two switches of the services, read from `service_settings`: the reads
- * themselves, with the database handed in so they are tested without one (and
- * so the dashboard's card can run the same read with the team's own session).
+ * The states of the services, read from `service_settings` and from the
+ * switches of their session types: the reads themselves, with the database
+ * handed in so they are tested without one.
  *
  * THE COLUMN MAY NOT BE THERE. `visible` is added by
  * `20261207_service_settings_visible`, and the code is deployed around the
@@ -23,13 +24,12 @@ type Db = ReturnType<typeof getAdminClient>["database"];
  * service is then shown, as every service was before the column.
  *
  * WHICH KEY. The public site's cached read hands in the SERVICE key's client:
- * the table's policy lets the public key see only the rows that are `active`
+ * both tables' policies let the public key see only the rows that are `active`
  * (migration `20261124_service_tiers_and_settings_rls`), so with it a service
- * that is not bookable would be a missing row, which is read as "shown and
- * offered". The dashboard hands in the signed-in person's client, which the
- * team's policy lets read every row.
+ * that is switched off would be a missing row, which is read as "shown and
+ * offered".
  *
- * Reads only: nothing here writes the table (`save-state.ts` does).
+ * Reads only: nothing in the code writes `service_settings`.
  */
 
 const WITH_VISIBLE = "id, active, visible";
@@ -64,9 +64,30 @@ export async function readServiceStates(db: Db): Promise<ServiceStates> {
 }
 
 /**
- * ONE service's switches, for the callers that DECIDE (the booking form's
+ * The same with what each service's session types say (`withSessions`): what
+ * the public site goes by. Throws like the read above, and for the same reason.
+ */
+export async function readPublicServiceStates(db: Db): Promise<ServiceStates> {
+  const sessions = async (): Promise<Answer> =>
+    db
+      .from("service_tiers")
+      .select("service_id, active, bookable")
+      .in("service_id", [...SERVICE_IDS]);
+  const [states, read] = await Promise.all([
+    readServiceStates(db),
+    sessions().catch(() => null),
+  ]);
+  if (!read || read.error || !Array.isArray(read.data)) {
+    throw new Error("service states: the read failed");
+  }
+  return withSessions(states, read.data);
+}
+
+/**
+ * ONE service's own row, for the callers that DECIDE (the booking form's
  * writes, the link that resumes a booking): they read the database themselves,
- * every time, and do not go by what the site has kept.
+ * every time, and do not go by what the site has kept. They check the session
+ * type's own switches beside it.
  *
  * `null` when the service is not one of the three or has no row; `"failed"`
  * when the database did not answer. Never throws.

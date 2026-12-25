@@ -49,6 +49,9 @@ export function tierPayload(
     price_suite_eur: amount(form.priceSuite),
     color: form.color || null,
     active: form.active,
+    bookable: form.bookable,
+    // Only when it was pressed: nothing else of the gifts is touched.
+    ...(form.giftable === null ? {} : { giftable: form.giftable }),
     staffIds,
   };
 }
@@ -91,11 +94,11 @@ export function saveWithin(
 
 /**
  * Whether a save that did NOT end well may still have changed the session
- * type: the staff could not be saved after the session type itself was
- * (`staff`), or nobody answered in time and the write may have landed
+ * type: the staff or the gift switch could not be saved after the session type
+ * itself was (`staff`, `gift`), or nobody answered in time and the write may have landed
  * (`timeout`). The list behind the modal is read again then, so it shows what
  * is stored and not what it showed before, while the modal stays open with its
  * notice. Any other refusal wrote nothing.
  */
 export const mayHaveSaved = (error: SessionTypeSaveError): boolean =>
-  error === "staff" || error === "timeout";
+  error === "staff" || error === "gift" || error === "timeout";

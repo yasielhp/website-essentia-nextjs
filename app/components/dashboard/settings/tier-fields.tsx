@@ -2,6 +2,7 @@
 
 import { type Dispatch } from "react";
 import { useTranslations } from "next-intl";
+import { MessageSwitch } from "@/(dashboard)/dashboard/settings/messages/email/message-switch";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { TierStaffPicker } from "@/components/dashboard/settings/tier-staff-picker";
 import { round2 } from "./tier-form-state";
@@ -59,19 +60,61 @@ function NumberField({
   );
 }
 
+/** One of the session type's switches: its name, what it does, and the switch. */
+function SwitchRow({
+  id,
+  label,
+  help,
+  checked,
+  locked,
+  busy,
+  onToggle,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  checked: boolean;
+  /** Why it cannot be pressed, when it cannot. */
+  locked?: string;
+  busy: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <p className="text-petroleum-700 text-sm font-medium">{label}</p>
+        <p className="text-petroleum-400 mt-0.5 text-xs">{help}</p>
+      </div>
+      <MessageSwitch
+        id={id}
+        label={label}
+        checked={checked}
+        busy={busy}
+        locked={locked}
+        onToggle={onToggle}
+      />
+    </div>
+  );
+}
+
 /**
- * Everything the modal asks about a session type: whether it is on sale, how
- * long it lasts, what it costs in three places, and which colour it wears on
+ * Everything the modal asks about a session type: whether clients see it, book
+ * it and give it, how long it lasts, what it costs in three places, and which colour it wears on
  * the calendar.
  */
 export function TierFields({
   form,
+  given,
+  saving,
   dispatchForm,
   colorClash,
   staffIds,
   onStaffChange,
 }: {
   form: FormState;
+  /** The gift switch as it is stored; undefined while it is not known. */
+  given: boolean | undefined;
+  saving: boolean;
   dispatchForm: Dispatch<FormAction>;
   /** The other session type already wearing this colour, if any. */
   colorClash: string | null;
@@ -79,6 +122,10 @@ export function TierFields({
   onStaffChange: (ids: string[]) => void;
 }) {
   const t = useTranslations("dashboard.settings.tiers");
+
+  const giftable = form.giftable ?? given;
+  // Nothing is booked or given from a website it is not on.
+  const offWeb = form.active ? undefined : t("switches.needsVisible");
 
   const centreValue = parseFloat(form.priceCenter);
   const webValue = parseFloat(form.priceWeb);
@@ -89,30 +136,44 @@ export function TierFields({
 
   return (
     <div className="space-y-4 px-6 py-5">
-      {/* Active — first */}
-      <div className="flex items-center justify-between">
-        <span
-          id="tier-active-caption"
-          className="text-petroleum-700 text-sm font-medium"
-        >
-          {t("active")}
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={form.active}
-          aria-labelledby="tier-active-caption"
-          onClick={() => dispatchForm({ type: "TOGGLE_ACTIVE" })}
-          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-            form.active ? "bg-petroleum-700" : "bg-sand-200"
-          }`}
-        >
-          <span
-            className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${
-              form.active ? "translate-x-5" : "translate-x-0"
-            }`}
-          />
-        </button>
+      {/* Where clients find it — first */}
+      <div className="border-sand-200 divide-sand-100 divide-y rounded-xl border px-4">
+        <SwitchRow
+          id="tier-visible"
+          label={t("switches.visible")}
+          help={t("switches.visibleHelp")}
+          checked={form.active}
+          busy={saving}
+          onToggle={() => dispatchForm({ type: "TOGGLE_ACTIVE" })}
+        />
+        <SwitchRow
+          id="tier-bookable"
+          label={t("switches.bookable")}
+          help={t("switches.bookableHelp")}
+          // Off the website it is off here too, and comes back as it was.
+          checked={form.active && form.bookable}
+          locked={offWeb}
+          busy={saving}
+          onToggle={() => dispatchForm({ type: "TOGGLE_BOOKABLE" })}
+        />
+        <SwitchRow
+          id="tier-gift"
+          label={t("switches.gift")}
+          help={
+            giftable === undefined
+              ? t("switches.giftUnread")
+              : t("switches.giftHelp")
+          }
+          checked={form.active && giftable === true}
+          locked={
+            offWeb ??
+            (giftable === undefined ? t("switches.giftUnread") : undefined)
+          }
+          busy={saving}
+          onToggle={() =>
+            dispatchForm({ type: "SET_GIFTABLE", giftable: !giftable })
+          }
+        />
       </div>
 
       <NumberField

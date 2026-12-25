@@ -251,6 +251,7 @@ describe("what is answered `{ ok: false }`, and only that", () => {
   test("a session type switched off, of another service, or gone; a service the form does not offer", async () => {
     for (const change of [
       () => (tier = { ...tier, active: false }),
+      () => (tier = { ...tier, bookable: false }),
       () => (tier = { ...tier, service_id: "another-service" }),
       () => (tier = null),
       () => (booking = { ...booking, service_id: "no-such-service" }),

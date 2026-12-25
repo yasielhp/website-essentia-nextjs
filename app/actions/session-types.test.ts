@@ -17,6 +17,7 @@ import {
   has,
   type Query,
 } from "@/lib/campaigns/fake-db";
+import { GIFT_CHOICE_CACHE_TAG } from "@/lib/gifts/choice";
 import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 import type { SessionTypeInput, SessionTypeSaveError } from "@/types/settings";
 
@@ -203,7 +204,7 @@ describe("saveSessionType", () => {
 
   test("the site is told at once: the tag of the prices is dropped after the write", async () => {
     await saveSessionType("token", TIER, form({ price_eur: 75 }));
-    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG]);
+    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG, GIFT_CHOICE_CACHE_TAG]);
     expect(TIER_PRICES_CACHE_TAG).toBe("tier-prices");
   });
 
@@ -225,12 +226,68 @@ describe("saveSessionType", () => {
       color: null,
       active: false,
     });
-    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG]);
+    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG, GIFT_CHOICE_CACHE_TAG]);
   });
 
   test("a cache that cannot be dropped does not undo the save: the price shows when the five minutes pass", async () => {
     cacheFails = true;
     expect(await saveSessionType("token", TIER, form())).toEqual({ ok: true });
+  });
+});
+
+describe("the three switches", () => {
+  const settings = (value: unknown) => {
+    answer = (table, kind) =>
+      table === "app_settings" && kind === "select"
+        ? { data: { value }, error: null }
+        : undefined;
+  };
+  const written = () =>
+    argsOf(on("app_settings", "upsert")[0]!.chain, "upsert")?.[0];
+
+  test("«Se ve en la web» and «Se puede reservar» are its two columns; left out, the second stays as it is", async () => {
+    await saveSessionType("token", TIER, form({ bookable: false }));
+    const sent = argsOf(on("service_tiers")[0]!.chain, "update")?.[0];
+    expect(sent).toMatchObject({ active: true, bookable: false });
+    expect(sent).not.toHaveProperty("giftable");
+    expect(on("app_settings")).toHaveLength(0);
+  });
+
+  test("«Tarjeta regalo» changes its own entry of the gifts' choice and nothing else of it", async () => {
+    settings({ giftable: { [ANA]: true }, featured: [BEA, null, null] });
+    expect(
+      await saveSessionType("token", TIER, form({ giftable: false })),
+    ).toEqual({ ok: true });
+    expect(written()).toMatchObject({
+      key: "gifts",
+      value: {
+        giftable: { [ANA]: true, [TIER]: false },
+        featured: [BEA, null, null],
+      },
+      updated_by: "u1",
+    });
+  });
+
+  test("one that is already as sent is not written again", async () => {
+    settings({ giftable: { [TIER]: true }, featured: [null, null, null] });
+    await saveSessionType("token", TIER, form({ giftable: true }));
+    expect(on("app_settings", "upsert")).toHaveLength(0);
+  });
+
+  test("a gift switch that cannot be read or written says so apart, and the site is told of the rest", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    for (const broken of ["select", "upsert"]) {
+      dropped = [];
+      answer = (table, kind) =>
+        table === "app_settings" && kind === broken
+          ? { data: null, error: { message: "down" } }
+          : undefined;
+      expect(
+        await saveSessionType("token", TIER, form({ giftable: true })),
+      ).toEqual({ ok: false, error: "gift" });
+      expect(dropped).toContain(TIER_PRICES_CACHE_TAG);
+    }
+    quiet.mockRestore();
   });
 });
 
@@ -401,7 +458,7 @@ describe("the people who perform it", () => {
     expect(result).toEqual({ ok: false, error: "staff" });
     expect(logged).toContain("fk violation");
     expect(on("staff_tiers", "delete")).toHaveLength(0);
-    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG]);
+    expect(dropped).toEqual([TIER_PRICES_CACHE_TAG, GIFT_CHOICE_CACHE_TAG]);
   });
 });
 
@@ -575,16 +632,13 @@ describe("nothing else writes a session type", () => {
   const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
   const SAVE = "app/lib/session-types/save.ts";
-  const SERVICE_SAVE = "app/lib/services/save-state.ts";
   /** Each table and the only modules that may write it. */
   const WRITERS: Record<string, string[]> = {
     service_tiers: [SAVE],
     staff_tiers: [SAVE],
-    // A service's two switches (`active` and `visible`), from Settings, through
-    // its own server action (`setServiceState`). Nothing else of a service is
-    // written by the code: its name and its row are set in the database, and
-    // nothing creates or deletes one.
-    service_settings: [SERVICE_SAVE],
+    // Nothing of a service is written by the code: its row is set in the
+    // database, and what clients can do with it is each session type's.
+    service_settings: [],
   };
   const TABLES = Object.keys(WRITERS);
   const named = (table: string) => `["'\`]${table}["'\`]`;
@@ -613,7 +667,6 @@ describe("nothing else writes a session type", () => {
     expect(all).toContain("app/llms.txt/route.ts");
     expect(all).toContain("i18n/request.ts");
     expect(all).toContain(SAVE);
-    expect(all).toContain(SERVICE_SAVE);
     expect(all.some((path) => path.includes(".test."))).toBe(false);
     expect(all.length).toBeGreaterThan(500);
   });
@@ -629,7 +682,7 @@ describe("nothing else writes a session type", () => {
     },
   );
 
-  test.each([SAVE, SERVICE_SAVE])(
+  test.each([SAVE])(
     "the module that writes them is the server's: service key, administrators, no browser client (%s)",
     (writer) => {
       const source = read(writer);
@@ -648,20 +701,6 @@ describe("nothing else writes a session type", () => {
       });
     },
   );
-
-  test("the services' writer asks who is calling BEFORE it makes the client or looks at what was sent", () => {
-    const source = read(SERVICE_SAVE);
-    const who = source.indexOf("requireRole(accessToken, ADMIN_ROLES)");
-    expect(who).toBeGreaterThan(-1);
-    expect(source.indexOf("getAdminClient()")).toBeGreaterThan(who);
-    expect(source.indexOf("serviceStateInput.safeParse(")).toBeGreaterThan(who);
-    // One write: an update of the row named, never an insert or a delete.
-    expect(source.match(/\.from\(/g)).toHaveLength(1);
-    expect(source).toMatch(
-      /from\("service_settings"\)\s*\.update\(patch\)\s*\.eq\("id", serviceId\)/,
-    );
-    expect(source).not.toMatch(/\.(insert|upsert|delete)\s*\(/);
-  });
 
   test("nothing that runs in the browser, or holds its client, writes any of them", () => {
     const browser = all.filter((path) => {
@@ -806,27 +845,6 @@ describe("nothing else writes a session type", () => {
     const refresh = source.indexOf("refreshTierPrices(", write);
     expect(write).toBeGreaterThan(-1);
     expect(refresh).toBeGreaterThan(write);
-  });
-
-  test("the switches' action tells the site after the write, in the same call", () => {
-    const source = read("app/actions/service-state.ts");
-    const write = source.indexOf("saveServiceStateCore(");
-    const refresh = source.indexOf("refreshSite(", write);
-    expect(write).toBeGreaterThan(-1);
-    expect(refresh).toBeGreaterThan(write);
-  });
-
-  test("the switches of Settings save through the action, and only read the table", () => {
-    const source = read(
-      "app/components/dashboard/settings/service-switches.tsx",
-    );
-    expect({
-      callsTheAction: source.includes("setServiceState("),
-      // It holds the browser's client: the read of the two switches, with the
-      // team's own session, and nothing else of the table.
-      reads: /readServiceStates\(insforge\.database\)/.test(source),
-      namesTheTable: source.includes("service_settings"),
-    }).toEqual({ callsTheAction: true, reads: true, namesTheTable: false });
   });
 
   test("the form of Settings saves through the action", () => {

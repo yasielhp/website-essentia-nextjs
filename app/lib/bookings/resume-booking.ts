@@ -106,6 +106,7 @@ type TierRow = {
   price_eur: number | string | null;
   price_center_eur: number | string | null;
   active: boolean | null;
+  bookable?: boolean | null;
 };
 
 /** Released because its payment never arrived, and never held money. */
@@ -214,13 +215,13 @@ async function work(
     const { data: tierData, error: tierError } = await db
       .from("service_tiers")
       .select(
-        "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, active",
+        "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, bookable",
       )
       .eq("id", row.tier_id)
       .maybeSingle();
     if (tierError) return NO;
     const tier = tierData as TierRow | null;
-    if (!tier || tier.active !== true) return NO;
+    if (!tier || tier.active !== true || tier.bookable === false) return NO;
     if ((tier.service_id ?? serviceId) !== serviceId) return NO;
 
     const date = (row.date ?? "").slice(0, 10);

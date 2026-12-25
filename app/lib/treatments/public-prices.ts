@@ -11,6 +11,7 @@ import {
 } from "@/lib/treatments/read-prices";
 import {
   hiddenTreatmentIds,
+  unbookableTreatmentIds,
   TREATMENTS_OF,
   type HiddenTreatments,
   type TreatmentFamily,
@@ -49,7 +50,7 @@ export const TIER_PRICES_REVALIDATE_SECONDS = 300;
 const cachedTierSnapshot = unstable_cache(
   async (serviceId: string) =>
     readTierSnapshot(getAdminClient().database, serviceId),
-  ["tier-prices", "snapshot", "v2"],
+  ["tier-prices", "snapshot", "v3"],
   { revalidate: TIER_PRICES_REVALIDATE_SECONDS, tags: [TIER_PRICES_CACHE_TAG] },
 );
 
@@ -114,12 +115,29 @@ export async function isTreatmentHidden(
   return (await listHiddenTreatments(family)).includes(treatmentId);
 }
 
-/** The hidden treatments of every family, for the sitemaps and `llms.txt`. */
-export async function listAllHiddenTreatments(): Promise<HiddenTreatments> {
+/**
+ * The ids of the treatments of one service that cannot be booked from the
+ * website (`unbookableTreatmentIds`), the hidden ones among them. The same
+ * cached read, and a read that fails blocks nothing: the booking form's writes
+ * read the database themselves.
+ */
+export async function listUnbookableTreatments(
+  family: TreatmentFamily,
+): Promise<string[]> {
+  const snapshot = await publicTierSnapshot(family);
+  return snapshot
+    ? unbookableTreatmentIds(TREATMENTS_OF[family], snapshot)
+    : [];
+}
+
+/** One answer for each family. */
+async function ofEveryFamily(
+  list: (family: TreatmentFamily) => Promise<string[]>,
+): Promise<HiddenTreatments> {
   const [manual, facial, iv] = await Promise.all([
-    listHiddenTreatments("manual-therapies"),
-    listHiddenTreatments("facial-therapies"),
-    listHiddenTreatments("intravenous-therapy"),
+    list("manual-therapies"),
+    list("facial-therapies"),
+    list("intravenous-therapy"),
   ]);
   return {
     "manual-therapies": manual,
@@ -127,3 +145,11 @@ export async function listAllHiddenTreatments(): Promise<HiddenTreatments> {
     "intravenous-therapy": iv,
   };
 }
+
+/** The hidden treatments of every family, for the sitemaps. */
+export const listAllHiddenTreatments = () =>
+  ofEveryFamily(listHiddenTreatments);
+
+/** Those that cannot be booked online, for the files for assistants. */
+export const listAllUnbookableTreatments = () =>
+  ofEveryFamily(listUnbookableTreatments);

@@ -10,7 +10,10 @@ export type TierRow = {
   price_suite_eur: number | null;
   color: string | null;
   image_url: string | null;
+  /** «Se ve en la web». */
   active: boolean;
+  /** «Se puede reservar», from the website. */
+  bookable: boolean;
   sort_order: number;
 };
 
@@ -46,7 +49,15 @@ export type SessionTypeInput = {
   price_center_eur: number | null;
   price_suite_eur: number | null;
   color: string | null;
+  /** «Se ve en la web». Off, it is not booked or given from there either. */
   active: boolean;
+  /** «Se puede reservar». Left out, it stays as it is. */
+  bookable?: boolean;
+  /**
+   * «Tarjeta regalo»: whether it can be given (`app_settings.gifts`). Left
+   * out when the modal never got to read it: it then stays as it is.
+   */
+  giftable?: boolean;
   /**
    * Who performs it, in the order the booking form lists them. `null` means
    * "leave the assignments as they are": the modal sends it when it never got
@@ -65,6 +76,8 @@ export type SessionTypeSaveError =
   /** The advertised length is longer than the reserved one. */
   | "announcedTooLong"
   | "failed"
+  /** The session type was saved; its gift switch and its staff were not. */
+  | "gift"
   /** The session type itself was saved; its staff assignments were not. */
   | "staff"
   /** No answer in time: it may or may not have been saved. */

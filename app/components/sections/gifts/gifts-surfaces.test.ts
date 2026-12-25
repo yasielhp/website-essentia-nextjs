@@ -209,7 +209,6 @@ describe("the switch is asked on the server, and only there", () => {
       const source = read("(site)/[locale]/(page)", path, "[slug]/page.tsx");
       expect(source).toContain(`serviceId: "${service}",`);
       expect(source).toContain("await giftButtonProps({");
-      expect(source).toMatch(/\boffered,\s*\}\);/);
       expect(source).toContain("gift={gift}");
       // Asked once the service's own switches have been, never before.
       expect(source.indexOf("await giftButtonProps(")).toBeGreaterThan(

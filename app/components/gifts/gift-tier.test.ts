@@ -117,25 +117,17 @@ describe("treatmentNames", () => {
 });
 
 describe("giftButtonProps", () => {
-  const ask = (offered = true) =>
+  const ask = () =>
     giftButtonProps({
       serviceId: "manual-therapies",
       titles: ["Espira"],
       locale: "es",
-      offered,
     });
 
   test("while the gifts are not shown nothing is read and no button is drawn", async () => {
     shown = false;
     reads = 0;
     expect(await ask()).toEqual({ giftsShown: false });
-    expect(reads).toBe(0);
-  });
-
-  test("a service that cannot be booked has no button, and reads nothing either", async () => {
-    shown = true;
-    reads = 0;
-    expect(await ask(false)).toEqual({ giftsShown: false });
     expect(reads).toBe(0);
   });
 
@@ -147,7 +139,6 @@ describe("giftButtonProps", () => {
         serviceId: "intravenous-therapy",
         titles: ["Power Drip"],
         locale: "es",
-        offered: true,
       });
     expect(await drip()).toEqual({ giftsShown: false });
     // Switched on in the dashboard, it has one, on its own treatment.
@@ -174,7 +165,6 @@ describe("giftButtonProps", () => {
         serviceId: "contrast-therapy",
         titles: ["Espira"],
         locale: "es",
-        offered: true,
       }),
     ).toEqual({ giftsShown: false });
     expect(reads).toBe(0);

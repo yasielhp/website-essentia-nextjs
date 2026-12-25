@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getAdminClient } from "@/lib/insforge-admin";
-import { readServiceStates } from "@/lib/services/read-state";
+import { readPublicServiceStates } from "@/lib/services/read-state";
 import {
   ALL_SERVICES_ON,
   SERVICE_STATES_CACHE_TAG,
@@ -9,6 +9,7 @@ import {
   isShown,
   type ServiceStates,
 } from "@/lib/services/state";
+import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 
 /**
  * Whether each service is on the website and can be booked there, as the
@@ -22,8 +23,9 @@ import {
  *
  * ONE cached read for the whole site (the layout, the pages, the sitemaps, the
  * files for assistants, the booking form), kept for five minutes under a tag.
- * A switch pressed in Settings does not wait for it: the action drops the tag
- * (`setServiceState`), and with it every prerendered page that used the read.
+ * A session type's switch pressed in Settings does not wait for it: the save
+ * drops the session types' tag (`saveSessionType`), which this read is kept
+ * under too, and with it every prerendered page that used it.
  * The five minutes are for a change made some other way (straight in the
  * database).
  */
@@ -36,11 +38,11 @@ export const SERVICE_STATES_REVALIDATE_SECONDS = 300;
 // (an `async` one, so whatever goes wrong is a rejection): an environment
 // without the key is a failed read, not a crash.
 const cachedServiceStates = unstable_cache(
-  async () => readServiceStates(getAdminClient().database),
-  ["service-states", "snapshot"],
+  async () => readPublicServiceStates(getAdminClient().database),
+  ["service-states", "snapshot", "v2"],
   {
     revalidate: SERVICE_STATES_REVALIDATE_SECONDS,
-    tags: [SERVICE_STATES_CACHE_TAG],
+    tags: [SERVICE_STATES_CACHE_TAG, TIER_PRICES_CACHE_TAG],
   },
 );
 

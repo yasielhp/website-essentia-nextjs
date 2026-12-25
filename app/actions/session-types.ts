@@ -1,6 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { GIFT_CHOICE_CACHE_TAG } from "@/lib/gifts/choice";
 import { saveSessionTypeCore } from "@/lib/session-types/save";
 import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 import type { SessionTypeInput, SessionTypeSaveResult } from "@/types/settings";
@@ -17,7 +18,8 @@ import type { SessionTypeInput, SessionTypeSaveResult } from "@/types/settings";
  * `updateTag`, not `revalidateTag`: in a Server Action it expires the tag
  * immediately, so the very next visit waits for the new price instead of being
  * served the old one once more while it is read again. Dropping the tag also
- * drops the prerendered pages that used it.
+ * drops the prerendered pages that used it, and the services' states, which
+ * are derived from the same session types (`listServiceStates`).
  *
  * Not exported, so it is not an endpoint of its own: it used to be one, called
  * by the browser after the browser's own write, and anybody could have made
@@ -27,6 +29,8 @@ import type { SessionTypeInput, SessionTypeSaveResult } from "@/types/settings";
 function refreshTierPrices(): void {
   try {
     updateTag(TIER_PRICES_CACHE_TAG);
+    // The home page's gifts follow the session's switches too.
+    updateTag(GIFT_CHOICE_CACHE_TAG);
   } catch {
     // The save stands; the site catches up when the five minutes pass.
   }

@@ -252,6 +252,7 @@ type TierRow = {
   price_eur: number | string | null;
   price_center_eur: number | string | null;
   active: boolean | null;
+  bookable?: boolean | null;
 };
 
 /**
@@ -310,7 +311,7 @@ async function readChoice(
     db
       .from("service_tiers")
       .select(
-        "id, service_id, duration_minutes, price_eur, price_center_eur, active",
+        "id, service_id, duration_minutes, price_eur, price_center_eur, active, bookable",
       )
       .eq("id", input.tierId)
       .maybeSingle(),
@@ -323,8 +324,13 @@ async function readChoice(
   if (!service || !isOffered(service)) return null;
   const tier = tierRead.data as TierRow | null;
   // A session type of another service would price this one by its rate, and
-  // one switched off is not on sale.
-  if (!tier || tier.service_id !== input.serviceId || tier.active !== true) {
+  // one switched off (off the website, or for booking from it) is not on sale.
+  if (
+    !tier ||
+    tier.service_id !== input.serviceId ||
+    tier.active !== true ||
+    tier.bookable === false
+  ) {
     return null;
   }
   // Only the people assigned to the session type are offered.

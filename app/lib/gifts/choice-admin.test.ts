@@ -189,9 +189,9 @@ describe("reading the choice", () => {
 });
 
 describe("saving the choice", () => {
-  test("one row of app_settings, signed by who saved it", async () => {
-    const { reply, written } = await core.saveGiftChoiceCore("t", {
-      giftable: { [B]: false },
+  test("one row of app_settings, signed by who saved it, with every gift switch as it was", async () => {
+    stored = { giftable: { [B]: false }, featured: [null, null, null] };
+    const { reply, written } = await core.saveHomeGiftsCore("t", {
       featured: [B, null, A],
     });
     expect(reply).toEqual({ ok: true });
@@ -209,18 +209,30 @@ describe("saving the choice", () => {
 
   test("what is not a choice is refused and nothing is written", async () => {
     expect(
-      await core.saveGiftChoiceCore("t", {
-        giftable: {},
+      await core.saveHomeGiftsCore("t", {
         featured: [A, A, null],
       }),
     ).toEqual({ reply: { ok: false, error: "invalid" }, written: false });
     expect(writes).toEqual([]);
   });
 
+  test("the switches cannot be sent through it, and a choice that cannot be read is not overwritten", async () => {
+    expect(
+      await core.saveHomeGiftsCore("t", {
+        giftable: { [A]: true },
+        featured: [A, null, null],
+      }),
+    ).toEqual({ reply: { ok: false, error: "invalid" }, written: false });
+    fails = "settings";
+    expect(
+      await core.saveHomeGiftsCore("t", { featured: [A, null, null] }),
+    ).toEqual({ reply: { ok: false, error: "failed" }, written: false });
+    expect(writes).toEqual([]);
+  });
+
   test("a write the database refuses is `failed`", async () => {
     fails = "write";
-    const { reply } = await core.saveGiftChoiceCore("t", {
-      giftable: {},
+    const { reply } = await core.saveHomeGiftsCore("t", {
       featured: [A, null, null],
     });
     expect(reply).toEqual({ ok: false, error: "failed" });
@@ -236,8 +248,7 @@ describe("administrators only", () => {
         error: "forbidden",
       });
       expect(
-        await core.saveGiftChoiceCore("t", {
-          giftable: {},
+        await core.saveHomeGiftsCore("t", {
           featured: [A, null, null],
         }),
       ).toEqual({ reply: { ok: false, error: "forbidden" }, written: false });

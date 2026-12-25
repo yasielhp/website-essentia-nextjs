@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { ADMIN_ROLES, AuthError, requireRole } from "@/lib/auth-guard";
 import { getAdminClient } from "@/lib/insforge-admin";
+import {
+  readGiftChoiceSetting,
+  writeGiftChoiceSetting,
+} from "@/lib/settings/app-settings";
 import type {
   SessionTypeInput,
   SessionTypeSaveError,
@@ -9,8 +13,12 @@ import type {
 
 /**
  * Saving a session type (`service_tiers`): what it lasts, what it costs in
- * three places, the colour it wears on the calendar, whether it is on sale and
- * who performs it. It is what `saveSessionType` runs.
+ * three places, the colour it wears on the calendar, its three switches (on the
+ * website, bookable from it, sold as a gift) and who performs it. It is what
+ * `saveSessionType` runs.
+ *
+ * The gift switch is not a column: it is this session type's entry in the
+ * gifts' choice (`app_settings.gifts`), written through its one writer.
  *
  * SERVER ONLY, and deliberately not a `"use server"` module. The action is a
  * thin door onto this, and the reason it is apart is `deadlineMs`: a test must
@@ -65,6 +73,9 @@ const sessionTypeInput = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .nullable(),
   active: z.boolean(),
+  // Optional for a browser that still holds the form without them.
+  bookable: z.boolean().optional(),
+  giftable: z.boolean().optional(),
   staffIds: z
     .array(z.uuid())
     .max(200)
@@ -170,7 +181,8 @@ export async function saveSessionTypeCore(
       return refused("announcedTooLong");
     }
 
-    const { staffIds, ...fields } = form.data;
+    const { staffIds, giftable, ...fields } = form.data;
+    const { userId } = role.value;
     const db = getAdminClient().database;
 
     // From here on the write is on its way: if nobody answers, it may land.
@@ -192,6 +204,33 @@ export async function saveSessionTypeCore(
     if (((saved.value.data ?? []) as unknown[]).length === 0) {
       written = false;
       return refused("notFound");
+    }
+
+    if (giftable !== undefined) {
+      // Only its own entry changes: the other session types' switches and the
+      // home page's gifts stay as they are stored now.
+      const choice = await time.within(readGiftChoiceSetting(db));
+      if (choice === TIMEOUT) return late("reading the gifts' choice");
+      if ("thrown" in choice || choice.value === null) {
+        return refused("gift", written);
+      }
+      if (choice.value.giftable[id.data] !== giftable) {
+        const kept = await time.within(
+          writeGiftChoiceSetting(
+            {
+              ...choice.value,
+              giftable: { ...choice.value.giftable, [id.data]: giftable },
+            },
+            userId,
+            db,
+          ),
+        );
+        if (kept === TIMEOUT) return late("the gift switch");
+        if ("thrown" in kept) {
+          failed("save the gift switch", kept.thrown);
+          return refused("gift", written);
+        }
+      }
     }
 
     // `null` is "leave them as they are": the form never got to read them.

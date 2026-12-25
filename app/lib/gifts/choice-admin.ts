@@ -1,6 +1,6 @@
 import { AuthError } from "@/lib/auth-guard";
 import { readGiftOptions, type GiftOption } from "@/lib/gifts/catalog";
-import { giftChoiceSchema, type GiftChoice } from "@/lib/gifts/choice";
+import { homeGiftsSchema, type GiftChoice } from "@/lib/gifts/choice";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 import {
   readGiftChoiceSetting,
@@ -44,11 +44,13 @@ export async function readGiftChoiceCore(
 }
 
 /**
- * Saves the choice. `written` says the write landed or may have, so the caller
- * tells the site also after a `timeout`. The ids are not checked against the
+ * Saves what the home page features, and leaves every gift switch as it is
+ * stored (those are each session type's: `saveSessionTypeCore`). `written` says
+ * the write landed or may have, so the caller tells the site also after a
+ * `timeout`. The ids are not checked against the
  * catalogue: one that is nobody's switches nothing and is never drawn.
  */
-export async function saveGiftChoiceCore(
+export async function saveHomeGiftsCore(
   accessToken: string | null,
   input: unknown,
 ): Promise<{ reply: GiftChoiceSaveReply; written: boolean }> {
@@ -58,10 +60,16 @@ export async function saveGiftChoiceCore(
     "choice save",
     async (call): Promise<GiftChoiceSaveReply> => {
       adminOnly(call);
-      const parsed = giftChoiceSchema.safeParse(input);
+      const parsed = homeGiftsSchema.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" };
+      const choice = await readGiftChoiceSetting(call.db);
+      if (choice === null) throw new Error("read");
       call.wrote = true;
-      await writeGiftChoiceSetting(parsed.data, call.team.userId, call.db);
+      await writeGiftChoiceSetting(
+        { ...choice, featured: parsed.data.featured },
+        call.team.userId,
+        call.db,
+      );
       return { ok: true };
     },
   );

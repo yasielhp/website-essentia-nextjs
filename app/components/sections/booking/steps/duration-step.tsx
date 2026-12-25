@@ -124,6 +124,7 @@ export function DurationStep({
         )
         .eq("service_id", serviceId)
         .eq("active", true)
+        .eq("bookable", true)
         .order("sort_order");
 
       if (cancelled) return;

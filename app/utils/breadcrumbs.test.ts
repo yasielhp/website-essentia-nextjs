@@ -162,15 +162,6 @@ describe("the gift card screens", () => {
     expect(esDashboard.breadcrumbs.leaves.newGift).toBeTruthy();
     expect(enDashboard.breadcrumbs.leaves.newGift).toBeTruthy();
   });
-
-  test("what can be given reads Gift cards › What can be given", () => {
-    expect(getBreadcrumbs("/dashboard/gifts/catalog")).toEqual([
-      { key: "sections.gifts", href: "/dashboard/gifts" },
-      { key: "leaves.giftCatalog" },
-    ]);
-    expect(esDashboard.breadcrumbs.leaves.giftCatalog).toBeTruthy();
-    expect(enDashboard.breadcrumbs.leaves.giftCatalog).toBeTruthy();
-  });
 });
 
 describe("the welcome windows' pages", () => {

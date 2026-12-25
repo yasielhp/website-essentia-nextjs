@@ -163,17 +163,20 @@ describe("readGiftables", () => {
     ]);
   });
 
-  test("a service that is not offered gives nothing, whichever switch is off", async () => {
-    for (const state of [
-      { active: false, visible: true },
-      { active: true, visible: false },
-    ]) {
-      const { db } = world({
-        tiers: [tier({ id: A })],
-        states: { "manual-therapies": state },
-      });
-      expect(await readGiftables(db, "en")).toEqual([]);
-    }
+  test("a service off the site gives nothing; one that only cannot be booked online does", async () => {
+    const given = async (state: { active: boolean; visible: boolean }) =>
+      (
+        await readGiftables(
+          world({
+            tiers: [tier({ id: A })],
+            states: { "manual-therapies": state },
+          }).db,
+          "en",
+        )
+      )?.length;
+    expect(await given({ active: true, visible: false })).toBe(0);
+    // A card is redeemed by the team, which books whatever the website does.
+    expect(await given({ active: false, visible: true })).toBe(1);
   });
 
   test("a service with no row offers nothing: this read decides what is charged", async () => {
@@ -270,10 +273,10 @@ describe("readGiftOptions", () => {
     expect(of(D)).toMatchObject({ group: "iv", given: false, blocked: null });
   });
 
-  test("a service that is not offered blocks all of its own", async () => {
+  test("a service off the site blocks all of its own", async () => {
     const { db } = world({
       tiers: [tier({ id: A })],
-      states: { "manual-therapies": { active: false, visible: true } },
+      states: { "manual-therapies": { active: true, visible: false } },
     });
     expect(await readGiftOptions(db, GIFT_CHOICE_DEFAULT)).toMatchObject([
       { tierId: A, given: true, blocked: "service_off" },

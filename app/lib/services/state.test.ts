@@ -7,7 +7,6 @@ import {
   SERVICE_IDS,
   SERVICE_ROUTES,
   SERVICE_STATES_CACHE_TAG,
-  SERVICE_STATE_FIELDS,
   hiddenServiceIds,
   hiddenServiceRoutes,
   isMissingVisibleColumn,
@@ -21,6 +20,7 @@ import {
   stateOfRow,
   toServiceStates,
   type ServiceStates,
+  withSessions,
 } from "@/lib/services/state";
 
 /**
@@ -46,8 +46,7 @@ describe("the services that have the switches", () => {
     );
   });
 
-  test("the two switches are the two columns", () => {
-    expect([...SERVICE_STATE_FIELDS]).toEqual(["active", "visible"]);
+  test("their states are kept under a tag of their own", () => {
     expect(SERVICE_STATES_CACHE_TAG).toBe("service-states");
   });
 
@@ -102,6 +101,45 @@ describe("shown and offered", () => {
     expect(offeredServiceIds(now)).toEqual(["facial-therapies"]);
     expect(hiddenServiceIds(now)).toEqual(["intravenous-therapy"]);
     expect(hiddenServiceRoutes(now)).toEqual(["/medicine/intravenous-therapy"]);
+  });
+});
+
+describe("a service is what its session types are", () => {
+  const session = (
+    active: boolean,
+    bookable = true,
+  ): { service_id: string; active: boolean; bookable?: boolean } => ({
+    service_id: "manual-therapies",
+    active,
+    bookable,
+  });
+  const manual = (...sessions: ReturnType<typeof session>[]) =>
+    withSessions(ALL_SERVICES_ON, sessions)["manual-therapies"];
+
+  test("on the site while one of them is, bookable while one on the site can be booked", () => {
+    expect(manual(session(true), session(false))).toEqual(ON);
+    expect(manual(session(true, false), session(true))).toEqual(ON);
+    expect(manual(session(true, false))).toEqual(NOT_BOOKABLE);
+    // The one that can be booked is off the site: it does not count.
+    expect(manual(session(true, false), session(false, true))).toEqual(
+      NOT_BOOKABLE,
+    );
+    expect(manual(session(false), session(false))).toEqual(OFF);
+    // A row read without the column is bookable, as every one was.
+    expect(manual({ service_id: "manual-therapies", active: true })).toEqual(
+      ON,
+    );
+  });
+
+  test("the service's own row still counts, and another service's sessions do not", () => {
+    const own = states({ "manual-therapies": HIDDEN });
+    const next = withSessions(own, [session(true)]);
+    expect(isShown(next["manual-therapies"])).toBe(false);
+    expect(next["facial-therapies"]).toEqual(ON);
+  });
+
+  test("a service with no session type at all keeps its own state", () => {
+    expect(withSessions(ALL_SERVICES_ON, [])).toEqual(ALL_SERVICES_ON);
   });
 });
 

@@ -22,6 +22,8 @@ const form = (over: Partial<FormState> = {}): FormState => ({
   discount: "10",
   color: "#6b7280",
   active: true,
+  bookable: true,
+  giftable: null,
   ...over,
 });
 
@@ -35,6 +37,7 @@ describe("tierPayload", () => {
       price_suite_eur: 120,
       color: "#6b7280",
       active: true,
+      bookable: true,
       staffIds: ["b", "a"],
     });
   });
@@ -48,6 +51,7 @@ describe("tierPayload", () => {
       "price_suite_eur",
       "color",
       "active",
+      "bookable",
       "staffIds",
     ]);
   });
@@ -73,6 +77,7 @@ describe("tierPayload", () => {
       price_suite_eur: null,
       color: null,
       active: false,
+      bookable: true,
       staffIds: [],
     });
   });
@@ -84,6 +89,13 @@ describe("tierPayload", () => {
     expect(
       tierPayload(form({ announced: " " }), null).announced_minutes,
     ).toBeNull();
+  });
+
+  test("the gift switch goes only once it was pressed; the other two always do", () => {
+    expect("giftable" in tierPayload(form(), null)).toBe(false);
+    expect(
+      tierPayload(form({ giftable: false, bookable: false }), null),
+    ).toMatchObject({ active: true, bookable: false, giftable: false });
   });
 
   test("cents stay cents", () => {
