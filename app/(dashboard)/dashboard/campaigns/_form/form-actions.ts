@@ -3,7 +3,7 @@ import {
   type IncompleteError,
 } from "@/lib/campaigns/languages";
 import { counterpartTemplate, fitParams } from "@/lib/campaigns/whatsapp-form";
-import { validateCampaign } from "@/lib/schemas";
+import { requiredLocales, validateCampaign } from "@/lib/schemas";
 import type {
   WhatsAppParamSource,
   WhatsAppTemplateRow,
@@ -29,9 +29,10 @@ import {
  */
 
 /**
- * What "send me a test" is given: the version on screen, and only that one.
- * An email sends the email of `activeLocale`; a WhatsApp campaign the template
- * of that language, judged against the audience it is for.
+ * What "send me a test" is given: one test for each language the campaign is
+ * written in, since the button sits where no language is on screen. An email
+ * sends the email of that language; a WhatsApp campaign its template, judged
+ * against the audience it is for.
  */
 export type TestRequest =
   | { channel: "email"; content: CampaignContent; locale: CampaignLocale }
@@ -42,15 +43,32 @@ export type TestRequest =
       locale: CampaignLocale;
     };
 
-export function testRequest(state: FormState): TestRequest {
-  return state.channel === "whatsapp"
-    ? {
-        channel: "whatsapp",
-        content: contentOf(state),
-        audience: state.audience,
-        locale: state.activeLocale,
-      }
-    : { channel: "email", content: state.content, locale: state.activeLocale };
+export function testRequests(state: FormState): TestRequest[] {
+  const content = contentOf(state);
+  return requiredLocales(state.audience).map((locale) =>
+    state.channel === "whatsapp"
+      ? { channel: "whatsapp", content, audience: state.audience, locale }
+      : { channel: "email", content, locale },
+  );
+}
+
+/**
+ * The written email in one line, for its folded step: its subject in the
+ * dashboard's language, or in the campaign's own when it is not written in
+ * that one. An A/B test is its two subjects, so it says both.
+ */
+export function emailSummary(
+  state: FormState,
+  dashboardLocale: CampaignLocale,
+): string {
+  const locales = requiredLocales(state.audience);
+  const locale = locales.includes(dashboardLocale)
+    ? dashboardLocale
+    : (locales[0] ?? dashboardLocale);
+  const { subject, subjectB } = state.content[locale];
+  return (state.kind === "split" ? [subject, subjectB] : [subject])
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**

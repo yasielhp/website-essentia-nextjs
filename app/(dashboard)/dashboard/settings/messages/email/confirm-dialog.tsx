@@ -27,6 +27,7 @@ export function ConfirmDialog({
   note,
   error,
   yesLabel,
+  yesVariant = "danger",
   workingLabel,
   noLabel,
   returnTo,
@@ -41,6 +42,8 @@ export function ConfirmDialog({
   /** Why the last try failed; shown inside. */
   error?: string | null;
   yesLabel: string;
+  /** Red for what takes something away; `solid` for a send or a switch on. */
+  yesVariant?: "danger" | "solid";
   workingLabel: string;
   noLabel: string;
   /** The id of the button that asked: the focus goes back to it. */
@@ -134,7 +137,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant="danger"
+            variant={yesVariant}
             size="md"
             disabled={busy}
             onClick={onConfirm}

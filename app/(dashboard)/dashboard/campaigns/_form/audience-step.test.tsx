@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
 import es from "../../../../../messages/es/dashboard.json";
 import en from "../../../../../messages/en/dashboard.json";
+import { EMPTY_AUDIENCE } from "@/types/campaign";
 import { formStateForStart, type FormState } from "./form-state";
 
 process.env.NEXT_PUBLIC_INSFORGE_URL ??= "http://localhost:0";
 process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY ??= "test";
 const { AudienceStep } = await import("./audience-step");
-const { ReviewStep } = await import("./review-step");
+const { ReviewStep, describeAudience } = await import("./review-step");
 
 const render = (node: React.ReactNode, locale: "es" | "en" = "es") =>
   renderToStaticMarkup(
@@ -97,46 +98,60 @@ describe("the review of an email campaign", () => {
     render(
       <ReviewStep
         state={{ ...state, step: 6 }}
-        templates={{ status: "idle" }}
         audienceCount={COUNTED}
-        onLocale={() => {}}
         onTest={async () => {}}
-        onSchedule={async () => {}}
         onSendNow={async () => {}}
         onActivate={async () => {}}
       />,
     );
 
-  test("says subscribers only even with no condition set", () => {
-    expect(review(counted("email"))).toContain(
-      `<li>${es.campaigns.review.condNewsletter}</li>`,
+  test("does not say again who gets it: the segment's step above does", () => {
+    const html = review(counted("email"));
+    expect(html).not.toContain(es.campaigns.review.condNewsletter);
+    expect(html).not.toContain("en inglés ·");
+    expect(html).not.toContain(es.campaigns.review.emptyAudience);
+  });
+
+  test("warns when nobody would get it, and not while they are being counted", () => {
+    const state = counted("email");
+    expect(review({ ...state, reach: { count: 0, en: 0, es: 0 } })).toContain(
+      es.campaigns.review.emptyAudience,
+    );
+    expect(review({ ...state, reach: null })).not.toContain(
+      es.campaigns.review.emptyAudience,
     );
   });
+});
 
-  test("and once, when the segment also filters on it", () => {
-    const state = counted("email");
-    const html = review({
-      ...state,
-      audience: { ...state.audience, newsletter: true },
-    });
-    expect(
-      html.split(`<li>${es.campaigns.review.condNewsletter}</li>`).length - 1,
-    ).toBe(1);
+// The segment pages still spell a segment's conditions out.
+describe("describeAudience", () => {
+  const lines = (patch: object, subscribersOnly = true) => {
+    let out: string[] = [];
+    function Probe() {
+      out = describeAudience(
+        { ...EMPTY_AUDIENCE, ...patch },
+        useTranslations("dashboard.campaigns.review"),
+        useTranslations("dashboard.campaigns.audience"),
+        { subscribersOnly, locale: "es" },
+      );
+      return null;
+    }
+    render(<Probe />);
+    return out;
+  };
+  const { condNewsletter } = es.campaigns.review;
+
+  test("an email says subscribers only, once, whatever its conditions", () => {
+    expect(lines({})).toEqual([condNewsletter]);
+    expect(lines({ newsletter: true })).toEqual([condNewsletter]);
+    expect(lines({ manualOnly: true, manualIds: ["a", "b"] })).toEqual([
+      "Lista manual de 2 personas",
+      condNewsletter,
+    ]);
   });
 
-  test("a hand-made list says it too: being on it is not consent", () => {
-    const state = counted("email");
-    const html = review({
-      ...state,
-      audience: { ...state.audience, manualOnly: true, manualIds: ["a", "b"] },
-    });
-    expect(html).toContain("Lista manual de 2 personas");
-    expect(html).toContain(`<li>${es.campaigns.review.condNewsletter}</li>`);
-  });
-
-  test("a WhatsApp campaign with no condition says its own consent instead", () => {
-    const html = review(counted("whatsapp"));
-    expect(html).toContain(es.campaigns.review.noConditionsWhatsApp);
-    expect(html).not.toContain(es.campaigns.review.condNewsletter);
+  test("a segment on its own says it only when it filters on it", () => {
+    expect(lines({}, false)).toEqual([]);
+    expect(lines({ newsletter: true }, false)).toEqual([condNewsletter]);
   });
 });

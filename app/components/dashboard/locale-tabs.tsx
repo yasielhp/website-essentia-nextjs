@@ -7,6 +7,8 @@ import type { KeyboardEvent } from "react";
  * the same pill the page of a message has in Settings, but as buttons (there
  * the two languages are two pages; here they are two versions of one form).
  *
+ * The email preview chooses its width (desktop or mobile) with it too.
+ *
  * One language is no choice: nothing is drawn. A version with something
  * missing carries a dot, and says so in words for who cannot see it.
  */

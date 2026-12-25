@@ -233,7 +233,10 @@ function settle(state: FormState): FormState {
  * so clearing it on a re-pick would leave the step waiting for a count that
  * never comes.
  */
-function sameAudience(a: CampaignAudience, b: CampaignAudience): boolean {
+export function sameAudience(
+  a: CampaignAudience,
+  b: CampaignAudience,
+): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

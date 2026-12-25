@@ -18,15 +18,15 @@ import {
   activateCampaign,
   isCampaignNameTaken,
   saveCampaign,
-  scheduleCampaign,
   sendCampaignNow,
   sendTestCampaign,
   sendTestWhatsAppCampaign,
 } from "@/actions/campaigns";
-import type {
-  CampaignChannel,
-  CampaignKind,
-  CampaignRow,
+import {
+  EMPTY_AUDIENCE,
+  type CampaignChannel,
+  type CampaignKind,
+  type CampaignRow,
 } from "@/types/campaign";
 import { CompletedRow } from "../../bookings/new/completed-row";
 import { triggerEventKey } from "@/lib/campaigns/whatsapp-form";
@@ -54,6 +54,7 @@ import {
   initialFormState,
   missingChoice,
   nextStep,
+  sameAudience,
   type FormAction,
   type FormState,
   type PickedContact,
@@ -61,9 +62,10 @@ import {
 } from "./form-state";
 import {
   contentVerdict,
+  emailSummary,
   refusalText as sayRefusal,
   serverErrorFocus,
-  testRequest,
+  testRequests,
 } from "./form-actions";
 
 /**
@@ -238,73 +240,55 @@ export function CampaignForm({
   async function handleTest() {
     const id = await persist();
     if (!id) return;
-    if (whatsapp) return handleWhatsAppTest();
-    const request = testRequest(state);
-    if (request.channel !== "email") return;
     try {
-      // The version on screen, and only that one.
-      const result = await sendTestCampaign(
-        getAccessToken(),
-        request.content,
-        request.locale,
-      );
-      if (result.ok) {
-        notifySuccess(tToasts("campaignTestSent", { email: result.to }));
-      } else {
-        toast.error(errorText(result.error));
+      let to = "";
+      // One after the other: the first refusal is the one that is told.
+      for (const request of testRequests(state)) {
+        const result =
+          request.channel === "whatsapp"
+            ? // The template, to the admin's own phone.
+              await sendTestWhatsAppCampaign(
+                getAccessToken(),
+                request.content,
+                request.audience,
+                request.locale,
+              )
+            : await sendTestCampaign(
+                getAccessToken(),
+                request.content,
+                request.locale,
+              );
+        if (!result.ok) {
+          toastTestRefusal(result);
+          return;
+        }
+        to = result.to;
       }
+      notifySuccess(
+        whatsapp
+          ? tToasts("campaignTestSentPhone", { phone: to })
+          : tToasts("campaignTestSent", { email: to }),
+      );
     } catch {
       toast.error(errorText("generic"));
     }
   }
 
-  /** The test of a WhatsApp campaign: the template, to the admin's own phone. */
-  async function handleWhatsAppTest() {
-    const request = testRequest(state);
-    if (request.channel !== "whatsapp") return;
-    try {
-      // The template of the language on screen, and only that one.
-      const result = await sendTestWhatsAppCampaign(
-        getAccessToken(),
-        request.content,
-        request.audience,
-        request.locale,
-      );
-      if (result.ok) {
-        notifySuccess(tToasts("campaignTestSentPhone", { phone: result.to }));
-        return;
-      }
-      const issueKey = `form.whatsapp.issue.${result.detail}`;
-      const description =
-        result.error === "meta"
-          ? result.detail
-          : result.error === "template_unavailable" && t.has(issueKey)
-            ? t(issueKey)
-            : undefined;
-      toast.error(errorText(result.error), description ? { description } : {});
-    } catch {
-      toast.error(errorText("generic"));
-    }
+  function toastTestRefusal(refusal: { error: string; detail?: string }) {
+    const issueKey = `form.whatsapp.issue.${refusal.detail}`;
+    const description =
+      refusal.error === "meta"
+        ? refusal.detail
+        : refusal.error === "template_unavailable" && t.has(issueKey)
+          ? t(issueKey)
+          : undefined;
+    toast.error(errorText(refusal.error), description ? { description } : {});
   }
 
   async function handleSaveDraft() {
     const id = await persist("draft");
     if (!id) return;
     notifySuccess(tToasts("campaignSaved"));
-    push("/dashboard/campaigns");
-  }
-
-  async function handleSchedule(iso: string) {
-    const id = await persist();
-    if (!id) return;
-    const result = await scheduleCampaign(getAccessToken(), id, iso).catch(
-      () => ({ ok: false as const, error: "generic" }),
-    );
-    if (!result.ok) {
-      dispatch({ type: "SUBMIT_ERROR", message: refusalText(result) });
-      return;
-    }
-    notifySuccess(tToasts("campaignScheduled"));
     push("/dashboard/campaigns");
   }
 
@@ -403,28 +387,23 @@ export function CampaignForm({
     ),
     count: state.reach?.count ?? null,
   });
-  const audienceSummary =
+  const audienceName =
     audienceRow.value.kind === "appointment"
-      ? [
-          audienceRow.value.services.length > 0
-            ? audienceRow.value.services.join(", ")
-            : t("audience.appointment.anyService"),
-          audienceRow.value.count !== null
-            ? t("audience.appointment.reach", {
-                count: audienceRow.value.count,
-              })
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : `${
-          audienceRow.value.name ??
-          t(whatsapp ? "segment.everyone" : "segment.everyoneEmail")
-        }${
-          audienceRow.value.count !== null
-            ? ` (${audienceRow.value.count})`
-            : ""
-        }`;
+      ? audienceRow.value.services.length > 0
+        ? audienceRow.value.services.join(", ")
+        : t("audience.appointment.anyService")
+      : (audienceRow.value.name ??
+        // Conditions whose segment is gone are not everybody.
+        (sameAudience(state.audience, EMPTY_AUDIENCE)
+          ? t(whatsapp ? "segment.everyone" : "segment.everyoneEmail")
+          : t("segment.unnamed")));
+  const { count: audienceTotal } = audienceRow.value;
+  const audienceSummary =
+    audienceTotal === null
+      ? audienceName
+      : audienceRow.value.kind === "appointment"
+        ? `${audienceName} · ${t("audience.appointment.reach", { count: audienceTotal })}`
+        : `${audienceName} (${audienceTotal})`;
   const triggerSummary = state.trigger.event
     ? (appointmentTrigger(state.trigger) ??
       `${t(`trigger.event.${triggerEventKey(state.trigger.event, state.channel)}`)}${
@@ -455,10 +434,7 @@ export function CampaignForm({
       : [];
   const contentSummary = whatsapp
     ? chosenTemplateNames.join(" · ") || t("form.whatsapp.chosen")
-    : requiredLocales(state.audience)
-        .map((locale) => state.content[locale].subject)
-        .filter(Boolean)
-        .join(" · ");
+    : emailSummary(state, dashboardLocale);
 
   return (
     <div className="px-6 py-8 lg:px-10">
@@ -602,11 +578,8 @@ export function CampaignForm({
         {visible(STEP_OF.review) && (
           <ReviewStep
             state={state}
-            templates={templates}
             audienceCount={audienceCount}
-            onLocale={(locale) => dispatch({ type: "SET_LOCALE", locale })}
             onTest={handleTest}
-            onSchedule={handleSchedule}
             onSendNow={handleSendNow}
             onActivate={handleActivate}
           />

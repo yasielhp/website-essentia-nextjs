@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { LocaleTabs } from "@/components/dashboard/locale-tabs";
 import { getAccessToken } from "@/lib/client-session";
 import { renderCampaignPreview } from "@/actions/campaigns";
 import type { CampaignLocale, CampaignLocaleContent } from "@/types/campaign";
@@ -21,10 +22,14 @@ import { shownPreview, type RenderedPreview } from "./preview-state";
 export function EmailPreview({
   content,
   locale,
+  beside,
 }: {
   content: CampaignLocaleContent;
   locale: CampaignLocale;
+  /** What goes on the left of the width switch: the campaign's languages. */
+  beside?: ReactNode;
 }) {
+  const id = useId();
   const t = useTranslations("dashboard.campaigns.content");
   const [rendered, setRendered] = useState<RenderedPreview>(null);
   const html = shownPreview(rendered, locale);
@@ -54,26 +59,18 @@ export function EmailPreview({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-petroleum-500 text-sm font-semibold">
-          {t("preview")}
-        </h3>
-        <div className="bg-sand-100 flex rounded-full p-0.5 text-xs">
-          {(["mobile", "desktop"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setWidth(option)}
-              className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                width === option
-                  ? "text-petroleum-700 bg-white shadow-sm"
-                  : "text-petroleum-400"
-              }`}
-            >
-              {option === "mobile" ? t("previewMobile") : t("previewDesktop")}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        {beside}
+        <LocaleTabs
+          id={`${id}-width`}
+          label={t("preview")}
+          locales={["desktop", "mobile"] as const}
+          active={width}
+          onChange={setWidth}
+          nameOf={(option) =>
+            option === "mobile" ? t("previewMobile") : t("previewDesktop")
+          }
+        />
       </div>
       <div className="border-sand-200 bg-sand-50 flex justify-center overflow-hidden rounded-2xl border p-3">
         {html === null ? (
@@ -85,7 +82,7 @@ export function EmailPreview({
             title={t("preview")}
             srcDoc={html}
             sandbox=""
-            className="h-160 rounded-xl border-0 bg-white transition-[width]"
+            className="h-160 max-w-full rounded-xl border-0 bg-white transition-[width]"
             style={{ width: width === "mobile" ? 375 : "100%" }}
           />
         )}

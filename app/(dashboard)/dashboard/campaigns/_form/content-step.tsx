@@ -214,7 +214,26 @@ export function ContentStep({
             }
           />
         </div>
+      </section>
 
+      <section className="border-sand-200 rounded-2xl border bg-white p-6">
+        <EmailPreview
+          content={block}
+          locale={locale}
+          beside={
+            // The same choice as the one at the top, at hand under the body.
+            <LocaleTabs
+              id="campaign-preview-language"
+              label={t("language")}
+              locales={locales}
+              active={locale}
+              onChange={switchTo}
+              nameOf={localeLabel}
+              disabled={submitting}
+            />
+          }
+        />
+        {/* After the drawn email: it is seen before it is given as done. */}
         <div className="flex justify-end pt-6">
           <Button
             size="md"
@@ -224,10 +243,6 @@ export function ContentStep({
             {t("confirm")}
           </Button>
         </div>
-      </section>
-
-      <section className="border-sand-200 rounded-2xl border bg-white p-6">
-        <EmailPreview content={block} locale={locale} />
       </section>
     </div>
   );

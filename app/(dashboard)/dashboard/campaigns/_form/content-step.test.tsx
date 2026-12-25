@@ -128,10 +128,28 @@ describe("«Qué dice» for an audience of both languages", () => {
   });
 });
 
+describe("the drawn email, under the body", () => {
+  test("has the language on its left and the width on its right, and the confirm after it", () => {
+    const html = render(onEnglish);
+    const order = [
+      'id="campaign-preview-language-en"',
+      ">Escritorio<",
+      ">Móvil<",
+      es.campaigns.content.previewLoading,
+      es.campaigns.content.confirm,
+    ].map((text) => html.indexOf(text));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).toMatch(
+      /id="campaign-preview-language-en"[^>]*aria-checked="true"/,
+    );
+  });
+});
+
 describe("«Qué dice» for an audience that fixes a language", () => {
   test("has no switch: one version, and the line that says which", () => {
     const html = render(spanishOnly);
-    expect(html).not.toContain('role="radiogroup"');
+    expect(html).not.toMatch(/campaign-(content|preview)-language/);
     expect(html).toContain("Se envía en Español, el idioma del segmento.");
     expect(html).toContain('id="campaign-es-subject"');
   });
@@ -142,7 +160,7 @@ describe("«Qué dice» for an audience that fixes a language", () => {
       patch: { language: "en" },
     });
     const html = render(english);
-    expect(html).not.toContain('role="radiogroup"');
+    expect(html).not.toMatch(/campaign-(content|preview)-language/);
     expect(html).toContain('id="campaign-en-subject"');
     expect(html).toContain('value="Hello"');
   });

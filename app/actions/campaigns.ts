@@ -1245,6 +1245,11 @@ export async function sendCampaignNow(
   return sendOutcome(result);
 }
 
+/**
+ * Leaves a one-off campaign to go out at an hour. No screen offers it since
+ * 2026-12-25 (the form sends now or switches on); the cron still honours what
+ * was scheduled.
+ */
 export async function scheduleCampaign(
   accessToken: string | null,
   id: string,

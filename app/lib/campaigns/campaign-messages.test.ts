@@ -215,7 +215,6 @@ describe("the appointment notice strings", () => {
     "campaigns.audience.appointment.panelNote",
     "campaigns.form.whatsapp.appointmentCategoryHint",
     "validation.templateCategoryNotAllowed",
-    "campaigns.review.noConditionsAppointment",
     "campaigns.review.appointmentPace",
     "campaigns.review.emptyAppointment",
     "campaigns.detail.columnsAppointment",
@@ -613,10 +612,16 @@ describe("the segment screen's later strings", () => {
 describe("activating asks first", () => {
   test("the question says what happens, in both languages", () => {
     expect(locales.es["campaigns.review.confirmActivate"]).toBe(
-      "¿Activar? Empezará a escribir a quien cumpla las condiciones.",
+      "¿Activar la campaña?",
     );
     expect(locales.en["campaigns.review.confirmActivate"]).toBe(
-      "Activate? It will start messaging whoever qualifies.",
+      "Activate the campaign?",
+    );
+    expect(locales.es["campaigns.review.confirmActivateBody"]).toBe(
+      "Empezará a escribir a quien cumpla las condiciones.",
+    );
+    expect(locales.en["campaigns.review.confirmActivateBody"]).toBe(
+      "It will start messaging whoever qualifies.",
     );
     expect(locales.es["campaigns.review.confirmActivateYes"]).toBeTruthy();
     expect(locales.en["campaigns.review.confirmActivateYes"]).toBeTruthy();

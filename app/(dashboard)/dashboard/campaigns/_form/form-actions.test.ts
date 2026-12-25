@@ -7,10 +7,11 @@ import type { EmailDoc } from "@/types/campaign";
 import { createDocFlusher } from "./editor-flush";
 import {
   contentVerdict,
+  emailSummary,
   pickTemplate,
   refusalText,
   serverErrorFocus,
-  testRequest,
+  testRequests,
   type CampaignsTranslator,
 } from "./form-actions";
 import {
@@ -45,36 +46,74 @@ const both: FormState = formReducer(
 );
 const onEnglish = formReducer(both, { type: "SET_LOCALE", locale: "en" });
 
-describe("testRequest: the test is of the version on screen", () => {
-  test("an email: the content and the language on screen", () => {
-    expect(testRequest(onEnglish)).toEqual({
-      channel: "email",
-      content: onEnglish.content,
-      locale: "en",
-    });
-    expect(testRequest(both)).toMatchObject({ locale: "es" });
+describe("testRequests: a test of each language the campaign is written in", () => {
+  test("an email for both languages: one of each, whichever is on screen", () => {
+    for (const state of [both, onEnglish]) {
+      expect(testRequests(state)).toEqual([
+        { channel: "email", content: both.content, locale: "es" },
+        { channel: "email", content: both.content, locale: "en" },
+      ]);
+    }
   });
 
-  test("a WhatsApp campaign: its templates, the audience they are for and the language on screen", () => {
-    const whatsapp = formReducer(
-      formReducer(
-        formStateForStart({ channel: "whatsapp", kind: "standard" }),
-        {
-          type: "SET_WHATSAPP",
-          locale: "en",
-          templateId: "tpl-en",
-          params: [],
-        },
-      ),
-      { type: "SET_LOCALE", locale: "en" },
-    );
-    const request = testRequest(whatsapp);
-    expect(request).toMatchObject({
-      channel: "whatsapp",
-      audience: whatsapp.audience,
-      locale: whatsapp.activeLocale,
+  test("an email for one language: only that one", () => {
+    const english = formReducer(both, {
+      type: "SET_AUDIENCE",
+      patch: { language: "en" },
     });
-    expect(request.content.whatsapp?.en?.templateId).toBe("tpl-en");
+    expect(testRequests(english).map((r) => r.locale)).toEqual(["en"]);
+  });
+
+  test("a WhatsApp campaign: its templates and the audience they are for", () => {
+    const whatsapp = formReducer(
+      formStateForStart({ channel: "whatsapp", kind: "standard" }),
+      {
+        type: "SET_WHATSAPP",
+        locale: "en",
+        templateId: "tpl-en",
+        params: [],
+      },
+    );
+    const requests = testRequests(whatsapp);
+    expect(requests.map((r) => r.locale)).toEqual(["es", "en"]);
+    for (const request of requests) {
+      expect(request).toMatchObject({
+        channel: "whatsapp",
+        audience: whatsapp.audience,
+      });
+      expect(request.content.whatsapp?.en?.templateId).toBe("tpl-en");
+    }
+  });
+});
+
+describe("emailSummary: the folded content step", () => {
+  test("says the subject in the dashboard's language, whichever is on screen", () => {
+    for (const state of [both, onEnglish]) {
+      expect(emailSummary(state, "es")).toBe("Hola, asunto");
+      expect(emailSummary(state, "en")).toBe("Hello, asunto");
+    }
+  });
+
+  test("a campaign not written in it says its own", () => {
+    const english = formReducer(both, {
+      type: "SET_AUDIENCE",
+      patch: { language: "en" },
+    });
+    expect(emailSummary(english, "es")).toBe("Hello, asunto");
+  });
+
+  test("an A/B test says its two subjects", () => {
+    const { es, en } = both.content;
+    expect(
+      emailSummary(
+        {
+          ...both,
+          kind: "split",
+          content: { en, es: { ...es, subjectB: "Otra vez" } },
+        },
+        "es",
+      ),
+    ).toBe("Hola, asunto · Otra vez");
   });
 });
 
