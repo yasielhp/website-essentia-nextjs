@@ -102,13 +102,13 @@
       "title": "Terapia IV.",
       "heroAlt": "Terapia IV en Essentia Tenerife",
       "duration": "45 min",
-      "intro": "La terapia nutricional intravenosa evita por completo el sistema digestivo, administrando vitaminas, minerales y aminoácidos directamente al torrente sanguíneo en concentraciones imposibles de alcanzar por vía oral. En Essentia, cada fórmula IV está prescrita por nuestro equipo médico tras revisar tus análisis.",
+      "intro": "La terapia nutricional intravenosa evita por completo el sistema digestivo, administrando vitaminas, minerales y aminoácidos directamente al torrente sanguíneo. En Essentia, cada fórmula IV está prescrita por nuestro equipo médico tras revisar tus análisis.",
       "benefitsHeading": "Qué hace.",
       "benefitsSubtitle": "La terapia IV no es una tendencia de bienestar. Es una intervención médica con indicaciones específicas y resultados medibles.",
       "benefits": {
         "0": {
-          "title": "Biodisponibilidad del 100%",
-          "description": "Los suplementos orales se absorben al 10–50% según la salud intestinal, la ingesta de alimentos y la variación individual. La administración IV alcanza una absorción del 100% independientemente del estado digestivo."
+          "title": "Directo al torrente sanguíneo",
+          "description": "Por vía intravenosa, los nutrientes llegan directamente al torrente sanguíneo, sin pasar por el sistema digestivo."
         },
         "1": {
           "title": "Reposición celular rápida",
@@ -128,7 +128,7 @@
       "sessionDetails": {
         "I": {
           "title": "Duración",
-          "description": "45–90 minutos según la formulación. Los protocolos de NAD+ tardan más debido a la velocidad de infusión más lenta requerida. Estarás sentado cómodamente durante todo el proceso."
+          "description": "45–90 minutos según la formulación. La sesión de NAD+ dura entre 45 y 60 minutos. Estarás sentado cómodamente durante todo el proceso."
         },
         "II": {
           "title": "Formato",

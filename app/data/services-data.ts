@@ -511,8 +511,8 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
     id: "nurtura",
     title: "Nurtura",
     description:
-      "A gentle, safe prenatal massage, designed to ease tension and swelling and support the body through pregnancy.",
-    body: "Nurtura is a prenatal massage created to support a woman through pregnancy with a delicate, safe and deeply careful approach.\n\nThrough gentle techniques, an unhurried rhythm and pressure adapted to her, the treatment helps ease muscular tension, heaviness and the swelling that comes with this stage, making room for more rest and wellbeing.\n\nEach session adapts to where the pregnancy is, to the state of the body and to what the mother needs, creating a space of calm, connection and care for her and for the baby.",
+      "A gentle, safe prenatal massage, designed to ease tension and support the body through pregnancy.",
+    body: "Nurtura is a prenatal massage created to support a woman through pregnancy with a delicate, safe and deeply careful approach.\n\nThrough gentle techniques, an unhurried rhythm and pressure adapted to her, the treatment helps ease muscular tension and accompanies this stage, making room for more rest and wellbeing.\n\nEach session adapts to where the pregnancy is, to the state of the body and to what the mother needs, creating a space of calm, connection and care for her and for the baby.",
     highlights: [
       {
         title: "Relief through pregnancy",
@@ -520,7 +520,7 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
           "Helps reduce tension in the back, the legs and the areas carrying the load, following the body's natural changes at this stage.",
       },
       {
-        title: "Less heaviness and swelling",
+        title: "A feeling of lightness",
         description:
           "Gentle, adapted techniques to encourage lightness, rest and greater physical comfort.",
       },

@@ -226,7 +226,7 @@ export const serviceFaqs: Record<string, ServiceFaqEntry[]> = {
     {
       question: "What is intravenous (IV) therapy?",
       answer:
-        "IV therapy delivers nutrients, vitamins, minerals, and amino acids directly into the bloodstream, bypassing the digestive system. This allows for 100% bioavailability — far higher than what is achievable through oral supplementation — making it the most efficient method of nutritional repletion.",
+        "IV therapy delivers nutrients, vitamins, minerals, and amino acids directly into the bloodstream, without passing through the digestive system.",
     },
     {
       question: "What IV formulas are available at Essentia?",
@@ -236,7 +236,7 @@ export const serviceFaqs: Record<string, ServiceFaqEntry[]> = {
     {
       question: "How long does an IV therapy session take?",
       answer:
-        "Most IV infusions take between 45 and 90 minutes depending on the formulation and drip rate. NAD+ infusions typically require 2–3 hours. Sessions are conducted in a comfortable, supervised environment.",
+        "Most IV infusions take between 45 and 90 minutes depending on the formulation and drip rate. A NAD+ session takes 45 to 60 minutes. Sessions are conducted in a comfortable, supervised environment.",
     },
     {
       question: "Is IV therapy safe?",
