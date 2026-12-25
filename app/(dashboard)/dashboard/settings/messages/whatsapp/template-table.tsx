@@ -67,10 +67,10 @@ export function TemplateTable({
         <TableSkeleton
           cols={6}
           head={[
+            { label: t("table.status"), className: TH },
             { label: t("table.name"), className: TH },
             { label: t("table.language"), className: TH },
             { label: t("table.category"), className: TH },
-            { label: t("table.status"), className: TH },
             { label: t("table.params"), className: `${TH} text-right` },
             { label: t("table.updated"), className: TH },
           ]}
@@ -86,10 +86,10 @@ export function TemplateTable({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-sand-100 border-b">
+                  <th className={TH}>{t("table.status")}</th>
                   <th className={TH}>{t("table.name")}</th>
                   <th className={TH}>{t("table.language")}</th>
                   <th className={TH}>{t("table.category")}</th>
-                  <th className={TH}>{t("table.status")}</th>
                   <th className={`${TH} text-right`}>{t("table.params")}</th>
                   <th className={TH}>{t("table.updated")}</th>
                 </tr>
@@ -101,6 +101,13 @@ export function TemplateTable({
                     onClick={() => onOpen(template)}
                     className="border-sand-100 hover:bg-sand-50 cursor-pointer border-b align-top transition-colors last:border-0"
                   >
+                    <td className="px-5 py-3.5">
+                      <TemplateStatusBadge status={template.status} />
+                      <StatusNotes
+                        template={template}
+                        stale={hasStaleSync(template, lastSync, configured)}
+                      />
+                    </td>
                     <td className="px-5 py-3.5">
                       {/* The click bubbles to the row; the button is how a
                           keyboard reaches it. */}
@@ -122,13 +129,6 @@ export function TemplateTable({
                     </td>
                     <td className="text-petroleum-500 px-5 py-3.5">
                       {categoryLabel(template.category)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <TemplateStatusBadge status={template.status} />
-                      <StatusNotes
-                        template={template}
-                        stale={hasStaleSync(template, lastSync, configured)}
-                      />
                     </td>
                     <td className="text-petroleum-500 px-5 py-3.5 text-right tabular-nums">
                       {template.param_count}
@@ -160,6 +160,10 @@ export function TemplateTable({
                 }
                 facts={[
                   {
+                    label: t("table.status"),
+                    value: <TemplateStatusBadge status={template.status} />,
+                  },
+                  {
                     label: t("table.language"),
                     value: languageLabel(template.language),
                   },
@@ -171,10 +175,6 @@ export function TemplateTable({
                   {
                     label: t("table.updated"),
                     value: formatMediumDate(template.updated_at, locale),
-                  },
-                  {
-                    label: t("table.status"),
-                    value: <TemplateStatusBadge status={template.status} />,
                   },
                 ]}
               >
