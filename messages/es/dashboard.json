@@ -3758,7 +3758,6 @@
       "resetDone": "Mensaje restablecido",
       "resetNothing": "No había nada que restablecer",
       "resetKeptDisabled": "Restablecido. El mensaje sigue apagado.",
-      "offNote": "Este mensaje está apagado: no se envía. Actívalo en la lista de Mensajes.",
       "reminder": {
         "note": "Se envía siempre en español: la reserva no guarda el idioma del cliente.",
         "forWhatsApp": "Para recordatorios por WhatsApp, crea un Aviso de cita en Campañas."
@@ -3952,6 +3951,8 @@
         "discard": "Descartar"
       },
       "switch": {
+        "on": "Activo",
+        "off": "Inactivo",
         "needsSetup": "Configura la plantilla de WhatsApp para poder activarlo.",
         "label": "Activar {name}, {type}",
         "turnedOn": "Mensaje activado",

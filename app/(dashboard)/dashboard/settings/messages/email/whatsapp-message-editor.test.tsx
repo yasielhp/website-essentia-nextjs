@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import es from "../../../../../../messages/es/dashboard.json";
 import en from "../../../../../../messages/en/dashboard.json";
+import {
+  messageListRows,
+  type WhatsAppListRow,
+} from "@/lib/messages/list-rows";
 
 const calls: unknown[] = [];
 
@@ -36,7 +40,12 @@ afterAll(() => {
 
 const { WhatsAppMessageEditor } = await import("./whatsapp-message-editor");
 
-function render(locale: "es" | "en") {
+const NOT_SET_UP = messageListRows([], [], null).find(
+  (r): r is WhatsAppListRow =>
+    r.key === "booking_confirmed" && r.type === "whatsapp",
+)!;
+
+function render(locale: "es" | "en", switchRow = NOT_SET_UP) {
   return renderToStaticMarkup(
     <NextIntlClientProvider
       locale={locale}
@@ -47,6 +56,7 @@ function render(locale: "es" | "en") {
         messageKey="booking_confirmed"
         locale="es"
         saved={null}
+        switchRow={switchRow}
         templates={[]}
         canTest
       />
@@ -75,6 +85,36 @@ describe("the page of a message's WhatsApp notice", () => {
     expect(html).toContain(
       'href="/dashboard/campaigns/new?channel=whatsapp&amp;kind=appointment"',
     );
+  });
+});
+
+describe("the switch in the header", () => {
+  const tag = (html: string) =>
+    /<button[^>]*role="switch"[^>]*>/.exec(
+      html.slice(html.indexOf("<header"), html.indexOf("</header>")),
+    )![0];
+
+  test("with no template it is off, cannot be pressed and says why", () => {
+    const html = tag(render("es"));
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain(
+      "Configura la plantilla de WhatsApp para poder activarlo.",
+    );
+  });
+
+  test("with one it shows what is saved, and can be pressed", () => {
+    const on = tag(render("es", { ...NOT_SET_UP, hasTemplate: true }));
+    expect(on).toContain('aria-checked="true"');
+    expect(on).not.toContain("aria-disabled");
+    const off = tag(
+      render("es", {
+        ...NOT_SET_UP,
+        hasTemplate: true,
+        switch: { state: "off", offLocales: ["es", "en"] },
+      }),
+    );
+    expect(off).toContain('aria-checked="false"');
   });
 });
 

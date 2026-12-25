@@ -65,6 +65,8 @@ import {
   useMessageReset,
 } from "./page-parts";
 import { LanguageSwitch } from "./language-switch";
+import { MessageToggle } from "./message-toggle";
+import type { ListRow } from "@/lib/messages/list-rows";
 import { bodyVariableRenderer } from "./variable-kind-ui";
 import { BodyToolbar } from "./body-toolbar";
 import { BodySkeleton } from "./message-page-skeleton";
@@ -102,6 +104,7 @@ export function MessageEditor({
   messageKey,
   locale,
   saved,
+  switchRow,
   defaults,
   catalog,
 }: {
@@ -109,6 +112,8 @@ export function MessageEditor({
   locale: "es" | "en";
   /** The admin's version, or null when nothing is saved. */
   saved: MessageTemplateRowView | null;
+  /** The message on this channel, over its languages: what its switch is about. */
+  switchRow: ListRow | undefined;
   defaults: MessageDefaultEntry;
   catalog: MessageCatalogEntry;
 }) {
@@ -151,9 +156,11 @@ export function MessageEditor({
   // "Custom" is a text of the admin's own: a row that holds only the switch
   // is still the default.
   const [hasSaved, setHasSaved] = useState(rowHasText(saved));
-  // Whether the message is switched on. The switch is in the list of messages,
-  // not here: this page only says so when it is off.
-  const enabled = saved ? saved.enabled !== false : true;
+  // Whether the message is switched on, for what the Reset dialog says. The
+  // switch in the header saves on its own and tells it here.
+  const [enabled, setEnabled] = useState(
+    saved ? saved.enabled !== false : true,
+  );
 
   const editorRef = useRef<TiptapEditor | null>(null);
   const lastField = useRef<TextField | "body">("body");
@@ -508,6 +515,9 @@ export function MessageEditor({
         title={tEditor("title", { name: tKeys(messageKey) })}
         actions={
           <>
+            {switchRow && (
+              <MessageToggle row={switchRow} onSaved={setEnabled} />
+            )}
             {actions.reset.shown && (
               <ResetButton
                 label={reset.busy ? resetLabels.working : resetLabels.button}
@@ -551,15 +561,6 @@ export function MessageEditor({
 
       {draft.offered && (
         <DraftBanner onRecover={recoverDraft} onDiscard={draft.discard} />
-      )}
-
-      {!enabled && (
-        <p
-          id="message-off-note"
-          className="text-petroleum-400 -mt-2 max-w-xl text-xs"
-        >
-          {t("offNote")}
-        </p>
       )}
 
       {messageKey === "booking_reminder" && (

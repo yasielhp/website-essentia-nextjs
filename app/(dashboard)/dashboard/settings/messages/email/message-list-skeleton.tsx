@@ -11,7 +11,7 @@ const ROWS = messageListRows([], [], []);
 /**
  * The list of messages while it loads, in the list's own shape: the same card,
  * the same header with its real labels, and one row per message and channel
- * in the same order, each with a switch, a name (and, for an email, its line
+ * in the same order, each with its state, a name (and, for an email, its line
  * of help), a type and a content badge. On a phone, the same cards.
  */
 export function MessageListSkeleton() {
@@ -44,8 +44,8 @@ export function MessageListSkeleton() {
                 key={row.id}
                 className="border-sand-100 border-b align-top last:border-0"
               >
-                <td className="px-5 py-1.5 md:py-2.5">
-                  <div className={`${PULSE} mt-1.5 h-6 w-11 rounded-full`} />
+                <td className="px-5 py-3.5">
+                  <div className={`${PULSE} h-5 w-16 rounded-full`} />
                 </td>
                 <td className="px-5 py-3.5">
                   <div className={`${PULSE} h-4 w-44 rounded`} />
@@ -71,14 +71,12 @@ export function MessageListSkeleton() {
       <ul className="divide-sand-100 divide-y md:hidden">
         {ROWS.map((row) => (
           <li key={row.id} className="flex flex-col gap-3 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <div className={`${PULSE} h-6 w-11 shrink-0 rounded-full`} />
-              <div className={`${PULSE} h-4 w-40 rounded`} />
-            </div>
+            <div className={`${PULSE} h-4 w-40 rounded`} />
             {row.type === "email" && (
               <div className={`${PULSE} h-3 w-full rounded`} />
             )}
             <div className="flex gap-5">
+              <div className={`${PULSE} h-5 w-16 rounded-full`} />
               <div className={`${PULSE} h-5 w-20 rounded-full`} />
               <div className={`${PULSE} h-5 w-24 rounded-full`} />
             </div>

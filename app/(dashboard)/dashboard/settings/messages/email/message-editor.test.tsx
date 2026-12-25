@@ -6,6 +6,8 @@ import es from "../../../../../../messages/es/dashboard.json";
 import { defaultContent } from "@/emails/defaults";
 import { MESSAGE_CATALOG } from "@/lib/messages/catalog";
 import { docTitle } from "@/lib/messages/email-doc";
+import { messageListRows } from "@/lib/messages/list-rows";
+import { editableLocales } from "@/lib/messages/editor-state";
 import type {
   MessageCatalogEntry,
   MessageDefaultEntry,
@@ -77,6 +79,21 @@ function render(
         messageKey={key}
         locale="es"
         saved={saved as MessageTemplateRowView | null}
+        switchRow={messageListRows(
+          saved
+            ? editableLocales(key).map(
+                (locale) =>
+                  ({
+                    ...saved,
+                    key,
+                    channel: "email",
+                    locale,
+                  }) as MessageTemplateRowView,
+              )
+            : [],
+          [],
+          null,
+        ).find((r) => r.key === key && r.type === "email")}
         defaults={defaults(key)}
         catalog={catalogOf(key)}
       />
@@ -84,10 +101,18 @@ function render(
   );
 }
 
+/** What the switch in the header says: its word and whether it is on. */
+const stateOf = (html: string) => {
+  const top = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+  return {
+    word: />(Activo|Inactivo)</.exec(top)?.[1],
+    checked: /role="switch" aria-checked="(true|false)"/.exec(top)?.[1],
+  };
+};
+
 describe("the page of the reminder", () => {
-  test("has no switch of its own any more, and keeps the way to WhatsApp reminders as a note", () => {
+  test("keeps the way to WhatsApp reminders as a note", () => {
     const html = render("booking_reminder", null);
-    expect(html).not.toContain('role="switch"');
     expect(html).not.toContain("Enviar el recordatorio por correo");
     expect(html).not.toContain("reminder-switch-note");
     expect(html).toContain(
@@ -111,9 +136,7 @@ describe("the page of the reminder", () => {
 });
 
 describe("a message that is switched off", () => {
-  const OFF_NOTE =
-    "Este mensaje está apagado: no se envía. Actívalo en la lista de Mensajes.";
-  test("any message says so, discreetly, and has no switch to turn it on here", () => {
+  test("its switch, in the header, is off, and says so in a word", () => {
     for (const key of [
       "booking_reminder",
       "booking_confirmed",
@@ -121,19 +144,26 @@ describe("a message that is switched off", () => {
       "consent_request",
     ] as const) {
       const html = render(key, { enabled: false });
-      expect(html).toContain(OFF_NOTE);
-      expect(html).not.toContain('role="switch"');
+      expect(stateOf(html)).toEqual({ word: "Inactivo", checked: "false" });
       // A switch alone is not the admin's text, and is not a Reset to offer.
       expect(html).not.toContain("Personalizado");
       expect(html).not.toContain("Restablecer");
     }
   });
-  test("on, or with no row, the page says nothing about it", () => {
+  test("on, or with no row, it is on", () => {
     for (const saved of [null, { enabled: true }]) {
-      expect(render("booking_confirmed", saved as never)).not.toContain(
-        "está apagado",
-      );
+      expect(stateOf(render("booking_confirmed", saved as never))).toEqual({
+        word: "Activo",
+        checked: "true",
+      });
     }
+  });
+  test("there is one switch, named after the message, before Save, and turning off is not asked until it is pressed", () => {
+    const html = render("booking_confirmed", null);
+    expect(html.match(/role="switch"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Activar Reserva confirmada, correo"');
+    expect(html.indexOf('role="switch"')).toBeLessThan(html.indexOf("Guardar"));
+    expect(html).not.toContain("<dialog");
   });
   test("a switched-off message with a text of its own still offers Reset", () => {
     const html = render("booking_confirmed", {
@@ -141,14 +171,13 @@ describe("a message that is switched off", () => {
       subject: "Mío",
     });
     expect(html).toContain("Restablecer");
-    expect(html).toContain(OFF_NOTE);
+    expect(stateOf(html).checked).toBe("false");
   });
 });
 
 describe("the page of any other email", () => {
-  test("has no switch, and a default one has no Reset", () => {
+  test("a default one has no Reset", () => {
     const html = render("booking_confirmed", null);
-    expect(html).not.toContain('role="switch"');
     expect(html).not.toContain("Restablecer");
     expect(html).toContain("Enviarme prueba");
   });

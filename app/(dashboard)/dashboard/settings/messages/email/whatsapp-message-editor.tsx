@@ -1,6 +1,8 @@
 "use client";
 
 import { LanguageSwitch } from "./language-switch";
+import { MessageToggle } from "./message-toggle";
+import type { ListRow } from "@/lib/messages/list-rows";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -65,12 +67,15 @@ export function WhatsAppMessageEditor({
   messageKey,
   locale,
   saved,
+  switchRow,
   templates,
   canTest,
 }: {
   messageKey: MessageKey;
   locale: Locale;
   saved: MessageTemplateRowView | null;
+  /** The message on this channel, over its languages: what its switch is about. */
+  switchRow: Extract<ListRow, { type: "whatsapp" }> | undefined;
   templates: WhatsAppTemplateRow[];
   /** False when the server has no WhatsApp account to send through. */
   canTest: boolean;
@@ -262,6 +267,16 @@ export function WhatsAppMessageEditor({
         }}
         actions={
           <>
+            {switchRow && (
+              <MessageToggle
+                row={{
+                  ...switchRow,
+                  // A template saved on this page unlocks it without a reload.
+                  hasTemplate:
+                    switchRow.hasTemplate || baseline.templateId !== null,
+                }}
+              />
+            )}
             {actions.reset.shown && (
               <ResetButton
                 label={reset.busy ? resetLabels.working : resetLabels.button}

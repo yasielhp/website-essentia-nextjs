@@ -48,10 +48,10 @@ const ROWS = MESSAGE_KEYS.length + 2;
 describe("the list of messages", () => {
   const html = render([]);
 
-  test("every row is one link to its own page, and one switch: nothing else to press", () => {
-    // The table and the cards each carry one switch per row, and no other button.
-    expect(html.match(/<button/g)).toHaveLength(ROWS * 2);
-    expect(html.match(/role="switch"/g)).toHaveLength(ROWS * 2);
+  test("every row is one link to its own page, and nothing else to press", () => {
+    // The switch is on the page of the message, not here.
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain('role="switch"');
     const links = [
       ...html.matchAll(/href="(\/dashboard\/settings\/messages\/[^"]+)"/g),
     ].map((m) => m[1]);
@@ -75,7 +75,7 @@ describe("the list of messages", () => {
     expect(html).not.toContain("Reserva recibida");
   });
 
-  test("no test button and no reset: the switch is the only control a row has", () => {
+  test("no test button and no reset: a row has no control", () => {
     expect(html).not.toContain("Enviarme prueba");
     expect(html).not.toContain("Restablecer");
     expect(html).not.toContain("Quitar");
@@ -89,7 +89,7 @@ describe("the list of messages", () => {
     expect(html).not.toMatch(/aria-label="[^"]*(Español|Inglés)"/);
   });
 
-  test("the status never says 'Apagado': the switch says it, once", () => {
+  test("the content never says 'Apagado': the state says it, once", () => {
     const off = render([row({ enabled: false })]);
     expect(off).not.toContain("Apagado");
     expect(html).not.toContain("Apagado");
@@ -138,12 +138,10 @@ describe("the list on a phone and on a wide screen", () => {
     expect(new Set(names(cards)).size).toBe(names(cards).length);
   });
 
-  test("a card names each fact, since there is no header: type and content", () => {
+  test("a card names each fact, since there is no header: state, type and content", () => {
     expect(cards).toContain("Tipo:");
     expect(cards).toContain("Contenido:");
-    // The switch is up by the title, not a fact among the others.
-    expect(cards).not.toContain("Activo:");
-    expect(cards).not.toContain("Estado:");
+    expect(cards).toContain("Estado:");
     expect(cards).not.toContain("Idioma");
     expect(table).not.toContain("Tipo:");
   });
@@ -160,7 +158,7 @@ describe("the list on a phone and on a wide screen", () => {
     for (const cls of items) expect(cls).toContain("cursor-pointer");
   });
 
-  test("there is no column of actions: four columns (the first is the switch), and the row is what opens the message", () => {
+  test("there is no column of actions: four columns (the first is the state), and the row is what opens the message", () => {
     expect(html).not.toContain("Acciones");
     expect(table.match(/<th[^>]*scope="col"/g)).toHaveLength(4);
     const rows = [...table.matchAll(/<tr [^>]*class="([^"]*)"/g)]
@@ -193,11 +191,6 @@ describe("the list on a phone and on a wide screen", () => {
     expect(html).not.toContain("· WhatsApp");
   });
 
-  test("each card has its switch and no other button", () => {
-    expect(cards.match(/<button/g)).toHaveLength(ROWS);
-    expect(cards.match(/role="switch"/g)).toHaveLength(ROWS);
-  });
-
   test("the long state of a WhatsApp row can wrap", () => {
     const wa = cards.slice(cards.indexOf("Sin configurar"));
     expect(wa.slice(0, 5)).toBe("Sin c");
@@ -218,14 +211,14 @@ describe("the list says nothing about where reminders are set up", () => {
   });
 });
 
-describe("the columns: the switch (State), message, type and content", () => {
+describe("the columns: state, message, type and content", () => {
   const html = render([]);
   const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
   const headers = [...table.matchAll(/<th[^>]*scope="col"[^>]*>([^<]*)</g)].map(
     (m) => m[1],
   );
 
-  test("State (the switch) first, then Message, Type and Content, and no Language column", () => {
+  test("State first, then Message, Type and Content, and no Language column", () => {
     expect(headers).toEqual(["Estado", "Mensaje", "Tipo", "Contenido"]);
     expect(table).not.toContain("Idioma");
     expect(table).not.toContain("Español");
@@ -346,178 +339,82 @@ describe("the colour of the type badge", () => {
   });
 });
 
-describe("the switch of each row", () => {
-  const switches = (html: string) =>
-    [...html.matchAll(/<button[^>]*role="switch"[^>]*>/g)].map((m) => m[0]);
-  const label = (tag: string) => /aria-label="([^"]+)"/.exec(tag)?.[1];
-  const checked = (tag: string) => /aria-checked="(true|false)"/.exec(tag)?.[1];
-  const tableOf = (html: string) =>
-    html.slice(html.indexOf("<table"), html.indexOf("</table>"));
-
-  const REASON = "Configura la plantilla de WhatsApp para poder activarlo.";
-  const locked = (tag: string) => /aria-disabled="true"/.test(tag);
-
-  test("with nothing saved, every email row is on; each switch has its own name: message and channel", () => {
-    const html = tableOf(render([]));
-    const all = switches(html);
-    expect(all).toHaveLength(ROWS);
-    const email = all.filter((t) => !label(t)?.includes("WhatsApp"));
-    expect(email).toHaveLength(MESSAGE_KEYS.length);
-    expect(email.every((tag) => checked(tag) === "true")).toBe(true);
-    expect(email.some(locked)).toBe(false);
-    const names = all.map(label);
-    expect(new Set(names).size).toBe(ROWS);
-    expect(names).toContain("Activar Reserva cambiada de fecha, correo");
-    expect(names).toContain("Activar Reserva confirmada, correo");
-  });
-
-  test("a WhatsApp row that is not set up shows OFF and cannot be pressed, and its name says why", () => {
-    const html = tableOf(render([]));
-    const wa = switches(html).filter((t) => label(t)?.includes("WhatsApp"));
-    expect(wa).toHaveLength(2);
-    for (const tag of wa) {
-      expect(checked(tag)).toBe("false");
-      expect(locked(tag)).toBe(true);
-      expect(label(tag)).toContain(REASON);
-    }
-    expect(wa.map(label)).toContain(
-      `Activar Reserva confirmada, WhatsApp. ${REASON}`,
+describe("the state of each row", () => {
+  /** The first cell of each row of the table, by the name of its link. */
+  const states = (rows: MessageTemplateRowView[]) => {
+    const html = render(rows);
+    const body = html.slice(html.indexOf("<tbody"), html.indexOf("</tbody>"));
+    return new Map(
+      body
+        .split("<tr ")
+        .slice(1)
+        .map((tr) => [
+          /aria-label="([^"]+)"/.exec(tr)![1]!,
+          tr.slice(tr.indexOf("<td"), tr.indexOf("</td>")),
+        ]),
     );
-    // Nothing is written to show it: it is how it is drawn.
-    expect(html).not.toContain("<dialog");
+  };
+  const text = (cell: string | undefined) =>
+    (cell ?? "").replace(/<[^>]*>/g, "").replace(/^.*>/, "");
+  const PAID = "Editar Pago de la reserva confirmado";
+  const PAID_WA = "Editar el WhatsApp de Pago de la reserva confirmado";
+  const wa = (over: Partial<MessageTemplateRowView>) =>
+    row({ key: "booking_paid", channel: "whatsapp", ...over });
+
+  test("with nothing saved every email is on, and a WhatsApp with no template is off", () => {
+    const all = [...states([])];
+    expect(all).toHaveLength(ROWS);
+    for (const [name, cell] of all) {
+      expect(`${name}: ${text(cell)}`).toBe(
+        `${name}: ${name.includes("WhatsApp") ? "Inactivo" : "Activo"}`,
+      );
+    }
   });
 
-  test("a template saved in any language enables it, and it shows what is saved: on by default, off if it was switched off", () => {
-    const wa = (over: Partial<MessageTemplateRowView>) =>
-      row({ key: "booking_paid", channel: "whatsapp", ...over });
-    const find = (rows: MessageTemplateRowView[]) =>
-      switches(tableOf(render(rows))).find((t) =>
-        label(t)?.startsWith("Activar Pago de la reserva confirmado, WhatsApp"),
-      )!;
-    const on = find([wa({ locale: "es", whatsapp_template_id: "tpl-1" })]);
-    expect(locked(on)).toBe(false);
-    expect(checked(on)).toBe("true");
-    expect(label(on)).toBe("Activar Pago de la reserva confirmado, WhatsApp");
-    const off = find([
+  test("a message switched off in its languages is off, and only that one", () => {
+    const all = states([
+      row({ key: "booking_paid", locale: "es", enabled: false }),
+      row({ key: "booking_paid", locale: "en", enabled: false }),
+    ]);
+    expect(text(all.get(PAID))).toBe("Inactivo");
+    expect(
+      [...all].filter(
+        ([name, cell]) =>
+          !name.includes("WhatsApp") && text(cell) === "Inactivo",
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("the reminder has one language: off in it is off", () => {
+    const all = states([row({ key: "booking_reminder", enabled: false })]);
+    expect(text(all.get("Editar Recordatorio de la cita"))).toBe("Inactivo");
+  });
+
+  test("a WhatsApp with a template says what is saved, apart from the email", () => {
+    const on = states([wa({ whatsapp_template_id: "tpl-1" })]);
+    expect(text(on.get(PAID_WA))).toBe("Activo");
+    const off = states([
       wa({ locale: "es", whatsapp_template_id: "tpl-1", enabled: false }),
       wa({ locale: "en", whatsapp_template_id: "tpl-2", enabled: false }),
     ]);
-    expect(locked(off)).toBe(false);
-    expect(checked(off)).toBe("false");
+    expect(text(off.get(PAID_WA))).toBe("Inactivo");
+    expect(text(off.get(PAID))).toBe("Activo");
   });
 
-  test("the configuration removed from a row that was switched off by hand: still off, and locked again", () => {
-    const wa = (locale: "es" | "en") =>
-      row({
-        key: "booking_paid",
-        channel: "whatsapp",
-        locale,
-        enabled: false,
-        whatsapp_template_id: null,
-      });
-    const tag = switches(tableOf(render([wa("es"), wa("en")]))).find((t) =>
-      label(t)?.startsWith("Activar Pago de la reserva confirmado, WhatsApp"),
-    )!;
-    expect(checked(tag)).toBe("false");
-    expect(locked(tag)).toBe(true);
-  });
-
-  test("the switch is the first column of the table and sits up by the title on a card", () => {
-    const html = render([]);
-    const table = tableOf(html);
-    const firstRow = table.slice(table.indexOf("<tbody"));
-    expect(firstRow.indexOf('role="switch"')).toBeLessThan(
-      firstRow.indexOf("data-row-link"),
-    );
-    const cards = html.slice(html.indexOf('<ul class="divide-sand-100'));
-    const card = cards.slice(0, cards.indexOf("Tipo:"));
-    expect(card).toContain('role="switch"');
-    expect(card.indexOf("data-row-link")).toBeGreaterThan(-1);
-  });
-
-  test("a row saved off is off, with a single switch for both languages and nothing said in the status", () => {
-    const html = tableOf(
-      render([
-        row({ key: "booking_paid", locale: "es", enabled: false }),
-        row({ key: "booking_paid", locale: "en", enabled: false }),
-      ]),
-    );
-    const tag = switches(html).find(
-      (t) => label(t) === "Activar Pago de la reserva confirmado, correo",
-    )!;
-    expect(checked(tag)).toBe("false");
-    // Only that row is off.
-    expect(
-      switches(html).filter((t) => checked(t) === "false" && !locked(t)),
-    ).toHaveLength(1);
-    expect(html).not.toContain("Apagado");
-  });
-
-  test("the languages that disagree (old data): off, naming the language that is off", () => {
-    const html = tableOf(
-      render([row({ key: "booking_paid", locale: "en", enabled: false })]),
-    );
-    const tag = switches(html).find(
-      (t) => label(t) === "Activar Pago de la reserva confirmado, correo",
-    )!;
-    expect(checked(tag)).toBe("false");
-    expect(html).toContain("Apagado en Inglés");
-  });
-
-  test("the reminder has one language: its switch is the same as any other", () => {
-    const html = tableOf(
-      render([row({ key: "booking_reminder", locale: "es", enabled: false })]),
-    );
-    const tag = switches(html).find(
-      (t) => label(t) === "Activar Recordatorio de la cita, correo",
-    )!;
-    expect(checked(tag)).toBe("false");
-    expect(html).not.toContain("Apagado en");
-  });
-
-  test("email and WhatsApp are two switches", () => {
-    const html = tableOf(
-      render([
-        row({
-          key: "booking_confirmed",
-          channel: "whatsapp",
-          locale: "es",
-          enabled: false,
-          whatsapp_template_id: "tpl-1",
-        }),
-        row({
-          key: "booking_confirmed",
-          channel: "whatsapp",
-          locale: "en",
-          enabled: false,
-          whatsapp_template_id: "tpl-2",
-        }),
-      ]),
-    );
-    const byName = (n: string) => switches(html).find((t) => label(t) === n)!;
-    expect(checked(byName("Activar Reserva confirmada, WhatsApp"))).toBe(
-      "false",
-    );
-    expect(checked(byName("Activar Reserva confirmada, correo"))).toBe("true");
-  });
-
-  test("each switch is a button of at least 44 px on a phone, and the question to turn off is not in the page until it is asked", () => {
-    const html = render([]);
-    for (const tag of switches(html)) expect(tag).toContain("min-h-11");
-    expect(html).not.toContain("<dialog");
-    expect(html).not.toContain('role="alertdialog"');
+  test("languages that disagree (old data) name the one that is off", () => {
+    const all = states([
+      row({ key: "booking_paid", locale: "en", enabled: false }),
+    ]);
+    expect(text(all.get(PAID))).toBe("Apagado en Inglés");
   });
 });
 
-describe("a click on the switch does not open the row", () => {
-  const fake = (inControl: boolean) => {
+describe("a click on a row", () => {
+  const fake = (onLink: boolean) => {
     let opened = 0;
     const link = { href: "/x", click: () => (opened += 1) };
     const event = {
-      target: {
-        closest: (selector: string) =>
-          inControl && /button|switch/.test(selector) ? {} : null,
-      },
+      target: { closest: () => (onLink ? {} : null) },
       currentTarget: { querySelector: () => link },
       metaKey: false,
       ctrlKey: false,
@@ -526,13 +423,13 @@ describe("a click on the switch does not open the row", () => {
     return { event: event as never, opened: () => opened };
   };
 
-  test("a click inside the switch is the switch's alone", () => {
+  test("on the link itself is the link's alone: it is not opened twice", () => {
     const f = fake(true);
     openRow(f.event);
     expect(f.opened()).toBe(0);
   });
 
-  test("a click anywhere else on the row still opens it", () => {
+  test("anywhere else opens the message", () => {
     const f = fake(false);
     openRow(f.event);
     expect(f.opened()).toBe(1);

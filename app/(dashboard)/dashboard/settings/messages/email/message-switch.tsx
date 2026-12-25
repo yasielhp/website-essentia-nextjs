@@ -3,8 +3,8 @@
 import { useTooltip } from "@/components/ui/tooltip";
 
 /**
- * The switch of a row of the list of Messages: a switch to the keyboard and to a
- * screen reader (`role="switch"`, named by what it does for THIS row), at least
+ * A switch that saves on its own (a message, a coupon, a welcome window): a switch to the keyboard and to a
+ * screen reader (`role="switch"`, named by what it does for THIS one), at least
  * 44 px to touch on a phone. The press is its own: it never reaches the row, so
  * it does not open the message. While it saves it says so and cannot be pressed
  * twice.

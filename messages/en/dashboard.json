@@ -3758,7 +3758,6 @@
       "resetDone": "Message reset",
       "resetNothing": "There was nothing to reset",
       "resetKeptDisabled": "Reset. The message is still switched off.",
-      "offNote": "This message is switched off: it is not sent. Switch it on in the list of Messages.",
       "reminder": {
         "note": "Always sent in Spanish: a booking does not keep the client's language.",
         "forWhatsApp": "For WhatsApp reminders, create an Appointment notice in Campaigns."
@@ -3952,6 +3951,8 @@
         "discard": "Discard"
       },
       "switch": {
+        "on": "On",
+        "off": "Off",
         "needsSetup": "Set up the WhatsApp template to turn it on.",
         "label": "Switch on {name}, {type}",
         "turnedOn": "Message switched on",

@@ -14,6 +14,8 @@ import type {
 import { useWhatsAppTemplates } from "../../../campaigns/_form/use-whatsapp-templates";
 import { useEmailActionToast } from "./action-error";
 import { MessageEditor } from "./message-editor";
+import { MessageToggle } from "./message-toggle";
+import { messageListRows, type ListRow } from "@/lib/messages/list-rows";
 import { MessagePageHeader, ResetControl } from "./page-parts";
 import { MessagePageSkeleton } from "./message-page-skeleton";
 import { WhatsAppMessageEditor } from "./whatsapp-message-editor";
@@ -72,6 +74,19 @@ function useLoadedMessages(): Loaded & { reload: () => void } {
     setAttempt((n) => n + 1);
   }, []);
   return { ...state, reload };
+}
+
+/** The message on one channel as the list counts it: what its switch is about. */
+function switchRowOf<T extends ListRow["type"]>(
+  rows: MessageTemplateRowView[],
+  key: MessageKey,
+  type: T,
+) {
+  // The templates only decide what the list says of the content, not the switch.
+  return messageListRows(rows, [], null).find(
+    (row): row is Extract<ListRow, { type: T }> =>
+      row.key === key && row.type === type,
+  );
 }
 
 const FRAME = "px-6 py-8 lg:px-10";
@@ -156,11 +171,17 @@ export function EmailMessagePage({
     );
   }
 
+  const switchRow = switchRowOf(loaded.rows, messageKey, "email");
+
   // A row whose text cannot be read is not edited: it is put back to the default.
   if (saved?.corrupt) {
     return (
       <div className={`${FRAME} flex flex-col gap-6`}>
-        <MessagePageHeader title={title} describedBy="message-corrupt" />
+        <MessagePageHeader
+          title={title}
+          describedBy="message-corrupt"
+          actions={switchRow && <MessageToggle row={switchRow} />}
+        />
         <p
           id="message-corrupt"
           role="alert"
@@ -198,6 +219,7 @@ export function EmailMessagePage({
         messageKey={messageKey}
         locale={locale}
         saved={saved}
+        switchRow={switchRow}
         defaults={defaults}
         catalog={catalog}
       />
@@ -247,6 +269,7 @@ export function WhatsAppMessagePage({
         messageKey={messageKey}
         locale={locale}
         saved={saved}
+        switchRow={switchRowOf(loaded.rows, messageKey, "whatsapp")}
         templates={templates.templates}
         canTest={templates.configured}
       />

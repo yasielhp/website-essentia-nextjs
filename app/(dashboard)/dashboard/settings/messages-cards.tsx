@@ -19,8 +19,8 @@ const MESSAGES_CARD_ID = MESSAGES_ANCHOR;
 const WHATSAPP_TEMPLATES_CARD_ID = WHATSAPP_TEMPLATES_ANCHOR;
 
 /**
- * "Automatic messages": every message the centre sends on its own, with its
- * switch, its state and the way to its page. A card of Settings like the others
+ * "Automatic messages": every message the centre sends on its own, with
+ * its state and the way to its page. A card of Settings like the others
  * (its own heading, then its content). Nothing is read until the card is near
  * the screen, so opening Settings does not pay for it.
  */
