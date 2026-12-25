@@ -304,6 +304,26 @@ describe("the card the recipient gets", () => {
       expect(html).toContain("Espira");
     });
 
+    test(`${locale}: it is 16:9, with the treatment's picture behind, and grows with a long dedication`, () => {
+      const face = (item: GiftCatalogItem) =>
+        render(
+          <GiftCardFace
+            item={item}
+            senderName=""
+            recipientName=""
+            message=""
+          />,
+          locale,
+        );
+      const html = face({ ...body, image: "/images/espira.webp" });
+      const card = html.slice(0, html.indexOf(">"));
+      expect(card).toContain("aspect-video");
+      // Hiding its overflow would pin it to 16:9 and cut the words.
+      expect(card).not.toContain("overflow-hidden");
+      expect(html).toContain("espira.webp");
+      expect(face({ ...body, image: null })).not.toContain("<img");
+    });
+
     test(`${locale}: a dedication is text, never markup`, () => {
       const html = render(
         <GiftCardFace
