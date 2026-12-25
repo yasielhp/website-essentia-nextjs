@@ -96,7 +96,7 @@ function MobileSlider({
   items: TestimonialItem[];
 }) {
   return (
-    <div className="px-5 md:hidden">
+    <div className="mt-8 px-5 md:hidden">
       <div
         ref={mobileTrackRef}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2"
