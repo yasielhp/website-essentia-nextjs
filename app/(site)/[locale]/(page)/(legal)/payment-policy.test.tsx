@@ -1126,6 +1126,21 @@ describe("the Terms, on gift cards", () => {
     }
   });
 
+  test("a drip the assessment rules out moves to another treatment, and the withdrawal stands", () => {
+    expect(termsEs).toContain(
+      "el importe de la tarjeta se usará en cualquier otro tratamiento",
+    );
+    expect(termsEs).toContain(
+      "no se devuelve en dinero. Esto no afecta al derecho de desistimiento",
+    );
+    expect(termsEn).toContain(
+      "the amount of the card will be used for any other treatment",
+    );
+    expect(termsEn).toContain(
+      "it is not refunded in money. This does not affect the right of withdrawal",
+    );
+  });
+
   test("say one session of one treatment, the price of the day fixed at the purchase, and digital only", () => {
     expect(termsEs).toContain(
       "da derecho a una sesión del tratamiento que figura en ella; no es un importe en dinero",
