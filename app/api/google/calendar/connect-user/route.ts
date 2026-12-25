@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { getGoogleAuthUrl } from "@/lib/google-calendar";
 import { requireApiRole, toAuthErrorResponse } from "@/lib/auth-guard";
-import { signState } from "@/lib/oauth-state";
+import { startCalendarOAuth } from "@/lib/calendar-oauth";
 import { listStaffServiceIds } from "@/services/calendar-config.service";
 
 /**
@@ -76,5 +75,5 @@ export async function POST(request: Request) {
     ? `staffsvc__${staffId}__${serviceId}__${encodeURIComponent(returnTo)}`
     : `user__${staffId}__${encodeURIComponent(returnTo)}`;
 
-  return NextResponse.json({ url: getGoogleAuthUrl(signState(state)) });
+  return startCalendarOAuth(state);
 }

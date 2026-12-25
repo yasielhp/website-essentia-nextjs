@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { exchangeCodeForTokens } from "@/lib/google-calendar";
-import { verifyState } from "@/lib/oauth-state";
+import { finishCalendarOAuth } from "@/lib/calendar-oauth";
 import { getAppUrl } from "@/lib/env";
 
 /**
  * Google OAuth callback. Public by necessity — Google calls it — but it only
- * acts on a `state` this server signed, so it cannot be used to rebind a
- * service's calendar to an attacker's Google account.
+ * acts on a `state` this server signed, for the browser that started the flow
+ * (`finishCalendarOAuth`), so it cannot be used to rebind a service's calendar
+ * to an attacker's Google account, nor to collect somebody else's.
  */
 
 function redirectTo(path: string, params: Record<string, string> = {}) {
@@ -24,19 +25,16 @@ export async function GET(request: NextRequest) {
   const signedState = searchParams.get("state");
   const errorParam = searchParams.get("error");
 
-  const state = verifyState(signedState);
+  const state = finishCalendarOAuth(request, signedState);
 
   const isStaffSvcFlow = state?.startsWith("staffsvc__") ?? false;
   // Legacy `user__` links may still be in flight.
   const isUserFlow = !isStaffSvcFlow && (state?.startsWith("user__") ?? false);
 
-  const errorRedirectBase =
-    isStaffSvcFlow || isUserFlow
-      ? "/dashboard/account"
-      : "/dashboard/bookings/settings";
+  const errorRedirectBase = "/dashboard/account";
 
   if (errorParam) {
-    return redirectTo(errorRedirectBase, { error: errorParam });
+    return redirectTo(errorRedirectBase, { error: "access_denied" });
   }
 
   if (!code || !signedState) {
@@ -44,7 +42,8 @@ export async function GET(request: NextRequest) {
   }
 
   if (!state) {
-    // Unsigned, tampered or expired state — never exchange the code.
+    // Unsigned, tampered or expired state, or another browser's: never
+    // exchange the code.
     return redirectTo(errorRedirectBase, { error: "invalid_state" });
   }
 
@@ -129,7 +128,7 @@ export async function GET(request: NextRequest) {
         { onConflict: "service_id" },
       );
 
-    return redirectTo("/dashboard/bookings/settings", { connected: "1" });
+    return redirectTo(errorRedirectBase, { calendar_connected: "1" });
   } catch (err) {
     console.error("[google/calendar/callback] error:", err);
     return redirectTo(errorRedirectBase, { error: "token_exchange_failed" });

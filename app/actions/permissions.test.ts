@@ -85,6 +85,7 @@ beforeEach(() => {
     ],
     race_registrations: [{ id: "r-1", contact_id: "c-1" }],
     education_registrations: [{ id: "e-1", contact_id: "c-1" }],
+    booking_calendar_mirrors: [],
     whatsapp_templates: [
       { id: UUID, name: "t", language: "es", status: "draft" },
     ],
@@ -248,10 +249,25 @@ describe("what the allowed call does", () => {
     const own = await a.removeAccess.removeUserAccess(admin.token, admin.id);
     expect(own.error).toBeTruthy();
     untouched();
-    await a.removeAccess.removeUserAccess(admin.token, "other");
-    expect(h.rows("profiles").find((p) => p.id === "other")!.role).toBe(
-      "contact",
+    h.rows("booking_calendar_mirrors").push(
+      { id: "m-1", owner_id: "other" },
+      { id: "m-2", owner_id: admin.id },
     );
+    await a.removeAccess.removeUserAccess(admin.token, "other");
+    // Her role, her Google calendar and her assistants: all of it goes.
+    expect(h.rows("profiles").find((p) => p.id === "other")).toMatchObject({
+      role: "contact",
+      google_access_token: null,
+      google_refresh_token: null,
+      google_connected_email: null,
+    });
+    expect(h.rows("booking_calendar_mirrors").map((m) => m.id)).toEqual([
+      "m-2",
+    ]);
+    const revoked = (id: string) =>
+      h.rows("oauth_tokens").find((t) => t.id === id)!.revoked_at;
+    expect(revoked("conn-other")).toBeTruthy();
+    expect(revoked("conn-staff")).toBeNull();
     expect(h.rows("profiles").find((p) => p.id === admin.id)!.role).toBe(
       "admin",
     );

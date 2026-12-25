@@ -48,6 +48,7 @@ beforeEach(() => {
     profiles: [
       {
         id: "p-1",
+        role: "staff",
         google_access_token: "mine",
         google_refresh_token: "refresh",
         google_token_expires_at: later(),
@@ -92,4 +93,10 @@ describe.each([
     expect(await get()).toBeNull();
     expect(row().google_access_token).toBe(stored);
   });
+});
+
+test("somebody who left the team has no calendar for bookings, whatever is stored", async () => {
+  h.rows("profiles")[0]!.role = "contact";
+  expect(await google.getStaffAccessToken("p-1")).toBeNull();
+  expect(asked).toEqual([]);
 });

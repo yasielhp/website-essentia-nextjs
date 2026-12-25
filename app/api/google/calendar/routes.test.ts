@@ -59,7 +59,6 @@ beforeAll(async () => {
     "connect-user",
     "disconnect",
     "disconnect-user",
-    "event",
     "freebusy",
     "staff-services",
     "sync",
@@ -119,15 +118,6 @@ function call(
   );
 }
 
-const event = {
-  service_id: "manual-therapies",
-  event_id: "e-1",
-  summary: "s",
-  date: "2026-12-29",
-  time: "10:00",
-  duration_minutes: 60,
-};
-
 const OUT: Who[] = ["anonymous", "contact"];
 const NOT_ADMIN: Who[] = [...OUT, "partner", "staff"];
 
@@ -142,9 +132,6 @@ const refused: [string, string, Who[], Parameters<typeof call>[3]?][] = [
   ["sync", "POST", NOT_ADMIN, { body: { service_id: "manual-therapies" } }],
   ["sync-all", "POST", NOT_ADMIN],
   ["configs", "GET", OUT],
-  ["event", "POST", OUT, { body: event }],
-  ["event", "PATCH", OUT, { body: event }],
-  ["event", "DELETE", OUT, { body: event }],
   [
     "connect-user",
     "POST",
@@ -257,13 +244,16 @@ describe("what the allowed call does", () => {
 
 describe("the callback Google calls", () => {
   const realFetch = globalThis.fetch;
-  const callback = async (state: string) => {
+  const callback = async (state: string, cookie?: string) => {
     globalThis.fetch = (async () =>
       Response.json({ email: "me@example.test" })) as unknown as typeof fetch;
     try {
-      return await call("callback", "GET", "anonymous", {
-        query: `?code=c&state=${encodeURIComponent(state)}`,
-      });
+      return await routes.callback!.GET!(
+        new NextRequest(
+          `https://shop.example.test/api/google/calendar/callback?code=c&state=${encodeURIComponent(state)}`,
+          { headers: cookie ? { cookie } : {} },
+        ),
+      );
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -279,11 +269,38 @@ describe("the callback Google calls", () => {
     expect(h.state.writes).toEqual([]);
   });
 
-  test("a signed state stores the tokens on what it names", async () => {
-    const { signState } = await import("@/lib/oauth-state");
+  /** Starts a connection, and hands back what Google and the browser hold. */
+  async function started() {
     const staff = h.as("staff");
-    await callback(signState(`user__${staff.id}__%2Fdashboard%2Faccount`));
+    const res = await call("connect-user", "POST", "staff", {
+      body: { staff_id: staff.id, return_to: "/dashboard/account" },
+    });
+    const { url } = (await res.json()) as { url: string };
+    return {
+      staff,
+      state: new URL(url).searchParams.get("state")!,
+      cookie: res.headers.get("set-cookie")!.split(";")[0]!,
+      attributes: res.headers.get("set-cookie")!,
+    };
+  }
+
+  test("the browser that started it stores the tokens on what it names", async () => {
+    const { staff, state, cookie, attributes } = await started();
+    expect(attributes).toContain("HttpOnly");
+    expect(attributes.toLowerCase()).toContain("samesite=lax");
+    const res = await callback(state, cookie);
+    expect(res.headers.get("location")).toContain("calendar_connected=1");
     expect(h.state.writes.map((w) => w.table)).toEqual(["profiles"]);
     expect(h.state.writes[0]!.rows.map((r) => r.id)).toEqual([staff.id]);
+  });
+
+  test("a colleague sent to Google with somebody else's address gives nothing away", async () => {
+    const mine = await started();
+    const theirs = await started();
+    for (const cookie of [undefined, theirs.cookie]) {
+      const res = await callback(mine.state, cookie);
+      expect(res.headers.get("location")).toContain("error=invalid_state");
+    }
+    expect(h.state.writes).toEqual([]);
   });
 });

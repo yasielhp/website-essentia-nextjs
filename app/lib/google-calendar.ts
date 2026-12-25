@@ -1,3 +1,4 @@
+import { DASHBOARD_ROLES } from "@/lib/auth-guard";
 import { getAdminClient } from "@/lib/insforge-admin";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -303,6 +304,7 @@ export async function getValidAccessToken(
 }
 
 type ProfileTokenRow = {
+  role?: string | null;
   google_access_token: string | null;
   google_refresh_token: string | null;
   google_token_expires_at: string | null;
@@ -323,7 +325,7 @@ export async function getStaffAccessToken(
   const { data, error } = await adminClient.database
     .from("profiles")
     .select(
-      "google_access_token, google_refresh_token, google_token_expires_at",
+      "role, google_access_token, google_refresh_token, google_token_expires_at",
     )
     .eq("id", staffId)
     .single<ProfileTokenRow>();
@@ -331,6 +333,8 @@ export async function getStaffAccessToken(
   if (
     error ||
     !data ||
+    // Bookings carry clients' details: nobody outside the team gets them.
+    !(DASHBOARD_ROLES as readonly string[]).includes(data.role ?? "") ||
     !data.google_access_token ||
     !data.google_refresh_token
   ) {
