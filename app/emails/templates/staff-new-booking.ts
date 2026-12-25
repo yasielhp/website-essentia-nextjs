@@ -1,4 +1,4 @@
-import { emailBase } from "./_base";
+import { emailBase, escapeHtml } from "./_base";
 
 export function staffNewBookingEmail({
   clientName,
@@ -39,13 +39,13 @@ export function staffNewBookingEmail({
       ([label, value], i) => `
     <tr>
       <td style="padding:6px 0;${i < rows.length - 1 ? "border-bottom:1px solid #d7dbd9;" : ""}font-size:14px;color:#4a6767;width:40%;">${label}</td>
-      <td style="padding:6px 0;${i < rows.length - 1 ? "border-bottom:1px solid #d7dbd9;" : ""}font-size:14px;font-weight:500;color:#103838;">${value}</td>
+      <td style="padding:6px 0;${i < rows.length - 1 ? "border-bottom:1px solid #d7dbd9;" : ""}font-size:14px;font-weight:500;color:#103838;">${escapeHtml(value)}</td>
     </tr>`,
     )
     .join("");
 
   return emailBase({
-    preheader: `New booking request from ${clientName} for ${service} on ${date}.`,
+    preheader: `New booking request from ${escapeHtml(clientName)} for ${escapeHtml(service)} on ${date}.`,
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">New booking</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">

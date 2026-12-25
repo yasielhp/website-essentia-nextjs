@@ -1,4 +1,4 @@
-import { emailBase } from "./_base";
+import { emailBase, escapeHtml } from "./_base";
 
 /**
  * The email a lock sends.
@@ -43,7 +43,7 @@ export function accountLockedEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Cuenta bloqueada</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Hemos bloqueado tu cuenta, ${name}.
+          Hemos bloqueado tu cuenta, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 16px;font-size:16px;color:#335554;line-height:1.6;">
           Se han hecho ${attempts} intentos fallidos de acceso a tu cuenta, el último a las ${time}. Por seguridad la hemos bloqueado temporalmente.
@@ -67,7 +67,7 @@ export function accountLockedEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Account locked</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        We have locked your account, ${name}.
+        We have locked your account, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 16px;font-size:16px;color:#335554;line-height:1.6;">
         There were ${attempts} failed attempts to sign in to your account, the last one at ${time}. We have locked it temporarily as a precaution.

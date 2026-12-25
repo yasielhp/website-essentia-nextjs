@@ -5,6 +5,7 @@ import {
   calendarButton,
   cancellationLink,
   EMAIL_ADDRESS,
+  escapeHtml,
 } from "./_base";
 
 /**
@@ -57,7 +58,7 @@ export function bookingReminderEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Tu próxima sesión</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Te esperamos pronto, ${name}.
+          Te esperamos pronto, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
           Un recordatorio de tu cita. Ven con ropa cómoda y, si puedes, llega cinco minutos antes.
@@ -88,7 +89,7 @@ export function bookingReminderEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Your next session</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        See you soon, ${name}.
+        See you soon, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
         A reminder of your appointment. Wear something comfortable and, if you can, arrive five minutes early.

@@ -1,4 +1,4 @@
-import { emailBase, bookingDetailsCard } from "./_base";
+import { emailBase, bookingDetailsCard, escapeHtml } from "./_base";
 
 export function bookingCancelledEmail({
   name,
@@ -24,7 +24,7 @@ export function bookingCancelledEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Reserva cancelada</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Tu reserva ha sido cancelada, ${name}.
+          Tu reserva ha sido cancelada, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
           Tu reserva ha sido cancelada. Si crees que es un error o deseas hacer una nueva reserva, por favor contáctanos.
@@ -45,7 +45,7 @@ export function bookingCancelledEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Booking cancelled</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        Your booking has been cancelled, ${name}.
+        Your booking has been cancelled, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
         Your booking has been cancelled. If you believe this is a mistake or would like to make a new reservation, please contact us.

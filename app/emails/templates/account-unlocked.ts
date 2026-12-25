@@ -1,4 +1,4 @@
-import { emailBase } from "./_base";
+import { emailBase, escapeHtml } from "./_base";
 
 /**
  * The receipt for an unlock.
@@ -24,7 +24,7 @@ export function accountUnlockedEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Cuenta desbloqueada</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Ya puedes entrar, ${name}.
+          Ya puedes entrar, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 16px;font-size:16px;color:#335554;line-height:1.6;">
           Tu cuenta se desbloqueó a las ${time} y vuelve a estar disponible con tu contraseña de siempre.
@@ -42,7 +42,7 @@ export function accountUnlockedEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Account unlocked</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        You can sign in again, ${name}.
+        You can sign in again, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 16px;font-size:16px;color:#335554;line-height:1.6;">
         Your account was unlocked at ${time} and is available again with your usual password.

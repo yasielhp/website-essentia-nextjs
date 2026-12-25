@@ -6,6 +6,7 @@ import {
   cancellationLink,
   consentBlock,
   EMAIL_ADDRESS,
+  escapeHtml,
 } from "./_base";
 
 export function bookingConfirmedEmail({
@@ -53,7 +54,7 @@ export function bookingConfirmedEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Reserva confirmada</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Tu reserva ha sido confirmada, ${name}.
+          Tu reserva ha sido confirmada, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
           Estamos deseando verte. Aquí tienes los detalles de tu próxima sesión.
@@ -89,7 +90,7 @@ export function bookingConfirmedEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Booking confirmed</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        Your booking is confirmed, ${name}.
+        Your booking is confirmed, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
         We look forward to seeing you. Here are the details of your upcoming session.

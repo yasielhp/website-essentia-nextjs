@@ -3,6 +3,7 @@ import {
   googleCalendarUrl,
   calendarButton,
   consentBlock,
+  escapeHtml,
 } from "./_base";
 import { formatPrice } from "@/utils/format";
 
@@ -44,7 +45,7 @@ export function bookingConfirmationEmail({
   const labels = isEs
     ? {
         title: "Reserva confirmada",
-        heading: `Tu reserva ha sido confirmada, ${name}`,
+        heading: `Tu reserva ha sido confirmada, ${escapeHtml(name)}`,
         intro:
           "Estamos deseando verte. Aquí tienes los detalles de tu próxima sesión.",
         sectionLabel: "Detalles de la sesión",
@@ -66,7 +67,7 @@ export function bookingConfirmationEmail({
       }
     : {
         title: "Booking Confirmed",
-        heading: `Your booking is confirmed, ${name}`,
+        heading: `Your booking is confirmed, ${escapeHtml(name)}`,
         intro:
           "We look forward to seeing you. Here are the details of your upcoming session.",
         sectionLabel: "Session details",

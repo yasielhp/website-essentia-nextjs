@@ -5,6 +5,7 @@ import {
   calendarButton,
   cancellationLink,
   EMAIL_ADDRESS,
+  escapeHtml,
 } from "./_base";
 
 export function bookingRescheduledEmail({
@@ -49,7 +50,7 @@ export function bookingRescheduledEmail({
       body: `
         <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Sesión reprogramada</p>
         <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-          Tu reserva ha sido reprogramada, ${name}.
+          Tu reserva ha sido reprogramada, ${escapeHtml(name)}.
         </h1>
         <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
           Hemos actualizado la fecha y/o la hora de tu sesión. Aquí tienes los nuevos detalles:
@@ -73,7 +74,7 @@ export function bookingRescheduledEmail({
     body: `
       <p style="margin:0 0 8px;font-size:14px;color:#4a6767;text-transform:uppercase;letter-spacing:1px;">Booking rescheduled</p>
       <h1 style="margin:0 0 16px;font-size:24px;font-weight:600;color:#103838;line-height:1.3;">
-        Your booking has been rescheduled, ${name}.
+        Your booking has been rescheduled, ${escapeHtml(name)}.
       </h1>
       <p style="margin:0 0 24px;font-size:16px;color:#335554;line-height:1.6;">
         We have updated the date and/or time of your session. Here are the new details:
