@@ -127,9 +127,11 @@ function addressOf(draft: NewBookingDraft): string | null {
  * write — but it is said out loud. Swallowing it is how every dashboard booking
  * came to be saved with no contact at all.
  */
-async function linkContact(draft: NewBookingDraft): Promise<string | null> {
+async function linkContact(
+  draft: NewBookingDraft,
+): Promise<{ id: string | null; failed: boolean }> {
   const email = draft.email.trim();
-  if (!email) return null;
+  if (!email) return { id: null, failed: false };
 
   const result = await linkDeskContact(getAccessToken(), {
     email,
@@ -149,9 +151,9 @@ async function linkContact(draft: NewBookingDraft): Promise<string | null> {
       "[booking] the contact could not be saved; the booking will have no contact:",
       result.error,
     );
-    return null;
+    return { id: null, failed: true };
   }
-  return result.contactId;
+  return { id: result.contactId, failed: false };
 }
 
 export type CreateResult =
@@ -160,6 +162,8 @@ export type CreateResult =
       bookingId: string;
       /** The booking exists but the bonus could not be applied to it. */
       bonusFailed: boolean;
+      /** The booking exists but its contact record could not be saved. */
+      contactFailed?: true;
       /**
        * Payment link mode only: the link, or why there is none (the booking
        * stands either way). Null for every other booking.
@@ -200,7 +204,7 @@ export async function createBooking(
   const { user: sessionUser } = await getSessionUser();
   if (!sessionUser) return { ok: false, error: messages.sessionExpired };
 
-  const contactId = await linkContact(draft);
+  const contact = await linkContact(draft);
   // A booking on a bonus takes no money at the counter, and neither does one
   // the client will pay by link.
   const paidEur =
@@ -219,7 +223,7 @@ export async function createBooking(
     lastName: draft.lastName.trim(),
     email: draft.email.trim(),
     phone: draft.phone.trim() || null,
-    contactId,
+    contactId: contact.id,
     // Pending and unpaid, and the server answers with the link.
     ...(draft.payLink ? { payLink: true } : {}),
     payment: {
@@ -271,6 +275,7 @@ export async function createBooking(
     ok: true,
     bookingId,
     bonusFailed,
+    ...(contact.failed ? { contactFailed: true as const } : {}),
     payLink: draft.payLink ? payLinkOutcome(result.payLink) : null,
   };
 }
@@ -295,21 +300,23 @@ async function writeCalendarEvent(bookingId: string): Promise<void> {
 
 /**
  * Everything that happens once the booking exists: the client's email, the
- * professional's WhatsApp, and the calendar entry.
+ * professional's WhatsApp, and the calendar entry. Answers false when the
+ * client was to be told and could not be.
  */
 export async function announceNewBooking(
   bookingId: string,
   draft: NewBookingDraft,
-): Promise<void> {
+): Promise<boolean> {
   // A booking waiting for the client's payment is not confirmed: she gets no
   // «confirmed» email, the professional no WhatsApp and the calendars nothing
   // until she pays (the payment webhook sends all of it).
-  if (draft.payLink) return;
+  if (draft.payLink) return true;
   const dateStr = dateOf(draft);
+  let clientTold = true;
 
   if (draft.email.trim() && dateStr) {
     try {
-      await notifyBooking(getAccessToken(), {
+      const sent = await notifyBooking(getAccessToken(), {
         bookingId,
         event: "confirmed",
         clientName: clientNameOf(draft),
@@ -324,8 +331,10 @@ export async function announceNewBooking(
         // The client's language, not the language of whoever is at the desk.
         locale: draft.language === "en" ? "en" : "es",
       });
+      clientTold = sent?.ok !== false;
     } catch {
-      // Notification failed silently — booking is already saved
+      // The booking is already saved; the screen says she was not told.
+      clientTold = false;
     }
   }
 
@@ -340,4 +349,5 @@ export async function announceNewBooking(
   }
 
   await writeCalendarEvent(bookingId);
+  return clientTold;
 }

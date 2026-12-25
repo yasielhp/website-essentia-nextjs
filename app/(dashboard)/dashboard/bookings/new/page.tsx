@@ -3,7 +3,7 @@
 import { useState, useRef, useReducer, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifySuccess, notifyWarning } from "@/lib/feedback";
 import { useRole } from "@/context/role-context";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useStaffAvailability } from "@/hooks/use-staff-availability";
@@ -241,9 +241,19 @@ function NewBookingPageInner() {
       return;
     }
 
-    await announceNewBooking(result.bookingId, draft);
+    const clientTold = await announceNewBooking(result.bookingId, draft);
 
-    notifySuccess(tToasts("bookingCreated"));
+    // One toast: what could not be done, when something could not, already
+    // says the booking is made.
+    const problem = result.bonusFailed
+      ? "bonusNotApplied"
+      : result.contactFailed
+        ? "contactNotLinked"
+        : clientTold
+          ? null
+          : "clientNotNotified";
+    if (problem) notifyWarning(tToasts(problem));
+    else notifySuccess(tToasts("bookingCreated"));
     // A bonus that could not be applied is retried from the booking's own page.
     // Otherwise back to where the booking was started from: an explicit
     // `returnTo` inside the dashboard, or the contact's Bonuses tab when it

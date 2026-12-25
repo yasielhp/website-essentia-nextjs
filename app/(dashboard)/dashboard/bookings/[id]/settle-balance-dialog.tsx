@@ -8,6 +8,7 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { INPUT_CLASS } from "@/constants/form-styles";
 import { getAccessToken } from "@/lib/client-session";
 import { recordCounterPayment } from "@/actions/booking-payment";
+import { notifySuccess } from "@/lib/feedback";
 import type { BalanceMethod } from "@/types/booking";
 
 const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
@@ -31,6 +32,7 @@ export function SettleBalanceDialog({
 }) {
   const t = useTranslations("dashboard.bookings.detail.payment.dialog");
   const tCommon = useTranslations("dashboard.common");
+  const tToasts = useTranslations("dashboard.toasts");
 
   const [amount, setAmount] = useState(String(owedEur));
   const [method, setMethod] = useState<BalanceMethod>("cash");
@@ -63,6 +65,7 @@ export function SettleBalanceDialog({
       setError(t("error"));
       return;
     }
+    notifySuccess(tToasts("paymentRecorded"));
     onRecorded();
   }
 

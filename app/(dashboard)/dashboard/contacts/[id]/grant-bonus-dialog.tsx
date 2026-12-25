@@ -10,6 +10,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { fetchBonusPlans, grantContactBonus } from "@/actions/bonuses";
 import { formatPrice } from "@/utils/format";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
+import { notifySuccess } from "@/lib/feedback";
 import type { BonusPaidMethod, BonusPlan } from "@/types/bonus";
 
 const METHODS: Exclude<BonusPaidMethod, "online">[] = [
@@ -34,6 +35,7 @@ export function GrantBonusDialog({
     "dashboard.bookings.detail.payment.dialog.methods",
   );
   const tCommon = useTranslations("dashboard.common");
+  const tToasts = useTranslations("dashboard.toasts");
   const tBonuses = useTranslations("dashboard.bonuses");
   const locale = useDashboardLocale();
 
@@ -81,6 +83,7 @@ export function GrantBonusDialog({
       setError(t("error"));
       return;
     }
+    notifySuccess(tToasts("bonusGranted"));
     onGranted();
   }
 

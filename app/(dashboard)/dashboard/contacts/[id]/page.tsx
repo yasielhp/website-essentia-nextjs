@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useReducer, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
 import { IconCheckmark, IconTrash } from "@/components/ui/icons";
 import { deleteContact } from "@/actions/delete-contact";
@@ -430,7 +430,7 @@ function ContactDetailPageInner() {
                   if (result.ok) {
                     dispatch({ type: "BOUNCE_CLEARED" });
                     notifySuccess(tToasts("bounceCleared"));
-                  }
+                  } else notifyError(tToasts("actionFailed"));
                 });
             }}
           />

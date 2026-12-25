@@ -7,6 +7,7 @@ import { sendConsentEmail } from "@/actions/consent";
 import { Button } from "@/components/ui/button";
 import type { ContactConsent } from "@/types/consent";
 import { shortDate } from "./consent-date";
+import { notifySuccess } from "@/lib/feedback";
 
 /**
  * Where a contact's informed consent stands, in one row. Signed: the date and
@@ -36,11 +37,8 @@ export function ConsentSection({
       contactId,
     );
     setSending(false);
-    setNotice(
-      error === null
-        ? t("sentTo", { email: email ?? "" })
-        : t(`sendError.${error}`),
-    );
+    if (error === null) notifySuccess(t("sentTo", { email: email ?? "" }));
+    else setNotice(t(`sendError.${error}`));
   }
 
   if (loading) {
