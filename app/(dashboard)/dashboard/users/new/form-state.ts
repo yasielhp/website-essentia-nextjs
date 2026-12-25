@@ -28,6 +28,8 @@ export type PersonErrors = FormErrors<typeof newDashboardPersonSchema> & {
 export type FormState = {
   submitting: boolean;
   error: string | null;
+  /** The contact that already has the address. */
+  existingId: string | null;
   fieldErrors: PersonErrors;
   firstName: string;
   lastName: string;
@@ -49,7 +51,7 @@ export type FormAction =
   | { type: "SET_GENDER"; gender: GenderValue }
   | { type: "SET_LANGUAGE"; language: string }
   | { type: "SUBMIT_START" }
-  | { type: "SUBMIT_ERROR"; message: string }
+  | { type: "SUBMIT_ERROR"; message: string; existingId?: string | null }
   | { type: "SET_FIELD_ERRORS"; errors: PersonErrors }
   | { type: "CLEAR_ERROR" };
 
@@ -64,6 +66,7 @@ export const ROLE_VALUES: NewUserKind[] = [
 export const initialState: FormState = {
   submitting: false,
   error: null,
+  existingId: null,
   fieldErrors: {},
   firstName: "",
   lastName: "",
@@ -112,11 +115,16 @@ export function formReducer(state: FormState, action: FormAction): FormState {
         fieldErrors: { ...state.fieldErrors, language: undefined },
       };
     case "SUBMIT_START":
-      return { ...state, submitting: true, error: null };
+      return { ...state, submitting: true, error: null, existingId: null };
     case "SUBMIT_ERROR":
-      return { ...state, submitting: false, error: action.message };
+      return {
+        ...state,
+        submitting: false,
+        error: action.message,
+        existingId: action.existingId ?? null,
+      };
     case "CLEAR_ERROR":
-      return { ...state, error: null };
+      return { ...state, error: null, existingId: null };
     default:
       return state;
   }

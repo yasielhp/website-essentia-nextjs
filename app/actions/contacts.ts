@@ -451,6 +451,44 @@ export async function createContact(
 }
 
 /**
+ * Moves an existing contact up to client or member (admin and staff), and
+ * writes nothing else of it: «Nuevo usuario» for an address that already has a
+ * contact. Never down: a member stays one. Its page has no such field.
+ */
+export async function promoteContact(
+  accessToken: string | null,
+  contactId: string,
+  status: "client" | "member",
+): Promise<{ ok: boolean }> {
+  try {
+    await requireRole(accessToken, ["admin", "staff"]);
+  } catch (err) {
+    if (err instanceof AuthError) return { ok: false };
+    throw err;
+  }
+  if (
+    !z.uuid().safeParse(contactId).success ||
+    !["client", "member"].includes(status)
+  ) {
+    return { ok: false };
+  }
+  try {
+    const update = getAdminClient()
+      .database.from("contacts")
+      .update({ status })
+      .eq("id", contactId);
+    const { error } = await (status === "client"
+      ? update.or("status.eq.lead,status.is.null")
+      : update);
+    if (error) console.error("[contacts] could not promote the contact");
+    return { ok: !error };
+  } catch {
+    console.error("[contacts] could not promote the contact");
+    return { ok: false };
+  }
+}
+
+/**
  * A minimal trail of who changed a consent, until consents have a table of
  * their own: the staff member, the contact, the use and the direction. Never an
  * email or a phone. A persistent record (who, when, from where) is the real fix

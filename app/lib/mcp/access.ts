@@ -78,6 +78,7 @@ export const TOOL_ACCESS = {
   list_giftable_treatments: STAFF,
   create_gift_card: STAFF,
   update_gift_card: STAFF,
+  change_gift_card_treatment: STAFF,
   resend_gift_card: STAFF,
   cancel_gift_card: STAFF,
   redeem_gift_card: STAFF,

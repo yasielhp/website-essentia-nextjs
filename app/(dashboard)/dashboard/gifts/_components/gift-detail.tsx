@@ -6,6 +6,7 @@ import { FREE_METHOD } from "@/lib/payments/methods";
 import {
   bookGiftCard,
   cancelGiftCard,
+  changeGiftTreatment,
   getGiftCard,
   redeemGiftCard,
   resendGiftCard,
@@ -43,6 +44,7 @@ import {
   STATUS_SELECT,
   type GiftWhen,
 } from "./gift-status-panel";
+import { GiftTreatmentPanel } from "./gift-treatment-panel";
 import { notifySuccess } from "@/lib/feedback";
 
 type Loaded =
@@ -72,6 +74,7 @@ const STALE: string[] = [
   "scheduled",
   "in_progress",
   "not_redeemable",
+  "treatment_changed",
 ];
 
 /**
@@ -212,22 +215,34 @@ export function GiftDetail({ id }: { id: string }) {
           : redeemGiftCard(getAccessToken(), { id: card.id }),
       copy.redeemed,
     );
+  // What was collected at the centre when the treatment changed goes back too.
+  const collected = card.extras
+    .filter(({ method }) => method !== FREE_METHOD)
+    .reduce((sum, { cents }) => sum + cents, 0);
+  const alsoReturn = (text: string) =>
+    collected > 0
+      ? `${text} ${fill(copy.cancel.extra, {
+          amount: formatPrice(collected / 100, locale),
+        })}`
+      : text;
   const cancel = () =>
     void act(
       () => cancelGiftCard(getAccessToken(), { id: card.id }),
-      fill(
-        card.paidMethod === FREE_METHOD
-          ? copy.cancel.doneFree
-          : card.paidMethod
-            ? copy.cancel.doneDesk
-            : copy.cancel.done,
-        {
-          amount: formatPrice(
-            (card.amountPaidCents ?? card.priceCents) / 100,
-            locale,
-          ),
-          order: card.redsysOrder,
-        },
+      alsoReturn(
+        fill(
+          card.paidMethod === FREE_METHOD
+            ? copy.cancel.doneFree
+            : card.paidMethod
+              ? copy.cancel.doneDesk
+              : copy.cancel.done,
+          {
+            amount: formatPrice(
+              (card.amountPaidCents ?? card.priceCents) / 100,
+              locale,
+            ),
+            order: card.redsysOrder,
+          },
+        ),
       ),
       true,
     );
@@ -280,6 +295,25 @@ export function GiftDetail({ id }: { id: string }) {
               onRestore={() => ask("restore")}
               onBack={() => change(null)}
             />
+          ) : open === "treatment" ? (
+            <GiftTreatmentPanel
+              card={card}
+              copy={copy}
+              locale={locale}
+              busy={busy}
+              onSave={(change) =>
+                void act(
+                  () =>
+                    changeGiftTreatment(getAccessToken(), {
+                      id: card.id,
+                      fromTierId: card.tierId,
+                      ...change,
+                    }),
+                  copy.change.done,
+                )
+              }
+              onBack={() => change(null)}
+            />
           ) : open ? (
             <GiftEditForm
               key={open}
@@ -306,13 +340,13 @@ export function GiftDetail({ id }: { id: string }) {
       {question === "cancel" ? (
         <ConfirmDialog
           title={fill(copy.cancel.prompt, { code })}
-          body={
+          body={alsoReturn(
             card.paidMethod === FREE_METHOD
               ? copy.cancel.bodyFree
               : card.paidMethod
                 ? copy.cancel.bodyDesk
-                : copy.cancel.body
-          }
+                : copy.cancel.body,
+          )}
           note={
             withdrawalOpen(card.paidAt)
               ? undefined

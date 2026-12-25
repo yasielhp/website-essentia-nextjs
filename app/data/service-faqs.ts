@@ -198,7 +198,7 @@ export const serviceFaqs: Record<string, ServiceFaqEntry[]> = {
     {
       question: "What is hyperbaric oxygen therapy (HBOT)?",
       answer:
-        "Hyperbaric oxygen therapy delivers 100% pure oxygen at pressures 1.5–3 times higher than atmospheric pressure. This allows blood plasma to carry far more oxygen to tissues than is possible under normal conditions, accelerating healing, reducing inflammation, and supporting neurological recovery.",
+        "Hyperbaric oxygen therapy delivers 100% pure oxygen at pressures 1.5–3 times higher than atmospheric pressure. This allows blood plasma to carry far more oxygen to tissues than is possible under normal conditions, as support for recovery.",
     },
     {
       question: "How long does an HBOT session last at Essentia?",

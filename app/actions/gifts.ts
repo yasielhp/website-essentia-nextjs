@@ -1,5 +1,9 @@
 "use server";
 
+import {
+  changeGiftTreatmentCore,
+  type ChangeTreatmentReply,
+} from "@/lib/gifts/change-treatment";
 import { updateTag } from "next/cache";
 import {
   cancelGiftCardCore,
@@ -120,6 +124,14 @@ export async function updateGiftCard(
   input: unknown,
 ): Promise<UpdateReply> {
   return updateGiftCardCore(accessToken, input);
+}
+
+/** Changes what a card gives; a dearer treatment collects the difference. */
+export async function changeGiftTreatment(
+  accessToken: string | null,
+  input: unknown,
+): Promise<ChangeTreatmentReply> {
+  return changeGiftTreatmentCore(accessToken, input);
 }
 
 /** What can be given today, for the desk's form. */

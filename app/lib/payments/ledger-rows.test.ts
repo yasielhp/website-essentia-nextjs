@@ -239,6 +239,37 @@ describe("a gift card's lines", () => {
     expect(ledgerTotals(rows).revenue).toBe(70);
   });
 
+  test("a difference paid to change its treatment is income of its own day and means; the sale stays what it was", () => {
+    const change = {
+      id: "ch",
+      gift_card_id: "g",
+      from_name: "Suero",
+      to_name: "Espira",
+      extra_cents: 2500,
+      paid_method: "cash" as const,
+      created_at: "2027-01-02T10:00:00Z",
+    };
+    const free = { ...change, id: "ch2", paid_method: "free" as const };
+    const none = { ...change, id: "ch3", extra_cents: 0, paid_method: null };
+    const rows = giftRows(card(), [change, free, none]);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatchObject({ type: "gift", title: "Suero", amount: 70 });
+    expect(rows[1]).toMatchObject({
+      type: "giftExtra",
+      id: "ch",
+      title: "Espira",
+      amount: 25,
+      paidWith: "cash",
+      created_at: "2027-01-02T10:00:00Z",
+    });
+    expect(rows[2]).toMatchObject({ amount: 0, listAmount: 25 });
+    expect(ledgerTotals(rows).revenue).toBe(95);
+    // Cancelled, none of it counts.
+    expect(
+      ledgerTotals(giftRows(card({ status: "cancelled" }), [change])).revenue,
+    ).toBe(0);
+  });
+
   test("redeemed for a booking, the booking is the line of the use", () => {
     expect(
       giftRows(card({ status: "redeemed", redeemed_booking_id: "b" })),

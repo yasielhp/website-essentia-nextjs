@@ -17,7 +17,8 @@ import { dirname, join, normalize, relative } from "node:path";
  *    redemption (`online.ts`: reads, and writes only through the function
  *    `redeem_gift_card`), the team's own redemption with a day and an hour
  *    (`book.ts`, the same way) and what a cancelled booking does with its card
- *    (`settle.ts`).
+ *    (`settle.ts`), and the change of a card's treatment (`change-treatment.ts`:
+ *    reads, and writes only through `change_gift_treatment`).
  *  - WRITTEN by `WRITERS`: the cron is not on it, it only reads; the page and
  *    the catalogue never name the table.
  *  - NO DELETE: the table grants none (`20261207_gift_cards.sql`) and no module
@@ -79,11 +80,13 @@ const DOOR = "app/actions/gifts.ts";
 const ONLINE = "app/lib/gifts/online.ts";
 const SETTLE = "app/lib/gifts/settle.ts";
 const BOOK = "app/lib/gifts/book.ts";
+const CHANGE = "app/lib/gifts/change-treatment.ts";
 
 /** Every module that names the table in a `from(`, read or write. */
 const TOUCHERS = [
   ADMIN,
   BOOK,
+  CHANGE,
   CHECKOUT,
   CRON,
   DELIVERY,
@@ -192,6 +195,8 @@ const SERVER_GIFTS = [
   "app/lib/gifts/admin.ts",
   "app/lib/gifts/book.ts",
   "app/lib/gifts/catalog.ts",
+  "app/lib/gifts/change-treatment.ts",
+  "app/lib/gifts/changes.ts",
   "app/lib/gifts/code.ts",
   "app/lib/gifts/delivery.ts",
   "app/lib/gifts/desk.ts",
@@ -274,15 +279,19 @@ describe("who names and who writes gift_cards", () => {
     }
   });
 
-  test("two of them call a database function (`.rpc(`), the redemption on the website and the team's own, and no other; the rest are plain reads and writes", () => {
-    for (const path of [ONLINE, BOOK]) {
+  test("three of them call a database function (`.rpc(`), the two redemptions and the change of treatment, and no other; the rest are plain reads and writes", () => {
+    for (const [path, name] of [
+      [ONLINE, "redeem_gift_card"],
+      [BOOK, "redeem_gift_card"],
+      [CHANGE, "change_gift_treatment"],
+    ] as const) {
       expect(
         [...read(path).matchAll(/\.rpc\(\s*"(\w+)"/g)].map((m) => m[1]),
-      ).toEqual(["redeem_gift_card"]);
+      ).toEqual([name]);
       expect(read(path).match(/\.rpc\b/g)).toHaveLength(1);
     }
     for (const path of [
-      ...TOUCHERS.filter((path) => path !== ONLINE && path !== BOOK),
+      ...TOUCHERS.filter((path) => ![ONLINE, BOOK, CHANGE].includes(path)),
       "app/lib/gifts/catalog.ts",
     ]) {
       expect({ path, rpc: /\.rpc\s*(<[^>]*>)?\s*\(/.test(read(path)) }).toEqual(
@@ -440,7 +449,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the twelve actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
+  test("exports exactly the thirteen actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -462,6 +471,9 @@ describe("the team's door", () => {
       // 2026-12-25 to what is written on a card): a WRITE of `gift_cards` by
       // `admin.ts` (already on WRITERS), through the team's door.
       "async function updateGiftCard",
+      // Added on purpose (owner's decision of 2026-12-25): what a card gives,
+      // changed by the database's own function (`change-treatment.ts`).
+      "async function changeGiftTreatment",
       // Added on purpose (owner's decision of 2026-12-25): a card sold at the
       // desk, written by `desk.ts` (on WRITERS). The only one that creates.
       "async function giftDeskTreatments",

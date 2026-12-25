@@ -72,6 +72,8 @@ const detail = (over: Partial<GiftCardDetail> = {}): GiftCardDetail => ({
   createdAt: "2026-12-07T09:59:00.000Z",
   tierId: "t-1",
   redeemedBookingId: null,
+  valueCents: 7000,
+  extras: [],
   deliverOnEditable: true,
   ...over,
 });
@@ -335,6 +337,7 @@ describe("a card's own page", () => {
     expect(changes({ status: "paid" })).toEqual([...GIFT_ROWS]);
     expect(changes({ status: "delivered", deliverOnEditable: false })).toEqual([
       "status",
+      "treatment",
       "to",
       "from",
       "message",
@@ -382,6 +385,16 @@ describe("a card's own page", () => {
     });
     expect(redeemed).toContain('href="/dashboard/bookings/b-1"');
     expect(redeemed).toContain("20 de diciembre de 2026");
+  });
+
+  test("a difference paid since is said beside the price", () => {
+    const plain = page({}).replace(/\s/g, " ");
+    const html = page({
+      valueCents: 9500,
+      extras: [{ cents: 2500, method: "cash" }],
+    }).replace(/\s/g, " ");
+    expect(plain).not.toContain(" + ");
+    expect(html).toMatch(/70[^<]* \+ 25/);
   });
 
   test("each line asks only for its own fields; the sender's address is never one", () => {
@@ -592,6 +605,7 @@ describe("what the screen says about a card", () => {
         "day_locked",
         "not_giftable",
         "price_changed",
+        "treatment_changed",
         "rate_limited",
         "not_found",
         "timeout",

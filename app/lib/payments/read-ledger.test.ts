@@ -17,6 +17,7 @@ const real = { ...(await import("@/lib/insforge-admin")) };
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]>;
 let broken: string | null;
+let brokenCode = "x";
 
 function from(table: string) {
   const tests: ((row: Row) => boolean)[] = [];
@@ -30,7 +31,7 @@ function from(table: string) {
     range: (a: number, b: number) => ((page = [a, b]), q),
     then: (resolve: (value: unknown) => void) => {
       if (broken === table)
-        return resolve({ data: null, error: { code: "x" } });
+        return resolve({ data: null, error: { code: brokenCode } });
       const rows = (tables[table] ?? []).filter((r) =>
         tests.every((t) => t(r)),
       );
@@ -68,6 +69,7 @@ const booking = (id: string, over: Row = {}): Row => ({
 
 beforeEach(() => {
   broken = null;
+  brokenCode = "x";
   tables = {
     bookings: [],
     contact_bonuses: [],
@@ -112,6 +114,36 @@ describe("readLedger", () => {
       "giftUse:g",
       "booking:kept",
     ]);
+  });
+
+  test("a difference is listed on its own day, and a database without that table has none", async () => {
+    tables.gift_cards = [
+      {
+        id: "g",
+        status: "delivered",
+        treatment_name: "Espira",
+        price_cents: 7000,
+        amount_paid_cents: 7000,
+        paid_at: "2026-11-01T10:00:00Z",
+      },
+    ];
+    tables.gift_card_changes = [
+      {
+        id: "ch",
+        gift_card_id: "g",
+        from_name: "Suero",
+        to_name: "Espira",
+        extra_cents: 2500,
+        paid_method: "cash",
+        created_at: "2026-12-21T10:00:00Z",
+      },
+    ];
+    const december = { from: "2026-12-01", to: "2026-12-31" };
+    expect((await readLedger(december)).rows.map((r) => r.id)).toEqual(["ch"]);
+    broken = "gift_card_changes";
+    await expect(readLedger()).rejects.toThrow();
+    brokenCode = "PGRST205";
+    expect((await readLedger()).rows.map((r) => r.id)).toEqual(["g"]);
   });
 
   test("a table that cannot be read fails the whole ledger, never half of it", async () => {

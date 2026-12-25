@@ -733,6 +733,7 @@
       "education": "Formación",
       "bonus": "Bono",
       "gift": "Tarjeta regalo",
+      "giftExtra": "Diferencia de tarjeta regalo",
       "giftUse": "Canje"
     },
     "status": {

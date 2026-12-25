@@ -1,3 +1,4 @@
+import { readGiftChanges } from "@/lib/gifts/changes";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { selectInChunks } from "@/lib/chunk-ids";
 import {
@@ -135,7 +136,7 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
           b,
         ),
       ),
-      // A card's two lines have their own days (paid, redeemed), so the range
+      // A card's lines have their own days (paid, changed, redeemed), so the range
       // is applied to the lines, below.
       all<GiftSource>((a, b) =>
         db
@@ -173,6 +174,14 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
   );
   const roleOf = new Map((sellers.data ?? []).map((p) => [p.id, p.role]));
 
+  const changesOf = Map.groupBy(
+    await readGiftChanges(
+      db,
+      gifts.map(({ id }) => id),
+    ),
+    (change) => change.gift_card_id,
+  );
+
   const inRange = (row: UnifiedRow) =>
     (!start || (row.created_at ?? "").slice(0, 10) >= range.from!) &&
     (!end || (row.created_at ?? "").slice(0, 10) <= range.to!);
@@ -197,7 +206,7 @@ export async function readLedger(range: LedgerRange = {}): Promise<Ledger> {
         title: r.education_sessions?.title ?? null,
       }),
     ),
-    ...gifts.flatMap(giftRows).filter(inRange),
+    ...gifts.flatMap((g) => giftRows(g, changesOf.get(g.id))).filter(inRange),
   ];
   return { rows: newestFirst(rows), truncated };
 }

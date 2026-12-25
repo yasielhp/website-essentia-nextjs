@@ -110,6 +110,8 @@ export type GiftCopy = {
     /** The same two for a card given away. */
     bodyFree: string;
     doneFree: string;
+    /** `{amount}`: a card whose treatment was changed for a dearer one. */
+    extra: string;
   };
   /** A redeemed card whose session was cancelled in time goes back. */
   restore: {
@@ -127,6 +129,13 @@ export type GiftCopy = {
     sent: string;
     save: string;
     back: string;
+    done: string;
+  };
+  /** Changing what the card gives. */
+  change: {
+    /** `{amount}`: what the new treatment costs over the card's worth. */
+    extra: string;
+    noExtra: string;
     done: string;
   };
   /** The page where the team makes a card paid at the centre. */
@@ -209,7 +218,8 @@ export type GiftCopy = {
     | "not_editable"
     | "day_locked"
     | "not_giftable"
-    | "price_changed",
+    | "price_changed"
+    | "treatment_changed",
     string
   >;
 };
@@ -301,6 +311,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       bodyFree:
         "La tarjeta deja de servir: no se podrá canjear ni reenviar. Era gratuita: no hay nada que devolver.",
       doneFree: "Tarjeta anulada.",
+      extra:
+        "Devuelve además en el centro los {amount} que se cobraron al cambiar de servicio.",
     },
     restore: {
       prompt: "Reponer la tarjeta {code}",
@@ -315,6 +327,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       save: "Guardar",
       back: "Volver",
       done: "Cambios guardados.",
+    },
+    change: {
+      extra: "Diferencia a cobrar: {amount}",
+      noExtra: "Sin diferencia que cobrar.",
+      done: "Servicio cambiado.",
     },
     form: {
       title: "Nueva tarjeta regalo",
@@ -402,6 +419,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       not_giftable: "Ese servicio ya no se puede regalar. Elige otro.",
       price_changed:
         "El precio de ese servicio acaba de cambiar. Comprueba el total y vuelve a crear la tarjeta.",
+      treatment_changed:
+        "La tarjeta o el precio acaban de cambiar y no se ha guardado nada. Revísalo y repítelo.",
     },
   },
   en: {
@@ -492,6 +511,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       bodyFree:
         "The card stops working: it can no longer be redeemed or sent again. It was free: there is nothing to return.",
       doneFree: "Card cancelled.",
+      extra:
+        "Also return at the centre the {amount} collected when the service was changed.",
     },
     restore: {
       prompt: "Put back card {code}",
@@ -506,6 +527,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       save: "Save",
       back: "Back",
       done: "Changes saved.",
+    },
+    change: {
+      extra: "Difference to collect: {amount}",
+      noExtra: "No difference to collect.",
+      done: "Service changed.",
     },
     form: {
       title: "New gift card",
@@ -595,6 +621,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       not_giftable: "That service can no longer be given. Choose another.",
       price_changed:
         "The price of that service has just changed. Check the total and create the card again.",
+      treatment_changed:
+        "The card or the price has just changed and nothing was saved. Check it and try again.",
     },
   },
 };

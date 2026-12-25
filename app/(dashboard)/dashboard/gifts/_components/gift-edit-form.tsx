@@ -38,7 +38,7 @@ export function GiftEditForm({
   onBack,
 }: {
   card: GiftCardDetail;
-  row: Exclude<GiftRow, "status">;
+  row: Exclude<GiftRow, "status" | "treatment">;
   title: string;
   copy: GiftCopy;
   busy: boolean;

@@ -298,6 +298,9 @@ function FilterModal({
               </option>
               <option value="bonus">{t("transactions.types.bonus")}</option>
               <option value="gift">{t("transactions.types.gift")}</option>
+              <option value="giftExtra">
+                {t("transactions.types.giftExtra")}
+              </option>
               <option value="giftUse">{t("transactions.types.giftUse")}</option>
             </select>
           </label>

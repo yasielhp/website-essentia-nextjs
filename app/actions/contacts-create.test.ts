@@ -30,6 +30,7 @@ const real = {
 };
 
 let createContact: typeof import("@/actions/contacts").createContact;
+let promoteContact: typeof import("@/actions/contacts").promoteContact;
 
 const inserted = (query: Query) => argsOf(query.chain, "insert");
 
@@ -58,7 +59,7 @@ beforeAll(async () => {
       return { userId: "u", email: null, role };
     },
   }));
-  ({ createContact } = await import("@/actions/contacts"));
+  ({ createContact, promoteContact } = await import("@/actions/contacts"));
 });
 
 afterAll(() => {
@@ -134,5 +135,30 @@ describe("createContact", () => {
     });
     quiet.mockRestore();
     expect(writes()).toEqual([]);
+  });
+});
+
+describe("promoteContact", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+
+  test("writes the state and nothing else; a client is made only of a lead", async () => {
+    expect(await promoteContact("t", ID, "member")).toEqual({ ok: true });
+    expect(await promoteContact("t", ID, "client")).toEqual({ ok: true });
+    expect(log.map((q) => argsOf(q.chain, "update"))).toEqual([
+      [{ status: "client" }],
+    ]);
+    expect(argsOf(log[0]!.chain, "or")).toEqual([
+      "status.eq.lead,status.is.null",
+    ]);
+  });
+
+  test("a partner, another state and a text that is no id write nothing", async () => {
+    expect(await promoteContact("t", "nope", "client")).toEqual({ ok: false });
+    expect(await promoteContact("t", ID, "lead" as never)).toEqual({
+      ok: false,
+    });
+    role = "partner";
+    expect(await promoteContact("t", ID, "client")).toEqual({ ok: false });
+    expect(log).toEqual([]);
   });
 });

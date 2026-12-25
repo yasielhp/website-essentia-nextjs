@@ -33,6 +33,7 @@ export const CANCEL_BUTTON = "gift-cancel";
 /** The lines of the page, in their order. */
 export const GIFT_ROWS = [
   "status",
+  "treatment",
   "to",
   "from",
   "message",
@@ -110,15 +111,19 @@ export function GiftHeader({
 /** What was sold, which never changes, and whatever about it needs a person. */
 export function GiftStrip({ card, copy, locale }: Words) {
   const cells: [string, string][] = [
-    [copy.columns.treatment, `${card.treatmentName} · ${card.minutes} min`],
-    [copy.detail.price, formatPrice(card.priceCents / 100, locale)],
+    [
+      copy.detail.price,
+      [card.priceCents, ...card.extras.map(({ cents }) => cents)]
+        .map((cents) => formatPrice(cents / 100, locale))
+        .join(" + "),
+    ],
     [copy.columns.payment, paymentLabel(copy, card)],
     [copy.detail.created, day(card.createdAt, locale)],
     [copy.columns.expires, day(card.expiresOn, locale)],
   ];
   return (
     <div className="border-sand-200 mb-6 rounded-2xl border bg-white">
-      <dl className="grid sm:grid-cols-5">
+      <dl className="grid sm:grid-cols-4">
         {cells.map(([label, value]) => (
           <div
             key={label}
@@ -170,6 +175,10 @@ export function GiftRows({
       ]
         .filter(Boolean)
         .join(" · "),
+    ],
+    treatment: [
+      copy.columns.treatment,
+      `${card.treatmentName} · ${card.minutes} min`,
     ],
     to: [copy.columns.to, `${card.recipientName} · ${card.recipientEmail}`],
     from: [copy.columns.from, `${card.senderName} · ${card.senderEmail}`],

@@ -1,3 +1,4 @@
+import { changeGiftTreatmentCore } from "@/lib/gifts/change-treatment";
 import { z } from "zod";
 import { actorToken } from "@/lib/mcp/actor";
 import { pagingShape, dayShape } from "@/lib/mcp/paging";
@@ -42,6 +43,8 @@ const REFUSALS = {
     "The booking it was used for still stands: cancel that booking first.",
   slot_taken: "Nobody who does that session is free then.",
   not_giftable: "That session type cannot be given as a gift.",
+  treatment_changed:
+    "The card or the difference is not that one any more: read get_gift_card and list_giftable_treatments again and confirm it.",
   price_changed:
     "The price is not that one any more: read list_giftable_treatments again and confirm it.",
 };
@@ -206,6 +209,36 @@ export function registerGiftTools(server: ToolServer): void {
         input.deliver_on !== card.deliverOn
           ? { deliverOn: input.deliver_on }
           : {}),
+      });
+      if (!reply.ok) return refusal(reply.error, REFUSALS);
+      return json({ saved: true, id: input.id });
+    },
+  );
+
+  defineTool(
+    server,
+    "change_gift_card_treatment",
+    {
+      title: "Change What a Gift Card Gives",
+      description:
+        "Move a live card to another giftable treatment. If it costs more than the card is worth (get_gift_card's valueCents), the difference is paid at the centre: expected_extra_cents is that difference (0 for none) and paid_method how it was collected, so confirm both with the person first. A cheaper one gives nothing back. It sends nothing.",
+      needsManage: true,
+      annotations: { destructiveHint: true, idempotentHint: false },
+      inputSchema: {
+        ...idInput,
+        from_tier_id: z.string().uuid().describe("get_gift_card's tierId."),
+        tier_id: z.string().uuid().describe("One of list_giftable_treatments."),
+        expected_extra_cents: z.number().int().min(0),
+        paid_method: z.enum(GIFT_DESK_METHODS).optional(),
+      },
+    },
+    async (input, auth) => {
+      const reply = await changeGiftTreatmentCore(actorToken(auth), {
+        id: input.id,
+        fromTierId: input.from_tier_id,
+        tierId: input.tier_id,
+        expectedExtraCents: input.expected_extra_cents,
+        paidMethod: input.paid_method ?? null,
       });
       if (!reply.ok) return refusal(reply.error, REFUSALS);
       return json({ saved: true, id: input.id });

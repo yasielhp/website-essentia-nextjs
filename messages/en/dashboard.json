@@ -733,6 +733,7 @@
       "education": "Education",
       "bonus": "Voucher",
       "gift": "Gift card",
+      "giftExtra": "Gift card difference",
       "giftUse": "Redemption"
     },
     "status": {

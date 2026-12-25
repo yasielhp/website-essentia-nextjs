@@ -11,6 +11,7 @@ export const TYPE_BADGE: Record<TxType, { cls: string }> = {
   education: { cls: "bg-yellow-50 text-yellow-700" },
   bonus: { cls: "bg-teal-50 text-teal-700" },
   gift: { cls: "bg-pink-50 text-pink-700" },
+  giftExtra: { cls: "bg-pink-50 text-pink-700" },
   giftUse: { cls: "bg-pink-50 text-pink-700" },
 };
 

@@ -7,8 +7,6 @@ import { createGiftCard, giftDeskTreatments } from "@/actions/gifts";
 import { LoadFailed } from "@/components/dashboard/load-failed";
 import { CardSkeleton, LoadingRegion } from "@/components/dashboard/skeletons";
 import { StepCard } from "@/components/dashboard/step-card";
-import { treatmentImage } from "@/components/sections/gifts/catalog-items";
-import { GROUP_ORDER } from "@/components/sections/gifts/catalog-model";
 import {
   EMPTY_GIFT_FORM,
   validateGiftForm,
@@ -19,10 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmailInput } from "@/components/ui/email-input";
 import { OptionSelect } from "@/components/ui/option-select";
-import {
-  ServicePicker,
-  type ServicePickerOption,
-} from "@/components/ui/service-picker";
+import { ServicePicker } from "@/components/ui/service-picker";
 import {
   INPUT_CLASS,
   INVALID_BORDER,
@@ -47,6 +42,11 @@ import {
 } from "@/lib/gifts/schema";
 import { formatBookingDate, formatPrice } from "@/utils/format";
 import { fill, GIFT_COPY } from "../_lib/copy";
+import {
+  treatmentOptions,
+  treatmentPickerLabels,
+  treatmentText,
+} from "../_lib/treatment-options";
 import { errorText } from "../_lib/view";
 
 type Loaded =
@@ -347,19 +347,8 @@ export function GiftEditor() {
       }}
     />
   );
-  const treatmentText = (item: GiftTreatment) =>
-    fill(f.treatmentMeta, {
-      minutes: item.minutes,
-      price: money(item.priceCents),
-    });
   /** What can be given, in the same selector as «Nueva reserva». */
-  const options: ServicePickerOption[] = treatments.map((item) => ({
-    id: item.tierId,
-    title: item.name,
-    description: treatmentText(item),
-    category: item.group,
-    image: treatmentImage(item.name) ?? undefined,
-  }));
+  const options = treatmentOptions(treatments, copy, locale);
   const ready = loaded.kind === "ready" && treatments.length > 0;
   const buttons = (className: string) => (
     <>
@@ -435,15 +424,7 @@ export function GiftEditor() {
                   setTierId(id);
                   next(treatments.find((item) => item.tierId === id));
                 }}
-                labels={{
-                  placeholder: f.treatmentPlaceholder,
-                  modalTitle: f.treatmentModal,
-                  close: f.close,
-                  sections: GROUP_ORDER.map((group) => ({
-                    category: group,
-                    label: f.groups[group],
-                  })),
-                }}
+                labels={treatmentPickerLabels(copy)}
               />
               {errors.tierId && (
                 <p
@@ -456,7 +437,7 @@ export function GiftEditor() {
               )}
             </StepCard>
           ) : (
-            row(0, `${chosen.name} · ${treatmentText(chosen)}`)
+            row(0, `${chosen.name} · ${treatmentText(chosen, copy, locale)}`)
           )}
 
           {/* ── 2: who gives it ── */}

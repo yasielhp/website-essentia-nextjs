@@ -1,11 +1,13 @@
 "use client";
 
 import { useReducer } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { notifySuccess } from "@/lib/feedback";
 import { insforge } from "@/lib/insforge";
 import { getAccessToken } from "@/lib/client-session";
+import { createContact, promoteContact } from "@/actions/contacts";
 import { createUserAccount } from "@/actions/create-user-account";
 import { upsertStaffProfile } from "@/actions/upsert-staff-profile";
 import { newDashboardPersonSchema, parseErrors } from "@/lib/schemas";
@@ -36,6 +38,7 @@ import {
 
 export default function NewUserPage() {
   const t = useTranslations("dashboard.users.form");
+  const tContacts = useTranslations("dashboard.contacts.form");
   const tToasts = useTranslations("dashboard.toasts");
   const tCommon = useTranslations("dashboard.common");
   const roles: SelectOption<NewUserKind | "">[] = ROLE_VALUES.map((value) => ({
@@ -48,6 +51,7 @@ export default function NewUserPage() {
   const {
     submitting,
     error,
+    existingId,
     firstName,
     lastName,
     email,
@@ -86,36 +90,43 @@ export default function NewUserPage() {
     const trimPhone = normalizePhone(phone);
     const fullName = [trimFirst, lastName.trim()].filter(Boolean).join(" ");
 
-    // Clients and members are contact records, not auth accounts.
-    //
-    // Upsert rather than insert: a lead is someone who started the booking form
-    // and never finished, and they already occupy this email. Creating them as
-    // a client from here promotes that existing row instead of colliding with
-    // the unique email constraint.
+    // Clients and members are contact records, not auth accounts. An address
+    // that already has one is never written over.
     if (!isSystemRole(role)) {
-      const { error: contactError } = await insforge.database
-        .from("contacts")
-        .upsert(
-          {
-            first_name: trimFirst,
-            last_name: lastName.trim() || null,
-            email: normalizedEmail,
-            phone: trimPhone,
-            gender: toStoredGender(gender),
-            preferred_language: language,
-            // Member is its own status: the subscription form only offers
-            // contacts marked this way.
-            status: role === "member" ? "member" : "client",
-          },
-          { onConflict: "email" },
-        );
+      const result = await createContact(getAccessToken(), {
+        firstName,
+        lastName,
+        email,
+        phone,
+        gender: toStoredGender(gender),
+        language: language === "es" ? "es" : "en",
+        // Member is its own status: the subscription form only offers
+        // contacts marked this way.
+        status: role,
+        birthdate: "",
+        newsletter: false,
+      }).catch(() => ({ ok: false as const, error: "failed" as const }));
 
-      if (contactError) {
+      // Somebody already here is only moved up to client or member: what was
+      // typed never replaces what her card says.
+      const existingId =
+        !result.ok && result.error === "exists" ? result.id : null;
+      const promoted =
+        existingId !== null &&
+        (
+          await promoteContact(getAccessToken(), existingId, role).catch(
+            () => ({ ok: false }),
+          )
+        ).ok;
+
+      if (!result.ok && !(promoted && role === "member")) {
         dispatch({
           type: "SUBMIT_ERROR",
           message:
-            (contactError as { message?: string })?.message ??
-            t("errors.contactFailed"),
+            promoted || (result.error === "exists" && !existingId)
+              ? tContacts("exists")
+              : t("errors.contactFailed"),
+          existingId,
         });
         return;
       }
@@ -212,8 +223,19 @@ export default function NewUserPage() {
         </div>
 
         {error && (
-          <p className="mb-6 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600">
+          <p
+            role="alert"
+            className="mb-6 flex flex-wrap items-center gap-x-3 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-600"
+          >
             {error}
+            {existingId && (
+              <Link
+                href={`/dashboard/contacts/${existingId}`}
+                className="inline-flex min-h-11 items-center font-medium underline md:min-h-0"
+              >
+                {tContacts("openExisting")}
+              </Link>
+            )}
           </p>
         )}
 

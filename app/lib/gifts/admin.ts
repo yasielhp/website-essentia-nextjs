@@ -3,6 +3,8 @@ import { bookingAccess } from "@/lib/bookings/booking-access";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { createRateLimiter } from "@/lib/campaigns/rate-limit";
 import { selectInChunks } from "@/lib/chunk-ids";
+import { giftValueCents } from "@/lib/gifts/change-rules";
+import { readGiftChanges } from "@/lib/gifts/changes";
 import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
 import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 import { canaryToday, giftSearchOf } from "@/lib/gifts/rules";
@@ -327,6 +329,10 @@ export type GiftCardDetail = GiftCardView & {
   tierId: string;
   /** The booking a redeemed card was used for, when one was said. */
   redeemedBookingId: string | null;
+  /** What it is worth: its price and the differences paid since. */
+  valueCents: number;
+  /** The differences paid at the centre for dearer treatments, oldest first. */
+  extras: { cents: number; method: GiftDeskMethod }[];
   /** Paid and nobody has begun to send it: its delivery day may still change. */
   deliverOnEditable: boolean;
 };
@@ -365,7 +371,10 @@ export async function getGiftCardCore(
         created_at: string | null;
         tier_id: string;
       };
-      const statuses = await readLinkedBookings(db, [row]);
+      const [statuses, changes] = await Promise.all([
+        readLinkedBookings(db, [row]),
+        readGiftChanges(db, [row.id]),
+      ]);
       return {
         ok: true,
         card: {
@@ -382,6 +391,11 @@ export async function getGiftCardCore(
           createdAt: row.created_at ?? null,
           tierId: row.tier_id,
           redeemedBookingId: row.redeemed_booking_id ?? null,
+          valueCents: giftValueCents(row.price_cents, changes),
+          extras: changes.flatMap(
+            ({ extra_cents: cents, paid_method: method }) =>
+              method ? [{ cents, method }] : [],
+          ),
           deliverOnEditable:
             row.status === "paid" &&
             (row.delivery_claimed_at ?? null) === null &&

@@ -1,6 +1,7 @@
 import { bookingMoney } from "@/lib/payments/ledger";
 import { holdsMoney } from "@/lib/payments/checkout-order";
 import { FREE_METHOD, COUNTER_METHODS } from "@/lib/payments/methods";
+import { giftValueCents, type GiftChange } from "@/lib/gifts/change-rules";
 
 /**
  * The ledger's lines: one for each operation, derived from the table that
@@ -20,6 +21,8 @@ export type TxType =
   | "bonus"
   /** A gift card sold. */
   | "gift"
+  /** What was paid to move a gift card to a dearer treatment. */
+  | "giftExtra"
   /** A gift card redeemed with no booking (there is none to carry the use). */
   | "giftUse";
 
@@ -232,10 +235,15 @@ export type GiftSource = {
 };
 
 /**
- * A card's lines: its sale, and its redemption when no booking carries it.
- * An order never paid is not a card sold, so it has none.
+ * A card's lines: its sale, each difference paid at the centre to change its
+ * treatment (on its own day, by its own means), and its redemption when no
+ * booking carries it. An order never paid is not a card sold, so it has none.
+ * `changes` are the card's own, oldest first.
  */
-export function giftRows(r: GiftSource): UnifiedRow[] {
+export function giftRows(
+  r: GiftSource,
+  changes: readonly GiftChange[] = [],
+): UnifiedRow[] {
   if (!r.paid_at || r.status === "pending" || r.status === "failed") return [];
   const price = r.price_cents / 100;
   const free = r.paid_method === FREE_METHOD;
@@ -243,7 +251,8 @@ export function giftRows(r: GiftSource): UnifiedRow[] {
   const sale: UnifiedRow = {
     id: r.id,
     type: "gift",
-    title: r.treatment_name,
+    // What was sold, whatever it was changed for since.
+    title: changes[0]?.from_name ?? r.treatment_name,
     subtitle: null,
     client: r.sender_name,
     clientEmail: r.sender_email,
@@ -256,9 +265,31 @@ export function giftRows(r: GiftSource): UnifiedRow[] {
     created_at: r.paid_at,
     paidWith: (r.paid_method as PaidWith | null | undefined) ?? "online",
   };
-  if (r.status !== "redeemed" || r.redeemed_booking_id) return [sale];
-  return [
+  const sold = [
     sale,
+    ...changes
+      .filter((change) => change.extra_cents > 0)
+      .map((change): UnifiedRow => {
+        const extra = change.extra_cents / 100;
+        const letGo = change.paid_method === FREE_METHOD;
+        return {
+          ...sale,
+          id: change.id,
+          type: "giftExtra",
+          title: change.to_name,
+          client: r.recipient_name,
+          clientEmail: r.recipient_email,
+          reservedBy: null,
+          amount: letGo ? 0 : extra,
+          listAmount: letGo ? extra : null,
+          created_at: change.created_at,
+          paidWith: change.paid_method,
+        };
+      }),
+  ];
+  if (r.status !== "redeemed" || r.redeemed_booking_id) return sold;
+  return [
+    ...sold,
     {
       id: r.id,
       type: "giftUse",
@@ -269,7 +300,7 @@ export function giftRows(r: GiftSource): UnifiedRow[] {
       reservedBy: null,
       date: r.redeemed_at,
       amount: 0,
-      listAmount: price,
+      listAmount: giftValueCents(r.price_cents, changes) / 100,
       owed: 0,
       status: "completed",
       created_at: r.redeemed_at,

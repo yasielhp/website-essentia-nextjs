@@ -44,19 +44,28 @@ export type Hooks = {
 
 /**
  * `others.bookings`: the rows of the `bookings` table a card's booking is read
- * from (READ ONLY: an insert or an update of it throws). Any other table is
- * refused.
+ * from (READ ONLY: an insert or an update of it throws). `others.changes`: the
+ * card's changes of treatment, read only too. Any other table is refused.
  */
 export function giftsDb(
   initial: Row[],
   hooks: Hooks = {},
-  others: { bookings?: Row[] } = {},
+  others: { bookings?: Row[]; changes?: Row[] } = {},
 ) {
   const rows: Row[] = initial.map((row) => ({ ...row }));
   const bookings: Row[] = (others.bookings ?? []).map((row) => ({ ...row }));
   const calls: Call[] = [];
 
   function from(table: string) {
+    if (table === "gift_card_changes") {
+      // Read only, and in the order it was handed in.
+      const read = {
+        select: () => read,
+        in: () => read,
+        order: async () => ({ data: others.changes ?? [], error: null }),
+      };
+      return read;
+    }
     if (table !== "gift_cards" && table !== "bookings") {
       throw new Error(`unexpected table ${table}`);
     }
