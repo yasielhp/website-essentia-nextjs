@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { GIFTS_ON_SALE } from "@/constants/gifts";
 import { giftsOnSale, giftsShown } from "./switch";
 
@@ -9,22 +11,24 @@ afterEach(() => {
 });
 
 describe("the gifts switch", () => {
-  test("ships dark", () => {
-    expect(GIFTS_ON_SALE).toBe(false);
-    expect(giftsOnSale()).toBe(false);
+  test("is on: a gift card can be bought", () => {
+    expect(GIFTS_ON_SALE).toBe(true);
+    expect(giftsOnSale()).toBe(true);
   });
 
-  test("production does not show the page while it is off", () => {
-    process.env.VERCEL_ENV = "production";
-    expect(giftsShown()).toBe(false);
-  });
-
-  test("previews and development can see it, but nothing is on sale", () => {
-    for (const env of ["preview", "development", undefined]) {
+  test("the page is shown everywhere, production included", () => {
+    for (const env of ["production", "preview", "development", undefined]) {
       if (env === undefined) delete process.env.VERCEL_ENV;
       else process.env.VERCEL_ENV = env;
       expect(giftsShown()).toBe(true);
-      expect(giftsOnSale()).toBe(false);
     }
+  });
+
+  test("turned off, production hides the page and only production does", () => {
+    // The constant cannot be flipped from here: the rule is read instead.
+    const source = readFileSync(join(import.meta.dir, "switch.ts"), "utf8");
+    expect(source).toContain(
+      'return GIFTS_ON_SALE || process.env.VERCEL_ENV !== "production";',
+    );
   });
 });

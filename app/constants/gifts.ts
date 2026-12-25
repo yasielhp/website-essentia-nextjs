@@ -10,8 +10,9 @@
  * page, the menu entry, the home section) is `giftsShown()` in
  * `app/lib/gifts/switch.ts`.
  *
- * Same spirit as `MEMBERSHIPS_ON_SALE`. Turning it on is the owner's decision,
- * after the gift cards' migration (`insforge/migrations/`, the one dated
- * 2026-12-07) is applied.
+ * Same spirit as `MEMBERSHIPS_ON_SALE`. ON since 2026-12-25, by the owner's
+ * decision (the gift cards' migration was applied on 2026-12-07). To stop
+ * selling, set it to `false` and deploy: what was already sold is still
+ * delivered and redeemed.
  */
-export const GIFTS_ON_SALE: boolean = false;
+export const GIFTS_ON_SALE: boolean = true;

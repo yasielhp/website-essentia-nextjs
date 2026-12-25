@@ -381,9 +381,9 @@ describe("the on-sale switch", () => {
     expect(source.slice(0, ask)).not.toContain("getAdminClient()");
   });
 
-  test("it ships dark", () => {
+  test("it is on since 2026-12-25, by the owner's decision", () => {
     expect(read("app/constants/gifts.ts")).toMatch(
-      /GIFTS_ON_SALE: boolean = false;/,
+      /GIFTS_ON_SALE: boolean = true;/,
     );
   });
 });
