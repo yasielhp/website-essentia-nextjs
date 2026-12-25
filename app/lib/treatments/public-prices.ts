@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { insforgePublic } from "@/lib/insforge-public";
+import { getAdminClient } from "@/lib/insforge-admin";
 import {
   TIER_PRICES_CACHE_TAG,
   type TierPrice,
@@ -38,13 +38,18 @@ import {
 /** How long a read is kept. The pages' own `revalidate` repeats this figure. */
 export const TIER_PRICES_REVALIDATE_SECONDS = 300;
 
-// The anonymous client: these rows are the same for every visitor, and it is
-// the read the booking form already makes from the browser. The second key
-// part is the shape of the answer: an entry kept by the code before it (a bare
-// list of prices) is never handed to this one.
+// The service key's client, because the public key cannot make this read: the
+// table's policy (`anyone_read_active_service_tiers`) shows it only the session
+// types that are on, so with it nothing was ever switched off and no treatment
+// was ever hidden (until 2026-12-25). What leaves this module is the prices on
+// sale and the ids of the hidden treatments. The client is made INSIDE the read
+// (an `async` one): an environment without the key is a failed read, not a
+// crash. The key's last part keeps an entry of that older read, or of another
+// shape, from being handed to this one.
 const cachedTierSnapshot = unstable_cache(
-  (serviceId: string) => readTierSnapshot(insforgePublic.database, serviceId),
-  ["tier-prices", "snapshot"],
+  async (serviceId: string) =>
+    readTierSnapshot(getAdminClient().database, serviceId),
+  ["tier-prices", "snapshot", "v2"],
   { revalidate: TIER_PRICES_REVALIDATE_SECONDS, tags: [TIER_PRICES_CACHE_TAG] },
 );
 

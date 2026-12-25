@@ -7,6 +7,8 @@ import {
   mock,
   test,
 } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 
 /**
@@ -16,11 +18,10 @@ import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
  * that a failure is never kept as "no prices", and that it never throws at a
  * page.
  *
- * Both modules are put back afterwards (`mock.module` is process-wide). The
- * anonymous client is built when its module loads and refuses to without the
- * project's address and key, which the tests deliberately do not have. So the
- * real module is loaded once here with stand-ins for the two (an address that
- * resolves nowhere), only to have something real to put back.
+ * The database replaced is the SERVICE key's: the table's policy shows the
+ * public key only the session types that are on, so a read made with that one
+ * hides nothing (as happened on the live site; a test below keeps it out). Both modules are put back afterwards (`mock.module` is
+ * process-wide).
  */
 
 type Kept = {
@@ -34,6 +35,7 @@ let kept: Kept | null = null;
 let cached: unknown[][] = [];
 let failing = false;
 let reads = 0;
+let noKey = false;
 
 const database = {
   from: () => {
@@ -71,20 +73,10 @@ const database = {
   },
 };
 
-const ENV = ["NEXT_PUBLIC_INSFORGE_URL", "NEXT_PUBLIC_INSFORGE_ANON_KEY"];
-const envBefore = ENV.map((name) => process.env[name]);
-process.env.NEXT_PUBLIC_INSFORGE_URL ??= "https://insforge.invalid";
-process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY ??= "not-a-key";
-
 const real = {
   cache: { ...(await import("next/cache")) },
-  publicClient: { ...(await import("@/lib/insforge-public")) },
+  admin: { ...(await import("@/lib/insforge-admin")) },
 };
-
-ENV.forEach((name, i) => {
-  if (envBefore[i] === undefined) delete process.env[name];
-  else process.env[name] = envBefore[i];
-});
 
 let prices: typeof import("@/lib/treatments/public-prices");
 
@@ -104,20 +96,24 @@ beforeAll(async () => {
       };
     },
   }));
-  mock.module("@/lib/insforge-public", () => ({
-    ...real.publicClient,
-    insforgePublic: { database },
+  mock.module("@/lib/insforge-admin", () => ({
+    ...real.admin,
+    getAdminClient: () => {
+      if (noKey) throw new Error("no service key");
+      return { database };
+    },
   }));
   prices = await import("@/lib/treatments/public-prices");
 });
 
 afterAll(() => {
   mock.module("next/cache", () => real.cache);
-  mock.module("@/lib/insforge-public", () => real.publicClient);
+  mock.module("@/lib/insforge-admin", () => real.admin);
 });
 
 beforeEach(() => {
   failing = false;
+  noKey = false;
   reads = 0;
   cached = [];
 });
@@ -138,7 +134,7 @@ describe("listPublicTierPrices", () => {
     });
     // The second part names the shape kept (prices and the names on sale and
     // switched off), so an entry of the bare list of prices is never read.
-    expect(kept?.keyParts).toEqual(["tier-prices", "snapshot"]);
+    expect(kept?.keyParts).toEqual(["tier-prices", "snapshot", "v2"]);
   });
 
   test("a read that fails is no prices for the page, and never an exception", async () => {
@@ -177,6 +173,31 @@ describe("listPublicTierPrices", () => {
 });
 
 describe("listHiddenTreatments", () => {
+  test("the read is never made with the public key, which cannot see what is switched off", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "public-prices.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("insforgePublic");
+    // The policy it follows: if it ever shows every row, this can be revisited.
+    const policy = readFileSync(
+      join(
+        import.meta.dir,
+        "../../../insforge/migrations/20261124_service_tiers_and_settings_rls.sql",
+      ),
+      "utf8",
+    );
+    expect(policy).toMatch(
+      /"anyone_read_active_service_tiers" ON service_tiers\s+FOR SELECT TO anon, authenticated\s+USING \(active\)/,
+    );
+  });
+
+  test("an environment without the service key hides nothing and never throws", async () => {
+    noKey = true;
+    expect(await prices.listHiddenTreatments("manual-therapies")).toEqual([]);
+    expect(await prices.listPublicTierPrices("manual-therapies")).toEqual([]);
+  });
+
   test("a treatment whose session type is switched off is hidden, and the others are not", async () => {
     expect(await prices.listHiddenTreatments("manual-therapies")).toEqual([
       "alure-duo",
