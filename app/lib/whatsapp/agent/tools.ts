@@ -7,6 +7,7 @@ import { sameTreatment } from "@/lib/treatments/match";
 import { isBookableService } from "@/lib/treatments/read-prices";
 import { TREATMENTS_OF, isTreatmentFamily } from "@/lib/treatments/visibility";
 import type { AgentLocale, AgentTool, ToolOutput, ToolParse } from "./types";
+import { announcedMinutes } from "@/lib/session-types/announced";
 
 /**
  * The agent's five tools, and ONLY these. They are READ-ONLY by construction:
@@ -41,7 +42,10 @@ export type SessionType = {
   serviceId: string;
   /** The treatment's name, as the centre wrote it. */
   label: string;
+  /** The RESERVED length: what the free hours are asked with. */
   durationMinutes: number | null;
+  /** The advertised one, only when it differs: what the client is told. */
+  announcedMinutes?: number;
   /** The centre's price, else the web one. */
   priceEur: number;
 };
@@ -162,12 +166,16 @@ export function toSessionTypes(rows: unknown): SessionType[] {
     const priceEur = positive(r.price_center_eur) ?? positive(r.price_eur);
     if (priceEur === null) continue;
     const minutes = positive(r.duration_minutes);
+    const shown = announcedMinutes(r);
     types.push({
       id: r.id,
       serviceId: r.service_id,
       label: r.label,
       durationMinutes:
         minutes !== null && Number.isInteger(minutes) ? minutes : null,
+      ...(shown !== null && shown !== minutes
+        ? { announcedMinutes: shown }
+        : {}),
       priceEur,
     });
   }
@@ -323,7 +331,7 @@ export function createAgentTools(deps: AgentToolDeps): AgentTool[] {
         session_types: group.map((type) => ({
           session_type_id: type.id,
           name: type.label,
-          duration_minutes: type.durationMinutes,
+          duration_minutes: type.announcedMinutes ?? type.durationMinutes,
           price_eur: type.priceEur,
         })),
       }));
@@ -417,7 +425,7 @@ export function createAgentTools(deps: AgentToolDeps): AgentTool[] {
         .sort();
       return result({
         treatment: type.label,
-        duration_minutes: type.durationMinutes,
+        duration_minutes: type.announcedMinutes ?? type.durationMinutes,
         range: { from_date: from, to_date: to },
         days: days.slice(0, MAX_DAYS_IN_ANSWER).map((day) => ({
           date: day,
@@ -557,7 +565,7 @@ export const AGENT_TOOL_NAMES = [
 // ---------------------------------------------------------------------------
 
 const SESSION_TYPE_COLUMNS =
-  "id, service_id, label, duration_minutes, price_eur, price_center_eur, active";
+  "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, active";
 
 /**
  * The tools' reads against the real database. Every module is loaded the first

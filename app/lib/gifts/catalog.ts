@@ -9,6 +9,7 @@ import {
   hiddenTreatmentIds,
   type TreatmentFamily,
 } from "@/lib/treatments/visibility";
+import { announcedMinutes } from "@/lib/session-types/announced";
 
 /**
  * What can be given as a gift: SERVER ONLY (it holds the service key's
@@ -80,6 +81,7 @@ type TierRow = {
   service_id: string;
   label: string | null;
   duration_minutes: number | string | null;
+  announced_minutes?: number | string | null;
   price_eur: number | string | null;
   price_center_eur: number | string | null;
   active: boolean | null;
@@ -92,8 +94,9 @@ export function toGiftTreatment(row: TierRow): GiftTreatment | null {
   if (!label || row.active !== true) return null;
   const group = giftGroupOf(row.service_id, label);
   if (!group) return null;
-  const minutes = asPositive(row.duration_minutes);
-  if (minutes === null || !Number.isInteger(minutes)) return null;
+  // A gift card is read by its buyer and its recipient: the advertised length.
+  const minutes = announcedMinutes(row);
+  if (minutes === null) return null;
   const eur = asPositive(row.price_center_eur) ?? asPositive(row.price_eur);
   if (eur === null) return null;
   const priceCents = eurosToCents(eur);
@@ -128,7 +131,7 @@ async function readServiceGiftables(
     read = await db
       .from("service_tiers")
       .select(
-        "id, service_id, label, duration_minutes, price_eur, price_center_eur, active, sort_order",
+        "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, active, sort_order",
       )
       .eq("service_id", serviceId)
       .order("sort_order");

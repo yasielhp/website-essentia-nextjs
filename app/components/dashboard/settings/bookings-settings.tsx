@@ -167,7 +167,7 @@ export function BookingsSettings() {
     const { data: rows, error } = await insforge.database
       .from("service_tiers")
       .select(
-        "id, label, duration_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
+        "id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
       )
       .eq("service_id", serviceId)
       .order("sort_order");
@@ -194,7 +194,7 @@ export function BookingsSettings() {
       const tiersRes = await insforge.database
         .from("service_tiers")
         .select(
-          "id, service_id, label, duration_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
+          "id, service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, price_suite_eur, color, image_url, active, sort_order",
         )
         .order("sort_order");
 

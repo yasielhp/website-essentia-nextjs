@@ -1,3 +1,4 @@
+import { announcedMinutes } from "@/lib/session-types/announced";
 import { sameTreatment } from "@/lib/treatments/match";
 import type { SupportedLocale } from "@/utils/format";
 
@@ -33,11 +34,6 @@ const asAmount = (value: unknown): number | null => {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 };
 
-const asMinutes = (value: unknown): number | null => {
-  const minutes = asAmount(value);
-  return minutes !== null && Number.isInteger(minutes) ? minutes : null;
-};
-
 /**
  * The rows of `service_tiers` as prices to show.
  *
@@ -52,14 +48,17 @@ export function toTierPrices(rows: unknown): TierPrice[] {
   const prices: TierPrice[] = [];
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
-    const { label, duration_minutes, price_eur, price_center_eur } =
-      row as Record<string, unknown>;
+    const { label, price_eur, price_center_eur } = row as Record<
+      string,
+      unknown
+    >;
     if (typeof label !== "string" || label.trim() === "") continue;
     const priceEur = asAmount(price_center_eur) ?? asAmount(price_eur);
     if (priceEur === null) continue;
     prices.push({
       label,
-      durationMinutes: asMinutes(duration_minutes),
+      // The advertised length: what a card prints and is found by.
+      durationMinutes: announcedMinutes(row),
       priceEur,
     });
   }

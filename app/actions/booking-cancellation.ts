@@ -18,6 +18,7 @@ import {
   settleRefundOnCancel,
 } from "@/lib/bookings/refunds";
 import { settleBonusOnCancel } from "@/lib/bonuses/settle";
+import { readClientDuration } from "@/lib/session-types/announced-read";
 
 const SELECT =
   "id, service_id, service_title, date, time, duration, status, first_name, last_name, email, staff_id, payment_mode, service_tiers(label)";
@@ -70,7 +71,11 @@ export async function fetchCancellableBooking(
     sessionType: booking.service_tiers?.label ?? null,
     date: booking.date,
     time: booking.time,
-    duration: booking.duration,
+    duration: await readClientDuration(
+      getAdminClient().database,
+      booking.id,
+      booking.duration,
+    ),
     status: booking.status,
     firstName: booking.first_name,
     cancellable,
@@ -204,6 +209,11 @@ export async function cancelBookingByToken(
     try {
       const date = formatLongDate(booking.date, locale);
       const sessionType = booking.service_tiers?.label ?? null;
+      const duration = await readClientDuration(
+        db,
+        booking.id,
+        booking.duration,
+      );
       // The admin's version of the message, if they edited it; otherwise (or
       // if reading it fails) `legacy` and the email goes out as it always has.
       const custom = await renderMessageEmail({
@@ -215,7 +225,7 @@ export async function cancelBookingByToken(
           session_type: sessionType ?? "",
           date,
           time: booking.time ?? "",
-          duration: booking.duration ?? "",
+          duration: duration ?? "",
         },
         blocks: () =>
           fixedBlocksByKind("booking_cancelled", {
@@ -224,7 +234,7 @@ export async function cancelBookingByToken(
             sessionType,
             date,
             time: booking.time ?? "",
-            duration: booking.duration,
+            duration,
           }),
       });
       if (custom.kind === "skip") {
@@ -250,7 +260,7 @@ export async function cancelBookingByToken(
                   sessionType,
                   date,
                   time: booking.time ?? "",
-                  duration: booking.duration,
+                  duration,
                   locale,
                 }),
         });

@@ -53,6 +53,8 @@ const sessionTypeInput = z.strictObject({
   // A whole number of minutes, up to a day. Empty is allowed: a session type
   // can have no length set, and its card then shows none.
   duration_minutes: z.number().int().min(1).max(1_440).nullable(),
+  // What a client reads; no longer than the reserved one (checked below).
+  announced_minutes: z.number().int().min(1).max(1_440).nullable().optional(),
   price_eur: price.nullable(),
   price_center_eur: price.nullable(),
   price_suite_eur: price.nullable(),
@@ -160,6 +162,13 @@ export async function saveSessionTypeCore(
     const id = z.uuid().safeParse(tierId);
     const form = sessionTypeInput.safeParse(input);
     if (!id.success || !form.success) return refused("invalid");
+    const { announced_minutes, duration_minutes } = form.data;
+    if (
+      announced_minutes != null &&
+      (duration_minutes === null || announced_minutes > duration_minutes)
+    ) {
+      return refused("announcedTooLong");
+    }
 
     const { staffIds, ...fields } = form.data;
     const db = getAdminClient().database;

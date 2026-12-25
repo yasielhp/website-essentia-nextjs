@@ -427,3 +427,13 @@ function beforeEachReset() {
   serviceError = null;
   hasVisibleColumn = true;
 }
+
+describe("a session type that advertises another length", () => {
+  test("carries the reserved one for the calendar and the advertised one to show", async () => {
+    beforeEachReset();
+    tier = { ...tier, duration_minutes: 150, announced_minutes: 120 };
+    const answer = await resumeBookingCore({ token: token() }, deps());
+    expect(answer.ok && answer.booking.duration).toBe("150 min");
+    expect(answer.ok && answer.booking.shownDuration).toBe("120 min");
+  });
+});

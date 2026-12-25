@@ -7,6 +7,10 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth-provider";
 import { insforge } from "@/lib/insforge";
 import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
+import {
+  clientDuration,
+  type TierLengths,
+} from "@/lib/session-types/announced";
 
 type Booking = {
   id: string;
@@ -38,6 +42,11 @@ function StatusBadge({ status }: { status: string | null }) {
   );
 }
 
+type Length = {
+  id: string;
+  service_tiers: TierLengths | TierLengths[] | null;
+};
+
 export default function AccountBookingsPage() {
   const t = useTranslations("account");
   const locale = useLocale();
@@ -67,7 +76,27 @@ export default function AccountBookingsPage() {
         .order("date", { ascending: false });
 
       if (cancelled) return;
-      setBookings((data as Booking[] | null) ?? []);
+      // The advertised length of each, read apart: without it the list shows
+      // the booking's own.
+      const { data: lengths } = await insforge.database
+        .from("bookings")
+        .select("id, service_tiers(duration_minutes, announced_minutes)")
+        .eq("user_id", user.id);
+      if (cancelled) return;
+      const tierOf = new Map(
+        ((lengths ?? []) as unknown as Length[]).map((row) => [
+          row.id,
+          Array.isArray(row.service_tiers)
+            ? row.service_tiers[0]
+            : row.service_tiers,
+        ]),
+      );
+      setBookings(
+        ((data as Booking[] | null) ?? []).map((booking) => ({
+          ...booking,
+          duration: clientDuration(booking.duration, tierOf.get(booking.id)),
+        })),
+      );
       setDataLoading(false);
     }
 

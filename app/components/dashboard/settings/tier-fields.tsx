@@ -126,6 +126,19 @@ export function TierFields({
         placeholder={t("durationPlaceholder")}
       />
 
+      <div className="flex flex-col gap-1.5">
+        <NumberField
+          id="tier-announced"
+          label={t("announced")}
+          suffix="min"
+          value={form.announced}
+          onChange={(announced) =>
+            dispatchForm({ type: "SET_ANNOUNCED", announced })
+          }
+        />
+        <p className="text-petroleum-300 text-xs">{t("announcedHelp")}</p>
+      </div>
+
       <div className="grid grid-cols-3 gap-3">
         <NumberField
           id="tier-price-web"

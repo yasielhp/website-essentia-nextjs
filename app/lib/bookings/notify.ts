@@ -21,6 +21,7 @@ import { serviceNameIn } from "@/lib/services/service-name";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
 import { notifyClientOnWhatsApp } from "@/lib/whatsapp/notify-client";
+import { readClientDuration } from "@/lib/session-types/announced-read";
 
 /**
  * The team's booking events. There is no public one: the request-received
@@ -348,6 +349,12 @@ export async function notifyBookingCore(
 
   const date = formatLongDate(payload.date, locale);
   const time = payload.time;
+  // What the CLIENT reads; the team's notice below keeps the reserved length.
+  const clientLength = await readClientDuration(
+    getAdminClient().database,
+    bookingId,
+    duration,
+  );
 
   const dashboardUrl = getAppUrl();
   const cancelUrl = buildCancelUrl(recipient.cancelToken, locale);
@@ -367,7 +374,7 @@ export async function notifyBookingCore(
         sessionType,
         date,
         time,
-        duration,
+        duration: clientLength,
         dateIso: payload.date,
         cancelUrl,
         consentUrl,
@@ -380,7 +387,7 @@ export async function notifyBookingCore(
         sessionType,
         date,
         time,
-        duration,
+        duration: clientLength,
         locale,
       }),
     rescheduled: () =>
@@ -390,7 +397,7 @@ export async function notifyBookingCore(
         sessionType,
         date,
         time,
-        duration,
+        duration: clientLength,
         dateIso: payload.date,
         cancelUrl,
         locale,
@@ -418,7 +425,7 @@ export async function notifyBookingCore(
       session_type: sessionType ?? "",
       date,
       time,
-      duration: duration ?? "",
+      duration: clientLength ?? "",
       cancel_url: cancelUrl ?? "",
       consent_url: consentUrl ?? "",
     },
@@ -429,7 +436,7 @@ export async function notifyBookingCore(
         sessionType,
         date,
         time,
-        duration,
+        duration: clientLength,
         dateIso: payload.date,
         cancelUrl,
         consentUrl,

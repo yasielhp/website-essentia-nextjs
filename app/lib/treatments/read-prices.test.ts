@@ -131,7 +131,8 @@ describe("readTierSnapshot", () => {
     expect(reads).toEqual([
       {
         table: "service_tiers",
-        columns: "label, duration_minutes, price_eur, price_center_eur, active",
+        columns:
+          "label, duration_minutes, announced_minutes, price_eur, price_center_eur, active",
         order: "sort_order",
       },
     ]);

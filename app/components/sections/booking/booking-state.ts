@@ -29,7 +29,10 @@ export type BookingState = {
   selectedTierPrice: number | null;
   /** The same session type's online price, when it differs. */
   selectedTierPriceOnline: number | null;
+  /** The RESERVED length (`"150 min"`): the free hours are asked with it. */
   selectedDuration: string | null;
+  /** The advertised one, only when it differs: what the summary shows. */
+  selectedShownDuration?: string | null;
   staffId: string | null;
   staffName: string | null;
   selectedDate: Date | null;
@@ -53,6 +56,7 @@ export type BookingAction =
       tierId: string;
       label: string | null;
       duration: string | null;
+      shownDuration?: string;
       price: number | null;
     }
   | { type: "SELECT_STAFF"; staffId: string; staffName: string }
@@ -77,6 +81,7 @@ export function bookingReducer(
         selectedTierPrice: null,
         selectedTierPriceOnline: null,
         selectedDuration: null,
+        selectedShownDuration: null,
         staffId: null,
         staffName: null,
       };
@@ -88,6 +93,7 @@ export function bookingReducer(
         selectedTierPrice: action.price,
         selectedTierPriceOnline: action.priceOnline,
         selectedDuration: action.duration,
+        selectedShownDuration: action.shownDuration ?? null,
         // Assignments are per session type, so a different tier can mean a
         // different set of people: whoever was picked may not be among them.
         ...(action.tierId !== state.selectedTierId
@@ -202,6 +208,7 @@ export function initState({ slug, startStep, offered }: InitArg): BookingState {
       selectedTierPrice: null,
       selectedTierPriceOnline: null,
       selectedDuration: null,
+      selectedShownDuration: null,
       staffId: null,
       staffName: null,
       selectedDate: null,
@@ -227,6 +234,7 @@ export function initState({ slug, startStep, offered }: InitArg): BookingState {
       selectedTierPrice: null,
       selectedTierPriceOnline: null,
       selectedDuration: null,
+      selectedShownDuration: null,
       staffId: null,
       staffName: null,
       selectedDate: null,
@@ -247,6 +255,7 @@ export function initState({ slug, startStep, offered }: InitArg): BookingState {
     selectedTierPrice: saved.selectedTierPrice ?? null,
     selectedTierPriceOnline: saved.selectedTierPriceOnline ?? null,
     selectedDuration: saved.selectedDuration ?? null,
+    selectedShownDuration: saved.selectedShownDuration ?? null,
     staffId: saved.staffId ?? null,
     staffName: saved.staffName ?? null,
     selectedDate: moment.date,

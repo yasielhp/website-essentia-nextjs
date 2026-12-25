@@ -15,6 +15,7 @@ import {
 
 const form = (over: Partial<FormState> = {}): FormState => ({
   duration: "60",
+  announced: "",
   priceWeb: "81",
   priceCenter: "90",
   priceSuite: "120",
@@ -28,6 +29,7 @@ describe("tierPayload", () => {
   test("the form as numbers, with the staff in their order", () => {
     expect(tierPayload(form(), ["b", "a"])).toEqual({
       duration_minutes: 60,
+      announced_minutes: null,
       price_eur: 81,
       price_center_eur: 90,
       price_suite_eur: 120,
@@ -40,6 +42,7 @@ describe("tierPayload", () => {
   test("the discount is not sent: it is whatever the two prices say", () => {
     expect(Object.keys(tierPayload(form(), null))).toEqual([
       "duration_minutes",
+      "announced_minutes",
       "price_eur",
       "price_center_eur",
       "price_suite_eur",
@@ -64,6 +67,7 @@ describe("tierPayload", () => {
       ),
     ).toEqual({
       duration_minutes: null,
+      announced_minutes: null,
       price_eur: null,
       price_center_eur: null,
       price_suite_eur: null,
@@ -71,6 +75,15 @@ describe("tierPayload", () => {
       active: false,
       staffIds: [],
     });
+  });
+
+  test("the advertised length goes with it, and empty clears it", () => {
+    expect(
+      tierPayload(form({ duration: "150", announced: "120" }), null),
+    ).toMatchObject({ duration_minutes: 150, announced_minutes: 120 });
+    expect(
+      tierPayload(form({ announced: " " }), null).announced_minutes,
+    ).toBeNull();
   });
 
   test("cents stay cents", () => {

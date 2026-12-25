@@ -12,11 +12,13 @@ import {
   TierSummaryCard,
   type TierPickerOption,
 } from "@/components/ui/tier-picker";
+import { announcedMinutes } from "@/lib/session-types/announced";
 
 type Tier = {
   id: string;
   label: string | null;
   duration_minutes: number | null;
+  announced_minutes: number | null;
   price_eur: number | null;
   price_center_eur: number | null;
   image_url: string | null;
@@ -28,7 +30,7 @@ function toPickerOption(t: Tier): TierPickerOption {
   return {
     id: t.id,
     label: t.label,
-    durationMinutes: t.duration_minutes,
+    durationMinutes: announcedMinutes(t),
     price: t.price_center_eur ?? t.price_eur,
     priceOnline: t.price_eur ?? t.price_center_eur,
     imageUrl: t.image_url,
@@ -39,12 +41,24 @@ function toPickerOption(t: Tier): TierPickerOption {
 export type TierSelection = {
   tierId: string;
   label: string | null;
+  /** The RESERVED length: the free hours are asked with it. */
   duration: string | null;
+  /** The advertised one, only when it differs. */
+  shownDuration?: string;
   /** What it costs at the centre. */
   price: number | null;
   /** What it costs paying online, which may be lower. */
   priceOnline: number | null;
 };
+
+/** The two lengths of a session type, as the form carries them. */
+function lengths(t: Tier): Pick<TierSelection, "duration" | "shownDuration"> {
+  const shown = announcedMinutes(t);
+  return {
+    duration: t.duration_minutes != null ? `${t.duration_minutes} min` : null,
+    ...(shown !== t.duration_minutes ? { shownDuration: `${shown} min` } : {}),
+  };
+}
 
 export function DurationStep({
   serviceId,
@@ -106,7 +120,7 @@ export function DurationStep({
       const { data } = await insforge.database
         .from("service_tiers")
         .select(
-          "id, label, duration_minutes, price_eur, price_center_eur, image_url, color",
+          "id, label, duration_minutes, announced_minutes, price_eur, price_center_eur, image_url, color",
         )
         .eq("service_id", serviceId)
         .eq("active", true)
@@ -121,8 +135,7 @@ export function DurationStep({
         onSelectRef.current({
           tierId: t.id,
           label: t.label,
-          duration:
-            t.duration_minutes != null ? `${t.duration_minutes} min` : null,
+          ...lengths(t),
           price: t.price_center_eur ?? t.price_eur,
           priceOnline: t.price_eur ?? t.price_center_eur,
         });
@@ -136,10 +149,7 @@ export function DurationStep({
           onSelectRef.current({
             tierId: match.id,
             label: match.label,
-            duration:
-              match.duration_minutes != null
-                ? `${match.duration_minutes} min`
-                : null,
+            ...lengths(match),
             price: match.price_center_eur ?? match.price_eur,
             priceOnline: match.price_eur ?? match.price_center_eur,
           });
@@ -198,8 +208,8 @@ export function DurationStep({
             onSelect({
               tierId: o.id,
               label: o.label,
-              duration:
-                o.durationMinutes != null ? `${o.durationMinutes} min` : null,
+              // The option carries the advertised length; the row has both.
+              ...lengths(tiers.find((t) => t.id === o.id)!),
               price: o.price,
               priceOnline: o.priceOnline ?? o.price,
             })

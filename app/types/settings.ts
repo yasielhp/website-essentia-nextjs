@@ -4,6 +4,7 @@ export type TierRow = {
   id: string;
   label: string | null;
   duration_minutes: number | null;
+  announced_minutes?: number | null;
   price_eur: number | null;
   price_center_eur: number | null;
   price_suite_eur: number | null;
@@ -38,6 +39,8 @@ export type ModalState = {
  */
 export type SessionTypeInput = {
   duration_minutes: number | null;
+  /** What clients read instead, when set; never longer. */
+  announced_minutes?: number | null;
   /** What the public booking flow charges. */
   price_eur: number | null;
   price_center_eur: number | null;
@@ -59,6 +62,8 @@ export type SessionTypeSaveError =
   | "invalid"
   | "notFound"
   | "colorTaken"
+  /** The advertised length is longer than the reserved one. */
+  | "announcedTooLong"
   | "failed"
   /** The session type itself was saved; its staff assignments were not. */
   | "staff"

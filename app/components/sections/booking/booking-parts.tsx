@@ -106,6 +106,7 @@ export type BookingStepRendererProps = {
   selectedTierPrice: number | null;
   selectedTierPriceOnline: number | null;
   selectedDuration: string | null;
+  selectedShownDuration?: string | null;
   staffId: string | null;
   staffName: string | null;
   onStaffLoaded: (hasStaff: boolean) => void;
@@ -134,6 +135,7 @@ export function BookingStepRenderer({
   selectedTierPrice,
   selectedTierPriceOnline,
   selectedDuration,
+  selectedShownDuration,
   staffId,
   staffName,
   onStaffLoaded,
@@ -169,6 +171,7 @@ export function BookingStepRenderer({
               tierId: sel.tierId,
               label: sel.label,
               duration: sel.duration,
+              shownDuration: sel.shownDuration,
               price: sel.price,
               priceOnline: sel.priceOnline,
             })
@@ -215,7 +218,7 @@ export function BookingStepRenderer({
           service={selectedService}
           tierId={selectedTierId}
           tierLabel={selectedTierLabel}
-          duration={selectedDuration ?? ""}
+          duration={selectedShownDuration ?? selectedDuration ?? ""}
           price={selectedTierPrice}
           priceOnline={selectedTierPriceOnline}
           date={selectedDate}

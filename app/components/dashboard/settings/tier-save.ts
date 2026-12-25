@@ -41,6 +41,8 @@ export function tierPayload(
   return {
     duration_minutes:
       form.duration.trim() === "" ? null : parseInt(form.duration, 10),
+    announced_minutes:
+      form.announced.trim() === "" ? null : parseInt(form.announced, 10),
     // `price_eur` is the amount the public booking flow charges.
     price_eur: amount(form.priceWeb),
     price_center_eur: amount(form.priceCenter),

@@ -319,6 +319,7 @@ function BookingContentInner() {
     selectedTierPrice,
     selectedTierPriceOnline,
     selectedDuration,
+    selectedShownDuration,
     staffId,
     staffName,
     selectedDate,
@@ -390,6 +391,7 @@ function BookingContentInner() {
       selectedTierPrice,
       selectedTierPriceOnline,
       selectedDuration,
+      selectedShownDuration,
       staffId,
       staffName,
       selectedDate: selectedDate?.toISOString() ?? null,
@@ -408,6 +410,7 @@ function BookingContentInner() {
     selectedTierPrice,
     selectedTierPriceOnline,
     selectedDuration,
+    selectedShownDuration,
     staffId,
     staffName,
     selectedDate,
@@ -727,6 +730,7 @@ function BookingContentInner() {
         selectedTierPrice={selectedTierPrice}
         selectedTierPriceOnline={selectedTierPriceOnline}
         selectedDuration={selectedDuration}
+        selectedShownDuration={selectedShownDuration}
         staffId={staffId}
         staffName={staffName}
         onStaffLoaded={setTierHasStaff}

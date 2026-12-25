@@ -6,6 +6,7 @@ import { readPaymentSettings } from "@/lib/settings/app-settings";
 import { serviceNameIn, type ServiceLocale } from "@/lib/services/service-name";
 import { verifyPayToken } from "./pay-token";
 import { payLinkProblem } from "./payment-link";
+import { announcedMinutes } from "@/lib/session-types/announced";
 
 /**
  * What the PAYMENT PAGE of a payment link shows (point 2.5 of the corrections):
@@ -121,6 +122,7 @@ type TierRow = {
   service_id: string | null;
   label: string | null;
   duration_minutes: number | string | null;
+  announced_minutes?: number | string | null;
   price_eur: number | string | null;
   price_center_eur: number | string | null;
 };
@@ -128,7 +130,7 @@ type TierRow = {
 const BOOKING_COLUMNS =
   "id, service_id, service_title, tier_id, status, payment_status, amount_paid_eur, date, time, first_name, last_name, email, phone, created_by_role, location";
 const TIER_COLUMNS =
-  "service_id, label, duration_minutes, price_eur, price_center_eur";
+  "service_id, label, duration_minutes, announced_minutes, price_eur, price_center_eur";
 
 const text = (value: string | null | undefined): string =>
   typeof value === "string" ? value.trim() : "";
@@ -220,7 +222,6 @@ export async function loadPayPage(
       id: booking.service_id ?? tier.service_id,
       title: booking.service_title,
     });
-    const minutes = Number(tier.duration_minutes);
 
     return {
       state: "ready",
@@ -228,7 +229,7 @@ export async function loadPayPage(
       bookingId: booking.id,
       treatment,
       sessionType: text(tier.label) || null,
-      minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+      minutes: announcedMinutes(tier),
       dateIso: date,
       time,
       listCents,

@@ -792,3 +792,26 @@ describe("the team's confirmation links the client's contact and never rewrites 
     ]);
   });
 });
+
+describe("a session reserved for 150 minutes and advertised as 120", () => {
+  test("the client reads 120, the team's notice 150", async () => {
+    bookingRow = {
+      ...bookingRow,
+      service_tiers: { duration_minutes: 150, announced_minutes: 120 },
+    };
+    await notifyBookingCore(
+      { ...payload("confirmed", "en"), duration: "150 min" },
+      actor,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(clientEmail().html).toContain("120 min");
+    expect(clientEmail().html).not.toContain("150 min");
+    // The add-to-calendar link ends two hours after the start.
+    const [, from, to] = /dates=\d{8}T(\d{4})00%2F\d{8}T(\d{4})00/.exec(
+      clientEmail().html,
+    )!;
+    const minutes = (hhmm: string) =>
+      Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2));
+    expect(minutes(to!) - minutes(from!)).toBe(120);
+  });
+});

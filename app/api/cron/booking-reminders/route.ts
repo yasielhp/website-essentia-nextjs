@@ -7,6 +7,7 @@ import { fixedBlocksByKind } from "@/lib/messages/fixed-blocks";
 import { loadMessageRow, renderMessageEmail } from "@/lib/messages/render";
 import { pruneAuthEvents } from "@/lib/auth-security";
 import { serviceNameIn } from "@/lib/services/service-name";
+import { readClientDuration } from "@/lib/session-types/announced-read";
 
 /**
  * POST/GET /api/cron/booking-reminders
@@ -165,6 +166,8 @@ async function handle(request: NextRequest) {
     const date = formatDate(dateIso, locale);
     const time = booking.time.slice(0, 5);
     const sessionType = tierLabel(booking);
+    // The advertised length, when the session type has one.
+    const duration = await readClientDuration(db, booking.id, booking.duration);
     const cancelUrl = booking.cancel_token
       ? `${getAppUrl()}/es/reserva/cancelar?token=${booking.cancel_token}`
       : null;
@@ -182,7 +185,7 @@ async function handle(request: NextRequest) {
           session_type: sessionType ?? "",
           date,
           time,
-          duration: booking.duration ?? "",
+          duration: duration ?? "",
           cancel_url: cancelUrl ?? "",
         },
         blocks: () =>
@@ -192,7 +195,7 @@ async function handle(request: NextRequest) {
             sessionType,
             date,
             time,
-            duration: booking.duration,
+            duration,
             dateIso,
             cancelUrl,
           }),
@@ -227,7 +230,7 @@ async function handle(request: NextRequest) {
                 sessionType,
                 date,
                 time,
-                duration: booking.duration,
+                duration,
                 dateIso,
                 cancelUrl,
                 locale,
