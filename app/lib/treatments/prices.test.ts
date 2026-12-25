@@ -121,13 +121,17 @@ describe("priceOf: the session type with the treatment's name AND the card's len
   });
 
   test("a renamed treatment finds its price under the label the database still has, and under the new one", () => {
-    const renamed = "Drenaje Linfático Integrativo — Método Essentia";
+    const renamed = "Drenaje Linfático Integrativo";
     // Before the label is changed in the database...
     expect(priceOf(PRICES, renamed, 50)).toBe(100);
     // ...and after.
     expect(priceOf([tier(renamed, 50, 100)], renamed, 50)).toBe(100);
     expect(
-      priceOf([tier("Drenaje Linfático Integrativo", 50, 100)], renamed, 50),
+      priceOf(
+        [tier("Drenaje Linfático Integrativo — Método Essentia", 50, 100)],
+        renamed,
+        50,
+      ),
     ).toBe(100);
   });
 

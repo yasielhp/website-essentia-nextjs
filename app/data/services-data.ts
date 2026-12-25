@@ -446,11 +446,14 @@ export const manualTherapyTreatments: ManualTherapyTreatment[] = [
   },
   {
     id: "drenaje-linfatico",
-    title: "Drenaje Linfático Integrativo — Método Essentia",
-    // "Avanzado" is what it was called until November 2026, and what its
-    // session type is still labelled in the database until the centre renames
-    // it there.
-    tierLabels: ["Drenaje Linfático Avanzado", "Drenaje Linfático Integrativo"],
+    title: "Drenaje Linfático Integrativo",
+    // The names it has had: "Avanzado" until November 2026, and the long one,
+    // with the method's name after a dash, until 25 December 2026. The method
+    // is named in the texts, not in the title.
+    tierLabels: [
+      "Drenaje Linfático Avanzado",
+      "Drenaje Linfático Integrativo — Método Essentia",
+    ],
     description:
       "A method of our own that integrates manual lymphatic drainage, complementary body techniques and conscious breathing, from a personalised view of the body, aimed at fostering a sense of lightness, balance and integral wellbeing.",
     body: "Integrative Lymphatic Drainage — Essentia Method grows out of years of study, experience and professional evolution in the field of lymphatic drainage and manual therapies. With lymphatic drainage as its fundamental basis, we integrate different manual techniques, abdominal work and diaphragmatic breathing, adding hypopressive exercises when individual needs call for them. From an integrative view, we take into account the relationship between the lymphatic system, breathing and the autonomic nervous system. Each session starts from a personalised assessment, respecting each person's needs, rhythms and stage of life. Where appropriate, we complement the manual work with photobiomodulation using red and infrared light.",

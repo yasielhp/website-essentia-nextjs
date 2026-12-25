@@ -7,7 +7,8 @@ import {
 import { sameTreatment, treatmentForTier, withoutTierLabels } from "./match";
 
 const OLD = "Drenaje Linfático Avanzado";
-const NEW = "Drenaje Linfático Integrativo — Método Essentia";
+const LONG = "Drenaje Linfático Integrativo — Método Essentia";
+const NEW = "Drenaje Linfático Integrativo";
 
 describe("sameTreatment", () => {
   it("matches a label to a title ignoring case and spaces", () => {
@@ -60,6 +61,9 @@ describe("a treatment whose name changed: its session type meets it under either
   it("and so is the new name, once the database says it", () => {
     expect(sameTreatment(NEW, NEW)).toBe(true);
     expect(sameTreatment("drenaje linfático integrativo", NEW)).toBe(true);
+    // The long name it had until December 2026, and still any label with it.
+    expect(sameTreatment(LONG, NEW)).toBe(true);
+    expect(sameTreatment(LONG, OLD)).toBe(true);
   });
 
   it("however the dash between the two halves is typed", () => {

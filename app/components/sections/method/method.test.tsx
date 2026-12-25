@@ -109,19 +109,19 @@ const PLANS: PublicBonusPlan[] = [
     sessions: 5,
     priceEur: 450,
     validityDays: 90,
-    tierLabel: "Drenaje Linfático Integrativo — Método Essentia",
+    tierLabel: "Drenaje Linfático Integrativo",
   },
   {
     id: "plan-2",
     sessions: 10,
     priceEur: 800,
     validityDays: 150,
-    tierLabel: "Drenaje Linfático Integrativo — Método Essentia",
+    tierLabel: "Drenaje Linfático Integrativo",
   },
 ];
 const SERVICE = {
   id: METHOD_TREATMENT_ID,
-  title: "Drenaje Linfático Integrativo — Método Essentia",
+  title: "Drenaje Linfático Integrativo",
 };
 const BOOKING = "/booking?service=manual-therapies&treatment=drenaje-linfatico";
 

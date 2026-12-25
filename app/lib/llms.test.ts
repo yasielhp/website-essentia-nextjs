@@ -153,8 +153,9 @@ describe("/llms.txt and /llms-full.txt", () => {
 
   test("call each treatment by the name the site gives it today", () => {
     for (const text of Object.values(BOTH)) {
-      expect(text).toContain(
-        "Integrative Lymphatic Drainage — Essentia Method",
+      expect(text).toContain("Integrative Lymphatic Drainage");
+      expect(text).not.toContain(
+        "[Integrative Lymphatic Drainage — Essentia Method",
       );
       expect(text).not.toMatch(/brasile|avanzado|advanced lymphatic/i);
     }
