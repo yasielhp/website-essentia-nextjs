@@ -657,7 +657,8 @@
         "useBonus": "Usar bono (quedan {n})",
         "bonusErrors": {
           "has_coupon": "Esta reserva lleva un cupón: quítalo antes de pagarla con un bono."
-        }
+        },
+        "openTransaction": "Ver la transacción"
       },
       "refund": {
         "title": "Pago online",
@@ -827,7 +828,9 @@
         "date": "Fecha de la sesión",
         "created": "Creada",
         "amount": "Importe",
-        "reservedBy": "Reservado por"
+        "reservedBy": "Reservado por",
+        "owed": "Pendiente",
+        "mode": "Forma de pago"
       },
       "payments": {
         "title": "Pagos online",
@@ -841,7 +844,7 @@
         "answered": "Respuesta de Redsys: {when}",
         "code": "Código de Redsys: {code}",
         "noCode": "Redsys no envió ningún código.",
-        "openBooking": "Abrir la reserva",
+        "openBooking": "Ir a la reserva",
         "outcome": {
           "paid": "Pagado",
           "refused": "Rechazado",

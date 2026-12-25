@@ -51,6 +51,7 @@ export function BookingDetailBody({
   coupon,
   payLink,
   locale,
+  linkToTransaction,
   onPaymentRecorded,
 }: {
   booking: BookingDetail;
@@ -69,6 +70,8 @@ export function BookingDetailBody({
   /** What the server says of the booking's payment link; null: not read. */
   payLink: PayLinkStateRead | null;
   locale: SupportedLocale;
+  /** Whether the reader may open the transactions screen. */
+  linkToTransaction: boolean;
   /** Called after money is taken at the counter, so the screen reloads. */
   onPaymentRecorded: () => void;
 }) {
@@ -86,6 +89,7 @@ export function BookingDetailBody({
         booking={booking}
         locale={locale}
         bonuses={bonuses}
+        linkToTransaction={linkToTransaction}
         onPaymentRecorded={onPaymentRecorded}
       />
 

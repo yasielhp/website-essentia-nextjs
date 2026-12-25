@@ -154,6 +154,23 @@ describe("the transaction sheet", () => {
       expect(bonus).not.toContain(t.detail.payments.title);
     });
 
+    test(`${locale}: how it was paid, and what is owed only when something is`, () => {
+      const modes = (locale === "es" ? esDashboard : enDashboard).bookings
+        .detail.payment.mode;
+      const sheet = (owed: number) =>
+        draw(
+          locale,
+          <TransactionSheet
+            row={{ ...row, owed }}
+            locale={locale}
+            onClose={() => {}}
+          />,
+        );
+      expect(sheet(0)).toContain(modes.full);
+      expect(sheet(0)).not.toContain(`>${t.detail.fields.owed}</dt>`);
+      expect(sheet(45)).toContain(`>${t.detail.fields.owed}</dt>`);
+    });
+
     test(`${locale}: each row of the list has a button that opens it`, () => {
       const html = draw(
         locale,

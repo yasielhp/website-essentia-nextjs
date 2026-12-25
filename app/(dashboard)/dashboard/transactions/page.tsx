@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo, useRef } from "react";
+import { Suspense, useEffect, useState, useMemo, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { dateFormatter, numberFormatter } from "@/utils/intl";
 import { useLocale, useTranslations } from "next-intl";
 import { insforge } from "@/lib/insforge";
@@ -15,6 +16,10 @@ import type { UnifiedRow } from "./types";
 import { fetchBonusSales } from "@/actions/bonuses";
 import { getAccessToken } from "@/lib/client-session";
 import { bookingMoney, ledgerTotals } from "@/lib/payments/ledger";
+import {
+  TRANSACTIONS_PATH,
+  requestedBooking,
+} from "@/lib/payments/transaction-link";
 import { applyOnEnter } from "@/utils/filter-modal-keys";
 import { serviceLocaleOf, serviceNameIn } from "@/lib/services/service-name";
 
@@ -71,6 +76,9 @@ type EducationRegistrationRow = {
 // ─── Constants ────────────────────────────────────────────────
 
 const PAGE_SIZE = 10;
+
+const BOOKING_COLUMNS =
+  "id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at";
 
 // ─── Filter ───────────────────────────────────────────────────
 
@@ -428,9 +436,48 @@ function fullName(
   return fallback ? `${fallback.slice(0, 8)}…` : "—";
 }
 
+function bookingRow(
+  r: BookingRow,
+  serviceLocale: ReturnType<typeof serviceLocaleOf>,
+): UnifiedRow {
+  return {
+    id: r.id,
+    type: "booking",
+    // Stored in English: in the dashboard's language.
+    title:
+      serviceNameIn(serviceLocale, {
+        id: r.service_id,
+        title: r.service_title,
+      }) || "—",
+    subtitle: r.duration ?? null,
+    client: [r.first_name, r.last_name].filter(Boolean).join(" ") || "—",
+    clientEmail: r.email ?? null,
+    reservedBy: r.created_by_role ?? null,
+    date: r.date,
+    ...bookingMoney(r),
+    created_at: r.created_at,
+    paymentWait: {
+      status: r.status,
+      payment_status: r.payment_status,
+      payment_mode: r.payment_mode,
+    },
+  };
+}
+
 // ─── Page ─────────────────────────────────────────────────────
 
 export default function TransactionsPage() {
+  // `useSearchParams` needs a boundary on a page that is built ahead of time.
+  return (
+    <Suspense>
+      <Transactions />
+    </Suspense>
+  );
+}
+
+function Transactions() {
+  const { replace } = useRouter();
+  const requested = requestedBooking(useSearchParams());
   const t = useTranslations("dashboard");
   const locale = useLocale();
   // Resolved outside the effect so the dependency is a plain string rather
@@ -475,9 +522,7 @@ export default function TransactionsPage() {
         await Promise.all([
           insforge.database
             .from("bookings")
-            .select(
-              "id, service_id, service_title, duration, first_name, last_name, email, created_by_role, date, status, payment_status, price_eur, amount_paid_eur, payment_mode, created_at",
-            )
+            .select(BOOKING_COLUMNS)
             .order("created_at", { ascending: false })
             .limit(100),
           insforge.database
@@ -510,28 +555,7 @@ export default function TransactionsPage() {
       const unified: UnifiedRow[] = [];
 
       for (const r of (bookingsRes.data as BookingRow[] | null) ?? []) {
-        unified.push({
-          id: r.id,
-          type: "booking",
-          // Stored in English: in the dashboard's language.
-          title:
-            serviceNameIn(serviceLocale, {
-              id: r.service_id,
-              title: r.service_title,
-            }) || "—",
-          subtitle: r.duration ?? null,
-          client: [r.first_name, r.last_name].filter(Boolean).join(" ") || "—",
-          clientEmail: r.email ?? null,
-          reservedBy: r.created_by_role ?? null,
-          date: r.date,
-          ...bookingMoney(r),
-          created_at: r.created_at,
-          paymentWait: {
-            status: r.status,
-            payment_status: r.payment_status,
-            payment_mode: r.payment_mode,
-          },
-        });
+        unified.push(bookingRow(r, serviceLocale));
       }
 
       for (const r of (membersRes.data as MembershipRow[] | null) ?? []) {
@@ -622,6 +646,31 @@ export default function TransactionsPage() {
       cancelled = true;
     };
   }, [membershipLabel, serviceLocale]);
+
+  // A booking links here to its own transaction. It is read by itself, not
+  // looked for in the list, which only holds the latest hundred.
+  useEffect(() => {
+    if (!requested) return;
+    let cancelled = false;
+    void insforge.database
+      .from("bookings")
+      .select(BOOKING_COLUMNS)
+      .eq("id", requested)
+      .limit(1)
+      .then(({ data }) => {
+        const found = (data as BookingRow[] | null)?.[0];
+        if (!cancelled && found) setOpened(bookingRow(found, serviceLocale));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requested, serviceLocale]);
+
+  function closeSheet() {
+    setOpened(null);
+    // So that reloading the list does not open it again.
+    if (requested) replace(TRANSACTIONS_PATH);
+  }
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -714,11 +763,7 @@ export default function TransactionsPage() {
       )}
 
       {opened && (
-        <TransactionSheet
-          row={opened}
-          locale={locale}
-          onClose={() => setOpened(null)}
-        />
+        <TransactionSheet row={opened} locale={locale} onClose={closeSheet} />
       )}
 
       {filterOpen && (

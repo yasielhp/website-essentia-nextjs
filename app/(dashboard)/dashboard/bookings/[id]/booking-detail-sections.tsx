@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { TierThumbnail } from "@/components/ui/tier-thumbnail";
@@ -13,6 +14,7 @@ import {
   type SupportedLocale,
 } from "@/utils/format";
 import { effectivePayment } from "@/lib/payments/amounts";
+import { transactionHref } from "@/lib/payments/transaction-link";
 import { usableBonus } from "@/lib/bonuses/balance";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
@@ -118,11 +120,14 @@ export function MetaStrip({
   booking,
   locale,
   bonuses,
+  linkToTransaction,
   onPaymentRecorded,
 }: {
   booking: BookingDetail;
   locale: SupportedLocale;
   bonuses: ContactBonus[];
+  /** Whether the reader may open the transactions screen (administrators). */
+  linkToTransaction: boolean;
   onPaymentRecorded: () => void;
 }) {
   const [settleOpen, setSettleOpen] = useState(false);
@@ -146,6 +151,15 @@ export function MetaStrip({
   const drawnBonus = onBonus
     ? bonuses.find((b) => b.id === booking.bonus_id)
     : undefined;
+  const paymentBadge = (
+    <span
+      className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        paymentBadgeClasses[pay.status] ?? "bg-sand-100 text-petroleum-500"
+      }`}
+    >
+      {tPayment.has(pay.status) ? tPayment(pay.status) : pay.status}
+    </span>
+  );
   // A bonus can only be put on a booking that has taken no money.
   const offeredBonus =
     !onBonus &&
@@ -197,18 +211,26 @@ export function MetaStrip({
           </span>
         </div>
       </div>
-      {/* Whether the money is in, which the status alone does not say. */}
-      <div className="border-sand-200 flex flex-col gap-1.5 border-l px-5 py-4">
+      {/* Whether the money is in, which the status alone does not say. For an
+      administrator that one word is all, and the whole cell opens the
+      transaction, where the rest is (the owner's, 2026-12-25). Whoever cannot
+      open that screen reads the figures here. The buttons stay over the link. */}
+      <div className="border-sand-200 relative flex flex-col gap-1.5 border-l px-5 py-4">
         <p className="text-petroleum-400 text-xs">{t("meta.payment")}</p>
-        <span
-          className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            paymentBadgeClasses[pay.status] ?? "bg-sand-100 text-petroleum-500"
-          }`}
-        >
-          {tPayment.has(pay.status) ? tPayment(pay.status) : pay.status}
-        </span>
+        {linkToTransaction ? (
+          <Link
+            href={transactionHref(booking.id)}
+            aria-label={`${tPayment.has(pay.status) ? tPayment(pay.status) : pay.status}: ${tPay("openTransaction")}`}
+            title={tPay("openTransaction")}
+            className="hover:after:bg-petroleum-700/5 focus-visible:after:ring-petroleum-300 w-fit outline-none after:absolute after:inset-0 after:transition-colors focus-visible:after:ring-2 max-sm:after:rounded-tr-2xl"
+          >
+            {paymentBadge}
+          </Link>
+        ) : (
+          paymentBadge
+        )}
         {/* Rows from before deposits carry no mode and have nothing to add. */}
-        {booking.payment_mode && !onBonus && (
+        {!linkToTransaction && booking.payment_mode && !onBonus && (
           <>
             <p className="text-petroleum-500 text-xs">
               {tPay("mode." + booking.payment_mode)}
@@ -221,11 +243,13 @@ export function MetaStrip({
         )}
         {onBonus && (
           <>
-            <p className="text-petroleum-500 text-xs">
-              {drawnBonus
-                ? tBonuses("label", { sessions: drawnBonus.sessionsTotal })
-                : tPay("mode.bonus")}
-            </p>
+            {!linkToTransaction && (
+              <p className="text-petroleum-500 text-xs">
+                {drawnBonus
+                  ? tBonuses("label", { sessions: drawnBonus.sessionsTotal })
+                  : tPay("mode.bonus")}
+              </p>
+            )}
             <button
               type="button"
               disabled={bonusBusy}
@@ -234,7 +258,7 @@ export function MetaStrip({
                   clearBookingBonus(getAccessToken(), booking.id),
                 )
               }
-              className="text-petroleum-500 hover:text-petroleum-700 w-fit text-xs underline disabled:opacity-50"
+              className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"
             >
               {tPay("removeBonus")}
             </button>
@@ -257,7 +281,7 @@ export function MetaStrip({
                 }),
               )
             }
-            className="text-petroleum-500 hover:text-petroleum-700 w-fit text-xs underline disabled:opacity-50"
+            className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"
           >
             {tPay("useBonus", { n: offeredDetail.remaining })}
           </button>
@@ -266,7 +290,7 @@ export function MetaStrip({
           <button
             type="button"
             onClick={() => setSettleOpen(true)}
-            className="text-petroleum-500 hover:text-petroleum-700 w-fit text-xs underline"
+            className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline"
           >
             {tPay("settle")}
           </button>

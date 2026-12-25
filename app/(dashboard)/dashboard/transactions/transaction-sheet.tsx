@@ -7,8 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { SideSheet } from "@/components/dashboard/side-sheet";
 import { fetchBookingEvents } from "@/actions/booking-events";
 import { getAccessToken } from "@/lib/client-session";
@@ -217,12 +217,13 @@ export function PaymentsView({
             ))}
           </ul>
         ))}
-      <Link
+      <Button
         href={`/dashboard/bookings/${bookingId}`}
-        className="text-petroleum-500 hover:text-petroleum-700 mt-1 mb-1 inline-block text-sm underline"
+        variant="outline"
+        className="my-2 w-full"
       >
         {t("openBooking")}
-      </Link>
+      </Button>
     </Card>
   );
 }
@@ -248,6 +249,7 @@ export function TransactionSheet({
     row.bonusSessions !== undefined
       ? t("bonuses.label", { sessions: row.bonusSessions })
       : row.title;
+  const mode = row.paymentWait?.payment_mode;
   const source = row.reservedBy
     ? (SOURCE_BADGE[row.reservedBy] ?? SOURCE_BADGE["anonymous"])
     : null;
@@ -298,6 +300,16 @@ export function TransactionSheet({
           <Row label={t("transactions.detail.fields.amount")}>
             {formatAmount(row.amount, fmt, row.listAmount)}
           </Row>
+          {(row.owed ?? 0) > 0 && (
+            <Row label={t("transactions.detail.fields.owed")}>
+              {formatAmount(row.owed ?? 0, fmt)}
+            </Row>
+          )}
+          {mode && t.has(`bookings.detail.payment.mode.${mode}`) && (
+            <Row label={t("transactions.detail.fields.mode")}>
+              {t(`bookings.detail.payment.mode.${mode}`)}
+            </Row>
+          )}
           {source && row.reservedBy && (
             <Row label={t("transactions.detail.fields.reservedBy")}>
               <span

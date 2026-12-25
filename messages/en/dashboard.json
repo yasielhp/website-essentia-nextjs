@@ -657,7 +657,8 @@
         "useBonus": "Use voucher ({n} left)",
         "bonusErrors": {
           "has_coupon": "This booking carries a coupon: remove it before paying it with a voucher."
-        }
+        },
+        "openTransaction": "See the transaction"
       },
       "refund": {
         "title": "Online payment",
@@ -827,7 +828,9 @@
         "date": "Session date",
         "created": "Created",
         "amount": "Amount",
-        "reservedBy": "Booked by"
+        "reservedBy": "Booked by",
+        "owed": "Owed",
+        "mode": "Payment method"
       },
       "payments": {
         "title": "Online payments",
@@ -841,7 +844,7 @@
         "answered": "Redsys answered: {when}",
         "code": "Redsys code: {code}",
         "noCode": "Redsys sent no code.",
-        "openBooking": "Open the booking",
+        "openBooking": "Go to the booking",
         "outcome": {
           "paid": "Paid",
           "refused": "Declined",

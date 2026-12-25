@@ -396,6 +396,7 @@ export default function BookingDetailPage() {
         coupon={coupon}
         payLink={payLink}
         locale={locale}
+        linkToTransaction={role === "admin"}
         onPaymentRecorded={() => setReloadKey((k) => k + 1)}
       />
 
