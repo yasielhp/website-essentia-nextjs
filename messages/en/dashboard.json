@@ -604,7 +604,6 @@
           "cancel": "Cancel",
           "error": "The payment could not be recorded."
         },
-        "removeBonus": "Remove voucher",
         "useBonus": "Use voucher ({n} left)",
         "bonusErrors": {
           "has_coupon": "This booking carries a coupon: remove it before paying it with a voucher."
@@ -652,6 +651,13 @@
       "refunded": "Refunded",
       "deposit_paid": "Deposit paid",
       "free": "Free"
+    },
+    "bonus": {
+      "title": "Voucher",
+      "name": "Type",
+      "used": "Sessions used",
+      "expires": "Expires",
+      "state": "Status"
     },
     "coupon": {
       "title": "Coupon",
@@ -3087,7 +3093,6 @@
     "payLinkCreated": "Payment link created",
     "paymentRecorded": "Payment recorded",
     "bonusApplied": "Voucher applied",
-    "bonusRemoved": "Voucher removed",
     "bonusGranted": "Voucher added",
     "bonusNotApplied": "The booking is created, but the voucher was not applied",
     "contactNotLinked": "The booking is created without a contact: it could not be saved",

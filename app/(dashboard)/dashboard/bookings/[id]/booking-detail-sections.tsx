@@ -19,7 +19,7 @@ import { usableBonus } from "@/lib/bonuses/balance";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { serviceNameIn } from "@/lib/services/service-name";
-import { assignBookingBonus, clearBookingBonus } from "@/actions/bonuses";
+import { assignBookingBonus } from "@/actions/bonuses";
 import type { ContactBonus } from "@/types/bonus";
 import type {
   BookingEventActorRole,
@@ -193,13 +193,13 @@ export function MetaStrip({
     ? bonuses.find((b) => b.id === offeredBonus.id)
     : undefined;
 
-  async function changeBonus(
-    action: () => Promise<{ error: string | null }>,
-    done: "bonusApplied" | "bonusRemoved",
-  ) {
+  async function applyBonus(bonusId: string) {
     setBonusBusy(true);
     setBonusError(null);
-    const result = await action();
+    const result = await assignBookingBonus(getAccessToken(), {
+      bookingId: booking.id,
+      bonusId,
+    });
     setBonusBusy(false);
     if (result.error) {
       setBonusError(result.error);
@@ -208,7 +208,7 @@ export function MetaStrip({
         notifyError(tToasts("actionFailed"));
       return;
     }
-    notifySuccess(tToasts(done));
+    notifySuccess(tToasts("bonusApplied"));
     onPaymentRecorded();
   }
 
@@ -259,29 +259,12 @@ export function MetaStrip({
             )}
           </>
         )}
-        {onBonus && (
-          <>
-            {!linkToTransaction && (
-              <p className="text-petroleum-500 text-xs">
-                {drawnBonus
-                  ? tBonuses("label", { sessions: drawnBonus.sessionsTotal })
-                  : tPay("mode.bonus")}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={bonusBusy}
-              onClick={() =>
-                void changeBonus(
-                  () => clearBookingBonus(getAccessToken(), booking.id),
-                  "bonusRemoved",
-                )
-              }
-              className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"
-            >
-              {tPay("removeBonus")}
-            </button>
-          </>
+        {onBonus && !linkToTransaction && (
+          <p className="text-petroleum-500 text-xs">
+            {drawnBonus
+              ? tBonuses("label", { sessions: drawnBonus.sessionsTotal })
+              : tPay("mode.bonus")}
+          </p>
         )}
         {bonusError && tPay.has(`bonusErrors.${bonusError}`) && (
           <p role="alert" className="text-xs text-red-600">
@@ -292,16 +275,7 @@ export function MetaStrip({
           <button
             type="button"
             disabled={bonusBusy}
-            onClick={() =>
-              void changeBonus(
-                () =>
-                  assignBookingBonus(getAccessToken(), {
-                    bookingId: booking.id,
-                    bonusId: offeredDetail.id,
-                  }),
-                "bonusApplied",
-              )
-            }
+            onClick={() => void applyBonus(offeredDetail.id)}
             className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"
           >
             {tPay("useBonus", { n: offeredDetail.remaining })}

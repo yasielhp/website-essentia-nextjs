@@ -8,19 +8,13 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { shortDate } from "./consent-date";
 import { localDateStr } from "@/utils/format";
+import { BONUS_STATE_CLASS, bonusState } from "@/lib/bonuses/state";
 import type { ContactBonus } from "@/types/bonus";
 import { GrantBonusDialog } from "./grant-bonus-dialog";
 import { deleteContactBonus } from "@/actions/bonuses";
 import { EditBonusDialog, VoidBonusDialog } from "./bonus-dialogs";
 import { getAccessToken } from "@/lib/client-session";
 import { notifyError, notifySuccess } from "@/lib/feedback";
-
-const STATE_CLASS: Record<"active" | "used" | "expired" | "voided", string> = {
-  active: "bg-green-100 text-green-700",
-  used: "bg-sand-100 text-petroleum-500",
-  expired: "bg-red-100 text-red-600",
-  voided: "bg-red-100 text-red-600",
-};
 
 const LINK_CLASS =
   "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
@@ -38,11 +32,14 @@ export function BonusesSection({
   loading,
   bonuses,
   contactId,
+  openedId = null,
   onChanged,
 }: {
   loading: boolean;
   bonuses: ContactBonus[];
   contactId: string;
+  /** The bonus the address came for (`?bonus=`), outlined. */
+  openedId?: string | null;
   onChanged: () => void;
 }) {
   const t = useTranslations("dashboard.contacts.detail.bonuses");
@@ -101,23 +98,16 @@ export function BonusesSection({
             const expired = b.expiresAt < today;
             const voided = b.voidedAt !== null;
             const canRedeem = b.remaining > 0 && !expired;
-            // What the bonus is right now. Used up wins over expired: a bonus
-            // with nothing left to take is finished whatever the date says.
-            const state = voided
-              ? "voided"
-              : b.remaining === 0
-                ? "used"
-                : expired
-                  ? "expired"
-                  : "active";
+            const state = bonusState(b, today);
             return (
               <div
                 key={b.id}
-                className="border-sand-200 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-5"
+                id={`bonus-${b.id}`}
+                className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-5 ${b.id === openedId ? "border-petroleum-500" : "border-sand-200"}`}
               >
                 <div className="min-w-0">
                   <span
-                    className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATE_CLASS[state]}`}
+                    className={`mb-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${BONUS_STATE_CLASS[state]}`}
                   >
                     {t(`state.${state}`)}
                   </span>

@@ -56,6 +56,11 @@ describe("the payment of a booking, in its strip", () => {
     expect(html).toContain(words.owed);
   });
 
+  test("a session on a bonus has nothing to press here: its card is below", () => {
+    const html = render(true, { payment_mode: "bonus", bonus_id: "b" });
+    expect(html).not.toContain("<button");
+  });
+
   test("what is owed can still be collected from here", () => {
     const owing = {
       payment_status: "deposit_paid",

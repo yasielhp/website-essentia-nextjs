@@ -604,7 +604,6 @@
           "cancel": "Cancelar",
           "error": "No se ha podido registrar el cobro."
         },
-        "removeBonus": "Quitar bono",
         "useBonus": "Usar bono (quedan {n})",
         "bonusErrors": {
           "has_coupon": "Esta reserva lleva un cupón: quítalo antes de pagarla con un bono."
@@ -652,6 +651,13 @@
       "refunded": "Reembolsada",
       "deposit_paid": "Depósito pagado",
       "free": "Gratis"
+    },
+    "bonus": {
+      "title": "Bono",
+      "name": "Tipo",
+      "used": "Sesiones usadas",
+      "expires": "Caduca",
+      "state": "Estado"
     },
     "coupon": {
       "title": "Cupón",
@@ -3087,7 +3093,6 @@
     "payLinkCreated": "Enlace de pago creado",
     "paymentRecorded": "Cobro registrado",
     "bonusApplied": "Bono aplicado",
-    "bonusRemoved": "Bono quitado",
     "bonusGranted": "Bono añadido",
     "bonusNotApplied": "La reserva está creada, pero el bono no se aplicó",
     "contactNotLinked": "La reserva está creada sin contacto: no se pudo guardar",

@@ -212,16 +212,24 @@ function ContactDetailPageInner() {
   const [clearingBounce, setClearingBounce] = useState(false);
 
   // `?tab=` names a section to bring into view: finishing a booking started
-  // from "Redeem" returns to the Bonuses card.
-  const requestedSection = useSearchParams().get("tab");
+  // from "Redeem" returns to the Bonuses card. `?bonus=` is one of them: where
+  // a booking paid with it links to.
+  const searchParams = useSearchParams();
+  const requestedSection = searchParams.get("tab");
+  const requestedBonus = searchParams.get("bonus");
   useEffect(() => {
     if (loading) return;
     const section = SECTIONS.find((s) => s === requestedSection);
     if (!section) return;
+    const bonus = document.getElementById(`bonus-${requestedBonus}`);
+    if (bonus) {
+      bonus.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     document
       .getElementById(`section-${section}`)
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [loading, requestedSection]);
+  }, [loading, requestedSection, requestedBonus]);
 
   const [form, dispatchForm] = useReducer(formReducer, initialFormState);
   const {
@@ -495,6 +503,7 @@ function ContactDetailPageInner() {
             loading={loading}
             bonuses={bonuses}
             contactId={id}
+            openedId={requestedBonus}
             onChanged={() =>
               void fetchContactBonuses(getAccessToken(), id).then((rows) =>
                 dispatch({ type: "BONUSES_LOADED", bonuses: rows }),

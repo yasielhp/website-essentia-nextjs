@@ -8,6 +8,7 @@ import {
   couponRowOf,
   type BookingCouponView,
 } from "@/lib/coupons/booking-coupon-line";
+import { BonusCard } from "./bonus-card";
 import { CouponCard } from "./coupon-card";
 import { PaymentLinkCard } from "./payment-link-card";
 import { payLinkCardView, type PayLinkStateRead } from "./payment-link-view";
@@ -77,6 +78,10 @@ export function BookingDetailBody({
 }) {
   const notes = displayNotes(booking.notes);
   const couponRow = couponRowOf(coupon, booking);
+  const drawnBonus =
+    booking.payment_mode === "bonus"
+      ? bonuses.find((bonus) => bonus.id === booking.bonus_id)
+      : undefined;
   const payLinkView = payLinkCardView({
     status: booking.status,
     state: payLink,
@@ -97,6 +102,9 @@ export function BookingDetailBody({
         {/* Under the strip that carries the payment: it says why the price is
         the one it is. */}
         {couponRow && <CouponCard row={couponRow} locale={locale} />}
+        {drawnBonus && booking.contact_id && (
+          <BonusCard bonus={drawnBonus} contactId={booking.contact_id} />
+        )}
         {/* A booking waiting for the client's payment: whether its hour is
         held and the way to make her a link. Shown only while it waits. */}
         {payLinkView.show && (
