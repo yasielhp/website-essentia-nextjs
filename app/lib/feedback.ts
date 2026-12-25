@@ -2,7 +2,6 @@
 
 import { toast } from "sonner";
 import { play, setEnabled } from "cuelume";
-import { interactionSounds } from "@/lib/interaction-sounds.browser";
 
 /**
  * The dashboard's feedback: a toast, and a short synthesized cue to go with it.
@@ -12,7 +11,8 @@ import { interactionSounds } from "@/lib/interaction-sounds.browser";
  * Staff work through these screens in runs — a dozen bookings confirmed in a
  * row — and the only sign anything happened used to be a form that stopped
  * being disabled. A toast says what happened; the sound says it landed without
- * asking anyone to look away from the next row.
+ * asking anyone to look away from the next row. Pressing and moving between
+ * pages are silent (the owner's choice, 2026-12-25).
  *
  * Cuelume synthesizes each cue through the Web Audio API rather than fetching
  * a file, so this costs no request and nothing to preload. Every cue here
@@ -65,30 +65,24 @@ type ToastOptions = {
   position?: "top-center";
 };
 
-/** The cue of an outcome takes the place of the press that led to it. */
-function outcome(cue: "success" | "error" | "warning" | "ready"): void {
-  interactionSounds.outcome();
-  play(cue);
-}
-
 export function notifySuccess(message: string, options?: ToastOptions): void {
-  outcome("success");
+  play("success");
   toast.success(message, options);
 }
 
 export function notifyError(message: string, options?: ToastOptions): void {
-  outcome("error");
+  play("error");
   toast.error(message, options);
 }
 
 /** Done, but something of it needs a look. */
 export function notifyWarning(message: string, options?: ToastOptions): void {
-  outcome("warning");
+  play("warning");
   toast.warning(message, options);
 }
 
 /** Something to know that is neither done nor failed. */
 export function notifyInfo(message: string, options?: ToastOptions): void {
-  outcome("ready");
+  play("ready");
   toast.info(message, options);
 }
