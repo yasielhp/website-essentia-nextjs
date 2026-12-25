@@ -778,8 +778,8 @@ describe("nothing else writes a session type", () => {
     // the md5 of its whitespace-normalised `prosrc` with the file's and say
     // so here.
     "record_whatsapp_inbound",
-    // NOT read from `pg_proc`: `20261225_gift_redeem_online.sql` is NOT APPLIED
-    // YET. Read in the FILE and run on PGlite by
+    // NOT read from `pg_proc`: `20261225_gift_redeem_online.sql`, applied on
+    // 2026-12-25. Read in the FILE and run on PGlite by
     // `app/lib/gifts/redeem-migration.test.ts`: not SECURITY DEFINER, EXECUTE
     // for the service key alone, it writes `gift_cards`, `bookings` and
     // `coupon_redemptions` and none of the three tables this test watches.

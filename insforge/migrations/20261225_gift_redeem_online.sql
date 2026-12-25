@@ -1,4 +1,5 @@
--- NOT APPLIED YET.
+-- APPLIED to the live database on 2026-12-25 (the VPS, as `postgres`, at the
+-- owner's request), before the code that uses it was deployed.
 --
 -- Gift cards redeemed on the website (owner's request, 2026-12-25): the payment
 -- step of the booking form asks for a gift card's code, and a good one pays for

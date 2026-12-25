@@ -113,8 +113,10 @@ afterAll(async () => {
 });
 
 describe("the file", () => {
-  test("says on its first line that it is not applied yet", () => {
-    expect(source.split("\n")[0]).toBe("-- NOT APPLIED YET.");
+  test("says on its first line when it was applied", () => {
+    expect(source.split("\n")[0]).toStartWith(
+      "-- APPLIED to the live database on 2026-12-25",
+    );
   });
 
   test("the function is the server's alone, and not a definer", async () => {
