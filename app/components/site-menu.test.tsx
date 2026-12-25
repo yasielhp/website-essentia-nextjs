@@ -1,4 +1,6 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
@@ -34,8 +36,9 @@ const { Header } = await import("./header");
 /**
  * The header's row and the footer's columns (owner's decision, 2026-12-18, the
  * row the site had before 2026-12-07): Bienestar · Medicina · Experiencias,
- * each a panel of its pages. «Método Essentia» and «Regala Essentia» are not
- * entries of the menu: each is a section of the home page. What every entry
+ * each a panel of its pages. «Método Essentia» is not an entry of the menu: it
+ * is a section of the home page. «Regala Essentia» is a page of Experiencias,
+ * the first (owner's decision, 2026-12-25), never a section. What every entry
  * does when a service is off the site is in `service-states.test.tsx`, and
  * what the pages do in `app/lib/services/site-surfaces.test.ts`.
  */
@@ -62,15 +65,20 @@ const NAME = {
 };
 
 /** What the menu used to carry and no longer does, in each language. */
-const GONE: Record<Locale, { names: string[]; links: string[] }> = {
+const METHOD: Record<Locale, { name: string; link: string }> = {
   es: {
-    names: ["Método Essentia", "Regala Essentia"],
-    links: ["/es/bienestar/terapias-manuales/drenaje-linfatico", "/es/regalos"],
+    name: "Método Essentia",
+    link: "/es/bienestar/terapias-manuales/drenaje-linfatico",
   },
   en: {
-    names: ["Essentia Method", "Give Essentia"],
-    links: ["/wellness/manual-therapies/drenaje-linfatico", "/gifts"],
+    name: "Essentia Method",
+    link: "/wellness/manual-therapies/drenaje-linfatico",
   },
+};
+/** The gifts' entry under Experiences, in each language. */
+const GIFTS: Record<Locale, { name: string; link: string }> = {
+  es: { name: "Regala Essentia", link: "/es/regalos" },
+  en: { name: "Give Essentia", link: "/gifts" },
 };
 const EXPERIENCES_LINK: Record<Locale, string> = {
   es: "/es/experiencias",
@@ -146,7 +154,7 @@ describe("the menu's sections", () => {
     expect(maiMenu.map((section) => section.name)).toContain("Essentia");
   });
 
-  test("neither the method nor the gifts are a section any more: each is a section of the home page", () => {
+  test("neither the method nor the gifts are a section: one is on the home page, the other a page of Experiences", () => {
     const hrefs = maiMenu.map((section) => section.href);
     expect(hrefs).not.toContain("/wellness/manual-therapies/drenaje-linfatico");
     expect(hrefs).not.toContain("/gifts");
@@ -166,16 +174,32 @@ describe("the menu's sections", () => {
     expect(experiences?.topMenu).toBe(true);
     expect(experiences?.link).toBe(false);
     expect(experiences?.itemMenu.map((item) => item.href)).toEqual([
+      "/gifts",
       "/experiences/education-programs",
       "/experiences/running-club",
     ]);
+  });
+
+  test("the gifts' entry hangs from the on-sale switch: off, their page answers 404", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "../constants/menu.tsx"),
+      "utf8",
+    );
+    expect(source).toMatch(
+      /\.\.\.\(GIFTS_ON_SALE\s*\?\s*\[\s*\{\s*itemName: "Give Essentia",\s*href: "\/gifts",/,
+    );
+    // It can be bought now, so it is not announced as "coming soon".
+    const gifts = maiMenu
+      .flatMap((section): { href: string }[] => section.itemMenu)
+      .filter((item) => item.href === "/gifts");
+    expect(gifts).toHaveLength(1);
+    expect(gifts[0]).not.toHaveProperty("comingSoon");
   });
 });
 
 describe("the header", () => {
   for (const locale of LOCALES) {
     const names = NAME[locale];
-    const gone = GONE[locale];
 
     test(`(${locale}) the row is ${names.wellness}, ${names.medicine}, ${names.experiences}, each a section that opens its panel`, () => {
       const entries = rowEntries(desktopRow(render(<Header />, locale)));
@@ -204,10 +228,18 @@ describe("the header", () => {
       }
     });
 
-    test(`(${locale}) no word of «Método Essentia» or «Regala Essentia» and no link to their pages, on a desktop or a phone`, () => {
+    test(`(${locale}) no word of «Método Essentia» and no link to its page, on a desktop or a phone`, () => {
       const html = render(<Header />, locale);
-      for (const name of gone.names) expect(html).not.toContain(name);
-      for (const link of gone.links) expect(hrefs(html)).not.toContain(link);
+      expect(html).not.toContain(METHOD[locale].name);
+      expect(hrefs(html)).not.toContain(METHOD[locale].link);
+    });
+
+    test(`(${locale}) «${GIFTS[locale].name}» is under ${names.experiences} on a phone, first, and links to the gifts page`, () => {
+      const row = mobileRows(render(<Header />, locale)).find((r) =>
+        r.includes(`>${names.experiences}<`),
+      )!;
+      expect(row).toContain(GIFTS[locale].name);
+      expect(hrefs(row)[0]).toBe(GIFTS[locale].link);
     });
 
     test(`(${locale}) with the manual therapies off the site the row keeps its three sections`, () => {
@@ -228,7 +260,6 @@ describe("the header", () => {
 describe("the footer", () => {
   for (const locale of LOCALES) {
     const names = NAME[locale];
-    const gone = GONE[locale];
 
     test(`(${locale}) Experiences is a column, with its pages and the members' sign-in`, () => {
       const links = hrefs(render(<Footer />, locale));
@@ -258,16 +289,24 @@ describe("the footer", () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
-    test(`(${locale}) neither the method nor the gifts are a column`, () => {
+    test(`(${locale}) the method is nowhere, and «${GIFTS[locale].name}» is a page of ${names.experiences}, on a desktop and on a phone`, () => {
       const html = render(<Footer />, locale);
-      for (const name of gone.names) expect(html).not.toContain(`>${name}<`);
-      expect(hrefs(html)).not.toContain(gone.links[1]);
+      expect(html).not.toContain(METHOD[locale].name);
+      const links = hrefs(html);
+      const gifts = links.filter((link) => link === GIFTS[locale].link);
+      expect(gifts).toHaveLength(2);
+      // Right before the other pages of its section.
+      expect(links[links.indexOf(GIFTS[locale].link) + 1]).toBe(
+        locale === "es"
+          ? "/es/experiencias/programas-educativos"
+          : "/experiences/education-programs",
+      );
     });
   }
 });
 
 describe("the names of the entries", () => {
-  test("Experiences is called Experiences in both of its keys, and the method's and the gifts' names are gone", () => {
+  test("Experiences is called Experiences in both of its keys; the method has no name here and the gifts only one of a page", () => {
     expect(esNav.community).toBe("Experiencias");
     expect(esNav.cards.community.title).toBe("Experiencias");
     expect(enNav.community).toBe("Experiences");
@@ -276,6 +315,10 @@ describe("the names of the entries", () => {
       expect(nav).not.toHaveProperty("method");
       expect(nav).not.toHaveProperty("gifts");
     }
+    expect(esNav.items.community.gifts).toBe(GIFTS.es.name);
+    expect(esNav.cards.gifts.title).toBe(GIFTS.es.name);
+    expect(enNav.items.community.gifts).toBe(GIFTS.en.name);
+    expect(enNav.cards.gifts.title).toBe(GIFTS.en.name);
   });
 
   test("both languages have the same keys, so a name can never be drawn raw in one of them", () => {

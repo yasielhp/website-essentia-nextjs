@@ -7,8 +7,9 @@
  * It is about BUYING only. The Redsys webhook, the delivery cron and the
  * dashboard never look at it: a gift paid before the switch went off must still
  * be recorded, delivered and redeemed. What may be SEEN while it is off (the
- * page, the menu entry, the home section) is `giftsShown()` in
- * `app/lib/gifts/switch.ts`.
+ * page, the home section, the treatments' buttons) is `giftsShown()` in
+ * `app/lib/gifts/switch.ts`. The menu's entry (`app/constants/menu.tsx`) asks
+ * this constant, in the browser too.
  *
  * Same spirit as `MEMBERSHIPS_ON_SALE`. ON since 2026-12-25, by the owner's
  * decision (the gift cards' migration was applied on 2026-12-07). To stop

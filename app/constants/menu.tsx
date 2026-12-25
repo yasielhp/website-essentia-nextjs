@@ -1,3 +1,5 @@
+import { GIFTS_ON_SALE } from "@/constants/gifts";
+
 /**
  * The sections of the site's menu.
  *
@@ -9,9 +11,14 @@
  *    place even when the services' switches leave it with none.
  *
  * The ORDER is the header's: Bienestar · Medicina · Experiencias (the owner's,
- * 2026-12-18: the row it had before 2026-12-07). «Método Essentia» and «Regala
- * Essentia» are not entries of the menu: each is a section of the home page
- * (`MethodBlock`, `GiftHomeSection`).
+ * 2026-12-18: the row it had before 2026-12-07). «Método Essentia» is not an
+ * entry of the menu: it is a section of the home page (`MethodBlock`).
+ *
+ * «Regala Essentia» is the first page of Experiencias, in the header and the
+ * footer (the owner's, 2026-12-25), and only while the gifts are on sale:
+ * their page answers 404 in production otherwise. The constant is asked, not
+ * `giftsShown()`: that one reads a variable the browser does not have, so a
+ * preview with the switch off shows the page and not this entry.
  */
 export const maiMenu = [
   {
@@ -154,6 +161,22 @@ export const maiMenu = [
       imagen: "/images/menu/community-900x600.webp",
     },
     itemMenu: [
+      ...(GIFTS_ON_SALE
+        ? [
+            {
+              itemName: "Give Essentia",
+              href: "/gifts",
+              card: {
+                title: "Give Essentia",
+                description:
+                  "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special.",
+                // The members' picture: a green card on a table. Nothing else
+                // uses it while the memberships are not on sale.
+                imagen: "/images/menu/memberships-900x600.webp",
+              },
+            },
+          ]
+        : []),
       {
         itemName: "Education and programs",
         href: "/experiences/education-programs",

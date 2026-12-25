@@ -233,7 +233,7 @@ describe("the site's layout reads the states once and hands them down", () => {
     expect(layout).toMatch(/<ServiceStatesProvider\s+states=\{states\}/);
   });
 
-  test("neither layout asks the gifts' switch or the method's treatment any more: the menus have no entry for either (the owner's choice of 2026-12-18), the home page draws them as sections", () => {
+  test("neither layout asks the gifts' switch or the method's treatment any more: the menus have no section for either (the owner's choice of 2026-12-18), and the gifts' entry under Experiences asks the on-sale constant itself", () => {
     for (const file of ["(site)/[locale]/layout.tsx", "(account)/layout.tsx"]) {
       const source = read(APP, file);
       expect(source).not.toContain("giftsShown");

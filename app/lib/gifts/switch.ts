@@ -10,7 +10,7 @@ export function giftsOnSale(): boolean {
 }
 
 /**
- * Whether the gifts page, its menu entry and its home section are drawn.
+ * Whether the gifts page, its home section and its buttons are drawn.
  * Production shows them only when the gifts are on sale; development and
  * Vercel previews always do, so the page can be seen and checked while nothing
  * can be bought (`giftsOnSale()` is what the checkout holds to).

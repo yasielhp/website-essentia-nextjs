@@ -23,6 +23,7 @@
       "hyperbaricChambers": "Hyperbaric chambers"
     },
     "community": {
+      "gifts": "Give Essentia",
       "runningClub": "Running club",
       "educationAndPrograms": "Education and programs",
       "memberships": "Memberships"
@@ -72,6 +73,10 @@
     "hyperbaricChambers": {
       "title": "Hyperbaric Chambers",
       "description": "Pressurized oxygen therapy that floods tissues with healing oxygen — speeding recovery and sharpening focus."
+    },
+    "gifts": {
+      "title": "Give Essentia",
+      "description": "Some gifts go beyond the material. Give a moment of wellbeing, attention and personal care to someone special."
     },
     "runningClub": {
       "title": "Running Club",

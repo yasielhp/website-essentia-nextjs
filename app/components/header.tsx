@@ -52,6 +52,7 @@ const itemKeyByHref: Record<string, string> = {
   "/medicine/intravenous-therapy": "intravenousTherapy",
   "/medicine/hyperbaric-chambers": "hyperbaricChambers",
   // experiences
+  "/gifts": "gifts",
   "/experiences/running-club": "runningClub",
   "/experiences/education-programs": "educationAndPrograms",
   "/experiences/memberships": "memberships",

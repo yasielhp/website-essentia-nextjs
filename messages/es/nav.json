@@ -23,6 +23,7 @@
       "hyperbaricChambers": "Cámaras hiperbáricas"
     },
     "community": {
+      "gifts": "Regala Essentia",
       "runningClub": "Club de running",
       "educationAndPrograms": "Educación y programas",
       "memberships": "Membresías"
@@ -72,6 +73,10 @@
     "hyperbaricChambers": {
       "title": "Cámaras Hiperbáricas",
       "description": "Terapia de oxígeno presurizado que inunda los tejidos de oxígeno reparador, acelerando la recuperación y agudizando el foco mental."
+    },
+    "gifts": {
+      "title": "Regala Essentia",
+      "description": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial."
     },
     "runningClub": {
       "title": "Club de Running",
