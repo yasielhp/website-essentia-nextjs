@@ -1,4 +1,8 @@
-import type { CampaignChannel, CampaignRecipientRow } from "@/types/campaign";
+import type {
+  CampaignChannel,
+  CampaignRecipientRow,
+  RecipientStatus,
+} from "@/types/campaign";
 
 /**
  * What a recipient's row says, over plain values: who it is and what happened
@@ -52,5 +56,45 @@ export function recipientMatches(
     (recipientName(row) ?? "").toLowerCase().includes(term) ||
     (row.email ?? "").toLowerCase().includes(term) ||
     (digits !== "" && (row.phone ?? "").includes(digits))
+  );
+}
+
+/** The states, in the order a message moves through them. */
+const STATUS_ORDER: readonly RecipientStatus[] = [
+  "queued",
+  "sending",
+  "sent",
+  "delivered",
+  "opened",
+  "clicked",
+  "bounced",
+  "complained",
+  "failed",
+];
+
+/** What the list of recipients can be narrowed by; "" or absent is all. */
+export type RecipientFilters = Partial<Record<"status" | "language", string>>;
+
+/**
+ * The states worth offering: those some recipient is in, and the one chosen,
+ * which may have emptied since (a delivered email gets opened).
+ */
+export function offeredStatuses(
+  rows: readonly Pick<CampaignRecipientRow, "status">[],
+  chosen?: string,
+): RecipientStatus[] {
+  return STATUS_ORDER.filter(
+    (status) => status === chosen || rows.some((row) => row.status === status),
+  );
+}
+
+/** Whether a row is in the state and the language chosen. */
+export function recipientPasses(
+  row: Pick<CampaignRecipientRow, "status" | "language">,
+  { status, language }: RecipientFilters,
+): boolean {
+  return (
+    (!status || row.status === status) &&
+    (!language || row.language === language)
   );
 }

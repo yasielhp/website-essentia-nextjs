@@ -1877,11 +1877,9 @@
       "title": "Ventana de bienvenida",
       "card": {
         "heading": "Ventana de bienvenida",
-        "intro": "La ventana que ven las visitantes al entrar en la web, con un cupón si quieres. Los cambios pueden tardar un minuto en verse.",
         "loading": "Cargando el estado…",
         "failed": "No se pudo cargar el estado",
         "retry": "Reintentar",
-        "overlapRule": "Puedes tener varias preparadas, pero dos encendidas no pueden coincidir en ninguna fecha.",
         "create": "Crear nueva",
         "empty": "Todavía no hay ninguna ventana. Crea la primera.",
         "table": {
@@ -2231,12 +2229,10 @@
     },
     "whatsappAgent": {
       "heading": "Agente de WhatsApp",
-      "description": "Escribe, prueba y corrige el texto del agente de IA que responderá por WhatsApp. Todavía no está conectado: aquí solo se prueba. Dentro está también la bienvenida automática.",
       "open": "Abrir"
     },
     "homeGifts": {
       "title": "Regalos en la página de inicio",
-      "intro": "Los tres tratamientos del bloque de regalos, en este orden. Solo salen los que tienen «Tarjeta regalo» encendida.",
       "place": "Tarjeta {number}",
       "meta": "{minutes} min · {price}",
       "automatic": "Automático",
@@ -3312,11 +3308,10 @@
       "bounced": "Rebotados",
       "complained": "Spam",
       "failed": "Fallidos",
-      "byLanguage": "Por idioma",
       "recipients": "Destinatarios",
       "search": "Buscar por nombre o correo…",
+      "noMatch": "Ningún destinatario coincide.",
       "noRecipients": "Todavía no hay destinatarios.",
-      "openNote": "Las aperturas son orientativas: Apple Mail las cuenta aunque nadie lea el email. La entrega es el dato fiable.",
       "duplicate": "Duplicar",
       "cancelScheduled": "Cancelar envío",
       "retryFailed": "Reintentar fallidos",
@@ -3324,7 +3319,6 @@
       "edit": "Editar",
       "confirmDelete": "¿Eliminar esta campaña? Su historial se pierde con ella.",
       "scheduledFor": "Programada para el {date}",
-      "sentAt": "Enviada el {date}",
       "draftSince": "Borrador, editado el {date}",
       "lastError": "Último error: {error}",
       "refreshing": "Actualizando…",
@@ -3630,7 +3624,6 @@
   },
   "messages": {
     "whatsapp": {
-      "intro": "Meta revisa cada plantilla antes de que se pueda enviar, y una campaña de WhatsApp solo puede usar plantillas aprobadas. La revisión tarda de minutos a días.",
       "autoSync": {
         "updating": "Actualizando desde Meta…",
         "updated": "Actualizado {ago}",
@@ -3774,7 +3767,6 @@
       "booking_payment_incomplete": "Cuando una reserva de la web se libera porque no llegó el pago, con un botón para retomarla."
     },
     "email": {
-      "intro": "Los correos que el sistema envía automáticamente a los clientes. Mientras nadie edite uno, sale el de siempre; al editarlo, tu versión sustituye al texto por defecto.",
       "loadFailed": "No se pudieron cargar los mensajes.",
       "retry": "Reintentar",
       "columns": {

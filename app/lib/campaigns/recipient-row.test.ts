@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  offeredStatuses,
   recipientIdentity,
   recipientLastEvent,
   recipientMatches,
   recipientName,
+  recipientPasses,
 } from "./recipient-row";
 
 const base = {
@@ -92,5 +94,37 @@ describe("the name of a recipient, and finding her by it", () => {
         "112233",
       ),
     ).toBe(true);
+  });
+});
+
+describe("the filters of the recipients", () => {
+  const rows = [
+    { status: "opened", language: "es" },
+    { status: "delivered", language: "en" },
+    { status: "delivered", language: "es" },
+  ] as const;
+
+  test("offer the states somebody is in, in the order a message goes through them", () => {
+    expect(offeredStatuses(rows)).toEqual(["delivered", "opened"]);
+    expect(offeredStatuses([])).toEqual([]);
+  });
+
+  test("keep offering the one chosen once nobody is in it any more", () => {
+    expect(offeredStatuses(rows, "sent")).toEqual([
+      "sent",
+      "delivered",
+      "opened",
+    ]);
+  });
+
+  test("a row passes by its state and its language, both at once, and nothing chosen is all of them", () => {
+    const passing = (filters: Parameters<typeof recipientPasses>[1]) =>
+      rows.filter((row) => recipientPasses(row, filters)).length;
+    expect(passing({})).toBe(3);
+    expect(passing({ status: "", language: "" })).toBe(3);
+    expect(passing({ status: "delivered" })).toBe(2);
+    expect(passing({ language: "es" })).toBe(2);
+    expect(passing({ status: "delivered", language: "es" })).toBe(1);
+    expect(passing({ status: "failed" })).toBe(0);
   });
 });

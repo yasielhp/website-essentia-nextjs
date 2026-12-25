@@ -1877,11 +1877,9 @@
       "title": "Welcome window",
       "card": {
         "heading": "Welcome window",
-        "intro": "The window visitors see when they enter the website, with a coupon if you like. Changes can take about a minute to show.",
         "loading": "Loading the status…",
         "failed": "The status could not be loaded",
         "retry": "Try again",
-        "overlapRule": "You can have several ready, but two that are on cannot share any date.",
         "create": "Create new",
         "empty": "There is no window yet. Create the first one.",
         "table": {
@@ -2231,12 +2229,10 @@
     },
     "whatsappAgent": {
       "heading": "WhatsApp agent",
-      "description": "Write, test and correct the text of the AI agent that will answer on WhatsApp. It is not connected yet: here it is only tested. The automatic welcome is in there too.",
       "open": "Open"
     },
     "homeGifts": {
       "title": "Gifts on the home page",
-      "intro": "The three treatments of the gifts block, in this order. Only those with “Gift card” switched on are listed.",
       "place": "Card {number}",
       "meta": "{minutes} min · {price}",
       "automatic": "Automatic",
@@ -3312,11 +3308,10 @@
       "bounced": "Bounced",
       "complained": "Spam",
       "failed": "Failed",
-      "byLanguage": "By language",
       "recipients": "Recipients",
       "search": "Search by name or email…",
+      "noMatch": "No recipient matches.",
       "noRecipients": "No recipients yet.",
-      "openNote": "Opens are a hint: Apple Mail counts them even when nobody reads. Delivery is the reliable number.",
       "duplicate": "Duplicate",
       "cancelScheduled": "Cancel send",
       "retryFailed": "Retry failed",
@@ -3324,7 +3319,6 @@
       "edit": "Edit",
       "confirmDelete": "Delete this campaign? Its history goes with it.",
       "scheduledFor": "Scheduled for {date}",
-      "sentAt": "Sent on {date}",
       "draftSince": "Draft, last edited {date}",
       "lastError": "Last error: {error}",
       "refreshing": "Updating…",
@@ -3630,7 +3624,6 @@
   },
   "messages": {
     "whatsapp": {
-      "intro": "Meta reviews every template before it can be sent, and a WhatsApp campaign can only use approved templates. A review takes anywhere from minutes to days.",
       "autoSync": {
         "updating": "Updating from Meta…",
         "updated": "Updated {ago}",
@@ -3774,7 +3767,6 @@
       "booking_payment_incomplete": "When a website booking is released because its payment never arrived, with a button to resume it."
     },
     "email": {
-      "intro": "The emails the system sends to clients on its own. Until someone edits one, the usual one goes out; once edited, your version replaces the default text.",
       "loadFailed": "The messages could not be loaded.",
       "retry": "Try again",
       "columns": {

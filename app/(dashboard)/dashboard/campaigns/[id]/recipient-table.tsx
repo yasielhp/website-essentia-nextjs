@@ -6,23 +6,32 @@ import { INPUT_CLASS } from "@/constants/form-styles";
 import { formatMediumDate, type SupportedLocale } from "@/utils/format";
 import { appointmentLabel } from "@/lib/campaigns/appointment-form";
 import {
+  offeredStatuses,
   recipientIdentity,
   recipientLastEvent,
   recipientMatches,
   recipientName,
+  recipientPasses,
+  type RecipientFilters,
 } from "@/lib/campaigns/recipient-row";
+import { ListFilters } from "@/components/dashboard/list-filters";
 import { MobileRowCard } from "@/components/dashboard/mobile-row-card";
+import { Pagination } from "@/components/dashboard/pagination";
 import { describeRecipientError } from "@/lib/campaigns/report";
 import type {
   CampaignChannel,
   CampaignKind,
   CampaignRecipientRow,
 } from "@/types/campaign";
-import { RecipientStatusBadge } from "../status-badge";
+import { RecipientStatusBadge, useRecipientStatusLabel } from "../status-badge";
+
+/** Rows on a page: few enough to see the whole table at once (the owner's). */
+const PAGE_SIZE = 8;
 
 /**
  * Everyone the campaign went to, with what happened to each. Failures come
- * first (the server orders them so); the search narrows by address.
+ * first (the server orders them so); the search and the
+ * filters narrow all of them, not only the page on screen.
  */
 export function RecipientTable({
   recipients,
@@ -37,6 +46,8 @@ export function RecipientTable({
 }) {
   const t = useTranslations("dashboard.campaigns.detail");
   const tNotes = useTranslations("dashboard.campaigns.detail.notes");
+  const tContent = useTranslations("dashboard.campaigns.content");
+  const statusLabel = useRecipientStatusLabel(channel);
   const whatsapp = channel === "whatsapp";
   // One client can get several notices from one campaign, one per appointment:
   // the appointment is what tells the rows apart.
@@ -53,35 +64,70 @@ export function RecipientTable({
         : (error ?? "");
   };
   const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<RecipientFilters>({});
+  const [page, setPage] = useState(0);
 
   // By name, address or phone; a phone typed with spaces still finds its number.
   const visible = useMemo(
-    () => recipients.filter((r) => recipientMatches(r, query)),
-    [recipients, query],
+    () =>
+      recipients.filter(
+        (r) => recipientMatches(r, query) && recipientPasses(r, filters),
+      ),
+    [recipients, query, filters],
   );
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  // The list can get shorter under her feet when the report is read again.
+  const safePage = Math.min(page, totalPages - 1);
+  const rows = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   return (
     <section className="border-sand-200 rounded-2xl border bg-white">
       <div className="border-sand-100 flex flex-col gap-3 border-b px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-petroleum-500 text-sm font-semibold">
           {t("recipients")}
-          <span className="text-petroleum-400 ml-1.5 text-xs">
-            {recipients.length}
-          </span>
         </h2>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={whatsapp ? t("searchPhone") : t("search")}
-          aria-label={whatsapp ? t("searchPhone") : t("search")}
-          className={`${INPUT_CLASS} sm:w-64`}
-        />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <ListFilters
+            filters={[
+              {
+                key: "status",
+                label: t("columns.status"),
+                options: offeredStatuses(recipients, filters.status).map(
+                  (value) => ({ value, label: statusLabel(value) }),
+                ),
+              },
+              {
+                key: "language",
+                label: t("columns.language"),
+                options: [
+                  { value: "es", label: tContent("localeEs") },
+                  { value: "en", label: tContent("localeEn") },
+                ],
+              },
+            ]}
+            applied={filters}
+            onApply={(next) => {
+              setFilters(next);
+              setPage(0);
+            }}
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+            placeholder={whatsapp ? t("searchPhone") : t("search")}
+            aria-label={whatsapp ? t("searchPhone") : t("search")}
+            className={`${INPUT_CLASS} sm:w-64`}
+          />
+        </div>
       </div>
 
       {visible.length === 0 ? (
         <p className="text-petroleum-400 px-6 py-10 text-center text-sm">
-          {t("noRecipients")}
+          {t(recipients.length === 0 ? "noRecipients" : "noMatch")}
         </p>
       ) : (
         <>
@@ -114,7 +160,7 @@ export function RecipientTable({
                 </tr>
               </thead>
               <tbody>
-                {visible.map((row) => (
+                {rows.map((row) => (
                   <tr
                     key={row.id}
                     className="border-sand-50 border-b last:border-0"
@@ -165,7 +211,7 @@ export function RecipientTable({
 
           {/* Mobile cards */}
           <ul className="divide-sand-100 divide-y md:hidden">
-            {visible.map((row) => {
+            {rows.map((row) => {
               const error = errorText(row.error);
               return (
                 <MobileRowCard
@@ -210,6 +256,14 @@ export function RecipientTable({
               );
             })}
           </ul>
+
+          {totalPages > 1 && (
+            <Pagination
+              page={safePage}
+              totalPages={totalPages}
+              onPage={setPage}
+            />
+          )}
         </>
       )}
     </section>

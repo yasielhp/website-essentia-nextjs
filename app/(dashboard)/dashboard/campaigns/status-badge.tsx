@@ -50,29 +50,36 @@ export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
   );
 }
 
-export function RecipientStatusBadge({
-  status,
-  channel = "email",
-}: {
-  status: RecipientStatus;
-  /** WhatsApp has its own words for two of the states: read, not delivered. */
-  channel?: CampaignChannel;
-}) {
+/**
+ * What a recipient's state is called. WhatsApp has its own words for two of
+ * them: read, not delivered.
+ */
+export function useRecipientStatusLabel(channel: CampaignChannel = "email") {
   const t = useTranslations("dashboard.campaigns.recipientStatus");
   const tWhatsApp = useTranslations(
     "dashboard.campaigns.recipientStatusWhatsApp",
   );
-  const label =
+  return (status: RecipientStatus): string =>
     channel === "whatsapp" && tWhatsApp.has(status)
       ? tWhatsApp(status)
       : t.has(status)
         ? t(status)
         : status;
+}
+
+export function RecipientStatusBadge({
+  status,
+  channel = "email",
+}: {
+  status: RecipientStatus;
+  channel?: CampaignChannel;
+}) {
+  const label = useRecipientStatusLabel(channel);
   return (
     <span
       className={`${PILL} ${RECIPIENT_STYLES[status] ?? RECIPIENT_STYLES.queued}`}
     >
-      {label}
+      {label(status)}
     </span>
   );
 }

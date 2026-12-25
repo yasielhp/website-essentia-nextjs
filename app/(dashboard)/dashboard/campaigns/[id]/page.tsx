@@ -8,7 +8,7 @@ import { getAccessToken } from "@/lib/client-session";
 import { notifySuccess } from "@/lib/feedback";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
-import { formatLongDate } from "@/utils/format";
+import { formatMediumDate } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import {
   HeaderSkeleton,
@@ -26,10 +26,9 @@ import {
 import { useSendNoticeToast } from "../send-notice-toast";
 import { isAutomatedKind } from "@/types/campaign";
 import type { CampaignRecipientRow, CampaignRow } from "@/types/campaign";
-import { CampaignStatusBadge, RecipientStatusBadge } from "../status-badge";
+import { RecipientStatusBadge } from "../status-badge";
 import { rate, sentCount } from "../campaign-table";
 import { triggerEventKey } from "@/lib/campaigns/whatsapp-form";
-import { ChannelChip } from "../channel-chip";
 import { useAppointmentTrigger } from "../kind-line";
 import {
   describeLastError,
@@ -210,14 +209,6 @@ export default function CampaignDetailPage() {
     campaign.channel,
     campaign.status,
   );
-  const byLanguage = (["en", "es"] as const).map((lang) => {
-    const rows = recipients.filter((r) => r.language === lang);
-    const delivered = rows.filter((r) =>
-      ["delivered", "opened", "clicked"].includes(r.status),
-    ).length;
-    return { lang, total: rows.length, delivered };
-  });
-
   const counters: Record<ReportTile, number> = {
     sent,
     delivered: campaign.delivered_count,
@@ -240,15 +231,42 @@ export default function CampaignDetailPage() {
     value: counters[key],
   }));
 
+  // One that was sent says no date here: the list of campaigns has it.
   const when = campaign.sent_at
-    ? t("detail.sentAt", { date: formatLongDate(campaign.sent_at, locale) })
+    ? null
     : campaign.scheduled_at
       ? t("detail.scheduledFor", {
-          date: formatLongDate(campaign.scheduled_at, locale),
+          date: formatMediumDate(campaign.scheduled_at, locale),
         })
       : t("detail.draftSince", {
-          date: formatLongDate(campaign.updated_at, locale),
+          date: formatMediumDate(campaign.updated_at, locale),
         });
+
+  const about =
+    isAutomatedKind(campaign.kind) && campaign.trigger.event
+      ? [
+          t(`type.${campaign.kind}`),
+          // An appointment notice says its own when: "48 h before".
+          appointmentTrigger(campaign.trigger) ??
+            t(
+              `trigger.event.${triggerEventKey(campaign.trigger.event, campaign.channel)}`,
+            ),
+          campaign.trigger.event === "after_booking"
+            ? `${campaign.trigger.days ?? 0} ${t("trigger.daysAfter")}`
+            : campaign.trigger.event === "first_visit"
+              ? t("trigger.hoursAfterFirstVisit", {
+                  hours: campaign.trigger.hours ?? 0,
+                })
+              : null,
+          campaign.last_run_at
+            ? t("detail.lastRun", {
+                date: formatMediumDate(campaign.last_run_at, locale),
+              })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : when;
 
   return (
     <div className="mx-auto flex flex-col gap-6 px-6 py-8 lg:px-10">
@@ -258,40 +276,13 @@ export default function CampaignDetailPage() {
             <h1 className="font-display text-petroleum-700 text-3xl">
               {campaign.name}
             </h1>
-            <CampaignStatusBadge status={campaign.status} />
-            <ChannelChip channel={campaign.channel} />
             {refreshing && (
               <span className="text-petroleum-400 text-xs">
                 {t("detail.refreshing")}
               </span>
             )}
           </div>
-          <p className="text-petroleum-400 text-sm">
-            {isAutomatedKind(campaign.kind) && campaign.trigger.event
-              ? [
-                  t(`type.${campaign.kind}`),
-                  // An appointment notice says its own when: "48 h before".
-                  appointmentTrigger(campaign.trigger) ??
-                    t(
-                      `trigger.event.${triggerEventKey(campaign.trigger.event, campaign.channel)}`,
-                    ),
-                  campaign.trigger.event === "after_booking"
-                    ? `${campaign.trigger.days ?? 0} ${t("trigger.daysAfter")}`
-                    : campaign.trigger.event === "first_visit"
-                      ? t("trigger.hoursAfterFirstVisit", {
-                          hours: campaign.trigger.hours ?? 0,
-                        })
-                      : null,
-                  campaign.last_run_at
-                    ? t("detail.lastRun", {
-                        date: formatLongDate(campaign.last_run_at, locale),
-                      })
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : when}
-          </p>
+          {about && <p className="text-petroleum-400 text-sm">{about}</p>}
           {lastError && (
             <p className="text-xs text-red-500">
               {lastError.kind === "raw"
@@ -487,9 +478,11 @@ export default function CampaignDetailPage() {
           </div>
         ))}
       </div>
-      <p className="text-petroleum-400 -mt-3 text-xs">
-        {whatsapp ? t("detail.readNote") : t("detail.openNote")}
-      </p>
+      {whatsapp && (
+        <p className="text-petroleum-400 -mt-3 text-xs">
+          {t("detail.readNote")}
+        </p>
+      )}
 
       {whatsapp && (
         <section className="border-sand-200 rounded-2xl border bg-white p-6">
@@ -508,27 +501,6 @@ export default function CampaignDetailPage() {
           </ul>
         </section>
       )}
-
-      {/* On both channels: each recipient was written to in her language,
-          with the email, or the WhatsApp template, of that language. */}
-      <section className="border-sand-200 rounded-2xl border bg-white p-6">
-        <h2 className="text-petroleum-500 mb-3 text-sm font-semibold">
-          {t("detail.byLanguage")}
-        </h2>
-        <div className="grid grid-cols-2 gap-4">
-          {byLanguage.map(({ lang, total, delivered }) => (
-            <div key={lang}>
-              <p className="text-petroleum-400 text-xs uppercase">{lang}</p>
-              <p className="text-petroleum-700 text-lg font-medium">
-                {total}
-                <span className="text-petroleum-400 ml-2 text-sm">
-                  {t("detail.delivered").toLowerCase()} {rate(delivered, total)}
-                </span>
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {campaign.kind === "split" && (
         <section className="border-sand-200 rounded-2xl border bg-white p-6">
