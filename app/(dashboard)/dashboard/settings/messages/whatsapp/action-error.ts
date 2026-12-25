@@ -1,7 +1,7 @@
 "use client";
 
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { notifyError } from "@/lib/feedback";
 
 type ActionFailure = { error: string; detail?: string };
 
@@ -30,6 +30,6 @@ export function useActionToast() {
     ]
       .filter(Boolean)
       .join(" ");
-    toast.error(title, description ? { description } : undefined);
+    notifyError(title, description ? { description } : undefined);
   };
 }

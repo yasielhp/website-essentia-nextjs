@@ -1,7 +1,7 @@
 "use client";
 
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { notifyError } from "@/lib/feedback";
 
 /**
  * An email-message action's failure in words: a `title` and, when there is a
@@ -39,6 +39,6 @@ export function useEmailActionToast() {
   const text = useEmailActionText();
   return (failure: { error: string; detail?: string }) => {
     const { title, description } = text(failure);
-    toast.error(title, description ? { description } : undefined);
+    notifyError(title, description ? { description } : undefined);
   };
 }

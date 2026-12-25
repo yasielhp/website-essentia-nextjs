@@ -2,10 +2,12 @@
 
 import { toast } from "sonner";
 import { play, setEnabled } from "cuelume";
+import { interactionSounds } from "@/lib/interaction-sounds.browser";
 
 /**
- * The dashboard's confirmation feedback: a toast, and a short synthesized cue
- * to go with it.
+ * The dashboard's feedback: a toast, and a short synthesized cue to go with it.
+ * Every toast of the dashboard goes through here (a test refuses a direct
+ * import of `sonner` anywhere else).
  *
  * Staff work through these screens in runs — a dozen bookings confirmed in a
  * row — and the only sign anything happened used to be a form that stopped
@@ -57,7 +59,36 @@ export function syncSoundPreference(): void {
   setEnabled(isSoundEnabled());
 }
 
-export function notifySuccess(message: string): void {
-  play("success");
-  toast.success(message);
+type ToastOptions = {
+  description?: string;
+  /** For a screen whose own controls sit where the toasts do. */
+  position?: "top-center";
+};
+
+/** The cue of an outcome takes the place of the press that led to it. */
+function outcome(cue: "success" | "error" | "warning" | "ready"): void {
+  interactionSounds.outcome();
+  play(cue);
+}
+
+export function notifySuccess(message: string, options?: ToastOptions): void {
+  outcome("success");
+  toast.success(message, options);
+}
+
+export function notifyError(message: string, options?: ToastOptions): void {
+  outcome("error");
+  toast.error(message, options);
+}
+
+/** Done, but something of it needs a look. */
+export function notifyWarning(message: string, options?: ToastOptions): void {
+  outcome("warning");
+  toast.warning(message, options);
+}
+
+/** Something to know that is neither done nor failed. */
+export function notifyInfo(message: string, options?: ToastOptions): void {
+  outcome("ready");
+  toast.info(message, options);
 }
