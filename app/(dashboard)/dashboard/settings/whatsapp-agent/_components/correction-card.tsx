@@ -17,6 +17,7 @@ import type {
   FeedbackSummary,
 } from "@/lib/whatsapp/agent/feedback";
 import { clip, formatStamp } from "@/lib/whatsapp/agent/screen-format";
+import { notifySuccess } from "@/lib/feedback";
 import type {
   FeedbackStatus,
   TranscriptEntry,
@@ -78,6 +79,7 @@ export function CorrectionCard({
   onStatusChanged: (summary: FeedbackSummary) => void;
 }) {
   const t = useTranslations("dashboard.whatsappAgent.corrections.item");
+  const tToasts = useTranslations("dashboard.toasts");
   const locale = useDashboardLocale();
   const id = useId();
   const [conversation, setConversation] = useState<Conversation>({
@@ -116,8 +118,10 @@ export function CorrectionCard({
     setFailed(false);
     try {
       const reply = await ACTION[status](getAccessToken(), item.id);
-      if (reply.ok) onStatusChanged(reply.feedback);
-      else setFailed(true);
+      if (reply.ok) {
+        notifySuccess(tToasts("correctionUpdated"));
+        onStatusChanged(reply.feedback);
+      } else setFailed(true);
     } catch {
       setFailed(true);
     }

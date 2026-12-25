@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { formatMediumDate } from "@/utils/format";
@@ -149,11 +148,11 @@ export default function CampaignDetailPage() {
     try {
       const result = await action();
       if (result.ok) onOk(result);
-      else toast.error(refusalText(result));
+      else notifyError(refusalText(result));
     } catch {
       // A request that threw (the network, a gateway that gave up on a long
       // retry) must not leave the button as it was with nothing said.
-      toast.error(errorText("generic"));
+      notifyError(errorText("generic"));
     } finally {
       setBusy(null);
     }

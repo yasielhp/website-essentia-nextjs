@@ -38,6 +38,7 @@ import { postAgentRoute } from "./calls";
 import { CorrectionCard } from "./correction-card";
 import { DiffView } from "./diff-view";
 import { RerunPanel } from "./rerun-panel";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import type { AgentEditor } from "./use-agent-editor";
 
 type SuggestState =
@@ -79,6 +80,7 @@ export function CorrectionsPanel({
   onShowEditor: () => void;
 }) {
   const t = useTranslations("dashboard.whatsappAgent.corrections");
+  const tToasts = useTranslations("dashboard.toasts");
   const tSuggest = useTranslations(
     "dashboard.whatsappAgent.corrections.suggest",
   );
@@ -152,19 +154,21 @@ export function CorrectionsPanel({
       try {
         const reply = await resolveAgentFeedback(getAccessToken(), itemId);
         if (reply.ok) {
+          notifySuccess(tToasts("correctionUpdated"));
           dispatchList({ type: "statusChanged", summary: reply.feedback });
           if (!matchesFilters(reply.feedback, filters)) {
             setSelected((current) =>
               current.filter((other) => other !== itemId),
             );
           }
-        }
+        } else notifyError(tToasts("actionFailed"));
         return reply.ok;
       } catch {
+        notifyError(tToasts("actionFailed"));
         return false;
       }
     },
-    [filters],
+    [filters, tToasts],
   );
 
   async function suggestChange() {

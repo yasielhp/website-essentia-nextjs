@@ -50,6 +50,7 @@ import { ContactPanel } from "./contact-panel";
 import { ConversationList } from "./conversation-list";
 import { ReplyBox } from "./reply-box";
 import { ThreadPane } from "./thread-pane";
+import { notifySuccess } from "@/lib/feedback";
 
 /**
  * The inbox: the list on the left, the open conversation on the right (one
@@ -70,6 +71,7 @@ const THREAD_INTERVAL_MS = 10_000;
 
 export function InboxScreen() {
   const t = useTranslations("dashboard.whatsappInbox");
+  const tToasts = useTranslations("dashboard.toasts");
   const locale = useDashboardLocale();
   const router = useRouter();
   const selectedId = parseSelected(useSearchParams().get("c"));
@@ -205,6 +207,9 @@ export function InboxScreen() {
       if (outcome.clearDraft) {
         setDrafts((prev) => ({ ...prev, [id]: "" }));
       }
+      // Above the box: a toast below would cover what is being written.
+      if (!outcome.notice)
+        notifySuccess(tToasts("messageSent"), { position: "top-center" });
       const written = outcome.message;
       if (written) {
         // Only applies if that thread is still the one on screen.
@@ -218,7 +223,15 @@ export function InboxScreen() {
       reloadList();
       refreshCounts();
     },
-    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
+    [
+      selectedId,
+      sendingId,
+      templateSendingId,
+      patch,
+      reloadThread,
+      reloadList,
+      tToasts,
+    ],
   );
 
   /**
@@ -256,6 +269,8 @@ export function InboxScreen() {
         accepted = reply?.ok === true;
       }
       setSendingId(null);
+      if (!outcome.notice)
+        notifySuccess(tToasts("messageSent"), { position: "top-center" });
       if (outcome.clearDraft && kind !== "audio") {
         setDrafts((prev) => ({ ...prev, [id]: "" }));
       }
@@ -272,7 +287,15 @@ export function InboxScreen() {
       refreshCounts();
       return accepted;
     },
-    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
+    [
+      selectedId,
+      sendingId,
+      templateSendingId,
+      patch,
+      reloadThread,
+      reloadList,
+      tToasts,
+    ],
   );
 
   /**
@@ -307,6 +330,8 @@ export function InboxScreen() {
         outcome = unansweredOutcome();
       }
       setTemplateSendingId(null);
+      if (!outcome.notice)
+        notifySuccess(tToasts("templateSent"), { position: "top-center" });
       const written = outcome.message;
       if (written) {
         patch((data) => ({
@@ -320,7 +345,15 @@ export function InboxScreen() {
       refreshCounts();
       return result;
     },
-    [selectedId, sendingId, templateSendingId, patch, reloadThread, reloadList],
+    [
+      selectedId,
+      sendingId,
+      templateSendingId,
+      patch,
+      reloadThread,
+      reloadList,
+      tToasts,
+    ],
   );
 
   // ── The payment link (point 2.5 of the corrections): the bookings of the
@@ -353,9 +386,10 @@ export function InboxScreen() {
         ...prev,
         [id]: draftWithPayLink(prev[id] ?? "", text),
       }));
+      notifySuccess(tToasts("payLinkCreated"), { position: "top-center" });
       return { ok: true };
     },
-    [selectedId, payable, t],
+    [selectedId, payable, t, tToasts],
   );
 
   const writeAgain = useCallback(

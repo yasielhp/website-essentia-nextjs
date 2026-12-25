@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import { useDynamicBreadcrumb } from "@/context/breadcrumb-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -149,7 +148,7 @@ export default function SegmentDetailPage() {
     }));
     setBusy(false);
     if (!result.ok) {
-      toast.error(tSeg("saveFailed"));
+      notifyError(tSeg("saveFailed"));
       return;
     }
     notifySuccess(tToasts("segmentDeleted"));

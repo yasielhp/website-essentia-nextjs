@@ -1,8 +1,12 @@
 "use client";
 
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import {
+  notifyError,
+  notifyInfo,
+  notifySuccess,
+  notifyWarning,
+} from "@/lib/feedback";
 import { sendNotice } from "@/lib/campaigns/send-notice";
 import type { SendOutcome } from "@/lib/campaigns/send-outcome";
 
@@ -19,20 +23,20 @@ export function useSendNoticeToast() {
   return (outcome: SendOutcome, done: "campaignSent" | "campaignRetried") => {
     const notice = sendNotice(outcome);
     if (notice.kind === "halted") {
-      toast.error(
+      notifyError(
         notice.reason
           ? t("sendHalted", { reason: notice.reason })
           : t("sendHaltedNoReason"),
       );
     } else if (notice.kind === "partial") {
-      toast.info(
+      notifyInfo(
         t("sendPartial", { sent: notice.sent, remaining: notice.remaining }),
       );
     } else {
       notifySuccess(t(done));
     }
     if (notice.unrecorded > 0) {
-      toast.warning(t("sendUnrecorded", { count: notice.unrecorded }));
+      notifyWarning(t("sendUnrecorded", { count: notice.unrecorded }));
     }
   };
 }

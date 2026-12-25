@@ -28,6 +28,7 @@ import {
 import { toCampaignPhone } from "@/lib/whatsapp/phone";
 import { shortDate } from "./consent-date";
 import { WhatsAppConsentDialog } from "./whatsapp-consent-dialog";
+import { notifySuccess } from "@/lib/feedback";
 
 /** The hint under "News and offers" for each state, as keys of `whatsapp.marketing.hint`. */
 const MARKETING_HINT: Record<MarketingRowState, string> = {
@@ -63,6 +64,7 @@ export function WhatsAppConsentRows({
   initial: ContactConsentColumns;
 }) {
   const t = useTranslations("dashboard.contacts.detail.whatsapp");
+  const tToasts = useTranslations("dashboard.toasts");
   const [columns, setColumns] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -138,6 +140,7 @@ export function WhatsAppConsentRows({
         } else {
           setColumns((prev) => ({ ...prev, ...stored }));
         }
+        notifySuccess(tToasts("consentSaved"));
       } else {
         setFailed(true);
       }
@@ -158,6 +161,7 @@ export function WhatsAppConsentRows({
         contactId,
       );
       if (result.ok) {
+        notifySuccess(tToasts("suppressionRemoved"));
         setSuppression({ ok: true, suppressed: false });
         setConfirmingRemoval(false);
       } else {
@@ -179,6 +183,7 @@ export function WhatsAppConsentRows({
         contactId,
       );
       if (result.ok) {
+        notifySuccess(tToasts("unreachableReset"));
         setUnreachableAt(null);
         setConfirmingReset(false);
       } else {

@@ -5,7 +5,7 @@ import { paymentSeedPrice } from "@/lib/bookings/edit-price";
 import { useState, useEffect, useReducer } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess, notifyWarning } from "@/lib/feedback";
 import { getAccessToken } from "@/lib/client-session";
 import { deleteBooking } from "@/actions/booking-draft";
 import { fetchBookingRefund } from "@/actions/booking-refunds";
@@ -259,22 +259,34 @@ export default function EditBookingPage() {
 
     // Told after the write, never before: a message about a change that failed
     // to save is worse than no message at all.
+    let clientTold = true;
     const saved = await announceBookingSaved({
       token: getAccessToken(),
       id,
       draft,
       original: originalRef.current,
+      onClientNotTold: () => {
+        clientTold = false;
+      },
     });
     // So a second save compares against what was just stored.
     if (saved) originalRef.current = saved;
 
-    notifySuccess(tToasts("bookingSaved"));
+    if (clientTold) notifySuccess(tToasts("bookingSaved"));
+    else notifyWarning(tToasts("clientNotNotified"));
     push(`/dashboard/bookings/${id}`);
   }
 
   async function handleDelete() {
     setDeleteState((prev) => ({ ...prev, pending: true }));
-    await deleteBooking(getAccessToken(), id);
+    const { error } = await deleteBooking(getAccessToken(), id).catch(() => ({
+      error: "failed",
+    }));
+    if (error) {
+      setDeleteState((prev) => ({ ...prev, pending: false }));
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
     notifySuccess(tToasts("bookingDeleted"));
     push("/dashboard/bookings");
   }

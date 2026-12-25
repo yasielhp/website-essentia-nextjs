@@ -35,6 +35,7 @@ import type {
   StaffPerson,
 } from "./types";
 import { SettleBalanceDialog } from "./settle-balance-dialog";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
 /**
  * The cards a booking is made of.
@@ -136,6 +137,7 @@ export function MetaStrip({
   // for it (`bonusErrors` in the messages).
   const [bonusError, setBonusError] = useState<string | null>(null);
   const tPay = useTranslations("dashboard.bookings.detail.payment");
+  const tToasts = useTranslations("dashboard.toasts");
   const tBonuses = useTranslations("dashboard.bonuses");
   const t = useTranslations("dashboard.bookings.detail");
   const tStatus = useTranslations("dashboard.bookings.status");
@@ -184,15 +186,22 @@ export function MetaStrip({
     ? bonuses.find((b) => b.id === offeredBonus.id)
     : undefined;
 
-  async function changeBonus(action: () => Promise<{ error: string | null }>) {
+  async function changeBonus(
+    action: () => Promise<{ error: string | null }>,
+    done: "bonusApplied" | "bonusRemoved",
+  ) {
     setBonusBusy(true);
     setBonusError(null);
     const result = await action();
     setBonusBusy(false);
     if (result.error) {
       setBonusError(result.error);
+      // A refusal the card has no words for would otherwise say nothing.
+      if (!tPay.has(`bonusErrors.${result.error}`))
+        notifyError(tToasts("actionFailed"));
       return;
     }
+    notifySuccess(tToasts(done));
     onPaymentRecorded();
   }
 
@@ -256,8 +265,9 @@ export function MetaStrip({
               type="button"
               disabled={bonusBusy}
               onClick={() =>
-                void changeBonus(() =>
-                  clearBookingBonus(getAccessToken(), booking.id),
+                void changeBonus(
+                  () => clearBookingBonus(getAccessToken(), booking.id),
+                  "bonusRemoved",
                 )
               }
               className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"
@@ -276,11 +286,13 @@ export function MetaStrip({
             type="button"
             disabled={bonusBusy}
             onClick={() =>
-              void changeBonus(() =>
-                assignBookingBonus(getAccessToken(), {
-                  bookingId: booking.id,
-                  bonusId: offeredDetail.id,
-                }),
+              void changeBonus(
+                () =>
+                  assignBookingBonus(getAccessToken(), {
+                    bookingId: booking.id,
+                    bonusId: offeredDetail.id,
+                  }),
+                "bonusApplied",
               )
             }
             className="text-petroleum-500 hover:text-petroleum-700 relative z-10 w-fit text-xs underline disabled:opacity-50"

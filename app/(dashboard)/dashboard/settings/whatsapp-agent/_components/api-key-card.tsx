@@ -17,6 +17,7 @@ import {
   type KeySaveError,
 } from "@/lib/whatsapp/agent/api-key-shape";
 import { formatStamp } from "@/lib/whatsapp/agent/screen-format";
+import { notifySuccess, notifyWarning } from "@/lib/feedback";
 
 type Notice =
   | { tone: "good"; key: "saved" }
@@ -48,6 +49,7 @@ export function ApiKeyCard({
   onStatus: (next: AgentKeyStatus | null) => void;
 }) {
   const t = useTranslations("dashboard.whatsappAgent.apiKey");
+  const tToasts = useTranslations("dashboard.toasts");
   const locale = useDashboardLocale();
   const id = useId();
   const [value, setValue] = useState("");
@@ -93,11 +95,12 @@ export function ApiKeyCard({
         setValue("");
         setShown(false);
         onStatus(reply.status);
-        setNotice(
-          reply.verified
-            ? { tone: "good", key: "saved" }
-            : { tone: "warn", key: "savedUnverified" },
-        );
+        // Stored but not checked stays written on the card as well.
+        if (reply.verified) notifySuccess(tToasts("apiKeySaved"));
+        else {
+          notifyWarning(tToasts("apiKeySaved"));
+          setNotice({ tone: "warn", key: "savedUnverified" });
+        }
       } else {
         setNotice({ tone: "bad", key: `errors.${reply.error}` });
       }

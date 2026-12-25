@@ -5,6 +5,7 @@ import { fontVariables } from "@lib/fonts";
 import { AuthProvider } from "@components/auth-provider";
 import { DashboardShell } from "./dashboard-shell";
 import { DashboardToaster } from "@components/dashboard/dashboard-toaster";
+import { InteractionSounds } from "@components/dashboard/interaction-sounds";
 import { getDashboardLocale, getDashboardMessages } from "./i18n";
 import { metadataBase } from "@/lib/site-url";
 
@@ -62,6 +63,7 @@ export default async function DashboardLayout({
             <DashboardShell>{children}</DashboardShell>
           </AuthProvider>
           <DashboardToaster />
+          <InteractionSounds />
         </NextIntlClientProvider>
       </body>
     </html>

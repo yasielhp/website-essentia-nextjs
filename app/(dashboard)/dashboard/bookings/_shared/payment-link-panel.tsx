@@ -7,6 +7,7 @@ import { INPUT_CLASS } from "@/constants/form-styles";
 import type { SupportedLocale } from "@/utils/format";
 import { copyText } from "./copy-text";
 import { deadlineParts } from "./payment-link-reply";
+import { notifySuccess } from "@/lib/feedback";
 
 /** How long "Enlace copiado" stays under the button. */
 const COPIED_MS = 4000;
@@ -38,6 +39,7 @@ export function PaymentLinkPanel({
   locale: SupportedLocale;
 }) {
   const t = useTranslations("dashboard.bookings.payLink.panel");
+  const tToasts = useTranslations("dashboard.toasts");
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,6 +58,7 @@ export function PaymentLinkPanel({
     if (timer.current) clearTimeout(timer.current);
     const copied = await copyText(url);
     if (copied) {
+      notifySuccess(tToasts("linkCopied"));
       setCopy("copied");
       timer.current = setTimeout(() => setCopy("idle"), COPIED_MS);
       return;

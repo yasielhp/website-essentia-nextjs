@@ -13,6 +13,7 @@ import {
   IconArrowLeft,
   IconSearch,
 } from "@/components/ui/icons";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
 type Race = {
   id: string;
@@ -114,6 +115,7 @@ function CheckInCard({
 
 export default function CheckInPage() {
   const t = useTranslations("dashboard.races.checkin");
+  const tToasts = useTranslations("dashboard.toasts");
   const { id } = useParams<{ id: string }>();
   const { back } = useRouter();
 
@@ -201,10 +203,17 @@ export default function CheckInPage() {
   async function handleCheckIn(regId: string) {
     setCheckingIn(true);
     const now = new Date().toISOString();
-    await insforge.database
+    const { error } = await insforge.database
       .from("race_registrations")
       .update({ checked_in_at: now })
       .eq("id", regId);
+    // Nobody is marked as in over a write that did not happen.
+    if (error) {
+      setCheckingIn(false);
+      notifyError(tToasts("actionFailed"));
+      return;
+    }
+    notifySuccess(tToasts("checkedIn"));
     setRegistrations((prev) =>
       prev.map((r) => (r.id === regId ? { ...r, checked_in_at: now } : r)),
     );

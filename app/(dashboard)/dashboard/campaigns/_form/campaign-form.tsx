@@ -3,9 +3,8 @@
 import { useReducer, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import {
   requiredLocales,
   validateCampaign,
@@ -159,7 +158,7 @@ export function CampaignForm({
     if (missing) {
       dispatch({ type: "SET_ERRORS", errors: { [missing]: "selectRequired" } });
       reopen(missing === "channel" ? STEP_OF.kind : STEP_OF[missing]);
-      toast.error(errorText(`no_${missing}`));
+      notifyError(errorText(`no_${missing}`));
       return null;
     }
     const validate =
@@ -190,7 +189,7 @@ export function CampaignForm({
         reopen(STEP_OF.name);
       }
       // Says which version is missing when that is what is wrong.
-      toast.error(errorText(incompleteError(check.errors)));
+      notifyError(errorText(incompleteError(check.errors)));
       return null;
     }
 
@@ -270,7 +269,7 @@ export function CampaignForm({
           : tToasts("campaignTestSent", { email: to }),
       );
     } catch {
-      toast.error(errorText("generic"));
+      notifyError(errorText("generic"));
     }
   }
 
@@ -282,7 +281,7 @@ export function CampaignForm({
         : refusal.error === "template_unavailable" && t.has(issueKey)
           ? t(issueKey)
           : undefined;
-    toast.error(errorText(refusal.error), description ? { description } : {});
+    notifyError(errorText(refusal.error), description ? { description } : {});
   }
 
   async function handleSaveDraft() {
@@ -366,7 +365,7 @@ export function CampaignForm({
     // names it: with two languages the error may be on the other one.
     if (verdict.kind === "show") {
       dispatch({ type: "SET_LOCALE", locale: verdict.locale });
-      toast.error(errorText(verdict.toast));
+      notifyError(errorText(verdict.toast));
       return;
     }
     // A WhatsApp campaign without its template stays on this step.

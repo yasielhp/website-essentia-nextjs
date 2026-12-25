@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useReducer, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { insforge } from "@/lib/insforge";
@@ -11,6 +12,7 @@ import {
   RegistrationsSummary,
   RegistrationsTable,
 } from "./registration-sections";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import type { Contact, Race, Registration } from "./types";
 
 type State = {
@@ -100,6 +102,7 @@ function reducer(state: State, action: Action): State {
 }
 
 export default function RaceRegistrationsPage() {
+  const tToasts = useTranslations("dashboard.toasts");
   const { id } = useParams<{ id: string }>();
   const { back } = useRouter();
 
@@ -209,8 +212,13 @@ export default function RaceRegistrationsPage() {
 
   async function handleRemove(regId: string) {
     dispatch({ type: "REMOVING_START", id: regId });
-    await insforge.database.from("race_registrations").delete().eq("id", regId);
+    const { error } = await insforge.database
+      .from("race_registrations")
+      .delete()
+      .eq("id", regId);
     dispatch({ type: "REMOVING_DONE" });
+    if (error) notifyError(tToasts("actionFailed"));
+    else notifySuccess(tToasts("enrolleeRemoved"));
     await loadRegistrations();
   }
 
@@ -257,10 +265,12 @@ export default function RaceRegistrationsPage() {
 
   async function handleAddContact(contact: Contact) {
     dispatch({ type: "ADDING_START", id: contact.id });
-    await insforge.database
+    const { error } = await insforge.database
       .from("race_registrations")
       .insert([{ race_id: id, contact_id: contact.id }]);
     dispatch({ type: "ADDING_DONE" });
+    if (error) notifyError(tToasts("actionFailed"));
+    else notifySuccess(tToasts("enrolleeAdded"));
     await loadRegistrations();
   }
 

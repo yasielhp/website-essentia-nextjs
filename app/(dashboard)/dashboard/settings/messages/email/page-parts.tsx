@@ -6,11 +6,10 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyInfo, notifySuccess } from "@/lib/feedback";
 import { resetMessageTemplate } from "@/actions/message-templates";
 import { messageListHref } from "@/lib/messages/message-route";
 import type { MessageKey } from "@/lib/messages/catalog";
-import { toast } from "sonner";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useEmailActionText } from "./action-error";
 import { runReset } from "@/lib/messages/reset-run";
@@ -185,13 +184,13 @@ export function useMessageReset({
         notifySuccess(t("whatsapp.removed"));
         break;
       case "keptDisabled":
-        toast.info(t("resetKeptDisabled"));
+        notifyInfo(t("resetKeptDisabled"));
         break;
       case "done":
         notifySuccess(t("resetDone"));
         break;
       default:
-        toast.info(t("resetNothing"));
+        notifyInfo(t("resetNothing"));
     }
     onBeforeLeave?.();
     router.push(messageListHref());

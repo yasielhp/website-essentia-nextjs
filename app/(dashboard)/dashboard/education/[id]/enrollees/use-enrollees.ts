@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useReducer } from "react";
+import { useTranslations } from "next-intl";
 import { insforge } from "@/lib/insforge";
 import { readRegistrantNames } from "@/lib/registrants";
 import { initialState, reducer } from "./enrollees-state";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 import type { Contact } from "./types";
 import type { Session } from "./types";
 
@@ -15,6 +17,7 @@ import type { Session } from "./types";
  * person with a name, an email and a phone.
  */
 export function useEnrollees(id: string) {
+  const tToasts = useTranslations("dashboard.toasts");
   const [state, dispatch] = useReducer(reducer, initialState);
   const { enrollees, contacts, search } = state;
 
@@ -102,11 +105,13 @@ export function useEnrollees(id: string) {
 
   async function handleRemove(enrolleeId: string) {
     dispatch({ type: "REMOVING_START", id: enrolleeId });
-    await insforge.database
+    const { error } = await insforge.database
       .from("education_registrations")
       .delete()
       .eq("id", enrolleeId);
     dispatch({ type: "REMOVING_DONE" });
+    if (error) notifyError(tToasts("actionFailed"));
+    else notifySuccess(tToasts("enrolleeRemoved"));
     await loadEnrollees();
   }
 
@@ -153,10 +158,12 @@ export function useEnrollees(id: string) {
 
   async function handleAddContact(contact: Contact) {
     dispatch({ type: "ADDING_START", id: contact.id });
-    await insforge.database
+    const { error } = await insforge.database
       .from("education_registrations")
       .insert([{ session_id: id, contact_id: contact.id }]);
     dispatch({ type: "ADDING_DONE" });
+    if (error) notifyError(tToasts("actionFailed"));
+    else notifySuccess(tToasts("enrolleeAdded"));
     await loadEnrollees();
   }
 

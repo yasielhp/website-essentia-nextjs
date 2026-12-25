@@ -274,8 +274,8 @@ async function tellClient(
   id: string,
   draft: BookingDraft,
   orig: BookingSnapshot,
-): Promise<void> {
-  if (!draft.email) return;
+): Promise<boolean> {
+  if (!draft.email) return true;
 
   const dateStr = dateOf(draft);
   const statusChanged = draft.status !== orig.status;
@@ -294,7 +294,7 @@ async function tellClient(
 
   if (event) {
     try {
-      await notifyBooking(token, {
+      const sent = await notifyBooking(token, {
         bookingId: id,
         event,
         clientName: clientNameOf(draft),
@@ -306,13 +306,16 @@ async function tellClient(
         time: draft.selectedTime || orig.time,
         duration: durationOf(draft),
       });
+      return sent?.ok !== false;
     } catch {
-      // Notification failed silently — booking is already saved
+      // The booking is already saved; the screen says she was not told.
+      return false;
     }
   }
 
   // A cancelled booking is taken off the calendars by `tellStaff`, which does
   // it for every calendar that holds it rather than only the service's.
+  return true;
 }
 
 /**
@@ -412,14 +415,16 @@ export async function announceBookingSaved({
   id,
   draft,
   original,
+  onClientNotTold,
 }: {
   token: string | null;
   id: string;
   draft: BookingDraft;
   original: BookingSnapshot | null;
+  onClientNotTold?: () => void;
 }): Promise<BookingSnapshot | null> {
   if (original) {
-    await tellClient(token, id, draft, original);
+    if (!(await tellClient(token, id, draft, original))) onClientNotTold?.();
     await tellStaff(token, id, draft, original);
   }
 

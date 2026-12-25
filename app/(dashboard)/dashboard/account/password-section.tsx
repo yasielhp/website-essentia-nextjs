@@ -7,6 +7,7 @@ import { setUserPassword } from "@/actions/set-user-password";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { INPUT_CLASS } from "@/constants/form-styles";
+import { notifySuccess } from "@/lib/feedback";
 
 /**
  * Changing your own password.
@@ -18,17 +19,16 @@ import { INPUT_CLASS } from "@/constants/form-styles";
  */
 export function PasswordSection({ userId }: { userId: string }) {
   const t = useTranslations("dashboard.account");
+  const tToasts = useTranslations("dashboard.toasts");
 
   const [pwNew, setPwNew] = useState("");
   const [pwConfirm, setPwConfirm] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
-  const [pwOk, setPwOk] = useState(false);
   const [pwLoading, setPwLoading] = useState(false);
 
   async function handleChangePw(e: React.FormEvent) {
     e.preventDefault();
     setPwError(null);
-    setPwOk(false);
     if (pwNew !== pwConfirm) {
       setPwError(t("password.mismatch"));
       return;
@@ -46,7 +46,7 @@ export function PasswordSection({ userId }: { userId: string }) {
       }
       setPwNew("");
       setPwConfirm("");
-      setPwOk(true);
+      notifySuccess(tToasts("passwordChanged"));
     } finally {
       // A thrown action used to leave the form disabled with no way back.
       setPwLoading(false);
@@ -106,11 +106,6 @@ export function PasswordSection({ userId }: { userId: string }) {
         </div>
 
         <div className="flex items-center justify-end gap-4">
-          {pwOk && (
-            <p className="text-sm font-medium text-green-700">
-              {t("password.updated")}
-            </p>
-          )}
           <Button
             type="submit"
             variant="solid"

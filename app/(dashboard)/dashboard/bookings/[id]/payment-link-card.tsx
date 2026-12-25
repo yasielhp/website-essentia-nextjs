@@ -14,6 +14,7 @@ import {
   type PayLinkError,
   type PayLinkIssued,
 } from "../_shared/payment-link-reply";
+import { notifySuccess } from "@/lib/feedback";
 import type { PayLinkCardView } from "./payment-link-view";
 
 /**
@@ -41,6 +42,7 @@ export function PaymentLinkCard({
 }) {
   const t = useTranslations("dashboard.bookings.payLink.card");
   const tErrors = useTranslations("dashboard.bookings.payLink.errors");
+  const tToasts = useTranslations("dashboard.toasts");
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PayLinkError | null>(null);
@@ -65,6 +67,7 @@ export function PaymentLinkCard({
     setBusy(false);
     if (outcome.kind === "issued") {
       setIssued({ bookingId, link: outcome.link });
+      notifySuccess(tToasts("payLinkCreated"));
       onIssued();
     } else {
       setError(outcome.error);
