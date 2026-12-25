@@ -10,8 +10,8 @@ import { manualTherapyTreatments } from "@/data/services-data";
  * 2026 (page 4, sent again by the owner on 25 December): the Spanish is that
  * text word for word and the English follows it. The document also says what
  * may not be published: no "ritual", no Aurum Cream, no toiletry bag, neither
- * the technical protocol nor a list of the manoeuvres, and the words name no
- * length (the card states it).
+ * the technical protocol nor a list of the manoeuvres, and no length but the
+ * advertised one (the time kept for it in the diary is an internal matter).
  */
 
 const ID = "essentia-signature";
@@ -86,10 +86,8 @@ describe("Essentia Signature", () => {
     expect(data.highlights).toHaveLength(3);
   });
 
-  // The owner, 25 December 2026: the site shows the diary's minutes, so the
-  // card says the 150 the session takes (the document asked to advertise 120).
-  test("the length of its card is the diary's", () => {
+  test("the length advertised is the one of its card", () => {
     const data = manualTherapyTreatments.find(({ id }) => id === ID)!;
-    expect(data.durations).toEqual(["150 min"]);
+    expect(data.durations).toEqual(["120 min"]);
   });
 });
