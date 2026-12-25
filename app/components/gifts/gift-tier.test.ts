@@ -139,33 +139,45 @@ describe("giftButtonProps", () => {
     expect(reads).toBe(0);
   });
 
-  test("a service whose treatments are not given (the IV drips) has no button, and reads nothing", async () => {
+  test("a treatment that cannot be given has no button, though others can", async () => {
     shown = true;
-    reads = 0;
     catalog = [entry({})];
-    expect(
-      await giftButtonProps({
+    const drip = () =>
+      giftButtonProps({
         serviceId: "intravenous-therapy",
         titles: ["Power Drip"],
+        locale: "es",
+        offered: true,
+      });
+    expect(await drip()).toEqual({ giftsShown: false });
+    // Switched on in the dashboard, it has one, on its own treatment.
+    catalog = [
+      entry({
+        tierId: TIER_B,
+        serviceId: "intravenous-therapy",
+        name: "Power Drip",
+        group: "iv",
+      }),
+    ];
+    expect(await drip()).toEqual({
+      giftsShown: true,
+      tierId: TIER_B,
+      experience: false,
+    });
+  });
+
+  test("a service nothing of which can ever be given is not even read", async () => {
+    shown = true;
+    reads = 0;
+    expect(
+      await giftButtonProps({
+        serviceId: "contrast-therapy",
+        titles: ["Espira"],
         locale: "es",
         offered: true,
       }),
     ).toEqual({ giftsShown: false });
     expect(reads).toBe(0);
-  });
-
-  test("the services that have a button are exactly the ones whose treatments are given", async () => {
-    shown = true;
-    catalog = [entry({})];
-    for (const serviceId of ["manual-therapies", "facial-therapies"]) {
-      const answer = await giftButtonProps({
-        serviceId,
-        titles: ["Espira"],
-        locale: "es",
-        offered: true,
-      });
-      expect(answer.giftsShown).toBe(true);
-    }
   });
 
   test("shown: the button carries the treatment when exactly one session type is its", async () => {
@@ -178,11 +190,17 @@ describe("giftButtonProps", () => {
     });
   });
 
-  test("shown, but not matched or the catalogue failed: the button opens the page unchosen", async () => {
+  test("sold in two lengths: the button opens the page unchosen", async () => {
+    shown = true;
+    catalog = [entry({}), entry({ tierId: TIER_B, minutes: 90 })];
+    expect(await ask()).toEqual({ giftsShown: true });
+  });
+
+  test("nothing to give, or the catalogue failed: no button", async () => {
     shown = true;
     catalog = [];
-    expect(await ask()).toEqual({ giftsShown: true });
+    expect(await ask()).toEqual({ giftsShown: false });
     catalog = "throws";
-    expect(await ask()).toEqual({ giftsShown: true });
+    expect(await ask()).toEqual({ giftsShown: false });
   });
 });

@@ -1,6 +1,6 @@
 import { GIFT_SERVICE_IDS, giftableTreatments } from "@/lib/gifts/catalog";
 import { giftsShown } from "@/lib/gifts/switch";
-import { giftTargetFor } from "./gift-tier";
+import { giftMatches, giftTargetFor } from "./gift-tier";
 import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
 
 /**
@@ -11,11 +11,13 @@ import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
  * answer "not production" on the live site. The page asks here and passes the
  * plain answer down (`GiftButtonProps`).
  *
- * A service whose treatments are not given as gifts (the intravenous therapy:
- * a medical service that starts from an assessment) has NO button: it would
- * open the gifts page with nothing chosen, offering something the page does
- * not list. The test is the catalogue's own list of services (`GIFT_SERVICE_IDS`),
- * so the button and the page can never disagree about what can be given.
+ * A treatment that cannot be given (switched off for gifts in the dashboard, or
+ * its session type off in Settings) has NO button: it would open the gifts page
+ * with nothing chosen, offering something the page does not list. The test is
+ * the catalogue's own answer (`giftableTreatments`), so the button and the page
+ * can never disagree about what can be given. A catalogue that could not be
+ * read is an empty one, and draws no button either, until the page is made
+ * again (five minutes at most).
  */
 export async function giftButtonProps({
   serviceId,
@@ -39,11 +41,12 @@ export async function giftButtonProps({
     return NO_GIFT_BUTTON;
   }
   try {
-    const target = giftTargetFor(
-      await giftableTreatments(locale),
-      serviceId,
-      titles,
-    );
+    const giftable = await giftableTreatments(locale);
+    if (giftMatches(giftable, serviceId, titles).length === 0) {
+      return NO_GIFT_BUTTON;
+    }
+    const target = giftTargetFor(giftable, serviceId, titles);
+    // Sold in two lengths: the button opens the page without choosing one.
     return target
       ? {
           giftsShown: true,
@@ -53,6 +56,6 @@ export async function giftButtonProps({
       : { giftsShown: true };
   } catch {
     // The catalogue never throws; a page must not fail for a button anyway.
-    return { giftsShown: true };
+    return NO_GIFT_BUTTON;
   }
 }

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { chainDb, filters, has, type Respond } from "@/lib/campaigns/fake-db";
+import { GIFT_CHOICE_DEFAULT } from "./choice";
 import {
   findGiftableTier,
   giftGroupOf,
+  readGiftOptions,
   readGiftables,
   toGiftTreatment,
 } from "./catalog";
@@ -34,6 +36,9 @@ type World = {
   states?: Record<string, { active: boolean; visible: boolean } | null>;
   failSettings?: boolean;
   failTiers?: boolean;
+  /** The switches an administrator saved; left out, nobody has chosen. */
+  giftable?: Record<string, boolean>;
+  failChoice?: boolean;
 };
 
 /** The database as the catalogue reads it. */
@@ -42,8 +47,19 @@ function world({
   states = {},
   failSettings = false,
   failTiers = false,
+  giftable,
+  failChoice = false,
 }: World = {}) {
   const respond: Respond = (table, chain) => {
+    if (table === "app_settings") {
+      if (failChoice) return { data: null, error: { message: "boom" } };
+      return {
+        data: giftable
+          ? { value: { giftable, featured: [null, null, null] } }
+          : null,
+        error: null,
+      };
+    }
     if (table === "service_settings") {
       if (failSettings) return { data: null, error: { message: "boom" } };
       const id = String(filters(chain).id);
@@ -73,6 +89,7 @@ function world({
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const C = "33333333-3333-4333-8333-333333333333";
+const D = "44444444-4444-4444-8444-444444444444";
 
 describe("giftGroupOf", () => {
   test("facials, body treatments and the Signature experience", () => {
@@ -85,8 +102,11 @@ describe("giftGroupOf", () => {
     expect(giftGroupOf("facial-therapies", "Kinéa Signature")).toBe("facial");
   });
 
-  test("IV and anything else are not given", () => {
-    expect(giftGroupOf("intravenous-therapy", "Power Drip")).toBeNull();
+  test("the IV protocols are a group of their own, its Signature too; anything else is not given", () => {
+    expect(giftGroupOf("intravenous-therapy", "Power Drip")).toBe("iv");
+    expect(giftGroupOf("intravenous-therapy", "Essentia IV Signature")).toBe(
+      "iv",
+    );
     expect(giftGroupOf("contrast-therapy", "x")).toBeNull();
   });
 });
@@ -122,7 +142,7 @@ describe("toGiftTreatment", () => {
 });
 
 describe("readGiftables", () => {
-  test("lists the active session types of the two gift services", async () => {
+  test("lists the active session types of the services given by default", async () => {
     const { db } = world({
       tiers: [
         tier({ id: A, label: "Espira" }),
@@ -164,13 +184,45 @@ describe("readGiftables", () => {
     expect(await readGiftables(db, "en")).toEqual([]);
   });
 
-  test("the IV service is never asked", async () => {
-    const { db, log } = world({ tiers: [tier({ id: A })] });
-    await readGiftables(db, "es");
-    const asked = log
-      .filter((q) => q.table === "service_tiers")
-      .map((q) => filters(q.chain).service_id);
-    expect(asked.sort()).toEqual(["facial-therapies", "manual-therapies"]);
+  test("an IV protocol is given only once it is switched on, and only that one", async () => {
+    const tiers = [
+      tier({ id: A, service_id: "intravenous-therapy", label: "Power Drip" }),
+      tier({ id: B, service_id: "intravenous-therapy", label: "NAD+" }),
+    ];
+    expect(await readGiftables(world({ tiers }).db, "es")).toEqual([]);
+    const list = await readGiftables(
+      world({ tiers, giftable: { [A]: true } }).db,
+      "es",
+    );
+    expect(list?.map((g) => [g.name, g.group])).toEqual([["Power Drip", "iv"]]);
+  });
+
+  test("a treatment switched off for gifts is not given; one nobody decided about follows its service", async () => {
+    const list = await readGiftables(
+      world({
+        tiers: [
+          tier({ id: A, label: "Espira" }),
+          tier({ id: B, label: "Pulse" }),
+        ],
+        giftable: { [A]: false },
+      }).db,
+      "es",
+    );
+    expect(list?.map((g) => g.name)).toEqual(["Pulse"]);
+  });
+
+  test("switched on here and off in Settings is not given", async () => {
+    const { db } = world({
+      tiers: [tier({ id: A, active: false })],
+      giftable: { [A]: true },
+    });
+    expect(await readGiftables(db, "es")).toEqual([]);
+  });
+
+  test("a choice that cannot be read is no list at all: something may be switched off", async () => {
+    const { db } = world({ tiers: [tier({ id: A })], failChoice: true });
+    expect(await readGiftables(db, "es")).toBeNull();
+    expect(await findGiftableTier(db, A)).toBe("failed");
   });
 
   test("a read that fails is no list at all, never a half one", async () => {
@@ -183,6 +235,71 @@ describe("readGiftables", () => {
         "es",
       ),
     ).toBeNull();
+  });
+});
+
+describe("readGiftOptions", () => {
+  test("every session type is listed, with its switch and what stops it", async () => {
+    const { db } = world({
+      tiers: [
+        tier({ id: A, label: "Espira" }),
+        tier({ id: B, label: "Essentia Signature", active: false }),
+        tier({ id: C, label: "Pulse", price_eur: null }),
+        tier({ id: D, service_id: "intravenous-therapy", label: "NAD+" }),
+      ],
+    });
+    const options = await readGiftOptions(db, GIFT_CHOICE_DEFAULT);
+    expect(options).toHaveLength(4);
+    const of = (id: string) => options?.find((o) => o.tierId === id);
+    expect(of(A)).toEqual({
+      tierId: A,
+      name: "Espira",
+      group: "body",
+      minutes: 30,
+      priceCents: 7000,
+      given: true,
+      blocked: null,
+    });
+    // Off in Settings: listed with its price, so its absence is explained.
+    expect(of(B)).toMatchObject({
+      group: "experience",
+      priceCents: 7000,
+      blocked: "session_off",
+    });
+    expect(of(C)).toMatchObject({ priceCents: null, blocked: "incomplete" });
+    expect(of(D)).toMatchObject({ group: "iv", given: false, blocked: null });
+  });
+
+  test("a service that is not offered blocks all of its own", async () => {
+    const { db } = world({
+      tiers: [tier({ id: A })],
+      states: { "manual-therapies": { active: false, visible: true } },
+    });
+    expect(await readGiftOptions(db, GIFT_CHOICE_DEFAULT)).toMatchObject([
+      { tierId: A, given: true, blocked: "service_off" },
+    ]);
+  });
+
+  test("what is sold is exactly what is switched on and not stopped", async () => {
+    const tiers = [
+      tier({ id: A }),
+      tier({ id: B, label: "Pulse", active: false }),
+      tier({ id: C, service_id: "facial-therapies", label: "Aurum" }),
+      tier({ id: D, service_id: "intravenous-therapy", label: "NAD+" }),
+    ];
+    const giftable = { [B]: true, [C]: false, [D]: true };
+    const { db } = world({ tiers, giftable });
+    const options = await readGiftOptions(db, {
+      giftable,
+      featured: [null, null, null],
+    });
+    const sold = await readGiftables(db, "es");
+    expect(sold?.map((g) => g.tierId)).toEqual(
+      options!
+        .filter((o) => o.given && o.blocked === null)
+        .map((o) => o.tierId),
+    );
+    expect(sold?.map((g) => g.tierId).sort()).toEqual([A, D].sort());
   });
 });
 

@@ -176,11 +176,16 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     ];
   }
 
-  // A new gift card, the same way: Gift cards (back to the list) › New card.
-  if (section === "gifts" && rest.length === 1 && rest[0] === "new") {
+  // A new gift card, the same way: Gift cards (back to the list) › New card;
+  // and the choice of what can be given.
+  if (
+    section === "gifts" &&
+    rest.length === 1 &&
+    (rest[0] === "new" || rest[0] === "catalog")
+  ) {
     return [
       { key: "sections.gifts", href: GIFTS_PATH },
-      { key: "leaves.newGift" },
+      { key: rest[0] === "new" ? "leaves.newGift" : "leaves.giftCatalog" },
     ];
   }
 

@@ -15,7 +15,7 @@ import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import type { GiftCardView } from "@/lib/gifts/admin";
-import { newGiftHref } from "@/lib/gifts/routes";
+import { giftCatalogHref, newGiftHref } from "@/lib/gifts/routes";
 import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
 import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
@@ -73,7 +73,12 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * and what is done reloads the list. «Crear tarjeta» opens the page where a
  * card paid at the centre is made (`new/page.tsx`).
  */
-export function GiftList() {
+export function GiftList({
+  canChooseCatalog = false,
+}: {
+  /** An administrator, who also chooses what can be given. */
+  canChooseCatalog?: boolean;
+}) {
   const locale = useDashboardLocale();
   const copy = GIFT_COPY[locale === "es" ? "es" : "en"];
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
@@ -285,10 +290,17 @@ export function GiftList() {
           </h1>
           <p className="text-petroleum-400 mt-1 text-sm">{copy.intro}</p>
         </div>
-        <Button href={newGiftHref()} className="gap-2">
-          <IconPlus />
-          {copy.create}
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          {canChooseCatalog && (
+            <Button variant="outline" href={giftCatalogHref()}>
+              {copy.catalog.title}
+            </Button>
+          )}
+          <Button href={newGiftHref()} className="gap-2">
+            <IconPlus />
+            {copy.create}
+          </Button>
+        </div>
       </header>
 
       {notice ? (

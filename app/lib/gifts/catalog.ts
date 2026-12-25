@@ -1,7 +1,9 @@
 import { getAdminClient } from "@/lib/insforge-admin";
+import type { GiftChoice } from "@/lib/gifts/choice";
 import { eurosToCents } from "@/lib/gifts/rules";
 import { readServiceState } from "@/lib/services/read-state";
 import { isOffered } from "@/lib/services/state";
+import { readGiftChoiceSetting } from "@/lib/settings/app-settings";
 import { treatmentForTier } from "@/lib/treatments/match";
 import { toTierSnapshot } from "@/lib/treatments/prices";
 import {
@@ -17,14 +19,16 @@ import { announcedMinutes } from "@/lib/session-types/announced";
  * (`findGiftableTier`) go through `readGiftables`, so the page can never offer
  * what the checkout would refuse, or the other way round.
  *
- * GIFTABLE means all of: the session type is active; its service is OFFERED
- * (shown and bookable on the website: `isOffered`); and its treatment is not
- * hidden (the rule of the treatment pages: its session types are all switched
- * off, `hiddenTreatmentIds`). The price is the session type's, the centre's
- * price falling back to the web one (the booking form list's rule), in whole
- * cents: no online discount, no coupon, no bonus on gifts. The IV protocols
- * are NOT given as gifts (a medical service that starts from an assessment;
- * the plan lists faciales, corporales and experiencias only).
+ * GIFTABLE means all of: an administrator has not switched it off for gifts
+ * (`choice.ts`, the dashboard's «Qué se puede regalar»); the session type is
+ * active; its service is OFFERED (shown and bookable on the website:
+ * `isOffered`); and its treatment is not hidden (the rule of the treatment
+ * pages: its session types are all switched off, `hiddenTreatmentIds`). The
+ * price is the session type's, the centre's price falling back to the web one
+ * (the booking form list's rule), in whole cents: no online discount, no
+ * coupon, no bonus on gifts. The IV protocols
+ * (a medical service that starts from an assessment) are not given unless an
+ * administrator switches them on, one by one (owner's decision, 2026-12-25).
  *
  * Read with the SERVICE key and live, never from the site's cache: the answer
  * decides what a client is charged. A read that fails offers nothing.
@@ -38,15 +42,46 @@ export type GiftTreatment = {
   name: string;
   minutes: number;
   priceCents: number;
-  group: "facial" | "body" | "experience";
+  group: "facial" | "body" | "experience" | "iv";
 };
 
-/** The services whose treatments are given as gifts, and the group of each. */
-const GIFT_SERVICES: Partial<
-  Record<string, { family: TreatmentFamily; group: GiftTreatment["group"] }>
-> = {
-  "facial-therapies": { family: "facial-therapies", group: "facial" },
-  "manual-therapies": { family: "manual-therapies", group: "body" },
+/** One session type as the dashboard's switches show it. */
+export type GiftOption = Pick<GiftTreatment, "tierId" | "name" | "group"> & {
+  minutes: number | null;
+  priceCents: number | null;
+  /** Its switch: it can be given, as far as the gifts' own choice goes. */
+  given: boolean;
+  /**
+   * Why it cannot be given whatever its switch says: its session type or its
+   * whole service is off in Settings, or it has no price or no length there.
+   */
+  blocked: "session_off" | "service_off" | "incomplete" | null;
+};
+
+type GiftService = {
+  family: TreatmentFamily;
+  group: GiftTreatment["group"];
+  /** Whether a session type nobody has decided about is given. */
+  byDefault: boolean;
+};
+
+/** The services whose treatments can be given as gifts. */
+const GIFT_SERVICES: Partial<Record<string, GiftService>> = {
+  "facial-therapies": {
+    family: "facial-therapies",
+    group: "facial",
+    byDefault: true,
+  },
+  "manual-therapies": {
+    family: "manual-therapies",
+    group: "body",
+    byDefault: true,
+  },
+  "intravenous-therapy": {
+    family: "intravenous-therapy",
+    group: "iv",
+    byDefault: false,
+  },
 };
 
 export const GIFT_SERVICE_IDS: readonly string[] = Object.keys(GIFT_SERVICES);
@@ -54,7 +89,7 @@ export const GIFT_SERVICE_IDS: readonly string[] = Object.keys(GIFT_SERVICES);
 /**
  * The group a treatment is filed under. The «Essentia Signature» experience
  * is a group of its own; everything else follows its service (a facial is a
- * facial, a manual therapy is a body treatment). `null` for a service whose
+ * facial, a manual therapy is a body treatment, an IV protocol is a drip). `null` for a service whose
  * treatments are not given.
  */
 export function giftGroupOf(
@@ -63,6 +98,8 @@ export function giftGroupOf(
 ): GiftTreatment["group"] | null {
   const service = GIFT_SERVICES[serviceId];
   if (!service) return null;
+  // «Essentia IV Signature» is a drip, not the experience.
+  if (service.group === "iv") return "iv";
   const plain = label.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (plain.includes("signature") && !plain.includes("kinea")) {
     return "experience";
@@ -111,20 +148,24 @@ export function toGiftTreatment(row: TierRow): GiftTreatment | null {
   };
 }
 
+type Entry = { option: GiftOption; gift: GiftTreatment | null };
+
 /**
- * The giftable session types of ONE service, or `"failed"` when the database
- * did not answer. A service that is not given, or not offered, has none.
+ * Every session type of ONE service, with its switch and what stops it, or
+ * `"failed"` when the database did not answer. What is sold and what the
+ * dashboard's switches show both come from here, so they cannot disagree.
  */
-async function readServiceGiftables(
+async function readServiceEntries(
   db: Db,
   serviceId: string,
   sortLocale: string,
-): Promise<GiftTreatment[] | "failed"> {
+  choice: GiftChoice,
+): Promise<Entry[] | "failed"> {
   const service = GIFT_SERVICES[serviceId];
   if (!service) return [];
   const state = await readServiceState(db, serviceId);
   if (state === "failed") return "failed";
-  if (!state || !isOffered(state)) return [];
+  const offered = state !== null && isOffered(state);
 
   let read: { data: unknown; error: unknown };
   try {
@@ -147,41 +188,88 @@ async function readServiceGiftables(
     toTierSnapshot(rows),
   );
 
-  const found: GiftTreatment[] = [];
+  const entries: Entry[] = [];
   for (const row of rows) {
-    const gift = toGiftTreatment(row);
-    if (!gift) continue;
-    const treatment = treatmentForTier(
-      TREATMENTS_OF[service.family],
-      gift.name,
-    );
-    if (treatment && hidden.includes(treatment.id)) continue;
-    found.push(gift);
+    const name = typeof row.label === "string" ? row.label.trim() : "";
+    const group = giftGroupOf(row.service_id, name);
+    if (!name || !group) continue;
+    const treatment = treatmentForTier(TREATMENTS_OF[service.family], name);
+    const off =
+      row.active !== true ||
+      (treatment !== null && hidden.includes(treatment.id));
+    // As it would be if it were on: the switches show its length and price.
+    const whole = toGiftTreatment({ ...row, active: true });
+    const option: GiftOption = {
+      tierId: row.id,
+      name,
+      group,
+      minutes: whole?.minutes ?? null,
+      priceCents: whole?.priceCents ?? null,
+      given: choice.giftable[row.id] ?? service.byDefault,
+      blocked: !offered
+        ? "service_off"
+        : off
+          ? "session_off"
+          : whole === null
+            ? "incomplete"
+            : null,
+    };
+    entries.push({
+      option,
+      gift: option.given && option.blocked === null ? whole : null,
+    });
   }
   // The rows came ordered by `sort_order`; the position in them is that order,
   // and a name breaks a tie in the reader's own alphabet.
   const position = new Map(rows.map((row, index) => [row.id, index]));
-  return found.sort(
-    (a, b) =>
+  return entries.sort(
+    ({ option: a }, { option: b }) =>
       position.get(a.tierId)! - position.get(b.tierId)! ||
       a.name.localeCompare(b.name, sortLocale),
   );
 }
 
+/** The entries of every service, or null when ANY of them could not be read. */
+async function readEntries(
+  db: Db,
+  sortLocale: string,
+  choice: GiftChoice,
+): Promise<Entry[] | null> {
+  const lists = await Promise.all(
+    GIFT_SERVICE_IDS.map((id) =>
+      readServiceEntries(db, id, sortLocale, choice),
+    ),
+  );
+  if (lists.some((list) => list === "failed")) return null;
+  return (lists as Entry[][]).flat();
+}
+
+const giftsOf = (entries: readonly Entry[]): GiftTreatment[] =>
+  entries.flatMap(({ gift }) => (gift ? [gift] : []));
+
 /**
  * Every giftable treatment, the database handed in so a test runs without
- * one. `null` when ANY service could not be read: the caller decides (the page
- * shows none, the checkout refuses), and a half answer is never given.
+ * one. `null` when ANY service, or the choice of what is given, could not be
+ * read: the caller decides (the page shows none, the checkout refuses), and a
+ * half answer is never given.
  */
 export async function readGiftables(
   db: Db,
   locale: "es" | "en",
 ): Promise<GiftTreatment[] | null> {
-  const lists = await Promise.all(
-    GIFT_SERVICE_IDS.map((id) => readServiceGiftables(db, id, locale)),
-  );
-  if (lists.some((list) => list === "failed")) return null;
-  return (lists as GiftTreatment[][]).flat();
+  const choice = await readGiftChoiceSetting(db);
+  if (choice === null) return null;
+  const entries = await readEntries(db, locale, choice);
+  return entries && giftsOf(entries);
+}
+
+/** Every session type with its switch, for the dashboard. `null` as above. */
+export async function readGiftOptions(
+  db: Db,
+  choice: GiftChoice,
+): Promise<GiftOption[] | null> {
+  const entries = await readEntries(db, "es", choice);
+  return entries && entries.map(({ option }) => option);
 }
 
 /**
@@ -201,8 +289,8 @@ export async function giftableTreatments(
 /**
  * One session type, if it can be given right now: `"failed"` when the
  * database did not answer, `null` when it is not giftable (no such session
- * type, off, its service not on offer, its treatment hidden, not a gift
- * service). The checkout asks this, so the price it charges is this one.
+ * type, off, switched off for gifts, its service not on offer, its treatment
+ * hidden, not a gift service). The checkout asks this, so the price it charges is this one.
  */
 export async function findGiftableTier(
   db: Db,
@@ -221,7 +309,10 @@ export async function findGiftableTier(
   if (read.error) return "failed";
   const serviceId = (read.data as { service_id?: unknown } | null)?.service_id;
   if (typeof serviceId !== "string") return null;
-  const list = await readServiceGiftables(db, serviceId, "es");
-  if (list === "failed") return "failed";
-  return list.find((gift) => gift.tierId === tierId) ?? null;
+  if (!GIFT_SERVICES[serviceId]) return null;
+  const choice = await readGiftChoiceSetting(db);
+  if (choice === null) return "failed";
+  const entries = await readServiceEntries(db, serviceId, "es", choice);
+  if (entries === "failed") return "failed";
+  return giftsOf(entries).find((gift) => gift.tierId === tierId) ?? null;
 }

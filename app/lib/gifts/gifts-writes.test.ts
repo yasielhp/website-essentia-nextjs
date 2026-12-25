@@ -174,6 +174,7 @@ const SERVER_GIFTS = [
   "app/lib/gifts/code.ts",
   "app/lib/gifts/delivery.ts",
   "app/lib/gifts/desk.ts",
+  "app/lib/gifts/choice-admin.ts",
   "app/lib/gifts/home-catalog.ts",
   "app/lib/gifts/orders.ts",
   "app/lib/gifts/team-call.ts",
@@ -302,6 +303,7 @@ describe("what a form bundles stays pure", () => {
   const PURE = [
     "app/lib/gifts/schema.ts",
     "app/lib/gifts/desk-schema.ts",
+    "app/lib/gifts/choice.ts",
     "app/lib/gifts/rules.ts",
     "app/lib/gifts/switch.ts",
     "app/lib/gifts/urls.ts",
@@ -403,7 +405,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the eight actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
+  test("exports exactly the ten actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -423,6 +425,11 @@ describe("the team's door", () => {
       // desk, written by `desk.ts` (on WRITERS). The only one that creates.
       "async function giftDeskTreatments",
       "async function createGiftCard",
+      // Added on purpose (owner's decision of 2026-12-25): what can be
+      // given and what the home page's band shows. Administrators only, and they write
+      // `app_settings`, never `gift_cards`.
+      "async function giftChoice",
+      "async function saveGiftChoice",
     ]);
     expect(source).not.toMatch(/export\s+(const|type|interface|let)\b/);
     expect(source).not.toMatch(

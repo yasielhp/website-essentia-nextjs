@@ -456,11 +456,15 @@ describe("the last step", () => {
   const confirm = (
     locale: Locale,
     over: Partial<GiftFormValues> = {},
-    more: { expiry?: null; consentError?: boolean } = {},
+    more: {
+      expiry?: null;
+      consentError?: boolean;
+      item?: GiftCatalogItem;
+    } = {},
   ) =>
     render(
       <GiftConfirm
-        item={body}
+        item={more.item ?? body}
         values={{ ...FILLED, ...over }}
         expiry={more.expiry === null ? null : { months: 12, date: "7 DATE" }}
         deliveryTime="08:00"
@@ -493,6 +497,12 @@ describe("the last step", () => {
       expect(confirm(locale, { message: "  " })).not.toContain(
         `>${f.fields.message}<`,
       );
+    });
+
+    test(`${locale}: an IV protocol says it follows an assessment; nothing else does`, () => {
+      const drip: GiftCatalogItem = { ...body, name: "NAD+", group: "iv" };
+      expect(confirm(locale, {}, { item: drip })).toContain(f.assessmentNote);
+      expect(confirm(locale)).not.toContain(f.assessmentNote);
     });
 
     test(`${locale}: a scheduled card says its day and its hour, whatever a day typed before said`, () => {
@@ -605,7 +615,11 @@ describe("the home section", () => {
       }
       // The site's own words where it has them, none invented where not.
       expect(count(html, PHRASE[locale])).toBe(1);
-      expect(count(html, h.give)).toBe(ALL.length);
+      // Every link says which treatment it gives, and none has an arrow.
+      for (const item of ALL) {
+        expect(count(html, `aria-label="${h.give}: ${item.name}"`)).toBe(1);
+      }
+      expect(html).not.toContain("<svg");
       expect(html).toContain(h.all);
       expect(html).not.toContain(h.cta);
       expect(hrefs(html)).toEqual([
@@ -616,6 +630,20 @@ describe("the home section", () => {
       ]);
     });
   }
+
+  test("a treatment with a picture shows it, and one without leaves its space", () => {
+    const [first, ...rest] = ALL;
+    const html = render(
+      <GiftHomeSectionView
+        items={[
+          { ...first!, image: "/images/a-treatment.webp" },
+          ...rest.map((item) => ({ ...item, image: null })),
+        ]}
+      />,
+    );
+    expect(count(html, "<img")).toBe(1);
+    expect(html).toContain("a-treatment.webp");
+  });
 });
 
 describe("the gift button", () => {

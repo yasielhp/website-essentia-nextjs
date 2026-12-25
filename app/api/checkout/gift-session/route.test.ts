@@ -56,6 +56,14 @@ let inserted: Record<string, unknown>[] = [];
 let updates: { table: string; patch: unknown }[] = [];
 let touched = 0;
 
+/** The switches of what can be given; null while nobody has chosen. */
+let giftable: Record<string, boolean> | null = null;
+let failChoiceRead = false;
+const choiceOf = (switches: Record<string, boolean>) => ({
+  giftable: switches,
+  featured: [null, null, null],
+});
+
 const respond: Respond = (table, chain) => {
   touched += 1;
   if (table === "service_settings") {
@@ -63,6 +71,10 @@ const respond: Respond = (table, chain) => {
       data: { id: String(filters(chain).id), active: true, visible: true },
       error: null,
     };
+  }
+  if (table === "app_settings") {
+    if (failChoiceRead) return { data: null, error: { message: "boom" } };
+    return { data: giftable && { value: choiceOf(giftable) }, error: null };
   }
   if (table === "service_tiers") {
     if (failTierRead) return { data: null, error: { message: "boom" } };
@@ -127,6 +139,8 @@ afterAll(() => {
 beforeEach(() => {
   onSale = true;
   failTierRead = false;
+  failChoiceRead = false;
+  giftable = null;
   insertErrors = [];
   inserted = [];
   updates = [];
@@ -228,6 +242,42 @@ describe("POST /api/checkout/gift-session", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "not_giftable" });
     }
+    expect(inserted).toEqual([]);
+  });
+
+  test("a treatment an administrator switched off for gifts is refused, even by an open page", async () => {
+    giftable = { [TIER]: false };
+    const res = await POST(request(purchase));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "not_giftable" });
+    expect(inserted).toEqual([]);
+  });
+
+  test("an IV protocol is sold only once it is switched on, at its own price", async () => {
+    tiers = [
+      {
+        ...tiers[0]!,
+        service_id: "intravenous-therapy",
+        label: "Power Drip",
+        price_eur: 200,
+      },
+    ];
+    const buy = { ...purchase, expectedPriceCents: 20000 };
+    expect((await POST(request(buy))).status).toBe(400);
+    giftable = { [TIER]: true };
+    const res = await POST(request(buy));
+    expect(res.status).toBe(200);
+    expect(paramsOf(await res.json()).DS_MERCHANT_AMOUNT).toBe("20000");
+    expect(inserted).toHaveLength(1);
+  });
+
+  test("a choice that cannot be read starts no payment: it may be switched off", async () => {
+    failChoiceRead = true;
+    const quiet = spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(request(purchase));
+    quiet.mockRestore();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "order_failed" });
     expect(inserted).toEqual([]);
   });
 

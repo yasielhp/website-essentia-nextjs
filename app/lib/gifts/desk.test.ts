@@ -43,6 +43,8 @@ let mail: "ok" | "refused" | "hangs" = "ok";
 let mails: string[] = [];
 let tierPrice = 70;
 let catalogDown = false;
+/** The row of what can be given; null while nobody has chosen. */
+let choice: { value: unknown } | null = null;
 
 /** `service_settings` and `service_tiers`, as far as the catalogue asks. */
 function catalog(table: string) {
@@ -60,6 +62,7 @@ function catalog(table: string) {
   });
   const answer = () => {
     if (catalogDown) return { data: null, error: { code: "57P03" } };
+    if (table === "app_settings") return { data: choice, error: null };
     if (table === "service_settings") {
       return {
         data: { id: serviceId, active: true, visible: true },
@@ -155,6 +158,7 @@ beforeEach(() => {
   mails = [];
   tierPrice = 70;
   catalogDown = false;
+  choice = null;
   use();
 });
 
@@ -283,6 +287,17 @@ describe("creating a card", () => {
       });
     }
     expect(current.calls).toEqual([]);
+  });
+
+  test("a treatment switched off for gifts is not sold at the desk either", async () => {
+    choice = {
+      value: { giftable: { [TIER]: false }, featured: [null, null, null] },
+    };
+    expect(await treatments("t")).toEqual({ ok: true, treatments: [] });
+    expect(await create("t", sale())).toEqual({
+      ok: false,
+      error: "not_giftable",
+    });
   });
 
   test("a treatment that is not given, and a price that changed", async () => {

@@ -18,7 +18,7 @@ export default async function GiftsPage() {
 
   return (
     <div className="px-6 py-8 lg:px-10">
-      <GiftList />
+      <GiftList canChooseCatalog={role === "admin"} />
     </div>
   );
 }

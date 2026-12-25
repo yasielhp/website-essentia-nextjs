@@ -72,6 +72,14 @@ describe("the gift cards screen", () => {
   }
 });
 
+describe("the button to choose what can be given", () => {
+  test("is an administrator's: the reception does not see it", () => {
+    const href = 'href="/dashboard/gifts/catalog"';
+    expect(render(<GiftList />, "es")).not.toContain(href);
+    expect(render(<GiftList canChooseCatalog />, "es")).toContain(href);
+  });
+});
+
 describe("the two views over the table", () => {
   for (const locale of ["es", "en"] as const) {
     test(`${locale}: the cards and the unpaid orders, one pressed, the unpaid ones counted`, () => {

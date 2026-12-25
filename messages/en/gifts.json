@@ -42,7 +42,8 @@
     "groups": {
       "facial": "Facials",
       "body": "Body",
-      "experience": "Experiences"
+      "experience": "Experiences",
+      "iv": "IV therapy"
     },
     "meta": "{minutes} min · {price}",
     "empty": "There are no treatments available to give right now."
@@ -91,6 +92,7 @@
       "consent": "You must accept the terms and the privacy policy."
     },
     "dataNote": "The recipient's name and email are used only to deliver the gift.",
+    "assessmentNote": "It always follows an individual assessment: whoever receives the card will have it before their session.",
     "expiry": "Valid {months, plural, one {for # month} other {for # months}} from payment. If you buy it today, it can be redeemed until {date}.",
     "consent": {
       "prefix": "I accept the",

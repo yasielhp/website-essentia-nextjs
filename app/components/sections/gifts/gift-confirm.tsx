@@ -83,6 +83,11 @@ export function GiftConfirm({
           <p className="text-petroleum-400 mt-1 text-sm">
             {t("minutes", { minutes: item.minutes })}
           </p>
+          {item.group === "iv" && (
+            <p className="text-petroleum-500 mt-3 text-sm leading-relaxed">
+              {t("assessmentNote")}
+            </p>
+          )}
         </div>
 
         {groups.map((group) => (

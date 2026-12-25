@@ -14,6 +14,11 @@ import {
   blogAutomationSchema,
   type BlogAutomation,
 } from "@/lib/blog/automation-rules";
+import {
+  GIFT_CHOICE_DEFAULT,
+  giftChoiceSchema,
+  type GiftChoice,
+} from "@/lib/gifts/choice";
 
 /**
  * SERVER ONLY. One row per key in `app_settings`; a missing or malformed row,
@@ -192,6 +197,63 @@ export async function writeBlogAutomationSetting(
   const { error } = await db.from("app_settings").upsert(
     {
       key: BLOG_AUTOMATION_KEY,
+      value,
+      updated_at: new Date().toISOString(),
+      updated_by: userId,
+    },
+    { onConflict: "key" },
+  );
+  if (error) throw new Error(error.message);
+}
+
+/** The key of what can be given and what the home page features. */
+const GIFTS_KEY = "gifts";
+
+/**
+ * What an administrator decided about the gifts (see `gifts/choice.ts`). Never
+ * saved, or a row the schema refuses, is the default (each service's rule and
+ * an automatic band). A read that could not be made is null: the checkout then
+ * sells nothing rather than something that was switched off, and the screen
+ * says it failed. Never throws.
+ */
+export async function readGiftChoiceSetting(
+  db: Db = getAdminClient().database,
+): Promise<GiftChoice | null> {
+  try {
+    const { data, error } = await db
+      .from("app_settings")
+      .select("value")
+      .eq("key", GIFTS_KEY)
+      .maybeSingle();
+    if (error) {
+      console.error("[app-settings] gifts not read:", error.message);
+      return null;
+    }
+    if (data === null) return GIFT_CHOICE_DEFAULT;
+    const parsed = giftChoiceSchema.safeParse(
+      (data as { value: unknown }).value,
+    );
+    if (parsed.success) return parsed.data;
+    console.error("[app-settings] gifts unreadable: the default is used");
+    return GIFT_CHOICE_DEFAULT;
+  } catch (err) {
+    console.error(
+      "[app-settings] gifts not read:",
+      err instanceof Error ? err.message : "unknown error",
+    );
+    return null;
+  }
+}
+
+/** Saves the gifts' choice. The caller has checked who is asking and the schema. Throws on a database error. */
+export async function writeGiftChoiceSetting(
+  value: GiftChoice,
+  userId: string,
+  db: Db = getAdminClient().database,
+): Promise<void> {
+  const { error } = await db.from("app_settings").upsert(
+    {
+      key: GIFTS_KEY,
       value,
       updated_at: new Date().toISOString(),
       updated_by: userId,

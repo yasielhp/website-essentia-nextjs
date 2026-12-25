@@ -35,16 +35,25 @@ export function treatmentNames(treatment: {
   return [treatment.title, ...(treatment.tierLabels ?? [])];
 }
 
+/** The session types of a treatment that can be given: none, one or several. */
+export function giftMatches<T extends Giftable>(
+  giftable: readonly T[],
+  serviceId: string,
+  titles: readonly string[],
+): T[] {
+  return giftable.filter(
+    (entry) =>
+      entry.serviceId === serviceId &&
+      titles.some((title) => sameTreatment(entry.name, title)),
+  );
+}
+
 export function giftTargetFor(
   giftable: readonly Giftable[],
   serviceId: string,
   titles: readonly string[],
 ): GiftTarget | null {
-  const matches = giftable.filter(
-    (entry) =>
-      entry.serviceId === serviceId &&
-      titles.some((title) => sameTreatment(entry.name, title)),
-  );
+  const matches = giftMatches(giftable, serviceId, titles);
   const [only] = matches;
   if (!only) return null;
   return matches.every((entry) => entry.tierId === only.tierId)

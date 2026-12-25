@@ -42,6 +42,11 @@ function treatmentFor(name: string) {
   );
 }
 
+/** Its picture, or null when the site has none for that name. */
+export function treatmentImage(name: string): string | null {
+  return treatmentFor(name)?.thumbnail ?? null;
+}
+
 /** Its id, or null when the name is nobody's. */
 export function copyKeyFor(name: string): string | null {
   return treatmentFor(name)?.id ?? null;
@@ -69,7 +74,7 @@ export function toCatalogItems(
       priceCents,
       priceText: cardPrice(priceCents / 100, locale),
       copyKey: copyKeyFor(name),
-      image: treatmentFor(name)?.thumbnail ?? null,
+      image: treatmentImage(name),
     });
   }
   // By group, then in the order the catalogue gave: a stable sort.

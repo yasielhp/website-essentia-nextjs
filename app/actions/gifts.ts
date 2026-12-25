@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import {
   cancelGiftCardCore,
   listGiftCardsCore,
@@ -20,6 +21,14 @@ import {
   type GiftDeskReply,
   type GiftDeskTreatmentsReply,
 } from "@/lib/gifts/desk";
+import {
+  readGiftChoiceCore,
+  saveGiftChoiceCore,
+  type GiftChoiceReply,
+  type GiftChoiceSaveReply,
+} from "@/lib/gifts/choice-admin";
+import { GIFT_CHOICE_CACHE_TAG } from "@/lib/gifts/choice";
+import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 
 /**
  * The team's side of gift cards: the list (and its search by code or bank
@@ -108,4 +117,33 @@ export async function createGiftCard(
   input: unknown,
 ): Promise<GiftDeskReply> {
   return createGiftCardCore(accessToken, input);
+}
+
+/** What can be given, with its switches, and what the home page features. Administrators only. */
+export async function giftChoice(
+  accessToken: string | null,
+): Promise<GiftChoiceReply> {
+  return readGiftChoiceCore(accessToken);
+}
+
+/**
+ * Chooses what can be given and what the home page features, and tells the
+ * site at once (`updateTag`, as a session type's save does): the home page,
+ * and the treatment pages, whose gift button follows the same choice. The
+ * gifts page and the checkout read it live. Administrators only.
+ */
+export async function saveGiftChoice(
+  accessToken: string | null,
+  input: unknown,
+): Promise<GiftChoiceSaveReply> {
+  const { reply, written } = await saveGiftChoiceCore(accessToken, input);
+  if (written) {
+    try {
+      updateTag(GIFT_CHOICE_CACHE_TAG);
+      updateTag(TIER_PRICES_CACHE_TAG);
+    } catch {
+      // The save stands; the pages catch up when their five minutes pass.
+    }
+  }
+  return reply;
 }

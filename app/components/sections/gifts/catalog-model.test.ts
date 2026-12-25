@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  featuredHomeGifts,
   groupsPresent,
   pickHomeGifts,
   type GiftCatalogItem,
@@ -66,5 +67,35 @@ describe("pickHomeGifts", () => {
       pickHomeGifts([FACIAL, BODY, EXPERIENCE], 2).map((i) => i.tierId),
     ).toEqual(["a", "b"]);
     expect(pickHomeGifts([])).toEqual([]);
+  });
+});
+
+describe("featuredHomeGifts", () => {
+  const all = [FACIAL, BODY, BODY2, EXPERIENCE];
+  const ids = (featured: (string | null)[], items = all) =>
+    featuredHomeGifts(items, featured).map((i) => i.tierId);
+
+  test("nobody has chosen: the band as it always was", () => {
+    expect(ids([null, null, null])).toEqual(
+      pickHomeGifts(all).map((i) => i.tierId),
+    );
+  });
+
+  test("the chosen ones, in the order they were chosen", () => {
+    expect(ids(["d", "c", "a"])).toEqual(["d", "c", "a"]);
+  });
+
+  test("an automatic place is filled with another one, never a repeated one", () => {
+    expect(ids([null, "a", null])).toEqual(["b", "a", "d"]);
+    expect(ids(["b", null, null])).toEqual(["b", "a", "c"]);
+  });
+
+  test("one that is not on sale any more leaves its place to another", () => {
+    expect(ids(["gone", "d", "b"])).toEqual(["a", "d", "b"]);
+  });
+
+  test("with fewer on sale than places there is no gap", () => {
+    expect(ids(["gone", null, "a"], [FACIAL, BODY])).toEqual(["b", "a"]);
+    expect(ids(["a", null, null], [])).toEqual([]);
   });
 });

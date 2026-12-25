@@ -1,9 +1,15 @@
 import { unstable_cache } from "next/cache";
 import { getAdminClient } from "@/lib/insforge-admin";
 import { readGiftables, type GiftTreatment } from "@/lib/gifts/catalog";
+import {
+  GIFT_CHOICE_CACHE_TAG,
+  GIFT_CHOICE_DEFAULT,
+  type GiftChoice,
+} from "@/lib/gifts/choice";
 import { SERVICE_STATES_CACHE_TAG } from "@/lib/services/state";
 import { TIER_PRICES_CACHE_TAG } from "@/lib/treatments/prices";
 import { TIER_PRICES_REVALIDATE_SECONDS } from "@/lib/treatments/public-prices";
+import { readGiftChoiceSetting } from "@/lib/settings/app-settings";
 
 /**
  * The giftable treatments the HOME PAGE shows under «Regala Essentia»: SERVER
@@ -16,10 +22,11 @@ import { TIER_PRICES_REVALIDATE_SECONDS } from "@/lib/treatments/public-prices";
  * only what it reads itself (`findGiftableTier`). A card can at worst be five
  * minutes out of date, and the gifts page then shows what is really on offer.
  *
- * Kept under the two tags whose changes move the catalogue: the session types'
- * (`tier-prices`: a price, a length, a session type switched on or off) and the
- * services' (`service-states`: a service taken off the site or out of
- * booking). Saving either in Settings drops the tag, and with it the home page.
+ * Kept under the three tags whose changes move the catalogue: the session
+ * types' (`tier-prices`: a price, a length, a session type switched on or off),
+ * the services' (`service-states`: a service taken off the site or out of
+ * booking) and the gifts' own choice (`gifts-choice`: what can be given).
+ * Saving any of them in the dashboard drops its tag, and with it the home page.
  */
 
 // The client is made INSIDE the read, so an environment without the key is a
@@ -35,7 +42,11 @@ const cachedGiftables = unstable_cache(
   ["gifts", "home-giftables", "v1"],
   {
     revalidate: TIER_PRICES_REVALIDATE_SECONDS,
-    tags: [TIER_PRICES_CACHE_TAG, SERVICE_STATES_CACHE_TAG],
+    tags: [
+      TIER_PRICES_CACHE_TAG,
+      SERVICE_STATES_CACHE_TAG,
+      GIFT_CHOICE_CACHE_TAG,
+    ],
   },
 );
 
@@ -51,5 +62,28 @@ export async function homeGiftTreatments(
     return await cachedGiftables(locale === "es" ? "es" : "en");
   } catch {
     return [];
+  }
+}
+
+const cachedChoice = unstable_cache(
+  async () => {
+    const choice = await readGiftChoiceSetting();
+    if (choice === null) throw new Error("home gifts read failed");
+    return choice.featured;
+  },
+  ["gifts", "home-choice", "v1"],
+  { revalidate: TIER_PRICES_REVALIDATE_SECONDS, tags: [GIFT_CHOICE_CACHE_TAG] },
+);
+
+/**
+ * The treatments an administrator chose for the band, a place each (null is
+ * automatic). Never throws: a read that fails is every place automatic, as the
+ * band was before anybody could choose.
+ */
+export async function homeGiftChoice(): Promise<GiftChoice["featured"]> {
+  try {
+    return await cachedChoice();
+  } catch {
+    return GIFT_CHOICE_DEFAULT.featured;
   }
 }

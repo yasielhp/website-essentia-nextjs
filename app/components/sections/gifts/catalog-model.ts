@@ -1,7 +1,8 @@
 import type { GiftTreatment } from "@/lib/gifts/catalog";
+import { HOME_GIFTS_LIMIT } from "@/lib/gifts/choice";
 
 /**
- * The three groups a treatment can be in. Taken from the catalogue's own type
+ * The groups a treatment can be in. Taken from the catalogue's own type
  * rather than imported by name: the contract lists `GiftTreatment` and
  * `giftableTreatments` as what the catalogue exports, and nothing else.
  */
@@ -19,6 +20,7 @@ export const GROUP_ORDER: readonly GiftGroup[] = [
   "facial",
   "body",
   "experience",
+  "iv",
 ];
 
 /** One treatment that can be given, ready to draw. */
@@ -58,9 +60,6 @@ export function groupsPresent(items: readonly GiftCatalogItem[]): GiftGroup[] {
   );
 }
 
-/** How many treatments the home page's gifts band shows. */
-export const HOME_GIFTS_LIMIT = 3;
-
 /**
  * The few treatments the home page shows, taken in turns from each group
  * (a facial, a body treatment, an experience, then a second facial…) so the
@@ -85,4 +84,28 @@ export function pickHomeGifts(
   return GROUP_ORDER.flatMap((group) =>
     picked.filter((item) => item.group === group),
   );
+}
+
+/**
+ * What the band shows once an administrator has chosen: each chosen treatment
+ * in its place, and in the automatic places, or where the chosen one is not on
+ * sale any more, one of the rest as `pickHomeGifts` takes them. A treatment is
+ * never drawn twice.
+ */
+export function featuredHomeGifts(
+  items: readonly GiftCatalogItem[],
+  featured: readonly (string | null)[],
+): GiftCatalogItem[] {
+  const chosen = featured.map(
+    (id) => items.find((item) => item.tierId === id) ?? null,
+  );
+  // Asked for as many as there are places to fill, so they are of different
+  // groups wherever that can be.
+  const rest = pickHomeGifts(
+    items.filter((item) => !chosen.includes(item)),
+    chosen.filter((item) => item === null).length,
+  );
+  return chosen
+    .map((item) => item ?? rest.shift())
+    .filter((item) => item !== undefined);
 }

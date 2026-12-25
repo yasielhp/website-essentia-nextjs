@@ -7,6 +7,7 @@ import {
   manualTherapyTreatments,
 } from "@/data/services-data";
 import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/seo";
+import { GROUP_ORDER } from "./catalog-model";
 import type { GiftCheckoutError } from "./checkout";
 import { GIFT_STEPS, type GiftErrorKey } from "./form-model";
 
@@ -195,7 +196,7 @@ describe("the keys the code builds at run time", () => {
   });
 
   test("the groups and the notices that are picked by name exist", () => {
-    for (const key of ["facial", "body", "experience"]) {
+    for (const key of GROUP_ORDER) {
       expect(ES[`catalog.groups.${key}`]).toBeTruthy();
       expect(EN[`catalog.groups.${key}`]).toBeTruthy();
     }

@@ -1,19 +1,19 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Button } from "@components/ui/button";
-import { homeGiftTreatments } from "@/lib/gifts/home-catalog";
+import { homeGiftChoice, homeGiftTreatments } from "@/lib/gifts/home-catalog";
 import { giftsShown } from "@/lib/gifts/switch";
 import { toCatalogItems } from "./catalog-items";
-import { pickHomeGifts, type GiftCatalogItem } from "./catalog-model";
+import { featuredHomeGifts, type GiftCatalogItem } from "./catalog-model";
 import { giftsHref } from "./gift-links";
 
 /**
  * «Regala Essentia» on the home page (the source document's pages 5 and 6; out
  * of the menu since 2026-12-18, owner's decision): a band of the deep petroleum
  * between the page's own sections, with the words of the gifts page's head, a
- * few treatments that can be given (one of each group first, `pickHomeGifts`)
+ * few treatments that can be given, with their pictures (the ones chosen in
+ * the dashboard, and one of each group where none is: `featuredHomeGifts`)
  * and the button that goes to the page.
  *
  * Each card is a link to the gifts page with its treatment already chosen
@@ -42,27 +42,44 @@ function GiftHomeCard({
     copy && tCard.has(`${copy}.phrase`) ? tCard(`${copy}.phrase`) : null;
 
   return (
-    <article className="bg-petroleum-800 focus-within:ring-petroleum-300 hover:bg-petroleum-600 relative flex h-full flex-col gap-3 rounded-2xl px-6 py-8 text-left ring-1 ring-white/10 transition-colors focus-within:ring-2">
-      <p className="text-sand-500 text-xs tracking-[0.3em] uppercase">
-        {tCatalog(`groups.${item.group}`)}
-      </p>
-      <h3 className="font-display text-sand-50 text-2xl text-balance">
-        {item.name}
-      </h3>
-      {phrase && <p className="text-sand-100 text-sm text-balance">{phrase}</p>}
-      <p className="text-sand-500 mt-auto pt-3 text-sm tracking-wide">
-        {tCatalog("meta", { minutes: item.minutes, price: item.priceText })}
-      </p>
-      {/* The link covers the whole card (`after:inset-0`); its name says
-          which treatment, so a list of links read aloud tells them apart. */}
-      <Link
-        href={giftsHref(locale, item.tierId)}
-        className="text-sand-50 inline-flex items-center gap-1.5 text-sm font-medium after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none"
-      >
-        {t("give")}
-        <span className="sr-only">: {item.name}</span>
-        <ArrowRight size={14} aria-hidden />
-      </Link>
+    <article className="bg-petroleum-800 relative flex h-full flex-col overflow-hidden rounded-2xl text-left ring-1 ring-white/10">
+      <div className="bg-petroleum-600 relative aspect-4/3">
+        {item.image && (
+          <Image
+            src={item.image}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 352px, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
+          />
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-6">
+        <p className="text-sand-500 text-xs tracking-[0.3em] uppercase">
+          {tCatalog(`groups.${item.group}`)}
+        </p>
+        <h3 className="font-display text-sand-50 text-2xl text-balance">
+          {item.name}
+        </h3>
+        {phrase && (
+          <p className="text-sand-100 text-sm text-balance">{phrase}</p>
+        )}
+        <p className="text-sand-500 mt-auto pt-1 text-sm tracking-wide">
+          {tCatalog("meta", { minutes: item.minutes, price: item.priceText })}
+        </p>
+        {/* The link covers the whole card (`after:inset-0`), so the picture
+            opens it too; its name says which treatment, so a list of links
+            read aloud tells them apart. */}
+        <Button
+          variant="outline-white"
+          size="md"
+          href={giftsHref(locale, item.tierId)}
+          aria-label={`${t("give")}: ${item.name}`}
+          className="mt-2 w-full after:absolute after:inset-0 after:rounded-2xl"
+        >
+          {t("give")}
+        </Button>
+      </div>
     </article>
   );
 }
@@ -111,8 +128,10 @@ export function GiftHomeSectionView({
 export async function GiftHomeSection() {
   if (!giftsShown()) return null;
   const locale = (await getLocale()) === "es" ? "es" : "en";
-  const items = pickHomeGifts(
-    toCatalogItems(await homeGiftTreatments(locale), locale),
-  );
+  const [treatments, choice] = await Promise.all([
+    homeGiftTreatments(locale),
+    homeGiftChoice(),
+  ]);
+  const items = featuredHomeGifts(toCatalogItems(treatments, locale), choice);
   return <GiftHomeSectionView items={items} />;
 }

@@ -42,7 +42,8 @@
     "groups": {
       "facial": "Faciales",
       "body": "Corporales",
-      "experience": "Experiencias"
+      "experience": "Experiencias",
+      "iv": "Terapia IV"
     },
     "meta": "{minutes} min · {price}",
     "empty": "Ahora mismo no hay tratamientos disponibles para regalar."
@@ -91,6 +92,7 @@
       "consent": "Debes aceptar los términos y la política de privacidad."
     },
     "dataNote": "El nombre y el correo de la persona que recibe el regalo se usan solo para entregárselo.",
+    "assessmentNote": "Se hace siempre tras una valoración individual: quien recibe la tarjeta la pasará antes de su sesión.",
     "expiry": "Válida {months, plural, one {durante # mes} other {durante # meses}} desde el pago. Si la compras hoy, se puede canjear hasta el {date}.",
     "consent": {
       "prefix": "Acepto los",

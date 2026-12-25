@@ -11,3 +11,8 @@ export const GIFTS_PATH = "/dashboard/gifts";
 export function newGiftHref(): string {
   return `${GIFTS_PATH}/new`;
 }
+
+/** The page where an administrator chooses what can be given. */
+export function giftCatalogHref(): string {
+  return `${GIFTS_PATH}/catalog`;
+}

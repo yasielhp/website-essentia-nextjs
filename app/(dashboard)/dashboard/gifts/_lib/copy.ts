@@ -114,6 +114,35 @@ export type GiftCopy = {
     back: string;
     done: string;
   };
+  /** The page where an administrator chooses what can be given. */
+  catalog: {
+    /** Also the button that opens it. */
+    title: string;
+    intro: string;
+    groups: Record<"facial" | "body" | "experience" | "iv", string>;
+    ivHelp: string;
+    /** `{name}` */
+    switchLabel: string;
+    /** Why a switch is locked. */
+    blocked: Record<"session_off" | "service_off" | "incomplete", string>;
+    toSettings: string;
+    /** The three cards of the home page's gifts band. */
+    home: {
+      title: string;
+      intro: string;
+      /** `{number}` */
+      place: string;
+      automatic: string;
+      automaticHelp: string;
+      /** One of the featured cannot be given any more. */
+      gone: string;
+    };
+    save: string;
+    saving: string;
+    saved: string;
+    /** A save whose answer never came: it may have been made. */
+    timeout: string;
+  };
   /** The page where the team makes a card paid at the centre. */
   form: {
     title: string;
@@ -292,6 +321,43 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       back: "Volver",
       done: "Correo corregido. Si la tarjeta ya se había enviado, pulsa Reenviar para mandarla a la nueva dirección.",
     },
+    catalog: {
+      title: "Qué se puede regalar",
+      intro:
+        "Activa los tratamientos que se venden como tarjeta regalo y elige los tres que salen en la página de inicio.",
+      groups: {
+        facial: "Faciales",
+        body: "Corporales",
+        experience: "Experiencias",
+        iv: "Terapia IV",
+      },
+      ivHelp:
+        "Se hacen siempre tras una valoración individual. A quien compra la tarjeta se le avisa antes de pagar.",
+      switchLabel: "Se puede regalar {name}",
+      blocked: {
+        session_off:
+          "Su tipo de sesión está apagado, así que no se puede regalar.",
+        service_off:
+          "Su servicio no se puede reservar en la web, así que no se puede regalar.",
+        incomplete:
+          "Le falta el precio o la duración, así que no se puede regalar.",
+      },
+      toSettings: "Ir a Ajustes",
+      home: {
+        title: "Destacados en la página de inicio",
+        intro:
+          "Los tres tratamientos del bloque de regalos, en este orden. Cámbialos cuando quieras promocionar otros.",
+        place: "Tarjeta {number}",
+        automatic: "Automático",
+        automaticHelp: "La web pone uno que se pueda regalar.",
+        gone: "Uno de los que tenías destacados ya no se puede regalar: en su lugar saldrá otro.",
+      },
+      save: "Guardar",
+      saving: "Guardando…",
+      saved: "Cambios guardados. Ya se ven en la web.",
+      timeout:
+        "Tarda demasiado: puede que se haya guardado. Vuelve a cargar la página para comprobarlo.",
+    },
     form: {
       title: "Nueva tarjeta regalo",
       intro:
@@ -469,6 +535,41 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       confirm: "Save email",
       back: "Back",
       done: "Email corrected. If the card had already been sent, press Send again to send it to the new address.",
+    },
+    catalog: {
+      title: "What can be given",
+      intro:
+        "Switch on the treatments sold as a gift card and choose the three shown on the home page.",
+      groups: {
+        facial: "Facials",
+        body: "Body",
+        experience: "Experiences",
+        iv: "IV therapy",
+      },
+      ivHelp:
+        "They always follow an individual assessment. The buyer is told before paying.",
+      switchLabel: "{name} can be given",
+      blocked: {
+        session_off: "Its session type is switched off, so it cannot be given.",
+        service_off:
+          "Its service cannot be booked on the website, so it cannot be given.",
+        incomplete: "It has no price or no length, so it cannot be given.",
+      },
+      toSettings: "Go to Settings",
+      home: {
+        title: "Featured on the home page",
+        intro:
+          "The three treatments of the gifts block, in this order. Change them whenever you want to promote others.",
+        place: "Card {number}",
+        automatic: "Automatic",
+        automaticHelp: "The site shows one that can be given.",
+        gone: "One of your featured treatments can no longer be given: another will be shown in its place.",
+      },
+      save: "Save",
+      saving: "Saving…",
+      saved: "Changes saved. They are on the site now.",
+      timeout:
+        "It is taking too long: it may have been saved. Reload the page to check.",
     },
     form: {
       title: "New gift card",
