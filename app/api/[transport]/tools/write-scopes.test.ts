@@ -23,7 +23,7 @@ test("every tool that writes asks for a write scope", () => {
   const server: ToolServer = {
     registerTool: (name, config) => {
       seen.push(name);
-      const { annotations, _meta } = config as {
+      const { annotations, _meta } = config as unknown as {
         annotations?: { readOnlyHint?: boolean };
         _meta: { securitySchemes: { scopes: string[] }[] };
       };
