@@ -11,9 +11,10 @@ import {
   paymentStatusAfter,
 } from "@/lib/payments/amounts";
 import { formatPrice } from "@/utils/format";
+import { DESK_METHODS } from "@/lib/payments/methods";
 import type { BalanceMethod } from "@/types/booking";
 
-const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
+const METHODS: readonly BalanceMethod[] = DESK_METHODS;
 
 /**
  * Money taken at the counter: the balance of a booking made with a deposit
@@ -23,7 +24,16 @@ const METHODS: BalanceMethod[] = ["cash", "card", "transfer", "other"];
  */
 export async function recordCounterPayment(
   accessToken: string | null,
-  input: { bookingId: string; amountEur: number; method: BalanceMethod },
+  input: {
+    bookingId: string;
+    amountEur: number;
+    method: BalanceMethod;
+    /**
+     * What the caller saw already paid. A retry after the money was recorded
+     * then finds another figure and adds nothing.
+     */
+    expectedPaidEur?: number;
+  },
 ): Promise<{ error: string | null }> {
   let actor;
   try {
@@ -66,6 +76,13 @@ export async function recordCounterPayment(
   // Paid for when the bonus or the gift card was bought; money here would
   // count it twice.
   if (isPrepaid(row.payment_mode)) return { error: "prepaid_booking" };
+
+  if (
+    input.expectedPaidEur !== undefined &&
+    input.expectedPaidEur !== Number(row.amount_paid_eur ?? 0)
+  ) {
+    return { error: "conflict" };
+  }
 
   const price = Number(row.price_eur ?? 0);
   // Never more than is owed: a slip of the keyboard must not inflate the ledger.

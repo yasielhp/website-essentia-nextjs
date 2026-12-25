@@ -66,32 +66,35 @@ describe("TOOL_ACCESS", () => {
     expect(writers).toEqual([]);
   });
 
-  it("keeps coupons and the welcome windows for administrators, and gives them readers only", () => {
+  it("keeps coupons and the welcome windows for administrators, readers and writers", () => {
     // The discount rules are the administrator's, the uses of a coupon carry
     // customers' e-mail addresses, and a window's name is the team's.
-    // Changing a coupon or a window is done in the dashboard; a tool added
-    // for them must be a reader.
-    const readers = [
+    const tools = [
       "list_coupons",
       "get_coupon",
       "list_coupon_uses",
       "list_welcome_windows",
       "get_welcome_window",
+      "create_coupon",
+      "update_coupon",
+      "set_coupon_active",
+      "set_welcome_window_enabled",
     ] as const;
-    for (const name of readers) expect(TOOL_ACCESS[name]).toEqual(["admin"]);
-    const writers = Object.keys(TOOL_ACCESS).filter(
-      (name) =>
-        /coupon|welcome|promo|window/.test(name) &&
-        !name.startsWith("list_") &&
-        !name.startsWith("get_"),
-    );
-    expect(writers).toEqual([]);
-    // Every tool of theirs is one of those readers: none is added unseen.
+    for (const name of tools) expect(TOOL_ACCESS[name]).toEqual(["admin"]);
+    // Every tool of theirs is one of those: none is added unseen.
     expect(
       Object.keys(TOOL_ACCESS)
         .filter((name) => /coupon|welcome|promo|window/.test(name))
         .sort(),
-    ).toEqual([...readers].sort());
+    ).toEqual([...tools].sort());
+  });
+
+  it("has no tool that deletes anything, refunds, or manages users or prices", () => {
+    expect(
+      Object.keys(TOOL_ACCESS).filter((name) =>
+        /delete|refund|user|role|password|price|key/.test(name),
+      ),
+    ).toEqual([]);
   });
 
   it("turns away staff, a partner, a client and nobody from every coupon and window tool", () => {

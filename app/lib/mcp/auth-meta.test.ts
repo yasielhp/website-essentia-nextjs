@@ -81,7 +81,9 @@ describe("what a connection is told to ask for", () => {
 
   test("asking for every scope grants the team both, and nobody else anything", () => {
     const asked = CONNECT_SCOPES.join(" ");
-    const all = ["mcp:read", "blog:write", "essentia:write"];
+    const all = ["mcp:read", "blog:write", "essentia:write"] as ReturnType<
+      typeof grantedScopes
+    >;
     expect(grantedScopes(asked, "staff")).toEqual(all);
     expect(grantedScopes(asked, "admin")).toEqual(all);
     expect(grantedScopes(asked, "partner")).toEqual([]);
