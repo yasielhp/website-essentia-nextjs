@@ -1,3 +1,5 @@
+import type { GiftChoice } from "@/components/sections/gifts/gift-links";
+
 /**
  * What a treatment page hands its view so the gift button can be drawn. Plain
  * values, browser-safe: the page decides on the SERVER (`giftButtonProps`),
@@ -6,8 +8,8 @@
  */
 export type GiftButtonProps = {
   giftsShown: boolean;
-  /** The session type to preselect, when exactly one is this treatment's. */
-  tierId?: string;
+  /** What to preselect, when exactly one session type is this treatment's. */
+  choice?: GiftChoice;
   /** The treatment is an experience: «Regalar experiencia». */
   experience?: boolean;
 };

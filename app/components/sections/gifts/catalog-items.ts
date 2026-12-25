@@ -52,6 +52,16 @@ export function copyKeyFor(name: string): string | null {
   return treatmentFor(name)?.id ?? null;
 }
 
+/** A name as an address can carry it: `Vitamina C` is `vitamina-c`. */
+function slugOf(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 export function toCatalogItems(
   treatments: readonly GiftTreatment[],
   locale: SupportedLocale,
@@ -59,27 +69,40 @@ export function toCatalogItems(
   const seen = new Set<string>();
   const items: GiftCatalogItem[] = [];
   for (const treatment of treatments) {
-    const { tierId, name, minutes, priceCents, group } = treatment;
+    const { tierId, serviceId, name, minutes, priceCents, group } = treatment;
     if (!isTierId(tierId) || seen.has(tierId)) continue;
     if (typeof name !== "string" || name.trim() === "") continue;
     if (!Number.isInteger(minutes) || minutes <= 0) continue;
     if (!Number.isInteger(priceCents) || priceCents <= 0) continue;
     if (!GROUPS.includes(group)) continue;
     seen.add(tierId);
+    const copyKey = copyKeyFor(name);
     items.push({
       tierId,
+      serviceId,
+      slug: copyKey ?? slugOf(name),
       name: name.trim(),
       group,
       minutes,
       priceCents,
       priceText: cardPrice(priceCents / 100, locale),
-      copyKey: copyKeyFor(name),
+      copyKey,
       image: treatmentImage(name),
     });
   }
   // By group, then in the order the catalogue gave: a stable sort.
   return items
-    .map((item, index) => ({ item, index }))
+    .map((item, index) => ({
+      item: items.some(
+        (other) =>
+          other !== item &&
+          other.serviceId === item.serviceId &&
+          other.slug === item.slug,
+      )
+        ? { ...item, slug: `${item.slug}-${item.minutes}` }
+        : item,
+      index,
+    }))
     .sort(
       (a, b) =>
         GROUPS.indexOf(a.item.group) - GROUPS.indexOf(b.item.group) ||

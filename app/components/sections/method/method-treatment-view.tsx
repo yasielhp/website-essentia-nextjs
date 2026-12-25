@@ -149,7 +149,7 @@ export function MethodTreatmentContent({
             {gift && (
               <GiftButton
                 giftsShown={gift.giftsShown}
-                tierId={gift.tierId}
+                choice={gift.choice}
                 experience={gift.experience}
                 variant="outline-white"
                 className="w-full sm:w-auto"

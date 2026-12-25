@@ -30,7 +30,7 @@ import { GiftPicker } from "./gift-picker";
 export type GiftStudioProps = {
   /** What can be given, ready to draw (see `toCatalogItems`). */
   items: GiftCatalogItem[];
-  /** The treatment `?tier=` chose, already checked against `items`. */
+  /** The treatment the address chose, already checked against `items`. */
   initialTierId: string | null;
   /**
    * How long a card lasts and the last day it could be redeemed if bought
@@ -50,7 +50,7 @@ export type GiftStudioProps = {
  * see the card as it will arrive, read it all once and pay. The indicator, the selector of the first step and
  * the back-and-next buttons are the booking's own.
  *
- * Arriving from a treatment's own button (`?tier=`) the first step is already
+ * Arriving from a treatment's own button (`giftsHref`) the first step is already
  * answered, so it opens on the second; "back" reopens it.
  *
  * Nothing the buyer types is stored (no storage, no cookie) or logged; it is
@@ -126,7 +126,14 @@ export function GiftStudio({
     setErrors((current) => ({ ...current, tierId: undefined }));
     setCheckoutError(null);
     // Same page, new treatment: the address follows without a reload.
-    window.history.replaceState(null, "", giftsHref(locale, id));
+    window.history.replaceState(
+      null,
+      "",
+      giftsHref(
+        locale,
+        items.find((item) => item.tierId === id),
+      ),
+    );
   }
 
   const judge = () =>

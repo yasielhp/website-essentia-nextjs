@@ -1,5 +1,6 @@
 import { GIFT_SERVICE_IDS, giftableTreatments } from "@/lib/gifts/catalog";
 import { giftsShown } from "@/lib/gifts/switch";
+import { toCatalogItems } from "@/components/sections/gifts/catalog-items";
 import { giftMatches, giftTargetFor } from "./gift-tier";
 import { NO_GIFT_BUTTON, type GiftButtonProps } from "./gift-props";
 
@@ -41,13 +42,18 @@ export async function giftButtonProps({
     }
     const target = giftTargetFor(giftable, serviceId, titles);
     // Sold in two lengths: the button opens the page without choosing one.
-    return target
-      ? {
-          giftsShown: true,
-          tierId: target.tierId,
-          experience: target.experience,
-        }
-      : { giftsShown: true };
+    if (!target) return { giftsShown: true };
+    // Named as the page itself names it, so the two cannot disagree.
+    const item = toCatalogItems(giftable, locale).find(
+      (entry) => entry.tierId === target.tierId,
+    );
+    return {
+      giftsShown: true,
+      experience: target.experience,
+      ...(item && {
+        choice: { serviceId: item.serviceId, slug: item.slug },
+      }),
+    };
   } catch {
     // The catalogue never throws; a page must not fail for a button anyway.
     return NO_GIFT_BUTTON;

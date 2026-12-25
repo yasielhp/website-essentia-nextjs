@@ -54,7 +54,7 @@ export async function generateMetadata({
  * Everything that depends on the day or on the database is worked out here
  * (`buildGiftsPageModel`) and handed to the browser as plain values: the cards
  * with their prices already written, the validity, the days a delivery can be
- * set for. The page reads `?tier=` and `?gift=`, so it is rendered per
+ * set for. The page reads the treatment of its address and `?gift=`, so it is rendered per
  * request.
  */
 export default async function GiftsPage({ params, searchParams }: Props) {

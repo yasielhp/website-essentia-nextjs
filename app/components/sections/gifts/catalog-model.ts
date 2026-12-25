@@ -27,6 +27,14 @@ export const GROUP_ORDER: readonly GiftGroup[] = [
 export type GiftCatalogItem = {
   /** The session type's id: what the checkout is asked for. */
   tierId: string;
+  /** Its service (`manual-therapies`), and what it is called in an address. */
+  serviceId: string;
+  /**
+   * The treatment's id in the site's data (`espira`), as the booking links
+   * carry it; with its minutes when it is sold in several lengths
+   * (`espira-60`), and made from its name when the site has no such treatment.
+   */
+  slug: string;
   /** Its name, in the page's language. */
   name: string;
   group: GiftGroup;

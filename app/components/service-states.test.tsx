@@ -249,14 +249,18 @@ describe("the page of one treatment", () => {
 
   // The hero's calls (owner's decision, 2026-12-25): booking and giving. «Más
   // información» only scrolled down the same page, and is gone.
-  const TIER = "9d1c7f2e-1a4b-4e8a-9a55-6b2d3c4e5f60";
   const hero = (locale: Locale, gift?: { giftsShown: boolean }) => {
     const html = render(
       <ServiceDetailView
         service={manual}
         bookingHref={BOOK}
         backHref="/wellness/manual-therapies#treatments"
-        gift={gift && { ...gift, tierId: TIER }}
+        gift={
+          gift && {
+            ...gift,
+            choice: { serviceId: "manual-therapies", slug: manual.id },
+          }
+        }
       />,
       locale,
     );
@@ -275,7 +279,7 @@ describe("the page of one treatment", () => {
       const html = hero(locale, { giftsShown: true });
       expect(hrefs(html)).toEqual([
         BOOK,
-        `${locale === "es" ? "/es/regalos" : "/gifts"}?tier=${TIER}`,
+        `${locale === "es" ? "/es/regalos" : "/gifts"}?service=manual-therapies&treatment=${manual.id}`,
       ]);
       expect(html).toContain(words);
       expect(html).not.toContain(MORE[locale]);

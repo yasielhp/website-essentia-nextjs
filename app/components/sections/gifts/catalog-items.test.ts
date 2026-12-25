@@ -48,6 +48,20 @@ describe("toCatalogItems", () => {
     expect(items[0]!.name).toBe("Espira");
   });
 
+  test("names each treatment for the address as the booking links do", () => {
+    const slugs = (list: GiftTreatment[], locale: "es" | "en" = "es") =>
+      toCatalogItems(list, locale).map((i) => `${i.serviceId}/${i.slug}`);
+    expect(slugs([treatment()])).toEqual(["manual-therapies/espira"]);
+    // The site has no such treatment: made from its name.
+    expect(slugs([treatment({ name: "Sesión Única & Más" })])).toEqual([
+      "manual-therapies/sesion-unica-mas",
+    ]);
+    // Sold in two lengths: each says its own.
+    expect(
+      slugs([treatment(), treatment({ tierId: ID_B, minutes: 90 })]),
+    ).toEqual(["manual-therapies/espira-60", "manual-therapies/espira-90"]);
+  });
+
   test("orders by group, then as the catalogue gave them", () => {
     const items = toCatalogItems(
       [

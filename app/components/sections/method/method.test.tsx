@@ -395,16 +395,19 @@ describe("the treatment's page", () => {
           plans={[]}
           gift={{
             giftsShown: true,
-            tierId: "8b3f1c1e-6a52-4a39-9d0e-2d2f6b1f4c11",
+            choice: {
+              serviceId: "manual-therapies",
+              slug: "drenaje-linfatico",
+            },
           }}
         />,
         locale,
       );
       expect(text(shown)).toContain(words.treatment);
-      // It opens the gifts page with that session type chosen.
+      // It opens the gifts page with that treatment chosen.
       expect(
         hrefs(shown).some((href) =>
-          /\/(gifts|regalos)\?tier=8b3f1c1e-6a52-4a39-9d0e-2d2f6b1f4c11$/.test(
+          /\/(gifts|regalos)\?service=manual-therapies&(amp;)?treatment=drenaje-linfatico$/.test(
             href,
           ),
         ),

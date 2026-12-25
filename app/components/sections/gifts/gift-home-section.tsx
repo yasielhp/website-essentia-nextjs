@@ -17,7 +17,7 @@ import { giftsHref } from "./gift-links";
  * and the button that goes to the page.
  *
  * Each card is a link to the gifts page with its treatment already chosen
- * (`?tier=`); the page reads the catalogue live and the checkout charges only
+ * (`giftsHref`); the page reads the catalogue live and the checkout charges only
  * what it reads itself, so a card here decides nothing. With no cards (none on
  * offer, or the read failed) the band keeps its words and its button.
  *
@@ -73,7 +73,7 @@ function GiftHomeCard({
         <Button
           variant="solid"
           size="md"
-          href={giftsHref(locale, item.tierId)}
+          href={giftsHref(locale, item)}
           aria-label={`${t("give")}: ${item.name}`}
           className="mt-2 w-full after:absolute after:inset-0 after:rounded-2xl"
         >

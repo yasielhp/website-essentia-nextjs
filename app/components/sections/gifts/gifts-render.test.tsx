@@ -79,6 +79,8 @@ const SIGNATURE_ID = "0f9e8d7c-6b5a-4f3e-8d2c-1b0a9f8e7d6c";
 
 const facial: GiftCatalogItem = {
   tierId: FACIAL_ID,
+  serviceId: "facial-therapies",
+  slug: "anesis",
   name: "Anesis",
   group: "facial",
   minutes: 60,
@@ -89,6 +91,8 @@ const facial: GiftCatalogItem = {
 };
 const body: GiftCatalogItem = {
   tierId: BODY_ID,
+  serviceId: "manual-therapies",
+  slug: "espira",
   name: "Espira",
   group: "body",
   minutes: 90,
@@ -99,6 +103,8 @@ const body: GiftCatalogItem = {
 };
 const signature: GiftCatalogItem = {
   tierId: SIGNATURE_ID,
+  serviceId: "manual-therapies",
+  slug: "essentia-signature",
   name: "Essentia Signature",
   group: "experience",
   minutes: 120,
@@ -654,9 +660,9 @@ describe("the home section", () => {
       expect(html).toContain(h.all);
       expect(html).not.toContain(h.cta);
       expect(hrefs(html)).toEqual([
-        `${page}?tier=${FACIAL_ID}`,
-        `${page}?tier=${BODY_ID}`,
-        `${page}?tier=${SIGNATURE_ID}`,
+        `${page}?service=facial-therapies&amp;treatment=anesis`,
+        `${page}?service=manual-therapies&amp;treatment=espira`,
+        `${page}?service=manual-therapies&amp;treatment=essentia-signature`,
         page,
       ]);
     });
@@ -683,14 +689,16 @@ describe("the gift button", () => {
 
     test(`${locale}: draws nothing while the gifts are not shown`, () => {
       expect(
-        render(<GiftButton giftsShown={false} tierId={BODY_ID} />, locale),
+        render(<GiftButton giftsShown={false} choice={body} />, locale),
       ).toBe("");
     });
 
     test(`${locale}: opens the gifts page on the treatment`, () => {
-      const html = render(<GiftButton giftsShown tierId={BODY_ID} />, locale);
+      const html = render(<GiftButton giftsShown choice={body} />, locale);
       const page = locale === "es" ? "/es/regalos" : "/gifts";
-      expect(hrefs(html)).toEqual([`${page}?tier=${BODY_ID}`]);
+      expect(hrefs(html)).toEqual([
+        `${page}?service=manual-therapies&amp;treatment=espira`,
+      ]);
       expect(html).toContain(b.treatment);
     });
 
@@ -710,7 +718,15 @@ describe("the gift button", () => {
       const page = locale === "es" ? "/es/regalos" : "/gifts";
       expect(hrefs(render(<GiftButton giftsShown />, locale))).toEqual([page]);
       expect(
-        hrefs(render(<GiftButton giftsShown tierId="x&y=1" />, locale)),
+        hrefs(
+          render(
+            <GiftButton
+              giftsShown
+              choice={{ serviceId: "x&y=1", slug: "espira" }}
+            />,
+            locale,
+          ),
+        ),
       ).toEqual([page]);
     });
   }

@@ -11,6 +11,8 @@ const item = (
   group: GiftCatalogItem["group"],
 ): GiftCatalogItem => ({
   tierId,
+  serviceId: "manual-therapies",
+  slug: tierId,
   name: tierId,
   group,
   minutes: 60,

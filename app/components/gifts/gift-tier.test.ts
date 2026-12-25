@@ -152,7 +152,7 @@ describe("giftButtonProps", () => {
     ];
     expect(await drip()).toEqual({
       giftsShown: true,
-      tierId: TIER_B,
+      choice: { serviceId: "intravenous-therapy", slug: "power-drip" },
       experience: false,
     });
   });
@@ -175,7 +175,7 @@ describe("giftButtonProps", () => {
     catalog = [entry({})];
     expect(await ask()).toEqual({
       giftsShown: true,
-      tierId: TIER_A,
+      choice: { serviceId: "manual-therapies", slug: "espira" },
       experience: false,
     });
   });

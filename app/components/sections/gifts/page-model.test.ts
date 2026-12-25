@@ -72,7 +72,13 @@ describe("buildGiftsPageModel", () => {
     expect(m.notice).toBeNull();
   });
 
-  test("?tier= preselects a treatment that is on offer, and only that", () => {
+  test("the address preselects a treatment that is on offer, and only that", () => {
+    const named = (service: string, treatment: string) =>
+      model({ service, treatment }).initialTierId;
+    expect(named("manual-therapies", "espira")).toBe(ID_A);
+    expect(named("facial-therapies", "anesis")).toBe(ID_B);
+    expect(named("facial-therapies", "espira")).toBeNull();
+    // What it was before.
     expect(model({ tier: ID_A }).initialTierId).toBe(ID_A);
     expect(
       model({ tier: "0f9e8d7c-6b5a-4f3e-8d2c-1b0a9f8e7d6c" }).initialTierId,

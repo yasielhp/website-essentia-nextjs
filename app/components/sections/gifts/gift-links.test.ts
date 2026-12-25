@@ -19,13 +19,21 @@ describe("the gifts page's address", () => {
     expect(giftsPath("es")).toBe("/es/regalos");
   });
 
-  test("carries a treatment only when it is shaped like an id", () => {
-    expect(giftsHref("es", TIER)).toBe(`/es/regalos?tier=${TIER}`);
-    expect(giftsHref("en", TIER)).toBe(`/gifts?tier=${TIER}`);
+  test("names a treatment as the booking links do, and only with words of that shape", () => {
+    const espira = { serviceId: "manual-therapies", slug: "espira" };
+    expect(giftsHref("es", espira)).toBe(
+      "/es/regalos?service=manual-therapies&treatment=espira",
+    );
+    expect(giftsHref("en", espira)).toBe(
+      "/gifts?service=manual-therapies&treatment=espira",
+    );
     expect(giftsHref("en")).toBe("/gifts");
     expect(giftsHref("en", null)).toBe("/gifts");
-    expect(giftsHref("en", "../../etc")).toBe("/gifts");
-    expect(giftsHref("es", `${TIER}&x=1`)).toBe("/es/regalos");
+    expect(giftsHref("en", { ...espira, slug: "../../etc" })).toBe("/gifts");
+    expect(giftsHref("es", { ...espira, slug: "espira&x=1" })).toBe(
+      "/es/regalos",
+    );
+    expect(giftsHref("es", { ...espira, serviceId: "" })).toBe("/es/regalos");
   });
 
   test("isTierId accepts ids and nothing else", () => {
@@ -48,14 +56,38 @@ describe("what the address says", () => {
     expect(noticeFromSearch(undefined)).toBeNull();
   });
 
-  test("a treatment is preselected only if it is on offer", () => {
-    const offered = [{ tierId: TIER }];
-    expect(tierFromSearch(TIER, offered)).toBe(TIER);
-    // Shaped like an id, but not giftable (off, hidden or unknown).
-    expect(tierFromSearch(OTHER, offered)).toBeNull();
-    expect(tierFromSearch("nope", offered)).toBeNull();
-    expect(tierFromSearch([TIER, OTHER], offered)).toBeNull();
-    expect(tierFromSearch(undefined, offered)).toBeNull();
-    expect(tierFromSearch(TIER, [])).toBeNull();
+  const espira = {
+    tierId: TIER,
+    serviceId: "manual-therapies",
+    slug: "espira",
+  };
+  const named = (service: unknown, treatment: unknown) =>
+    tierFromSearch({ service, treatment }, [espira]);
+
+  test("a treatment is preselected by its service and name, only if it is on offer", () => {
+    expect(named("manual-therapies", "espira")).toBe(TIER);
+    // Another service's, unknown, or not giftable (off or hidden).
+    expect(named("facial-therapies", "espira")).toBeNull();
+    expect(named("manual-therapies", "pulse")).toBeNull();
+    expect(named(undefined, "espira")).toBeNull();
+    expect(named("manual-therapies", ["espira", "pulse"])).toBeNull();
+    expect(named(undefined, undefined)).toBeNull();
+  });
+
+  test("two that answer to the same words: neither, rather than the wrong one", () => {
+    expect(
+      tierFromSearch({ service: "manual-therapies", treatment: "espira" }, [
+        espira,
+        { ...espira, tierId: OTHER },
+      ]),
+    ).toBeNull();
+  });
+
+  test("a link of before, with the id, still opens its treatment", () => {
+    expect(tierFromSearch({ tier: TIER }, [espira])).toBe(TIER);
+    expect(tierFromSearch({ tier: OTHER }, [espira])).toBeNull();
+    expect(tierFromSearch({ tier: "nope" }, [espira])).toBeNull();
+    expect(tierFromSearch({ tier: [TIER, OTHER] }, [espira])).toBeNull();
+    expect(tierFromSearch({ tier: TIER }, [])).toBeNull();
   });
 });

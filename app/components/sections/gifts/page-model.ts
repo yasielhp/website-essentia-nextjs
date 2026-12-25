@@ -14,7 +14,6 @@ import { toCatalogItems } from "./catalog-items";
 import type { GiftCatalogItem } from "./catalog-model";
 import {
   GIFT_RESULT_PARAM,
-  GIFT_TIER_PARAM,
   noticeFromSearch,
   tierFromSearch,
   type GiftNotice,
@@ -22,7 +21,7 @@ import {
 
 /**
  * Everything the gifts page works out on the SERVER before it draws: the cards
- * (with their prices written), which one `?tier=` chose, the notice `?gift=`
+ * (with their prices written), which one the address chose, the notice `?gift=`
  * asks for, how long a card lasts and the days a delivery can be set for.
  *
  * The clock is handed in, so the same inputs always give the same page and a
@@ -71,14 +70,14 @@ export function buildGiftsPageModel({
   treatments: readonly GiftTreatment[];
   locale: SupportedLocale;
   now: Date;
-  search: { [GIFT_RESULT_PARAM]?: unknown; [GIFT_TIER_PARAM]?: unknown };
+  search: Record<string, unknown>;
 }): GiftsPageModel {
   const items = toCatalogItems(treatments, locale);
   const day = expiryDay(giftExpiry(now));
   const { min, max } = deliverOnBounds(now);
   return {
     items,
-    initialTierId: tierFromSearch(search[GIFT_TIER_PARAM], items),
+    initialTierId: tierFromSearch(search, items),
     notice: noticeFromSearch(search[GIFT_RESULT_PARAM]),
     expiry: day
       ? { months: GIFT_VALID_MONTHS, date: formatLongDate(day, locale) }
