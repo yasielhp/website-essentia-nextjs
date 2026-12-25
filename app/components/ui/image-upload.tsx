@@ -8,6 +8,7 @@ import { authFetch } from "@/lib/client-session";
 import { uploadPublicImage, uploadViaEndpoint } from "@/lib/storage-upload";
 import type { PublicBucket } from "@/lib/storage-url";
 import { IconImage, IconX } from "@/components/ui/icons";
+import { notifySuccess } from "@/lib/feedback";
 
 /** Decodes a file into an `<img>`, or rejects if the browser cannot read it. */
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -74,6 +75,7 @@ export function ImageUpload({
 }: ImageUploadProps) {
   // Only ever rendered inside the dashboard, which loads that namespace.
   const t = useTranslations("dashboard.imageUpload");
+  const tToasts = useTranslations("dashboard.toasts");
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +106,7 @@ export function ImageUpload({
         return;
       }
       onChange(outcome.url);
+      notifySuccess(tToasts("imageUploaded"));
     } catch {
       setError(t("genericError"));
     } finally {

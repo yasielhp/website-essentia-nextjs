@@ -3023,7 +3023,8 @@
     "categoryDeleted": "Categoría eliminada",
     "messageOff": "Mensaje desactivado",
     "messageSent": "Mensaje enviado",
-    "templateSent": "Plantilla enviada"
+    "templateSent": "Plantilla enviada",
+    "imageUploaded": "Imagen subida"
   },
   "imageUpload": {
     "prompt": "Haz clic o arrastra una imagen aquí",

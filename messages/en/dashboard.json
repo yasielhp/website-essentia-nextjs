@@ -3023,7 +3023,8 @@
     "categoryDeleted": "Category deleted",
     "messageOff": "Message turned off",
     "messageSent": "Message sent",
-    "templateSent": "Template sent"
+    "templateSent": "Template sent",
+    "imageUploaded": "Image uploaded"
   },
   "imageUpload": {
     "prompt": "Click or drag an image here",

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { notifyError, notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess, notifyWarning } from "@/lib/feedback";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { IconCalendarConnect } from "@/components/ui/icons";
 import {
@@ -88,16 +88,20 @@ export function UserSidebar({
                   disabled={resyncing}
                   onClick={async () => {
                     setResyncing(true);
-                    const result = await resyncAccountCalendar(userId);
-                    setResyncing(false);
-                    notifySuccess(
-                      result
-                        ? tCalendar("resynced", {
-                            synced: result.synced,
-                            failed: result.failed,
-                          })
-                        : tCalendar("resyncFailed"),
+                    const result = await resyncAccountCalendar(userId).catch(
+                      () => null,
                     );
+                    setResyncing(false);
+                    if (!result) {
+                      notifyError(tCalendar("resyncFailed"));
+                      return;
+                    }
+                    const done = tCalendar("resynced", {
+                      synced: result.synced,
+                      failed: result.failed,
+                    });
+                    if (result.failed) notifyWarning(done);
+                    else notifySuccess(done);
                   }}
                   className="border-sand-200 text-petroleum-700 hover:bg-sand-50 w-full rounded-xl border px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50"
                 >
