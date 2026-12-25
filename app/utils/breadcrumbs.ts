@@ -176,7 +176,7 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     ];
   }
 
-  // A new gift card, the same way: Gift cards (back to the list) › New card.
+  // A new gift card, the same way: Gift cards (back to the list) › New.
   if (section === "gifts" && rest.length === 1 && rest[0] === "new") {
     return [
       { key: "sections.gifts", href: GIFTS_PATH },

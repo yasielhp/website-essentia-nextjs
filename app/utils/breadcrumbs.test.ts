@@ -154,7 +154,7 @@ describe("the gift card screens", () => {
     expect(enDashboard.breadcrumbs.sections.gifts).toBe("Gift cards");
   });
 
-  test("a new card reads Gift cards (back to the list) › New card", () => {
+  test("a new card reads Gift cards (back to the list) › New", () => {
     expect(getBreadcrumbs("/dashboard/gifts/new")).toEqual([
       { key: "sections.gifts", href: "/dashboard/gifts" },
       { key: "leaves.newGift" },
