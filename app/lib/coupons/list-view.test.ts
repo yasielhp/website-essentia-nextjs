@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   codeIsLocked,
   discountLabel,
+  filterCoupons,
   scopeLabel,
   usesLabel,
   validityState,
@@ -186,5 +187,41 @@ describe("whether the dates say a coupon does not work now", () => {
     // 2026-12-09 in the Canaries ends at 23:59:59.999 (UTC in winter).
     expect(state(null, "2026-12-09T23:59:59.999Z")).toBe("expired");
     expect(state(null, "2026-12-10T23:59:59.999Z")).toBeNull();
+  });
+});
+
+describe("the filters of the list", () => {
+  const now = new Date("2026-12-25T12:00:00Z");
+  const row = (
+    id: string,
+    active: boolean,
+    startsAt: string | null,
+    endsAt: string | null,
+    eligibilityKey: "everyone" | "newsletter",
+  ) => ({ id, active, startsAt, endsAt, eligibilityKey });
+  const rows = [
+    row("live", true, null, "2026-12-31T00:00:00Z", "newsletter"),
+    row("off", false, null, null, "everyone"),
+    row("later", true, "2027-01-01T00:00:00Z", null, "newsletter"),
+    row("over", true, null, "2026-12-01T00:00:00Z", "everyone"),
+  ];
+  const ids = (filters: Parameters<typeof filterCoupons>[1]) =>
+    filterCoupons(rows, filters, now).map(({ id }) => id);
+
+  test("none in use, or an empty one, leaves them all", () => {
+    expect(ids({})).toEqual(["live", "off", "later", "over"]);
+    expect(ids({ state: "", dates: "", who: "" })).toHaveLength(4);
+  });
+
+  test("by its switch, its dates and who may use it, and by all at once", () => {
+    expect(ids({ state: "off" })).toEqual(["off"]);
+    expect(ids({ dates: "live" })).toEqual(["live", "off"]);
+    expect(ids({ dates: "not_started" })).toEqual(["later"]);
+    expect(ids({ dates: "expired" })).toEqual(["over"]);
+    expect(ids({ who: "newsletter" })).toEqual(["live", "later"]);
+    expect(ids({ state: "on", dates: "live", who: "newsletter" })).toEqual([
+      "live",
+    ]);
+    expect(ids({ state: "off", who: "newsletter" })).toEqual([]);
   });
 });

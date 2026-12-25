@@ -148,6 +148,7 @@ export function GiftTable({
   copy,
   locale,
   busyId,
+  empty = copy.empty,
   ...handlers
 }: Handlers & {
   cards: GiftCardView[];
@@ -155,6 +156,8 @@ export function GiftTable({
   locale: "es" | "en";
   /** The card an action is running on: every button waits. */
   busyId: string | null;
+  /** What the table says with nothing in it. */
+  empty?: string;
 }) {
   const c = copy.columns;
   const busy = busyId !== null;
@@ -191,7 +194,7 @@ export function GiftTable({
                   colSpan={9}
                   className="text-petroleum-400 px-5 py-16 text-center"
                 >
-                  {copy.empty}
+                  {empty}
                 </td>
               </tr>
             ) : null}
@@ -248,7 +251,7 @@ export function GiftTable({
 
       {cards.length === 0 ? (
         <p className="text-petroleum-400 px-5 py-16 text-center text-sm md:hidden">
-          {copy.empty}
+          {empty}
         </p>
       ) : (
         <ul className="divide-sand-100 divide-y md:hidden">

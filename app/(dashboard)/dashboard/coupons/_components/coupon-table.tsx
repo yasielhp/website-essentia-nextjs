@@ -113,8 +113,8 @@ function useRowWords(
       }
       return t(`eligibility.${coupon.eligibilityKey}`);
     },
-    /** Its dates say it does not work now: not yet, or no more. */
-    dateState: (coupon: CouponView) => validityState(coupon, now),
+    /** Its dates say it works no more. */
+    expired: (coupon: CouponView) => validityState(coupon, now) === "expired",
     uses: (coupon: CouponView) => {
       const label = usesLabel(coupon);
       return label.limit === null
@@ -136,18 +136,19 @@ function useRowWords(
 }
 
 /**
- * "Expired" / "Not started" under the dates of a coupon whose dates say it does
- * not work now: seen in the list without opening it, as "Used up" is.
+ * "Expired" under the dates of a coupon whose end has passed: seen in the list
+ * without opening it, as "Used up" is. One that starts later says nothing (the
+ * owner's decision, 2026-12-25): its dates do, and «Filtros» finds it.
  */
-function DateChip({ state }: { state: "not_started" | "expired" | null }) {
+function DateChip({ expired }: { expired: boolean }) {
   const t = useTranslations("dashboard.coupons.list");
-  if (state === null) return null;
+  if (!expired) return null;
   return (
     <span className="mt-1 block">
       <span
         className={`${PILL} bg-yellow-100 whitespace-nowrap text-yellow-800`}
       >
-        {t(state === "expired" ? "expired" : "notStarted")}
+        {t("expired")}
       </span>
     </span>
   );
@@ -184,7 +185,7 @@ function Chips({ coupon }: { coupon: CouponView }) {
  * keeps the failure inside. A switch writes `active` and nothing else, so it
  * can never undo an edit.
  */
-function useCouponSwitches() {
+function useCouponSwitches(onSwitched?: (id: string, active: boolean) => void) {
   const t = useTranslations("dashboard.coupons");
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -212,6 +213,7 @@ function useCouponSwitches() {
       const key = switchNotice(reply);
       if (key === null) {
         setDone((now) => ({ ...now, [coupon.id]: active }));
+        onSwitched?.(coupon.id, active);
         if (active) notifySuccess(t("switch.turnedOn", { code: coupon.code }));
       } else {
         problem = notice(key);
@@ -312,16 +314,19 @@ export function EmptyCoupons() {
 export function CouponTable({
   coupons,
   segmentNames = {},
+  onSwitched,
 }: {
   coupons: CouponView[];
   /** The names of the saved segments by id, to say a segment coupon's "who" by name. */
   segmentNames?: Record<string, string>;
+  /** A switch was saved: the list around it filters by it. */
+  onSwitched?: (id: string, active: boolean) => void;
 }) {
   const locale = useDashboardLocale();
   // One clock for the whole list, so every row is judged at the same moment.
   const [now] = useState(() => new Date());
   const w = useRowWords(locale, segmentNames, now);
-  const switches = useCouponSwitches();
+  const switches = useCouponSwitches(onSwitched);
   const { t } = w;
 
   return (
@@ -394,7 +399,7 @@ export function CouponTable({
                 </td>
                 <td className="text-petroleum-500 px-5 py-3.5 text-xs">
                   {w.validity(coupon)}
-                  <DateChip state={w.dateState(coupon)} />
+                  <DateChip expired={w.expired(coupon)} />
                 </td>
               </tr>
             ))}
@@ -445,7 +450,7 @@ export function CouponTable({
                 value: (
                   <>
                     {w.validity(coupon)}
-                    <DateChip state={w.dateState(coupon)} />
+                    <DateChip expired={w.expired(coupon)} />
                   </>
                 ),
               },

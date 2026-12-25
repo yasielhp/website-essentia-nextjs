@@ -381,18 +381,10 @@ describe("the dates of a coupon in the list", () => {
     ).toContain("Expired");
   });
 
-  test("one that starts later says 'Aún no empieza'", () => {
+  test("one that starts later says it with its dates alone", () => {
     expect(validity({ startsAt: "2099-01-01T00:00:00.000Z" })).toBe(
-      "Desde 1 ene 2099 Aún no empieza",
+      "Desde 1 ene 2099",
     );
-    expect(
-      render(
-        <CouponTable
-          coupons={[coupon({ startsAt: "2099-01-01T00:00:00.000Z" })]}
-        />,
-        "en",
-      ),
-    ).toContain("Not started");
   });
 
   test("one inside its dates, or with none, says nothing more", () => {

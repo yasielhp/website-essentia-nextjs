@@ -7,19 +7,23 @@ import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
-import { fetchCampaignStatusCounts, listCampaigns } from "@/actions/campaigns";
+import {
+  ListFilters,
+  type ListFilter,
+} from "@/components/dashboard/list-filters";
+import { LoadFailed } from "@/components/dashboard/load-failed";
+import { listCampaigns } from "@/actions/campaigns";
 import type {
+  CampaignChannel,
   CampaignRow,
   CampaignStatus,
-  CampaignStatusCounts,
 } from "@/types/campaign";
 import { CampaignTable, campaignHref } from "./campaign-table";
 
 const PAGE_SIZE = 20;
 
-/** The cards, in the order a campaign moves through them. */
-const STATUSES: (CampaignStatus | "all")[] = [
-  "all",
+/** The states, in the order a campaign moves through them. */
+const STATUSES: CampaignStatus[] = [
   "draft",
   "scheduled",
   "active",
@@ -30,75 +34,92 @@ const STATUSES: (CampaignStatus | "all")[] = [
   "failed",
 ];
 
-type ListState = { campaigns: CampaignRow[]; total: number; loading: boolean };
+type Filters = Partial<Record<"channel" | "status", string>>;
+
+type ListState = {
+  campaigns: CampaignRow[];
+  total: number;
+  loading: boolean;
+  failed: boolean;
+};
 type ListAction =
   | { type: "loading" }
-  | { type: "loaded"; campaigns: CampaignRow[]; total: number };
+  | {
+      type: "loaded";
+      campaigns: CampaignRow[];
+      total: number;
+      failed: boolean;
+    };
 
 function listReducer(state: ListState, action: ListAction): ListState {
   if (action.type === "loading") return { ...state, loading: true };
-  return { campaigns: action.campaigns, total: action.total, loading: false };
+  const { campaigns, total, failed } = action;
+  return { campaigns, total, failed, loading: false };
 }
 
 export default function CampaignsPage() {
   const t = useTranslations("dashboard.campaigns");
-  const tCommon = useTranslations("dashboard.common");
   const locale = useDashboardLocale();
   const { push } = useRouter();
 
-  const [{ campaigns, total, loading }, dispatch] = useReducer(listReducer, {
-    campaigns: [],
-    total: 0,
-    loading: true,
-  });
+  const [{ campaigns, total, loading, failed }, dispatch] = useReducer(
+    listReducer,
+    { campaigns: [], total: 0, loading: true, failed: false },
+  );
   const [page, setPage] = useState(0);
-  const [status, setStatus] = useState<CampaignStatus | "">("");
-  const [counts, setCounts] = useState<CampaignStatusCounts | null>(null);
-  // The totals could not be counted: the cards say so, they never show zeros.
-  const [countsFailed, setCountsFailed] = useState(false);
-  const [countsAttempt, setCountsAttempt] = useState(0);
+  const [applied, setApplied] = useState<Filters>({});
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     dispatch({ type: "loading" });
     void listCampaigns(getAccessToken(), {
-      status,
+      // The filters offer only these values.
+      status: (applied.status ?? "") as CampaignStatus | "",
+      channel: (applied.channel ?? "") as CampaignChannel | "",
       page,
       pageSize: PAGE_SIZE,
     })
-      .catch(() => ({ campaigns: [], total: 0 }))
+      .catch(() => ({ campaigns: [], total: 0, failed: true }))
       .then((result) => {
         if (cancelled) return;
         dispatch({
           type: "loaded",
           campaigns: result.campaigns,
           total: result.total,
+          failed: result.failed === true,
         });
       });
     return () => {
       cancelled = true;
     };
-  }, [page, status]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchCampaignStatusCounts(getAccessToken())
-      .catch(() => null)
-      .then((result) => {
-        if (cancelled) return;
-        setCountsFailed(result === null);
-        if (result) setCounts(result);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [countsAttempt]);
+  }, [page, applied, attempt]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const filters: ListFilter<keyof Filters>[] = [
+    {
+      key: "channel",
+      label: t("table.type"),
+      options: (["email", "whatsapp"] as const).map((value) => ({
+        value,
+        label: t(`channel.${value}`),
+      })),
+    },
+    {
+      key: "status",
+      label: t("table.status"),
+      options: STATUSES.map((value) => ({
+        value,
+        label: t(`status.${value}`),
+      })),
+    },
+  ];
+  const filtering = Object.values(applied).some(Boolean);
+
   return (
     <div className="px-6 py-8 lg:px-10">
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <Button href="/dashboard/campaigns/new" className="gap-2">
           <IconPlus />
           {t("new")}
@@ -110,77 +131,35 @@ export default function CampaignsPage() {
         >
           {t("segments.title")}
         </Button>
-      </div>
-
-      {/* One card per state; the card is the filter. */}
-      {/* On a phone the nine cards are one row to swipe (a peek of the next
-          one shows there is more, no bar); from `sm` up they are the grid. */}
-      <div className="-mx-6 mb-8 flex snap-x snap-mandatory [scrollbar-width:none] gap-2 overflow-x-auto px-6 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5 xl:grid-cols-9 [&::-webkit-scrollbar]:hidden">
-        {STATUSES.map((value) => {
-          const active = (status === "" ? "all" : status) === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setStatus(value === "all" ? "" : value);
-                setPage(0);
-              }}
-              className={`min-w-24 shrink-0 snap-start scroll-mx-6 rounded-2xl border bg-white p-3 text-left transition-colors sm:min-w-0 sm:shrink sm:p-4 ${
-                active
-                  ? "border-petroleum-400 ring-petroleum-100 ring-2"
-                  : "border-sand-200 hover:border-petroleum-400"
-              }`}
-            >
-              <p className="text-petroleum-400 text-xs">
-                {value === "all" ? t("filter.all") : t(`status.${value}`)}
-              </p>
-              {countsFailed ? (
-                <p className="font-display text-petroleum-400 mt-1 text-2xl">
-                  —
-                </p>
-              ) : counts === null ? (
-                <div className="bg-sand-100 mt-2 h-7 w-10 animate-pulse rounded-lg" />
-              ) : (
-                <p className="font-display text-petroleum-700 mt-1 text-2xl">
-                  {counts[value]}
-                </p>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {countsFailed && (
-        <p
-          role="alert"
-          className="text-petroleum-400 -mt-4 mb-6 text-xs font-medium"
-        >
-          {t("countsFailed")}{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setCounts(null);
-              setCountsFailed(false);
-              setCountsAttempt((n) => n + 1);
+        <div className="ml-auto">
+          <ListFilters
+            filters={filters}
+            applied={applied}
+            onApply={(next) => {
+              setApplied(next);
+              setPage(0);
             }}
-            className="inline-flex min-h-11 items-center underline underline-offset-2"
-          >
-            {tCommon("retry")}
-          </button>
-        </p>
-      )}
+          />
+        </div>
+      </div>
 
-      <CampaignTable
-        campaigns={campaigns}
-        loading={loading}
-        page={page}
-        totalPages={totalPages}
-        onPage={setPage}
-        onOpen={(campaign) => push(campaignHref(campaign))}
-        locale={locale}
-      />
+      {failed && !loading ? (
+        <LoadFailed
+          className="px-6 py-16"
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      ) : (
+        <CampaignTable
+          campaigns={campaigns}
+          loading={loading}
+          page={page}
+          totalPages={totalPages}
+          onPage={setPage}
+          onOpen={(campaign) => push(campaignHref(campaign))}
+          locale={locale}
+          empty={filtering ? t("noMatch") : undefined}
+        />
+      )}
     </div>
   );
 }

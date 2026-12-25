@@ -69,7 +69,6 @@ import {
   type CampaignSegment,
   type CampaignContentSummary,
   type CampaignStats,
-  type CampaignStatusCounts,
   type SegmentList,
   type SegmentMember,
   EMPTY_AUDIENCE,
@@ -129,11 +128,17 @@ export async function listCampaigns(
     page: number;
     pageSize: number;
   },
-): Promise<{ campaigns: CampaignRow[]; total: number }> {
+): Promise<{
+  campaigns: CampaignRow[];
+  total: number;
+  /** It could not be read: not the same as "no campaigns". */
+  failed?: true;
+}> {
   try {
     await admin(accessToken);
   } catch (err) {
-    if (err instanceof AuthError) return { campaigns: [], total: 0 };
+    if (err instanceof AuthError)
+      return { campaigns: [], total: 0, failed: true };
     throw err;
   }
 
@@ -155,7 +160,7 @@ export async function listCampaigns(
   const { data, count, error } = await query;
   if (error) {
     console.error("[campaigns] list failed:", error);
-    return { campaigns: [], total: 0 };
+    return { campaigns: [], total: 0, failed: true };
   }
   const campaigns = (data ?? []) as CampaignRow[];
   await addSentCounts(campaigns);
@@ -191,69 +196,6 @@ async function addSentCounts(campaigns: CampaignRow[]): Promise<void> {
         // The list still shows the campaign, with the approximate count.
       }
     }),
-  );
-}
-
-/**
- * One count per status, for the cards that double as the list's filter. Null
- * when it could not be counted (the session, the database): zeros would read as
- * "no campaigns", so the cards say they could not be read instead.
- */
-export async function fetchCampaignStatusCounts(
-  accessToken: string | null,
-  /** Count only this channel's campaigns; absent or empty means both. */
-  channel?: CampaignChannel | "",
-): Promise<CampaignStatusCounts | null> {
-  const empty: CampaignStatusCounts = {
-    all: 0,
-    draft: 0,
-    scheduled: 0,
-    sending: 0,
-    sent: 0,
-    cancelled: 0,
-    failed: 0,
-    active: 0,
-    paused: 0,
-  };
-  try {
-    await admin(accessToken);
-  } catch (err) {
-    if (err instanceof AuthError) return null;
-    throw err;
-  }
-  let channelFilter: CampaignChannel | null = null;
-  if (channel) {
-    const parsed = campaignChannelSchema.safeParse(channel);
-    if (!parsed.success) return null;
-    channelFilter = parsed.data;
-  }
-  // The database gives a thousand rows at most: read to the end, or not at all.
-  let data: { status: CampaignStatus }[];
-  try {
-    data = await readAllPages<{ status: CampaignStatus }>(
-      "[fetchCampaignStatusCounts] campaigns",
-      (from, to) => {
-        let query = getAdminClient()
-          .database.from("campaigns")
-          .select("status")
-          .order("id", { ascending: true });
-        if (channelFilter) query = query.eq("channel", channelFilter);
-        return query.range(from, to) as unknown as PromiseLike<{
-          data: { status: CampaignStatus }[] | null;
-          error: { message: string } | null;
-        }>;
-      },
-    );
-  } catch {
-    return null;
-  }
-  return data.reduce(
-    (acc, row) => {
-      acc.all += 1;
-      if (row.status in acc) acc[row.status] += 1;
-      return acc;
-    },
-    { ...empty },
   );
 }
 

@@ -11,6 +11,10 @@ import {
 } from "@/actions/gifts";
 import { Button } from "@/components/ui/button";
 import { IconPlus } from "@/components/ui/icons";
+import {
+  ListFilters,
+  type ListFilter,
+} from "@/components/dashboard/list-filters";
 import { TableSkeleton } from "@/components/dashboard/skeletons";
 import { getAccessToken } from "@/lib/client-session";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
@@ -19,7 +23,7 @@ import { newGiftHref } from "@/lib/gifts/routes";
 import { GIFT_WITHDRAWAL_DAYS, withdrawalOpen } from "@/lib/gifts/rules";
 import { formatPrice } from "@/utils/format";
 import { GIFT_COPY, fill } from "../_lib/copy";
-import { errorText } from "../_lib/view";
+import { errorText, filterGifts, type GiftFilters } from "../_lib/view";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftTable } from "./gift-table";
 import { RecipientPanel } from "./recipient-panel";
@@ -78,6 +82,7 @@ export function GiftList() {
   const copy = GIFT_COPY[locale === "es" ? "es" : "en"];
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [applied, setApplied] = useState<GiftFilters>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "ok" | "error";
@@ -272,16 +277,44 @@ export function GiftList() {
     }
   }
 
+  const filters: ListFilter<keyof GiftFilters>[] = [
+    {
+      key: "payment",
+      label: copy.columns.payment,
+      options: [
+        { value: "paid", label: copy.payment.paid },
+        { value: "pending", label: copy.payment.pending },
+      ],
+    },
+    {
+      key: "status",
+      label: copy.columns.status,
+      options: (["paid", "delivered", "redeemed", "cancelled"] as const).map(
+        (value) => ({ value, label: copy.status[value] }),
+      ),
+    },
+  ];
+
   return (
     <section className="flex flex-col gap-4">
       {/* The bar over the page already names it: the title is for a screen
           reader. */}
       <h1 className="sr-only">{copy.title}</h1>
-      <header className="mb-2 flex items-center gap-3">
+      <header className="mb-2 flex items-center justify-between gap-3">
         <Button href={newGiftHref()} className="gap-2">
           <IconPlus />
           {copy.create}
         </Button>
+        <ListFilters
+          filters={filters}
+          applied={applied}
+          onApply={(next) => {
+            // A question open about a card the filters may hide is closed.
+            setNotice(null);
+            closeQuestions();
+            setApplied(next);
+          }}
+        />
       </header>
 
       {notice ? (
@@ -391,7 +424,8 @@ export function GiftList() {
       ) : (
         <>
           <GiftTable
-            cards={loaded.cards}
+            cards={filterGifts(loaded.cards, applied)}
+            empty={loaded.cards.length > 0 ? copy.noMatch : copy.empty}
             copy={copy}
             locale={locale === "es" ? "es" : "en"}
             busyId={busyId}

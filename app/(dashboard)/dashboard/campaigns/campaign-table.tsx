@@ -50,6 +50,7 @@ export function CampaignTable({
   onPage,
   onOpen,
   locale,
+  empty,
 }: {
   campaigns: CampaignRow[];
   loading: boolean;
@@ -58,6 +59,8 @@ export function CampaignTable({
   onPage: (page: number) => void;
   onOpen: (campaign: CampaignRow) => void;
   locale: SupportedLocale;
+  /** What it says with no campaigns, when that is not "none yet". */
+  empty?: string;
 }) {
   const t = useTranslations("dashboard.campaigns");
 
@@ -67,7 +70,7 @@ export function CampaignTable({
         <TableSkeleton cols={8} />
       ) : campaigns.length === 0 ? (
         <div className="text-petroleum-400 py-20 text-center text-sm">
-          {t("empty")}
+          {empty ?? t("empty")}
         </div>
       ) : (
         <>

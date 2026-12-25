@@ -68,6 +68,7 @@
     "filters": "Filtros",
     "filtersWithCount": "Filtros [{count}]",
     "clearAll": "Limpiar todo",
+    "noFilter": "Sin filtrar",
     "applyFilters": "Aplicar filtros",
     "close": "Cerrar",
     "empty": "—",
@@ -1281,10 +1282,6 @@
     "newSubscription": "Nueva suscripción",
     "settings": "Ajustes",
     "empty": "Todavía no hay suscripciones.",
-    "stats": {
-      "active": "Activas",
-      "total": "Total"
-    },
     "status": {
       "active": "Activa",
       "expired": "Caducada",
@@ -3066,13 +3063,11 @@
     "title": "Campañas",
     "new": "Nueva campaña",
     "empty": "Todavía no hay campañas. Escribe la primera.",
+    "noMatch": "Ninguna campaña coincide con los filtros.",
     "stats": {
       "sentThisMonth": "Enviadas este mes",
       "deliveryRate": "Tasa de entrega",
       "openRate": "Tasa de apertura"
-    },
-    "filter": {
-      "all": "Todas"
     },
     "table": {
       "name": "Nombre",
@@ -3629,8 +3624,7 @@
     "recipientStatusWhatsApp": {
       "opened": "Leído",
       "bounced": "No entregado"
-    },
-    "countsFailed": "No se pudieron contar las campañas por estado."
+    }
   },
   "messages": {
     "whatsapp": {
@@ -4065,6 +4059,12 @@
       "who": "Quién puede usarlo",
       "uses": "Usos",
       "validity": "Vigencia"
+    },
+    "filters": {
+      "on": "Activo",
+      "off": "Inactivo",
+      "live": "Vigente ahora",
+      "none": "Ningún cupón coincide con los filtros."
     },
     "list": {
       "percent": "{value} %",

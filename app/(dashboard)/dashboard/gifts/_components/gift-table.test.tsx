@@ -12,6 +12,7 @@ import {
   canResend,
   deliveryLabel,
   errorText,
+  filterGifts,
   noticesOf,
   isUnpaid,
   restoreFlag,
@@ -480,6 +481,26 @@ describe("what the screen says about a card", () => {
         "cancelled",
       ].filter((status) => isUnpaid({ status })),
     ).toEqual(["pending", "failed"]);
+  });
+
+  test("the filters, by payment and by state, each one asked only when in use", () => {
+    const cards = ["pending", "failed", "paid", "delivered", "cancelled"].map(
+      (status) => ({ status }),
+    );
+    const left = (filters: Parameters<typeof filterGifts>[1]) =>
+      filterGifts(cards, filters).map(({ status }) => status);
+    expect(left({})).toHaveLength(5);
+    expect(left({ payment: "", status: "" })).toHaveLength(5);
+    expect(left({ payment: "pending" })).toEqual(["pending", "failed"]);
+    expect(left({ payment: "paid" })).toEqual([
+      "paid",
+      "delivered",
+      "cancelled",
+    ]);
+    expect(left({ payment: "paid", status: "delivered" })).toEqual([
+      "delivered",
+    ]);
+    expect(left({ payment: "pending", status: "paid" })).toEqual([]);
   });
 
   test("who may be cancelled and who may be put back", () => {

@@ -98,6 +98,24 @@ export function validityState(
   return null;
 }
 
+/** What «Filtros» asks of the list; an absent or empty one asks nothing. */
+export type CouponFilters = Partial<Record<"state" | "dates" | "who", string>>;
+
+/** The coupons that answer every filter in use, in the order they came. */
+export function filterCoupons<
+  C extends Pick<
+    CouponView,
+    "active" | "startsAt" | "endsAt" | "eligibilityKey"
+  >,
+>(coupons: C[], { state, dates, who }: CouponFilters, now: Date): C[] {
+  return coupons.filter(
+    (coupon) =>
+      (!state || (coupon.active ? "on" : "off") === state) &&
+      (!dates || (validityState(coupon, now) ?? "live") === dates) &&
+      (!who || coupon.eligibilityKey === who),
+  );
+}
+
 // ── The uses of one coupon ──────────────────────────────────────────────
 
 /**

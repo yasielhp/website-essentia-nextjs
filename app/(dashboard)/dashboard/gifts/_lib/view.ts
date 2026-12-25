@@ -96,6 +96,21 @@ export function isUnpaid(card: Pick<GiftCardView, "status">): boolean {
   return card.status === "pending" || card.status === "failed";
 }
 
+/** What «Filtros» asks of the list; an absent or empty one asks nothing. */
+export type GiftFilters = Partial<Record<"payment" | "status", string>>;
+
+/** The cards that answer every filter in use, in the order they came. */
+export function filterGifts<C extends Pick<GiftCardView, "status">>(
+  cards: C[],
+  { payment, status }: GiftFilters,
+): C[] {
+  return cards.filter(
+    (card) =>
+      (!payment || (isUnpaid(card) ? "pending" : "paid") === payment) &&
+      (!status || card.status === status),
+  );
+}
+
 /** Whether the team may redeem it: paid or delivered, and not past its day. */
 export function canRedeem(card: Pick<GiftCardView, "status" | "expired">) {
   return (

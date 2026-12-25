@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { insforge } from "@/lib/insforge";
 import { useDashboardLocale } from "@/hooks/use-dashboard-locale";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/dashboard/calendar/stat-card";
 import { IconPlus, IconFilter } from "@/components/ui/icons";
 import { SubscriptionTable } from "./subscription-table";
 import type { Subscription } from "./types";
@@ -24,7 +23,6 @@ type ListState = {
   subscriptions: Subscription[];
   loading: boolean;
   total: number;
-  activeCount: number | null;
 };
 
 type ListAction =
@@ -33,7 +31,6 @@ type ListAction =
       type: "loaded";
       subscriptions: Subscription[];
       total: number;
-      activeCount?: number | null;
     };
 
 function listReducer(state: ListState, action: ListAction): ListState {
@@ -42,7 +39,6 @@ function listReducer(state: ListState, action: ListAction): ListState {
     loading: false,
     subscriptions: action.subscriptions,
     total: action.total,
-    activeCount: action.activeCount ?? state.activeCount,
   };
 }
 
@@ -158,9 +154,8 @@ export default function SubscriptionsPage() {
     subscriptions: [],
     loading: true,
     total: 0,
-    activeCount: null,
   });
-  const { subscriptions, loading, total, activeCount } = state;
+  const { subscriptions, loading, total } = state;
   const [page, setPage] = useState(0);
   const [appliedFilter, setAppliedFilter] = useState<SubscriptionFilter>(
     emptySubscriptionFilter,
@@ -221,15 +216,7 @@ export default function SubscriptionsPage() {
       if (appliedFilter.plan)
         listQuery = listQuery.eq("plan", appliedFilter.plan);
 
-      const [listRes, activeRes] = await Promise.all([
-        listQuery,
-        page === 0
-          ? insforge.database
-              .from("memberships")
-              .select("id", { count: "exact", head: true })
-              .eq("status", "active")
-          : Promise.resolve(null),
-      ]);
+      const listRes = await listQuery;
 
       if (cancelled) return;
 
@@ -237,10 +224,6 @@ export default function SubscriptionsPage() {
         type: "loaded",
         subscriptions: (listRes.data as Subscription[] | null) ?? [],
         total: listRes.count ?? 0,
-        activeCount:
-          activeRes && "count" in activeRes
-            ? ((activeRes as { count: number | null }).count ?? 0)
-            : undefined,
       });
     }
     void run();
@@ -276,20 +259,6 @@ export default function SubscriptionsPage() {
               : t("common.filters")}
           </Button>
         </div>
-      </div>
-
-      {/* Stats */}
-      <div className="mb-8 grid grid-cols-2 gap-4">
-        <StatCard
-          label={t("subscriptions.stats.active")}
-          value={activeCount ?? 0}
-          loading={activeCount === null}
-        />
-        <StatCard
-          label={t("subscriptions.stats.total")}
-          value={total}
-          loading={loading && total === 0}
-        />
       </div>
 
       {/* Table */}

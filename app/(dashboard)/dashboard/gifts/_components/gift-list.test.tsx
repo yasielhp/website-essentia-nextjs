@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
+import en from "../../../../../messages/en/dashboard.json";
+import es from "../../../../../messages/es/dashboard.json";
 import { GIFT_COPY } from "../_lib/copy";
 import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
@@ -35,7 +37,11 @@ afterAll(() => {
 
 const render = (node: React.ReactNode, locale: "es" | "en") =>
   renderToStaticMarkup(
-    <NextIntlClientProvider locale={locale} timeZone="Atlantic/Canary">
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Atlantic/Canary"
+      messages={{ dashboard: locale === "es" ? es : en }}
+    >
       {node}
     </NextIntlClientProvider>,
   );
@@ -60,10 +66,11 @@ describe("the gift cards screen", () => {
       expect(html).not.toContain(copy.recipient.confirm);
     });
 
-    test(`${locale}: a button to make a card, and no search box`, () => {
+    test(`${locale}: a button to make a card, another for the filters, and no search box`, () => {
       const html = render(<GiftList />, locale);
       expect(html).toContain('href="/dashboard/gifts/new"');
       expect(html).toContain(GIFT_COPY[locale].create);
+      expect(html).toContain((locale === "es" ? es : en).common.filters);
       // What can be given is each session type's, in Settings.
       expect(html).not.toContain("/dashboard/gifts/catalog");
       expect(html).not.toContain('role="search"');
