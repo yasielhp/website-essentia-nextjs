@@ -8,6 +8,7 @@ import esBonus from "../../messages/es/bonus.json";
 import esBooking from "../../messages/es/booking.json";
 import esCommon from "../../messages/es/common.json";
 import esFooter from "../../messages/es/footer.json";
+import esGifts from "../../messages/es/gifts.json";
 import esHeader from "../../messages/es/header.json";
 import esMedicine from "../../messages/es/medicine.json";
 import esNav from "../../messages/es/nav.json";
@@ -16,6 +17,7 @@ import enBonus from "../../messages/en/bonus.json";
 import enBooking from "../../messages/en/booking.json";
 import enCommon from "../../messages/en/common.json";
 import enFooter from "../../messages/en/footer.json";
+import enGifts from "../../messages/en/gifts.json";
 import enHeader from "../../messages/en/header.json";
 import enMedicine from "../../messages/en/medicine.json";
 import enNav from "../../messages/en/nav.json";
@@ -82,6 +84,7 @@ const MESSAGES = {
     booking: esBooking,
     common: esCommon,
     footer: esFooter,
+    gifts: esGifts,
     header: esHeader,
     medicine: esMedicine,
     nav: esNav,
@@ -92,6 +95,7 @@ const MESSAGES = {
     booking: enBooking,
     common: enCommon,
     footer: enFooter,
+    gifts: enGifts,
     header: enHeader,
     medicine: enMedicine,
     nav: enNav,
@@ -240,6 +244,51 @@ describe("the page of one treatment", () => {
         MESSAGES[locale].wellness.treatments.serviceDetail.bookSession,
       );
       expect(hrefs(html)).toContain("/wellness/manual-therapies#treatments");
+    });
+  }
+
+  // The hero's calls (owner's decision, 2026-12-25): booking and giving. «Más
+  // información» only scrolled down the same page, and is gone.
+  const TIER = "9d1c7f2e-1a4b-4e8a-9a55-6b2d3c4e5f60";
+  const hero = (locale: Locale, gift?: { giftsShown: boolean }) => {
+    const html = render(
+      <ServiceDetailView
+        service={manual}
+        bookingHref={BOOK}
+        backHref="/wellness/manual-therapies#treatments"
+        gift={gift && { ...gift, tierId: TIER }}
+      />,
+      locale,
+    );
+    // The markup writes the `&` of an address as `&amp;`.
+    return html.slice(0, html.indexOf('id="details"')).replaceAll("&amp;", "&");
+  };
+  const MORE: Record<Locale, string> = {
+    es: "Más información",
+    en: "Learn more",
+  };
+
+  for (const locale of LOCALES) {
+    const words = (locale === "es" ? esGifts : enGifts).button.treatment;
+
+    test(`(${locale}) the hero books and gives the treatment, in that order, and has no «${MORE[locale]}»`, () => {
+      const html = hero(locale, { giftsShown: true });
+      expect(hrefs(html)).toEqual([
+        BOOK,
+        `${locale === "es" ? "/es/regalos" : "/gifts"}?tier=${TIER}`,
+      ]);
+      expect(html).toContain(words);
+      expect(html).not.toContain(MORE[locale]);
+      expect(html).not.toContain("<button");
+    });
+
+    test(`(${locale}) one that is not given (the drips, or the gifts off) only books`, () => {
+      for (const gift of [undefined, { giftsShown: false }]) {
+        const html = hero(locale, gift);
+        expect(hrefs(html)).toEqual([BOOK]);
+        expect(html).not.toContain(words);
+        expect(html).not.toContain(MORE[locale]);
+      }
     });
   }
 

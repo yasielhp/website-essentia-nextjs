@@ -145,7 +145,7 @@ export function MethodTreatmentContent({
                 giftsShown={gift.giftsShown}
                 tierId={gift.tierId}
                 experience={gift.experience}
-                variant="ghost-white"
+                variant="outline-white"
               />
             )}
           </div>

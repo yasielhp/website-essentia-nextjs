@@ -128,30 +128,31 @@ function ServiceHero({
               {t("bookSession")}
             </Button>
           )}
-          <Button
-            variant="outline-white"
-            size="md"
-            onClick={() => {
-              // Treatments with bonuses point the second button at them; the
-              // rest keep it on the details.
-              const el = document.getElementById(
-                hasBonuses ? "bonuses" : "details",
-              );
-              if (el) {
-                const top =
-                  el.getBoundingClientRect().top + window.scrollY - 80;
-                window.scrollTo({ top, behavior: "smooth" });
-              }
-            }}
-          >
-            {hasBonuses ? tBonus("heading") : t("learnMore")}
-          </Button>
+          {/* Only the treatments with bonuses have a button to them. */}
+          {hasBonuses && (
+            <Button
+              variant="outline-white"
+              size="md"
+              onClick={() => {
+                const el = document.getElementById("bonuses");
+                if (el) {
+                  const top =
+                    el.getBoundingClientRect().top + window.scrollY - 80;
+                  window.scrollTo({ top, behavior: "smooth" });
+                }
+              }}
+            >
+              {tBonus("heading")}
+            </Button>
+          )}
+          {/* The second call of every treatment that can be given (the
+              owner's, 2026-12-25: it took the place of «Más información»). */}
           {gift && (
             <GiftButton
               giftsShown={gift.giftsShown}
               tierId={gift.tierId}
               experience={gift.experience}
-              variant="ghost-white"
+              variant="outline-white"
             />
           )}
         </div>
