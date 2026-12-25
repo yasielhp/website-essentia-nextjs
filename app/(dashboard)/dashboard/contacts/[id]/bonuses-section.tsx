@@ -13,7 +13,7 @@ import { GrantBonusDialog } from "./grant-bonus-dialog";
 import { deleteContactBonus } from "@/actions/bonuses";
 import { EditBonusDialog, VoidBonusDialog } from "./bonus-dialogs";
 import { getAccessToken } from "@/lib/client-session";
-import { notifySuccess } from "@/lib/feedback";
+import { notifyError, notifySuccess } from "@/lib/feedback";
 
 const STATE_CLASS: Record<"active" | "used" | "expired" | "voided", string> = {
   active: "bg-green-100 text-green-700",
@@ -65,6 +65,7 @@ export function BonusesSection({
     setRemoveBusy(false);
     if (error) {
       setRemoveError(t(`deleteError.${error}`));
+      notifyError(t(`deleteError.${error}`));
       return;
     }
     setRemoving(null);
