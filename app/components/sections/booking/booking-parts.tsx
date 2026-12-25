@@ -12,6 +12,7 @@ import type { BookableService } from "@/data/services-data";
 import type { DetailsState } from "@/types";
 import type { BookingAction } from "./booking-state";
 import type { CouponStep } from "./use-coupon-step";
+import type { GiftStep } from "./use-gift-step";
 
 /**
  * The pieces of the booking form that are not the booking form: the warning a
@@ -125,6 +126,8 @@ export type BookingStepRendererProps = {
   marketingOn: boolean;
   /** The coupon of the payment step; its state lives in the form (`useCouponStep`). */
   coupon: CouponStep;
+  /** Its gift card, kept in the form for the same reason (`useGiftStep`). */
+  gift: GiftStep;
 };
 
 export function BookingStepRenderer({
@@ -150,6 +153,7 @@ export function BookingStepRenderer({
   preselectedLabel,
   marketingOn,
   coupon,
+  gift,
 }: BookingStepRendererProps) {
   return (
     <div key={currentStepId} className="animate-fade-in-up h-full">
@@ -230,6 +234,12 @@ export function BookingStepRenderer({
             onApply: coupon.apply,
             onRemove: coupon.remove,
             onDismiss: coupon.dismiss,
+          }}
+          gift={{
+            view: gift.view,
+            frozen: coupon.view.frozen,
+            onApply: gift.apply,
+            onRemove: gift.remove,
           }}
         />
       )}

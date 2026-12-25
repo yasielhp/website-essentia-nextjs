@@ -114,6 +114,11 @@ const WRITERS = [
   // the condition on `coupon_id` that the route's own conditional write adds
   // (`guardCoupon`), so the route never names the column.
   "app/lib/coupons/checkout-coupon.ts",
+  // A cancelled booking paid with a gift card that is brought back when its
+  // card is no longer free: it owes its price again (`payment_mode` and
+  // `payment_status` alone, only while the mode is still `gift`). Its callers
+  // have decided who is asking.
+  "app/lib/gifts/settle.ts",
   "app/services/booking-payments.service.ts",
 ];
 

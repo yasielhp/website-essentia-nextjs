@@ -13,7 +13,7 @@ import {
   localDateStr,
   type SupportedLocale,
 } from "@/utils/format";
-import { effectivePayment } from "@/lib/payments/amounts";
+import { effectivePayment, isPrepaid } from "@/lib/payments/amounts";
 import { transactionHref } from "@/lib/payments/transaction-link";
 import { usableBonus } from "@/lib/bonuses/balance";
 import { getAccessToken } from "@/lib/client-session";
@@ -162,7 +162,7 @@ export function MetaStrip({
   );
   // A bonus can only be put on a booking that has taken no money.
   const offeredBonus =
-    !onBonus &&
+    !isPrepaid(booking.payment_mode) &&
     booking.tier_id &&
     booking.status !== "cancelled" &&
     Number(booking.amount_paid_eur ?? 0) === 0
@@ -235,10 +235,12 @@ export function MetaStrip({
             <p className="text-petroleum-500 text-xs">
               {tPay("mode." + booking.payment_mode)}
             </p>
-            <p className="text-petroleum-700 text-xs">
-              {tPay("paid")} {formatPrice(pay.paidEur, locale)} · {tPay("owed")}{" "}
-              {formatPrice(owed, locale)}
-            </p>
+            {!isPrepaid(booking.payment_mode) && (
+              <p className="text-petroleum-700 text-xs">
+                {tPay("paid")} {formatPrice(pay.paidEur, locale)} ·{" "}
+                {tPay("owed")} {formatPrice(owed, locale)}
+              </p>
+            )}
           </>
         )}
         {onBonus && (

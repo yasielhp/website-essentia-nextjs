@@ -3,18 +3,21 @@
 import { updateTag } from "next/cache";
 import {
   cancelGiftCardCore,
+  getGiftCardCore,
   listGiftCardsCore,
   redeemGiftCardCore,
   resendGiftCardCore,
   restoreGiftCardCore,
-  updateRecipientEmailCore,
+  updateGiftCardCore,
   type CancelReply,
+  type GiftCardReply,
   type GiftListReply,
-  type RecipientReply,
+  type UpdateReply,
   type RedeemReply,
   type RestoreReply,
   type ResendReply,
 } from "@/lib/gifts/admin";
+import { bookGiftCardCore, type BookReply } from "@/lib/gifts/book";
 import {
   createGiftCardCore,
   giftDeskTreatmentsCore,
@@ -31,9 +34,9 @@ import { GIFT_CHOICE_CACHE_TAG } from "@/lib/gifts/choice";
 
 /**
  * The team's side of gift cards: the list (and its search by code or bank
- * order), redeeming a card, cancelling one (the withdrawal), putting a
- * redeemed one back, correcting the recipient's address, sending a card again
- * and creating one paid at the centre. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
+ * order), one card, redeeming it, cancelling it (the withdrawal), putting a
+ * redeemed one back, editing it, sending it again and creating one paid at the
+ * centre. Administrators and staff only; the rules are in `app/lib/gifts/admin.ts`
  * (who may ask, the strict inputs, one conditional write, an answer within
  * eight seconds whatever the database does). These are public endpoints like
  * every Server Action: the access token is checked on the server, never taken
@@ -63,12 +66,28 @@ export async function listGiftCards(
   return listGiftCardsCore(accessToken, input);
 }
 
+/** One card, for its own page. */
+export async function getGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<GiftCardReply> {
+  return getGiftCardCore(accessToken, input);
+}
+
 /** Marks a card redeemed; optionally says which booking was made for it. */
 export async function redeemGiftCard(
   accessToken: string | null,
   input: unknown,
 ): Promise<RedeemReply> {
   return redeemGiftCardCore(accessToken, input);
+}
+
+/** Redeems a card for the day and hour given, making the booking with them. */
+export async function bookGiftCard(
+  accessToken: string | null,
+  input: unknown,
+): Promise<BookReply> {
+  return bookGiftCardCore(accessToken, input);
 }
 
 /** Sends the recipient's card again, to the address on the card. */
@@ -95,12 +114,12 @@ export async function restoreGiftCard(
   return restoreGiftCardCore(accessToken, input);
 }
 
-/** Corrects the address a card is sent to (not redeemed, cancelled or expired). */
-export async function updateGiftRecipientEmail(
+/** Edits what is written on a card (not redeemed, cancelled or expired). */
+export async function updateGiftCard(
   accessToken: string | null,
   input: unknown,
-): Promise<RecipientReply> {
-  return updateRecipientEmailCore(accessToken, input);
+): Promise<UpdateReply> {
+  return updateGiftCardCore(accessToken, input);
 }
 
 /** What can be given today, for the desk's form. */

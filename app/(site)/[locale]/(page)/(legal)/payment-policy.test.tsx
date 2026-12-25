@@ -1173,17 +1173,15 @@ describe("the Terms, on gift cards", () => {
     }
   });
 
-  test("say it is redeemed once, with the code, by contacting the centre: never an online redemption, which does not exist", () => {
+  test("say it is redeemed once, with the code, on the website or by contacting the centre", () => {
     expect(termsEs).toContain("Cada tarjeta se canjea una sola vez");
     expect(termsEs).toContain(
-      "debe contactar con Essentia por correo electrónico o por teléfono e indicar el código",
+      "puede reservar la sesión en el sitio web e indicar el código en el paso del pago, o contactar con Essentia por correo electrónico o por teléfono e indicar el código",
     );
     expect(termsEn).toContain("A card can be redeemed only once");
     expect(termsEn).toContain(
-      "must contact Essentia by email or by phone and give the code",
+      "may book the session on the website and enter the code at the payment step, or contact Essentia by email or by phone and give the code",
     );
-    expect(termsEs).not.toMatch(/canje\w* (en línea|a través del sitio)/i);
-    expect(termsEn).not.toMatch(/redeem\w* (online|on the website)/i);
   });
 
   test("say no cash value, no coupons or online discount, the 24-hour rule and the 14 days to withdraw", () => {

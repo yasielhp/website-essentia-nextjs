@@ -26,7 +26,8 @@ export function useStaffAvailability({
 }: {
   serviceId: string;
   tierId: string;
-  staffId: string;
+  /** The professional chosen; null asks for anybody who does the session. */
+  staffId: string | null;
   selectedDate: Date | null;
   durationMinutes: number;
 }) {
@@ -52,8 +53,8 @@ export function useStaffAvailability({
   }, []);
 
   const key =
-    tierId && staffId
-      ? `${tierId}|${staffId}|${month.year}-${month.month}`
+    tierId && staffId !== ""
+      ? `${tierId}|${staffId ?? "any"}|${month.year}-${month.month}`
       : "";
 
   useEffect(() => {

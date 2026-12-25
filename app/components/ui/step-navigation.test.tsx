@@ -99,7 +99,7 @@ describe("who passes `checking`", () => {
       "utf8",
     );
     expect(content).toMatch(
-      /currentStepId === "confirm" && coupon\.view\.busy/,
+      /currentStepId === "confirm" &&\s*\(coupon\.view\.busy \|\| gift\.view\.line === "checking"\)/,
     );
   });
 });

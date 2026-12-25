@@ -187,14 +187,15 @@ export function TermsES() {
       <p>
         Cada tarjeta lleva un código único y es válida durante 12 meses desde el
         día del pago; su último día de validez figura en la tarjeta y en el
-        justificante. Para usarla, quien la recibe debe contactar con Essentia
-        por correo electrónico o por teléfono e indicar el código; el equipo
-        reserva la sesión y registra el canje. Cada tarjeta se canjea una sola
-        vez, y el código es lo que da derecho al canje: debe guardarse y no
-        compartirse con quien no corresponda, porque Essentia no puede reponer
-        una tarjeta ya canjeada. Pasado su último día de validez, la tarjeta
-        caduca y no puede canjearse ni reembolsarse, salvo cuando así lo exija
-        la legislación aplicable.
+        justificante. Para usarla, quien la recibe puede reservar la sesión en
+        el sitio web e indicar el código en el paso del pago, o contactar con
+        Essentia por correo electrónico o por teléfono e indicar el código para
+        que el equipo reserve la sesión y registre el canje. Cada tarjeta se
+        canjea una sola vez, y el código es lo que da derecho al canje: debe
+        guardarse y no compartirse con quien no corresponda, porque Essentia no
+        puede reponer una tarjeta ya canjeada. Pasado su último día de validez,
+        la tarjeta caduca y no puede canjearse ni reembolsarse, salvo cuando así
+        lo exija la legislación aplicable.
       </p>
       <p>
         La tarjeta no tiene valor en efectivo ni puede canjearse por dinero, no

@@ -55,6 +55,21 @@ describe("judgeArrival", () => {
     ).toEqual({ kind: "duplicate", firstOrderId: X });
   });
 
+  it("a bank page left open pays after a gift card did: owed back, even on the order the booking still names", () => {
+    expect(
+      judgeArrival(
+        {
+          payment_status: "paid",
+          payment_mode: "gift",
+          amount_paid_eur: 0,
+          stripe_session_id: X,
+        },
+        [entry("checkout", X, "anonymous")],
+        X,
+      ),
+    ).toEqual({ kind: "duplicate", firstOrderId: null });
+  });
+
   it("an opened checkout is not a payment", () => {
     expect(
       judgeArrival(unpaid, [entry("checkout", X, "anonymous")], Y),

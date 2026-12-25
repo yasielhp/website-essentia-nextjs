@@ -208,6 +208,12 @@ export function fakeBookingsDb(
       };
     }
 
+    if (kind === "delete") {
+      const gone = rows.filter((r) => matches(r, filters));
+      for (const row of gone) rows.splice(rows.indexOf(row), 1);
+      return { data: null, error: null };
+    }
+
     const found = rows.filter((r) => matches(r, filters));
     return {
       data: wantsOne ? (found[0] ? { ...found[0] } : null) : found,

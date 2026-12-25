@@ -7,6 +7,7 @@ import {
   setPublicDraftTime,
 } from "@/actions/public-booking";
 import { savePublicContact } from "@/actions/public-contact";
+import { payBookingWithGiftCard } from "@/actions/gift-redeem";
 import { saveBookingConsents } from "@/actions/whatsapp-consent";
 import {
   bookingForSomeoneElse,
@@ -20,6 +21,7 @@ import { localDateStr } from "@/utils/format";
 import type { DetailsState } from "@/types";
 import type { BookableService } from "@/data/services-data";
 import type { RedsysFormData } from "./steps/payment-overlay";
+import type { GiftStepError } from "./use-gift-step";
 
 /**
  * The three writes the public booking form makes, away from the markup.
@@ -212,6 +214,14 @@ export type ConfirmResult =
    * visit): no payment is opened on it from this form.
    */
   | { kind: "alreadyConfirmed" }
+  /** Her gift card paid for it: confirmed, with nothing to charge. */
+  | { kind: "giftPaid" }
+  /**
+   * The booking waits for its payment and the card was refused at the last
+   * moment (somebody redeemed it meanwhile): nothing is charged, and she may
+   * pay for the booking or try another card.
+   */
+  | { kind: "giftRefused"; reason: GiftStepError; bookingId: string }
   /** Hand over to Redsys with this form. */
   | { kind: "redsys"; formData: RedsysFormData }
   /**
@@ -299,6 +309,7 @@ export async function confirmBooking({
   promotedHere = false,
   paymentDescription,
   coupon = null,
+  giftCode = null,
   onBookingMade,
 }: {
   draft: Draft;
@@ -324,6 +335,8 @@ export async function confirmBooking({
    * (an ordinary booking sends exactly what it always has).
    */
   coupon?: { code: string; beaten: boolean; chargeCents: number } | null;
+  /** The gift card the step shows as applied: it pays, and the bank is never asked. */
+  giftCode?: string | null;
   /**
    * Told the id of the booking the server just made of her draft (or wrote
    * afresh, when the draft was gone), BEFORE anything is opened on it. The
@@ -418,6 +431,20 @@ export async function confirmBooking({
   // Past here the booking exists and waits for its payment: every answer of
   // the checkout below leaves it so, and the form keeps its id.
   if (!resolvedBookingId) return { kind: "unpaid" };
+
+  if (giftCode) {
+    const paid = await payBookingWithGiftCard({
+      bookingId: resolvedBookingId,
+      code: giftCode,
+    }).catch(() => ({ ok: false, error: "failed" }) as const);
+    if (paid.ok) return { kind: "giftPaid" };
+    if (paid.error === "not_open") return { kind: "notOpen" };
+    return {
+      kind: "giftRefused",
+      reason: paid.error,
+      bookingId: resolvedBookingId,
+    };
+  }
 
   const res = await fetch("/api/checkout/booking-session", {
     method: "POST",

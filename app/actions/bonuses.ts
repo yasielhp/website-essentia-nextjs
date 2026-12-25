@@ -298,7 +298,9 @@ export async function assignBookingBonus(
   const booking = data as BookingForBonus | null;
   if (!booking) return { error: "not_found" };
   if (!booking.contact_id || !booking.tier_id) return { error: "no_contact" };
-  if (booking.bonus_id) return { error: "already_assigned" };
+  if (booking.bonus_id || booking.payment_mode === "gift") {
+    return { error: "already_assigned" };
+  }
   if (Number(booking.amount_paid_eur ?? 0) > 0) return { error: "has_payment" };
   // A booking of the web form waiting for its payment can carry a coupon (and
   // a live use of it). Paying it with a voucher would leave it `paid` with

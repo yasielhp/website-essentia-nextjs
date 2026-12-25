@@ -5,7 +5,11 @@ import { getAdminClient } from "@/lib/insforge-admin";
 import { recordBookingEvent } from "@/lib/booking-events/record";
 import { bookingAccess } from "@/lib/bookings/booking-access";
 import type { BookingEventActorRole } from "@/lib/booking-events/types";
-import { amountOwed, paymentStatusAfter } from "@/lib/payments/amounts";
+import {
+  amountOwed,
+  isPrepaid,
+  paymentStatusAfter,
+} from "@/lib/payments/amounts";
 import { formatPrice } from "@/utils/format";
 import type { BalanceMethod } from "@/types/booking";
 
@@ -59,8 +63,9 @@ export async function recordCounterPayment(
   } | null;
   if (!row) return { error: "not_found" };
   if (row.status === "cancelled") return { error: "cancelled" };
-  // Paid for when the bonus was bought; money here would count it twice.
-  if (row.payment_mode === "bonus") return { error: "bonus_booking" };
+  // Paid for when the bonus or the gift card was bought; money here would
+  // count it twice.
+  if (isPrepaid(row.payment_mode)) return { error: "prepaid_booking" };
 
   const price = Number(row.price_eur ?? 0);
   // Never more than is owed: a slip of the keyboard must not inflate the ledger.

@@ -166,7 +166,8 @@
     "discountPercent": "(−{percent} %)",
     "couponNotApplied": "No hemos podido aplicar el cupón. Revisa el resumen: no se ha cobrado nada.",
     "priceChanged": "El precio ha cambiado. Revisa el resumen y vuelve a confirmar: no se ha cobrado nada.",
-    "paymentTryAgain": "No hemos podido abrir el pago en este momento y no se ha cobrado nada. Inténtalo de nuevo en unos segundos."
+    "paymentTryAgain": "No hemos podido abrir el pago en este momento y no se ha cobrado nada. Inténtalo de nuevo en unos segundos.",
+    "giftNotApplied": "No hemos podido usar la tarjeta regalo. Revisa el resumen: no se ha cobrado nada."
   },
   "couponStep": {
     "label": "Cupón",
@@ -191,6 +192,29 @@
       "invalidRequest": "No hemos podido aplicar el cupón. Inténtalo de nuevo.",
       "empty": "Escribe el código del cupón.",
       "notOpen": "No se ha podido cambiar el cupón de esta reserva. Revisa el resumen y vuelve a intentarlo."
+    }
+  },
+  "giftStep": {
+    "prompt": "¿Tienes una tarjeta regalo?",
+    "fieldLabel": "Código de la tarjeta regalo",
+    "apply": "Aplicar",
+    "cancel": "Cerrar",
+    "remove": "Quitar",
+    "removeNamed": "Quitar la tarjeta regalo {code}",
+    "applied": "Tarjeta regalo {code}",
+    "checking": "Comprobando la tarjeta…",
+    "announceApplied": "Tarjeta regalo {code} aplicada: no pagas nada.",
+    "held": "Tu tarjeta regalo se aplica en el último paso.",
+    "note": "Tu tarjeta regalo cubre la sesión. Puedes cambiarla o cancelarla hasta 24 horas antes y la tarjeta vuelve a estar disponible dentro de su plazo de validez. Dentro de las 24 horas previas, o si no acudes, se da por usada.",
+    "errors": {
+      "empty": "Escribe el código de la tarjeta.",
+      "not_found": "Este código no es de una tarjeta regalo válida.",
+      "used": "Esta tarjeta ya se ha canjeado.",
+      "expired": "Esta tarjeta ha caducado.",
+      "wrong_treatment": "Esta tarjeta es para otro tratamiento.",
+      "wrong_treatment_named": "Esta tarjeta es para {treatment}. Vuelve atrás y elige ese tratamiento.",
+      "rate_limited": "Demasiados intentos. Espera unos minutos.",
+      "failed": "No hemos podido comprobar la tarjeta. Inténtalo de nuevo."
     }
   },
   "paymentOverlay": {
@@ -219,6 +243,9 @@
     "alreadyPaid": {
       "heading": "Esta reserva ya está pagada.",
       "body": "No se ha hecho ningún cargo nuevo. Tu cita está confirmada y la confirmación del pago ya se envió a tu correo."
+    },
+    "gift": {
+      "body": "Tu tarjeta regalo se ha canjeado y tu cita está confirmada. ¡Hasta pronto!"
     }
   },
   "requested": {
@@ -241,18 +268,21 @@
       "bodyRefund": "Puedes cancelarla sin coste. Te devolveremos los {amount} que pagaste online.",
       "action": "Sí, cancelar mi cita",
       "working": "Cancelando…",
-      "bodyBonus": "Puedes cancelarla sin coste. La sesión vuelve a tu bono."
+      "bodyBonus": "Puedes cancelarla sin coste. La sesión vuelve a tu bono.",
+      "bodyGift": "Puedes cancelarla sin coste. Tu tarjeta regalo vuelve a estar disponible."
     },
     "done": {
       "heading": "Cita cancelada",
       "body": "Tu cita queda cancelada y el hueco vuelve a estar libre.",
       "bodyRefund": "Tu cita queda cancelada y el hueco vuelve a estar libre. Te devolveremos los {amount} que pagaste online, en la misma tarjeta; puede tardar unos días en aparecer.",
-      "bodyBonus": "Tu cita queda cancelada, el hueco vuelve a estar libre y la sesión vuelve a tu bono."
+      "bodyBonus": "Tu cita queda cancelada, el hueco vuelve a estar libre y la sesión vuelve a tu bono.",
+      "bodyGift": "Tu cita queda cancelada, el hueco vuelve a estar libre y tu tarjeta regalo vuelve a estar disponible."
     },
     "late": {
       "heading": "Ya no se puede cancelar online",
       "body": "Faltan menos de 24 horas para tu sesión. Llámanos o escríbenos y vemos qué podemos hacer.",
-      "bodyBonus": "Faltan menos de 24 horas para tu sesión. Si la cancelas ahora o no acudes, la sesión se descuenta de tu bono. Llámanos o escríbenos y vemos qué podemos hacer."
+      "bodyBonus": "Faltan menos de 24 horas para tu sesión. Si la cancelas ahora o no acudes, la sesión se descuenta de tu bono. Llámanos o escríbenos y vemos qué podemos hacer.",
+      "bodyGift": "Faltan menos de 24 horas para tu sesión. Si la cancelas ahora o no acudes, tu tarjeta regalo se da por usada. Llámanos o escríbenos y vemos qué podemos hacer."
     },
     "already": {
       "heading": "Esta cita ya estaba cancelada",

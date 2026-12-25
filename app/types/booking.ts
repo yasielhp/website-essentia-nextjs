@@ -7,7 +7,7 @@ export type PaymentStatus =
   "pending" | "deposit_paid" | "paid" | "failed" | "refunded";
 
 /** How the client chose to pay; `bonus` and `none` are set from the dashboard. */
-export type BookingPaymentMode = "deposit" | "full" | "bonus" | "none";
+export type BookingPaymentMode = "deposit" | "full" | "bonus" | "gift" | "none";
 
 /** How money taken at the counter was handed over. */
 export type BalanceMethod = "cash" | "card" | "transfer" | "other";
@@ -61,6 +61,8 @@ export type CancellableBooking = {
   refundEur: number | null;
   /** The session is drawn from a bonus (it goes back to it, or is lost). */
   bonusSession: boolean;
+  /** It was paid for with a gift card. */
+  giftSession: boolean;
 };
 
 /** A booking row as read from the database. */

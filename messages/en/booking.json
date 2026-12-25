@@ -166,7 +166,8 @@
     "discountPercent": "(−{percent}%)",
     "couponNotApplied": "We could not apply the coupon. Check the summary: nothing was charged.",
     "priceChanged": "The price has changed. Review the summary and confirm again: nothing was charged.",
-    "paymentTryAgain": "We could not open the payment right now and nothing was charged. Please try again in a few seconds."
+    "paymentTryAgain": "We could not open the payment right now and nothing was charged. Please try again in a few seconds.",
+    "giftNotApplied": "We could not use the gift card. Check the summary: nothing has been charged."
   },
   "couponStep": {
     "label": "Coupon",
@@ -191,6 +192,29 @@
       "invalidRequest": "We could not apply the coupon. Please try again.",
       "empty": "Enter the coupon code.",
       "notOpen": "We could not change the coupon on this booking. Check the summary and try again."
+    }
+  },
+  "giftStep": {
+    "prompt": "Do you have a gift card?",
+    "fieldLabel": "Gift card code",
+    "apply": "Apply",
+    "cancel": "Close",
+    "remove": "Remove",
+    "removeNamed": "Remove gift card {code}",
+    "applied": "Gift card {code}",
+    "checking": "Checking the card…",
+    "announceApplied": "Gift card {code} applied: you pay nothing.",
+    "held": "Your gift card is applied at the last step.",
+    "note": "Your gift card covers the session. You can change or cancel it up to 24 hours before and the card becomes available again within its validity period. Within the last 24 hours, or if you do not turn up, it counts as used.",
+    "errors": {
+      "empty": "Type the code of the card.",
+      "not_found": "This is not the code of a valid gift card.",
+      "used": "This card has already been redeemed.",
+      "expired": "This card has expired.",
+      "wrong_treatment": "This card is for another treatment.",
+      "wrong_treatment_named": "This card is for {treatment}. Go back and choose that treatment.",
+      "rate_limited": "Too many attempts. Wait a few minutes.",
+      "failed": "We could not check the card. Try again."
     }
   },
   "paymentOverlay": {
@@ -219,6 +243,9 @@
     "alreadyPaid": {
       "heading": "This booking is already paid.",
       "body": "No new charge was made. Your appointment is confirmed and the payment confirmation was already sent to your email."
+    },
+    "gift": {
+      "body": "Your gift card has been redeemed and your appointment is confirmed. See you soon!"
     }
   },
   "requested": {
@@ -241,18 +268,21 @@
       "bodyRefund": "You can cancel at no cost. We will refund the {amount} you paid online.",
       "action": "Yes, cancel my appointment",
       "working": "Cancelling…",
-      "bodyBonus": "You can cancel at no cost. The session goes back to your voucher."
+      "bodyBonus": "You can cancel at no cost. The session goes back to your voucher.",
+      "bodyGift": "You can cancel at no cost. Your gift card becomes available again."
     },
     "done": {
       "heading": "Appointment cancelled",
       "body": "Your appointment is cancelled and the slot is free again.",
       "bodyRefund": "Your appointment is cancelled and the slot is free again. We will refund the {amount} you paid online to the same card; it may take a few days to show.",
-      "bodyBonus": "Your appointment is cancelled, the slot is free again and the session goes back to your voucher."
+      "bodyBonus": "Your appointment is cancelled, the slot is free again and the session goes back to your voucher.",
+      "bodyGift": "Your appointment is cancelled, the slot is free again and your gift card is available again."
     },
     "late": {
       "heading": "Too late to cancel online",
       "body": "Your session is less than 24 hours away. Call or write to us and we will see what we can do.",
-      "bodyBonus": "Your session is less than 24 hours away. If you cancel now or do not turn up, the session is taken from your voucher. Call or write to us and we will see what we can do."
+      "bodyBonus": "Your session is less than 24 hours away. If you cancel now or do not turn up, the session is taken from your voucher. Call or write to us and we will see what we can do.",
+      "bodyGift": "Your session is less than 24 hours away. If you cancel now or do not turn up, your gift card counts as used. Call or write to us and we will see what we can do."
     },
     "already": {
       "heading": "This appointment was already cancelled",

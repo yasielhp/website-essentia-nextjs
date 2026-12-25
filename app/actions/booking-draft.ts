@@ -20,6 +20,10 @@ import {
 } from "@/lib/bookings/refunds";
 import { cancelErasesOnlinePayment } from "@/lib/bookings/refund-rules";
 import { settleBonusOnCancel } from "@/lib/bonuses/settle";
+import {
+  retakeGiftOnReactivation,
+  settleGiftOnCancel,
+} from "@/lib/gifts/settle";
 import { isSlotTaken, SLOT_TAKEN } from "@/lib/bookings/slot-taken";
 import { bookingAccess, partnerMayEdit } from "@/lib/bookings/booking-access";
 import { readEditPayload } from "@/lib/bookings/edit-payload";
@@ -603,6 +607,13 @@ export async function updateBookingByAdmin(
           options?.bonusReturnLate === true &&
           (actor.role === "admin" || actor.role === "staff"),
       });
+      await settleGiftOnCancel({
+        bookingId,
+        actorId: actor.userId,
+        actorRole: actor.role as BookingEventActorRole,
+        date: was.date ?? null,
+        time: was.time ?? null,
+      });
     } else if (
       (was.status === "cancelled" || was.status === "draft") &&
       payload.status !== "cancelled" &&
@@ -611,6 +622,11 @@ export async function updateBookingByAdmin(
       // Brought back, or a paid draft whose hour was taken given another
       // one and confirmed: a refund still pending is no longer owed.
       await withdrawRefundOnReactivation({
+        bookingId,
+        actorId: actor.userId,
+        actorRole: actor.role as BookingEventActorRole,
+      });
+      await retakeGiftOnReactivation({
         bookingId,
         actorId: actor.userId,
         actorRole: actor.role as BookingEventActorRole,

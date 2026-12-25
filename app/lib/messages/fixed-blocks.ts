@@ -42,6 +42,8 @@ export type FixedBlocksData = {
   /** `booking_paid`: what this payment charged, and what is still owed. */
   paidEur?: number;
   owedEur?: number;
+  /** `booking_paid`: paid for with a gift card, so no amount. */
+  gift?: boolean;
   /** `bonus_purchase`. */
   bonus?: {
     sessions: number;
@@ -127,6 +129,7 @@ function paidBlocks(d: FixedBlocksData): string[] {
         time: "Hora",
         duration: "Duración",
         paid: "Pagado",
+        giftCard: "Tarjeta regalo",
         owed: "Pendiente de pago en el centro",
         owedNote: "El resto se abona el día de la sesión.",
       }
@@ -137,6 +140,7 @@ function paidBlocks(d: FixedBlocksData): string[] {
         time: "Time",
         duration: "Duration",
         paid: "Paid",
+        giftCard: "Gift card",
         owed: "Due at the centre",
         owedNote: "The balance is paid on the day of your session.",
       };
@@ -145,6 +149,7 @@ function paidBlocks(d: FixedBlocksData): string[] {
   const rowStyle = (last: boolean) =>
     `padding:6px 0;${last ? "" : "border-bottom:1px solid #d7dbd9;"}font-size:14px;`;
   const paymentRows = [
+    d.gift ? [t.paid, t.giftCard] : null,
     d.paidEur != null && d.paidEur > 0
       ? [t.paid, formatPrice(d.paidEur, d.locale)]
       : null,

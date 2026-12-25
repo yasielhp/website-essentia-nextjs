@@ -16,6 +16,7 @@ export function bookingConfirmationEmail({
   locale = "en",
   paidEur,
   owedEur,
+  gift = false,
   consentUrl,
 }: {
   name: string;
@@ -33,6 +34,8 @@ export function bookingConfirmationEmail({
    * deposit before then still gets the balance line.
    */
   owedEur?: number;
+  /** Paid for with a gift card: no amount, and no money to give back. */
+  gift?: boolean;
   /** Where a client who has not signed yet fills in their consent. */
   consentUrl?: string | null;
 }): string {
@@ -55,8 +58,10 @@ export function bookingConfirmationEmail({
         locationLabel: "Ubicación",
         locationLine1: "Rambla de Santa Cruz, 83",
         locationLine2: "38004 Santa Cruz de Tenerife",
-        footer:
-          "Para cambiar o cancelar tu cita, escríbenos hasta 24 horas antes de la sesión; si la cancelas, te devolvemos el importe pagado. Dentro de las 24 horas previas, o si no acudes, no hay reembolso.",
+        giftCard: "Tarjeta regalo",
+        footer: gift
+          ? "Para cambiar o cancelar tu cita, escríbenos hasta 24 horas antes de la sesión; si la cancelas, tu tarjeta regalo vuelve a estar disponible dentro de su plazo de validez. Dentro de las 24 horas previas, o si no acudes, la tarjeta se da por usada."
+          : "Para cambiar o cancelar tu cita, escríbenos hasta 24 horas antes de la sesión; si la cancelas, te devolvemos el importe pagado. Dentro de las 24 horas previas, o si no acudes, no hay reembolso.",
         footerAddress: EMAIL_ADDRESS,
       }
     : {
@@ -75,8 +80,10 @@ export function bookingConfirmationEmail({
         locationLabel: "Location",
         locationLine1: "Rambla de Santa Cruz, 83",
         locationLine2: "38004 Santa Cruz de Tenerife",
-        footer:
-          "To change or cancel your appointment, write to us up to 24 hours before the session; if you cancel, we refund what you paid. Within the last 24 hours, or if you do not turn up, there is no refund.",
+        giftCard: "Gift card",
+        footer: gift
+          ? "To change or cancel your appointment, write to us up to 24 hours before the session; if you cancel, your gift card becomes available again within its validity period. Within the last 24 hours, or if you do not turn up, the card counts as used."
+          : "To change or cancel your appointment, write to us up to 24 hours before the session; if you cancel, we refund what you paid. Within the last 24 hours, or if you do not turn up, there is no refund.",
         footerAddress: EMAIL_ADDRESS,
       };
 
@@ -84,6 +91,7 @@ export function bookingConfirmationEmail({
   const rowStyle = (last: boolean) =>
     `padding:6px 0;${last ? "" : "border-bottom:1px solid #d7dbd9;"}font-size:14px;`;
   const paymentRows = [
+    gift ? [labels.paid, labels.giftCard] : null,
     paidEur != null && paidEur > 0
       ? [labels.paid, formatPrice(paidEur, locale)]
       : null,

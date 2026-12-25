@@ -41,6 +41,7 @@ export type ConfirmNext =
   | { to: "datetime" }
   | { to: "redsys"; formData: RedsysFormData }
   | { to: "alreadyPaid" }
+  | { to: "giftPaid" }
   | { to: "unpaid" };
 
 /** A sentence over the step, besides the coupon's own notice. */
@@ -54,7 +55,9 @@ export type ConfirmProblem =
    * step, or at the bank's door). It is said in the coupon row too, inside the
    * summary; this is the line next to the button, where she is looking.
    */
-  | "couponNotApplied";
+  | "couponNotApplied"
+  /** The gift card was refused at the last step; its row says why. */
+  | "giftNotApplied";
 
 export type ConfirmEffects = {
   clearVisit: boolean;
@@ -170,6 +173,20 @@ export function effectsOfConfirm(
 
     case "redsys":
       return { ...MADE, next: { to: "redsys", formData: result.formData } };
+
+    // Confirmed by her gift card: nothing goes to the bank.
+    case "giftPaid":
+      return { ...MADE, next: { to: "giftPaid" } };
+
+    // The booking was made and the card did not pay for it: she stays, told
+    // why in the card's row, and the next press pays the booking she has.
+    case "giftRefused":
+      return {
+        ...MADE,
+        bookingId: result.bookingId,
+        problem: "giftNotApplied",
+        scrollToCoupon: true,
+      };
 
     // Paid already (another tab, the back button after paying).
     case "alreadyPaid":

@@ -13,9 +13,22 @@ import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 
 export type GiftCopy = {
   title: string;
+  /** The name of a row's link to the card's page. `{code}` */
+  openRow: string;
+  /** What only a card's own page says; the rest it takes from the columns. */
+  detail: {
+    notFound: string;
+    back: string;
+    price: string;
+    dedication: string;
+    created: string;
+    booking: string;
+  };
   /** The button to the page where the team makes a card. */
   create: string;
   loading: string;
+  /** A confirm button while its call runs. */
+  working: string;
   loadFailed: string;
   retry: string;
   empty: string;
@@ -25,8 +38,6 @@ export type GiftCopy = {
   selectOption: string;
   selectRequired: string;
   truncated: string;
-  /** Whether the card is paid; the bank's order nobody paid is pending. */
-  payment: { paid: string; pending: string };
   columns: {
     code: string;
     treatment: string;
@@ -36,14 +47,16 @@ export type GiftCopy = {
     status: string;
     delivery: string;
     expires: string;
-    actions: string;
   };
   /** How a card made by the team was paid, by the method. */
   methods: Record<GiftDeskMethod, string>;
   /** Under the code of a card made by the team, where a web one has its order. `{method}` */
   paidAtCentre: string;
-  /** Where a paid card is; an unpaid one is nowhere yet. */
-  status: Record<"paid" | "delivered" | "redeemed" | "cancelled", string>;
+  /** Where a card is; an order nobody paid is pending. */
+  status: Record<
+    "pending" | "paid" | "delivered" | "redeemed" | "cancelled",
+    string
+  >;
   delivery: {
     /** Sent right after the payment. */
     immediate: string;
@@ -63,18 +76,16 @@ export type GiftCopy = {
     cancelled: string;
     /** The same for a card paid at the centre: there is no bank order. */
     cancelledDesk: string;
-    /** Beside «Reponer»: the booking the card paid for was cancelled. */
+    /** the booking the card paid for was cancelled. */
     bookingCancelled: string;
-    /** Beside «Reponer»: that booking could not be read. */
+    /** that booking could not be read. */
     bookingUnreadable: string;
   };
+  /** Changing a card to redeemed. */
   redeem: {
-    action: string;
-    prompt: string;
-    bookingLabel: string;
-    bookingHelp: string;
+    /** A session nobody is assigned to has no hours to choose. */
+    noCalendar: string;
     confirm: string;
-    cancel: string;
   };
   resend: { action: string; done: string };
   /** The withdrawal: the card stops working, the money is returned by hand. */
@@ -96,7 +107,6 @@ export type GiftCopy = {
   };
   /** A redeemed card whose session was cancelled in time goes back. */
   restore: {
-    action: string;
     /** `{code}` */
     prompt: string;
     body: string;
@@ -105,14 +115,11 @@ export type GiftCopy = {
     done: string;
   };
   redeemed: string;
-  /** Correcting the address a card is sent to. */
-  recipient: {
-    action: string;
-    /** `{code}` */
-    prompt: string;
-    label: string;
-    help: string;
-    confirm: string;
+  /** Editing a card; its fields are named as in the form that makes one. */
+  edit: {
+    /** Beside the form of a card already sent. */
+    sent: string;
+    save: string;
     back: string;
     done: string;
   };
@@ -184,7 +191,7 @@ export type GiftCopy = {
     | "not_redeemable"
     | "already_redeemed"
     | "expired"
-    | "booking_not_found"
+    | "slot_taken"
     | "not_sendable"
     | "scheduled"
     | "in_progress"
@@ -194,6 +201,7 @@ export type GiftCopy = {
     | "not_redeemed"
     | "booking_active"
     | "not_editable"
+    | "day_locked"
     | "not_giftable"
     | "price_changed",
     string
@@ -203,8 +211,18 @@ export type GiftCopy = {
 export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
   es: {
     title: "Tarjetas regalo",
+    openRow: "Abrir la tarjeta {code}",
+    detail: {
+      notFound: "No existe esta tarjeta.",
+      back: "Volver a las tarjetas",
+      price: "Precio",
+      dedication: "Dedicatoria",
+      created: "Creada",
+      booking: "Ir a la reserva",
+    },
     create: "Crear tarjeta",
     loading: "Cargando…",
+    working: "Un momento…",
     loadFailed: "No se han podido cargar las tarjetas.",
     retry: "Reintentar",
     empty: "Todavía no hay tarjetas regalo.",
@@ -212,7 +230,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     selectOption: "Selecciona una opción",
     selectRequired: "Elige una opción.",
     truncated: "Se muestran las 500 más recientes.",
-    payment: { paid: "Pagada", pending: "Pendiente" },
     columns: {
       code: "Código",
       treatment: "Servicio",
@@ -222,7 +239,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       status: "Estado",
       delivery: "Entrega",
       expires: "Caduca",
-      actions: "Acciones",
     },
     methods: {
       cash: "Efectivo",
@@ -232,6 +248,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     paidAtCentre: "En el centro · {method}",
     status: {
+      pending: "Pendiente",
       paid: "Por enviar",
       delivered: "Enviada",
       redeemed: "Canjeada",
@@ -250,19 +267,15 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       receiptPending: "Falta enviar el justificante a quien la compró.",
       expired: "Caducada.",
       cancelled:
-        "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura bajo el código.",
+        "Anulada. El importe se devuelve a mano en el portal de Redsys, con el pedido que figura en la ficha.",
       cancelledDesk:
         "Anulada. Se cobró en el centro: el importe se devuelve en el centro.",
-      bookingCancelled: "Reserva cancelada: revisar Reponer",
+      bookingCancelled: "Reserva cancelada: revisa si se repone",
       bookingUnreadable: "No se pudo comprobar la reserva canjeada.",
     },
     redeem: {
-      action: "Canjear",
-      prompt: "Canjear la tarjeta {code}",
-      bookingLabel: "Reserva hecha para ella (opcional)",
-      bookingHelp: "Pega el identificador de la reserva si ya la has creado.",
+      noCalendar: "Este servicio no tiene agenda: se canjea sin reserva.",
       confirm: "Canjear",
-      cancel: "Cancelar",
     },
     resend: { action: "Reenviar", done: "Enviada de nuevo." },
     cancel: {
@@ -278,7 +291,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       doneDesk: "Tarjeta anulada. Devuelve {amount} en el centro.",
     },
     restore: {
-      action: "Reponer",
       prompt: "Reponer la tarjeta {code}",
       body: "Hazlo solo si la sesión canjeada se canceló con 24 horas o más de antelación (cláusulas 3.2 y 3.6 de los Términos): la tarjeta vuelve a poder canjearse hasta su último día. Si se canceló dentro de las 24 horas, o la persona no vino, la sesión cuenta como usada y la tarjeta no se repone.",
       confirm: "Reponer tarjeta",
@@ -286,14 +298,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Tarjeta repuesta: se puede volver a canjear.",
     },
     redeemed: "Tarjeta canjeada.",
-    recipient: {
-      action: "Corregir correo",
-      prompt: "Corregir el correo de entrega de la tarjeta {code}",
-      label: "Correo de entrega correcto",
-      help: "Si la tarjeta aún no se ha enviado, saldrá a esta dirección el día previsto. Si ya se envió, pulsa Reenviar después.",
-      confirm: "Guardar correo",
+    edit: {
+      sent: "Los cambios se ven al reenviarla.",
+      save: "Guardar",
       back: "Volver",
-      done: "Correo corregido. Si la tarjeta ya se había enviado, pulsa Reenviar para mandarla a la nueva dirección.",
+      done: "Cambios guardados.",
     },
     form: {
       title: "Nueva tarjeta regalo",
@@ -363,7 +372,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       not_redeemable: "Esta tarjeta no se puede canjear.",
       already_redeemed: "Esta tarjeta ya está canjeada.",
       expired: "Esta tarjeta ha caducado.",
-      booking_not_found: "No se encuentra esa reserva.",
+      slot_taken: "Esa hora ya no está libre. Elige otra.",
       not_sendable: "Esta tarjeta no se puede enviar.",
       scheduled:
         "Esta tarjeta está programada para otro día: se enviará sola ese día.",
@@ -376,7 +385,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       booking_active:
         "La reserva hecha para esta tarjeta sigue en pie: cancélala antes de reponer la tarjeta.",
       not_editable:
-        "El correo de esta tarjeta ya no se puede cambiar: está canjeada, anulada o sin pagar.",
+        "Esta tarjeta ya no se puede editar: está canjeada, anulada o sin pagar.",
+      day_locked: "Ya se ha enviado: la fecha de entrega no se puede cambiar.",
       not_giftable: "Ese servicio ya no se puede regalar. Elige otro.",
       price_changed:
         "El precio de ese servicio acaba de cambiar. Comprueba el total y vuelve a crear la tarjeta.",
@@ -384,8 +394,18 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
   },
   en: {
     title: "Gift cards",
+    openRow: "Open card {code}",
+    detail: {
+      notFound: "This card does not exist.",
+      back: "Back to gift cards",
+      price: "Price",
+      dedication: "Dedication",
+      created: "Created",
+      booking: "Go to the booking",
+    },
     create: "Create card",
     loading: "Loading…",
+    working: "One moment…",
     loadFailed: "The cards could not be loaded.",
     retry: "Try again",
     empty: "There are no gift cards yet.",
@@ -393,7 +413,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     selectOption: "Select an option",
     selectRequired: "Choose an option.",
     truncated: "The 500 most recent are shown.",
-    payment: { paid: "Paid", pending: "Pending" },
     columns: {
       code: "Code",
       treatment: "Service",
@@ -403,7 +422,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       status: "Status",
       delivery: "Delivery",
       expires: "Expires",
-      actions: "Actions",
     },
     methods: {
       cash: "Cash",
@@ -413,6 +431,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
     },
     paidAtCentre: "At the centre · {method}",
     status: {
+      pending: "Pending",
       paid: "To be sent",
       delivered: "Sent",
       redeemed: "Redeemed",
@@ -432,20 +451,16 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       receiptPending: "The receipt to the buyer has not been sent.",
       expired: "Expired.",
       cancelled:
-        "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown under the code.",
+        "Cancelled. The amount is returned by hand in the Redsys portal, with the order shown on its page.",
       cancelledDesk:
         "Cancelled. It was paid at the centre: the amount is returned at the centre.",
-      bookingCancelled: "Booking cancelled: check Put back",
+      bookingCancelled: "Booking cancelled: check whether to put it back",
       bookingUnreadable: "The redeemed booking could not be checked.",
     },
     redeem: {
-      action: "Redeem",
-      prompt: "Redeem card {code}",
-      bookingLabel: "Booking made for it (optional)",
-      bookingHelp:
-        "Paste the booking's identifier if you have already made it.",
+      noCalendar:
+        "This service has no calendar: it is redeemed without a booking.",
       confirm: "Redeem",
-      cancel: "Cancel",
     },
     resend: { action: "Send again", done: "Sent again." },
     cancel: {
@@ -461,7 +476,6 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       doneDesk: "Card cancelled. Return {amount} at the centre.",
     },
     restore: {
-      action: "Put back",
       prompt: "Put back card {code}",
       body: "Do it only if the redeemed session was cancelled at least 24 hours ahead (clauses 3.2 and 3.6 of the Terms): the card can be redeemed again until its last day. If it was cancelled within the 24 hours, or the person did not come, the session counts as used and the card is not put back.",
       confirm: "Put the card back",
@@ -469,14 +483,11 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       done: "Card put back: it can be redeemed again.",
     },
     redeemed: "Card redeemed.",
-    recipient: {
-      action: "Fix email",
-      prompt: "Fix the delivery email of card {code}",
-      label: "Correct delivery email",
-      help: "If the card has not been sent yet, it will go to this address on its day. If it was already sent, press Send again afterwards.",
-      confirm: "Save email",
+    edit: {
+      sent: "Changes show when you resend it.",
+      save: "Save",
       back: "Back",
-      done: "Email corrected. If the card had already been sent, press Send again to send it to the new address.",
+      done: "Changes saved.",
     },
     form: {
       title: "New gift card",
@@ -548,7 +559,7 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       not_redeemable: "This card cannot be redeemed.",
       already_redeemed: "This card is already redeemed.",
       expired: "This card has expired.",
-      booking_not_found: "That booking could not be found.",
+      slot_taken: "That time is no longer free. Choose another.",
       not_sendable: "This card cannot be sent.",
       scheduled:
         "This card is scheduled for a later day: it will be sent by itself that day.",
@@ -561,7 +572,8 @@ export const GIFT_COPY: Record<"es" | "en", GiftCopy> = {
       booking_active:
         "The booking made for this card still stands: cancel it before putting the card back.",
       not_editable:
-        "This card's email can no longer be changed: it is redeemed, cancelled or unpaid.",
+        "This card can no longer be edited: it is redeemed, cancelled or unpaid.",
+      day_locked: "It has already been sent: the delivery date cannot change.",
       not_giftable: "That service can no longer be given. Choose another.",
       price_changed:
         "The price of that service has just changed. Check the total and create the card again.",

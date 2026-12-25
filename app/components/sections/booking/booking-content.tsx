@@ -59,6 +59,7 @@ import {
   type ConfirmProblem,
 } from "./confirm-effects";
 import { useCouponStep } from "./use-coupon-step";
+import { useGiftStep } from "./use-gift-step";
 import {
   clearUsedCode,
   codeFromSearch,
@@ -204,6 +205,7 @@ function BookingContentInner() {
   const tServiceStep = useTranslations("booking.serviceStep");
   const tConfirmStep = useTranslations("booking.confirmStep");
   const tResume = useTranslations("booking.resume");
+  const tGift = useTranslations("booking.giftStep");
   const { push } = useRouter();
   const searchParams = useSearchParams();
   const get = searchParams.get.bind(searchParams);
@@ -453,6 +455,12 @@ function BookingContentInner() {
     onBookingNotOpen: () => updateLocal({ settled: null }),
   });
 
+  const gift = useGiftStep({
+    active: currentStepId === "confirm",
+    tierId: selectedTierId,
+  });
+  const byGift = gift.view.line === "applied";
+
   // The booking is made and waits for its payment: the steps before are no
   // longer hers to change (the next press pays THAT booking), so Back is closed
   // and what is offered is a new booking, which lets go of this one first.
@@ -585,7 +593,7 @@ function BookingContentInner() {
     // A question about the coupon is in flight: the code she would send is not
     // the one on screen yet. The button is off for this; a press that got in
     // anyway is not taken.
-    if (coupon.view.busy) return;
+    if (coupon.view.busy || gift.view.line === "checking") return;
     confirming.current = true;
     dispatch({ type: "CONFIRM_START" });
     updateLocal({ slotTaken: false, hourPassed: false, confirmProblem: null });
@@ -594,7 +602,7 @@ function BookingContentInner() {
     // is told to expect exactly that. None when she holds none, it failed or
     // she removed it.
     const couponInPlay =
-      coupon.view.codeToSend && coupon.view.chargeCents !== null
+      !byGift && coupon.view.codeToSend && coupon.view.chargeCents !== null
         ? {
             code: coupon.view.codeToSend,
             beaten: coupon.view.beaten,
@@ -618,6 +626,7 @@ function BookingContentInner() {
         // Only a coupon whose answer is on screen: none when she removed it or
         // it failed.
         coupon: couponInPlay,
+        giftCode: byGift ? gift.view.code : null,
         // A booking written afresh has an id the form has never seen.
         onBookingMade: (madeId) => updateLocal({ bookingId: madeId }),
       });
@@ -651,6 +660,9 @@ function BookingContentInner() {
       coupon.recheck({ bookingId: fx.bookingId });
     }
 
+    if (result.kind === "giftRefused") gift.refuse(result.reason);
+    if (result.kind === "giftPaid") gift.spent();
+
     // The coupon applied when she pressed the button is the one this booking
     // takes to the bank: noted, so the confirmation page forgets THAT one only.
     const used = usedCouponCode(coupon.view, fx.next);
@@ -682,6 +694,16 @@ function BookingContentInner() {
 
       case "redsys":
         setRedsysForm(next.formData);
+        return;
+
+      case "giftPaid":
+        push(
+          `/booking/confirmation?paid=gift&service=${encodeURIComponent(serviceLabel)}` +
+            (selectedDate
+              ? `&date=${encodeURIComponent(localDateStr(selectedDate))}`
+              : "") +
+            (selectedTime ? `&time=${encodeURIComponent(selectedTime)}` : ""),
+        );
         return;
 
       // Paid already (another tab, the back button after paying): the page that
@@ -723,6 +745,16 @@ function BookingContentInner() {
     <div className="flex flex-col gap-4">
       <StepIndicator current={step} steps={activeSteps} />
 
+      {/* The steps before the last one show prices: she knows it is counted. */}
+      {gift.held && currentStepId !== "confirm" && (
+        <p
+          role="status"
+          className="bg-sand-100 text-petroleum-600 rounded-xl px-4 py-3 text-sm"
+        >
+          {tGift("held")}
+        </p>
+      )}
+
       <BookingStepRenderer
         currentStepId={currentStepId}
         selectedService={selectedService}
@@ -748,6 +780,7 @@ function BookingContentInner() {
         selectedTierLabel={selectedTierLabel}
         marketingOn={Boolean(user) && marketingOn}
         coupon={coupon}
+        gift={gift}
       />
 
       {resumeView.phase === "notice" &&
@@ -783,7 +816,9 @@ function BookingContentInner() {
                 ? tConfirmStep("paymentTryAgain")
                 : confirmProblem === "couponNotApplied"
                   ? tConfirmStep("couponNotApplied")
-                  : tConfirmStep("confirmFailed")}
+                  : confirmProblem === "giftNotApplied"
+                    ? tConfirmStep("giftNotApplied")
+                    : tConfirmStep("confirmFailed")}
         </p>
       )}
 
@@ -832,7 +867,8 @@ function BookingContentInner() {
           // to the bank waits for the answer (the next server action queues
           // behind the check for up to three seconds, and the code it would
           // send is not the one on screen yet).
-          (currentStepId === "confirm" && coupon.view.busy)
+          (currentStepId === "confirm" &&
+            (coupon.view.busy || gift.view.line === "checking"))
         }
         canProceed={!!canProceed[currentStepId]}
         onBack={() => dispatch({ type: "SET_STEP", step: step - 1 })}

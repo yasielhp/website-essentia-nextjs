@@ -636,6 +636,7 @@
           "deposit": "Depósito online",
           "full": "Pago completo online",
           "bonus": "Bono",
+          "gift": "Tarjeta regalo",
           "none": "Sin pago"
         },
         "dialog": {

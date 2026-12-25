@@ -1,5 +1,6 @@
 import type { PaymentEntry } from "@/lib/bookings/refund-rules";
 import { holdsMoney } from "@/lib/payments/checkout-order";
+import { isPrepaid } from "@/lib/payments/amounts";
 
 /**
  * What an authorised Redsys payment is to the booking it arrives for.
@@ -35,6 +36,7 @@ const fromRedsys = (e: PaymentEntry) =>
  */
 function paidUnder(booking: {
   payment_status: string | null;
+  payment_mode?: string | null;
   stripe_session_id?: string | null;
   balance_settled_method?: string | null;
 }): string | null {
@@ -42,12 +44,16 @@ function paidUnder(booking: {
     return null;
   }
   if (booking.balance_settled_method) return null;
+  // Paid with a gift card (or a bonus): the column still holds the bank page
+  // she opened before, so its payment is money nobody asked for, not a repeat.
+  if (isPrepaid(booking.payment_mode)) return null;
   return booking.stripe_session_id ?? null;
 }
 
 export function judgeArrival(
   booking: {
     payment_status: string | null;
+    payment_mode?: string | null;
     amount_paid_eur: number | string | null;
     stripe_session_id?: string | null;
     balance_settled_method?: string | null;

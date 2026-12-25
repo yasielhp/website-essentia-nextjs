@@ -10,6 +10,8 @@ const card = {
   message: "Para ti, con cariño",
   code: "ESS-ABCDEFGH",
   expiresOn: "martes, 7 de diciembre de 2027",
+  redeemUrl:
+    "https://www.essentiawellnessclub.com/es/reserva?service=touch&treatment=espira#gift=ESS-ABCDEFGH",
 };
 
 describe("the gift card email", () => {
@@ -76,14 +78,31 @@ describe("the gift card email", () => {
     expect(html).toContain("A &amp; B");
   });
 
-  test("the treatment's picture goes over the card, and says nothing by itself", () => {
+  test("the treatment's picture goes behind the card's words, on plain petroleum", () => {
     const photo = "https://www.essentiawellnessclub.com/images/x.jpg";
     const html = giftCardEmail({ ...card, photo, locale: "es" });
-    expect(html).toContain(`<img src="${photo}" alt=""`);
-    expect(html.indexOf(photo)).toBeLessThan(html.indexOf("TARJETA REGALO"));
-    // Without one there is no empty frame: only the header's logo is left.
+    expect(html).toContain(`bgcolor="#103838" background="${photo}"`);
+    expect(html).toContain(`background-image:url('${photo}')`);
     const plain = giftCardEmail({ ...card, locale: "es" });
-    expect(plain.match(/<img/g)).toHaveLength(1);
+    expect(plain).toContain('bgcolor="#103838" style=');
+    expect(plain).not.toContain("background-image");
+    // The header's logo is the only picture that is one.
+    for (const email of [html, plain]) {
+      expect(email.match(/<img/g)).toHaveLength(1);
+    }
+  });
+
+  test("its button opens the booking form with the code, in both languages", () => {
+    for (const [locale, words] of [
+      ["es", "Canjear mi tarjeta"],
+      ["en", "Redeem my card"],
+    ] as const) {
+      const html = giftCardEmail({ ...card, locale });
+      expect(html).toContain(words);
+      expect(html).toContain(
+        `href="${card.redeemUrl.replaceAll("&", "&amp;")}"`,
+      );
+    }
   });
 
   test("no dedication prints no empty quotation", () => {

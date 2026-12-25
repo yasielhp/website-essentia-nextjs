@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
+import en from "../../../../../messages/en/dashboard.json";
+import es from "../../../../../messages/es/dashboard.json";
 import type { GiftCardView } from "@/lib/gifts/admin";
 import { GIFT_COPY, fill } from "../_lib/copy";
 import {
   canCancel,
-  canEditRecipient,
+  canEdit,
   canRedeem,
   canRestore,
   canResend,
@@ -18,6 +21,15 @@ import {
   restoreFlag,
   statusLabel,
 } from "../_lib/view";
+import type { GiftCardDetail } from "@/lib/gifts/admin";
+import { GiftEditForm } from "./gift-edit-form";
+import {
+  canChange,
+  GIFT_ROWS,
+  GiftHeader,
+  GiftRows,
+  GiftStrip,
+} from "./gift-sheet";
 import { GiftTable } from "./gift-table";
 
 const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
@@ -51,42 +63,82 @@ const card = (over: Partial<GiftCardView> = {}): GiftCardView => ({
 
 const render = (cards: GiftCardView[], locale: "es" | "en") =>
   renderToStaticMarkup(
-    <GiftTable
-      cards={cards}
-      copy={GIFT_COPY[locale]}
-      locale={locale}
-      busyId={null}
-      onRedeem={() => {}}
-      onResend={() => {}}
-      onCancel={() => {}}
-      onRestore={() => {}}
-      onEditRecipient={() => {}}
-    />,
+    <GiftTable cards={cards} copy={GIFT_COPY[locale]} locale={locale} />,
   );
+
+const detail = (over: Partial<GiftCardDetail> = {}): GiftCardDetail => ({
+  ...card(),
+  message: "Para ti",
+  createdAt: "2026-12-07T09:59:00.000Z",
+  tierId: "t-1",
+  redeemedBookingId: null,
+  deliverOnEditable: true,
+  ...over,
+});
+
+/** The page of a card with nothing being asked or changed. */
+const page = (over: Partial<GiftCardDetail>, locale: "es" | "en" = "es") => {
+  const said = { card: detail(over), copy: GIFT_COPY[locale] };
+  const nothing = () => {};
+  return renderToStaticMarkup(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Atlantic/Canary"
+      messages={{ dashboard: locale === "es" ? es : en }}
+    >
+      <GiftHeader
+        {...said}
+        busy={false}
+        onResend={nothing}
+        onCancel={nothing}
+      />
+      <GiftStrip {...said} locale={locale} />
+      <GiftRows
+        {...said}
+        locale={locale}
+        open={null}
+        panel={null}
+        onOpen={nothing}
+      />
+    </NextIntlClientProvider>,
+  );
+};
+
+/** What the buttons say, in their order (a button's text is split for its hover effect). */
+const buttons = (html: string) =>
+  html
+    .split("<button")
+    .slice(1)
+    .map((rest) =>
+      `<button${rest.slice(0, rest.indexOf("</button>"))}`
+        .replace(/<[^>]+>/g, "")
+        .trim(),
+    );
 
 describe("the gift cards table", () => {
   for (const locale of ["es", "en"] as const) {
-    test(`${locale}: code, treatment, people, status, delivery and expiry`, () => {
+    test(`${locale}: code, treatment, addresses, status and expiry, one line each; the rest is on the page`, () => {
       const html = render([card()], locale);
       const copy = GIFT_COPY[locale];
       for (const text of [
         "ESS-ABCDEFGH",
-        "12345678G001",
         "Espira",
-        "30 min",
-        "Ana Remitente",
-        "Lucía Destinataria",
         "ana@example.test",
         "lucia@example.test",
         copy.status.paid,
-        copy.delivery.immediate,
         copy.columns.code,
-        copy.columns.actions,
-        copy.redeem.action,
-        copy.resend.action,
-        copy.cancel.action,
       ]) {
         expect(html).toContain(text);
+      }
+      for (const text of [
+        "12345678G001",
+        "30 min",
+        "Ana Remitente",
+        "Lucía Destinataria",
+        copy.columns.delivery,
+        copy.delivery.immediate,
+      ]) {
+        expect(html).not.toContain(text);
       }
     });
   }
@@ -95,8 +147,8 @@ describe("the gift cards table", () => {
     const html = render(
       [
         card({
-          senderName: "<script>alert(1)</script>",
-          recipientName: '"><img src=x onerror=1>',
+          senderEmail: "<script>alert(1)</script>",
+          recipientEmail: '"><img src=x onerror=1>',
           treatmentName: "A & B",
         }),
       ],
@@ -106,76 +158,61 @@ describe("the gift cards table", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("A &amp; B");
-    // No link is made of an address.
-    expect(html).not.toContain("<a ");
+    // The only links are the row's own, in the table and on the phone.
+    expect((html.match(/<a /g) ?? []).length).toBe(2);
+    expect((html.match(/href="\/dashboard\/gifts\/g-1"/g) ?? []).length).toBe(
+      2,
+    );
     expect(html).not.toContain("mailto:");
   });
 
-  test("what each state offers: a paid or delivered card redeems, sends and cancels; a redeemed one only goes back; the rest nothing", () => {
-    const copy = GIFT_COPY.es;
-    const offers = (status: string) => {
-      const html = render([card({ status })], "es");
-      return {
-        redeem: html.includes(`>${copy.redeem.action}<`),
-        resend: html.includes(`>${copy.resend.action}<`),
-        cancel: html.includes(`>${copy.cancel.action}<`),
-        restore: html.includes(`>${copy.restore.action}<`),
-      };
-    };
-    for (const status of ["paid", "delivered"]) {
-      expect(offers(status)).toEqual({
-        redeem: true,
-        resend: true,
-        cancel: true,
-        restore: false,
-      });
-    }
-    expect(offers("redeemed")).toEqual({
-      redeem: false,
-      resend: false,
-      cancel: false,
-      restore: true,
-    });
-    for (const status of ["cancelled", "pending", "failed"]) {
-      expect(offers(status)).toEqual({
-        redeem: false,
-        resend: false,
-        cancel: false,
-        restore: false,
-      });
+  test("«Estado» is the first column and there is none of actions; no button at all", () => {
+    for (const locale of ["es", "en"] as const) {
+      const c = GIFT_COPY[locale].columns;
+      const html = render([card()], locale);
+      expect(
+        [...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map(
+          (m) => m[1],
+        ),
+      ).toEqual([c.status, c.code, c.treatment, c.from, c.to, c.expires]);
+      expect(html).not.toContain("<button");
     }
   });
 
-  test("the payment has its own column: pending for an order nobody paid, which has no state yet, and paid for the rest", () => {
+  test("each row is the link to its card's page, named by its code or, unpaid, by its order", () => {
+    const html = render(
+      [card(), card({ id: "g-2", code: null, status: "pending" })],
+      "es",
+    );
+    expect(html).toContain('href="/dashboard/gifts/g-1"');
+    expect(html).toContain('href="/dashboard/gifts/g-2"');
+    expect(html).toContain('aria-label="Abrir la tarjeta ESS-ABCDEFGH"');
+    expect(html).toContain('aria-label="Abrir la tarjeta 12345678G001"');
+    expect(html).toContain("data-row-link");
+  });
+
+  test("no payment column: an order nobody paid is «Pendiente» in its state", () => {
     for (const locale of ["es", "en"] as const) {
-      const { payment, status: states } = GIFT_COPY[locale];
-      for (const status of [
-        "pending",
-        "failed",
-        "paid",
-        "delivered",
-        "redeemed",
-        "cancelled",
-      ]) {
+      const { status: states } = GIFT_COPY[locale];
+      for (const [status, words] of [
+        ["pending", states.pending],
+        ["failed", states.pending],
+        ["paid", states.paid],
+        ["delivered", states.delivered],
+        ["redeemed", states.redeemed],
+        ["cancelled", states.cancelled],
+      ] as const) {
         const html = render([card({ status })], locale);
-        const unpaid = isUnpaid({ status });
         // In the table and in the phone's list.
-        const count = (text: string) =>
-          html.split(`>${text}</span>`).length - 1;
-        expect(count(payment.pending)).toBe(unpaid ? 2 : 0);
-        expect(count(payment.paid)).toBe(unpaid ? 0 : 2);
-        const state = states[status as keyof typeof states];
-        if (state) expect(count(state)).toBe(2);
-        else expect(html).not.toContain(`>${status}<`);
+        expect(html.split(`>${words}</span>`)).toHaveLength(3);
       }
     }
   });
 
-  test("a cancelled card says the money goes back by hand, under the code's order", () => {
+  test("a cancelled card says the money goes back by hand", () => {
     for (const locale of ["es", "en"] as const) {
       const html = render([card({ status: "cancelled" })], locale);
       expect(html).toContain(GIFT_COPY[locale].flags.cancelled);
-      expect(html).toContain("12345678G001");
     }
   });
 
@@ -185,10 +222,12 @@ describe("the gift cards table", () => {
       const copy = GIFT_COPY[locale];
       expect(html).toContain("<table");
       for (const label of Object.values(copy.columns)) {
+        if (label === copy.columns.delivery || label === copy.columns.payment)
+          continue;
         expect(html).toContain(`>${label}</th>`);
       }
       expect(html).toContain(copy.empty);
-      expect(html).not.toContain("<button");
+      expect(html).not.toContain("<a ");
     }
   });
 
@@ -197,12 +236,10 @@ describe("the gift cards table", () => {
     const phone = html.slice(html.indexOf("<ul"));
     for (const text of [
       "ESS-ABCDEFGH",
-      "Espira · 30 min",
-      "Ana Remitente (ana@example.test)",
-      "Lucía Destinataria (lucia@example.test)",
+      "Espira",
+      "ana@example.test",
+      "lucia@example.test",
       GIFT_COPY.es.status.paid,
-      `>${GIFT_COPY.es.redeem.action}<`,
-      `>${GIFT_COPY.es.cancel.action}<`,
     ]) {
       expect(phone).toContain(text);
     }
@@ -212,10 +249,7 @@ describe("the gift cards table", () => {
     const order = "12345678D001";
     for (const locale of ["es", "en"] as const) {
       const copy = GIFT_COPY[locale];
-      const html = render(
-        [card({ paidMethod: "cash", redsysOrder: order })],
-        locale,
-      );
+      const html = page({ paidMethod: "cash", redsysOrder: order }, locale);
       expect(html).toContain(
         fill(copy.paidAtCentre, { method: copy.methods.cash }),
       );
@@ -230,61 +264,12 @@ describe("the gift cards table", () => {
     }
   });
 
-  test("a button that waits while another call runs", () => {
-    const html = renderToStaticMarkup(
-      <GiftTable
-        cards={[card(), card({ id: "g-2", status: "redeemed" })]}
-        copy={GIFT_COPY.es}
-        locale="es"
-        busyId="g-1"
-        onRedeem={() => {}}
-        onResend={() => {}}
-        onCancel={() => {}}
-        onRestore={() => {}}
-        onEditRecipient={() => {}}
-      />,
-    );
-    // paid: redeem, resend, fix the email, cancel; redeemed: restore. All
-    // five wait, in the table and in the phone's cards.
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(10);
-  });
-
-  test("«Corregir correo» is offered on a card that still works, in both languages", () => {
-    expect(GIFT_COPY.es.recipient.action).toBe("Corregir correo");
-    for (const locale of ["es", "en"] as const) {
-      const action = `>${GIFT_COPY[locale].recipient.action}<`;
-      for (const status of ["paid", "delivered"]) {
-        expect(render([card({ status })], locale)).toContain(action);
-      }
-      expect(render([card({ expired: true })], locale)).not.toContain(action);
-      for (const status of ["redeemed", "cancelled", "pending", "failed"]) {
-        expect(render([card({ status })], locale)).not.toContain(action);
-      }
-    }
-    expect(canEditRecipient({ status: "paid", expired: false })).toBe(true);
-    expect(canEditRecipient({ status: "delivered", expired: true })).toBe(
-      false,
-    );
-    expect(canEditRecipient({ status: "redeemed", expired: false })).toBe(
-      false,
-    );
-  });
-
-  test("an expired card is neither redeemed nor sent again", () => {
-    const html = render(
-      [card({ expired: true, resendable: false, status: "delivered" })],
-      "es",
-    );
-    expect(html).not.toContain(`>${GIFT_COPY.es.redeem.action}<`);
-    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
-  });
-
-  test("a redeemed card whose booking was cancelled says so beside «Reponer», in both languages", () => {
+  test("a redeemed card whose booking was cancelled says so under its status, in both languages", () => {
     expect(GIFT_COPY.es.flags.bookingCancelled).toBe(
-      "Reserva cancelada: revisar Reponer",
+      "Reserva cancelada: revisa si se repone",
     );
     expect(GIFT_COPY.en.flags.bookingCancelled).toBe(
-      "Booking cancelled: check Put back",
+      "Booking cancelled: check whether to put it back",
     );
     for (const locale of ["es", "en"] as const) {
       const copy = GIFT_COPY[locale];
@@ -292,12 +277,8 @@ describe("the gift cards table", () => {
         [card({ status: "redeemed", redeemedBooking: "cancelled" })],
         locale,
       );
-      const restoreAt = html.indexOf(`>${copy.restore.action}<`);
-      const flagAt = html.indexOf(copy.flags.bookingCancelled);
-      expect(restoreAt).toBeGreaterThan(0);
-      // In the same cell, right after the button.
-      expect(flagAt).toBeGreaterThan(restoreAt);
-      expect(html.slice(restoreAt, flagAt)).not.toContain("<td");
+      // In the table and on the phone.
+      expect(html.split(copy.flags.bookingCancelled)).toHaveLength(3);
 
       const unread = render(
         [card({ status: "redeemed", redeemedBooking: "unreadable" })],
@@ -307,19 +288,7 @@ describe("the gift cards table", () => {
 
       const standing = render([card({ status: "redeemed" })], locale);
       expect(standing).not.toContain(copy.flags.bookingCancelled);
-      expect(standing).not.toContain("data-restore-flag");
     }
-  });
-
-  test("a card set for a later day offers no «Reenviar»: it goes by itself on its day", () => {
-    const html = render(
-      [card({ deliverOn: "2026-12-24", resendable: false })],
-      "es",
-    );
-    expect(html).not.toContain(`>${GIFT_COPY.es.resend.action}<`);
-    // It can still be redeemed or cancelled.
-    expect(html).toContain(`>${GIFT_COPY.es.redeem.action}<`);
-    expect(html).toContain(`>${GIFT_COPY.es.cancel.action}<`);
   });
 
   test("a card nobody knows was sent says so, and so does a differing amount", () => {
@@ -343,6 +312,105 @@ describe("the gift cards table", () => {
       "utf8",
     );
     expect(source).not.toMatch(/€/);
+  });
+});
+
+describe("a card's own page", () => {
+  const changes = (over: Partial<GiftCardDetail>) =>
+    GIFT_ROWS.filter((row) => canChange(detail(over), row));
+
+  test("«Reenviar» and «Anular» at the top, no «Editar», and «Cambiar» at the end of each line that can change", () => {
+    for (const locale of ["es", "en"] as const) {
+      const copy = GIFT_COPY[locale];
+      const change = (locale === "es" ? es : en).bookings.form.change;
+      const said = buttons(page({}, locale));
+      expect(said).toHaveLength(2 + GIFT_ROWS.length);
+      expect(said[0]).toContain(copy.resend.action);
+      expect(said[1]).toContain(copy.cancel.action);
+      expect(said.slice(2)).toEqual(GIFT_ROWS.map(() => change));
+    }
+  });
+
+  test("what each state lets change", () => {
+    expect(changes({ status: "paid" })).toEqual([...GIFT_ROWS]);
+    expect(changes({ status: "delivered", deliverOnEditable: false })).toEqual([
+      "status",
+      "to",
+      "from",
+      "message",
+    ]);
+    // Put back, and nothing else.
+    expect(changes({ status: "redeemed" })).toEqual(["status"]);
+    for (const status of ["cancelled", "pending", "failed"]) {
+      expect(changes({ status })).toEqual([]);
+      expect(page({ status })).not.toContain("<button");
+    }
+    // Past its last day only the cancellation is left.
+    const expired = { expired: true, resendable: false };
+    expect(changes(expired)).toEqual([]);
+    expect(buttons(page(expired))).toHaveLength(1);
+    // Set for a later day: it goes by itself.
+    expect(buttons(page({ resendable: false })).join()).not.toContain(
+      GIFT_COPY.es.resend.action,
+    );
+  });
+
+  test("everything known about it once, its state first among the lines, and the booking it was redeemed for", () => {
+    const copy = GIFT_COPY.es;
+    const html = page({});
+    for (const text of [
+      "Espira · 30 min",
+      "70",
+      "Lucía Destinataria · lucia@example.test",
+      "Ana Remitente · ana@example.test",
+      "Para ti",
+      copy.detail.dedication,
+      copy.detail.created,
+      copy.delivery.immediate,
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html.split(copy.status.paid)).toHaveLength(2);
+    expect(html.indexOf(copy.status.paid)).toBeLessThan(
+      html.indexOf("Lucía Destinataria"),
+    );
+    expect(html).not.toContain("/dashboard/bookings/");
+    const redeemed = page({
+      status: "redeemed",
+      redeemedAt: "2026-12-20T10:00:00Z",
+      redeemedBookingId: "b-1",
+    });
+    expect(redeemed).toContain('href="/dashboard/bookings/b-1"');
+    expect(redeemed).toContain("20 de diciembre de 2026");
+  });
+
+  test("each line asks only for its own fields; the sender's address is never one", () => {
+    const form = (
+      row: Parameters<typeof GiftEditForm>[0]["row"],
+      over: Partial<GiftCardDetail> = {},
+    ) =>
+      renderToStaticMarkup(
+        <GiftEditForm
+          card={detail(over)}
+          row={row}
+          title="—"
+          copy={GIFT_COPY.es}
+          busy={false}
+          onSave={() => {}}
+          onBack={() => {}}
+        />,
+      );
+    const names = (html: string) =>
+      [...html.matchAll(/name="(\w+)"/g)].map((m) => m[1]);
+    expect(names(form("to"))).toEqual(["recipientName", "recipientEmail"]);
+    expect(names(form("from"))).toEqual(["senderName"]);
+    expect(names(form("message"))).toEqual(["message"]);
+    expect(names(form("delivery"))).toEqual(["deliverOn"]);
+    expect(form("from")).not.toContain("ana@example.test");
+    expect(form("to")).not.toContain(GIFT_COPY.es.edit.sent);
+    expect(form("to", { deliveredAt: "2026-12-07T10:00:00Z" })).toContain(
+      GIFT_COPY.es.edit.sent,
+    );
   });
 });
 
@@ -372,9 +440,7 @@ describe("what the screen says about a card", () => {
       expect(placeholders(GIFT_COPY[language].restore.prompt)).toEqual([
         "code",
       ]);
-      expect(placeholders(GIFT_COPY[language].recipient.prompt)).toEqual([
-        "code",
-      ]);
+      expect(placeholders(GIFT_COPY[language].openRow)).toEqual(["code"]);
       expect(placeholders(GIFT_COPY[language].cancel.doneDesk)).toEqual([
         "amount",
       ]);
@@ -440,6 +506,9 @@ describe("what the screen says about a card", () => {
   });
 
   test("who may be redeemed and sent again", () => {
+    expect(canEdit({ status: "paid", expired: false })).toBe(true);
+    expect(canEdit({ status: "delivered", expired: true })).toBe(false);
+    expect(canEdit({ status: "redeemed", expired: false })).toBe(false);
     expect(canRedeem({ status: "paid", expired: false })).toBe(true);
     expect(canRedeem({ status: "delivered", expired: false })).toBe(true);
     expect(canRedeem({ status: "paid", expired: true })).toBe(false);
@@ -483,24 +552,16 @@ describe("what the screen says about a card", () => {
     ).toEqual(["pending", "failed"]);
   });
 
-  test("the filters, by payment and by state, each one asked only when in use", () => {
+  test("the filter by state: pending takes in the refused, and an empty one asks nothing", () => {
     const cards = ["pending", "failed", "paid", "delivered", "cancelled"].map(
       (status) => ({ status }),
     );
     const left = (filters: Parameters<typeof filterGifts>[1]) =>
       filterGifts(cards, filters).map(({ status }) => status);
     expect(left({})).toHaveLength(5);
-    expect(left({ payment: "", status: "" })).toHaveLength(5);
-    expect(left({ payment: "pending" })).toEqual(["pending", "failed"]);
-    expect(left({ payment: "paid" })).toEqual([
-      "paid",
-      "delivered",
-      "cancelled",
-    ]);
-    expect(left({ payment: "paid", status: "delivered" })).toEqual([
-      "delivered",
-    ]);
-    expect(left({ payment: "pending", status: "paid" })).toEqual([]);
+    expect(left({ status: "" })).toHaveLength(5);
+    expect(left({ status: "pending" })).toEqual(["pending", "failed"]);
+    expect(left({ status: "delivered" })).toEqual(["delivered"]);
   });
 
   test("who may be cancelled and who may be put back", () => {
@@ -528,6 +589,7 @@ describe("what the screen says about a card", () => {
         "scheduled",
         "in_progress",
         "not_editable",
+        "day_locked",
         "not_giftable",
         "price_changed",
         "rate_limited",

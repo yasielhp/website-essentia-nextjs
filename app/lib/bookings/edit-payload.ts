@@ -45,7 +45,7 @@ export const editPayloadSchema = z.strictObject({
     .enum(["pending", "deposit_paid", "paid", "failed", "refunded"])
     .optional(),
   payment_mode: z
-    .enum(["deposit", "full", "bonus", "none"])
+    .enum(["deposit", "full", "bonus", "gift", "none"])
     .nullable()
     .optional(),
   amount_paid_eur: money.optional(),

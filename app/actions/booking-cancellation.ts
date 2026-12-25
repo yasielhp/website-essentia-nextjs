@@ -18,6 +18,7 @@ import {
   settleRefundOnCancel,
 } from "@/lib/bookings/refunds";
 import { settleBonusOnCancel } from "@/lib/bonuses/settle";
+import { settleGiftOnCancel } from "@/lib/gifts/settle";
 import { readClientDuration } from "@/lib/session-types/announced-read";
 
 const SELECT =
@@ -85,6 +86,8 @@ export async function fetchCancellableBooking(
     // And says what happens to a bonus session: back to the bonus in time,
     // lost inside the last 24 hours.
     bonusSession: booking.payment_mode === "bonus",
+    // And of a gift card, by the same rule.
+    giftSession: booking.payment_mode === "gift",
   };
 }
 
@@ -112,6 +115,8 @@ export async function cancelBookingByToken(
   refundEur?: number | null;
   /** The session was drawn from a bonus and went back to it. */
   bonusReturned?: boolean;
+  /** The gift card that paid for it works again. */
+  giftReturned?: boolean;
 }> {
   if (!token) return { ok: false, reason: "not_found" };
 
@@ -173,6 +178,14 @@ export async function cancelBookingByToken(
   const bonus = await settleBonusOnCancel({
     bookingId: booking.id,
     source: "client_link",
+    actorRole: "client",
+    date: booking.date,
+    time: booking.time,
+    now,
+  });
+
+  const gift = await settleGiftOnCancel({
+    bookingId: booking.id,
     actorRole: "client",
     date: booking.date,
     time: booking.time,
@@ -312,5 +325,6 @@ export async function cancelBookingByToken(
     ok: true,
     refundEur: refund.owed ? refund.amountEur : null,
     bonusReturned: bonus.bonus && bonus.returned,
+    giftReturned: gift.returned,
   };
 }

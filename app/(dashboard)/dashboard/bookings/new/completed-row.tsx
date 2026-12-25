@@ -10,7 +10,8 @@ export function CompletedRow({
 }: {
   label: string;
   value: string;
-  onEdit: () => void;
+  /** None: an answer that cannot be changed, with no «Cambiar». */
+  onEdit?: () => void;
 }) {
   const t = useTranslations("dashboard.bookings.form");
   return (
@@ -24,13 +25,15 @@ export function CompletedRow({
           {value}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onEdit}
-        className="text-petroleum-400 hover:text-petroleum-700 shrink-0 text-xs transition-colors"
-      >
-        {t("change")}
-      </button>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="text-petroleum-400 hover:text-petroleum-700 shrink-0 text-xs transition-colors"
+        >
+          {t("change")}
+        </button>
+      )}
     </div>
   );
 }

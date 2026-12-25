@@ -6,14 +6,14 @@ import { selectInChunks } from "@/lib/chunk-ids";
 import { isResendable, readGift, resendCard } from "@/lib/gifts/delivery";
 import type { GiftDeskMethod } from "@/lib/gifts/desk-schema";
 import { canaryToday, giftSearchOf } from "@/lib/gifts/rules";
-import { giftAddressSchema } from "@/lib/gifts/schema";
+import { giftPurchaseSchema } from "@/lib/gifts/schema";
 import { asTeam, type TeamCall, type TeamFailure } from "@/lib/gifts/team-call";
 
 /**
  * What the team does with gift cards in the dashboard: see them (and find one
- * by its code or bank order), mark one redeemed, cancel one (the 14-day
+ * by its code or bank order), open one, mark it redeemed, cancel it (the 14-day
  * withdrawal), put a redeemed one back (its session was cancelled in time),
- * correct the recipient's address, and send a card again. Admin and staff only
+ * edit what is written on it, and send it again. Admin and staff only
  * (`asTeam`), decided on the server in every call. The thin Server Actions are in
  * `app/actions/gifts.ts`; this is the logic, so a test can run it.
  *
@@ -140,6 +140,8 @@ type Row = {
 
 const LIST_FIELDS =
   "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, locale, redsys_order, deliver_on, expires_at, paid_at, delivered_at, redeemed_at, amount_paid_cents, payment_flag, receipt_claimed_at, delivery_claimed_at, redeemed_booking_id, paid_method";
+
+const DETAIL_FIELDS = `${LIST_FIELDS}, message, created_at, tier_id`;
 
 const PAID_STATES = ["paid", "delivered", "redeemed"];
 
@@ -313,6 +315,83 @@ export async function listGiftCardsCore(
   return run.done ? run.value : { ok: false, error: run.error };
 }
 
+// ── One card ──────────────────────────────────────────────────────────────
+
+/** A card as its own page gets it: the list's view and what only the page shows. */
+export type GiftCardDetail = GiftCardView & {
+  /** The dedication, which the list never carries. */
+  message: string | null;
+  createdAt: string | null;
+  /** Its session type, whose free hours the page offers. */
+  tierId: string;
+  /** The booking a redeemed card was used for, when one was said. */
+  redeemedBookingId: string | null;
+  /** Paid and nobody has begun to send it: its delivery day may still change. */
+  deliverOnEditable: boolean;
+};
+
+export type GiftCardReply =
+  | { ok: true; card: GiftCardDetail }
+  | { ok: false; error: TeamFailure | "not_found" };
+
+const cardInput = z.strictObject({ id: z.guid() });
+
+/**
+ * One card by its id, whatever its state. A text that is no id is `not_found`
+ * like an id nobody has: it is an address somebody typed.
+ */
+export async function getGiftCardCore(
+  accessToken: string | null,
+  input: unknown,
+): Promise<GiftCardReply> {
+  const run = await asTeam(
+    accessToken,
+    CALL_DEADLINE_MS,
+    "card",
+    async ({ db }): Promise<GiftCardReply> => {
+      const parsed = cardInput.safeParse(input);
+      if (!parsed.success) return { ok: false, error: "not_found" };
+
+      const { data, error } = await db
+        .from("gift_cards")
+        .select(DETAIL_FIELDS)
+        .eq("id", parsed.data.id)
+        .maybeSingle();
+      if (error) throw new Error("read");
+      if (!data) return { ok: false, error: "not_found" };
+      const row = data as unknown as Row & {
+        message: string | null;
+        created_at: string | null;
+        tier_id: string;
+      };
+      const statuses = await readLinkedBookings(db, [row]);
+      return {
+        ok: true,
+        card: {
+          ...toGiftView(
+            row,
+            new Date(),
+            statuses === null
+              ? null
+              : row.redeemed_booking_id
+                ? statuses.get(row.redeemed_booking_id)
+                : undefined,
+          ),
+          message: row.message ?? null,
+          createdAt: row.created_at ?? null,
+          tierId: row.tier_id,
+          redeemedBookingId: row.redeemed_booking_id ?? null,
+          deliverOnEditable:
+            row.status === "paid" &&
+            (row.delivery_claimed_at ?? null) === null &&
+            (row.delivered_at ?? null) === null,
+        },
+      };
+    },
+  );
+  return run.done ? run.value : { ok: false, error: run.error };
+}
+
 /**
  * The line a booking's history gets when a card is redeemed for it or put
  * back. NEVER THE CARD'S CODE: the code is what entitles its holder to a
@@ -321,8 +400,8 @@ export async function listGiftCardsCore(
  * order instead, the number the gifts list shows under each code (not personal
  * data, and worth nothing to redeem); the card's id travels in the payload.
  */
-function giftHistoryLine(
-  what: "canjeada" | "repuesta",
+export function giftHistoryLine(
+  what: "canjeada" | "repuesta" | "no repuesta",
   order: string | null,
 ): string {
   return `Tarjeta regalo ${what}${order ? ` (pedido ${order})` : ""}`;
@@ -731,15 +810,31 @@ export async function resendGiftCardCore(
   return run.done ? run.value : { ok: false, error: run.error };
 }
 
-// ── Correcting the recipient's address ────────────────────────────────────
+// ── Editing a card ────────────────────────────────────────────────────────
 
-const recipientInput = z.strictObject({
+const fields = giftPurchaseSchema.shape;
+
+/**
+ * What the team may change: who it is for and from, the address it goes to,
+ * the dedication and, while nobody has begun to send it, its day. The fields of
+ * a purchase, judged by the purchase's own rules; never what it gives, its
+ * price, its code, its expiry or the sender's address.
+ */
+const updateInput = z.strictObject({
   id: z.guid(),
-  /** The address the card goes to: the purchase's own rule (`giftAddressSchema`). */
-  email: giftAddressSchema,
+  recipientName: fields.recipientName,
+  recipientEmail: fields.recipientEmail,
+  senderName: fields.senderName,
+  /** Empty is none. */
+  message: fields.message.unwrap(),
+  /**
+   * Sent ONLY when it changes: the purchase's rule refuses a day gone by, and
+   * an old card must still be editable.
+   */
+  deliverOn: fields.deliverOn.optional(),
 });
 
-export type RecipientReply =
+export type UpdateReply =
   | { ok: true }
   | {
       ok: false;
@@ -750,78 +845,112 @@ export type RecipientReply =
         /** Redeemed, cancelled or never paid: the card goes to nobody now. */
         | "not_editable"
         /** Past its last day. */
-        | "expired";
+        | "expired"
+        /** The card is sent, or being sent: its day is history. */
+        | "day_locked";
     };
 
-/** The states whose recipient may still be corrected: a card that still works. */
-const RECIPIENT_EDITABLE = ["paid", "delivered"];
+/** The states a card may still be edited in: a card that still works. */
+const EDITABLE = ["paid", "delivered"];
 
 /**
- * Corrects the address a card is sent to (the buyer typed it wrong, and the
- * Terms promise to send it again), on a card that is paid or delivered and
- * not past its last day: never one redeemed, cancelled, unpaid or expired.
- * ONE conditional update of `recipient_email` alone (still in those states,
- * still valid today), so a card redeemed or cancelled a moment earlier is not
- * touched. A card not yet sent goes to the new address on its day (the cron
- * reads the address when it sends); one already sent is sent there with
- * «Reenviar», which the screen offers next.
+ * Edits a card that is paid or delivered and not past its last day: never one
+ * redeemed, cancelled, unpaid or expired. ONE conditional update (still in
+ * those states, still valid today), so a card redeemed or cancelled a moment
+ * earlier is not touched. A new delivery day asks, in that same statement, that
+ * the card is still unsent and unclaimed: the cron may be sending it. The
+ * delivery stamps are never written, so nothing is sent again by itself; a card
+ * already sent shows the changes when «Reenviar» is pressed.
  *
- * THE AUDIT LINE NAMES NO ADDRESS: the table has no history of its own (a
+ * THE AUDIT LINE NAMES NOBODY: the table has no history of its own (a
  * migration if the owner wants one), so the trace is one server log line with
- * the card's id and the team member's id, and `updated_at`. The address is a
- * third person's, given by somebody else: it is never logged, old or new.
+ * the card's id and the team member's id, and `updated_at`. What is written on
+ * a card is two people's: it is never logged, old or new.
  */
-export async function updateRecipientEmailCore(
+export async function updateGiftCardCore(
   accessToken: string | null,
   input: unknown,
-): Promise<RecipientReply> {
+): Promise<UpdateReply> {
   const run = await asTeam(
     accessToken,
     CALL_DEADLINE_MS,
-    "recipient",
-    async (call): Promise<RecipientReply> => {
-      const parsed = recipientInput.safeParse(input);
+    "update",
+    async (call): Promise<UpdateReply> => {
+      const parsed = updateInput.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" };
-      const { id, email } = parsed.data;
+      const edit = parsed.data;
+      const { id, deliverOn } = edit;
+      const newDay = deliverOn !== undefined;
       const today = canaryToday();
 
       const { data, error } = await call.db
         .from("gift_cards")
-        .select("id, status, expires_at")
+        .select("status, expires_at, delivery_claimed_at, delivered_at")
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("read");
       const card = data as {
-        id: string;
         status: string;
         expires_at: string | null;
+        delivery_claimed_at: string | null;
+        delivered_at: string | null;
       } | null;
       if (!card) return { ok: false, error: "not_found" };
-      if (!RECIPIENT_EDITABLE.includes(card.status)) {
+      if (!EDITABLE.includes(card.status)) {
         return { ok: false, error: "not_editable" };
       }
       if (card.expires_at === null || card.expires_at < today) {
         return { ok: false, error: "expired" };
       }
+      if (newDay) {
+        if (
+          card.status !== "paid" ||
+          (card.delivery_claimed_at ?? null) !== null ||
+          (card.delivered_at ?? null) !== null
+        ) {
+          return { ok: false, error: "day_locked" };
+        }
+        // Never a day on which the card no longer works.
+        if (deliverOn !== null && deliverOn > card.expires_at) {
+          return { ok: false, error: "invalid" };
+        }
+      }
 
       call.wrote = true;
-      const { data: taken, error: writeError } = await call.db
+      const update = call.db
         .from("gift_cards")
         .update({
-          recipient_email: email,
+          recipient_name: edit.recipientName,
+          recipient_email: edit.recipientEmail.toLowerCase(),
+          sender_name: edit.senderName,
+          message: edit.message || null,
+          ...(newDay ? { deliver_on: deliverOn } : {}),
           updated_at: new Date().toISOString(),
         })
         .eq("id", id)
-        .in("status", RECIPIENT_EDITABLE)
-        .gte("expires_at", today)
-        .select("id");
+        .in("status", EDITABLE)
+        .gte("expires_at", today);
+      const { data: taken, error: writeError } = await (
+        newDay
+          ? update
+              .eq("status", "paid")
+              .is("delivery_claimed_at", null)
+              .is("delivered_at", null)
+          : update
+      ).select("id");
       if (writeError) throw new Error("write");
       if (((taken ?? []) as unknown[]).length === 0) {
-        // Redeemed, cancelled or gone between the read and the write.
-        return { ok: false, error: "not_editable" };
+        // Changed between the read and the write: say what stopped it.
+        const now = await readStatus(call.db, id);
+        if (now === "gone") return { ok: false, error: "not_found" };
+        return {
+          ok: false,
+          error:
+            newDay && EDITABLE.includes(now) ? "day_locked" : "not_editable",
+        };
       }
       console.info(
-        `[gifts] the recipient address of gift ${id} was corrected by team member ${call.team.userId}`,
+        `[gifts] gift ${id} was edited by team member ${call.team.userId}`,
       );
       return { ok: true };
     },

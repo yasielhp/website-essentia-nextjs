@@ -32,6 +32,7 @@ export function CancelContent() {
   const [refundEur, setRefundEur] = useState<number | null>(null);
   // A session drawn from a bonus that went back to it.
   const [bonusReturned, setBonusReturned] = useState(false);
+  const [giftReturned, setGiftReturned] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +62,7 @@ export function CancelContent() {
       const result = await cancelBookingByToken(token, locale as "en" | "es");
       setRefundEur(result.refundEur ?? null);
       setBonusReturned(result.bonusReturned === true);
+      setGiftReturned(result.giftReturned === true);
       setScreen(
         result.ok
           ? "done"
@@ -95,7 +97,9 @@ export function CancelContent() {
         ? t("confirm.bodyRefund", { amount: price(booking.refundEur) })
         : booking?.bonusSession
           ? t("confirm.bodyBonus")
-          : t("confirm.body"),
+          : booking?.giftSession
+            ? t("confirm.bodyGift")
+            : t("confirm.body"),
     },
     done: {
       title: t("done.heading"),
@@ -103,12 +107,18 @@ export function CancelContent() {
         ? t("done.bodyRefund", { amount: price(refundEur) })
         : bonusReturned
           ? t("done.bodyBonus")
-          : t("done.body"),
+          : giftReturned
+            ? t("done.bodyGift")
+            : t("done.body"),
     },
     // Inside the 24 hours a bonus session is lost: said before she calls.
     late: {
       title: t("late.heading"),
-      body: booking?.bonusSession ? t("late.bodyBonus") : t("late.body"),
+      body: booking?.bonusSession
+        ? t("late.bodyBonus")
+        : booking?.giftSession
+          ? t("late.bodyGift")
+          : t("late.body"),
     },
     already: { title: t("already.heading"), body: t("already.body") },
     missing: { title: t("missing.heading"), body: t("missing.body") },

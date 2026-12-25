@@ -6,7 +6,15 @@ import es from "../../../../../messages/es/booking.json";
 import type { PreviewCouponOk } from "@/lib/coupons/preview";
 import { priceBlock } from "@/lib/coupons/step-price";
 import type { CouponView } from "@/lib/coupons/step-state";
+import type { GiftView } from "../use-gift-step";
 import { PriceSummary } from "./price-summary";
+
+const NO_GIFT: GiftView = {
+  line: "prompt",
+  code: null,
+  error: null,
+  treatment: null,
+};
 
 const VIEW: CouponView = {
   line: "prompt",
@@ -47,10 +55,12 @@ function render(
     normal = { listEur: 70, chargeEur: 70 },
     onlinePercent = 0,
     locale = "es",
+    gift = NO_GIFT,
   }: {
     normal?: { listEur: number; chargeEur: number } | null;
     onlinePercent?: number;
     locale?: "es" | "en";
+    gift?: GiftView;
   } = {},
 ) {
   const merged = { ...VIEW, ...view };
@@ -69,6 +79,12 @@ function render(
           onApply: () => {},
           onRemove: () => {},
           onDismiss: () => {},
+        }}
+        gift={{
+          view: gift,
+          frozen: false,
+          onApply: () => {},
+          onRemove: () => {},
         }}
       />
     </NextIntlClientProvider>,
@@ -254,5 +270,51 @@ describe("a discount is not drawn in red, which is for what is wrong", () => {
       expect(html).not.toContain("red-");
     }
     expect(online).toContain("text-petroleum-700");
+  });
+});
+
+describe("a gift card", () => {
+  test("is asked for under the coupon", () => {
+    const t = text(render({}));
+    expect(t.indexOf("¿Tienes una tarjeta regalo?")).toBeGreaterThan(
+      t.indexOf("¿Tienes un cupón?"),
+    );
+  });
+
+  test("in force it pays for all of it: no coupon, no discount, nothing to pay", () => {
+    const t = text(
+      render(
+        {},
+        {
+          normal: { listEur: 70, chargeEur: 66.5 },
+          onlinePercent: 5,
+          gift: { ...NO_GIFT, line: "applied", code: "ESS-ABCDEFGH" },
+        },
+      ),
+    );
+    expect(t).toContain("Tarjeta regalo ESS-ABCDEFGH");
+    expect(t).toContain("−70,00");
+    expect(t).toMatch(/Pagas ahora\|0,00/);
+    expect(t).not.toContain("cupón");
+    expect(t).not.toContain("Descuento");
+  });
+
+  test("for another treatment, it says which; the price stays the booking's", () => {
+    const t = text(
+      render(
+        {},
+        {
+          locale: "en",
+          gift: {
+            line: "error",
+            code: "ESS-ABCDEFGH",
+            error: "wrong_treatment",
+            treatment: "Aurum",
+          },
+        },
+      ),
+    );
+    expect(t).toContain("This card is for Aurum");
+    expect(t).toMatch(/You pay now\|€70\.00/);
   });
 });

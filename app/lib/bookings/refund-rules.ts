@@ -1,4 +1,5 @@
 import { CANCELLATION_WINDOW_HOURS } from "@/constants/booking";
+import { isPrepaid } from "@/lib/payments/amounts";
 
 /**
  * What a cancelled booking owes back, read from the booking and its payment
@@ -12,8 +13,8 @@ import { CANCELLATION_WINDOW_HOURS } from "@/constants/booking";
  * administrator marks the money as returned. No column holds the state: it is
  * those entries plus `payment_status`, so no migration is needed.
  *
- * Bookings drawn from a bonus (`payment_mode = 'bonus'`) are out of it: the
- * money was paid for the bonus, not for the session.
+ * Bookings drawn from a bonus or redeemed with a gift card (`isPrepaid`) are
+ * out of it: the money was paid for the bonus or the card, not the session.
  */
 
 /** The history's words for the three steps (`booking_events.event`). */
@@ -169,7 +170,7 @@ export function onlinePayment(
   booking: RefundBooking,
   entries: PaymentEntry[],
 ): OnlinePayment {
-  if (booking.payment_mode === "bonus") return { orderId: null, onlineEur: 0 };
+  if (isPrepaid(booking.payment_mode)) return { orderId: null, onlineEur: 0 };
 
   const redsys = entries.filter(
     (e) => e.event === "paid" && e.actor_role === "system" && e.provider_id,
@@ -196,7 +197,7 @@ export function suspectedOnline(
   booking: RefundBooking,
   entries: PaymentEntry[],
 ): { orderId: string; amountEur: number } | null {
-  if (booking.payment_mode === "bonus" || !booking.stripe_session_id) {
+  if (isPrepaid(booking.payment_mode) || !booking.stripe_session_id) {
     return null;
   }
   if (onlinePayment(booking, entries).onlineEur > 0) return null;
@@ -311,7 +312,7 @@ export function refundableEur(
   entries: PaymentEntry[],
   online: OnlinePayment,
 ): number {
-  if (booking.payment_mode === "bonus") return 0;
+  if (isPrepaid(booking.payment_mode)) return 0;
   if (!["paid", "deposit_paid"].includes(booking.payment_status ?? "")) {
     return 0;
   }

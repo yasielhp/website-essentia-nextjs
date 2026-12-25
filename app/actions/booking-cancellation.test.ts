@@ -224,7 +224,12 @@ describe("the refund promised by the cancellation link", () => {
     expect(page?.refundEur).toBe(100);
 
     const res = await actions.cancelBookingByToken("tok", "es");
-    expect(res).toEqual({ ok: true, refundEur: 100, bonusReturned: false });
+    expect(res).toEqual({
+      ok: true,
+      refundEur: 100,
+      bonusReturned: false,
+      giftReturned: false,
+    });
 
     const owed = recorded.find(
       (e) => e.channel === "payment" && e.event === "refund_owed",
@@ -252,7 +257,12 @@ describe("the refund promised by the cancellation link", () => {
       (await actions.fetchCancellableBooking("tok"))?.refundEur,
     ).toBeNull();
     const res = await actions.cancelBookingByToken("tok", "es");
-    expect(res).toEqual({ ok: true, refundEur: null, bonusReturned: false });
+    expect(res).toEqual({
+      ok: true,
+      refundEur: null,
+      bonusReturned: false,
+      giftReturned: false,
+    });
     expect(recorded.some((e) => e.channel === "payment")).toBe(false);
     expect(sent.map((m) => m.to)).toEqual(["ana@example.test"]);
   });
@@ -320,7 +330,12 @@ describe("one moment for the window and the refund", () => {
     Date.now = () => realNow() + (calls++ > 0 ? 60_000 : 0);
     try {
       const res = await actions.cancelBookingByToken("tok", "es");
-      expect(res).toEqual({ ok: true, refundEur: 100, bonusReturned: false });
+      expect(res).toEqual({
+        ok: true,
+        refundEur: 100,
+        bonusReturned: false,
+        giftReturned: false,
+      });
     } finally {
       Date.now = realNow;
     }
@@ -348,7 +363,12 @@ describe("a session drawn from a bonus, cancelled by link", () => {
       refundEur: null,
     });
     const res = await actions.cancelBookingByToken("tok", "es");
-    expect(res).toEqual({ ok: true, refundEur: null, bonusReturned: true });
+    expect(res).toEqual({
+      ok: true,
+      refundEur: null,
+      bonusReturned: true,
+      giftReturned: false,
+    });
     expect(recorded.find((e) => e.event === "bonus_returned")?.summary).toBe(
       "Sesión devuelta al bono de 5 sesiones · cancelada con 48 h de antelación",
     );

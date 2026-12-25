@@ -13,7 +13,11 @@ import { dirname, join, normalize, relative } from "node:path";
  *    order), the Redsys webhook (it looks the order up and fails a refused one),
  *    the payment handler, the delivery (stamps and marks), the delivery cron
  *    (reads what is due), the team's door (`admin.ts`) and the desk
- *    (`desk.ts`, which creates a card paid at the centre).
+ *    (`desk.ts`, which creates a card paid at the centre), the booking form's
+ *    redemption (`online.ts`: reads, and writes only through the function
+ *    `redeem_gift_card`), the team's own redemption with a day and an hour
+ *    (`book.ts`, the same way) and what a cancelled booking does with its card
+ *    (`settle.ts`).
  *  - WRITTEN by `WRITERS`: the cron is not on it, it only reads; the page and
  *    the catalogue never name the table.
  *  - NO DELETE: the table grants none (`20261207_gift_cards.sql`) and no module
@@ -72,19 +76,33 @@ const DELIVERY = "app/lib/gifts/delivery.ts";
 const ADMIN = "app/lib/gifts/admin.ts";
 const DESK = "app/lib/gifts/desk.ts";
 const DOOR = "app/actions/gifts.ts";
+const ONLINE = "app/lib/gifts/online.ts";
+const SETTLE = "app/lib/gifts/settle.ts";
+const BOOK = "app/lib/gifts/book.ts";
 
 /** Every module that names the table in a `from(`, read or write. */
 const TOUCHERS = [
   ADMIN,
+  BOOK,
   CHECKOUT,
   CRON,
   DELIVERY,
   DESK,
+  ONLINE,
   SERVICE,
+  SETTLE,
   WEBHOOK,
 ].sort();
 /** The ones among them that write it. The cron only reads. */
-const WRITERS = [ADMIN, CHECKOUT, DELIVERY, DESK, SERVICE, WEBHOOK].sort();
+const WRITERS = [
+  ADMIN,
+  CHECKOUT,
+  DELIVERY,
+  DESK,
+  SERVICE,
+  SETTLE,
+  WEBHOOK,
+].sort();
 
 const named = `["'\`]gift_cards["'\`]`;
 const touches = new RegExp(`from\\(\\s*${named}\\s*\\)`);
@@ -170,13 +188,16 @@ const browser = reach(
 /** The server modules of the gifts: never in the browser's bundle. */
 const SERVER_GIFTS = [
   "app/lib/gifts/admin.ts",
+  "app/lib/gifts/book.ts",
   "app/lib/gifts/catalog.ts",
   "app/lib/gifts/code.ts",
   "app/lib/gifts/delivery.ts",
   "app/lib/gifts/desk.ts",
   "app/lib/gifts/choice-admin.ts",
   "app/lib/gifts/home-catalog.ts",
+  "app/lib/gifts/online.ts",
   "app/lib/gifts/orders.ts",
+  "app/lib/gifts/settle.ts",
   "app/lib/gifts/team-call.ts",
   "app/services/gift-payments.service.ts",
 ];
@@ -251,8 +272,17 @@ describe("who names and who writes gift_cards", () => {
     }
   });
 
-  test("none of them calls a database function (`.rpc(`): the card is plain reads and writes", () => {
-    for (const path of [...TOUCHERS, "app/lib/gifts/catalog.ts"]) {
+  test("two of them call a database function (`.rpc(`), the redemption on the website and the team's own, and no other; the rest are plain reads and writes", () => {
+    for (const path of [ONLINE, BOOK]) {
+      expect(
+        [...read(path).matchAll(/\.rpc\(\s*"(\w+)"/g)].map((m) => m[1]),
+      ).toEqual(["redeem_gift_card"]);
+      expect(read(path).match(/\.rpc\b/g)).toHaveLength(1);
+    }
+    for (const path of [
+      ...TOUCHERS.filter((path) => path !== ONLINE && path !== BOOK),
+      "app/lib/gifts/catalog.ts",
+    ]) {
       expect({ path, rpc: /\.rpc\s*(<[^>]*>)?\s*\(/.test(read(path)) }).toEqual(
         {
           path,
@@ -262,11 +292,11 @@ describe("who names and who writes gift_cards", () => {
     }
   });
 
-  test("only `admin.ts` and the door's own module mention the team's six actions", () => {
+  test("only the list, the card's page and the door's own module mention the team's eight actions", () => {
     expect(
       all
         .filter((path) =>
-          /\b(redeemGiftCard|resendGiftCard|listGiftCards|cancelGiftCard|restoreGiftCard|updateGiftRecipientEmail)\b/.test(
+          /\b(redeemGiftCard|bookGiftCard|resendGiftCard|listGiftCards|getGiftCard|cancelGiftCard|restoreGiftCard|updateGiftCard)\b/.test(
             read(path),
           ),
         )
@@ -274,6 +304,7 @@ describe("who names and who writes gift_cards", () => {
     ).toEqual(
       [
         DOOR,
+        "app/(dashboard)/dashboard/gifts/_components/gift-detail.tsx",
         "app/(dashboard)/dashboard/gifts/_components/gift-list.tsx",
       ].sort(),
     );
@@ -371,6 +402,8 @@ describe("the on-sale switch", () => {
       "app/(dashboard)/dashboard/gifts/page.tsx",
       "app/(dashboard)/dashboard/gifts/_components/gift-list.tsx",
       "app/(dashboard)/dashboard/gifts/_components/gift-table.tsx",
+      "app/(dashboard)/dashboard/gifts/_components/gift-detail.tsx",
+      "app/(dashboard)/dashboard/gifts/[id]/page.tsx",
     ];
     for (const path of never) {
       expect({ path, asks: ASKS.test(read(path)) }).toEqual({
@@ -405,7 +438,7 @@ describe("the on-sale switch", () => {
 });
 
 describe("the team's door", () => {
-  test("exports exactly the ten actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
+  test("exports exactly the twelve actions, all async; one creates a card, and nothing marks one paid or deletes", () => {
     const source = read(DOOR);
     expect(directive(source, "server")).toBe(true);
     const exported = [...source.matchAll(/^export\s+(.+?)\s*[({=]/gm)].map(
@@ -413,14 +446,20 @@ describe("the team's door", () => {
     );
     expect(exported).toEqual([
       "async function listGiftCards",
+      // Added on purpose (owner's decision of 2026-12-25): one card, read for
+      // its own page.
+      "async function getGiftCard",
       "async function redeemGiftCard",
+      // Added on purpose (owner's decision of 2026-12-25): redeemed for a day
+      // and an hour, making the booking (`book.ts`).
+      "async function bookGiftCard",
       "async function resendGiftCard",
       "async function cancelGiftCard",
       "async function restoreGiftCard",
-      // Added on purpose (point 19 of the review of 2026-12-09): a WRITE of
-      // `gift_cards` by `admin.ts` (already on WRITERS), the recipient's
-      // address alone, through the team's door like the others.
-      "async function updateGiftRecipientEmail",
+      // Added on purpose (point 19 of the review of 2026-12-09, widened on
+      // 2026-12-25 to what is written on a card): a WRITE of `gift_cards` by
+      // `admin.ts` (already on WRITERS), through the team's door.
+      "async function updateGiftCard",
       // Added on purpose (owner's decision of 2026-12-25): a card sold at the
       // desk, written by `desk.ts` (on WRITERS). The only one that creates.
       "async function giftDeskTreatments",
@@ -439,16 +478,22 @@ describe("the team's door", () => {
 
   test("every call goes through the team's door, which asks the role first", () => {
     const admin = read(ADMIN);
-    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(6);
-    // The six writes and what each writes: the recipient's correction touches
-    // `recipient_email` (and `updated_at`) and nothing else.
-    const recipient = admin.slice(
-      admin.indexOf("export async function updateRecipientEmailCore"),
+    expect((admin.match(/asTeam\(/g) ?? []).length).toBe(7);
+    // The edit writes what is written on the card and its day: never what it
+    // gives, its price, its code, its expiry, the sender's address or a stamp.
+    const edit = admin.slice(
+      admin.indexOf("export async function updateGiftCardCore"),
     );
-    expect(recipient).toMatch(
-      /\.update\(\{\s*recipient_email: email,\s*updated_at: new Date\(\)\.toISOString\(\),?\s*\}\)/,
-    );
-    expect((recipient.match(/\.update\(/g) ?? []).length).toBe(1);
+    const patch = /\.update\(\{([\s\S]*?)\n {8}\}\)/.exec(edit)![1]!;
+    expect([...patch.matchAll(/\b([a-z_]+):/g)].map((m) => m[1])).toEqual([
+      "recipient_name",
+      "recipient_email",
+      "sender_name",
+      "message",
+      "deliver_on",
+      "updated_at",
+    ]);
+    expect((edit.match(/\.update\(/g) ?? []).length).toBe(1);
     const door = read("app/lib/gifts/team-call.ts");
     expect(door).toContain("requireRole(accessToken");
     expect(door).toContain('"admin", "staff"');

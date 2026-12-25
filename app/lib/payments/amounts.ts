@@ -94,6 +94,15 @@ export function amountOverpaid(
 }
 
 /**
+ * Whether the session was paid for before it was booked: drawn from a bonus or
+ * redeemed with a gift card. Such a booking takes no money of its own (its
+ * `amount_paid_eur` stays 0) and owes none.
+ */
+export function isPrepaid(paymentMode: string | null | undefined): boolean {
+  return paymentMode === "bonus" || paymentMode === "gift";
+}
+
+/**
  * What a booking's payment looks like to the people reading it.
  *
  * Rows with a `payment_mode` were booked after deposits existed: the columns
@@ -123,7 +132,7 @@ export function effectivePayment(b: {
       ? { status: "paid", paidEur: price, owedEur: 0 }
       : { status: b.payment_status ?? "pending", paidEur: paid, owedEur: 0 };
   }
-  if (b.payment_mode === "bonus" || b.status === "cancelled") {
+  if (isPrepaid(b.payment_mode) || b.status === "cancelled") {
     return { status: b.payment_status ?? "pending", paidEur: paid, owedEur: 0 };
   }
   return {

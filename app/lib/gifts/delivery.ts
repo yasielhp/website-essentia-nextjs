@@ -8,6 +8,8 @@ import {
 import { formatLongDate } from "@/lib/format-date";
 import { formatPrice } from "@/utils/format";
 import { giftEmailPhoto } from "./email-photo";
+import { giftRedeemUrl } from "./redeem-link";
+import { getCampaignUrl } from "@/lib/env";
 import { DELIVERY_HOUR_CANARY, canaryHour, canaryToday } from "./rules";
 
 /**
@@ -45,6 +47,7 @@ export type GiftRow = {
   id: string;
   code: string | null;
   status: string;
+  service_id: string;
   treatment_name: string;
   treatment_minutes: number;
   price_cents: number;
@@ -63,7 +66,7 @@ export type GiftRow = {
 };
 
 export const GIFT_FIELDS =
-  "id, code, status, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, message, deliver_on, locale, amount_paid_cents, expires_at, receipt_claimed_at, delivery_claimed_at, delivered_at";
+  "id, code, status, service_id, treatment_name, treatment_minutes, price_cents, sender_name, sender_email, recipient_name, recipient_email, message, deliver_on, locale, amount_paid_cents, expires_at, receipt_claimed_at, delivery_claimed_at, delivered_at";
 
 /**
  * Whether a card's last day has passed (`expires_at` is that day, Canary,
@@ -256,6 +259,13 @@ function cardEmail(row: GiftRow): Email {
       code: row.code ?? "",
       expiresOn: formatLongDate(row.expires_at, locale),
       photo: giftEmailPhoto(row.treatment_name),
+      redeemUrl: giftRedeemUrl({
+        siteUrl: getCampaignUrl(),
+        locale,
+        serviceId: row.service_id,
+        treatment: row.treatment_name,
+        code: row.code ?? "",
+      }),
       locale,
     }),
     // The card is for its recipient alone: the code is worth a session, and a

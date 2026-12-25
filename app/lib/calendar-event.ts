@@ -99,6 +99,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 /** ` (pagado X € · pendiente Y €)` once money has been recorded, else nothing. */
 function paymentAmounts(booking: CalendarBooking): string {
   if (booking.payment_mode === "bonus") return " (con bono)";
+  if (booking.payment_mode === "gift") return " (con tarjeta regalo)";
   if (booking.amount_paid_eur == null) return "";
   const paid = Number(booking.amount_paid_eur);
   if (!(paid > 0)) return "";

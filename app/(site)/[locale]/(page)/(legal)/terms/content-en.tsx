@@ -163,12 +163,13 @@ export function TermsEN() {
       <p>
         Each card carries a unique code and is valid for 12 months from the day
         of payment; its last day of validity is shown on the card and on the
-        receipt. To use it, the recipient must contact Essentia by email or by
-        phone and give the code; our team books the session and records the
-        redemption. A card can be redeemed only once, and the code is what
-        entitles its holder to redeem it: keep it and do not share it with
-        anyone it is not meant for, because Essentia cannot restore a card that
-        has already been redeemed. After its last day of validity the card
+        receipt. To use it, the recipient may book the session on the website
+        and enter the code at the payment step, or contact Essentia by email or
+        by phone and give the code, so that our team books the session and
+        records the redemption. A card can be redeemed only once, and the code
+        is what entitles its holder to redeem it: keep it and do not share it
+        with anyone it is not meant for, because Essentia cannot restore a card
+        that has already been redeemed. After its last day of validity the card
         expires and can be neither redeemed nor refunded, except where required
         by applicable law.
       </p>

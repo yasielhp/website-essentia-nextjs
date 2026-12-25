@@ -14,6 +14,7 @@ const STATUSES = ["paid", "delivered", "redeemed", "cancelled"] as const;
 
 /** The status in words; an unknown one is shown as it came. */
 export function statusLabel(copy: GiftCopy, status: string): string {
+  if (isUnpaid({ status })) return copy.status.pending;
   return (STATUSES as readonly string[]).includes(status)
     ? copy.status[status as (typeof STATUSES)[number]]
     : status;
@@ -66,6 +67,7 @@ export function noticesOf(
     | "amountPaidCents"
     | "priceCents"
     | "paidMethod"
+    | "redeemedBooking"
   >,
   locale: Locale,
 ): string[] {
@@ -88,6 +90,8 @@ export function noticesOf(
   if (card.stuck) notices.push(copy.flags.stuck);
   if (card.receiptPending) notices.push(copy.flags.receiptPending);
   if (card.expired) notices.push(copy.flags.expired);
+  const restore = restoreFlag(copy, card);
+  if (restore) notices.push(restore);
   return notices;
 }
 
@@ -97,17 +101,15 @@ export function isUnpaid(card: Pick<GiftCardView, "status">): boolean {
 }
 
 /** What «Filtros» asks of the list; an absent or empty one asks nothing. */
-export type GiftFilters = Partial<Record<"payment" | "status", string>>;
+export type GiftFilters = Partial<Record<"status", string>>;
 
 /** The cards that answer every filter in use, in the order they came. */
 export function filterGifts<C extends Pick<GiftCardView, "status">>(
   cards: C[],
-  { payment, status }: GiftFilters,
+  { status }: GiftFilters,
 ): C[] {
   return cards.filter(
-    (card) =>
-      (!payment || (isUnpaid(card) ? "pending" : "paid") === payment) &&
-      (!status || card.status === status),
+    (card) => !status || (isUnpaid(card) ? "pending" : card.status) === status,
   );
 }
 
@@ -136,13 +138,11 @@ export function canCancel(card: Pick<GiftCardView, "status">) {
 }
 
 /**
- * Whether the team may correct the address it is sent to: a card that still
- * works (paid or delivered, not past its last day). The server holds the same
- * rule in its one conditional write.
+ * Whether the team may edit it: a card that still works (paid or delivered, not
+ * past its last day). The server holds the same rule in its one conditional
+ * write.
  */
-export function canEditRecipient(
-  card: Pick<GiftCardView, "status" | "expired">,
-) {
+export function canEdit(card: Pick<GiftCardView, "status" | "expired">) {
   return (
     (card.status === "paid" || card.status === "delivered") && !card.expired
   );
@@ -154,7 +154,7 @@ export function canRestore(card: Pick<GiftCardView, "status">) {
 }
 
 /**
- * The line drawn beside «Reponer» when the booking a redeemed card paid for
+ * The notice of a redeemed card whose booking
  * was cancelled since (the team checks the 24-hour rule and decides; nothing
  * puts the card back by itself), or could not be read. Null otherwise.
  */

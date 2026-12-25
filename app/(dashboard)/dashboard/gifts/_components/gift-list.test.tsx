@@ -3,16 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "../../../../../messages/en/dashboard.json";
 import es from "../../../../../messages/es/dashboard.json";
+import type { GiftCardDetail } from "@/lib/gifts/admin";
 import { GIFT_COPY } from "../_lib/copy";
-import { ConfirmPanel } from "./confirm-panel";
 import { GiftNavIcon } from "./nav-icon";
-import { RecipientPanel } from "./recipient-panel";
-import { RedeemPanel } from "./redeem-panel";
+import { GiftStatusPanel } from "./gift-status-panel";
 
 /**
  * The screen as it is first drawn (effects do not run in static markup, so
  * this is the title and the wait), in both languages; and the two
- * small pieces that hold no state, the question before redeeming and the
+ * small pieces, the change of a card's state as it opens and the
  * sidebar's icon. The table's own markup is `gift-table.test.tsx`; what the
  * actions answer is `app/lib/gifts/admin.test.ts`.
  */
@@ -63,7 +62,7 @@ describe("the gift cards screen", () => {
       expect(html).not.toContain(copy.redeem.confirm);
       expect(html).not.toContain(copy.cancel.confirm);
       expect(html).not.toContain(copy.restore.confirm);
-      expect(html).not.toContain(copy.recipient.confirm);
+      expect(html).not.toContain(copy.edit.save);
     });
 
     test(`${locale}: a button to make a card, another for the filters, and no search box`, () => {
@@ -79,129 +78,39 @@ describe("the gift cards screen", () => {
   }
 });
 
-describe("the question before correcting the delivery address", () => {
-  for (const locale of ["es", "en"] as const) {
-    test(`${locale}: names the card, holds the address and says what happens next`, () => {
+describe("changing where a card is", () => {
+  test("opens on the state it has: no calendar and nothing to confirm until another is chosen", () => {
+    for (const locale of ["es", "en"] as const) {
       const copy = GIFT_COPY[locale];
       const html = render(
-        <RecipientPanel
-          card={{ code: "ESS-ABCDEFGH" }}
+        <GiftStatusPanel
+          card={
+            {
+              status: "delivered",
+              deliveredAt: "2026-12-20T10:00:00Z",
+              tierId: "t-1",
+              minutes: 30,
+            } as GiftCardDetail
+          }
           copy={copy}
-          email="lucia@example.test"
+          locale={locale}
           busy={false}
-          onEmail={() => {}}
-          onConfirm={() => {}}
+          onRedeem={() => {}}
+          onRestore={() => {}}
           onBack={() => {}}
         />,
         locale,
       );
-      expect(html).toContain(
-        copy.recipient.prompt.replace("{code}", "ESS-ABCDEFGH"),
-      );
-      expect(html).toContain('type="email"');
-      expect(html).toContain('value="lucia@example.test"');
-      expect(html).toContain(copy.recipient.help);
-      expect(html).toContain(`>${copy.recipient.confirm}<`);
-      expect(html).toContain(`>${copy.recipient.back}<`);
-    });
-  }
-
-  test("while a call is running both buttons wait", () => {
-    const html = render(
-      <RecipientPanel
-        card={{ code: "ESS-ABCDEFGH" }}
-        copy={GIFT_COPY.es}
-        email="x@y.es"
-        busy
-        onEmail={() => {}}
-        onConfirm={() => {}}
-        onBack={() => {}}
-      />,
-      "es",
-    );
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(2);
-  });
-});
-
-describe("the question before redeeming", () => {
-  const panel = (locale: "es" | "en", busy = false) =>
-    render(
-      <RedeemPanel
-        card={{ code: "ESS-ABCDEFGH" }}
-        copy={GIFT_COPY[locale]}
-        bookingId="abc"
-        busy={busy}
-        onBookingId={() => {}}
-        onConfirm={() => {}}
-        onCancel={() => {}}
-      />,
-      locale,
-    );
-
-  for (const locale of ["es", "en"] as const) {
-    test(`${locale}: names the card and asks for the booking, optional`, () => {
-      const html = panel(locale).replace(/&#x27;/g, "'");
-      const copy = GIFT_COPY[locale];
-      expect(html).toContain("ESS-ABCDEFGH");
-      expect(html).toContain(copy.redeem.bookingLabel);
-      expect(html).toContain(copy.redeem.bookingHelp);
-      expect(html).toContain(copy.redeem.confirm);
-      expect(html).toContain(copy.redeem.cancel);
-      expect(html).toContain('value="abc"');
-      expect(html).not.toContain('disabled=""');
-    });
-  }
-
-  test("while a call is running both buttons wait", () => {
-    const html = panel("es", true);
-    expect((html.match(/disabled=""/g) ?? []).length).toBe(2);
+      expect(html).toContain(copy.columns.status);
+      expect(html).toContain(copy.status.delivered);
+      expect(html).toContain(copy.edit.back);
+      expect(html).not.toContain(copy.redeem.confirm);
+      expect(html).not.toContain(copy.redeem.noCalendar);
+    }
   });
 });
 
 describe("the question before cancelling or putting a card back", () => {
-  const panel = (
-    locale: "es" | "en",
-    options: { busy?: boolean; warning?: string | null } = {},
-  ) =>
-    render(
-      <ConfirmPanel
-        title="Anular la tarjeta ESS-ABCDEFGH"
-        body={GIFT_COPY[locale].cancel.body}
-        warning={options.warning ?? null}
-        confirmLabel={GIFT_COPY[locale].cancel.confirm}
-        backLabel={GIFT_COPY[locale].cancel.back}
-        busy={options.busy ?? false}
-        onConfirm={() => {}}
-        onBack={() => {}}
-      />,
-      locale,
-    );
-
-  for (const locale of ["es", "en"] as const) {
-    test(`${locale}: names the card, says what it does and has both buttons`, () => {
-      const html = panel(locale);
-      const copy = GIFT_COPY[locale];
-      expect(html).toContain("ESS-ABCDEFGH");
-      expect(html).toContain(copy.cancel.body);
-      expect(html).toContain(copy.cancel.confirm);
-      expect(html).toContain(copy.cancel.back);
-      expect(html).not.toContain('disabled=""');
-      expect(html).not.toContain('role="note"');
-    });
-
-    test(`${locale}: the warning, when there is one, is drawn apart`, () => {
-      const html = panel(locale, { warning: "Han pasado más de 14 días" });
-      expect(html).toContain('role="note"');
-      expect(html).toContain("Han pasado más de 14 días");
-    });
-  }
-
-  test("while a call is running both buttons wait", () => {
-    expect(
-      (panel("es", { busy: true }).match(/disabled=""/g) ?? []).length,
-    ).toBe(2);
-  });
-
   test("the cancellation says the money goes back by hand (at the centre, for a card paid there), and the other one states the 24-hour rule", () => {
     for (const locale of ["es", "en"] as const) {
       const copy = GIFT_COPY[locale];

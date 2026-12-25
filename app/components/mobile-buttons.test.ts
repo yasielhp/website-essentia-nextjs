@@ -16,6 +16,7 @@ const BESIDE_SOMETHING: Record<string, [number, string]> = {
   "components/header.tsx": [1, "in the header's bar, beside the menu"],
   "components/ui/signature-pad.tsx": [1, "in the pad's toolbar"],
   "components/sections/booking/steps/coupon-line.tsx": [1, "beside its field"],
+  "components/sections/booking/steps/gift-line.tsx": [1, "beside its field"],
   "components/sections/booking/booking-content.tsx": [
     1,
     "stretched by its column",

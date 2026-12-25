@@ -21,6 +21,7 @@ import { priceBlock } from "@/lib/coupons/step-price";
 import type { CouponView } from "@/lib/coupons/step-state";
 import { formatCalendarDay, type SupportedLocale } from "@/utils/format";
 import { PriceSummary } from "./price-summary";
+import type { GiftLineProps } from "./gift-line";
 import { PayInFullNote } from "../pay-in-full-note";
 
 /**
@@ -49,6 +50,7 @@ export function ConfirmStep({
   details,
   staffName,
   coupon,
+  gift,
 }: {
   service: BookableService;
   tierLabel: string | null;
@@ -73,8 +75,11 @@ export function ConfirmStep({
     onRemove: () => void;
     onDismiss: () => void;
   };
+  /** The gift card row, the same way. */
+  gift: Omit<GiftLineProps, "amountText">;
 }) {
   const t = useTranslations("booking.confirmStep");
+  const tGift = useTranslations("booking.giftStep");
   const tt = useTranslations("booking.durationStep");
   const tCards = useTranslations("wellness.treatments");
   const tServices = useTranslations("booking.serviceStep");
@@ -243,6 +248,7 @@ export function ConfirmStep({
           block={block}
           onlinePercent={settings.fullPaymentDiscountPercent}
           coupon={coupon}
+          gift={gift}
         />
       </div>
 
@@ -252,10 +258,18 @@ export function ConfirmStep({
         <p className="text-petroleum-700 text-sm font-medium">
           {t("paymentHeading")}
         </p>
-        <PayInFullNote />
-        <p className="text-petroleum-500 text-sm leading-relaxed">
-          {t("cancellationNote")}
-        </p>
+        {gift.view.line === "applied" ? (
+          <p className="text-petroleum-500 text-sm leading-relaxed">
+            {tGift("note")}
+          </p>
+        ) : (
+          <>
+            <PayInFullNote />
+            <p className="text-petroleum-500 text-sm leading-relaxed">
+              {t("cancellationNote")}
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

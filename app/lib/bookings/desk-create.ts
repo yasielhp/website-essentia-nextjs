@@ -130,6 +130,11 @@ export function deskPrice(
 export async function createDeskBookingCore(
   actor: Pick<AuthContext, "userId" | "role">,
   raw: unknown,
+  /**
+   * Said by the server, never by a screen. `waiting`: it is about to be paid by
+   * something else (a gift card), so it is made `pending` and that confirms it.
+   */
+  { waiting = false }: { waiting?: boolean } = {},
 ): Promise<DeskCreateResult> {
   const parsed = deskBookingSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "invalid" };
@@ -218,7 +223,7 @@ export async function createDeskBookingCore(
         email: input.email,
         phone: input.phone || null,
         ...(input.contactId ? { contact_id: input.contactId } : {}),
-        status: payLink ? "pending" : "confirmed",
+        status: payLink || waiting ? "pending" : "confirmed",
         payment_status: paymentStatus,
         // Never `deposit`: money taken in part at the counter is a booking
         // paid at the centre (`none`) with something still owed.
@@ -252,4 +257,27 @@ export async function createDeskBookingCore(
     console.error("[desk booking] the booking could not be written:", err);
     return { ok: false, error: "failed" };
   }
+}
+
+/**
+ * Takes away a booking made `waiting` whose payment did not go through: it
+ * existed for a moment and nobody was told of it. Only while it is still
+ * pending and unpaid. Never throws; one left behind is in the list
+ * as an unpaid booking.
+ */
+export async function discardUnpaidDeskBooking(
+  bookingId: string,
+): Promise<void> {
+  try {
+    const { error } = await getAdminClient()
+      .database.from("bookings")
+      .delete()
+      .eq("id", bookingId)
+      .eq("status", "pending")
+      .eq("payment_status", "pending");
+    if (!error) return;
+  } catch {
+    // Said below, with the same words.
+  }
+  console.error(`[desk booking] ${bookingId} could not be taken away`);
 }

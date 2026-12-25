@@ -17,6 +17,7 @@ import {
   settleBonusOnCancel,
   type BonusCancelOutcome,
 } from "@/lib/bonuses/settle";
+import { settleGiftOnCancel } from "@/lib/gifts/settle";
 import { isSlotTaken } from "./slot-taken";
 
 /**
@@ -351,6 +352,8 @@ export type CancelResult =
       refund: CancelRefund;
       /** For a bonus session: whether it went back to the bonus. */
       bonus: BonusCancelOutcome;
+      /** The gift card that paid for it, and whether it works again. */
+      gift: { gift: boolean; returned: boolean };
       notified: { client: boolean; professional: boolean; calendar: boolean };
     };
 
@@ -441,6 +444,12 @@ export async function cancelBookingForStaff(
       options?.bonusReturnLate === true &&
       (actor.role === "admin" || actor.role === "staff"),
   });
+  const gift = await settleGiftOnCancel({
+    bookingId,
+    ...actorOf(actor),
+    date: booking.date,
+    time: booking.time,
+  });
 
   const notified = { client: false, professional: false, calendar: false };
 
@@ -514,6 +523,7 @@ export async function cancelBookingForStaff(
     paid_eur: Number(booking.amount_paid_eur ?? 0),
     refund,
     bonus,
+    gift,
     notified,
   };
 }

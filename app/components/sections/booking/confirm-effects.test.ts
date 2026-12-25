@@ -242,7 +242,7 @@ describe("the form applies them in the right order", () => {
 
   test("the button to the bank waits while the coupon is asked about", () => {
     expect(CONTENT).toMatch(
-      /currentStepId === "confirm" && coupon\.view\.busy/,
+      /currentStepId === "confirm" &&\s*\(coupon\.view\.busy \|\| gift\.view\.line === "checking"\)/,
     );
   });
 });
@@ -431,5 +431,46 @@ describe("an hour already past at the last step", () => {
       problem: null,
     });
     expect(effectsOfConfirm({ kind: "slotTaken" }).hourPassed).toBe(false);
+  });
+});
+
+describe("a gift card at the last step", () => {
+  test("it paid: the visit is closed and she goes to its own confirmation", () => {
+    expect(effectsOfConfirm({ kind: "giftPaid" })).toMatchObject({
+      clearVisit: true,
+      settled: "promoted",
+      next: { to: "giftPaid" },
+      problem: null,
+    });
+  });
+
+  test("it was refused: the booking is made, so the next press pays that one", () => {
+    expect(
+      effectsOfConfirm({
+        kind: "giftRefused",
+        reason: "used",
+        bookingId: BOOKING,
+      }),
+    ).toMatchObject({
+      settled: "promoted",
+      bookingId: BOOKING,
+      next: { to: "stay" },
+      problem: "giftNotApplied",
+    });
+  });
+
+  test("with a card in force no coupon is sent and the bank is never asked", () => {
+    const SUBMIT = readFileSync(
+      join(import.meta.dir, "booking-submit.ts"),
+      "utf8",
+    );
+    const CONTENT = readFileSync(
+      join(import.meta.dir, "booking-content.tsx"),
+      "utf8",
+    );
+    const card = SUBMIT.indexOf("if (giftCode) {");
+    expect(card).toBeGreaterThan(-1);
+    expect(card).toBeLessThan(SUBMIT.indexOf("/api/checkout/booking-session"));
+    expect(CONTENT).toMatch(/const couponInPlay =\s*!byGift &&/);
   });
 });

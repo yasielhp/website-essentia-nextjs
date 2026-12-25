@@ -11,3 +11,8 @@ export const GIFTS_PATH = "/dashboard/gifts";
 export function newGiftHref(): string {
   return `${GIFTS_PATH}/new`;
 }
+
+/** One card's page. */
+export function giftHref(id: string): string {
+  return `${GIFTS_PATH}/${id}`;
+}

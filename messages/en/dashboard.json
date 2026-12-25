@@ -636,6 +636,7 @@
           "deposit": "Online deposit",
           "full": "Paid in full online",
           "bonus": "Voucher",
+          "gift": "Gift card",
           "none": "No payment"
         },
         "dialog": {

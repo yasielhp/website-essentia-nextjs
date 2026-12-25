@@ -69,7 +69,7 @@ export async function handleBookingPaid(
       // handed an id and an amount, and the row knows which Redsys order paid
       // it. That column is still called `stripe_session_id` for historical
       // reasons.
-      "first_name, last_name, email, service_id, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, status, stripe_session_id, balance_settled_method, contact_id, staff_id, created_by_role",
+      "first_name, last_name, email, service_id, service_title, date, time, duration, price_eur, amount_paid_eur, payment_status, payment_mode, status, stripe_session_id, balance_settled_method, contact_id, staff_id, created_by_role",
     )
     .eq("id", bookingId)
     .single();
@@ -184,7 +184,7 @@ export async function handleBookingPaid(
       const { data: now } = await adminClient.database
         .from("bookings")
         .select(
-          "payment_status, amount_paid_eur, stripe_session_id, balance_settled_method",
+          "payment_status, payment_mode, amount_paid_eur, stripe_session_id, balance_settled_method",
         )
         .eq("id", bookingId)
         .maybeSingle();
@@ -307,6 +307,52 @@ export async function handleBookingPaid(
     });
   }
 
+  await announceBooking(bookingId, booking, {
+    received,
+    owedEur,
+    firstPayment,
+  });
+}
+
+/**
+ * A booking confirmed by a gift card (`app/lib/gifts/online.ts`): what follows
+ * a payment, with no money in it. SERVER ONLY, called once the card is taken.
+ */
+export async function announceGiftBooking(bookingId: string): Promise<void> {
+  const { data: booking } = await getAdminClient()
+    .database.from("bookings")
+    .select(
+      "first_name, last_name, email, service_id, service_title, date, time, duration, contact_id, staff_id",
+    )
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (!booking) return;
+  await announceBooking(bookingId, booking, {
+    received: 0,
+    owedEur: 0,
+    firstPayment: true,
+    gift: true,
+  });
+}
+
+/** Calendars, team, contact and client, once a booking is settled. */
+async function announceBooking(
+  bookingId: string,
+  booking: Record<string, unknown>,
+  {
+    received,
+    owedEur,
+    firstPayment,
+    gift = false,
+  }: {
+    received: number;
+    owedEur: number;
+    firstPayment: boolean;
+    gift?: boolean;
+  },
+): Promise<void> {
+  const adminClient = getAdminClient();
+
   // The booking has just become one somebody has to be there for, so it goes
   // on the calendars now rather than at the next quarter past the hour.
   await pushBookingToCalendars(bookingId);
@@ -403,6 +449,7 @@ export async function handleBookingPaid(
         dateIso: booking.date as string,
         paidEur: received,
         owedEur,
+        gift,
         consentUrl,
       }),
   });
@@ -437,12 +484,13 @@ export async function handleBookingPaid(
               locale,
               paidEur: received,
               owedEur,
+              gift,
               consentUrl,
             }),
     });
 
     if (error) {
-      console.error("[handleBookingPaid] email failed:", error);
+      console.error("[announceBooking] email failed:", error);
     }
   }
 
@@ -462,7 +510,7 @@ export async function handleBookingPaid(
       });
     } catch (err) {
       // It does not throw; this is for the day it does.
-      console.error("[handleBookingPaid] client WhatsApp failed:", err);
+      console.error("[announceBooking] client WhatsApp failed:", err);
     }
   }
 }

@@ -21,6 +21,7 @@ export function ConfirmationContent() {
   // Reached from the form when the booking turned out to be paid already: no
   // new charge was made, and the page says so instead of "processed".
   const alreadyPaid = searchParams.get("already") === "paid";
+  const byGift = searchParams.get("paid") === "gift";
 
   // The booking is paid: the coupon it used is spent, and must not come back
   // on the next booking from this browser. Only THAT coupon: another code she
@@ -53,7 +54,11 @@ export function ConfirmationContent() {
             {alreadyPaid ? t("alreadyPaid.heading") : t("heading")}
           </h1>
           <p className="text-petroleum-400 mt-3 leading-relaxed text-balance">
-            {alreadyPaid ? t("alreadyPaid.body") : t("body")}
+            {alreadyPaid
+              ? t("alreadyPaid.body")
+              : byGift
+                ? t("gift.body")
+                : t("body")}
           </p>
         </div>
 
@@ -95,9 +100,11 @@ export function ConfirmationContent() {
 
         {/* Why the whole price was paid now: the time is hers alone. Also for
             a booking that was already paid: it is as true of that one. */}
-        <div className="mb-6">
-          <PayInFullNote align="center" />
-        </div>
+        {!byGift && (
+          <div className="mb-6">
+            <PayInFullNote align="center" />
+          </div>
+        )}
 
         {/* Contact note */}
         <p className="text-petroleum-400 mb-8 text-center text-sm leading-relaxed">
