@@ -1,4 +1,4 @@
--- NOT APPLIED. Additive: apply at the owner's go-ahead, BEFORE `blog/slug-redirects` is deployed (the code in production never names the table; the new code refuses every rename of a published post until the table is there, as `failed`).
+-- APPLIED to the VPS on 2026-12-28 at the owner's go-ahead and verified (one SELECT policy for anon and authenticated; service_role SELECT, INSERT, DELETE; RLS on; FK ON DELETE CASCADE). Additive: applied BEFORE `blog/slug-redirects` is deployed (the code in production never names the table; the new code refuses every rename of a published post until the table is there, as `failed`).
 --
 -- The slugs a published post leaves behind. Until now the slug of a published
 -- post could not change at all (`slug_locked`): the old address would have
