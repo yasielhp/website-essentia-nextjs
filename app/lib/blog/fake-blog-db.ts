@@ -11,7 +11,8 @@
  *            back) and upsert on `app_settings.key`; `setHeader` is recorded
  *            per write (`headers`), as the history trigger would read it
  *   checks   the UNIQUE columns (`blog_posts.slug`, `blog_posts.request_id`,
- *            `blog_categories.slug`, `blog_authors.slug`, `app_settings.key`)
+ *            `blog_categories.slug`, `blog_authors.slug`,
+ *            `blog_slug_redirects.old_slug`, `app_settings.key`)
  *            answer Postgres' `23505`; a post's `category_id` and `author_ref`
  *            must exist (`23503`); deleting a category sets its posts'
  *            `category_id` to NULL, as the live foreign key does.
@@ -57,6 +58,7 @@ const UNIQUE: Record<string, string[]> = {
   blog_posts: ["slug", "request_id"],
   blog_categories: ["slug"],
   blog_authors: ["slug"],
+  blog_slug_redirects: ["old_slug"],
   app_settings: ["key"],
 };
 

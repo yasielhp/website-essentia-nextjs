@@ -6,7 +6,7 @@ import { type Dispatch } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { INPUT_CLASS } from "@/constants/form-styles";
-import { slugLocked, type Action, type FormState } from "./form-state";
+import { slugRedirects, type Action, type FormState } from "./form-state";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), {
   ssr: false,
@@ -149,22 +149,19 @@ export function PostEditor({
                       value={slug}
                       onChange={(e) => setSlug(e.target.value)}
                       disabled={saving}
-                      readOnly={slugLocked(state, "slug")}
                       aria-describedby={
-                        slugLocked(state, "slug")
-                          ? "post-slug-locked"
-                          : undefined
+                        slugRedirects(state) ? "post-slug-redirects" : undefined
                       }
-                      className={`${INPUT_CLASS} read-only:bg-sand-50 rounded-l-none border-l-0`}
+                      className={`${INPUT_CLASS} rounded-l-none border-l-0`}
                     />
                   </div>
                 )}
-                {slugLocked(state, "slug") && (
+                {slugRedirects(state) && (
                   <p
-                    id="post-slug-locked"
+                    id="post-slug-redirects"
                     className="text-petroleum-400 text-xs"
                   >
-                    {t("slugLocked")}
+                    {t("slugRedirects")}
                   </p>
                 )}
               </div>
@@ -252,22 +249,21 @@ export function PostEditor({
                       value={slugEs}
                       onChange={(e) => setSlugEs(e.target.value)}
                       disabled={saving}
-                      readOnly={slugLocked(state, "slugEs")}
                       aria-describedby={
-                        slugLocked(state, "slugEs")
-                          ? "post-slug-es-locked"
+                        slugRedirects(state)
+                          ? "post-slug-es-redirects"
                           : undefined
                       }
-                      className={`${INPUT_CLASS} read-only:bg-sand-50 rounded-l-none border-l-0`}
+                      className={`${INPUT_CLASS} rounded-l-none border-l-0`}
                     />
                   </div>
                 )}
-                {slugLocked(state, "slugEs") && (
+                {slugRedirects(state) && (
                   <p
-                    id="post-slug-es-locked"
+                    id="post-slug-es-redirects"
                     className="text-petroleum-400 text-xs"
                   >
-                    {t("slugLocked")}
+                    {t("slugRedirects")}
                   </p>
                 )}
               </div>

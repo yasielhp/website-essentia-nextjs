@@ -110,10 +110,6 @@ function refusal(reply: BlogFailure, what: "post" | "category"): ToolResult {
       return fail(
         `The ${field ?? "slug"} is already used by another ${what}. Choose another.`,
       );
-    case "slug_locked":
-      return fail(
-        `The post is published, so its ${field ?? "slug"} cannot change: the old address would stop working. Leave it as it is, or ask a person to unpublish the post in the dashboard first.`,
-      );
     case "unknown_category":
       return fail(
         "category_id does not match any category (see list_blog_categories).",
@@ -367,7 +363,7 @@ export function registerBlogTools(server: ToolServer): void {
     {
       title: "Update Blog Post",
       description:
-        "Change fields of an existing post (draft or published). Send only what changes. It never publishes, unpublishes or changes the publication date: that stays a manual step in the dashboard. The slug of a PUBLISHED post cannot change (the old address would stop working); a Spanish slug can be added to a published post that has none. author_id sets the byline (an active author from list_blog_authors), or null to remove it. Every change is kept in the post's history. Requires the blog:write scope.",
+        "Change fields of an existing post (draft or published). Send only what changes. It never publishes, unpublishes or changes the publication date: that stays a manual step in the dashboard. The slugs of a published post may change: the old address then redirects permanently to the new one and no other post can take it, so change a slug only when the title changed substantially. Pages that link to the post keep working. author_id sets the byline (an active author from list_blog_authors), or null to remove it. Every change is kept in the post's history. Requires the blog:write scope.",
       needsWrite: true,
       inputSchema: {
         id: z.string().uuid(),

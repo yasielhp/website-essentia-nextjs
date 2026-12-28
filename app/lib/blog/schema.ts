@@ -210,7 +210,6 @@ export const BLOG_ERRORS = [
   "nothing_to_change",
   "not_found",
   "slug_taken",
-  "slug_locked",
   "unknown_category",
   "unknown_author",
   "in_use",

@@ -147,6 +147,7 @@ function seed(): Tables {
       },
     ],
     blog_audit_events: [],
+    blog_slug_redirects: [],
     profiles: [{ id: PROFILE, role: "staff" }],
     app_settings: [],
   };
@@ -171,6 +172,11 @@ const assistant = (as = "staff"): BlogCaller => ({
 });
 
 const audit = () => store.tables.blog_audit_events!;
+const redirects = () =>
+  (store.tables.blog_slug_redirects ?? []).map(({ old_slug, post_id }) => ({
+    old_slug,
+    post_id,
+  }));
 /** The headers of the last write of a table (the log line is written after it). */
 const lastWrite = (table: string) =>
   store.headers.filter((h) => h.table === table).at(-1);
@@ -487,23 +493,71 @@ describe("an edit", () => {
     expect(JSON.stringify(audit())).not.toContain("Now it has one");
   });
 
-  test("THE SLUG OF A PUBLISHED POST DOES NOT CHANGE, from the panel or from an assistant", async () => {
-    for (const caller of [panel, assistant()]) {
-      expect(
-        await posts.updatePostCore(caller, POST, { slug: "renamed" }),
-      ).toEqual({ ok: false, error: "slug_locked", field: "slug" });
-      expect(
-        await posts.updatePostCore(caller, POST, { slug_es: "renombrada" }),
-      ).toEqual({ ok: false, error: "slug_locked", field: "slug_es" });
-      expect(
-        await posts.updatePostCore(caller, POST, { slug_es: null }),
-      ).toMatchObject({ ok: false, error: "slug_locked" });
-    }
+  test("renaming a published post, from the panel or from an assistant, keeps the old slugs as redirects to the post", async () => {
+    expect(
+      await posts.updatePostCore(assistant(), POST, { slug: "renamed" }),
+    ).toMatchObject({ ok: true, post: { slug: "renamed" } });
+    expect(
+      await posts.updatePostCore(panel, POST, { slug_es: "renombrada" }),
+    ).toMatchObject({ ok: true });
     expect(post(POST)).toMatchObject({
-      slug: "published-post",
-      slug_es: "entrada-publicada",
+      slug: "renamed",
+      slug_es: "renombrada",
     });
-    expect(audit().every((l) => l.reason === "slug_locked")).toBe(true);
+    expect(redirects()).toEqual([
+      { old_slug: "published-post", post_id: POST },
+      { old_slug: "entrada-publicada", post_id: POST },
+    ]);
+    // The old addresses are refreshed as well as the new: they now redirect.
+    expect(revalidated).toEqual(
+      expect.arrayContaining([
+        "/blog/published-post",
+        "/es/blog/entrada-publicada",
+        "/blog/renamed",
+        "/es/blog/renombrada",
+      ]),
+    );
+  });
+
+  test("taking back an old slug of the same post drops that redirect and keeps the slug it leaves", async () => {
+    await posts.updatePostCore(panel, POST, { slug: "renamed" });
+    await posts.updatePostCore(panel, POST, { slug: "published-post" });
+    expect(post(POST)!.slug).toBe("published-post");
+    expect(redirects()).toEqual([{ old_slug: "renamed", post_id: POST }]);
+  });
+
+  test("clearing the Spanish slug of a published post sends the old Spanish address to the post", async () => {
+    expect(
+      await posts.updatePostCore(panel, POST, { slug_es: null }),
+    ).toMatchObject({ ok: true });
+    expect(redirects()).toEqual([
+      { old_slug: "entrada-publicada", post_id: POST },
+    ]);
+  });
+
+  test("a slug another post once had is taken: its old address still belongs to it", async () => {
+    await posts.updatePostCore(panel, POST, { slug: "renamed" });
+    for (const input of [
+      { slug: "published-post" },
+      { slug_es: "published-post" },
+    ]) {
+      expect(await posts.updatePostCore(panel, DRAFT, input)).toEqual({
+        ok: false,
+        error: "slug_taken",
+        field: Object.keys(input)[0],
+      });
+    }
+    expect(
+      await posts.createPostCore(
+        assistant(),
+        draftInput({ slug: "published-post" }),
+      ),
+    ).toEqual({ ok: false, error: "slug_taken", field: "slug" });
+  });
+
+  test("renaming a draft leaves no redirect: it never had a public address", async () => {
+    await posts.updatePostCore(panel, DRAFT, { slug: "draft-renamed" });
+    expect(redirects()).toEqual([]);
   });
 
   test("a published post with no Spanish slug may be given one, and the same slug sent again is no change", async () => {

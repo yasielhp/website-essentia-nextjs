@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { renderMarkdown } from "@/lib/markdown";
 import { insforgePublic as db } from "@/lib/insforge-public";
+import { movedPostPath } from "@/lib/blog/moved";
 import { contact } from "@/constants/contact";
 import { breadcrumbSchema, ORGANIZATION_LOGO_PATH } from "@/lib/seo";
 import Newsletter from "@/components/sections/newsletter";
@@ -167,7 +168,12 @@ export default async function BlogPostPage({
 
   const t = await getTranslations("blog.post");
   const post = await getPost(slug, locale);
-  if (!post) notFound();
+  if (!post) {
+    // A slug a published post left behind when it was renamed.
+    const moved = await movedPostPath(db.database, slug, locale);
+    if (moved) permanentRedirect(moved);
+    notFound();
+  }
 
   const isEs = locale === "es";
 

@@ -9,7 +9,7 @@ import {
   init as editInit,
   reducer as editReducer,
   savePatch,
-  slugLocked,
+  slugRedirects,
   type PostFields,
 } from "./[id]/form-state";
 import { createPayload, init as newInit } from "./new/form-state";
@@ -90,20 +90,13 @@ describe("an edit sends only what changed", () => {
     });
   });
 
-  test("the slugs of a published post are fixed, but a Spanish one can be given when it had none", () => {
-    const state = loaded();
-    expect(slugLocked(state, "slug")).toBe(true);
-    expect(slugLocked(state, "slugEs")).toBe(false);
-    const withEs = editReducer(editInit, {
-      type: "LOADED",
-      post: { ...LOADED, slugEs: "publicada" },
-    });
-    expect(slugLocked(withEs, "slugEs")).toBe(true);
+  test("a published post warns that a changed slug redirects; a draft does not", () => {
+    expect(slugRedirects(loaded())).toBe(true);
     const draft = editReducer(editInit, {
       type: "LOADED",
       post: { ...LOADED, status: "draft" },
     });
-    expect(slugLocked(draft, "slug")).toBe(false);
+    expect(slugRedirects(draft)).toBe(false);
   });
 
   test("the columns are the server's names", () => {

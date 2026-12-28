@@ -200,7 +200,7 @@ describe("the tools", () => {
       expect(keys).not.toContain("published_at");
     }
     expect(tools.get("update_blog_post")!.config.description).toContain(
-      "slug of a PUBLISHED post cannot change",
+      "the old address then redirects permanently",
     );
   });
 });
@@ -299,16 +299,17 @@ describe("create_blog_draft", () => {
 });
 
 describe("update_blog_post", () => {
-  test("refuses to change the slug of a published post, and leaves it as it was", async () => {
+  test("renames a published post, keeping its old slug as a redirect to it", async () => {
     const result = await run("update_blog_post", { id: POST, slug: "renamed" });
-    expect(result.isError).toBe(true);
-    expect(say(result)).toContain("published");
-    expect(store.tables.blog_posts![0]!.slug).toBe("published-post");
+    expect(result.isError).toBeUndefined();
+    expect(store.tables.blog_posts![0]!.slug).toBe("renamed");
+    expect(store.tables.blog_slug_redirects).toEqual([
+      expect.objectContaining({ old_slug: "published-post", post_id: POST }),
+    ]);
     expect(store.tables.blog_audit_events![0]).toMatchObject({
       action: "update_post",
-      result: "refused",
-      reason: "slug_locked",
-      detail: { field: "slug" },
+      result: "ok",
+      detail: { fields: ["slug"], slugs: ["published-post", "renamed"] },
     });
   });
 

@@ -38,11 +38,11 @@ import {
  *    publish, unpublish or date a post. The panel's carry the status the
  *    editor chose, as the editor always could.
  *  - A slug is unique across both languages and both columns.
- *  - THE SLUG OF A PUBLISHED POST DOES NOT CHANGE (plan, sections 0 and 7):
- *    the old address would answer 404 with no redirect. Giving a Spanish slug
- *    to a published post that had none is allowed (the Spanish page answered
- *    at the English slug and still does); changing or clearing one it had is
- *    not. To change it, unpublish the post first.
+ *  - A slug a published post leaves behind is kept in `blog_slug_redirects`,
+ *    pointing at the post: the old address sends the reader to the current
+ *    one (the public page looks there when it finds no post), and no other
+ *    post may take it. A slug the post takes back drops its redirect. A draft
+ *    renamed leaves nothing: it never had a public address.
  *  - The category must exist and the byline (`author_ref`) must be an author
  *    who is switched on, whenever either changes.
  *  - An edit writes only what changed, conditioned on the status it read, so
@@ -94,7 +94,7 @@ const saved = (row: PostRow, replayed = false): PostSaved => ({
 const unwrap = (reply: BlogReply<{ value: PostSaved }>): PostReply =>
   reply.ok ? { ok: true, post: reply.value } : reply;
 
-/** The slug of `slugs` another post already uses, in either column. */
+/** The slug of `slugs` another post already uses, in either column, or once had. */
 async function slugClash(
   call: BlogCall,
   slugs: string[],
@@ -102,6 +102,15 @@ async function slugClash(
 ): Promise<string | null> {
   const wanted = [...new Set(slugs)];
   if (wanted.length === 0) return null;
+  let moved = call.db
+    .from("blog_slug_redirects")
+    .select("old_slug, post_id")
+    .in("old_slug", wanted)
+    .limit(5);
+  if (exceptId) moved = moved.neq("post_id", exceptId);
+  const retired = ((await call.rows("check the old slugs", moved)) ??
+    []) as Array<{ old_slug: string }>;
+  if (retired[0]) return retired[0].old_slug;
   for (const column of ["slug", "slug_es"] as const) {
     let query = call.db
       .from("blog_posts")
@@ -117,6 +126,43 @@ async function slugClash(
     }
   }
   return null;
+}
+
+type Slugs = { slug: string; slug_es: string | null };
+
+/**
+ * The slugs a published post leaves behind become redirects to it; one it
+ * takes back stops being one. Written after the rename landed: a redirect
+ * that could not be written leaves the post renamed and the call `failed`.
+ */
+async function keepOldSlugs(
+  call: BlogCall,
+  postId: string,
+  before: Slugs,
+  after: Slugs,
+): Promise<void> {
+  const current = [after.slug, after.slug_es].filter(
+    (s): s is string => typeof s === "string",
+  );
+  const left = [before.slug, before.slug_es].filter(
+    (s): s is string => typeof s === "string" && !current.includes(s),
+  );
+  if (left.length === 0) return;
+  await call.run(
+    "drop the redirects taken back",
+    call.db
+      .from("blog_slug_redirects")
+      .delete()
+      .eq("post_id", postId)
+      .in("old_slug", current),
+  );
+  await call.rows(
+    "keep the old slugs",
+    call.db
+      .from("blog_slug_redirects")
+      .insert(left.map((old_slug) => ({ old_slug, post_id: postId })))
+      .select("old_slug"),
+  );
 }
 
 async function categoryExists(call: BlogCall, id: string): Promise<boolean> {
@@ -373,12 +419,6 @@ export async function updatePostCore(
       }
 
       const published = current.status === "published";
-      if ("slug" in patch && published) {
-        return { ok: false, error: "slug_locked", field: "slug" };
-      }
-      if ("slug_es" in patch && published && current.slug_es) {
-        return { ok: false, error: "slug_locked", field: "slug_es" };
-      }
       const newSlugs = (["slug", "slug_es"] as const)
         .map((key) => patch[key])
         .filter((s): s is string => typeof s === "string" && s.length > 0);
@@ -461,6 +501,12 @@ export async function updatePostCore(
         return { ok: false, error: "changed" };
       }
       const after = rows[0]!;
+      if (published) {
+        await keepOldSlugs(call, id.data, before, {
+          slug: after.slug as string,
+          slug_es: (after.slug_es as string | null) ?? null,
+        });
+      }
       refreshBlog(before, {
         slug: after.slug as string,
         slug_es: after.slug_es as string | null,

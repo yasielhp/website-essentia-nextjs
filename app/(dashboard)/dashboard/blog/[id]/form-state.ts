@@ -156,9 +156,7 @@ export function savePatch(s: FormState): Record<string, unknown> {
   return patch;
 }
 
-/** Whether the server will refuse a change of this slug: the post is published. */
-export function slugLocked(s: FormState, which: "slug" | "slugEs"): boolean {
-  if (s.loaded?.status !== "published") return false;
-  // A published post with no Spanish slug may be given one.
-  return which === "slug" || s.loaded.slugEs.trim() !== "";
+/** The post is live: a slug changed sends its old address to the new one. */
+export function slugRedirects(s: FormState): boolean {
+  return s.loaded?.status === "published";
 }

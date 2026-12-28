@@ -17,6 +17,7 @@ import { join, relative } from "node:path";
  *   blog_authors         NOTHING        (read only: its screen was taken out)
  *   blog_audit_events    audit.ts        (one line per call, append only)
  *   blog_post_revisions  NOTHING        (the database's trigger writes it)
+ *   blog_slug_redirects  posts.ts        (kept and dropped with a rename; read by moved.ts for the public page)
  *
  * and `door.ts` is the only one of them that makes the database client, after
  * the role check. The browser writes none of them, and never touches the
@@ -71,6 +72,7 @@ const POSTS = `${BLOG}/posts.ts`;
 const CATEGORIES = `${BLOG}/categories.ts`;
 const AUTHORS = `${BLOG}/authors.ts`;
 const AUDIT = `${BLOG}/audit.ts`;
+const MOVED = `${BLOG}/moved.ts`;
 const DOOR = `${BLOG}/door.ts`;
 const AUTOMATION = `${BLOG}/automation.ts`;
 const ACTIONS = "app/actions/blog.ts";
@@ -83,12 +85,14 @@ const WRITERS: Record<string, string[]> = {
   blog_authors: [],
   blog_audit_events: [AUDIT],
   blog_post_revisions: [],
+  blog_slug_redirects: [POSTS],
 };
 /** The new tables and every module that may name them in a query, reads included. */
 const TOUCHERS: Record<string, string[]> = {
   blog_authors: [AUTHORS, POSTS],
   blog_audit_events: [AUDIT],
   blog_post_revisions: [],
+  blog_slug_redirects: [POSTS, MOVED],
 };
 const TABLES = Object.keys(WRITERS);
 

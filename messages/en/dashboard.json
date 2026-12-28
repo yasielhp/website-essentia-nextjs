@@ -202,7 +202,7 @@
       "errors": {
         "saveFailed": "Failed to save."
       },
-      "slugLocked": "Published: the slug cannot change, or the old address would stop working. To change it, switch the post to draft and save first."
+      "slugRedirects": "Published: if you change the slug, the old address will redirect permanently to the new one."
     },
     "errors": {
       "forbidden": "You are not allowed to do this.",
@@ -211,7 +211,6 @@
       "nothing_to_change": "There is nothing to change.",
       "not_found": "It no longer exists. Go back to the list.",
       "slug_taken": "That slug is already used. Choose another one.",
-      "slug_locked": "This post is published, so its slug cannot change: the old address would stop working. Switch it to draft and save first, then change the slug.",
       "unknown_category": "That category no longer exists. Choose another one.",
       "unknown_author": "That author does not exist or is switched off. Choose another one.",
       "in_use": "It is in use and cannot be deleted.",

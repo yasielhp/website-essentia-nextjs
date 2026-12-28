@@ -202,7 +202,7 @@
       "errors": {
         "saveFailed": "No se pudo guardar."
       },
-      "slugLocked": "Publicada: el slug no puede cambiar, o la dirección antigua dejaría de funcionar. Para cambiarlo, pásala a borrador y guarda primero."
+      "slugRedirects": "Publicada: si cambias el slug, la dirección antigua redirigirá a la nueva de forma permanente."
     },
     "errors": {
       "forbidden": "No tienes permiso para hacer esto.",
@@ -211,7 +211,6 @@
       "nothing_to_change": "No hay nada que cambiar.",
       "not_found": "Ya no existe. Vuelve a la lista.",
       "slug_taken": "Ese slug ya está en uso. Elige otro.",
-      "slug_locked": "Esta entrada está publicada y su slug no puede cambiar: la dirección antigua dejaría de funcionar. Pásala a borrador y guarda primero; luego cambia el slug.",
       "unknown_category": "Esa categoría ya no existe. Elige otra.",
       "unknown_author": "Esa firma no existe o está desactivada. Elige otra.",
       "in_use": "Está en uso y no se puede eliminar.",
