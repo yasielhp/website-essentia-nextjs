@@ -7,7 +7,7 @@
     "imageAlt": "Membresía Essentia",
     "badge": "Membresía",
     "heading": "Membresía",
-    "heading2": "que se adapta a tu vida.",
+    "heading2": "que se adapta a tu vida",
     "body": "Cada membresía incluye acceso completo al espacio Essentia. Lo que cambia es la profundidad de tus protocolos, la prioridad de tus reservas y la cercanía de tu acompañamiento.",
     "ctaPrimary": "Ver membresías",
     "ctaSecondary": "Habla primero con nosotros",
@@ -15,8 +15,8 @@
     "signIn": "Inicia sesión"
   },
   "selector": {
-    "heading": "Elige tu membresía.",
-    "subheading": "Selecciona un nivel para ver qué incluye.",
+    "heading": "Elige tu membresía",
+    "subheading": "Selecciona un nivel para ver qué incluye",
     "perMonth": "/mes",
     "becomeMember": "Hacerme miembro",
     "loading": "Cargando…",
@@ -73,8 +73,8 @@
     }
   },
   "comparison": {
-    "heading": "Qué incluye.",
-    "subheading": "Una mirada clara a lo que ofrece cada nivel.",
+    "heading": "Qué incluye",
+    "subheading": "Una mirada clara a lo que ofrece cada nivel",
     "feature": "Característica",
     "monthlyPrice": "Precio mensual",
     "perMonthShort": "/mes",

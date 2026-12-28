@@ -5,14 +5,14 @@
   },
   "hero": {
     "headlineLine1": "Longevity",
-    "headlineLine2": "medicine.",
+    "headlineLine2": "medicine",
     "body": "Clinical protocols backed by science, calibrated to your biology. Medicine that works with time, not against it.",
     "ctaTreatments": "See treatments",
     "ctaContact": "Talk to us"
   },
   "treatments": {
-    "heading": "The treatments.",
-    "subheading": "Three clinical protocols. One longevity system.",
+    "heading": "The treatments",
+    "subheading": "Three clinical protocols. One longevity system",
     "items": {
       "hyperbaric-chambers": {
         "title": "Hyperbaric Oxygen",
@@ -30,7 +30,7 @@
   },
   "approach": {
     "headingLine1": "How we think",
-    "headingLine2": "about medicine.",
+    "headingLine2": "about medicine",
     "body": "Essentia Medicine is not reactive healthcare. It is a precision-driven system built to detect, prevent, and reverse the biological processes that accelerate ageing.",
     "principles": {
       "I": {
@@ -55,12 +55,12 @@
   },
   "treatmentDetails": {
     "hyperbaric-chambers": {
-      "title": "Hyperbaric Oxygen.",
+      "title": "Hyperbaric Oxygen",
       "heroAlt": "Hyperbaric oxygen chamber at Essentia",
       "duration": "60 min",
       "intro": "Hyperbaric oxygen therapy (HBOT) delivers 100% oxygen at pressures above atmospheric, allowing blood plasma to carry significantly more oxygen to tissues. At Essentia, our protocols are supervised by our medical team and tailored to your health goals.",
-      "benefitsHeading": "What it does.",
-      "benefitsSubtitle": "The clinical evidence for HBOT spans decades and multiple disciplines. These are the mechanisms with the strongest support.",
+      "benefitsHeading": "What it does",
+      "benefitsSubtitle": "The clinical evidence for HBOT spans decades and multiple disciplines. These are the mechanisms with the strongest support",
       "benefits": {
         "0": {
           "title": "Tissue recovery",
@@ -79,8 +79,8 @@
           "description": "Pressurised oxygen enhances the bactericidal capacity of white blood cells and promotes the clearance of chronic infections that thrive in low-oxygen environments."
         }
       },
-      "sessionHeading": "What a session looks like.",
-      "sessionSubtitle": "Every HBOT session is medically supervised. Safety and precision are non-negotiable.",
+      "sessionHeading": "What a session looks like",
+      "sessionSubtitle": "Every HBOT session is medically supervised. Safety and precision are non-negotiable",
       "sessionDetails": {
         "I": {
           "title": "Duration",
@@ -95,16 +95,16 @@
           "description": "Our medical team prescribes a course of sessions based on your goals and baseline. Most therapeutic protocols run 10–40 sessions. Maintenance is one session per week."
         }
       },
-      "ctaHeading": "Accelerate your recovery.",
+      "ctaHeading": "Accelerate your recovery",
       "ctaBody": "Hyperbaric Oxygen Therapy is available to Essentia members. Book a consultation with our medical team or reserve your first session directly."
     },
     "intravenous-therapy": {
-      "title": "IV Therapy.",
+      "title": "IV Therapy",
       "heroAlt": "IV therapy at Essentia Tenerife",
       "duration": "45 min",
       "intro": "Intravenous nutrient therapy bypasses the digestive system entirely, delivering vitamins, minerals, and amino acids directly into the bloodstream. At Essentia, every IV formulation is prescribed by our medical team after reviewing your bloodwork.",
-      "benefitsHeading": "What it does.",
-      "benefitsSubtitle": "IV therapy is not a wellness trend. It is a medical intervention with specific indications and measurable outcomes.",
+      "benefitsHeading": "What it does",
+      "benefitsSubtitle": "IV therapy is not a wellness trend. It is a medical intervention with specific indications and measurable outcomes",
       "benefits": {
         "0": {
           "title": "Straight into the bloodstream",
@@ -123,8 +123,8 @@
           "description": "NAD+ IV protocols directly replenish intracellular NAD levels — a critical coenzyme for mitochondrial function that declines sharply with age — restoring cellular energy production."
         }
       },
-      "sessionHeading": "What a session looks like.",
-      "sessionSubtitle": "Every session starts with a review. We do not administer anything without understanding your baseline.",
+      "sessionHeading": "What a session looks like",
+      "sessionSubtitle": "Every session starts with a review. We do not administer anything without understanding your baseline",
       "sessionDetails": {
         "I": {
           "title": "Duration",
@@ -139,16 +139,16 @@
           "description": "First session includes bloodwork review and a brief consultation to select the right formulation. Common protocols: Myers' Cocktail, high-dose vitamin C, NAD+, or custom blends."
         }
       },
-      "ctaHeading": "Replenish at the source.",
+      "ctaHeading": "Replenish at the source",
       "ctaBody": "IV Therapy is available to all Essentia members. Book a consultation with our medical team or reserve your first session directly."
     },
     "regenerative-medicine": {
-      "title": "Regenerative Medicine.",
+      "title": "Regenerative Medicine",
       "heroAlt": "Regenerative medicine consultation at Essentia",
       "duration": "Consultation + protocol",
       "intro": "Regenerative medicine activates the body's own repair mechanisms using biological signals — peptides, growth factors, and advanced protocols that target the cellular processes underlying ageing and injury. At Essentia, these treatments are prescribed and supervised by our medical director.",
-      "benefitsHeading": "What it does.",
-      "benefitsSubtitle": "This is the frontier of longevity medicine. The evidence is growing rapidly.",
+      "benefitsHeading": "What it does",
+      "benefitsSubtitle": "This is the frontier of longevity medicine. The evidence is growing rapidly",
       "benefits": {
         "0": {
           "title": "Peptide therapy",
@@ -167,8 +167,8 @@
           "description": "Platelet-rich plasma derived from your own blood is used to accelerate repair in joints, tendons, and skin — concentrating the growth factors your body already produces."
         }
       },
-      "sessionHeading": "What a protocol looks like.",
-      "sessionSubtitle": "Regenerative medicine is not a single session. It is a structured, monitored programme.",
+      "sessionHeading": "What a protocol looks like",
+      "sessionSubtitle": "Regenerative medicine is not a single session. It is a structured, monitored programme",
       "sessionDetails": {
         "I": {
           "title": "Consultation",
@@ -183,7 +183,7 @@
           "description": "We track your response to every intervention with objective markers. Protocols are adjusted based on results. Nothing is continued without evidence that it is working for you."
         }
       },
-      "ctaHeading": "Invest in your biology.",
+      "ctaHeading": "Invest in your biology",
       "ctaBody": "Regenerative Medicine protocols are available to Essentia members. Begin with a consultation with our Medical Director."
     }
   },
@@ -209,7 +209,7 @@
   "iv": {
     "eyebrow": "Our IV protocols",
     "heading": "A protocol for each moment",
-    "subtitle": "Each protocol is designed with a specific purpose. The prior assessment helps us choose the one that best fits what your body needs today.",
+    "subtitle": "Each protocol is designed with a specific purpose. The prior assessment helps us choose the one that best fits what your body needs today",
     "book": "Book",
     "disclaimer": "Intravenous protocols are always given under medical assessment and supervision. They do not replace medical treatment or a balanced diet, and they are not suitable for everyone.",
     "protocols": {

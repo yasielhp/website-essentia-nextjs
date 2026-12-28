@@ -3197,7 +3197,7 @@
         "templatePlaceholder": "Elige una plantilla",
         "loadFailed": "No se pudieron cargar las plantillas.",
         "notConfigured": "WhatsApp Business no está configurado en el servidor: la prueba y el envío no funcionarán hasta que se configure.",
-        "noneTitle": "Todavía no hay ninguna plantilla que se pueda usar en esta campaña.",
+        "noneTitle": "Todavía no hay ninguna plantilla que se pueda usar en esta campaña",
         "create": "Crea y envía a revisión una plantilla",
         "excludedTitle": "No se ofrecen",
         "excluded": {
@@ -3926,7 +3926,7 @@
         "saved": "Mensaje guardado",
         "unchanged": "Sin cambios que guardar",
         "saveFirst": "Guarda los cambios para enviar la prueba.",
-        "discardTitle": "Hay cambios sin guardar.",
+        "discardTitle": "Hay cambios sin guardar",
         "discardYes": "Descartar cambios",
         "discardNo": "Seguir editando",
         "docErrorsTitle": "Hay que arreglar el cuerpo",
@@ -4021,7 +4021,7 @@
           "title": "WhatsApp · «{name}»",
           "template": "Plantilla",
           "templatePlaceholder": "Elige una plantilla",
-          "noneTitle": "Todavía no hay ninguna plantilla que se pueda usar aquí en {language}.",
+          "noneTitle": "Todavía no hay ninguna plantilla que se pueda usar aquí en {language}",
           "create": "Crea y envía a revisión una plantilla",
           "excludedTitle": "No se ofrecen",
           "excluded": {

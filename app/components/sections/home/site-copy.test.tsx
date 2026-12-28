@@ -75,7 +75,7 @@ const COPY = {
     heroHeadline: "La belleza de cuidarte desde dentro",
     heroSubtitle:
       "Un espacio de bienestar integral y cuidado personalizado en Santa Cruz de Tenerife",
-    aboutHeadline: "El arte de cuidarte, la esencia de vivir plenamente.",
+    aboutHeadline: "El arte de cuidarte, la esencia de vivir plenamente",
     aboutBody:
       "Essentia nace de una visión compartida por Yuli y Alex: crear un espacio donde el cuidado del cuerpo y el bienestar formen parte de una filosofía de vida, con una atención personalizada y una visión a largo plazo.",
     bonusIntro:
@@ -86,7 +86,7 @@ const COPY = {
     heroSubtitle:
       "A space for holistic wellbeing and personalised care in Santa Cruz de Tenerife",
     aboutHeadline:
-      "The art of caring for yourself, the essence of living fully.",
+      "The art of caring for yourself, the essence of living fully",
     aboutBody:
       "Essentia grew out of a vision Yuli and Alex share: to create a space where caring for the body and wellbeing are part of a philosophy of life, with personalised attention and a long-term view.",
     bonusIntro:

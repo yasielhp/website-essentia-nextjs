@@ -6,12 +6,12 @@
   "hero": {
     "imageAlt": "Essentia — interior del club",
     "headingLine1": "El arte de cuidarte,",
-    "headingLine2": "la esencia de vivir plenamente.",
+    "headingLine2": "la esencia de vivir plenamente",
     "body": "Essentia nace de una visión compartida por Yuli y Alex: crear un espacio donde el cuidado del cuerpo y el bienestar formen parte de una filosofía de vida, con una atención personalizada y una visión a largo plazo.",
     "talkCta": "Habla con nosotros"
   },
   "story": {
-    "heading": "Por qué existimos.",
+    "heading": "Por qué existimos",
     "p1": "Essentia nace de la unión entre dos caminos: la experiencia terapéutica de Yuli y la visión creativa, estratégica y experiencial de Alex.",
     "p2": "Yuli aporta el corazón terapéutico de Essentia. Su trayectoria en el mundo del masaje, el bienestar y las terapias manuales nace de años de formación, práctica y contacto directo con el cuerpo. Una experiencia que le ha permitido desarrollar una mirada precisa, sensible e integral, entendiendo que cada persona requiere una atención diferente.\n\nEspecializada en drenaje linfático integrativo y terapias manuales, Yuli es responsable del desarrollo de los protocolos de tratamiento de Essentia, desde las experiencias de masaje y bienestar hasta el Método Essentia.\n\nSu trabajo combina conocimiento, criterio y sensibilidad terapéutica, desde una visión en constante evolución, impulsada por la formación continua y la búsqueda de nuevas formas de comprender y acompañar el cuerpo.",
     "p4": "Alex aporta la visión de marca, la dirección estratégica y una mirada constante hacia las nuevas tendencias en bienestar, salud preventiva y longevidad. Su experiencia construyendo proyectos, creando contenido y trabajando con marcas premium le permite llevar Essentia más allá de un servicio: hacia una experiencia cuidada, coherente y con proyección de futuro.",
@@ -24,7 +24,7 @@
     }
   },
   "principles": {
-    "heading": "Cómo pensamos.",
+    "heading": "Cómo pensamos",
     "body": "Tres principios guían cada decisión en Essentia: los tratamientos que ofrecemos, las tecnologías que integramos y la forma en la que acompañamos a cada persona.",
     "items": [
       {
@@ -45,7 +45,7 @@
     ]
   },
   "team": {
-    "heading": "Las personas.",
+    "heading": "Las personas",
     "body": "Detrás de Essentia hay un equipo pequeño, cercano y en constante evolución. Hoy, el proyecto nace de la unión entre la experiencia terapéutica de Yuli y la visión estratégica de Alex.",
     "members": [
       {
@@ -66,7 +66,7 @@
     ]
   },
   "cta": {
-    "heading": "El mejor momento para empezar es ahora.",
+    "heading": "El mejor momento para empezar es ahora",
     "body": "Una forma más consciente de cuidar tu bienestar.",
     "body2": "Terapias manuales, salud preventiva y experiencias personalizadas para acompañarte con criterio, sensibilidad y visión de futuro.",
     "talkCta": "Habla con nosotros"

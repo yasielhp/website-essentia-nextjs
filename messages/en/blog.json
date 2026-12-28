@@ -8,7 +8,7 @@
   "hero": {
     "badge": "Journal",
     "heading": "Insights for",
-    "heading2": "a longer life.",
+    "heading2": "a longer life",
     "body": "Protocols, perspectives, and science from the Essentia team — written for people who take their health seriously.",
     "imageAlt": "Essentia Blog",
     "ctaRead": "Read articles",
@@ -16,7 +16,7 @@
   },
   "list": {
     "title": "Blog",
-    "subtitle": "Articles, guides, and resources on wellness, health and longevity."
+    "subtitle": "Articles, guides, and resources on wellness, health and longevity"
   },
   "filters": {
     "all": "All"

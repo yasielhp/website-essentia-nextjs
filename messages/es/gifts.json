@@ -4,7 +4,7 @@
     "description": "Regala un tratamiento de Essentia con una tarjeta personalizada. Elige el servicio, escribe tu dedicatoria y decide qué día la enviamos por correo."
   },
   "header": {
-    "title": "Regala bienestar.",
+    "title": "Regala bienestar",
     "tagline": "Elige un tratamiento, escribe tu dedicatoria y enviaremos la tarjeta por correo el día que prefieras."
   },
   "ways": {
@@ -119,7 +119,7 @@
     "experience": "Regalar experiencia"
   },
   "home": {
-    "title": "Regala tiempo. Regala cuidado.",
+    "title": "Regala tiempo. Regala cuidado",
     "body": "Hay regalos que van más allá de lo material. Regala un momento de bienestar, atención y cuidado personal a alguien especial.",
     "cta": "Elegir tratamiento",
     "give": "Regalar",

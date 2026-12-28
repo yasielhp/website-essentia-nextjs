@@ -14,13 +14,13 @@
     "togglePlay": "Toggle video playback"
   },
   "brandStatement": {
-    "headline": "Caring for yourself today is building how you want to live tomorrow.",
+    "headline": "Caring for yourself today is building how you want to live tomorrow",
     "body": "A new concept of wellbeing in Tenerife, where manual therapy meets advanced technologies and protocols to care for the body from within."
   },
   "servicesOverview": {
     "sectionHeadline": "Three pillars,",
-    "sectionHeadline2": "one intention.",
-    "sectionSubheadline": "Science, body, and community: working as one.",
+    "sectionHeadline2": "one intention",
+    "sectionSubheadline": "Science, body, and community: working as one",
     "services": {
       "wellness": {
         "title": "Wellness",
@@ -41,8 +41,8 @@
   },
   "membershipTeaser": {
     "headline": "Choose your",
-    "headline2": "level of access.",
-    "subheadline": "Every tier includes full access to the Essentia space: what changes is depth, priority, and belonging.",
+    "headline2": "level of access",
+    "subheadline": "Every tier includes full access to the Essentia space: what changes is depth, priority, and belonging",
     "perMonth": "/month",
     "tiers": {
       "essential": {
@@ -86,13 +86,13 @@
   },
   "testimonials": {
     "headline": "Heard from",
-    "headline2": "those who know.",
+    "headline2": "those who know",
     "ratingCount": "{count} reviews",
     "viewAll": "See all",
     "profileLink": "See {name}'s Google profile"
   },
   "theSpace": {
-    "headline": "Built for those who invest in themselves.",
+    "headline": "Built for those who invest in themselves",
     "body": "On the Rambla de Santa Cruz in Tenerife, Essentia is a place where architecture, light, and purpose align, designed to slow you down in all the right ways.",
     "cta": "Discover Essentia",
     "stats": {
@@ -112,10 +112,10 @@
   },
   "community": {
     "headline": "A pause designed",
-    "headline2": "to return to your essence.",
+    "headline2": "to return to your essence",
     "experiences": {
       "badge": "Experiences",
-      "headline": "Where longevity meets lived experience.",
+      "headline": "Where longevity meets lived experience",
       "description": "Running club, masterclasses, member events and more — all in one place.",
       "cta": "Explore experiences"
     },
@@ -139,7 +139,7 @@
     }
   },
   "about": {
-    "headline": "The art of caring for yourself, the essence of living fully.",
+    "headline": "The art of caring for yourself, the essence of living fully",
     "body": "Essentia grew out of a vision Yuli and Alex share: to create a space where caring for the body and wellbeing are part of a philosophy of life, with personalised attention and a long-term view.",
     "cta": "Discover Essentia",
     "imageAlt": "Yuli and Alex, founders of Essentia"

@@ -7,7 +7,7 @@
     "imageAlt": "Essentia Membership",
     "badge": "Membership",
     "heading": "Membership",
-    "heading2": "that fits your life.",
+    "heading2": "that fits your life",
     "body": "Every membership includes full access to the Essentia space. What changes is the depth of your protocols, the priority of your booking, and the closeness of your care.",
     "ctaPrimary": "See memberships",
     "ctaSecondary": "Talk to us first",
@@ -15,8 +15,8 @@
     "signIn": "Sign in"
   },
   "selector": {
-    "heading": "Choose your membership.",
-    "subheading": "Select a tier to see what's included.",
+    "heading": "Choose your membership",
+    "subheading": "Select a tier to see what's included",
     "perMonth": "/month",
     "becomeMember": "Become a member",
     "loading": "Loading…",
@@ -73,8 +73,8 @@
     }
   },
   "comparison": {
-    "heading": "What's included.",
-    "subheading": "A clear look at what each tier gives you.",
+    "heading": "What's included",
+    "subheading": "A clear look at what each tier gives you",
     "feature": "Feature",
     "monthlyPrice": "Monthly price",
     "perMonthShort": "/mo",

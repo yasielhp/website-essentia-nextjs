@@ -6,12 +6,12 @@
   "hero": {
     "imageAlt": "Essentia — interior of the club",
     "headingLine1": "The art of caring for yourself,",
-    "headingLine2": "the essence of living fully.",
+    "headingLine2": "the essence of living fully",
     "body": "Essentia grew out of a vision Yuli and Alex share: to create a space where caring for the body and wellbeing are part of a philosophy of life, with personalised attention and a long-term view.",
     "talkCta": "Talk to us"
   },
   "story": {
-    "heading": "Why we exist.",
+    "heading": "Why we exist",
     "p1": "Essentia grew out of two paths meeting: Yuli's therapeutic experience and Alex's creative, strategic and experiential vision.",
     "p2": "Yuli brings the therapeutic heart of Essentia. Her career in massage, wellness and manual therapy comes from years of training, practice and direct contact with the body — an experience that has given her a precise, sensitive and integral eye, and the understanding that every person needs different care.\n\nA specialist in integrative lymphatic drainage and manual therapy, Yuli leads the development of Essentia's treatment protocols, from the massage and wellbeing experiences to the Essentia Method.\n\nHer work combines knowledge, judgement and therapeutic sensitivity, from a view that keeps evolving — driven by continuous training and the search for new ways to understand and care for the body.",
     "p4": "Alex brings the brand vision, the strategic direction and a constant eye on what is next in wellness, preventive health and longevity. His experience building projects, creating content and working with premium brands takes Essentia beyond a service, into an experience that is considered, coherent and built to last.",
@@ -24,7 +24,7 @@
     }
   },
   "principles": {
-    "heading": "How we think.",
+    "heading": "How we think",
     "body": "Three principles guide every decision at Essentia: the treatments we offer, the technologies we bring in and the way we look after each person.",
     "items": [
       {
@@ -45,7 +45,7 @@
     ]
   },
   "team": {
-    "heading": "The people.",
+    "heading": "The people",
     "body": "Behind Essentia there is a small, close-knit team that keeps growing. Today the project comes from Yuli's therapeutic experience meeting Alex's strategic vision.",
     "members": [
       {
@@ -66,7 +66,7 @@
     ]
   },
   "cta": {
-    "heading": "The best time to start is now.",
+    "heading": "The best time to start is now",
     "body": "A more conscious way to care for your wellbeing.",
     "body2": "Manual therapies, preventive health and personalised experiences, to support you with judgement, sensitivity and an eye on what comes next.",
     "talkCta": "Talk to us"

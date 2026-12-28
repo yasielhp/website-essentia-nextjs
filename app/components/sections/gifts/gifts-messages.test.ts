@@ -86,7 +86,7 @@ describe("what the copy may not say", () => {
 
 describe("the head of the page", () => {
   test("the words the owner chose (2026-12-25), in Spanish, letter for letter", () => {
-    expect(esGifts.header.title).toBe("Regala bienestar.");
+    expect(esGifts.header.title).toBe("Regala bienestar");
     expect(esGifts.header.tagline).toBe(
       "Elige un tratamiento, escribe tu dedicatoria y enviaremos la tarjeta por correo el día que prefieras.",
     );
@@ -123,7 +123,7 @@ describe("the source document's words", () => {
     expect(esGifts.catalog.groups.facial).toBe("Faciales");
     expect(esGifts.catalog.groups.body).toBe("Corporales");
     expect(esGifts.catalog.groups.experience).toBe("Experiencias");
-    expect(esGifts.home.title).toBe("Regala tiempo. Regala cuidado.");
+    expect(esGifts.home.title).toBe("Regala tiempo. Regala cuidado");
   });
 
   test("there is no amount, no free amount and no physical card anywhere", () => {

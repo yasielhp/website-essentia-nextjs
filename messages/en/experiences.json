@@ -4,17 +4,17 @@
     "description": "Essentia experiences in Santa Cruz de Tenerife: a running club and longevity education programs. Coming soon."
   },
   "hero": {
-    "headline": "Health is better together.",
+    "headline": "Health is better together",
     "title": "Where longevity",
-    "titleBreak": "meets experiences.",
+    "titleBreak": "meets experiences",
     "body": "Coming soon: a running club and longevity education programs in Santa Cruz de Tenerife, to run, learn and grow alongside people who take their health seriously.",
     "ctaExplore": "Explore experiences",
     "ctaTalk": "Talk to us",
     "ctaJoin": "Join the experiences"
   },
   "programs": {
-    "heading": "The experiences.",
-    "subheading": "Two programmes. One shared direction.",
+    "heading": "The experiences",
+    "subheading": "Two programmes. One shared direction",
     "runningClub": {
       "title": "Running Club",
       "description": "Weekly runs around Santa Cruz de Tenerife. All levels welcome."
@@ -26,7 +26,7 @@
   },
   "values": {
     "heading": "Why experiences",
-    "headingBreak": "matter here.",
+    "headingBreak": "matter here",
     "body": "Soon, Essentia will also be a place to move and learn together: living well is both a personal discipline and a shared practice.",
     "items": {
       "intention": {
@@ -44,8 +44,8 @@
     }
   },
   "runningClub": {
-    "heading": "Running Club.",
-    "subheading": "Every Saturday, 7:30am.",
+    "heading": "Running Club",
+    "subheading": "Every Saturday, 7:30am",
     "body": "Curated routes around Santa Cruz de Tenerife, all fitness levels welcome. More than a run — it is the weekly ritual that anchors the Essentia experiences.",
     "cta": "Join the run",
     "meta": {
@@ -53,15 +53,15 @@
       "description": "Join Essentia's running club in Santa Cruz de Tenerife. Every Saturday at 7:30 am — curated routes, paced groups, and shared breakfast."
     },
     "hero": {
-      "title": "Running Club.",
+      "title": "Running Club",
       "body": "Every Saturday morning we run together through some of the most dramatic coastline in the Canary Islands. No race, no ego, just movement and good company.",
       "imageAlt": "Essentia Running Club in Santa Cruz de Tenerife",
       "ctaNextRun": "Next run",
       "ctaJoin": "Join the experiences"
     },
     "next": {
-      "heading": "Next run.",
-      "subheading": "Show up, run, share breakfast. Every Saturday without exception.",
+      "heading": "Next run",
+      "subheading": "Show up, run, share breakfast. Every Saturday without exception",
       "comingSoon": "Coming soon.",
       "comingSoonBody": "Details for the next run will be announced soon.",
       "noRaces": "There are no runs scheduled at the moment.",
@@ -73,7 +73,7 @@
       "cta": "Register for this run"
     },
     "expect": {
-      "heading": "What to expect.",
+      "heading": "What to expect",
       "body": "The Saturday run is open to all Essentia members. No sign-up needed: just show up at 7:30, ready to move.",
       "items": {
         "routes": {
@@ -91,7 +91,7 @@
       }
     },
     "ctaBlock": {
-      "heading": "See you Saturday.",
+      "heading": "See you Saturday",
       "body": "Running Club access is included with every Essentia membership. Choose your tier and join the experiences.",
       "cta": "Join memberships"
     },
@@ -104,7 +104,7 @@
       "title": "Register for this run",
       "membersOnly": "Members only",
       "details": {
-        "title": "Your details.",
+        "title": "Your details",
         "firstName": "First name",
         "lastName": "Last name",
         "email": "Email",
@@ -142,13 +142,13 @@
         "continue": "Continue as guest"
       },
       "confirm": {
-        "heading": "Confirm your registration.",
+        "heading": "Confirm your registration",
         "registeringAs": "Registering as",
         "submit": "Confirm registration",
         "submitting": "Confirming…"
       },
       "success": {
-        "title": "You're registered.",
+        "title": "You're registered",
         "bodyPrefix": "We've received your registration for the",
         "bodySuffix": "run.",
         "fallbackTitle": "next run",
@@ -159,8 +159,8 @@
     }
   },
   "education": {
-    "heading": "Education & Programs.",
-    "subheading": "Knowledge that changes how you live.",
+    "heading": "Education & Programs",
+    "subheading": "Knowledge that changes how you live",
     "body": "Monthly masterclasses, workshops, and immersive programs with leading researchers, clinicians, and practitioners. All members are welcome.",
     "cta": "View programs",
     "meta": {
@@ -169,15 +169,15 @@
     },
     "hero": {
       "title": "Education",
-      "titleBreak": "Programs.",
+      "titleBreak": "Programs",
       "body": "Monthly masterclasses with leading researchers, clinicians, and practitioners. Science you can use, delivered in person.",
       "imageAlt": "Essentia Education Programs",
       "ctaNext": "Next session",
       "ctaJoin": "Join the experiences"
     },
     "next": {
-      "heading": "Next session.",
-      "subheading": "One evening a month. One topic that changes how you think about your health.",
+      "heading": "Next session",
+      "subheading": "One evening a month. One topic that changes how you think about your health",
       "comingSoon": "Coming soon.",
       "comingSoonBody": "Details for the next session will be announced soon.",
       "noSessions": "There are no sessions scheduled at the moment.",
@@ -195,7 +195,7 @@
       "ctaReserve": "Reserve your seat"
     },
     "format": {
-      "heading": "How it works.",
+      "heading": "How it works",
       "body": "Each programme runs one evening per month at the Essentia club. Seats are limited and reserved for members.",
       "items": {
         "experts": {
@@ -213,7 +213,7 @@
       }
     },
     "ctaBlock": {
-      "heading": "Knowledge is the longest-lasting protocol.",
+      "heading": "Knowledge is the longest-lasting protocol",
       "body": "Education Programs are included with every Essentia membership. Choose your tier and reserve your seat.",
       "cta": "Join memberships"
     },
@@ -222,7 +222,7 @@
         "title": "Reserve your seat | Education Programs | Essentia",
         "description": "Reserve your seat for the next Essentia masterclass. Members only."
       },
-      "title": "Reserve your seat.",
+      "title": "Reserve your seat",
       "imageAlt": "Essentia Education Programs",
       "membersOnly": "Members only",
       "free": "Free",
@@ -235,7 +235,7 @@
         "questions": "Your questions"
       },
       "details": {
-        "title": "Your details.",
+        "title": "Your details",
         "firstName": "First name",
         "lastName": "Last name",
         "email": "Email",
@@ -273,13 +273,13 @@
         "continue": "Continue as guest"
       },
       "confirm": {
-        "heading": "Confirm your registration.",
+        "heading": "Confirm your registration",
         "registeringAs": "Registering as",
         "submit": "Confirm registration",
         "submitting": "Confirming…"
       },
       "success": {
-        "title": "You're registered.",
+        "title": "You're registered",
         "bodyPrefix": "We've received your registration for",
         "bodyOn": "on",
         "back": "Back to Education Programs"
@@ -287,8 +287,8 @@
     }
   },
   "events": {
-    "heading": "Member Events.",
-    "subheading": "Connection beyond the protocols.",
+    "heading": "Member Events",
+    "subheading": "Connection beyond the protocols",
     "body": "Private dinners, wellness retreats, and seasonal celebrations — moments that make the club feel like a second home.",
     "cta": "Explore events"
   }

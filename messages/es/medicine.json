@@ -5,14 +5,14 @@
   },
   "hero": {
     "headlineLine1": "Medicina",
-    "headlineLine2": "de longevidad.",
+    "headlineLine2": "de longevidad",
     "body": "Protocolos clínicos respaldados por la ciencia, calibrados a tu biología. Medicina que trabaja con el tiempo, no contra él.",
     "ctaTreatments": "Ver tratamientos",
     "ctaContact": "Habla con nosotros"
   },
   "treatments": {
-    "heading": "Los tratamientos.",
-    "subheading": "Tres protocolos clínicos. Un sistema de longevidad.",
+    "heading": "Los tratamientos",
+    "subheading": "Tres protocolos clínicos. Un sistema de longevidad",
     "items": {
       "hyperbaric-chambers": {
         "title": "Oxígeno Hiperbárico",
@@ -30,7 +30,7 @@
   },
   "approach": {
     "headingLine1": "Cómo entendemos",
-    "headingLine2": "la medicina.",
+    "headingLine2": "la medicina",
     "body": "Essentia Medicine no es atención sanitaria reactiva. Es un sistema de precisión construido para detectar, prevenir y revertir los procesos biológicos que aceleran el envejecimiento.",
     "principles": {
       "I": {
@@ -55,12 +55,12 @@
   },
   "treatmentDetails": {
     "hyperbaric-chambers": {
-      "title": "Oxígeno Hiperbárico.",
+      "title": "Oxígeno Hiperbárico",
       "heroAlt": "Cámara de oxígeno hiperbárico en Essentia",
       "duration": "60 min",
       "intro": "La terapia de oxígeno hiperbárico (TOHB) administra oxígeno al 100% a presiones superiores a la atmosférica, permitiendo que el plasma sanguíneo transporte mucho más oxígeno a los tejidos. En Essentia, nuestros protocolos están supervisados por nuestro equipo médico y adaptados a tus objetivos de salud.",
-      "benefitsHeading": "Qué hace.",
-      "benefitsSubtitle": "La evidencia clínica de la TOHB abarca décadas y múltiples disciplinas. Estos son los mecanismos con mayor respaldo.",
+      "benefitsHeading": "Qué hace",
+      "benefitsSubtitle": "La evidencia clínica de la TOHB abarca décadas y múltiples disciplinas. Estos son los mecanismos con mayor respaldo",
       "benefits": {
         "0": {
           "title": "Recuperación de los tejidos",
@@ -79,8 +79,8 @@
           "description": "El oxígeno presurizado potencia la capacidad bactericida de los glóbulos blancos y promueve la eliminación de infecciones crónicas que prosperan en entornos bajos en oxígeno."
         }
       },
-      "sessionHeading": "Cómo es una sesión.",
-      "sessionSubtitle": "Cada sesión de TOHB está supervisada médicamente. La seguridad y la precisión no son negociables.",
+      "sessionHeading": "Cómo es una sesión",
+      "sessionSubtitle": "Cada sesión de TOHB está supervisada médicamente. La seguridad y la precisión no son negociables",
       "sessionDetails": {
         "I": {
           "title": "Duración",
@@ -95,16 +95,16 @@
           "description": "Nuestro equipo médico prescribe una serie de sesiones según tus objetivos y línea de base. La mayoría de los protocolos terapéuticos comprenden 10–40 sesiones. El mantenimiento es una sesión por semana."
         }
       },
-      "ctaHeading": "Acelera tu recuperación.",
+      "ctaHeading": "Acelera tu recuperación",
       "ctaBody": "La Terapia de Oxígeno Hiperbárico está disponible para los miembros de Essentia. Reserva una consulta con nuestro equipo médico o tu primera sesión directamente."
     },
     "intravenous-therapy": {
-      "title": "Terapia IV.",
+      "title": "Terapia IV",
       "heroAlt": "Terapia IV en Essentia Tenerife",
       "duration": "45 min",
       "intro": "La terapia nutricional intravenosa evita por completo el sistema digestivo, administrando vitaminas, minerales y aminoácidos directamente al torrente sanguíneo. En Essentia, cada fórmula IV está prescrita por nuestro equipo médico tras revisar tus análisis.",
-      "benefitsHeading": "Qué hace.",
-      "benefitsSubtitle": "La terapia IV no es una tendencia de bienestar. Es una intervención médica con indicaciones específicas y resultados medibles.",
+      "benefitsHeading": "Qué hace",
+      "benefitsSubtitle": "La terapia IV no es una tendencia de bienestar. Es una intervención médica con indicaciones específicas y resultados medibles",
       "benefits": {
         "0": {
           "title": "Directo al torrente sanguíneo",
@@ -123,8 +123,8 @@
           "description": "Los protocolos IV de NAD+ reponen directamente los niveles intracelulares de NAD — una coenzima crítica para la función mitocondrial que disminuye drásticamente con la edad — restaurando la producción de energía celular."
         }
       },
-      "sessionHeading": "Cómo es una sesión.",
-      "sessionSubtitle": "Cada sesión comienza con una revisión. No administramos nada sin entender tu línea de base.",
+      "sessionHeading": "Cómo es una sesión",
+      "sessionSubtitle": "Cada sesión comienza con una revisión. No administramos nada sin entender tu línea de base",
       "sessionDetails": {
         "I": {
           "title": "Duración",
@@ -139,16 +139,16 @@
           "description": "La primera sesión incluye revisión de analíticas y una breve consulta para seleccionar la fórmula adecuada. Protocolos comunes: cóctel de Myers, vitamina C en dosis altas, NAD+ o mezclas personalizadas."
         }
       },
-      "ctaHeading": "Repón en el origen.",
+      "ctaHeading": "Repón en el origen",
       "ctaBody": "La Terapia IV está disponible para todos los miembros de Essentia. Reserva una consulta con nuestro equipo médico o tu primera sesión directamente."
     },
     "regenerative-medicine": {
-      "title": "Medicina Regenerativa.",
+      "title": "Medicina Regenerativa",
       "heroAlt": "Consulta de medicina regenerativa en Essentia",
       "duration": "Consulta + protocolo",
       "intro": "La medicina regenerativa activa los propios mecanismos de reparación del cuerpo utilizando señales biológicas — péptidos, factores de crecimiento y protocolos avanzados que actúan sobre los procesos celulares que subyacen al envejecimiento y a la lesión. En Essentia, estos tratamientos los prescribe y supervisa nuestro director médico.",
-      "benefitsHeading": "Qué hace.",
-      "benefitsSubtitle": "Esta es la frontera de la medicina de longevidad. La evidencia crece rápidamente.",
+      "benefitsHeading": "Qué hace",
+      "benefitsSubtitle": "Esta es la frontera de la medicina de longevidad. La evidencia crece rápidamente",
       "benefits": {
         "0": {
           "title": "Terapia con péptidos",
@@ -167,8 +167,8 @@
           "description": "El plasma rico en plaquetas derivado de tu propia sangre se utiliza para acelerar la reparación en articulaciones, tendones y piel — concentrando los factores de crecimiento que tu cuerpo ya produce."
         }
       },
-      "sessionHeading": "Cómo es un protocolo.",
-      "sessionSubtitle": "La medicina regenerativa no es una sola sesión. Es un programa estructurado y monitorizado.",
+      "sessionHeading": "Cómo es un protocolo",
+      "sessionSubtitle": "La medicina regenerativa no es una sola sesión. Es un programa estructurado y monitorizado",
       "sessionDetails": {
         "I": {
           "title": "Consulta",
@@ -183,7 +183,7 @@
           "description": "Seguimos tu respuesta a cada intervención con marcadores objetivos. Los protocolos se ajustan en función de los resultados. Nada se mantiene sin evidencia de que está funcionando para ti."
         }
       },
-      "ctaHeading": "Invierte en tu biología.",
+      "ctaHeading": "Invierte en tu biología",
       "ctaBody": "Los protocolos de Medicina Regenerativa están disponibles para los miembros de Essentia. Comienza con una consulta con nuestro Director Médico."
     }
   },
@@ -209,7 +209,7 @@
   "iv": {
     "eyebrow": "Nuestros protocolos IV",
     "heading": "Un protocolo para cada momento",
-    "subtitle": "Cada protocolo está diseñado con un propósito específico. La valoración previa nos ayuda a seleccionar el que mejor se adapta a lo que tu cuerpo necesita hoy.",
+    "subtitle": "Cada protocolo está diseñado con un propósito específico. La valoración previa nos ayuda a seleccionar el que mejor se adapta a lo que tu cuerpo necesita hoy",
     "book": "Reservar",
     "disclaimer": "Los protocolos intravenosos se administran siempre bajo valoración y supervisión sanitaria. No sustituyen a un tratamiento médico ni a una dieta equilibrada, y no todos son adecuados para todas las personas.",
     "protocols": {

@@ -5,14 +5,14 @@
   },
   "hero": {
     "headlineLine1": "Restauración",
-    "headlineLine2": "de espectro completo.",
+    "headlineLine2": "de espectro completo",
     "body": "Cada protocolo está diseñado para trabajar con la inteligencia natural de tu cuerpo: activando la recuperación, construyendo resiliencia y calibrando tu sistema desde dentro.",
     "ctaProtocols": "Ver protocolos",
     "ctaContact": "Habla con nosotros"
   },
   "protocols": {
     "heading": "Los protocolos",
-    "subheading": "Cuatro modalidades. Un sistema integrado.",
+    "subheading": "Cuatro modalidades. Un sistema integrado",
     "items": {
       "red-light-therapy": {
         "title": "Terapia de Luz Roja",
@@ -38,7 +38,7 @@
   },
   "approach": {
     "headingLine1": "Cómo entendemos",
-    "headingLine2": "el bienestar.",
+    "headingLine2": "el bienestar",
     "body": "Essentia no es un spa ni un gimnasio. Es un entorno de bienestar de precisión donde cada protocolo se elige por su efecto medible en tu biología y en tu experiencia de estar vivo.",
     "principles": {
       "I": {
@@ -63,7 +63,7 @@
   },
   "treatments": {
     "manualTherapiesHeading": "Nuestros tratamientos",
-    "manualTherapiesSubtitle": "Cada tratamiento está diseñado con un propósito específico. Elige el que se ajuste a lo que tu cuerpo necesita hoy.",
+    "manualTherapiesSubtitle": "Cada tratamiento está diseñado con un propósito específico. Elige el que se ajuste a lo que tu cuerpo necesita hoy",
     "exploreTreatments": "Explorar tratamientos",
     "bookSession": "Reservar una sesión",
     "manualTherapiesCards": {
@@ -321,7 +321,7 @@
         "aboutHeading": "Sobre esta experiencia",
         "body": "Essentia Signature representa la expresión más completa de nuestra filosofía de cuidado. Una experiencia de autor que integra el cuidado facial, corporal y sensorial, combinando técnicas manuales especializadas y cosmética cuidadosamente seleccionada.\n\nUn recorrido a través de tres etapas concebidas para renovar, revitalizar y restaurar, respetando las necesidades y la individualidad de cada persona.\n\nLos aromas, las texturas, la música, la iluminación y la temperatura acompañan cada momento, creando una atmósfera de intimidad y bienestar en la que nada es casual. Una experiencia que cuida la piel, libera tensiones e invita a recuperar la calma.\n\nDos horas en las que no tienes que ocuparte de nada más.",
         "closing": "Una experiencia creada por Essentia, que solo puede vivirse en Essentia.",
-        "highlightsHeading": "Tres etapas. Una experiencia.",
+        "highlightsHeading": "Tres etapas. Una experiencia",
         "highlights": {
           "0": {
             "title": "01 · Renew — Renovar",
@@ -653,7 +653,7 @@
       "duration": "60 min",
       "intro": "Alternar calor y frío es una de las modalidades de recuperación más estudiadas en la ciencia deportiva. En Essentia hemos diseñado un protocolo estructurado que maximiza la respuesta cardiovascular, hormonal y antiinflamatoria de cada transición.",
       "benefitsHeading": "Qué hace",
-      "benefitsSubtitle": "La ciencia detrás del contraste térmico está bien establecida. Estos son los mecanismos que más importan.",
+      "benefitsSubtitle": "La ciencia detrás del contraste térmico está bien establecida. Estos son los mecanismos que más importan",
       "benefits": {
         "0": {
           "title": "Reduce la inflamación",
@@ -673,7 +673,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión",
-      "sessionSubtitle": "Las sesiones son guiadas. Nunca te dejaremos solo.",
+      "sessionSubtitle": "Las sesiones son guiadas. Nunca te dejaremos solo",
       "sessionDetails": {
         "I": {
           "title": "Duración",
@@ -698,7 +698,7 @@
       "duration": "45 min",
       "intro": "La respiración controlada es la palanca más rápida que tenemos sobre el sistema nervioso autónomo. Nuestras sesiones de respiración guiadas se basan en la evidencia: método Wim Hof, respiración de coherencia, respiración cuadrada y entrenamiento de tolerancia al CO2 — aplicados a tu estado actual.",
       "benefitsHeading": "Qué hace",
-      "benefitsSubtitle": "La respiración es la única función autónoma que puedes controlar conscientemente. Eso la hace excepcionalmente poderosa.",
+      "benefitsSubtitle": "La respiración es la única función autónoma que puedes controlar conscientemente. Eso la hace excepcionalmente poderosa",
       "benefits": {
         "0": {
           "title": "Reduce el cortisol",
@@ -718,7 +718,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión",
-      "sessionSubtitle": "Cada sesión está guiada por un instructor formado. No se requiere experiencia previa.",
+      "sessionSubtitle": "Cada sesión está guiada por un instructor formado. No se requiere experiencia previa",
       "sessionDetails": {
         "I": {
           "title": "Duración",
@@ -743,7 +743,7 @@
       "duration": "20 min",
       "intro": "La fotobiomodulación utiliza longitudes de onda específicas de luz roja e infrarroja cercana para penetrar en la piel y los tejidos, estimulando las mitocondrias a nivel celular. En Essentia utilizamos paneles de cuerpo completo de grado médico calibrados a las longitudes de onda con mayor evidencia clínica.",
       "benefitsHeading": "Qué hace",
-      "benefitsSubtitle": "La terapia de luz actúa a nivel celular. Los efectos se acumulan con el uso consistente.",
+      "benefitsSubtitle": "La terapia de luz actúa a nivel celular. Los efectos se acumulan con el uso consistente",
       "benefits": {
         "0": {
           "title": "Estimula la función mitocondrial",
@@ -763,7 +763,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión",
-      "sessionSubtitle": "Simple, pasiva y altamente efectiva. No requiere preparación.",
+      "sessionSubtitle": "Simple, pasiva y altamente efectiva. No requiere preparación",
       "sessionDetails": {
         "I": {
           "title": "Duración",
@@ -789,7 +789,7 @@
       "intro": "En Essentia entendemos la terapia manual como una forma profunda de escuchar el cuerpo. Trabajamos fascia, músculo, articulaciones, sistema linfático y sistema nervioso para adaptar cada tratamiento a las necesidades reales de cada persona.",
       "intro2": "Cada sesión combina valoración, técnica y sensibilidad para trabajar el cuerpo con precisión, favoreciendo una mayor sensación de equilibrio, movilidad y bienestar.",
       "benefitsHeading": "Qué buscamos en cada tratamiento",
-      "benefitsSubtitle": "Cada terapia tiene un propósito distinto, pero todas comparten una misma intención: escuchar el cuerpo, aliviar lo que pesa y devolverle equilibrio.",
+      "benefitsSubtitle": "Cada terapia tiene un propósito distinto, pero todas comparten una misma intención: escuchar el cuerpo, aliviar lo que pesa y devolverle equilibrio",
       "benefits": {
         "0": {
           "title": "Libera tensión y sobrecarga",
@@ -809,7 +809,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión Essentia",
-      "sessionSubtitle": "Cada sesión es una experiencia personalizada. Escuchamos el cuerpo, adaptamos el tratamiento y acompañamos el proceso antes, durante y después.",
+      "sessionSubtitle": "Cada sesión es una experiencia personalizada. Escuchamos el cuerpo, adaptamos el tratamiento y acompañamos el proceso antes, durante y después",
       "sessionDetails": {
         "I": {
           "title": "Escuchar",
@@ -834,7 +834,7 @@
       "duration": "60 min",
       "intro": "Cada rostro tiene una historia. Nuestros faciales combinan técnica manual, cosmética profesional y una mirada personalizada para devolver luminosidad, firmeza y armonía natural.",
       "benefitsHeading": "Qué hace",
-      "benefitsSubtitle": "Cada ritual facial está diseñado para acompañar la piel y el rostro desde una mirada más profunda: no buscamos añadir belleza, sino revelar la que ya existe.",
+      "benefitsSubtitle": "Cada ritual facial está diseñado para acompañar la piel y el rostro desde una mirada más profunda: no buscamos añadir belleza, sino revelar la que ya existe",
       "benefits": {
         "0": {
           "title": "Restaura la luminosidad",
@@ -854,7 +854,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión",
-      "sessionSubtitle": "Cada sesión comienza observando el rostro. Nada se aplica sin entender primero lo que la piel necesita.",
+      "sessionSubtitle": "Cada sesión comienza observando el rostro. Nada se aplica sin entender primero lo que la piel necesita",
       "sessionDetails": {
         "I": {
           "title": "Valoración",
@@ -877,7 +877,7 @@
     "aromaNote": "Todas nuestras terapias se realizan con aceites y esencias premium, e incorporan aromaterapia cuidadosamente seleccionada para elevar la experiencia sensorial y acompañar el trabajo manual. En caso de alergias, sensibilidad o preferencia personal, la aromaterapia puede adaptarse o evitarse.",
     "viewTreatment": "Ver tratamiento",
     "facialsHeading": "Nuestros faciales",
-    "facialsSubtitle": "Rituales diseñados para cuidar la piel, mejorar la estructura facial y revelar una belleza más natural, luminosa y equilibrada.",
+    "facialsSubtitle": "Rituales diseñados para cuidar la piel, mejorar la estructura facial y revelar una belleza más natural, luminosa y equilibrada",
     "facialCards": {
       "anesis": {
         "title": "Anesis",
@@ -905,7 +905,7 @@
       "duration": "60 min",
       "intro": "Una nueva forma de acompañar el bienestar desde dentro. Protocolos intravenosos personalizados con vitaminas, minerales y otros micronutrientes, integrados en Essentia de la mano de VitalDrip y siempre bajo valoración y supervisión sanitaria.",
       "benefitsHeading": "Qué hace",
-      "benefitsSubtitle": "Cada protocolo se selecciona según la persona y el objetivo de la sesión — no a partir de una fórmula genérica.",
+      "benefitsSubtitle": "Cada protocolo se selecciona según la persona y el objetivo de la sesión — no a partir de una fórmula genérica",
       "benefits": {
         "0": {
           "title": "Energía y recuperación",
@@ -925,7 +925,7 @@
         }
       },
       "sessionHeading": "Cómo es una sesión",
-      "sessionSubtitle": "Cada experiencia comienza con una valoración. El protocolo se define antes de administrar cualquier terapia.",
+      "sessionSubtitle": "Cada experiencia comienza con una valoración. El protocolo se define antes de administrar cualquier terapia",
       "sessionDetails": {
         "I": {
           "title": "Duración",

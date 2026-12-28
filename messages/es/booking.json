@@ -3,8 +3,8 @@
     "title": "Reservar Sesión | Essentia",
     "description": "Reserva tu sesión en Essentia, Santa Cruz de Tenerife: terapias manuales y faciales, luz roja e intravenosa. Pagas online al reservar."
   },
-  "heading": "Reserva una sesión.",
-  "subheading": "Elige tu servicio, selecciona un horario y nosotros nos encargamos del resto.",
+  "heading": "Reserva una sesión",
+  "subheading": "Elige tu servicio, selecciona un horario y nosotros nos encargamos del resto",
   "steps": {
     "service": "Servicio",
     "duration": "Duración",
@@ -223,14 +223,14 @@
     "cancel": "Cancelar"
   },
   "successState": {
-    "heading": "Reserva solicitada.",
+    "heading": "Reserva solicitada",
     "body": "{service} el {date} a las {time}.",
     "contactNote": "Nos pondremos en contacto contigo por teléfono o WhatsApp al <strong>{phone}</strong> para confirmar tu cita.",
     "cta": "Volver al inicio"
   },
   "confirmation": {
-    "heading": "Reserva confirmada.",
-    "subheading": "Hasta pronto.",
+    "heading": "Reserva confirmada",
+    "subheading": "Hasta pronto",
     "body": "Tu pago se ha procesado y tu cita está confirmada. ¡Hasta pronto!",
     "detail": {
       "service": "Servicio",
@@ -241,7 +241,7 @@
     "contactNoteWithPhone": "Se ha enviado una confirmación a tu correo electrónico y al <phone>{phoneValue}</phone>.",
     "cta": "Volver al inicio",
     "alreadyPaid": {
-      "heading": "Esta reserva ya está pagada.",
+      "heading": "Esta reserva ya está pagada",
       "body": "No se ha hecho ningún cargo nuevo. Tu cita está confirmada y la confirmación del pago ya se envió a tu correo."
     },
     "gift": {
@@ -249,7 +249,7 @@
     }
   },
   "requested": {
-    "heading": "Solicitud recibida.",
+    "heading": "Solicitud recibida",
     "body": "Hemos recibido tu solicitud y nos pondremos en contacto contigo en breve para confirmar tu cita.",
     "detail": {
       "service": "Servicio",
@@ -324,7 +324,7 @@
     "message": "Hola, necesito ayuda con mi reserva en Essentia. Estoy en el paso «{step}»."
   },
   "payInFull": {
-    "heading": "Un tiempo exclusivamente para ti.",
+    "heading": "Un tiempo exclusivamente para ti",
     "body": "Cada experiencia cuenta con un espacio cuidadosamente preparado y una terapeuta especializada. Al formalizar tu reserva, ese espacio, ese tiempo y toda nuestra atención quedan reservados exclusivamente para ti."
   },
   "payLink": {

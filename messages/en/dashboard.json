@@ -3197,7 +3197,7 @@
         "templatePlaceholder": "Choose a template",
         "loadFailed": "The templates could not be loaded.",
         "notConfigured": "WhatsApp Business is not set up on the server: the test and the send will not work until it is.",
-        "noneTitle": "There is no template yet that can be used in this campaign.",
+        "noneTitle": "There is no template yet that can be used in this campaign",
         "create": "Create a template and submit it for review",
         "excludedTitle": "Not offered",
         "excluded": {
@@ -3926,7 +3926,7 @@
         "saved": "Message saved",
         "unchanged": "No changes to save",
         "saveFirst": "Save your changes to send the test.",
-        "discardTitle": "You have unsaved changes.",
+        "discardTitle": "You have unsaved changes",
         "discardYes": "Discard changes",
         "discardNo": "Keep editing",
         "docErrorsTitle": "The body needs fixing",
@@ -4021,7 +4021,7 @@
           "title": "WhatsApp · “{name}”",
           "template": "Template",
           "templatePlaceholder": "Choose a template",
-          "noneTitle": "There is no template yet that can be used here in {language}.",
+          "noneTitle": "There is no template yet that can be used here in {language}",
           "create": "Create a template and submit it for review",
           "excludedTitle": "Not offered",
           "excluded": {

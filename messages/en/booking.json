@@ -3,8 +3,8 @@
     "title": "Book a Session | Essentia",
     "description": "Book your session at Essentia, Santa Cruz de Tenerife: manual and facial therapies, red light and IV therapy. Pay online when you book."
   },
-  "heading": "Book a session.",
-  "subheading": "Choose your service, pick a time, and we will take care of the rest.",
+  "heading": "Book a session",
+  "subheading": "Choose your service, pick a time, and we will take care of the rest",
   "steps": {
     "service": "Service",
     "duration": "Duration",
@@ -223,14 +223,14 @@
     "cancel": "Cancel"
   },
   "successState": {
-    "heading": "Booking requested.",
+    "heading": "Booking requested",
     "body": "{service} on {date} at {time}.",
     "contactNote": "We will contact you by phone or WhatsApp at <strong>{phone}</strong> to confirm your appointment.",
     "cta": "Back to home"
   },
   "confirmation": {
-    "heading": "Booking confirmed.",
-    "subheading": "See you soon.",
+    "heading": "Booking confirmed",
+    "subheading": "See you soon",
     "body": "Your payment has been processed and your appointment is confirmed. See you soon!",
     "detail": {
       "service": "Service",
@@ -241,7 +241,7 @@
     "contactNoteWithPhone": "A confirmation has been sent to your email and to <phone>{phoneValue}</phone>.",
     "cta": "Back to home",
     "alreadyPaid": {
-      "heading": "This booking is already paid.",
+      "heading": "This booking is already paid",
       "body": "No new charge was made. Your appointment is confirmed and the payment confirmation was already sent to your email."
     },
     "gift": {
@@ -249,7 +249,7 @@
     }
   },
   "requested": {
-    "heading": "Request received.",
+    "heading": "Request received",
     "body": "We've received your request and will be in touch shortly to confirm your appointment.",
     "detail": {
       "service": "Service",
@@ -324,7 +324,7 @@
     "message": "Hello, I need help with my booking at Essentia. I am on the \"{step}\" step."
   },
   "payInFull": {
-    "heading": "A time exclusively for you.",
+    "heading": "A time exclusively for you",
     "body": "Every experience has a carefully prepared space and a specialist therapist. When you complete your booking, that space, that time and all our attention are reserved exclusively for you."
   },
   "payLink": {

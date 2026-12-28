@@ -8,7 +8,7 @@
   "hero": {
     "badge": "Revista",
     "heading": "Ideas para",
-    "heading2": "una vida más larga.",
+    "heading2": "una vida más larga",
     "body": "Protocolos, perspectivas y ciencia del equipo de Essentia — escrito para personas que se toman su salud en serio.",
     "imageAlt": "Blog Essentia",
     "ctaRead": "Leer artículos",
@@ -16,7 +16,7 @@
   },
   "list": {
     "title": "Blog",
-    "subtitle": "Artículos, guías y recursos sobre bienestar, salud y longevidad."
+    "subtitle": "Artículos, guías y recursos sobre bienestar, salud y longevidad"
   },
   "filters": {
     "all": "Todos"

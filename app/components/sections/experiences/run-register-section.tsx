@@ -175,7 +175,7 @@ function RaceInfoPanel({
     <div className="flex flex-col gap-8">
       <div>
         <h1 className="font-display text-petroleum-700 text-4xl md:text-5xl">
-          {displayDate || t("title")}.
+          {displayDate || t("title")}
         </h1>
         {raceTime && (
           <p className="text-petroleum-400 mt-2 text-sm">{raceTime}</p>
