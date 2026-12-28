@@ -243,7 +243,7 @@ function CtaSection() {
             <p className="text-sand-500 leading-relaxed">{t("body")}</p>
             <p className="text-sand-500 leading-relaxed">{t("body2")}</p>
           </div>
-          <div className="flex w-full flex-col items-center gap-3 sm:flex-row">
+          <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Button
               variant="white"
               size="md"

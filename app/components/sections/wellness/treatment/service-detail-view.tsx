@@ -280,7 +280,7 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
                 ? t("ctaBody", { service: t(`${service.id}.title`) })
                 : tCommon("noOnlineBooking")}
             </p>
-            <div className="flex w-full flex-col items-center gap-3 sm:flex-row">
+            <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center">
               {bookingHref && (
                 <Button
                   variant="solid"
