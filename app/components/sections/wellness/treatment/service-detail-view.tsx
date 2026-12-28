@@ -266,16 +266,16 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
   const t = useTranslations("wellness.treatments.serviceDetail");
   const tCommon = useTranslations("common");
   return (
-    <section className="bg-petroleum-700">
+    <section className="bg-sand-50">
       <div className="overflow-hidden">
         <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-24 pb-16 text-center md:py-20">
           <div className="flex w-full flex-col items-center gap-6">
-            <h2 className="font-display text-sand-50 text-3xl text-balance md:text-4xl">
+            <h2 className="font-display text-petroleum-700 text-3xl text-balance md:text-4xl">
               {t("ctaHeading")}
             </h2>
             {/* The line invites to book online: while that cannot be done it
                 says so instead, and the way back to the list is what is left. */}
-            <p className="text-sand-500 max-w-md leading-relaxed">
+            <p className="text-petroleum-500 max-w-md leading-relaxed">
               {bookingHref
                 ? t("ctaBody", { service: t(`${service.id}.title`) })
                 : tCommon("noOnlineBooking")}
@@ -283,7 +283,7 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
             <div className="flex w-full flex-col items-center gap-3 sm:flex-row">
               {bookingHref && (
                 <Button
-                  variant="white"
+                  variant="solid"
                   size="md"
                   href={bookingHref}
                   className="w-full sm:w-auto"
@@ -292,7 +292,7 @@ function ServiceCta({ service, bookingHref, backHref }: DetailProps) {
                 </Button>
               )}
               <Button
-                variant={bookingHref ? "outline-white" : "white"}
+                variant={bookingHref ? "outline" : "solid"}
                 size="md"
                 href={backHref}
                 className="w-full sm:w-auto"
