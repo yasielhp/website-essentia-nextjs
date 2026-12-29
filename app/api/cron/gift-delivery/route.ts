@@ -29,8 +29,8 @@ import {
  * a third read finds the paid cards that reached their last day without being
  * sent: each is logged BY ID as needing the team (the list flags it too), and
  * counted as `expired`. Nothing is stamped or sent for them. Since a delivery
- * can be set at most three months after the purchase and a card is valid for
- * twelve, only a card whose every send failed for months gets here.
+ * can be set at most one month after the purchase and a card is valid for
+ * three, only a card whose every send failed for months gets here.
  *
  * The same pattern as the booking reminders: the row is STAMPED before its
  * email leaves and only the run whose stamp landed sends it, so two runs (or

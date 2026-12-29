@@ -120,7 +120,7 @@ const PHRASE = {
   en: "Time exclusively for you.",
 };
 
-const BOUNDS = { min: "2026-12-07", max: "2027-03-07" };
+const BOUNDS = { min: "2026-12-07", max: "2027-01-07" };
 
 const studio = (
   items: GiftCatalogItem[],
@@ -131,7 +131,7 @@ const studio = (
     <GiftStudio
       items={items}
       initialTierId={initialTierId}
-      expiry={{ months: 12, date: "7 DATE" }}
+      expiry={{ months: 3, date: "7 DATE" }}
       bounds={BOUNDS}
       deliveryTime="08:00"
     />,
@@ -425,13 +425,13 @@ describe("the fields", () => {
       expect(html).toContain(`>${f.fields.deliveryDate}<`);
       expect(html).toContain('type="date"');
       expect(html).toContain('min="2026-12-07"');
-      expect(html).toContain('max="2027-03-07"');
+      expect(html).toContain('max="2027-01-07"');
       // The hour, and how far ahead a card can be set: the schema's figure.
-      expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+      expect(GIFT_DELIVERY_MAX_MONTHS).toBe(1);
       expect(html).toContain(
         {
-          es: "El correo se envía ese día a partir de las 08:00 (hora de Canarias). Puedes programarlo hasta 3 meses después de la compra.",
-          en: "The email is sent that day from 08:00 (Canary Islands time). You can schedule it up to 3 months after the purchase.",
+          es: "El correo se envía ese día a partir de las 08:00 (hora de Canarias). Puedes programarlo hasta 1 mes después de la compra.",
+          en: "The email is sent that day from 08:00 (Canary Islands time). You can schedule it up to 1 month after the purchase.",
         }[locale],
       );
     });
@@ -444,8 +444,8 @@ describe("the fields", () => {
       );
       expect(html).toContain(
         {
-          es: "Elige un día entre hoy y dentro de 3 meses.",
-          en: "Choose a day between today and 3 months from now.",
+          es: "Elige un día entre hoy y dentro de 1 mes.",
+          en: "Choose a day between today and 1 month from now.",
         }[locale],
       );
     });
@@ -501,7 +501,7 @@ describe("the last step", () => {
       <GiftConfirm
         item={more.item ?? body}
         values={{ ...FILLED, ...over }}
-        expiry={more.expiry === null ? null : { months: 12, date: "7 DATE" }}
+        expiry={more.expiry === null ? null : { months: 3, date: "7 DATE" }}
         deliveryTime="08:00"
         consent={false}
         consentError={more.consentError ?? false}
@@ -555,7 +555,7 @@ describe("the last step", () => {
     });
 
     test(`${locale}: the expiry is worked out, in an ICU plural, and left out rather than half said`, () => {
-      const months = locale === "es" ? "durante 12 meses" : "for 12 months";
+      const months = locale === "es" ? "durante 3 meses" : "for 3 months";
       const html = confirm(locale);
       expect(html).toContain(months);
       expect(html).toContain("7 DATE");

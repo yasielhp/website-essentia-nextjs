@@ -156,7 +156,7 @@ export function TermsES() {
           GIFT_VALID_MONTHS from the day it was paid (rules.ts); redeemed once,
           by the team, with the code (admin.ts); digital only (the e-mail of
           gift-card.ts, with no price). Decisions that are the owner's and are
-          written here as proposals: the 12 months, the exchange for another
+          written here as proposals: the 3 months (12 until 2026-12-29), the exchange for another
           treatment only if the centre agrees and the difference is paid, and
           the 24-hour rule of 3.2 for the redeemed session. The 14 days follow
           the vouchers' own clause (3.4). */}
@@ -172,20 +172,20 @@ export function TermsES() {
       </p>
       {/* REVIEWED 2026-12-09 (same reviewer, same caveat, NOT a lawyer's
           opinion): the delivery day may be set at most GIFT_DELIVERY_MAX_MONTHS
-          (3) after the purchase, owner's decision of 2026-12-09 (schema.ts,
+          (1 since 2026-12-29, 3 before) after the purchase, owner's decision (schema.ts,
           deliverOnBounds); the rest of the paragraph is as reviewed on
           2026-12-08. */}
       <p>
         Quien compra indica el nombre y el correo electrónico de la persona que
         recibe el regalo, puede añadir una dedicatoria y elegir que se envíe en
-        el momento del pago o en un día posterior, como máximo 3 meses después
-        de la compra, y recibe un justificante por correo electrónico. Quien
-        compra declara que puede facilitarnos los datos de la persona obsequiada
-        y es responsable de escribir bien su correo; si el mensaje no llega,
+        el momento del pago o en un día posterior, como máximo 1 mes después de
+        la compra, y recibe un justificante por correo electrónico. Quien compra
+        declara que puede facilitarnos los datos de la persona obsequiada y es
+        responsable de escribir bien su correo; si el mensaje no llega,
         escríbanos y se lo reenviaremos.
       </p>
       <p>
-        Cada tarjeta lleva un código único y es válida durante 12 meses desde el
+        Cada tarjeta lleva un código único y es válida durante 3 meses desde el
         día del pago; su último día de validez figura en la tarjeta y en el
         justificante. Para usarla, quien la recibe puede reservar la sesión en
         el sitio web e indicar el código en el paso del pago, o contactar con

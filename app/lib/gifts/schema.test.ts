@@ -26,14 +26,14 @@ const parse = (over: Record<string, unknown>) =>
   giftPurchaseSchema.safeParse({ ...valid, ...over });
 
 describe("deliverOnBounds", () => {
-  test("from the Canary day of the purchase to three months ahead (owner, 2026-12-09)", () => {
-    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+  test("from the Canary day of the purchase to one month ahead (owner, 2026-12-29)", () => {
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(1);
     expect(deliverOnBounds(new Date("2026-12-07T10:00:00Z"))).toEqual({
       min: "2026-12-07",
-      max: "2027-03-07",
+      max: "2027-01-07",
     });
-    // On the calendar: the 30th of November becomes the last day of February.
-    expect(deliverOnBounds(new Date("2026-11-30T10:00:00Z")).max).toBe(
+    // On the calendar: the 31st of January becomes the last day of February.
+    expect(deliverOnBounds(new Date("2027-01-31T10:00:00Z")).max).toBe(
       "2027-02-28",
     );
   });
@@ -133,7 +133,7 @@ describe("giftPurchaseSchema", () => {
     expect(parse({ locale: undefined }).success).toBe(false);
   });
 
-  test("deliverOn: null, today, three months ahead; nothing earlier or later", () => {
+  test("deliverOn: null, today, one month ahead; nothing earlier or later", () => {
     const { min, max } = deliverOnBounds();
     expect(parse({ deliverOn: null }).success).toBe(true);
     expect(parse({ deliverOn: min }).success).toBe(true);
@@ -143,15 +143,15 @@ describe("giftPurchaseSchema", () => {
     expect(parse({ deliverOn: undefined }).success).toBe(false);
   });
 
-  test("the day after the three months is refused, as is the card's own last day", () => {
+  test("the day after the month is refused, as is the card's own last day", () => {
     setSystemTime(new Date("2026-12-07T10:00:00Z"));
     try {
-      expect(parse({ deliverOn: "2027-03-07" }).success).toBe(true);
-      const late = parse({ deliverOn: "2027-03-08" });
+      expect(parse({ deliverOn: "2027-01-07" }).success).toBe(true);
+      const late = parse({ deliverOn: "2027-01-08" });
       expect(late.success).toBe(false);
       if (!late.success) expect(late.error.issues[0]!.message).toBe("tooLate");
-      // What a year ahead allowed before: a card sent on the day it expires.
-      expect(parse({ deliverOn: "2027-12-07" }).success).toBe(false);
+      // The card's own last day (three months on) is out of the window.
+      expect(parse({ deliverOn: "2027-03-07" }).success).toBe(false);
     } finally {
       setSystemTime();
     }

@@ -257,7 +257,7 @@ describe("creating a card", () => {
       paid_method: "cash",
       created_by: who.userId,
       paid_at: TODAY.toISOString(),
-      expires_at: "2027-12-25",
+      expires_at: "2027-03-25",
       sender_email: "ana@example.test",
       message: null,
       deliver_on: null,

@@ -1167,24 +1167,18 @@ describe("the Terms, on gift cards", () => {
     );
   });
 
-  test("say the delivery can be set at most the months the form allows after the purchase (owner, 2026-12-09)", () => {
-    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(3);
+  test("say the delivery can be set at most the months the form allows after the purchase (owner, 2026-12-29)", () => {
+    expect(GIFT_DELIVERY_MAX_MONTHS).toBe(1);
     expect(termsEs).toContain(
-      `en el momento del pago o en un día posterior, como máximo ${GIFT_DELIVERY_MAX_MONTHS} meses después de la compra`,
+      `en el momento del pago o en un día posterior, como máximo ${GIFT_DELIVERY_MAX_MONTHS} mes después de la compra`,
     );
     expect(termsEn).toContain(
-      `as soon as the payment is made or on a later day, no more than ${GIFT_DELIVERY_MAX_MONTHS} months after the purchase`,
+      `as soon as the payment is made or on a later day, no more than ${GIFT_DELIVERY_MAX_MONTHS} month after the purchase`,
     );
     for (const file of ["content-es.tsx", "content-en.tsx"]) {
       const src = readFileSync(join(import.meta.dir, "terms", file), "utf8");
       const marks = src.match(/\{\/\* REVIEWED 2026-12-09[^]*?\*\/\}/g) ?? [];
-      expect(
-        marks.some(
-          (m) =>
-            /3 months after the purchase/.test(m) ||
-            /GIFT_DELIVERY_MAX_MONTHS/.test(m),
-        ),
-      ).toBe(true);
+      expect(marks.some((m) => /GIFT_DELIVERY_MAX_MONTHS/.test(m))).toBe(true);
     }
   });
 

@@ -26,12 +26,13 @@ export const GIFT_EMAIL_MAX = 254;
 
 /**
  * How far ahead a delivery may be set, in months from the purchase day
- * (Canary): three (owner's decision, 2026-12-09). Far inside the card's
+ * (Canary): one (owner's decision of 2026-12-29, three before, when the card
+ * lasted twelve months). Inside the card's
  * validity (`GIFT_VALID_MONTHS`, counted from the payment), so a card is never
  * scheduled for a day it no longer works; a test holds the two apart. The
  * gifts page's hint and its error say this figure, and so do the Terms (3.6).
  */
-export const GIFT_DELIVERY_MAX_MONTHS = 3;
+export const GIFT_DELIVERY_MAX_MONTHS = 1;
 
 /**
  * The first and last Canary day a delivery may be set for: from today to

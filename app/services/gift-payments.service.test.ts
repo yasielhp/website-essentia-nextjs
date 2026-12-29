@@ -132,16 +132,16 @@ describe("handleGiftPaid: recording the payment", () => {
       amount_paid_cents: 7000,
       payment_flag: null,
       paid_at: NOON.toISOString(),
-      expires_at: "2027-12-07",
+      expires_at: "2027-03-07",
     });
     expect(writes[0]!.patch!.code).toMatch(/^ESS-[A-HJKMNP-Z2-9]{8}$/);
     // Conditioned on the order still waiting for its payment.
     expect(writes[0]!.filters).toContain('in(status,["pending","failed"])');
   });
 
-  test("the expiry is twelve months of the Canary calendar", async () => {
-    await handleGiftPaid(ORDER, 7000, new Date("2027-02-28T10:00:00Z"));
-    expect(card().expires_at).toBe("2028-02-28");
+  test("the expiry is three months of the Canary calendar", async () => {
+    await handleGiftPaid(ORDER, 7000, new Date("2026-11-30T10:00:00Z"));
+    expect(card().expires_at).toBe("2027-02-28");
   });
 
   test("a repeat of the notification changes nothing and sends nothing again", async () => {

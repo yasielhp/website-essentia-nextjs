@@ -149,19 +149,19 @@ export function TermsEN() {
         and nothing is sent by post.
       </p>
       {/* REVIEWED 2026-12-09: the English of the Spanish paragraph (the
-          delivery day at most 3 months after the purchase), see the note
+          delivery day at most GIFT_DELIVERY_MAX_MONTHS after the purchase), see the note
           there. */}
       <p>
         The buyer gives the name and email address of the person receiving the
         gift, may add a dedication, may choose to have it sent as soon as the
-        payment is made or on a later day, no more than 3 months after the
+        payment is made or on a later day, no more than 1 month after the
         purchase, and receives a receipt by email. The buyer declares that they
         may give us the recipient&apos;s details and is responsible for writing
         the recipient&apos;s email correctly; if the message does not arrive,
         write to us and we will send it again.
       </p>
       <p>
-        Each card carries a unique code and is valid for 12 months from the day
+        Each card carries a unique code and is valid for 3 months from the day
         of payment; its last day of validity is shown on the card and on the
         receipt. To use it, the recipient may book the session on the website
         and enter the code at the payment step, or contact Essentia by email or

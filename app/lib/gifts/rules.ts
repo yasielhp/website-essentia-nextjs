@@ -11,9 +11,10 @@
 
 /**
  * How long a card is valid, in months from the day it was paid (the owner has
- * not answered: the plan proposes 12). ONE line to change.
+ * owner chose 3 on 2026-12-29, 12 before). ONE line to change; the Terms
+ * and `GIFT_DELIVERY_MAX_MONTHS` of schema.ts follow it.
  */
-export const GIFT_VALID_MONTHS = 12;
+export const GIFT_VALID_MONTHS = 3;
 
 /**
  * The days a buyer has to withdraw from a card bought at a distance, counted

@@ -56,8 +56,8 @@ describe("what the gifts list's search looks up", () => {
 });
 
 describe("the constants of the owner's decisions", () => {
-  test("12 months and 08:00 until somebody says otherwise", () => {
-    expect(GIFT_VALID_MONTHS).toBe(12);
+  test("3 months (owner, 2026-12-29) and 08:00", () => {
+    expect(GIFT_VALID_MONTHS).toBe(3);
     expect(DELIVERY_HOUR_CANARY).toBe(8);
   });
 
@@ -107,17 +107,17 @@ describe("canaryToday and canaryHour", () => {
 });
 
 describe("giftExpiry", () => {
-  test("is the Canary day of the payment plus twelve months", () => {
-    expect(giftExpiry(new Date("2026-12-07T10:00:00Z"))).toBe("2027-12-07");
+  test("is the Canary day of the payment plus three months", () => {
+    expect(giftExpiry(new Date("2026-12-07T10:00:00Z"))).toBe("2027-03-07");
   });
 
   test("counts the Canary day, not the UTC one", () => {
     // 23:30 UTC in July is already the 15th in the Canaries.
-    expect(giftExpiry(new Date("2026-07-14T23:30:00Z"))).toBe("2027-07-15");
+    expect(giftExpiry(new Date("2026-07-14T23:30:00Z"))).toBe("2026-10-15");
   });
 
   test("the 29th of February falls on the 28th, never in March", () => {
-    expect(giftExpiry(new Date("2027-02-28T12:00:00Z"))).toBe("2028-02-28");
+    expect(giftExpiry(new Date("2026-11-30T12:00:00Z"))).toBe("2027-02-28");
     expect(addMonthsToDay("2024-02-29", 12)).toBe("2025-02-28");
     expect(addMonthsToDay("2023-08-31", 6)).toBe("2024-02-29");
   });
